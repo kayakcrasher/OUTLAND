@@ -104,6 +104,35 @@ The line is a **loop round the whole city**, about **2.43 km** (`world::north::p
 - Each car is drawn on its own stretch of the line (`north::car`), so the trains bend round the
   curves; positions wrap round the loop (`north::wrap`).
 
+## Riding La Levita
+Code: `game::transit::levita` (`Levita.hpp`), wired into the renderer; residents in
+`LifeSimulation` (`Trip::Train`). Test: `outland_levita_tests`.
+
+**The player:**
+- Climb a station's stair to a platform. The prompt says when the next train comes that way
+  ("the next clockwise train in 40 s"). Track 0's trains (clockwise) call at the platform on the
+  right of the way the line runs, track 1's (anticlockwise) at the other.
+- When a train stands at your platform: **E / USE - Board La Levita** (3 kr). You stand in the car
+  at the place nearest where you stood, level with the platform, and are carried round with it.
+  You can look about freely; you can't shoot from the train.
+- A line at the foot of the screen says which way the train goes and the next station (or the one
+  it stands at).
+- **E / USE** at a station gets you off onto the platform beside your car, clear of the benches.
+  Between stations it tells you the next stop.
+
+**Residents** (island life):
+- On a trip of 600 m or more across Verda City that they don't drive, a resident takes the train
+  when there is a station within about 420 m of each end and the walks to and from the stations
+  are shorter than three quarters of the trip.
+- They walk to the stair of their station's platform (the way round that is shorter), wait on the
+  platform for one to four minutes, ride (the time the trains take, with their stops), then walk on
+  from the far station's stair. Re-planned while waiting or aboard, they ride on and walk from the
+  far station to wherever their day goes next.
+- A resident who walks to the station as a body goes up the stair and leaves the world; the
+  renderer draws who waits on each platform and who rides each train (`train_riders()`), along with
+  the city's other passengers: a platform fills up the longer since its last train, and empties
+  when one calls.
+
 ## Tests
 `outland_north_quarter_tests` checks:
 - the line is one closed loop passing all four sides of the city;
@@ -116,6 +145,8 @@ The line is a **loop round the whole city**, about **2.43 km** (`world::north::p
   - the avenues, highway, alleys, suburb streets and their cross streets open to cars and walkers
     under it;
   - at every station, both platforms: up the stair from the street, across the landing and along the platform, and no stepping off its side onto the stair.
+
+`outland_levita_tests` checks the rides: a train calls at every platform within a round; boarding from the step-off point at every station and both tracks; the car's floor level with the platform; a ride from Centro to Oriento that moves smoothly, won't let you off between stations, and puts you on Oriento's platform where a body can stand; and a working day in which residents wait, ride and walk on from the far station.
 
 `outland_world_kit_tests` walks into every building through its front door and up its stairs. The
 road audits (`outland_road_audit_tests`, `outland_road_conflict_tests`) know the line spans the

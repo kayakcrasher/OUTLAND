@@ -5,6 +5,7 @@
 #include "outland/game/sound/SoundBus.hpp"
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
+#include "outland/world/NorthQuarter.hpp"
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -90,6 +91,7 @@ void LifeSimulation::index_nightlife() {
 
 void LifeSimulation::build(const world::VerdaRegion& region,const characters::CharacterRegistry* registry,PopulationOptions options) {
     island_=build_island(region,registry,options);
+    levita_=region.coastal_layout();
     // The ballparks: a sealed venue each - fans go in at the gate (and are drawn in the stands).
     ballparks_.fill(-1);
     for(const auto& site:world::ballpark::find(region)) {
@@ -260,6 +262,30 @@ Vector3 LifeSimulation::abstract_position(const Resident& r) const {
         const float t=r.arrive>r.depart ? static_cast<float>((clock_.minutes-r.depart)/(r.arrive-r.depart)) : 1.0F;
         return Vector3Lerp(r.from,car_door(r.car),std::clamp(t,0.0F,1.0F));
     }
+    if(r.trip==Trip::Train && r.train_from>=0 && r.train_to>=0) {
+        namespace north=world::north;
+        const int track=r.train_forward ? 0 : 1;
+        const Vector3 stair=station_stair(r.train_from,track);
+        if(clock_.minutes<r.arrive) {
+            const float t=r.arrive>r.depart ? static_cast<float>((clock_.minutes-r.depart)/(r.arrive-r.depart)) : 1.0F;
+            return Vector3Lerp(r.from,stair,std::clamp(t,0.0F,1.0F));
+        }
+        const float street=stair.y;
+        if(clock_.minutes<r.board_at) {
+            // Along the platform, each at their own spot.
+            const float s=north::station_s(static_cast<std::size_t>(r.train_from))+static_cast<float>(mix(static_cast<std::uint64_t>(r.id))%30)-15;
+            const Vector2 p=north::beside(s,(track==0 ? -1.0F : 1.0F)*6.0F);
+            return {p.x,street+north::l_platform,p.y};
+        }
+        if(clock_.minutes<r.alight_at) {
+            const float a=north::station_s(static_cast<std::size_t>(r.train_from)),b=north::station_s(static_cast<std::size_t>(r.train_to));
+            const float run=r.train_forward ? north::wrap(b-a) : -north::wrap(a-b);
+            const float t=static_cast<float>((clock_.minutes-r.board_at)/std::max(1e-3,r.alight_at-r.board_at));
+            const Vector2 p=north::beside(a+run*t,north::l_tracks[static_cast<std::size_t>(track)]);
+            return {p.x,street+north::l_deck+north::l_rail+1.0F,p.y};
+        }
+        return station_stair(r.train_to,track);
+    }
     if(r.place<0) return r.from;
     const auto& place=island_.places[static_cast<std::size_t>(r.place)];
     if(clock_.minutes<r.arrive && r.arrive>r.depart) {
@@ -308,17 +334,21 @@ void LifeSimulation::replan(Resident& r) {
     r.activity=activity;r.place=place;
     // Already at the wheel: drive on to wherever the day goes next.
     if(r.trip==Trip::Driving) {route_car(r);return;}
+    // On La Levita's platform or aboard: ride on, and walk to wherever the day goes from the station.
+    if(r.trip==Trip::Train && clock_.minutes>=r.arrive) return;
     r.from=current;r.depart=clock_.minutes;
     if(wants_car(r,current)) {
         r.trip=Trip::ToCar;
         r.arrive=clock_.minutes+flat_distance(current,car_door(r.car))/1.4/60;
         return;
     }
+    if(plan_train(r,current,island_.places[static_cast<std::size_t>(place)].door)) return;
     r.trip=Trip::Walk;
     r.arrive=clock_.minutes+travel_minutes(flat_distance(current,island_.places[static_cast<std::size_t>(place)].door));
 }
 
 Vector3 LifeSimulation::trip_target(const Resident& r) const {
+    if(r.trip==Trip::Train) return station_stair(r.train_from,r.train_forward ? 0 : 1);
     if(r.trip!=Trip::Walk && r.car>=0) return car_door(r.car);
     return r.place>=0 ? island_.places[static_cast<std::size_t>(r.place)].door : r.from;
 }
@@ -329,6 +359,7 @@ LifeSimulation::Anchor LifeSimulation::physical_anchor(const Resident& r,Vector3
     // (Switching between "the door" and "the car" as a body slides in and out of a doorway would
     // restart the walk every time.)
     if(r.trip==Trip::ToCar && r.car>=0) return {car_door(r.car),1.0F};
+    if(r.trip==Trip::Train) return {station_stair(r.train_from,r.train_forward ? 0 : 1),1.2F};
     const auto& target=island_.places[static_cast<std::size_t>(r.place)];
     const bool want_inside=target.indoor && !sealed_for(r,target) && !outdoors_now(r);
     const float inside_radius=std::max(.5F,std::min(target.building_size.x,target.building_size.z)*.28F);
@@ -375,6 +406,14 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
             start_drive(r);
             continue;
         }
+        // At the station's stair: up to the platform, and the body leaves the world (the renderer
+        // draws who waits and rides).
+        if(r.alive && r.trip==Trip::Train && flat_distance(r.body,trip_target(r))<2.5F) {
+            npcs.despawn_resident(r.id);r.physical=false;
+            if(r.arrive>clock_.minutes || r.board_at<clock_.minutes) schedule_train(r,clock_.minutes);
+            r.arrive=std::min(r.arrive,clock_.minutes);
+            continue;
+        }
         const float distance=flat_distance(r.body,player);
         const auto& place=island_.places[static_cast<std::size_t>(r.place)];
         // Into a sealed building (office tower): the body goes in at the door and leaves the world.
@@ -392,6 +431,7 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
     std::vector<std::pair<float,int>> candidates;
     for(const auto& r:island_.residents) {
         if(r.physical || !r.alive || r.trip==Trip::Driving || in_hospital(r) || in_jail(r)) continue;
+        if(r.trip==Trip::Train && clock_.minutes>=r.arrive) continue;   // up on the platform, or aboard
         const float distance=flat_distance(abstract_position(r),player);
         if(indoors(r) && sealed_for(r,island_.places[static_cast<std::size_t>(r.place)])) continue;
         if(distance<=(indoors(r) ? config_.indoor_radius : config_.materialize_radius)) candidates.emplace_back(distance,r.id);
@@ -453,6 +493,7 @@ void LifeSimulation::update(float real_dt,Vector3 player,characters::NpcSystem& 
     replan_budget_-=static_cast<float>(steps);
     while(steps-->0) {replan(island_.residents[cursor_]);cursor_=(cursor_+1)%count;}
     update_traffic(real_dt,player,npcs);
+    update_trains();
     bridge_clock_+=real_dt;
     if(bridge_clock_>=.25F) {bridge_clock_=0;sync_bodies(player,npcs);}
 }
@@ -502,6 +543,95 @@ void LifeSimulation::report_gunfire(Vector3 position) {
     }
 }
 
+// ---- La Levita
+Vector3 LifeSimulation::station_stair(int station,int track) {
+    namespace north=world::north;
+    if(station<0 || static_cast<std::size_t>(station)>=north::stations.size()) return {};
+    const float s=north::station_s(static_cast<std::size_t>(station));
+    Vector2 h{};
+    const Vector2 c=north::at(s,&h);
+    // Station-local x across (+: right of the way the line runs, track 0's side), z along it: the
+    // stair comes down beside its platform at the +z end (l_station.glb).
+    const float x=(track==0 ? 1.0F : -1.0F)*7.6F,z=17.0F;
+    const float wx=c.x+x*h.y+z*h.x,wz=c.y-x*h.x+z*h.y;
+    return {wx,world::terrain::TerrainHeight::sample(wx,wz),wz};
+}
+
+bool LifeSimulation::plan_train(Resident& r,Vector3 from,Vector3 to) {
+    namespace north=world::north;
+    if(!levita_ || r.responding) return false;
+    const float direct=flat_distance(from,to);
+    if(direct<600) return false;
+    // The stations nearest each end, a walk from both.
+    const auto nearest=[&](Vector3 p,int& best) {
+        float d=1e9F;best=-1;
+        for(std::size_t i=0;i<north::stations.size();++i)
+            for(const int track:{0,1})
+                if(const float e=flat_distance(p,station_stair(static_cast<int>(i),track));e<d) {d=e;best=static_cast<int>(i);}
+        return d;
+    };
+    int a=-1,b=-1;
+    if(nearest(from,a)>420 || nearest(to,b)>420 || a==b) return false;
+    const float sa=north::station_s(static_cast<std::size_t>(a)),sb=north::station_s(static_cast<std::size_t>(b));
+    const float ahead=north::wrap(sb-sa);
+    r.train_forward=ahead<=north::length()*.5F;
+    r.train_from=a;r.train_to=b;
+    const int track=r.train_forward ? 0 : 1;
+    const float walk_in=flat_distance(from,station_stair(a,track)),walk_out=flat_distance(station_stair(b,track),to);
+    // Worth it against the long way round on foot (or a lift).
+    if(walk_in+walk_out>direct*.75F) return false;
+    r.trip=Trip::Train;
+    r.from=from;r.depart=clock_.minutes;
+    r.arrive=clock_.minutes+travel_minutes(walk_in);
+    schedule_train(r,r.arrive);
+    return true;
+}
+
+void LifeSimulation::schedule_train(Resident& r,double at_station) const {
+    namespace north=world::north;
+    // A train every few minutes each way (island time): wait one to four, then the run there,
+    // calling at the stations between (cruise, acceleration and dwell as world::north's trains).
+    const auto roll=mix(static_cast<std::uint64_t>(r.id)*977+static_cast<std::uint64_t>(std::max(0.0,at_station)));
+    r.board_at=at_station+1+static_cast<double>(roll%300)/100.0;
+    const float sa=north::station_s(static_cast<std::size_t>(r.train_from)),sb=north::station_s(static_cast<std::size_t>(r.train_to));
+    const float run=r.train_forward ? north::wrap(sb-sa) : north::wrap(sa-sb);
+    int calls=0;
+    for(std::size_t i=0;i<north::stations.size();++i) {
+        const float s=north::station_s(i);
+        const float d=r.train_forward ? north::wrap(s-sa) : north::wrap(sa-s);
+        if(d>1 && d<run-1) ++calls;
+    }
+    const double seconds=run/north::cruise+(calls+1)*north::cruise/north::accel+calls*north::dwell;
+    r.alight_at=r.board_at+seconds/60;
+}
+
+void LifeSimulation::update_trains() {
+    if(!levita_) return;
+    for(auto& r:island_.residents) {
+        if(r.trip!=Trip::Train || r.physical || !r.alive) continue;
+        // Late to the platform (a body that walked there): the next train.
+        if(clock_.minutes>=r.arrive && r.board_at<r.arrive) schedule_train(r,r.arrive);
+        if(clock_.minutes<r.alight_at || clock_.minutes<r.arrive) continue;
+        // Off at the far station: down the stair and on foot the rest of the way.
+        const Vector3 stair=station_stair(r.train_to,r.train_forward ? 0 : 1);
+        r.trip=Trip::Walk;r.from=stair;r.depart=clock_.minutes;
+        const Vector3 door=r.place>=0 ? island_.places[static_cast<std::size_t>(r.place)].door : stair;
+        r.arrive=clock_.minutes+travel_minutes(flat_distance(stair,door));
+        r.train_from=r.train_to=-1;
+    }
+}
+
+std::vector<LifeSimulation::TrainRider> LifeSimulation::train_riders() const {
+    std::vector<TrainRider> riders;
+    if(!levita_) return riders;
+    for(const auto& r:island_.residents) {
+        if(r.trip!=Trip::Train || r.physical || !r.alive || r.train_from<0 || clock_.minutes<r.arrive) continue;
+        const bool aboard=clock_.minutes>=r.board_at;
+        riders.push_back({r.id,aboard ? r.train_to : r.train_from,r.train_forward ? 0 : 1,aboard});
+    }
+    return riders;
+}
+
 std::string LifeSimulation::describe(const Resident& r) const {
     std::string text=r.full_name()+", "+occupation_name(r.occupation);
     if(!r.alive) return text+" - dead";
@@ -512,6 +642,12 @@ std::string LifeSimulation::describe(const Resident& r) const {
         std::string("the ")+place_name(place.kind))+" in "+town;
     if(r.trip==Trip::Driving) return text+" - driving to "+where;
     if(r.trip==Trip::ToCar) return text+" - going to the car, for "+where;
+    if(r.trip==Trip::Train && r.train_from>=0 && r.train_to>=0) {
+        const std::string to=world::north::stations[static_cast<std::size_t>(r.train_to)].name;
+        if(clock_.minutes<r.arrive) return text+" - walking to La Levita ("+world::north::stations[static_cast<std::size_t>(r.train_from)].name+"), for "+where;
+        if(clock_.minutes<r.board_at) return text+" - waiting for La Levita to "+to+", for "+where;
+        return text+" - on La Levita to "+to+", for "+where;
+    }
     const bool moving=r.physical ? flat_distance(r.body,place.door)>8 && !inside_footprint(place,r.body) : travelling(r);
     if(moving) return text+" - on the way to "+where;
     if(r.activity==Activity::Work) return text+" - working at "+where+(r.commuter ? " (commutes from "+island_.settlement_names[static_cast<std::size_t>(r.settlement)]+")" : std::string());

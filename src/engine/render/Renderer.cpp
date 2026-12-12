@@ -65,6 +65,7 @@
 #include "outland/game/PauseMenu.hpp"
 #include "outland/game/feel/Haptics.hpp"
 #include "outland/game/transit/BusLine.hpp"
+#include "outland/game/transit/Levita.hpp"
 #include "outland/world/Zones.hpp"
 #include <optional>
 #include "outland/game/life/LifeSimulation.hpp"
@@ -654,7 +655,11 @@ void Renderer::run() {
     game::career::Crew player_crew;  // the player's own: up to four gang recruits, or a partner on the force
     bool riding_now=false;           // in the passenger seat while the crew drives
     int bus_ride=-1;                 // the bus the player rides (game::transit::BusLine), -1 on foot
+    game::transit::levita::Ride train_ride;   // aboard La Levita (world::north)
+    // The street under the line (read once the island is laid out).
+    const auto levita_street=[]{static const float street=world::terrain::TerrainHeight::sample(0,0);return street;};
     characters::AnimationController bus_rider_pose;   // the people sitting on the buses
+    characters::AnimationController train_rider_pose; // and on La Levita's platforms and trains
     // Ŝtata Malliberejo, the state prison (world::layout::prison_*): a point in its frame (x across,
     // z from the gate (-) to the back), on the ground; and the time an inmate gets out (-1: free).
     const auto prison_at=[](float x,float z) {
@@ -4142,6 +4147,23 @@ void Renderer::run() {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             // (The car lot first: its clerk stands by the desk, and the sale is what you came for.)
             if(car_lot_desk(feet)>=0 && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a car (Aŭtovendejo Verda)" : "E - Buy a car (Aŭtovendejo Verda)";
+            // La Levita: on a platform, the train standing at it (or when the next one comes).
+            bool train_here=false;
+            if(verda_region.coastal_layout() && !vehicles.driver() && !train_ride.riding() && bus_ride<0 && store_prompt.empty()) {
+                namespace lv=game::transit::levita;
+                if(const auto platform=lv::platform_at(feet,levita_street());platform.station>=0) {
+                    if(const int k=lv::train_standing(platform.station,platform.track,GetTime());k>=0) {
+                        const int next=lv::next_stop(k,GetTime());
+                        train_here=true;
+                        store_prompt=std::string(touch_ui ? "USE - " : "E - ")+"Board La Levita ("+lv::heading(k)+", next: "+
+                            (next>=0 ? world::north::stations[static_cast<std::size_t>(next)].name : "?")+") - "+std::to_string(lv::fare)+" kr";
+                    } else {
+                        const float wait=lv::next_train_in(platform.station,platform.track,GetTime());
+                        store_prompt=TextFormat("La Levita, %s - the next %s train in %d s",world::north::stations[static_cast<std::size_t>(platform.station)].name,
+                                                platform.track==0 ? "clockwise" : "anticlockwise",static_cast<int>(std::ceil(wait)));
+                    }
+                }
+            }
             // Kristala Turo's elevator.
             bool lift_here=false;
             if(tower_here && !vehicles.driver() && lift_ride<0) {
@@ -4157,7 +4179,7 @@ void Renderer::run() {
                 }
             }
             int show_lot=-1;
-            bool here=store_mannequin>=0 || at_store_counter || nearby_shop || at_table || car_lot_desk(feet)>=0 || car_on_show(feet,show_lot)>=0 || lift_here ||
+            bool here=store_mannequin>=0 || at_store_counter || nearby_shop || at_table || car_lot_desk(feet)>=0 || car_on_show(feet,show_lot)>=0 || lift_here || train_here || train_ride.riding() ||
                 vehicles.nearest(verda_region,feet)>=0 || loot_session.world().nearest(feet,2.8F)>=0 ||
                 (game::rules_for(game_mode).civilian_life && penthouse.inside(feet)) || home_here;
             if(outbreak.active() && !vehicles.driver()) if(const auto said=outbreak.prompt(feet);!said.empty()) {
@@ -4843,7 +4865,18 @@ void Renderer::run() {
         }
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table) {
             Vector3 exit{};
-            if(bus_ride>=0) {
+            if(train_ride.riding()) {
+                // Aboard La Levita: off onto the platform at the station it stands at.
+                Vector3 out{};
+                if(train_ride.alight(GetTime(),levita_street(),out)) {
+                    player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;
+                    interaction_message="Off La Levita";
+                } else {
+                    const int next=game::transit::levita::next_stop(train_ride.train(),GetTime());
+                    interaction_message=std::string("Get off at the next station: ")+(next>=0 ? world::north::stations[static_cast<std::size_t>(next)].name : "?");
+                }
+                interaction_remaining=3;
+            } else if(bus_ride>=0) {
                 // On the bus: off at a stop, toward the shelter.
                 if(bus_line.alight(bus_ride)) {
                     const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
@@ -4878,8 +4911,23 @@ void Renderer::run() {
                 int vehicle=vehicles.nearest(verda_region,feet);
                 // Residents' cars: a moving one can't be boarded; taking one is a crime.
                 const std::string id=vehicle>=0 ? vehicles.vehicles()[static_cast<std::size_t>(vehicle)].id : std::string();
+                // On a platform of La Levita beside a standing train: aboard, for the fare.
+                if(verda_region.coastal_layout() && game::transit::levita::platform_at(feet,levita_street()).station>=0 &&
+                   game::transit::levita::train_standing(game::transit::levita::platform_at(feet,levita_street()).station,
+                                                         game::transit::levita::platform_at(feet,levita_street()).track,GetTime())>=0) {
+                    constexpr int fare=game::transit::levita::fare;
+                    if(loot_session.economy().money<fare) interaction_message="The fare is "+std::to_string(fare)+" kr";
+                    else if(train_ride.board(feet,GetTime(),levita_street())) {
+                        loot_session.economy().money-=fare;loot_session.changed();
+                        input_system.cancel_controls();
+                        player.yaw=train_ride.where(GetTime(),levita_street()).yaw;
+                        interaction_message="On La Levita - "+std::to_string(fare)+" kr. USE at a station to get off";
+                    }
+                    interaction_remaining=3;
+                    vehicle=-1;
+                }
                 // At a bus standing at its stop: on board, for the fare.
-                if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,9) : -1;b>=0) {
+                else if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,9) : -1;b>=0) {
                     constexpr int fare=4;
                     if(loot_session.economy().money<fare) interaction_message="The fare is 4 kr";
                     else if(!bus_line.board(b)) interaction_message="The bus is full - wait for the next one";
@@ -5808,6 +5856,13 @@ void Renderer::run() {
                 if(player_health.alive()) {interaction_message="Here we are";interaction_remaining=3;}
             }
         } else if(!player_crew.ride_car().empty()) player_crew.end_ride(br_bots,bot_drivers,vehicles,verda_region);
+        // Aboard La Levita: standing in the car, carried round with it (looking about as you like).
+        if(train_ride.riding()) {
+            if(player_health.alive()) {
+                const auto place=train_ride.where(GetTime(),levita_street());
+                player.position=Vector3Add(place.feet,{0,1,0});player.vertical_velocity=0;
+            } else train_ride.leave();
+        }
         // On the bus: a seat halfway down, the camera behind the bus; off if it leaves the line.
         if(bus_ride>=0) {
             const bool ok=bus_ride<static_cast<int>(bus_line.buses().size()) && bus_line.buses()[static_cast<std::size_t>(bus_ride)].running &&
@@ -5974,7 +6029,7 @@ void Renderer::run() {
         }
         if (!controls.fire) trigger_ready=true;
         game::combat::WeaponInput weapon_input;
-        weapon_input.fire=controls.fire && trigger_ready && (!driving || drive_by) && bus_ride<0 && !creator_active && !inventory_open;
+        weapon_input.fire=controls.fire && trigger_ready && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
@@ -8026,6 +8081,69 @@ void Renderer::run() {
                 }
             }
         }
+        // La Levita's passengers: who waits on the platforms near the camera, and who rides the trains
+        // passing (island life's riders, and the city's other passengers - more on a platform the
+        // longer since the last train, none just after one has taken them).
+        if(verda_region.coastal_layout() && !island_life.empty() && std::abs(camera.position.x)<520 && camera.position.z<460 && camera.position.z>-460) {
+            namespace north=world::north;namespace lv=game::transit::levita;
+            train_rider_pose.advance(characters::AnimationAction::Idle,dt,0);
+            const auto& people=island_life.residents();
+            const auto riders=island_life.train_riders();
+            const double now=GetTime();
+            const float street=levita_street();
+            const auto face=[&](std::uint64_t h)->const std::string& {return people[static_cast<std::size_t>(h%people.size())].character_id;};
+            const auto hash=[](std::uint64_t v){v+=0x9e3779b97f4a7c15ULL;v=(v^(v>>30))*0xbf58476d1ce4e5b9ULL;v=(v^(v>>27))*0x94d049bb133111ebULL;return v^(v>>31);};
+            // The platforms.
+            for(std::size_t i=0;i<north::stations.size();++i) {
+                const Vector2 c=north::stations[i].at;
+                if(Vector2Distance(c,{camera.position.x,camera.position.z})>90) continue;
+                const float s0=north::station_s(i);
+                for(int track=0;track<2;++track) {
+                    if(lv::train_standing(static_cast<int>(i),track,now)>=0) continue;
+                    // Since the last train left (a step back through the timetable).
+                    double since=0;
+                    while(since<240 && lv::train_standing(static_cast<int>(i),track,now-since-1)<0) since+=2;
+                    const auto epoch=static_cast<std::uint64_t>((now-since)/2);
+                    std::vector<std::string> crowd;
+                    for(const auto& rider:riders) if(!rider.aboard && rider.station==static_cast<int>(i) && rider.track==track) crowd.push_back(people[static_cast<std::size_t>(rider.resident)].character_id);
+                    const int extra=std::min(9,static_cast<int>(since/18.0)+static_cast<int>(hash(i*7+track)%3));
+                    for(int k=0;k<extra;++k) crowd.push_back(face(hash(epoch*131+i*17+static_cast<std::uint64_t>(track*5+k))));
+                    const float side=track==0 ? -1.0F : 1.0F;
+                    Vector2 h{};north::at(s0,&h);
+                    const float facing=std::atan2(side*h.y,-side*h.x)*RAD2DEG;   // toward the track
+                    for(std::size_t k=0;k<crowd.size() && k<12;++k) {
+                        if(crowd[k].empty()) continue;
+                        const float along=-16+static_cast<float>(hash(epoch+k*977+i)%3000)/100.0F;
+                        const Vector2 p=north::beside(s0+along,side*(5.9F+static_cast<float>(k%2)*.5F));
+                        character_renderer.draw(crowd[k],{p.x,street+north::l_platform,p.y},facing+static_cast<float>((k*53)%40)-20,1,&train_rider_pose,characters::BodyPose{});
+                    }
+                }
+            }
+            // The trains: standing in the aisle and by the doors, facing about.
+            for(int k=0;k<north::train_count;++k) {
+                const auto t=north::train(k,now);
+                const auto mid=north::car(t,0).at;
+                if(Vector2Distance({mid.x,mid.z},{camera.position.x,camera.position.z})>110) continue;
+                std::vector<std::string> aboard;
+                for(const auto& rider:riders)
+                    if(rider.aboard && rider.track==t.track && (rider.resident%2)==(k%2)) aboard.push_back(people[static_cast<std::size_t>(rider.resident)].character_id);
+                // The leg it is on: a new load of passengers at each station.
+                int leg=0;
+                for(double back=0;back<200 && lv::standing_at(k,now-back)<0;back+=3) leg=static_cast<int>((now-back)/3);
+                const auto load=hash(static_cast<std::uint64_t>(k)*7919+static_cast<std::uint64_t>(lv::standing_at(k,now)>=0 ? static_cast<int>(now/30) : leg));
+                const int extra=6+static_cast<int>(load%11);
+                for(int j=0;j<extra;++j) aboard.push_back(face(hash(load+static_cast<std::uint64_t>(j)*31)));
+                for(std::size_t j=0;j<aboard.size() && j<22;++j) {
+                    if(aboard[j].empty() || (train_ride.riding() && train_ride.train()==k && j==0)) continue;
+                    const auto car=north::car(t,static_cast<int>(j%2));
+                    const float a=car.yaw*DEG2RAD;
+                    const float x=(j/2)%2 ? .75F : -.75F,z=-6.0F+static_cast<float>((j/4)%6)*2.3F+static_cast<float>(hash(load+j)%40)/100.0F;
+                    const Vector3 at{car.at.x+x*std::cos(a)+z*std::sin(a),street+car.at.y+1.0F,car.at.z-x*std::sin(a)+z*std::cos(a)};
+                    if(!view.sphere({at.x,at.y+1,at.z},1.5F)) continue;
+                    character_renderer.draw(aboard[j],at,car.yaw+(x>0 ? -90.0F : 90.0F),1,&train_rider_pose,characters::BodyPose{});
+                }
+            }
+        }
         // La Verda Basballigo at its parks: the crowd in the stands (home fans on the first-base side,
         // the visitors' followers across the diamond), both clubs on the field, the ball, a brawl when
         // tempers go, and after the final a riot's fires.
@@ -9906,6 +10024,13 @@ void Renderer::run() {
                 DrawRectangle(static_cast<int>(screen_width/2-gw/2-14),132,static_cast<int>(gw+28),32,Fade(BLACK,.55F));
                 DrawTextEx(font,text.c_str(),{screen_width/2-gw/2,138},19,1,Color{255,214,120,255});
             }
+        }
+        if(train_ride.riding() && !map_screen.is_open()) {
+            const std::string line=train_ride.status(GetTime());
+            const Font& font=sign_renderer.font();
+            const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{255,200,120,255});
         }
         if(bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size()) && !map_screen.is_open()) {
             const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];

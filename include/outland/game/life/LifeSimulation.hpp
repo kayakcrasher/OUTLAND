@@ -102,6 +102,14 @@ public:
     // In the stands now (arrived, not a body in the world).
     bool in_the_stands(const Resident& resident) const;
     LifeStats stats() const;
+    // La Levita (Verda City's elevated loop, on the coastal map): residents ride it on long trips
+    // across the city that a car doesn't take. Who is on a platform now, and who is aboard
+    // (station: where they wait, or where they get off; track 0 the way the line runs).
+    struct TrainRider {int resident{-1};int station{-1};int track{0};bool aboard{false};};
+    std::vector<TrainRider> train_riders() const;
+    bool levita() const {return levita_;}
+    // The foot of a station's stair to the platform of `track`, on the street.
+    static Vector3 station_stair(int station,int track);
 
     // Cars: bind the world's vehicles (Explore) before reset(); nullptr unbinds. Without them,
     // long trips are timed as before (a lift or the bus) and cars stay parked.
@@ -125,6 +133,10 @@ private:
     std::vector<CarState> cars_;
     float traffic_clock_{0};
     bool wants_car(const Resident& resident,Vector3 from) const;
+    bool levita_{false};
+    bool plan_train(Resident& resident,Vector3 from,Vector3 to);
+    void schedule_train(Resident& resident,double at_station) const;
+    void update_trains();
     Vector3 car_door(int car) const;
     Vector3 trip_target(const Resident& resident) const;
     void parking(int car,int place,Vector3& spot,float& yaw) const;

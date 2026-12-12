@@ -169,6 +169,7 @@ add_library(
     src/game/PauseMenu.cpp
     src/game/feel/Haptics.cpp
     src/game/transit/BusLine.cpp
+    src/game/transit/Levita.cpp
     src/world/VerdaRegion.cpp
     src/world/Zones.cpp
     src/game/HomeScreen.cpp
@@ -831,6 +832,11 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_bus_line_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_bus_line_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_bus_line_tests COMMAND outland_bus_line_tests)
+    add_executable(outland_levita_tests tests/integration/transit/test_levita.cpp)
+    target_link_libraries(outland_levita_tests PRIVATE outland_render)
+    target_compile_options(outland_levita_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_levita_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_levita_tests COMMAND outland_levita_tests)
     add_executable(outland_lan_tests tests/integration/net/test_lan.cpp)
     target_link_libraries(outland_lan_tests PRIVATE outland_render)
     target_compile_options(outland_lan_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

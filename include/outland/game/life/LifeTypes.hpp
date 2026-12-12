@@ -74,8 +74,8 @@ enum class DayType : std::uint8_t { Weekday, Saturday, Sunday };
 DayType day_type(Weekday day);
 
 // How the current trip is going: on foot (including the walk in from a parked car), walking out
-// to the car, or at the wheel.
-enum class Trip : std::uint8_t { Walk, ToCar, Driving };
+// to the car, at the wheel, or by La Levita (walking to the station, on its platform, aboard).
+enum class Trip : std::uint8_t { Walk, ToCar, Driving, Train };
 
 // A household's car: one of the world's real vehicles (VehicleSystem), driven by one resident.
 struct Car {
@@ -114,6 +114,12 @@ struct Resident {
     double depart{0}, arrive{0};     // island minutes
     int patrol_step{0};
     Trip trip{Trip::Walk};
+    // By La Levita (Trip::Train): walking to `train_from`'s stair till `arrive`, on its platform
+    // till `board_at`, aboard till `alight_at`, then on foot from `train_to`'s stair (stations:
+    // world::north::stations; `train_forward`: the way the line runs, its track 0).
+    int train_from{-1}, train_to{-1};
+    bool train_forward{true};
+    double board_at{0}, alight_at{0};
     // Police response (game::law::Justice): an officer sent to a location drops the schedule.
     bool responding{false};
     Vector3 response_target{};
