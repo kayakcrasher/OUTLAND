@@ -1515,7 +1515,8 @@ void ballparks(Kit& kit, world::VerdaRegion& region) {
         // The model's front (-Z) toward the road.
         const float dx = road_point.x - park.centre.x, dz = road_point.z - park.centre.z;
         const float yaw = std::atan2(-dx, -dz) * RAD2DEG;
-        const Vector3 origin{park.centre.x, world::terrain::TerrainHeight::sample(park.centre.x, park.centre.z), park.centre.z};
+        // (On the land as it lies, before its bed is shaped round it: the bed is laid to this.)
+        const Vector3 origin{park.centre.x, world::terrain::TerrainHeight::unbedded(park.centre.x, park.centre.z), park.centre.z};
         // Its whole footprint (the model's bounds, off-centre toward the car park) clear of roads and lots.
         const Vector3 middle = to_world(origin, yaw, (B::model_min.x + B::model_max.x) * .5F, 0, (B::model_min.z + B::model_max.z) * .5F);
         // (Verda City's is built on the stadium ground kept for it.)

@@ -124,12 +124,15 @@ private:
 // all day: from the pizzeria to a household in its area, a moment at the kerb while the driver
 // runs the boxes to the door, back to the lay-by, and out again. Like the rigs they drive
 // kinematically (VehicleSystem::glide) along the road, holding back for anything in the lane. A
-// car that is taken or wrecked leaves the run.
+// car that is taken or wrecked leaves the run until it is whole again (a wreck is towed home and
+// repaired) and the player has been well away for a while: then its driver takes it back to the
+// bay and starts again.
 struct Driver {
     std::string name, vehicle, character;
     int shop{-1};
     world::roads::Route route;
     float progress{0}, speed{0}, dwell{0}, waited{0}, passing{0};
+    float idle{0};                   // off the run: seconds its car has been whole and out of sight
     bool out{false};                 // on the way to a customer (else back to the pizzeria)
     bool running{false}, blocked{false};
     int customer{-1}, deliveries{0};
@@ -142,6 +145,7 @@ class Fleet {
 public:
     static constexpr float cruise = 13, corner_speed = 5, accel = 2.2F, brake = 4.5F;
     static constexpr float door_dwell = 12, shop_dwell = 18;
+    static constexpr float rejoin_distance = 120, rejoin_seconds = 45;   // the player this far off, this long
     // The three: (town id, car number) of the cars they take.
     static constexpr int size = 3;
     bool build(const world::VerdaRegion& region, const vehicles::VehicleSystem& cars, const PizzaWorld& world,

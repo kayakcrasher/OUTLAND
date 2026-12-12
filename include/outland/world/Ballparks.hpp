@@ -1,6 +1,7 @@
 #pragma once
 #include "outland/world/VerdaRegion.hpp"
 #include <raylib.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <string>
@@ -17,14 +18,15 @@ struct Park {
     int team;               // game::sports::teams index
     const char* site;       // the town (world::layout::sites)
     Vector3 centre;         // the pad's centre (the model's origin), on the map
+    float yaw;              // the model's yaw, front toward the nearest road (as the world kit lays it)
 };
 // Chosen clear of every road, building and ranch (in each county, off its main town).
 inline constexpr std::array<Park, 5> parks{{
-    {0, "capital_verda", {606, 0, 76}},       // Verda City: the plot kept for it east of Orienta
-    {1, "village_espera", {-256, 0, -1755}},     // west of Espera, toward the hills
-    {2, "port_luma", {1630, 0, -186}},
-    {3, "south_haven", {50, 0, 1655}},       // (clear of the ring interchange's slip roads)
-    {4, "west_roka", {-1708, 0, 686}},
+    {0, "capital_verda", {606, 0, 76}, 90.0F},          // Verda City: the plot kept for it east of Orienta
+    {1, "village_espera", {-256, 0, -1755}, -87.7974F}, // west of Espera, toward the hills
+    {2, "port_luma", {1630, 0, -186}, 0.0F},
+    {3, "south_haven", {50, 0, 1655}, -101.3988F},      // (clear of the ring interchange's slip roads)
+    {4, "west_roka", {-1708, 0, 686}, 1.0416F},
 }};
 inline constexpr float flat_radius = 80, flat_blend = 70;   // the level pad (eased out wide: an even climb to the gate)
 
@@ -100,6 +102,23 @@ struct Site {
 // The model's bounds (tools/generate_city_kit.py ballpark()): the renderer centres a model on
 // them, so the world kit stores a park at the bounds' centre, not at its design origin.
 inline constexpr Vector3 model_min{-68, -.3F, -76}, model_max{68, 19.6F, 64};
+
+// How far (x, z) is outside the park's model footprint (its rectangle, on the map): negative
+// inside it. (`centre` is the model's origin; the rectangle is model_min..model_max round it.)
+[[nodiscard]] inline float footprint_distance(const Park& park, float x, float z) {
+    const float a = park.yaw * DEG2RAD, dx = x - park.centre.x, dz = z - park.centre.z;
+    const float lx = dx * std::cos(a) - dz * std::sin(a), lz = dx * std::sin(a) + dz * std::cos(a);
+    const float ox = std::max(model_min.x - lx, lx - model_max.x), oz = std::max(model_min.z - lz, lz - model_max.z);
+    if (ox <= 0 && oz <= 0) return std::max(ox, oz);
+    return std::hypot(std::max(ox, 0.0F), std::max(oz, 0.0F));
+}
+// The bed the land is shaped to round a park (terrain::TerrainHeight::sample): under the model it
+// sits bed_sink below the park's ground, so the land never shows through the field; from the edge
+// it comes up to the ground over bed_rise, then eases back to the lie of the land over bed_band
+// (the corners no longer stand out over a slope, or sink into one).
+inline constexpr float bed_sink = .15F, bed_rise = 2.5F, bed_band = 40;
+// The tree line round the outfield and down the sides (not the front: the gate and the car park).
+inline constexpr float trees_from = 7, trees_to = 17, tree_spacing = 10;
 
 // The parks on the map (by their models), in team order; a missing one has team -1.
 inline std::array<Site, 5> find(const VerdaRegion& region) {

@@ -191,6 +191,31 @@ int main() {
     }
     for (const auto& d : fleet.drivers())
         check(d.deliveries >= 1, d.name + " made a delivery (" + std::to_string(d.deliveries) + ")");
+    // A driver whose car is wrecked out on a run: off the run, then - the wreck towed home and
+    // repaired - back on it from the bay, not gone for good.
+    {
+        const auto& first = fleet.drivers()[0];
+        const std::string wrecked = first.vehicle;
+        const Vector3 bay = first.bay;
+        if (auto* car = cars.asset(region, wrecked)) car->vehicle.destroyed = true;
+        fleet.update(.1F, region, cars, {0, -100, 9000}, nullptr, world);
+        check(!fleet.drivers()[0].running, "a wrecked car leaves the run");
+        bool back = false;
+        for (int step = 0; step < 3000 && !back; ++step) {   // five minutes
+            cars.update(.1F, {}, region, {0, -100, 9000});
+            fleet.update(.1F, region, cars, {0, -100, 9000}, nullptr, world);
+            back = fleet.drivers()[0].running;
+        }
+        const auto* car = cars.asset(region, wrecked);
+        check(back && car && !car->vehicle.destroyed, "the wreck is repaired and its driver back on the run");
+        check(flat(fleet.drivers()[0].position, bay) < 3, "back from its own bay");
+        bool moved = false;
+        for (int step = 0; step < 1200 && !moved; ++step) {
+            fleet.update(.1F, region, cars, {0, -100, 9000}, nullptr, world);
+            moved = flat(fleet.drivers()[0].position, bay) > 20;
+        }
+        check(moved && fleet.drivers()[0].running, "and out on deliveries again");
+    }
     fleet.stop(region, cars);
     std::cout << "Picolando: " << pizzerias.size() << " pizzerias, " << kurieroj << " Kurieroj, " << world.customers.size()
               << " households; a delivery " << hot_pay << " kr hot; drivers made " << fleet.drivers()[0].deliveries << "/"

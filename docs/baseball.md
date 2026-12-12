@@ -22,7 +22,18 @@ the park where a game is on.
 `assets/verda/city/civic/ballpark_<team>.glb`, written by `tools/generate_city_kit.py`
 (`ballpark()`). The world kit places it (`ballparks()` in `src/dev/VerdaWorldKit.cpp`) with its
 front toward the nearest road, and lays an access road to it. The terrain is levelled under it
-(`world::ballpark::flat_radius`). It is 136 × 140 m and has:
+(`world::ballpark::flat_radius`), and then shaped into a bed to the park's own rectangle
+(`TerrainHeight::sample`, `ballpark::footprint_distance`):
+  - under the model, the land lies 15 cm below the park's grass (`bed_sink`), so it never shows
+    through the outfield;
+  - from the edge, it comes up to the park's ground over 2.5 m;
+  - then it eases back to the lie of the land over 40 m. The corners no longer hang over a slope,
+    and a highway's cuttings keep off the bed (`pad_weight`).
+
+  Grass tufts keep off the park, and two staggered, uneven lines of trees run behind the outfield
+  and down both sides, short of the car park (`VerdaRegion::plant_ballpark_trees`, planted when the
+  island loads, ids `ballpark_tree_<team>_<n>`). Trees are left out wherever there is a road, a
+  building or another solid object. It is 136 × 140 m and has:
 
 - **The diamond, to the rule book:**
   - 90 ft (27.43 m) base paths;

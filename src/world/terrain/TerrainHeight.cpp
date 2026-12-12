@@ -167,13 +167,37 @@ float TerrainHeight::small_variation(
 }
 
 
-float TerrainHeight::sample(
+float TerrainHeight::unbedded(
     const float world_x,
     const float world_z
 ) {
     // The land, then cut and filled to the highways' roadbeds (world/Highways.hpp).
     const float land = unpaved(world_x, world_z);
     return coastal_enabled ? highways::graded(world_x, world_z, land, &TerrainHeight::unpaved, &TerrainHeight::pad_weight) : land;
+}
+
+float TerrainHeight::sample(
+    const float world_x,
+    const float world_z
+) {
+    float land = unpaved(world_x, world_z);
+    if (!coastal_enabled) return land;
+    // Each ballpark's bed (world/Ballparks.hpp): just under the park's ground beneath it, up to the
+    // ground at its edge, and back to the lie of the land round it. Shaped before the highways'
+    // roadbeds are graded, so a highway passing close keeps its own profile and meets the bed.
+    for (const auto& park:ballpark::parks) {
+        const float d=ballpark::footprint_distance(park,world_x,world_z);
+        if (d>=ballpark::bed_rise+ballpark::bed_band) continue;
+        const float ground=unpaved(park.centre.x,park.centre.z);
+        if (d<=0) land=ground-ballpark::bed_sink;
+        else if (d<ballpark::bed_rise) land=ground-ballpark::bed_sink*(1-d/ballpark::bed_rise);
+        else {
+            const float blend=smooth((d-ballpark::bed_rise)/ballpark::bed_band);
+            land=ground*(1-blend)+land*blend;
+        }
+        break;
+    }
+    return highways::graded(world_x, world_z, land, &TerrainHeight::unpaved, &TerrainHeight::pad_weight);
 }
 
 // Mirrors the pads in unpaved() below: 1 on a pad's level ground, easing to 0 across its edge.
@@ -206,7 +230,12 @@ float TerrainHeight::pad_weight(
     pad(layout::prison_center.x,layout::prison_center.z,layout::prison_flat_radius,45);
     for (const auto& yard:layout::freight_yards) pad(yard.centre.x,yard.centre.z,layout::freight_yard_flat_radius,layout::freight_yard_blend);
     for (const auto& rest:highways::rest_areas()) pad(rest.centre.x,rest.centre.z,highways::rest_area_flat,highways::rest_area_blend);
-    for (const auto& park:ballpark::parks) pad(park.centre.x,park.centre.z,ballpark::flat_radius,ballpark::flat_blend);
+    for (const auto& park:ballpark::parks) {
+        pad(park.centre.x,park.centre.z,ballpark::flat_radius,ballpark::flat_blend);
+        // (And its whole bed, corners and all: a highway passing keeps off it.)
+        const float d=ballpark::footprint_distance(park,world_x,world_z);
+        if (d<ballpark::bed_rise+ballpark::bed_band) weight=std::max(weight,1-smooth((d-ballpark::bed_rise)/ballpark::bed_band));
+    }
     return std::clamp(weight,0.0F,1.0F);
 }
 

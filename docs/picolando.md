@@ -62,7 +62,8 @@ there), each on the books of the pizzeria whose area it is in.
   for the distance at about 30 km/h. The panel at the top right counts it down (HOT 1:42).
   A late pizza is **cold**: three quarters of the pay, and no tip.
 - **The cars:** Picolando's Kurieroj wait in every lay-by (three at Verda's, two at the others').
-  Take any one that's free. Any car, or your own feet, will do too.
+  Take any one that's free. Any car, or your own feet, will do too. A Kuriero wrecked on a job is
+  towed back to its lay-by and repaired once you are well away from it.
 - **Who can work:** anyone, but an officer on duty is sent away ("Not in uniform, officer").
 - **Quitting:** press USE at a counter twice to hand in your cap. Your deliveries and earnings are
   kept with the career save (`<save>.pizza`).
@@ -91,4 +92,8 @@ pizzeria, and **Tonio** from Roka's. Each one:
 
 They drive the roads like the big rigs, kinematically along the lane, slowing for corners, and
 holding back for people and cars in their way. Where two roads of different widths meet, they
-ease across to the new lane. Take a driver's car and that driver is off the run for the session.
+ease across to the new lane. Take a driver's car, or wreck it, and that driver is off the run - but
+not for good. A wreck is towed home to its lay-by and repaired (`VehicleSystem::tow_seconds`), and a
+car left somewhere is fetched back. Once the car is whole and you have been at least 120 m away from
+it and from the pizzeria for 45 s (`Fleet::rejoin_distance`, `rejoin_seconds`), the driver starts
+again from the bay.

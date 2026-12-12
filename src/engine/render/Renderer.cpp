@@ -599,6 +599,11 @@ void Renderer::run() {
         if(FileExists(path.c_str()) && !creator::CreatorMapIO::load(verda_region,path))
             TraceLog(LOG_ERROR,"Default loot markers could not be loaded");
     }
+    // The ballparks' tree lines (planted on every island; a map saved with them keeps its own).
+    if(const int planted=verda_region.plant_ballpark_trees();planted>0) {
+        world::physics::WorldCollision::invalidate_index();
+        TraceLog(LOG_INFO,"OUTLAND ballparks: %d trees planted round the outfields",planted);
+    }
 #ifdef OUTLAND_DEV_TOOLS
     creator::CreatorSession creator_session(map_path);
 #endif
@@ -1750,14 +1755,18 @@ void Renderer::run() {
         if(ranches.active()) if(const auto* v=ranches.vakero(bot)) return game::mafia::family_faction(v->ranch);
         return -1;
     };
+    // Set while a bot's round is being applied (bot_world.world_damage): the hit is real, but it is
+    // not the player's - nobody blames them for it (a rival's round through a Krimulo's windscreen
+    // used to set his whole gang on the player) and no kill is theirs.
+    bool bot_round=false;
     combat_world.bind_vehicles([&](Vector3 start,Vector3 end,bool occupants){return vehicles.trace(verda_region,start,end,occupants);},[&](const game::combat::BulletHit& hit,float amount){
         vehicles.damage(verda_region,hit,amount);vehicle_dirty=true;
         // Through the glass into a bot at the wheel.
         if((hit.kind==game::combat::HitKind::VehicleWindow || hit.kind==game::combat::HitKind::VehicleOccupant) &&
            hit.target>=0 && static_cast<std::size_t>(hit.target)<vehicles.vehicles().size()) {
             const int driver=bot_drivers.driver_of(vehicles.vehicles()[static_cast<std::size_t>(hit.target)].id);
-            if(driver>=0 && mafio.active()) {mafio.provoke(driver,match_time);walking_man.provoke(driver,match_time);ranches.provoke(driver,match_time);}
-            if(driver>=0 && br_bots.damage_bot(driver,amount*.8F,hit.position,match_time)) {
+            if(driver>=0 && mafio.active() && !bot_round) {mafio.provoke(driver,match_time);walking_man.provoke(driver,match_time);ranches.provoke(driver,match_time);}
+            if(driver>=0 && br_bots.damage_bot(driver,amount*.8F,hit.position,match_time) && !bot_round) {
                 pending_kills.push_back(hit.position);
                 career.killed(faction_of(driver),vehicles.driver()!=nullptr);
                 territory.killed(faction_of(driver),hit.position,player_gang());
@@ -1884,7 +1893,7 @@ void Renderer::run() {
     npcs.set_path_finder(nav_finder);
     bot_world.world_damage=[&](const game::combat::BulletHit& hit,float amount,Vector3 from) {
         if(hit.kind==game::combat::HitKind::Vehicle || hit.kind==game::combat::HitKind::VehicleWindow ||
-            hit.kind==game::combat::HitKind::VehicleOccupant) combat_world.damage_hit(hit,amount,from);
+            hit.kind==game::combat::HitKind::VehicleOccupant) {bot_round=true;combat_world.damage_hit(hit,amount,from);bot_round=false;}
     };
     float recoil_pitch = 0.0F, recoil_yaw = 0.0F;
     float fp_aim_blend = 0.0F, crouch_blend = 0.0F, ads_view_blend = 0.0F;

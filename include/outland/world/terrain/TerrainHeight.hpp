@@ -19,6 +19,10 @@ public:
     // (world/MountainRoad.hpp lays the road's profile from it).
     [[nodiscard]]
     static float ungraded(float world_x, float world_z);
+    // The land before the ballparks' beds are shaped into it (world/Ballparks.hpp): a park's own
+    // ground is this, at its centre.
+    [[nodiscard]]
+    static float unbedded(float world_x, float world_z);
 
 private:
     // The land before the highways' roadbeds are cut and filled.

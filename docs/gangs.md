@@ -105,6 +105,12 @@ Kill the patrol, or tag where they don't walk, and your tags can go unseen. Patr
 
 No gang member opens fire on the player until the player shoots: a round at one of them (a near miss counts), or running one down with a car. On a rival's turf they warn you ("they're watching you on their turf"); a patrol that finds your tag holds it against you; hijackers come for a trucker's load; the Green Hand want their GT back; a family's allies remember a squeeze - but none of them shoots first. (A taser's darts don't count as a shot.)
 
+Only the player's own rounds count. When a rival gang's round goes through the windscreen of a car a
+Krimulo is driving (a drive-by in a gang war), that is the rival's shot, not yours: his gang doesn't
+turn on you for it, and the kill isn't credited to you. (It used to be: La Verda Mano, round Verda City,
+would open fire on a new player out of nowhere a couple of minutes into a game, once the first gang
+war broke out.)
+
 ## Earning your bones, and running your own show
 
 - **Your bones:** the first rival you kill for the gang, you've earned your bones (+3 respect): "you put in work for the gang".

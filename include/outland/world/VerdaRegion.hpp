@@ -20,6 +20,10 @@ public:
     void generate_training_region();
     // Runtime state updates share the same assets that Creator edits and saves.
     std::vector<Settlement>& runtime_settlements() { return settlements_; }
+    // A line of trees round each ballpark's outfield and down its sides (world/Ballparks.hpp), so a
+    // park sits in the country instead of on it: trees with ids "ballpark_tree_<team>_<n>" (none
+    // planted twice), clear of every road, building and solid asset. Returns how many were planted.
+    int plant_ballpark_trees();
 
     [[nodiscard]]
     const std::vector<Settlement>&

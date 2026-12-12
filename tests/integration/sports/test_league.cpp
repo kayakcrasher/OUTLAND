@@ -6,6 +6,8 @@
 #include "outland/game/sports/BallGame.hpp"
 #include "outland/game/sports/League.hpp"
 #include "outland/world/Ballparks.hpp"
+#include "outland/world/assets/GroundSurface.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include <raymath.h>
@@ -294,7 +296,32 @@ int main() {
         const auto* mesh = outland::world::physics::MeshCollisionLibrary::get(bp::model(t));
         check(mesh && std::abs(mesh->source_min.z - bp::model_min.z) < .01F && std::abs(mesh->source_max.z - bp::model_max.z) < .01F &&
               std::abs(mesh->source_min.y - bp::model_min.y) < .01F && std::abs(mesh->source_max.x - bp::model_max.x) < .01F, "the model's bounds as written");
+        // Its bed (TerrainHeight::sample) is laid to the yaw the world kit gave it, and to its ground.
+        check(std::abs(std::remainder(site.yaw - park.yaw, 360.0F)) < .05F, "the park faces the way its bed is shaped");
+        float highest = -1e9F, lowest = 1e9F;
+        for (float x = bp::model_min.x; x <= bp::model_max.x; x += 4)
+            for (float z = bp::model_min.z; z <= bp::model_max.z; z += 4) {
+                const Vector3 w = site.to_world({x, 0, z});
+                const float under = outland::world::terrain::TerrainHeight::sample(w.x, w.z) - site.origin.y;
+                highest = std::max(highest, under); lowest = std::min(lowest, under);
+            }
+        check(highest < -.1F && lowest > -.2F, "the land lies just under the whole park, never through its grass, never a drop under a corner (" +
+              std::to_string(lowest) + ".." + std::to_string(highest) + ")");
+        // Round it the land comes back up to the park's edge (no lip, no step) and on out to its lie.
+        const Vector3 edge = site.to_world({0, 0, bp::model_max.z + bp::bed_rise});
+        check(std::abs(outland::world::terrain::TerrainHeight::sample(edge.x, edge.z) - site.origin.y) < .02F, "level with the park at its edge");
     }
+    // The tree lines: planted once, clear of the roads and off the parks.
+    const int planted = region.plant_ballpark_trees();
+    check(planted > 150, "tree lines round the parks (" + std::to_string(planted) + ")");
+    check(region.plant_ballpark_trees() == 0, "never planted twice");
+    for (const auto& town : region.settlements())
+        for (const auto& asset : town.assets) {
+            if (!asset.id.starts_with("ballpark_tree_")) continue;
+            for (const auto& park : bp::parks) check(bp::footprint_distance(park, asset.position.x, asset.position.z) > 3, asset.id + " off the park");
+            for (const auto& t : region.settlements())
+                for (const auto& road : t.roads) check(!outland::world::assets::on_road(asset.position, road, 3), asset.id + " off the road");
+        }
     std::cout << "league: champion " << teams[static_cast<std::size_t>(league.champion(final_end + 1))].name << ", " << fights << " fights\n";
     return 0;
 }

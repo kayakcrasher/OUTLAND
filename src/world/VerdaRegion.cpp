@@ -12,6 +12,9 @@
 #include <array>
 #include <map>
 #include "outland/world/VerdaLayout.hpp"
+#include "outland/world/Ballparks.hpp"
+#include "outland/world/assets/GroundSurface.hpp"
+#include <set>
 
 #include <cmath>
 
@@ -709,6 +712,72 @@ void VerdaRegion::create_coastal_region() {
         }
         link(last,b);
     }
+}
+
+int VerdaRegion::plant_ballpark_trees() {
+    if (!terrain::TerrainHeight::coastal_layout() || settlements_.empty()) return 0;
+    std::set<std::string> ids;
+    for (const auto& town : settlements_) for (const auto& asset : town.assets) ids.insert(asset.id);
+    int planted = 0;
+    for (const auto& park : ballpark::parks) {
+        Settlement* home = &settlements_.front();
+        for (auto& town : settlements_) if (town.id == park.site) home = &town;
+        const float a = park.yaw * DEG2RAD;
+        const auto on_map = [&](float lx, float lz) {
+            return Vector3{park.centre.x + lx * std::cos(a) + lz * std::sin(a), 0, park.centre.z - lx * std::sin(a) + lz * std::cos(a)};
+        };
+        const auto clear = [&](Vector3 p) {
+            for (const auto& other : ballpark::parks)
+                if (ballpark::footprint_distance(other, p.x, p.z) < 3) return false;
+            for (const auto& town : settlements_) {
+                for (const auto& road : town.roads)
+                    if (assets::on_road(p, road, road.type == RoadType::Highway ? 6.0F : 3.5F)) return false;
+                for (const auto& building : town.buildings)
+                    if (std::hypot(p.x - building.position.x, p.z - building.position.z) < std::max(building.size.x, building.size.z) * .75F + 3) return false;
+                for (const auto& asset : town.assets) {
+                    if (!asset.collision || asset.model_path.find("ballpark_") != std::string::npos) continue;
+                    const float reach = asset.type == AssetType::Tree ? 4.0F : std::max(asset.size.x, asset.size.z) * .5F + 3.5F;
+                    if (std::hypot(p.x - asset.position.x, p.z - asset.position.z) < reach) return false;
+                }
+            }
+            return true;
+        };
+        int n = 0;
+        const auto plant = [&](float lx, float lz, float outward_x, int row) {
+            const int k = n++;
+            // A natural line: never quite straight or evenly spaced, with the odd gap.
+            const float jitter = (assets::variation(park.team * 977 + k, row, 11) - .5F) * 5;
+            const float out = (assets::variation(park.team * 977 + k, row, 17) - .5F) * 4;
+            if (assets::variation(park.team * 977 + k, row, 23) < .14F) return;
+            const float x = lx + (outward_x != 0 ? 0 : jitter) + outward_x * out;
+            const float z = lz + (outward_x != 0 ? jitter : out);
+            Vector3 p = on_map(x, z);
+            p.y = terrain::TerrainHeight::sample(p.x, p.z);
+            const std::string id = "ballpark_tree_" + std::to_string(park.team) + "_" + std::to_string(k);
+            if (ids.contains(id) || !clear(p)) return;
+            WorldAsset tree;
+            tree.id = id;
+            tree.type = AssetType::Tree;
+            tree.position = p;
+            tree.size = {1, 7, 1};
+            tree.collision = true;
+            home->assets.push_back(std::move(tree));
+            ids.insert(id);
+            ++planted;
+        };
+        for (int row = 0; row < 2; ++row) {
+            const float off = row == 0 ? ballpark::trees_from : ballpark::trees_to;
+            const float stagger = row * ballpark::tree_spacing * .5F;
+            // Behind the outfield fence (+Z)...
+            for (float lx = ballpark::model_min.x - off + stagger; lx <= ballpark::model_max.x + off; lx += ballpark::tree_spacing)
+                plant(lx, ballpark::model_max.z + off, 0, row);
+            // ...and down both sides, short of the car park and the gate at the front.
+            for (const float side : {-1.0F, 1.0F})
+                for (float lz = ballpark::model_min.z + 26 + stagger; lz < ballpark::model_max.z + off - ballpark::tree_spacing * .5F; lz += ballpark::tree_spacing)
+                    plant(side < 0 ? ballpark::model_min.x - off : ballpark::model_max.x + off, lz, side, row);
+        }
+    }
+    return planted;
 }
 
 const std::vector<Settlement>&

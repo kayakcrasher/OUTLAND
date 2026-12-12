@@ -311,7 +311,26 @@ void Fleet::update(float dt, world::VerdaRegion& region, vehicles::VehicleSystem
     dt = std::min(dt, .1F);
     const auto* taken = cars.driver();
     for (auto& d : drivers_) {
-        if (!d.running) continue;
+        if (!d.running) {
+            // Off the run (its car taken, left somewhere or wrecked): back to work once the car is
+            // whole (a wreck is towed home and repaired by VehicleSystem) and nobody is watching.
+            const auto* car = cars.asset(region, d.vehicle);
+            const bool whole = car && !car->vehicle.destroyed && !(taken && taken->id == d.vehicle);
+            const bool unseen = car && flat(car->position, player) > rejoin_distance && flat(d.bay, player) > rejoin_distance;
+            d.idle = whole && unseen ? d.idle + dt : 0;
+            if (d.idle < rejoin_seconds) continue;
+            d.idle = 0;
+            if (flat(car->position, d.bay) > 3 && !cars.place(region, d.vehicle, d.bay, d.bay_yaw)) continue;
+            d.position = d.bay;
+            d.yaw = d.bay_yaw;
+            d.speed = 0;
+            d.out = false;
+            d.route = {};
+            d.dwell = shop_dwell;
+            d.waited = d.passing = 0;
+            d.running = cars.glide(region, d.vehicle, d.position, d.yaw, 0, 0, 0);
+            continue;
+        }
         const auto* asset = cars.asset(region, d.vehicle);
         if (!asset || asset->vehicle.destroyed || (taken && taken->id == d.vehicle)) {
             cars.release(d.vehicle);
