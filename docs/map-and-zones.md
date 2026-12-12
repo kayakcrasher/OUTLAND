@@ -7,7 +7,7 @@ Open the map with the **MAP · M** button at the top right, or the **M** key. Cl
 - **What it shows:** the whole island, drawn from the terrain, with:
   - the sea, beaches and hill shading;
   - the five zones in their colours, with their borders and names;
-  - every road (paved dark, gravel tan, dirt brown);
+  - every road, drawn like a printed map: a dark outline under a lighter fill, rounded at every bend and joint, the least roads first and the highways on top (highways, slip roads and roundabouts orange, town and county asphalt cream, gravel tan, dirt brown);
   - the towns;
   - a 1 km grid, north arrow and 500 m scale bar.
 - **You** are the yellow arrow, pointing the way you face. The panel names your current zone and your position.

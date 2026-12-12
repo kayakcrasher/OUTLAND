@@ -18,6 +18,7 @@ Measured in the software-rendered desktop build (a stand-in for a weak phone GPU
 - **Static meshes:** procedural houses, street trees, roads and the Esperanto signs are recorded once into GPU meshes (`engine::GeometryRecorder`, `engine::StaticWorld`). Before, they were rebuilt vertex by vertex every frame.
   - New recordings are capped at 6 per frame, so arriving somewhere new never stalls.
   - The map builder still draws them directly while editing.
+- **Round joints on country and town roads.** These roads are chains of short straight pieces, and each piece was a plain rectangle, so every bend left a notch of grass on its outside corner and zig-zags showed a sawtooth. Where two dirt, gravel or asphalt roads meet end to end at an angle, a terrain-following disc is drawn a centimetre under the ribbons (`world::geometry::road`'s `joints`, found once in `StaticWorld::index`), so it only shows in the gap.
 - **Collision index:** `WorldCollision` keeps a 16 m spatial index of static assets. Walking, driving and bot queries now test nearby assets instead of all ~1,700.
   - Vehicles are checked separately because they move.
   - The index rebuilds when assets are added or removed. Map-builder edits call `WorldCollision::invalidate_index()`.

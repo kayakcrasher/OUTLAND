@@ -1,5 +1,6 @@
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/RegionGeometry.hpp"
 #include "outland/world/assets/VerdanArchitecture.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 
@@ -248,7 +249,7 @@ int road_segments(const Road& road) {
     const float length = std::hypot(road.end.x - road.start.x, road.end.z - road.start.z);
     return length < .001F || road.width <= 0 ? 0 : std::max(1, static_cast<int>(std::ceil(length / 2.0F)));
 }
-void road(const Road& road, int begin, int end) {
+void road(const Road& road, int begin, int end, unsigned joints) {
     const int segments = road_segments(road);
     if (segments == 0) return;
     const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, length = std::sqrt(dx * dx + dz * dz);
@@ -272,6 +273,26 @@ void road(const Road& road, int begin, int end) {
         assets::draw_quad(a[0], a[1], b[1], b[0], color);
         a = b;
     }
+    // Joints: a terrain-following disc a centimetre under the ribbons, so where two roads overlap
+    // the ribbons win and the disc only shows in the wedge the bend left open.
+    const auto disc = [&](Vector3 centre) {
+        constexpr int sides = 16;
+        const float radius = road.width * .5F;
+        const Vector3 middle{centre.x, terrain::TerrainHeight::sample(centre.x, centre.z) + .05F, centre.z};
+        const auto rim = [&](int i) {
+            const float angle = 2 * PI * static_cast<float>(i) / sides;
+            const float x = centre.x + std::cos(angle) * radius, z = centre.z + std::sin(angle) * radius;
+            return Vector3{x, terrain::TerrainHeight::sample(x, z) + .05F, z};
+        };
+        Vector3 previous = rim(0);
+        for (int i = 1; i <= sides; ++i) {
+            const Vector3 next = rim(i);
+            DrawTriangle3D(middle, next, previous, color); // facing up
+            previous = next;
+        }
+    };
+    if ((joints & road_joint_start) && begin == 0) disc(road.start);
+    if ((joints & road_joint_end) && end == segments) disc(road.end);
 }
 }
 

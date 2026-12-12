@@ -8,6 +8,7 @@
 #include <rlgl.h>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <cstdlib>
 #include <functional>
 #include <tuple>
@@ -69,13 +70,15 @@ float roadway(float x, float z, Vector3 heading) {
     return world::terrain::TerrainHeight::sample(x, z);
 }
 
-// One strip of the cross-section (offsets in metres, + to the right) between two frames.
-void strip(const Frame& a, const Frame& b, float sa, float sb, float o0, float o1, float v0, float v1, float above) {
+// One strip of the cross-section (offsets in metres, + to the right) between two frames; the
+// offsets at b may differ from a's (a strip trimmed where it runs onto another road).
+void strip(const Frame& a, const Frame& b, float sa, float sb, float o0, float o1, float v0, float v1, float above,
+           float o0b, float o1b) {
     const auto at = [&](const Frame& f, float o) {
         const float x = f.centre.x + f.cross.x * o, z = f.centre.z + f.cross.z * o;
         return Vector3{x, roadway(x, z, f.heading) + above, z};
     };
-    const Vector3 p00 = at(a, o0), p01 = at(a, o1), p10 = at(b, o0), p11 = at(b, o1);
+    const Vector3 p00 = at(a, o0), p01 = at(a, o1), p10 = at(b, o0b), p11 = at(b, o1b);
     const float u0 = sa / texture_along, u1 = sb / texture_along;
     // Counter-clockwise seen from above (the cross vector points to the road's right).
     rlTexCoord2f(u0, v0); rlVertex3f(p00.x, p00.y, p00.z);
@@ -84,6 +87,27 @@ void strip(const Frame& a, const Frame& b, float sa, float sb, float o0, float o
     rlTexCoord2f(u0, v0); rlVertex3f(p00.x, p00.y, p00.z);
     rlTexCoord2f(u0, v1); rlVertex3f(p01.x, p01.y, p01.z);
     rlTexCoord2f(u1, v1); rlVertex3f(p11.x, p11.y, p11.z);
+}
+void strip(const Frame& a, const Frame& b, float sa, float sb, float o0, float o1, float v0, float v1, float above) {
+    strip(a, b, sa, sb, o0, o1, v0, v1, above, o0, o1);
+}
+
+// Where a slip road runs onto the ring (the merge, the diverge), how far from its centre line it
+// may draw toward the ring before it would lie on the ring's own surface: to the ring's paved edge
+// (`paved`) and to its verge's outer edge (`verge`), in metres toward the ring's `side` (+1: the
+// slip road's right) - negative once that edge is past the centre line. With no overlap both are
+// a long way off.
+struct RingEdge { float side, paved, verge; };
+RingEdge ring_edge(const Frame& f, float half) {
+    float side = 0, deck_y = 0;
+    const float gap = hw::gore_at(f.centre, f.heading, half, side);
+    if (gap >= 0 || hw::deck(f.centre.x, f.centre.z, deck_y)) return {side, 1e4F, 1e4F};
+    return {side, half + gap + hw::verge, half + gap};
+}
+// [o0, o1] trimmed to stop `reach` metres toward `side` (an empty strip when nothing is left).
+std::pair<float, float> trim(float o0, float o1, float side, float reach) {
+    if (side > 0) o1 = std::min(o1, reach); else o0 = std::max(o0, -reach);
+    return {o0, std::max(o0, o1)};
 }
 
 bool inside(const std::vector<hw::Span>& spans, float s) {
@@ -552,11 +576,21 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
         rlColor4ub(tint.r, tint.g, tint.b, tint.a);
         rlNormal3f(0, 1, 0);
         Frame a = frame(begin);
+        RingEdge ea = ring_edge(a, half);
+        // A band trimmed at both ends to the ring's edge (paved or verge); nothing where none is left.
+        const auto trimmed = [&](const Frame& fa, const Frame& fb, const RingEdge& ra, const RingEdge& rb, float sa, float sb,
+                                 float o0, float o1, float v0, float v1, float above, bool to_verge) {
+            const auto [a0, a1] = trim(o0, o1, ra.side, to_verge ? ra.verge : ra.paved);
+            const auto [b0, b1] = trim(o0, o1, rb.side, to_verge ? rb.verge : rb.paved);
+            if (a1 - a0 < .01F && b1 - b0 < .01F) return;
+            strip(fa, fb, sa, sb, a0, a1, v0, v1, above, b0, b1);
+        };
         for (int i = begin; i < end; ++i) {
             const Frame b = frame(i + 1);
+            const RingEdge eb = ring_edge(b, half);
             const float sa = length * i / segments, sb = length * (i + 1) / segments;
             if (pass == 0) {
-                strip(a, b, sa, sb, -half, half, -half / texture_across, half / texture_across, lift - .01F);
+                trimmed(a, b, ea, eb, sa, sb, -half, half, -half / texture_across, half / texture_across, lift - .01F, false);
                 // The gore toward the ring, where the two run close: paved to the ring's verge.
                 float side_a = 0, side_b = 0;
                 const float ga = hw::gore_at(a.centre, a.heading, half, side_a), gb = hw::gore_at(b.centre, b.heading, half, side_b);
@@ -581,9 +615,9 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
                     }
                 }
             }
-            else if (pass == 1) for (const float edge : {-half + .3F, half - .45F}) strip(a, b, sa, sb, edge, edge + .15F, 0, 1, lift);
-            else for (const float edge : {-half - 1.5F, half}) strip(a, b, sa, sb, edge, edge + 1.5F, 0, 1, lift - .03F);
-            a = b;
+            else if (pass == 1) for (const float edge : {-half + .3F, half - .45F}) trimmed(a, b, ea, eb, sa, sb, edge, edge + .15F, 0, 1, lift, false);
+            else for (const float edge : {-half - 1.5F, half}) trimmed(a, b, ea, eb, sa, sb, edge, edge + 1.5F, 0, 1, lift - .03F, true);
+            a = b; ea = eb;
         }
         rlEnd();
     }

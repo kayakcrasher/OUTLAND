@@ -86,6 +86,11 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   `gore_gap`, 7 m), so the merge is one sheet of asphalt. Grass tufts keep off every carriageway,
   a highway's gravel verge, a slip road's shoulders, a gore, a roundabout's lane and its truck
   apron, and a drive-in's apron (`highways::paved_ground`, `Network::on_apron`).
+- **One surface in a merge.** Past the gore, where a slip road's piece runs onto the ring itself
+  (the merge and the diverge, the stretch traffic follows along the ring), the slip road's
+  asphalt and edge lines stop at the ring's paved edge and its shoulder at the ring's verge
+  (`ring_edge` in `HighwayRender.cpp`): the two roadbeds are triangulated differently over the
+  levee, so drawn on top of each other they crossed and showed in blotches.
 - **Solid from afar.** Road surfaces (roads, slip roads, gores, aprons) are drawn with a tiny
   depth bias that grows with distance, as the depth buffer's precision does
   (`render::shading_surface_begin`), so the land never flickers through the asphalt on a distant

@@ -238,13 +238,52 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
         centred(font, name.c_str(), {at.x, at.y - 30 * s}, 22 * s, Color{255, 255, 255, 150});
         centred(font, std::string(info.meaning).c_str(), {at.x, at.y - 10 * s}, 14 * s, Color{255, 255, 255, 120});
     }
-    // Roads, then towns.
-    for (const auto& town : region.settlements()) for (const auto& road : town.roads) {
-        const Color c = road.type == world::RoadType::Highway || road.type == world::RoadType::Ramp || road.type == world::RoadType::Roundabout ? Color{214, 156, 52, 240} :
-                        road.type == world::RoadType::Asphalt ? Color{58, 58, 56, 230} :
-                        road.type == world::RoadType::Gravel ? Color{146, 128, 98, 230} : Color{120, 96, 66, 220};
-        DrawLineEx(to_map(area, road.start.x, road.start.z), to_map(area, road.end.x, road.end.z),
-                   std::max(1.5F, road.width / (2 * extent) * area.width * 2.5F), c);
+    // Roads, drawn the way a printed map draws them: a dark casing under a lighter fill, round at
+    // every joint (the network is many short straight pieces - square ends left notches at each
+    // bend), from the least road to the greatest, with every casing of a class down before its
+    // fills so crossings merge instead of showing each road's outline across the other.
+    {
+        struct Style { float fill, casing; Color fill_color, casing_color; };
+        const auto metres = [&](float m) { return m / (2 * extent) * area.width; };
+        const auto style_of = [&](world::RoadType type, float width) -> Style {
+            switch (type) {
+            case world::RoadType::Highway:
+                return {std::max(3.2F * s, metres(width) * 1.1F), 1.6F * s, Color{246, 178, 64, 255}, Color{112, 62, 18, 255}};
+            case world::RoadType::Ramp:
+            case world::RoadType::Roundabout:
+                return {std::max(2.0F * s, metres(width) * 1.3F), 1.2F * s, Color{246, 178, 64, 255}, Color{112, 62, 18, 255}};
+            case world::RoadType::Asphalt:
+                return {std::max(2.0F * s, metres(width) * 1.3F), 1.2F * s, Color{246, 242, 230, 255}, Color{52, 50, 46, 235}};
+            case world::RoadType::Gravel:
+                return {std::max(1.6F * s, metres(width) * 1.1F), 1.0F * s, Color{222, 206, 168, 255}, Color{82, 70, 52, 220}};
+            case world::RoadType::Dirt:
+            default:
+                return {std::max(1.3F * s, metres(width)), .8F * s, Color{196, 160, 112, 255}, Color{78, 60, 40, 200}};
+            }
+        };
+        const auto rank = [](world::RoadType type) {
+            switch (type) {
+            case world::RoadType::Dirt: return 0;
+            case world::RoadType::Gravel: return 1;
+            case world::RoadType::Asphalt: return 2;
+            default: return 3;   // the highways, their slip roads and roundabouts
+            }
+        };
+        const auto stroke = [&](const world::Road& road, float width, Color color) {
+            const Vector2 a = to_map(area, road.start.x, road.start.z), b = to_map(area, road.end.x, road.end.z);
+            DrawLineEx(a, b, width, color);
+            DrawCircleV(a, width * .5F, color);
+            DrawCircleV(b, width * .5F, color);
+        };
+        for (int level = 0; level <= 3; ++level)
+            for (const bool casing : {true, false})
+                for (const auto& town : region.settlements())
+                    for (const auto& road : town.roads) {
+                        if (rank(road.type) != level) continue;
+                        const auto style = style_of(road.type, road.width);
+                        if (casing) stroke(road, style.fill + 2 * style.casing, style.casing_color);
+                        else stroke(road, style.fill, style.fill_color);
+                    }
     }
     // The gang map: each turf washed in its holder's colour, its name and what hold is left.
     const auto pixels = [&](float metres) { return metres / (2 * extent) * area.width; };

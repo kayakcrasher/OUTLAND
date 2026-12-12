@@ -529,6 +529,9 @@ void Renderer::run() {
     float last_submit_seconds=0;
     StaticWorld static_world;
     RenderTexture2D scene_target{};
+    // Set when the driver refuses the offscreen scene buffer: the world is then drawn
+    // straight to the screen (no resolution scaling or FXAA) instead of staying black.
+    bool direct_scene=false;
     float npc_reconcile_timer=.5F;
 
     input::PointerEvents pointer_events;
@@ -7898,14 +7901,21 @@ void Renderer::run() {
         world_draw_stats().models=world_draw_stats().meshes=0;
         // (In device pixels: on a HiDPI browser screen the canvas holds more pixels than the screen's
         // CSS size the HUD is laid out in.)
-        const int scene_width=std::max(64,static_cast<int>(static_cast<float>(GetRenderWidth())*render_scale.scale()));
-        const int scene_height=std::max(64,static_cast<int>(static_cast<float>(GetRenderHeight())*render_scale.scale()));
-        if(scene_target.id==0 || scene_target.texture.width!=scene_width || scene_target.texture.height!=scene_height) {
+        const float scene_scale=direct_scene ? 1.0F : render_scale.scale();
+        const int scene_width=std::max(64,static_cast<int>(static_cast<float>(GetRenderWidth())*scene_scale));
+        const int scene_height=std::max(64,static_cast<int>(static_cast<float>(GetRenderHeight())*scene_scale));
+        if(!direct_scene && (scene_target.id==0 || scene_target.texture.width!=scene_width || scene_target.texture.height!=scene_height)) {
             // (Only the target changes: the recorded roads, houses and trees are world-space meshes
             // and stay - re-recording them all at every resolution step froze the browser.)
             if(scene_target.id!=0) UnloadRenderTexture(scene_target);
             scene_target=LoadRenderTexture(scene_width,scene_height);
             SetTextureFilter(scene_target.texture,TEXTURE_FILTER_BILINEAR);
+            if(!IsRenderTextureValid(scene_target) || !rlFramebufferComplete(scene_target.id)) {
+                TraceLog(LOG_WARNING,"RENDER: the scene buffer is incomplete on this driver - drawing the world directly");
+                UnloadRenderTexture(scene_target);
+                scene_target={};
+                direct_scene=true;
+            }
         }
         if(!driving) {
             const Vector3 shake=combat_feedback.shake();
@@ -8018,7 +8028,8 @@ void Renderer::run() {
                 EndTextureMode();
             }
         }
-        BeginTextureMode(scene_target);
+        if(direct_scene) BeginDrawing();
+        else BeginTextureMode(scene_target);
 
         // The sky is drawn before the world, pre-divided by the ambient multiply that follows.
         ClearBackground(world::sky::before_multiply(sky.horizon,sky.ambient));
@@ -9020,10 +9031,10 @@ void Renderer::run() {
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
             if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
         EndMode3D();
-        EndTextureMode();
-        BeginDrawing();
-        ClearBackground(BLACK);
-        {
+        if(!direct_scene) {
+            EndTextureMode();
+            BeginDrawing();
+            ClearBackground(BLACK);
             // FXAA (and a touch of sharpening when the scene is drawn below the screen's
             // resolution) on the way to the screen; FAST graphics skips it.
             const bool smooth=render::present_begin(scene_target.texture,screen_width,screen_height,settings.graphics!=game::GameSettings::Graphics::Fast);
