@@ -1,4 +1,5 @@
 #include "outland/game/HomeScreen.hpp"
+#include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include "outland/net/LanSession.hpp"
 #include <algorithm>
@@ -33,6 +34,20 @@ Rectangle HomeScreen::lan_button(int w,int h) { return mode_button(static_cast<i
 Rectangle HomeScreen::slot_button(int index,int w,int h) { return box(150,250+index*96,520,80,w,h); }
 Rectangle HomeScreen::erase_button(int index,int w,int h) { return box(684,250+index*96+18,96,44,w,h); }
 Rectangle HomeScreen::back_button(int w,int h) { return box(330,560,240,52,w,h); }
+Rectangle HomeScreen::settings_button(int w,int h) { return box(730,24,150,44,w,h); }
+std::vector<Rectangle> HomeScreen::focusable(int w,int h) const {
+    std::vector<Rectangle> out;
+    if(slots_open_) {
+        for(int i=0;i<slot_count;++i) out.push_back(slot_button(i,w,h));
+        out.push_back(back_button(w,h));
+        return out;
+    }
+    out.push_back(difficulty_button(w,h));
+    for(int i=0;i<static_cast<int>(modes.size());++i) out.push_back(mode_button(i,w,h));
+    if(net::LanSession::supported()) out.push_back(lan_button(w,h));
+    out.push_back(settings_button(w,h));
+    return out;
+}
 GameMode HomeScreen::update(int w,int h) {
     std::vector<Vector2> points;
     const auto buffered=input::PointerEvents::presses();
@@ -44,20 +59,30 @@ GameMode HomeScreen::update(int w,int h) {
     }
     if(buffered.empty() && count==0 && previous_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) points.push_back(GetMousePosition());
     previous_=std::move(current);
+    // A controller: the D-pad or stick moves the highlight, A presses it (as a click on it would).
+    {
+        const auto items=focusable(w,h);
+        if(focus_>=static_cast<int>(items.size())) focus_=-1;
+        if(const int step=input::gamepad::menu_vertical();step!=0) focus_=input::gamepad::move_focus(focus_,step,static_cast<int>(items.size()));
+        if(input::gamepad::menu_accept()) {
+            if(focus_<0) focus_=0;
+            else {const auto r=items[static_cast<std::size_t>(focus_)];points.push_back({r.x+r.width/2,r.y+r.height/2});}
+        }
+    }
     if(slots_open_) {
         // The campaign's save slots.
         for(const auto p:points) {
-            if(CheckCollisionPointRec(p,back_button(w,h))) {slots_open_=false;erase_armed_=0;return GameMode::Home;}
+            if(CheckCollisionPointRec(p,back_button(w,h))) {slots_open_=false;erase_armed_=0;focus_=-1;return GameMode::Home;}
             for(int i=0;i<slot_count;++i) {
                 if(slots_[static_cast<std::size_t>(i)].used && CheckCollisionPointRec(p,erase_button(i,w,h))) {
                     if(erase_armed_==i+1 && GetTime()<erase_until_) {erase_=i+1;erase_armed_=0;}
                     else {erase_armed_=i+1;erase_until_=GetTime()+4;}
                     return GameMode::Home;
                 }
-                if(CheckCollisionPointRec(p,slot_button(i,w,h))) {slot_=i+1;slots_open_=false;erase_armed_=0;return GameMode::Explore;}
+                if(CheckCollisionPointRec(p,slot_button(i,w,h))) {slot_=i+1;slots_open_=false;erase_armed_=0;focus_=-1;return GameMode::Explore;}
             }
         }
-        if(IsKeyPressed(KEY_ESCAPE)) slots_open_=false;
+        if(IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) {slots_open_=false;focus_=-1;}
         return GameMode::Home;
     }
     for(const auto p:points) {
@@ -68,11 +93,12 @@ GameMode HomeScreen::update(int w,int h) {
         for(int i=0;i<static_cast<int>(modes.size());++i) if(CheckCollisionPointRec(p,mode_button(i,w,h))) {
             if(modes[i]==GameMode::Explore) {
                 if(auto_slot_>0) {slot_=auto_slot_;return GameMode::Explore;}
-                slots_open_=true;erase_armed_=0;return GameMode::Home;
+                slots_open_=true;erase_armed_=0;if(focus_>=0) focus_=0;return GameMode::Home;
             }
             selected_=modes[i];return selected_;
         }
         if(net::LanSession::supported() && CheckCollisionPointRec(p,lan_button(w,h))) {lan_=true;return GameMode::Home;}
+        if(CheckCollisionPointRec(p,settings_button(w,h))) {settings_=true;return GameMode::Home;}
     }
     return GameMode::Home;
 }
@@ -111,12 +137,19 @@ void HomeScreen::draw(int w,int h) const {
         button(back_button(w,h),"BACK",s);
         const auto footer=box(30,670,840,35,w,h);
         draw_text("The game saves itself as you play; SAVE GAME in the menu saves now.",static_cast<int>(footer.x),static_cast<int>(footer.y),std::max(10,static_cast<int>(16*s)),GRAY);
+        if(const auto items=focusable(w,h);focus_>=0 && focus_<static_cast<int>(items.size()))
+            DrawRectangleRoundedLinesEx(items[static_cast<std::size_t>(focus_)],.15F,8,3,Color{230,170,60,255});
         return;
     }
     button(difficulty_button(w,h),TextFormat("BR BOTS: %s",ai::bot_level_name(bot_level_)),s);
     for(int i=0;i<static_cast<int>(modes.size());++i) button(mode_button(i,w,h),labels[i],s);
     if(net::LanSession::supported()) button(lan_button(w,h),"LAN PLAY - SAME WI-FI",s);
+    button(settings_button(w,h),"SETTINGS",s*.8F);
+    if(const auto items=focusable(w,h);focus_>=0 && focus_<static_cast<int>(items.size()))
+        DrawRectangleRoundedLinesEx(items[static_cast<std::size_t>(focus_)],.15F,8,3,Color{230,170,60,255});
     const auto footer=box(30,670,840,35,w,h);
-    draw_text("BR: last survivor | Campaign: come home to Verda - three save slots",static_cast<int>(footer.x),static_cast<int>(footer.y),std::max(10,static_cast<int>(16*s)),GRAY);
+    draw_text(input::gamepad::available() ? "BR: last survivor | Campaign: come home to Verda | Controller: D-pad / stick to choose, A to play"
+                                          : "BR: last survivor | Campaign: come home to Verda - three save slots",
+              static_cast<int>(footer.x),static_cast<int>(footer.y),std::max(10,static_cast<int>(16*s)),GRAY);
 }
 }

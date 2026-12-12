@@ -82,11 +82,11 @@ int main() {
         }
         assert(count==30);
     }
-    gun.update(.05F,input,high,world);assert(gun.events().shots==0);
-    input.fire=false;gun.update(.05F,input,high,world);
-    input.fire=true;gun.update(.05F,input,high,world);assert(gun.events().dry_fire);
+    // Empty with rounds in reserve: the held trigger reloads (no dry click), as in other shooters.
+    gun.update(.05F,input,high,world);
+    assert(gun.events().shots==0 && !gun.events().dry_fire && gun.reload_remaining()>0);   // (it began as the last round went)
     input.reload=true;
-    gun.update(.05F,input,high,world);assert(gun.events().reload_started && gun.events().shots==0);
+    gun.update(.05F,input,high,world);assert(!gun.events().reload_started && gun.events().shots==0);   // (already loading)
     input.reload=false;input.fire=false;
     for(int i=0;i<45;++i) gun.update(.05F,input,high,world);
     assert(gun.ammo().loaded==30 && gun.ammo().reserve==90 && gun.reload_remaining()==0);
@@ -94,6 +94,18 @@ int main() {
     assert(gun.collect_ammo()==0 && gun.ammo().reserve==120);
     input.reload=true;gun.update(.05F,input,high,world);
     assert(!gun.events().reload_started);input.reload=false;
+    {
+        // Empty with nothing left to load: the trigger only clicks.
+        WeaponSystem dry;
+        dry.reset(false);
+        input.fire=true;
+        for(int i=0;i<200;++i) {dry.update(.05F,input,high,world);input.fire=(i%2)==0;}
+        while(dry.ammo().reserve>0 || dry.reload_remaining()>0 || dry.ammo().loaded>0) {input.fire=!input.fire;dry.update(.05F,input,high,world);}
+        input.fire=false;dry.update(.05F,input,high,world);
+        input.fire=true;dry.update(.05F,input,high,world);
+        assert(dry.events().dry_fire && !dry.events().reload_started);
+        input.fire=false;
+    }
 
     // Pistol is semiautomatic, even if fire is held for several seconds.
     assert(gun.select(WeaponId::Pistol) && gun.selected()==WeaponId::Pistol);

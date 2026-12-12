@@ -99,7 +99,10 @@ it helps thumbs on a phone.
 | Map | VIEW / BACK |
 | Pause | MENU / START. In the pause menu, the map, the bag and the shops, B or START backs out |
 
-The menus' own buttons are still clicked or tapped. The code is in `input::gamepad`
+**Menus with a controller:** on the home screen, the campaign's save slots, the pause menu and
+SETTINGS, the D-pad or a flick of the left stick moves a highlight and A presses it. On a setting,
+left and right are its - and +. B goes back. (Rebinding keys on the CONTROLS page is still done with
+the keyboard and mouse.) The code is in `input::gamepad`
 (`include/outland/input/Gamepad.hpp`), merged into `InputSystem` beside the keys
 (`outland_combat_input_tests` plays a virtual pad).
 
@@ -127,6 +130,11 @@ Aboard a helicopter: **SPACE** / the touch **JUMP** button (or USE) jumps; for t
 stick glides (forward), dives (forward while looking down) or holds back; **SPACE / JUMP opens the
 parachute** (it opens by itself at 150 m). Under the canopy it steers where you look, forward
 speeds up, back brakes. Shooting waits for the ground. Details: `docs/battle-royale-drop.md`.
+
+## Home screen
+
+**SETTINGS** (top right) opens the same settings page as the pause menu, so the look, the screen
+and the sound can be set before a game starts. BACK or ESC returns to the menu.
 
 ## Pause menu
 
@@ -186,6 +194,10 @@ On phones, vibration runs in the Android app and in Android browsers. iPhones' S
 The code is in `game::feel::Haptics` (`outland_haptics_tests`), `platform::vibrate` (JNI to `GameActivity.vibrate` on Android, which needs the `VIBRATE` permission, or `navigator.vibrate` in browsers) and `GunAudio`. The new sounds come from `tools/generate_weapon_audio.py`.
 
 ## Gunplay
+
+**Reloading:** an empty gun reloads by itself as you pull the trigger (or as the last round goes, if
+you hold it), as in other shooters; R / LOAD still reloads any time. With no rounds left to load, the
+trigger only clicks and the HUD says OUT OF AMMO.
 
 The view takes 65% of each shot's kick, so a spray is easier to hold on target. The rest of the kick still shows in the crosshair's spread.
 

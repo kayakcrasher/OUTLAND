@@ -45,4 +45,15 @@ float right_trigger();
 bool menu_pressed();
 bool back_pressed();
 
+// Menus: the D-pad, or a flick of the left stick, moves a highlight (-1 up / left, +1 down /
+// right, 0 none this frame); A chooses what it is on. Call each at most once a frame.
+int menu_vertical();
+int menu_horizontal();
+bool menu_accept();
+// One step of a flicked stick axis: fires once as it crosses out of the middle, again only
+// after it comes back (`armed` carries that between frames).
+int flick(float axis, bool& armed);
+// Moves a menu highlight `focus` (-1: none yet) by `step` over `count` items, wrapping round.
+int move_focus(int focus, int step, int count);
+
 } // namespace outland::input::gamepad

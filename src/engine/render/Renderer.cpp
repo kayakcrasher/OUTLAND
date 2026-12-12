@@ -557,6 +557,7 @@ void Renderer::run() {
     net::LanSession lan;
     game::LanScreen lan_screen;
     game::lan::LanPlay lan_play;
+    bool home_settings=false;   // the home screen's SETTINGS: the pause menu's settings page, before playing
     bool lan_screen_open=false,lan_match=false,lan_restart=false,lan_death_sent=false,lan_host_lost=false,lan_fired=false;
     std::uint64_t lan_seed=0;
     float lan_state_wait=0,lan_snapshot_wait=0;
@@ -1965,9 +1966,9 @@ void Renderer::run() {
             game::GameMode::Home
         ) {
             // ESC on the home screen quits a PC game; a browser tab or a phone app is closed by its own controls.
-            if (can_quit_game && !lan_screen_open && IsKeyPressed(KEY_ESCAPE)) break;
+            if (can_quit_game && !lan_screen_open && !home_settings && IsKeyPressed(KEY_ESCAPE)) break;
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
-            if(pause_menu.is_open()) pause_menu.close();
+            if(pause_menu.is_open() && !home_settings) pause_menu.close();
             input_system.update(screen_width, screen_height, true, true);
 #ifdef OUTLAND_DEV_TOOLS
             creator_controller.set_enabled(false);
@@ -2021,9 +2022,16 @@ void Renderer::run() {
                 }
                 lan_start=lan.take_start();
                 if(lan_start) lan_screen_open=false;
+            } else if(home_settings) {
+                // SETTINGS from the home screen: the same page as in play; BACK or ESC returns.
+                const auto result=pause_menu.update(settings,screen_width,screen_height,IsWindowFocused(),GetFrameTime(),can_quit_game);
+                if(result==game::PauseMenu::Result::SettingsChanged) {apply_settings();store_settings();}
+                if(result==game::PauseMenu::Result::EditTouchLayout) pause_menu.set_status("Touch layout: edit it during play (MENU > SETTINGS)");
+                if(!pause_menu.is_open()) home_settings=false;
             } else {
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : home_screen.update(screen_width,screen_height);
                 if(home_screen.take_lan()) {lan_screen_open=true;lan.browse();}
+                if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
                 if(const int erase=home_screen.take_erase();erase>0) {
                     const std::filesystem::path loot=game::inventory::LootSave::slot_path(map_path,erase);
@@ -2060,6 +2068,7 @@ void Renderer::run() {
             BeginDrawing();
             if(lan_screen_open) lan_screen.draw(screen_width,screen_height,lan,lan_name);
             else home_screen.draw(screen_width,screen_height);
+            if(home_settings || !pause_menu.is_open()) pause_menu.draw(settings,screen_width,screen_height,&sign_renderer.font(),can_quit_game);   // (and its status line)
             EndDrawing();
 
             if (
@@ -9178,7 +9187,9 @@ void Renderer::run() {
                 24,screen_height-39,16,ORANGE);
             else if(weapons.available() && weapons.ammo().loaded==0 && !weapons.unlimited()) {
                 // Only what needs doing: no standing list of controls (they are in the menu).
-                const std::string line=touch_ui ? std::string("EMPTY - LOAD TO RELOAD") : "EMPTY - "+key_of(input::Action::Reload)+" TO RELOAD";
+                // (FIRE reloads an empty gun too; with nothing left to load, say so.)
+                const std::string line=weapons.ammo().reserve==0 ? std::string("OUT OF AMMO - FIND MORE OR SWITCH GUNS")
+                                       : touch_ui ? std::string("EMPTY - FIRE OR LOAD TO RELOAD") : "EMPTY - FIRE OR "+key_of(input::Action::Reload)+" TO RELOAD";
                 DrawText(line.c_str(),24,screen_height-39,12,ORANGE);
             }
         }

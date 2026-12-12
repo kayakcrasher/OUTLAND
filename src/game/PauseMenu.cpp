@@ -86,6 +86,8 @@ int rows_per_column() { return static_cast<int>((input::action_count + 1) / 2); 
 void PauseMenu::open() {
     open_ = true;
     warm_ = true;
+    standalone_ = false;
+    focus_ = -1;
     page_ = Page::Main;
     capturing_ = -1;
     restart_armed_ = 0;
@@ -188,8 +190,8 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
     }
     Result result = Result::None;
     const auto back = [&] {
-        if (page_ == Page::Main) result = Result::Resume;
-        else page_ = Page::Main;
+        if (page_ == Page::Main || standalone_) result = Result::Resume;
+        else { page_ = Page::Main; focus_ = -1; }
     };
     if (focused && (IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) && !warm_) back();
     const auto changed = [&] { if (result == Result::None) result = Result::SettingsChanged; };
@@ -197,14 +199,16 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
         const float next = std::clamp(std::round((value + by) * 100) / 100, lo, hi);
         if (next != value) { value = next; changed(); }
     };
-    for (const auto& p : clicks(focused)) {
+    auto pressed_at = clicks(focused);
+    if (focused && !warm_) pad_clicks(pressed_at, width, height, can_quit_game);
+    for (const auto& p : pressed_at) {
         if (page_ == Page::Main) {
             for (int i = 0; i < (can_quit_game ? 7 : 6); ++i) {
                 if (!CheckCollisionPointRec(p, main_button(i, width, height))) continue;
                 switch (i) {
                 case 0: result = Result::Resume; break;
-                case 1: page_ = Page::Settings; break;
-                case 2: page_ = Page::Controls; break;
+                case 1: page_ = Page::Settings; focus_ = focus_ >= 0 ? 0 : -1; break;
+                case 2: page_ = Page::Controls; focus_ = -1; break;
                 case 3: result = Result::Save; break;
                 case 4:
                     // Twice, so a stray tap never throws a match away.
@@ -222,7 +226,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
             }
             continue;
         }
-        if (CheckCollisionPointRec(p, footer_button(0, page_, width, height))) { page_ = Page::Main; continue; }
+        if (CheckCollisionPointRec(p, footer_button(0, page_, width, height))) { back(); continue; }
         if (CheckCollisionPointRec(p, footer_button(1, page_, width, height))) {
             if (page_ == Page::Settings) settings.reset_controls();
             else settings.bindings = input::Bindings::defaults();
@@ -291,6 +295,37 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
     return result;
 }
 
+void PauseMenu::pad_clicks(std::vector<Vector2>& out, int width, int height, bool can_quit_game) {
+    namespace pad = input::gamepad;
+    const auto centre = [](Rectangle r) { return Vector2{r.x + r.width / 2, r.y + r.height / 2}; };
+    const int vertical = pad::menu_vertical(), horizontal = pad::menu_horizontal();
+    const bool accept = pad::menu_accept();
+    if (page_ == Page::Controls) return;   // (rebinding is for keys; B / MENU go back)
+    if (page_ == Page::Main) {
+        const int count = (can_quit_game ? 7 : 6) + (leave_.empty() ? 0 : 1);
+        if (vertical != 0) focus_ = pad::move_focus(focus_, vertical, count);
+        if (accept) {
+            if (focus_ < 0) focus_ = 0;
+            else out.push_back(centre(main_button(focus_, width, height)));
+        }
+        return;
+    }
+    // SETTINGS: the rows top to bottom (left column, then right), then BACK and RESET.
+    const int count = row_count + 2;
+    if (vertical != 0) focus_ = pad::move_focus(focus_, vertical, count);
+    if (focus_ < 0) { if (accept || horizontal != 0) focus_ = 0; return; }
+    if (focus_ >= row_count) {
+        if (accept) out.push_back(centre(footer_button(focus_ - row_count, page_, width, height)));
+        return;
+    }
+    const auto row = static_cast<Row>(focus_);
+    if (toggle_row(row)) {
+        if (accept || horizontal != 0) out.push_back(centre(row_button(row, 1, width, height)));
+    } else if (horizontal != 0 || accept) {
+        out.push_back(centre(row_button(row, horizontal < 0 ? 0 : 1, width, height)));
+    }
+}
+
 void PauseMenu::draw(const GameSettings& settings, int width, int height, const Font* font, bool can_quit_game) const {
     const float s = scale_of(width, height);
     if (status_time_ > 0 && !status_.empty()) {
@@ -319,6 +354,7 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
             centred(font, label.c_str(), {r.x + r.width / 2, r.y + r.height / 2}, fit, ink);
         }
         centred(font, w.resumes, {p.x + p.width / 2, p.y + p.height - 22 * s}, 14 * s, dim);
+        if (focus_ >= 0) DrawRectangleRoundedLinesEx(main_button(focus_, width, height), .25F, 6, 3 * s, hot);
         return;
     }
     button(footer_button(0, page_, width, height), w.back, false, font, s);
@@ -376,6 +412,13 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
                 button(r, "+", false, font, s, 22);
                 centred(font, value, {(minus.x + minus.width + r.x) / 2, r.y + r.height / 2}, 18 * s, accent);
             }
+        }
+        // A controller's highlight: the whole row's controls (or BACK / RESET).
+        if (focus_ >= row_count) DrawRectangleRoundedLinesEx(footer_button(focus_ - row_count, page_, width, height), .25F, 6, 3 * s, hot);
+        else if (focus_ >= 0) {
+            const auto row = static_cast<Row>(focus_);
+            const auto a = row_button(row, toggle_row(row) ? 1 : 0, width, height), b = row_button(row, 1, width, height);
+            DrawRectangleRoundedLinesEx({a.x - 4 * s, a.y - 2 * s, b.x + b.width - a.x + 8 * s, a.height + 4 * s}, .25F, 6, 2 * s, hot);
         }
         return;
     }

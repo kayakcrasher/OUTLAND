@@ -199,7 +199,10 @@ void WeaponSystem::update(float dt,const WeaponInput& input,ShotPose pose,Combat
             if(unlimited_ || ammo().loaded>0) {
                 if(shoot(input,pose))pressed=false;
             } else if(!dry_announced) {
-                events_.dry_fire=pressed;dry_announced=true;
+                // Empty: the trigger reloads, as in other shooters, if there are rounds to load;
+                // only with none left does it click.
+                events_.dry_fire=pressed && ammo().reserve==0;dry_announced=true;
+                start_reload();
             }
         }
         simulate(step,world);

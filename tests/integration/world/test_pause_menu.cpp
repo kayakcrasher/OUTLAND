@@ -1,5 +1,7 @@
 #include "outland/game/PauseMenu.hpp"
 #include "outland/game/TouchLayoutEditor.hpp"
+#include "outland/game/HomeScreen.hpp"
+#include "outland/input/Gamepad.hpp"
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -137,6 +139,27 @@ int main() {
                   "- left of +");
         }
     }
+    // The home screen's SETTINGS button: on screen and clear of the menu's buttons.
+    for (const auto [w, h] : {std::pair{1280, 720}, std::pair{1920, 1080}, std::pair{844, 390}}) {
+        const Rectangle screen{0, 0, static_cast<float>(w), static_cast<float>(h)};
+        const auto settings = game::HomeScreen::settings_button(w, h);
+        check(inside(settings, screen), "home SETTINGS on screen");
+        check(!CheckCollisionRecs(settings, game::HomeScreen::difficulty_button(w, h)), "home SETTINGS clear of BR BOTS");
+        for (int i = 0; i < 5; ++i) check(!CheckCollisionRecs(settings, game::HomeScreen::mode_button(i, w, h)), "home SETTINGS clear of the modes");
+    }
+    // Controller menus: a flicked stick steps once per flick; the highlight wraps round.
+    {
+        namespace pad = input::gamepad;
+        bool armed = true;
+        check(pad::flick(.9F, armed) == 1 && pad::flick(.95F, armed) == 0 && pad::flick(.5F, armed) == 0, "one step per flick");
+        check(pad::flick(.1F, armed) == 0 && pad::flick(-.8F, armed) == -1, "back to the middle, then the other way");
+        check(pad::move_focus(-1, 1, 5) == 0 && pad::move_focus(-1, -1, 5) == 4, "first press lands on an end");
+        check(pad::move_focus(4, 1, 5) == 0 && pad::move_focus(0, -1, 5) == 4 && pad::move_focus(2, 1, 5) == 3, "the highlight wraps");
+        check(pad::move_focus(0, 1, 0) == -1, "nothing to highlight");
+        game::PauseMenu menu;
+        menu.open_settings();
+        check(menu.is_open() && menu.page() == Menu::Page::Settings && menu.focus() == -1, "home SETTINGS opens the settings page alone");
+    }
     if (failures) return 1;
-    std::cout << "[PASS] Pause menu layout on PC and phone screens; PC-style default keys; display settings\n";
+    std::cout << "[PASS] Pause menu layout on PC and phone screens; PC-style default keys; display settings; home SETTINGS; controller menus\n";
 }

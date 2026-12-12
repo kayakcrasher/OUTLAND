@@ -5,6 +5,7 @@
 #include "outland/game/campaign/Campaign.hpp"
 #include <array>
 #include <unordered_set>
+#include <vector>
 
 namespace outland::game {
 
@@ -25,6 +26,11 @@ public:
     static Rectangle lan_button(int width,int height);
     // LAN PLAY was pressed (the LAN screen opens); read once.
     bool take_lan() { const bool lan=lan_; lan_=false; return lan; }
+    // SETTINGS (top right): the pause menu's settings page, before playing; read once.
+    static Rectangle settings_button(int width,int height);
+    bool take_settings() { const bool open=settings_; settings_=false; return open; }
+    // A controller's highlight: which button A would press (-1: none, the pad not used yet).
+    [[nodiscard]] int focus() const { return focus_; }
 
     // CAMPAIGN opens the three save slots: pick one to play (a used one carries on, an empty one
     // starts the story); ERASE (tapped twice) clears one; BACK closes them.
@@ -47,7 +53,10 @@ public:
 private:
     std::unordered_set<int> previous_;
     ai::BotLevel bot_level_{ai::BotLevel::Medium};
-    bool lan_{false};
+    bool lan_{false}, settings_{false};
+    int focus_{-1};
+    // The buttons a controller steps through, top to bottom, on the page showing.
+    std::vector<Rectangle> focusable(int width,int height) const;
     bool slots_open_{false};
     std::array<campaign::SlotInfo, slot_count> slots_{};
     int slot_{1}, erase_{0}, erase_armed_{0}, auto_slot_{0};

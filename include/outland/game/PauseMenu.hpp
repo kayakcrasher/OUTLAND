@@ -28,6 +28,10 @@ public:
 
     [[nodiscard]] bool is_open() const { return open_; }
     void open();
+    // The home screen's SETTINGS: the settings page alone; BACK (or ESC) closes it.
+    void open_settings() { open(); page_ = Page::Settings; standalone_ = true; }
+    // A controller's highlight on this page (-1: none).
+    [[nodiscard]] int focus() const { return focus_; }
     void close() { open_ = false; capturing_ = -1; }
     [[nodiscard]] Page page() const { return page_; }
     [[nodiscard]] bool capturing() const { return capturing_ >= 0; }
@@ -52,7 +56,11 @@ public:
 
 private:
     std::vector<Vector2> clicks(bool focused);
-    bool open_{false}, warm_{true};
+    bool open_{false}, warm_{true}, standalone_{false};
+    int focus_{-1};
+    // A controller: the D-pad / stick moves the highlight over this page's buttons, A presses it,
+    // and on a setting left and right press its - and +. Adds the presses to `out`.
+    void pad_clicks(std::vector<Vector2>& out, int width, int height, bool can_quit_game);
     Page page_{Page::Main};
     int capturing_{-1}, capture_slot_{0}, capture_wait_{0};
     std::string status_;
