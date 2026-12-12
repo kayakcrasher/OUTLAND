@@ -20,7 +20,7 @@ struct GameSettings {
     static constexpr double news_after_hours = 3;
 
     float look_sensitivity{1.0F};   // touch: swipe across half the screen's height turns 90 degrees at 1.0
-    float mouse_sensitivity{1.0F};  // mouse: .0012 radians per pixel at 1.0
+    float mouse_sensitivity{1.0F};  // mouse: .0008 radians per pixel at 1.0 (InputSystem)
     float aim_sensitivity{.8F};     // extra factor while aiming down sights (on top of the zoom)
     bool invert_y{false};
     bool aim_toggle{false};         // mouse: a click on AIM toggles the sights instead of holding

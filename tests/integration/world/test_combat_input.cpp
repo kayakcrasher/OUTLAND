@@ -214,7 +214,7 @@ int main() {
     right_down=false; input.set_mouse_look(true,{}); input.update(1280,720);
     right_down=true; input.set_mouse_look(true,{100,-50});
     input.update(1280,720); assert(input.player().aim && input.player().reload && input.player().next_weapon);
-    assert(std::abs(input.player().look_dx-.12F)<1e-5F && std::abs(input.player().look_dy+.06F)<1e-5F);
+    assert(std::abs(input.player().look_dx-.08F)<1e-5F && std::abs(input.player().look_dy+.04F)<1e-5F);   // .0008 rad a pixel
     input.update(1280,720,false); assert(!input.player().aim && !input.player().reload && !input.player().next_weapon);
     right_down=key_weapon=key_reload=false;
     mouse_down=true; input.update(1280,720); assert(input.player().fire);

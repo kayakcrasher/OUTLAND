@@ -460,8 +460,17 @@ bool WorldCollision::blocked_impl(
                asset.model_path.ends_with("civic/mechanic_shop.glb") || asset.model_path.ends_with("civic/car_lot.glb") ||
                asset.model_path.ends_with("civic/truck_depot.glb") || asset.model_path.ends_with("civic/parking_garage.glb") ||
                elevated(asset);
+            // Lamps and signals: a car hits the post, not the box round the arms reaching over the road.
+            if(vehicle && asset.collision && post_model(asset)) {
+                const Post post=post_of(asset);
+                const float dx=position.x-post.x,dz=position.z-post.z,reach=player_radius+post.radius;
+                return dx*dx+dz*dz<reach*reach;
+            }
+            // Everything else with a model: a car meets its real shape at bumper and roof height,
+            // never its bounding box - a porch, a carport, an awning, a barn's open bay or a tree's
+            // canopy would be an invisible wall round open ground.
             if(vehicle && asset.collision && asset.vehicle.definition.empty() && !asset.model_path.empty() &&
-               (drive_in || std::max(asset.size.x,asset.size.z)>=large_model)) {
+               (drive_in || std::max(asset.size.x,asset.size.z)>=large_model || MeshCollisionLibrary::get(asset.model_path))) {
                 const float far=asset.size.x+asset.size.z+player_radius;
                 if(std::abs(position.x-asset.position.x)>far || std::abs(position.z-asset.position.z)>far) return false;
                 const auto* mesh=MeshCollisionLibrary::get(asset.model_path);
@@ -473,15 +482,12 @@ bool WorldCollision::blocked_impl(
                 const float dx=position.x-asset.position.x,dz=position.z-asset.position.z,yaw=asset.rotation_y*DEG2RAD;
                 const Vector3 local{dx*std::cos(yaw)-dz*std::sin(yaw),0,dx*std::sin(yaw)+dz*std::cos(yaw)};
                 const float base=position.y-asset.position.y;
-                for(const float height:{.55F,1.1F,1.6F})
-                    if(mesh->sphere_blocked({local.x,base+height,local.z},std::max(.15F,player_radius)))return true;
+                // (From a low planter or a wall's foot at the bumper to the eaves at the roof; each probe
+                // clear of the lowest 0.25 m, so a kerb or a paved edge is driven over, as a real one is.)
+                const float probe=std::max(.15F,player_radius);
+                for(const float height:{.35F,.75F,1.2F,1.6F})
+                    if(mesh->sphere_blocked({local.x,base+std::max(height,.25F+probe),local.z},probe))return true;
                 return false;
-            }
-            // Lamps and signals: a car hits the post, not the box round the arms reaching over the road.
-            if(vehicle && asset.collision && post_model(asset)) {
-                const Post post=post_of(asset);
-                const float dx=position.x-post.x,dz=position.z-post.z,reach=player_radius+post.radius;
-                return dx*dx+dz*dz<reach*reach;
             }
             if(!asset.vehicle.definition.empty() || (!asset.model_path.empty() && asset.collision)) {
                 if(!asset.vehicle.definition.empty() && !asset.vehicle.enabled)return false;

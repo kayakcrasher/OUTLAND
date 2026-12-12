@@ -216,6 +216,27 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_north_corner_tavern_2", .name = "Corner tavern (neon in the windows, blade sign, flat upstairs)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/north/corner_tavern_2.glb", .thumbnail_path = "", .footprint = {12.30F, 17.75F, 7.90F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_bungalow_cream", .name = "Garden quarter bungalow (cream) - a Chicago bungalow in Verda's colours (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/bungalow_cream.glb", .thumbnail_path = "", .footprint = {10.20F, 18.20F, 6.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_bungalow_sky", .name = "Garden quarter bungalow (sky) - a Chicago bungalow in Verda's colours (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/bungalow_sky.glb", .thumbnail_path = "", .footprint = {10.20F, 18.20F, 6.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_bungalow_sage", .name = "Garden quarter bungalow (sage) - a Chicago bungalow in Verda's colours (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/bungalow_sage.glb", .thumbnail_path = "", .footprint = {10.20F, 18.20F, 6.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_bungalow_rose", .name = "Garden quarter bungalow (rose) - a Chicago bungalow in Verda's colours (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/bungalow_rose.glb", .thumbnail_path = "", .footprint = {10.20F, 18.20F, 6.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_ground_garden_plaza", .name = "Garden quarter plaza - lawn, fountain, flower beds, benches", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/garden_plaza.glb", .thumbnail_path = "", .footprint = {27.00F, 27.00F, 3.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_ground_linear_park", .name = "Linear park strip - walk, flower beds, benches, hedge (92 x 18 m)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/linear_park.glb", .thumbnail_path = "", .footprint = {92.00F, 18.00F, 1.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_ground_garden_walk", .name = "Paved front walk with kerbs (92 x 3 m)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/garden_walk.glb", .thumbnail_path = "", .footprint = {92.00F, 3.00F, 0.12F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_north_l_deck", .name = "The L - elevated railway deck, 20 m (two tracks)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/north/l_deck.glb", .thumbnail_path = "", .footprint = {7.60F, 20.00F, 7.10F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

@@ -46,13 +46,11 @@ EM_JS(int, outland_pointer_install, (), {
     canvas.addEventListener('mousedown', function() {
         if (Module['outlandWantLock'] && document.pointerLockElement !== canvas) Module['outlandLock']();
     }, true);
+    // The lock keeps the operating system's pointer speed (no unadjustedMovement): raw counts
+    // from a gaming mouse (1600-16000 dpi) turn the view several times too fast, and ignore the
+    // speed the player has set the pointer to.
     Module['outlandLock'] = function() {
-        try {
-            var r = canvas.requestPointerLock({unadjustedMovement: true});
-            if (r && r.catch) r.catch(function() {
-                try { var q = canvas.requestPointerLock(); if (q && q.catch) q.catch(function() {}); } catch (e) {}
-            });
-        } catch (e) {}
+        try { var r = canvas.requestPointerLock(); if (r && r.catch) r.catch(function() {}); } catch (e) {}
     };
     return 1;
 });
@@ -101,10 +99,13 @@ int settle = 0; // frames to ignore after the desktop cursor is captured (it jum
 using MouseCallback = void (*)(GLFWwindow *, int, int, int);
 using SetCallback = MouseCallback (*)(GLFWwindow *, MouseCallback);
 using GetCursor = void (*)(GLFWwindow *, double *, double *);
+using SetInputMode = void (*)(GLFWwindow *, int, int);
+constexpr int glfw_raw_mouse_motion = 0x00033005;
 GLFWwindow *window = nullptr;
 MouseCallback previous = nullptr;
 SetCallback set_callback = nullptr;
 GetCursor get_cursor = nullptr;
+SetInputMode set_input_mode = nullptr;
 void capture(GLFWwindow *source, int button, int action, int mods) {
     if (source == window && button == MOUSE_BUTTON_LEFT && action == 1 && pending_count < limit) {
         double x = 0, y = 0;
@@ -127,6 +128,7 @@ PointerEvents::PointerEvents() {
         reinterpret_cast<GLFWwindow *(*)()>(dlsym(RTLD_DEFAULT, "glfwGetCurrentContext"));
     set_callback = reinterpret_cast<SetCallback>(dlsym(RTLD_DEFAULT, "glfwSetMouseButtonCallback"));
     get_cursor = reinterpret_cast<GetCursor>(dlsym(RTLD_DEFAULT, "glfwGetCursorPos"));
+    set_input_mode = reinterpret_cast<SetInputMode>(dlsym(RTLD_DEFAULT, "glfwSetInputMode"));
     if (!context || !set_callback || !get_cursor)
         return;
     window = context();
@@ -177,7 +179,15 @@ void PointerEvents::capture_mouse(bool want) {
 #ifdef __EMSCRIPTEN__
     if (want != want_lock) outland_pointer_want_lock(want ? 1 : 0);
 #elif !defined(__ANDROID__)
-    if (want && !cursor_disabled && IsWindowFocused()) { DisableCursor(); cursor_disabled = true; settle = 2; }
+    if (want && !cursor_disabled && IsWindowFocused()) {
+        DisableCursor();
+        // raylib turns on GLFW's raw mouse motion with the captured cursor: raw counts from a
+        // gaming mouse ignore the pointer speed the player set and spin the view. Keep the
+        // operating system's pointer motion, as the web build does.
+        if (window && set_input_mode) set_input_mode(window, glfw_raw_mouse_motion, 0);
+        cursor_disabled = true;
+        settle = 2;
+    }
     if (!want && cursor_disabled) { EnableCursor(); cursor_disabled = false; }
 #endif
     want_lock = want;

@@ -3442,6 +3442,161 @@ void sovagejo_county(Kit& kit, world::VerdaRegion& region) {
     kit.report.county_donors += donors;
 }
 
+// Trees (the kit's, by id) within reach of a lamp, a signal, a fence or a post, or of a tree before
+// them: taken out. Returns how many.
+int crowded_trees(world::VerdaRegion& region) {
+    std::vector<Vector3> props;
+    for (const auto& town : region.settlements())
+        for (const auto& a : town.assets) {
+            if (!a.collision || a.id.starts_with("creator_kit_tree_") || !a.vehicle.definition.empty() || a.model_path.empty()) continue;
+            const bool slim = a.model_path.find("street_light") != std::string::npos || a.model_path.find("lamppost") != std::string::npos ||
+                              a.model_path.find("traffic_light") != std::string::npos || a.model_path.find("ence") != std::string::npos ||
+                              std::max(a.size.x, a.size.z) < 3;
+            if (slim) props.push_back(a.position);
+        }
+    std::vector<Vector3> kept;
+    int removed = 0;
+    for (auto& town : region.editable_settlements())
+        std::erase_if(town.assets, [&](const world::WorldAsset& a) {
+            if (!a.id.starts_with("creator_kit_tree_")) return false;
+            const auto near = [&](const std::vector<Vector3>& list, float reach) {
+                return std::any_of(list.begin(), list.end(), [&](Vector3 p) {return std::hypot(p.x - a.position.x, p.z - a.position.z) < reach;});
+            };
+            if (near(props, 1.3F) || near(kept, 1.5F)) {++removed; return true;}
+            kept.push_back(a.position);
+            return false;
+        });
+    world::physics::WorldCollision::invalidate_index();
+    return removed;
+}
+
+// ------------------------------------------------------------------ Ĝardenkvartalo
+// The garden quarter: the two pockets inside La Levita's curves, west and east of Norda Kvartalo
+// and behind the suburbs' north row, where the land was rough and empty (levelled now:
+// layout::garden_outside). Norda Kvartalo's street at z = -252 carries on out of each into a
+// garden street that ends in a ring round a round garden with a fountain (Placo Ĝardeno). Along
+// its south side the two styles meet on one street: Chicago's greystone three-flats, a brick
+// walk-up with a mural and a corner tavern at the avenue, and between them Chicago bungalows in
+// Verda's pastel render, each in a front garden with a picket fence and a tree. Along the north
+// side a linear park runs under the L - a walk, flower beds, benches, a hedge, trees - and lamps
+// light both sides. Every building is enterable; the flats and bungalows are homes, the taverns
+// pubs. Built last, so nothing else moves for it.
+void garden_quarter(Kit& kit, world::VerdaRegion& region) {
+    auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    const std::string north = city + "north/";
+    constexpr float street_z = -252, street_w = 12, ring_r = 18, ring_w = 8, centre_x = 296;
+    int homes = 0, parked = 0;
+    for (const float sx : {-1.0F, 1.0F}) {
+        const auto X = [&](float along) { return sx * along; };
+        const auto at = [&](float along, float z) { return Vector3{X(along), world::terrain::TerrainHeight::sample(X(along), z), z}; };
+        // The garden street and the ring round the plaza.
+        std::vector<world::Road> roads;
+        const float stem = centre_x - ring_r;
+        roads.push_back({{X(grid_edge_x), 0, street_z}, {X(stem), 0, street_z}, street_w, world::RoadType::Asphalt});
+        for (int k = 0; k < 8; ++k) {
+            const float a0 = static_cast<float>(k) * PI / 4, a1 = static_cast<float>(k + 1) * PI / 4;
+            roads.push_back({{X(centre_x - ring_r * std::cos(a0)), 0, street_z + ring_r * std::sin(a0)},
+                             {X(centre_x - ring_r * std::cos(a1)), 0, street_z + ring_r * std::sin(a1)}, ring_w, world::RoadType::Asphalt});
+        }
+        for (const auto& road : roads) capital->roads.push_back(road);
+        kit.add_roads(roads);
+        // Placo Ĝardeno: the round garden inside the ring; lamps round its outside.
+        kit.put(city + "ground/garden_plaza.glb", at(centre_x, street_z), 0, true);
+        for (int k = 1; k < 8; k += 2) {
+            const float a = static_cast<float>(k) * PI / 4;
+            const float r = ring_r + ring_w * .5F + 1.4F;
+            kit.put(urban + "Traffic lights/street_light.glb", at(centre_x - r * std::cos(a), street_z + r * std::sin(a)),
+                    std::atan2(sx * std::cos(a), -std::sin(a)) * RAD2DEG, true);
+        }
+        // The linear park along the north side, under the L (its walk to the street: yaw 180);
+        // trees along its back, before the hedge.
+        const float park_z = street_z - street_w * .5F - 9.6F;
+        kit.put(city + "ground/linear_park.glb", at(226, park_z), 180, true);
+        for (float a = 186; a <= 266; a += 13) kit.tree(at(a, park_z - 6.4F));
+        // The south side: a paved walk, then the row - the two styles on one street.
+        const float walk_z = street_z + street_w * .5F + 1.6F;
+        kit.put(city + "ground/garden_walk.glb", at(226, walk_z), 0, true, false);
+        const float front = walk_z + 1.6F;   // the Chicago buildings' fronts on the walk's back edge
+        struct Piece { char kind; float width; };
+        // T corner tavern, F three-flat, M walk-up with a mural, B bungalow ('_' a garden gap).
+        static constexpr Piece row[]{{'T', 12.3F}, {'F', 8}, {'F', 8}, {'_', 2}, {'B', 10.2F}, {'_', 2}, {'B', 10.2F},
+                                     {'_', 2}, {'M', 16.3F}, {'_', 2}, {'B', 10.2F}};
+        static constexpr const char* bungalows[]{"cream", "sky", "rose", "sage", "sky", "cream"};
+        // (The tavern on the corner where Norda Kvartalo's 16 m street becomes the garden street, its
+        // lot clear of that street's end.)
+        float along = grid_edge_x + 9.6F;
+        int piece = 0;
+        for (const auto& p : row) {
+            const float mid = along + p.width * .5F;
+            along += p.width;
+            if (p.kind == '_') continue;
+            const auto pick = hash(static_cast<std::uint32_t>(8300 + piece * 17 + (sx > 0 ? 5 : 0)));
+            std::string model;
+            float half_d = 9, depth = 18, setback = 9;
+            switch (p.kind) {
+                case 'T': model = "corner_tavern_" + std::to_string(1 + pick % 2); half_d = 8; depth = 16; setback = 8; break;
+                case 'F': model = std::string("three_flat_") + (pick % 3 ? "grey_" : "buff_") + std::to_string(1 + (pick / 3) % 2); break;
+                case 'M': model = std::string("walkup_") + (pick % 2 ? "red" : "brown") + "_mural_" + (sx < 0 ? "verda" : "geometrio"); break;
+                default: model = std::string("bungalow_") + bungalows[(static_cast<std::size_t>(piece) + (sx > 0 ? 3U : 0U)) % 6]; half_d = 7.5F; depth = 15; setback = 13.5F; break;
+            }
+            ++piece;
+            // (Fronts to the street, -z: yaw 0. A bungalow stands back in its front garden.)
+            const Vector3 o = at(mid, front + setback);
+            if (!kit.claim({o.x, 0, o.z - (p.kind == 'B' ? 1.0F : 0.0F)}, p.width * .5F, half_d + (p.kind == 'B' ? 3.0F : 1.0F), 0)) continue;
+            if (!kit.put(north + model + ".glb", o, 0)) continue;
+            ++kit.report.garden_buildings;
+            ++kit.report.buildings;
+            dev::KitBuilding inside;
+            inside.origin = o;
+            inside.yaw = 0;
+            const bool flat3 = p.kind == 'F', tavern = p.kind == 'T', bungalow = p.kind == 'B';
+            const float base = flat3 ? 1.2F : bungalow ? .9F : 0.0F, slab = .2F;
+            const float first = tavern ? 4.0F : 3.4F;
+            const float half_w = flat3 ? 3.8F : tavern ? 6.0F : bungalow ? 4.5F : 8.0F, run = std::round(first / .2F) * .28F;
+            inside.width = half_w * 2;
+            inside.depth = (half_d + (flat3 ? 1.8F : 0.0F)) * 2;
+            if (bungalow) inside.depth = (half_d + 1.8F) * 2;   // (its porch and steps out in front, like a stoop)
+            inside.storeys = flat3 ? 3 : tavern ? 2 : bungalow ? 1 : 4;
+            inside.door_x = flat3 ? 1.75F : bungalow ? 1.4F : 0.0F;
+            inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+            inside.stairs_direction = {0, 0, 1};
+            inside.stairs_length = run + 2.2F;
+            inside.ground_floor = base + slab;
+            inside.upper_floor = base + first + slab;
+            inside.upstairs_walk = {-3, 0, 0};
+            kit.report.enterable.push_back(inside);
+            const auto purpose = tavern ? world::BuildingPurpose::Pub : world::BuildingPurpose::Home;
+            // (In line with the doorway, 2.6 m in: see north_quarter.)
+            kit.purpose(to_world(o, 0, inside.door_x, base + slab + .1F, -half_d + 2.6F), 0, purpose);
+            homes += purpose == world::BuildingPurpose::Home;
+            if (bungalow) {
+                // Its front garden: a white picket fence along the walk with a gate on its path (the
+                // door is at local x 1.4 - east of the middle on both sides), a tree on the lawn on
+                // the other side; a tree in the back garden.
+                const float fz = front + .6F;
+                fence(kit, {o.x - 5.0F, 0, fz}, {o.x + .5F, 0, fz}, {urban + "Walls & Fences/white_picket_fence/white_picket_fence_closed_left.glb"}, 2.38F, pick);
+                fence(kit, {o.x + 2.3F, 0, fz}, {o.x + 5.0F, 0, fz}, {urban + "Walls & Fences/white_picket_fence/white_picket_fence_closed_right.glb"}, 2.38F, pick + 1);
+                kit.tree({o.x - 3.0F, o.y, front + 2.8F});
+                kit.tree({o.x, o.y, o.z + half_d + 5.0F});
+            }
+        }
+        // Back gardens behind the row (trees), clear of the suburbs' houses behind.
+        for (float a = 190; a <= 262; a += 14) kit.tree(at(a + static_cast<float>(hash(static_cast<std::uint32_t>(a) + (sx > 0 ? 9U : 0U)) % 5), -205));
+        // Lamps on both sides of the garden street, and cars at the kerb on the row's side.
+        // (On the walk's kerb side in the gaps between the buildings, clear of the stoops; in the
+        // park at its street edge between them.)
+        for (const float a : {185.0F, 217.9F, 242.3F, 260.6F}) kit.put(urban + "Traffic lights/street_light.glb", at(a, walk_z - 1.0F), 180, true);
+        for (const float a : {198.0F, 222.0F, 246.0F, 268.0F}) kit.put(urban + "Traffic lights/street_light.glb", at(a, park_z + 7.8F), 0, true);
+        static constexpr const char* kinds[]{"hatchback", "sedan", "motorcycle", "hatchback"};
+        for (const float a : {204.0F, 236.0F, 258.0F})
+            vehicle_marker(*capital, std::string("vehicle_spawn_") + kinds[static_cast<std::size_t>(parked) % 4] + "_gardeno_" + std::to_string(++parked),
+                           {X(a), 0, street_z + street_w * .5F - 1.3F}, 90);
+    }
+    capital->survivors += homes * 2;
+    kit.report.garden_homes = homes;
+}
+
 // ------------------------------------------------------------------ Picolando
 // The pizza chain (world/Picolando.hpp): a pizzeria facing a paved street near the middle of
 // Verda City, Roka, Espera and Suda Haveno (city kit civic/pizzeria.glb, its giant pizza on the
@@ -3551,6 +3706,12 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     sovagejo_county(kit, region);
     // After those (new pieces only): Picolando's pizzerias.
     pizzerias(kit, region);
+    // After those (new pieces only): Ĝardenkvartalo, the garden quarter in La Levita's curves.
+    garden_quarter(kit, region);
+    // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
+    // (a front-yard tree and the street light put up after it can land on the same spot).
+    kit.report.crowded_trees = crowded_trees(region);
+    kit.report.cleared += kit.report.crowded_trees;
     return kit.report;
 }
 }

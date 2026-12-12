@@ -8,6 +8,9 @@
 
 namespace outland::input {
 namespace {
+// Mouse look: radians the view turns per pixel the pointer moves, at sensitivity 1.0 (about
+// 0.046 degrees: the pointer across a 1920-pixel screen turns the view about 88 degrees).
+constexpr float mouse_radians = .0008F;
 // Wall clock for the aim button's tap/hold timing (no window clock needed).
 double seconds_now() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -297,8 +300,8 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     player_.aim = aim_toggled_ || (aim_held_ && seconds_now() - aim_pressed_at_ >= .3) || (key_aim && !look_.aim_toggle);
     if (blocked) { player_.look_dx = player_.look_dy = 0; return; }
     if (mouse_look_) {
-        player_.look_dx += mouse_motion_.x * .0012F * look_.mouse;
-        player_.look_dy += mouse_motion_.y * .0012F * look_.mouse;
+        player_.look_dx += mouse_motion_.x * mouse_radians * look_.mouse;
+        player_.look_dy += mouse_motion_.y * mouse_radians * look_.mouse;
     }
     if (look_.invert_y) { player_.look_dy = -player_.look_dy; player_.look_y = -player_.look_y; }
     const auto& b = bindings_;

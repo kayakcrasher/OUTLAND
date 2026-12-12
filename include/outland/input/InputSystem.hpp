@@ -43,7 +43,7 @@ public:
     // How the player looks and which keys do what (from game::GameSettings).
     struct Look {
         float touch{1.0F};      // swipe: half the screen's height turns 90 degrees at 1.0
-        float mouse{1.0F};      // .0012 radians per pixel at 1.0
+        float mouse{1.0F};      // .0008 radians per pixel at 1.0
         bool invert_y{false};
         bool aim_toggle{false}; // mouse/keys: AIM toggles the sights instead of holding
     };

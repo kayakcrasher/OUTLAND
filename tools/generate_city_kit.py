@@ -2311,6 +2311,198 @@ def pizzeria():
     return b
 
 
+
+# ---------------------------------------------------------------- Ĝardenkvartalo
+# The garden quarter (the world kit's garden_quarter()): Chicago's own small house, the brick
+# bungalow, in Verda's pastel render; a round garden plaza with a fountain at the end of the
+# street; a linear park under La Levita.
+BUNGALOW_COLOURS = {
+    "cream": ((236, 228, 206), (128, 66, 52)),
+    "sky": ((176, 198, 214), (72, 74, 78)),
+    "sage": ((184, 196, 160), (86, 70, 60)),
+    "rose": ((232, 200, 190), (104, 78, 60)),
+}
+
+
+def bungalow(colour, seed):
+    """A Chicago bungalow in Verda's colours (front -Z, 9 x 15 m, enterable): a storey and a half on
+    a raised brick base, pastel stucco walls with brick quoins and a brick band under the eaves, a
+    three-sided bay to the left of the door, wide eaves under a low hipped roof with a dormer, brick
+    steps up to the porch, a stoop lamp, flower boxes under the windows."""
+    wall, roof_colour = BUNGALOW_COLOURS[colour]
+    b = Builder()
+    north_glass(b)
+    w, d = 4.5, 7.5
+    base, storey = .9, 3.3
+    top = base + storey
+    b.material("stucco", flat(wall, 4), 2, 2)
+    b.material("brick", brick((150, 76, 52), seed=seed), 1.2, 1.2)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("tiles", shingles(roof_colour, seed), 1.5, 1.5)
+    b.material("trim", flat((240, 236, 226), 3), 1, 1)
+    b.material("plaster", flat((220, 210, 190), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("bloom", flat((214, 70, 96), 10), 1, 1)
+    b.material("leaf", flat((60, 120, 56), 8), 1, 1)
+    b.material("lamp", flat((255, 236, 170), 2), 1, 1)
+    walk_in(b, w, d, [storey], base, ("stucco", "stucco", "stucco", "stucco"), "plaster", "floor", (.8, 2.0), (-.6, .6))
+    # The raised base in brick all round, quoins at the corners, the band under the eaves.
+    for lo, hi in (((-w - .03, 0, -d - .03), (w + .03, base, -d)), ((-w - .03, 0, d), (w + .03, base, d + .03)),
+                   ((-w - .03, 0, -d), (-w, base, d)), ((w, 0, -d), (w + .03, base, d))):
+        b.solid(lo, hi, "brick")
+    for x in (-w, w - .35):
+        for z, dz in ((-d - .04, .04), (d, .04)):
+            b.solid((x, base, z), (x + .35, top, z + dz), "brick")
+    b.solid((-w - .04, top - .45, -d - .04), (w + .04, top - .1, d + .04), "brick")
+    # The bay: three sides of glass and stucco left of the door.
+    bx0, bx1, bd = -3.6, -.6, .9
+    b.box((bx0, base, -d - bd), (bx1, top - .5, -d), {'-z': "stucco", '+x': "stucco", '-x': "stucco", '+y': "tiles"})
+    window_box(b, 'x', -d - bd, -1, bx0 + .5, bx1 - .5, base + .8, base + 2.4)
+    window_box(b, 'z', bx0, -1, -d - bd + .15, -d - .15, base + .8, base + 2.4)
+    window_box(b, 'z', bx1, 1, -d - bd + .15, -d - .15, base + .8, base + 2.4)
+    b.solid((bx0 + .4, base + .55, -d - bd - .35), (bx1 - .4, base + .8, -d - bd), "brick")      # the flower box
+    b.solid((bx0 + .45, base + .8, -d - bd - .3), (bx1 - .45, base + .95, -d - bd - .05), "leaf")
+    for k in range(5):
+        x = bx0 + .7 + k * .45
+        b.solid((x, base + .9, -d - bd - .25), (x + .16, base + 1.02, -d - bd - .1), "bloom")
+    # Side and back windows.
+    for z0 in (-4.5, -.5, 3.5):
+        window_box(b, 'z', -w, -1, z0, z0 + 1.6, base + .8, base + 2.4)
+        window_box(b, 'z', w, 1, z0, z0 + 1.6, base + .8, base + 2.4)
+    window_box(b, 'x', d, 1, -2.5, -1.0, base + .8, base + 2.4)
+    window_box(b, 'x', d, 1, 1.5, 3.0, base + .8, base + 2.4)
+    # The porch: brick steps up to the door, a slab, a lamp beside the door.
+    b.solid((.4, base - .05, -d - 1.4), (2.4, base, -d), "brick")
+    for k in range(4):
+        b.solid((.55, 0, -d - 1.4 - (k + 1) * .3), (2.25, base - .05 - k * .22, -d - 1.4 - k * .3), "brick")
+    b.solid((2.5, base + 1.9, -d - .2), (2.7, base + 2.25, -d), "lamp")
+    b.box((.8, base + 2.45, -d - .05), (2.0, base + 2.75, -d), {'-z': "glass"})
+    # The roof: wide eaves, a low hip in steps, a dormer facing the street.
+    ov = .6
+    steps = 6
+    for k in range(steps):
+        t = k / steps
+        x = w + ov - t * (w + ov - 1.0)
+        z = d + ov - t * (w + ov - 1.0)
+        b.box((-x, top + k * .35, -z), (x, top + (k + 1) * .35, z), {'+y': "tiles", '-y': "trim", '+x': "tiles", '-x': "tiles", '+z': "tiles", '-z': "tiles"})
+    b.box((-1.2, top + .7, -d - .2), (1.2, top + 2.0, -d + 1.6), {'-z': "stucco", '+x': "stucco", '-x': "stucco"})
+    b.box((-1.3, top + 2.0, -d - .35), (1.3, top + 2.25, -d + 1.7), {'+y': "tiles", '-y': "trim", '-z': "tiles", '+x': "tiles", '-x': "tiles"})
+    window_box(b, 'x', -d - .2, -1, -.7, .7, top + .9, top + 1.8)
+    b.solid((-w + 1.0, top + .9, 2.5), (-w + 1.6, top + 2.6, 3.1), "brick")                          # the chimney
+    return b
+
+
+def garden_plaza(seed=640):
+    """The round garden at the end of the garden quarter's street (radius 13.5, inside the ring
+    road): a lawn, a gravel walk round it and across it, a three-tier stone fountain in the middle
+    with water in its basins, four flower beds in the quarters, clipped box hedges, four benches
+    facing the fountain, a low kerb all round."""
+    b = Builder()
+    b.material("lawn", grass(), 3, 3)
+    b.material("gravel", pavers(), 2, 2)
+    b.material("kerb", flat((176, 172, 162), 4), 1, 1)
+    b.material("stone", limestone((206, 198, 180), seed), 1.2, 1.2)
+    b.material("water", flat((70, 150, 190), 3), 1, 1)
+    b.material("soil", flat((92, 64, 44), 6), 1, 1)
+    b.material("red", flat((206, 46, 52), 10), 1, 1)
+    b.material("yellow", flat((240, 200, 60), 10), 1, 1)
+    b.material("violet", flat((132, 84, 170), 10), 1, 1)
+    b.material("hedge", flat((52, 104, 50), 8), 1, 1)
+    b.material("wood", wood(), 1, 1)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    r = 13.5
+    b.ring("kerb", 0, 0, r, r, 0, .15, 32, top_cap=False)
+    b.ring("lawn", 0, 0, r - .2, r - .2, .14, .15, 32, top_cap=True)
+    b.ring("gravel", 0, 0, r - .4, r - .4, .15, .16, 32, top_cap=True)
+    b.ring("lawn", 0, 0, r - 2.2, r - 2.2, .16, .17, 32, top_cap=True)
+    for a in (0, 90):   # the walks across
+        if a == 0:
+            b.solid((-1.1, .17, -r + .5), (1.1, .175, r - .5), "gravel")
+        else:
+            b.solid((-r + .5, .17, -1.1), (r - .5, .175, 1.1), "gravel")
+    # The fountain: a wide basin, a column, two smaller bowls, a finial.
+    b.ring("stone", 0, 0, 3.4, 3.4, .17, .75, 24, top_cap=False)
+    b.ring("stone", 0, 0, 3.1, 3.1, .17, .75, 24, top_cap=False)
+    b.ring("water", 0, 0, 3.1, 3.1, .17, .62, 24, top_cap=True)
+    b.ring("stone", 0, 0, .45, .45, .62, 2.0, 12, top_cap=False)
+    b.ring("stone", 0, 0, .6, 1.7, 1.6, 2.0, 16)
+    b.ring("water", 0, 0, 1.5, 1.5, 1.98, 2.0, 16, top_cap=True)
+    b.ring("stone", 0, 0, .3, .3, 2.0, 3.1, 10)
+    b.ring("stone", 0, 0, .35, 1.0, 2.8, 3.1, 14)
+    b.ring("water", 0, 0, .9, .9, 3.08, 3.1, 14, top_cap=True)
+    b.ring("stone", 0, 0, .18, .05, 3.1, 3.6, 8)
+    # Four flower beds in the quarters, rows of colour; box hedges round them.
+    colours = ("red", "yellow", "violet", "red")
+    for q, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        x0, x1 = sorted((sx * 2.4, sx * 8.2))
+        z0, z1 = sorted((sz * 2.4, sz * 8.2))
+        b.solid((x0, .17, z0), (x1, .3, z1), "soil")
+        for k in range(5):
+            xa = x0 + .5 + k * (x1 - x0 - 1) / 5
+            b.solid((xa, .3, z0 + .4), (xa + .5, .48, z1 - .4), colours[(q + k) % 4] if k % 2 == 0 else "hedge")
+        for lo, hi in (((x0 - .3, .17, z0 - .3), (x1 + .3, .75, z0)), ((x0 - .3, .17, z1), (x1 + .3, .75, z1 + .3))):
+            b.solid(lo, hi, "hedge")
+    # Benches facing the fountain on the walks.
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        cx, cz = math.cos(a) * 6.6, math.sin(a) * 6.6
+        ux, uz = -math.sin(a), math.cos(a)   # along the bench
+        for t in (-.8, .8):
+            px, pz = cx + ux * t, cz + uz * t
+            b.solid((px - .05, .17, pz - .05), (px + .05, .62, pz + .05), "iron")
+        for j in range(3):
+            off = .12 * j
+            px, pz = cx + math.cos(a) * off, cz + math.sin(a) * off
+            b.solid((min(px - ux, px + ux) - .06, .45, min(pz - uz, pz + uz) - .06),
+                    (max(px - ux, px + ux) + .06, .5, max(pz - uz, pz + uz) + .06), "wood")
+    return b
+
+
+def garden_walk(length=92.0, width=3.0):
+    """A paved front walk along a street (length along X): pavers with a stone kerb on both sides."""
+    b = Builder()
+    b.material("walk", pavers(), 2, 2)
+    b.material("kerb", flat((176, 172, 162), 4), 1, 1)
+    h, w = length / 2, width / 2
+    b.box((-h, 0, -w), (h, .12, w), {'+y': "walk", '-z': "kerb", '+z': "kerb", '-x': "kerb", '+x': "kerb"})
+    return b
+
+
+def linear_park(length=96.0, depth=18.0, seed=650):
+    """A strip of park along a street (length along X, depth along Z, the street at -Z): a lawn
+    with a kerb, a paved walk the length of it, flower beds along the walk, benches facing the
+    street, a low clipped hedge along its back (the L's side)."""
+    b = Builder()
+    b.material("lawn", grass(), 3, 3)
+    b.material("walk", pavers(), 2, 2)
+    b.material("kerb", flat((176, 172, 162), 4), 1, 1)
+    b.material("soil", flat((92, 64, 44), 6), 1, 1)
+    b.material("bloom", flat((226, 90, 120), 10), 1, 1)
+    b.material("gold", flat((240, 196, 64), 10), 1, 1)
+    b.material("hedge", flat((52, 104, 50), 8), 1, 1)
+    b.material("wood", wood(), 1, 1)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    h, dd = length / 2, depth / 2
+    b.box((-h, 0, -dd), (h, .15, dd), {'+y': "lawn", '-z': "kerb", '+z': "kerb", '-x': "kerb", '+x': "kerb"})
+    b.box((-h, .15, -dd + 2.5), (h, .16, -dd + 5.0), {'+y': "walk"})
+    rng = random.Random(seed)
+    x = -h + 4
+    k = 0
+    while x < h - 6:
+        b.solid((x, .15, -dd + 5.4), (x + 4.5, .28, -dd + 6.6), "soil")
+        for j in range(6):
+            b.solid((x + .3 + j * .7, .28, -dd + 5.6), (x + .7 + j * .7, .45, -dd + 6.4), "bloom" if (j + k) % 2 else "gold")
+        bx = x + 6.0
+        if bx < h - 3:
+            for t in (bx, bx + 1.6):
+                b.solid((t - .05, .15, -dd + 5.2), (t + .05, .6, -dd + 5.6), "iron")
+            for j in range(3):
+                b.solid((bx - .1, .45 + (.25 if j == 2 else 0), -dd + 5.2 + j * .14), (bx + 1.7, .5 + (.25 if j == 2 else 0), -dd + 5.3 + j * .14), "wood")
+        x += 12 + rng.random() * 2
+        k += 1
+    b.solid((-h + .5, .15, dd - 1.2), (h - .5, .95, dd - .4), "hedge")
+    return b
+
 # ---------------------------------------------------------------- the motor trade
 # Marnafto (the island's oil company: its rigs out at sea, its stations on the roads), the
 # Meĥanikejo workshops and Aŭtovendejo Verda's car lot. Keep the layout numbers in step with
@@ -4401,6 +4593,12 @@ def kit():
     for k, tone in enumerate(((86, 58, 50), (128, 60, 44))):
         add(f"north/corner_tavern_{k + 1}.glb", corner_tavern(tone, 330 + k), f"city_north_corner_tavern_{k + 1}",
             "Corner tavern (neon in the windows, blade sign, flat upstairs)", "Building", 12.3, 17.75, 7.9)
+    for colour in BUNGALOW_COLOURS:
+        add(f"north/bungalow_{colour}.glb", bungalow(colour, 660 + len(colour)), f"city_north_bungalow_{colour}",
+            f"Garden quarter bungalow ({colour}) - a Chicago bungalow in Verda's colours (enterable)", "Building", 10.2, 18.2, 6.8)
+    add("ground/garden_plaza.glb", garden_plaza(), "city_ground_garden_plaza", "Garden quarter plaza - lawn, fountain, flower beds, benches", "BuildingPart", 27, 27, 3.6)
+    add("ground/linear_park.glb", linear_park(92.0), "city_ground_linear_park", "Linear park strip - walk, flower beds, benches, hedge (92 x 18 m)", "BuildingPart", 92, 18, 1.0)
+    add("ground/garden_walk.glb", garden_walk(), "city_ground_garden_walk", "Paved front walk with kerbs (92 x 3 m)", "BuildingPart", 92, 3, .12)
     add("north/l_deck.glb", l_deck(), "city_north_l_deck", "The L - elevated railway deck, 20 m (two tracks)", "BuildingPart", 7.6, 20, 7.1)
     add("north/l_deck_4.glb", l_deck(4.4), "city_north_l_deck_4", "The L - elevated railway deck, 4.4 m (round a curve)", "BuildingPart", 7.6, 4.4, 1.7)
     add("north/l_bent_wide.glb", l_bent_wide(), "city_north_l_bent_wide", "The L - wide bent (posts either side of a street)", "BuildingPart", 13.2, 1.0, 5.4)

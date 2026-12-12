@@ -43,6 +43,15 @@ inline float downtown_outside(float x, float z) {
     const float dz = std::max({z - downtown_south_edge, -z - downtown_north_edge, 0.0F});
     return std::hypot(dx, dz);
 }
+// Ĝardenkvartalo, the garden quarter (the world kit's garden_quarter()): the two pockets inside La
+// Levita's curves, west and east of Norda Kvartalo and north of the suburbs, levelled for it.
+inline constexpr float garden_near = 150, garden_far = 338, garden_north = 300, garden_south = 150;
+// How far (x, z) is outside the garden quarter's level ground (0 inside).
+inline float garden_outside(float x, float z) {
+    const float dx = std::max({garden_near - std::abs(x), std::abs(x) - garden_far, 0.0F});
+    const float dz = std::max({z + garden_south, -garden_north - z, 0.0F});
+    return std::hypot(dx, dz);
+}
 inline constexpr bool in_downtown(float x, float z) { return x > -downtown_half_x && x < downtown_half_x && z > -downtown_half_z - 90 && z < downtown_half_z + 90; }
 // Ŝtata Malliberejo, Verda's only state prison: alone on a level pad outside the ring road to the
 // south-east, a kilometre from the nearest town; its gate faces the ring (yaw 45: the model's

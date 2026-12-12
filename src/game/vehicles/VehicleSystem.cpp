@@ -699,6 +699,34 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
                         break;
                     }
                 }
+                // A glancing touch - a lamp post, a wall's corner or a kerbside planter within a hand's
+                // width of the car's side - is a scrape, not a crash: the car is pushed off sideways
+                // and loses a little speed, as a real one sliding along it would. Only something
+                // square in its path (nothing clear within 0.4 m either side) stops it.
+                if (travel > .5F && vehicle_hit(r, p, yaw, *d, scale, v.id) < 0) {
+                    const Vector3 side = world_point({1, 0, 0}, {}, yaw);
+                    bool scraped = false;
+                    for (const float off : {.1F, -.1F, .22F, -.22F, .4F, -.4F}) {
+                        Vector3 q = Vector3Add(p, Vector3Scale(side, off));
+                        q.y = ground(q, a->position.y);
+                        if (solid(r, q, yaw, *shape, scale, a->id) || sheer(a->position, a->rotation_y, q) ||
+                            (barrier_ && barrier_(v.id, a->position, q, yaw)))
+                            continue;
+                        p = q;
+                        scraped = true;
+                        break;
+                    }
+                    if (scraped) {
+                        v.speed *= .94F;
+                        v.slip *= .5F;
+                        events_.collision = true;
+                        if (driving) events_.crash = std::max(events_.crash, 1.5F);
+                        a->position = p;
+                        a->rotation_y = yaw;
+                        changed = true;
+                        continue;
+                    }
+                }
                 // The player's crashes hurt the car in proportion to the impact - nudges and
                 // parking bumps (under 32 km/h) do not, and no single crash takes more than a
                 // quarter of it - and a really hard one (over 58 km/h) hurts the driver. Cars
