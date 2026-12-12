@@ -1,5 +1,5 @@
-// Norda Kvartalo (world/NorthQuarter.hpp): La Levita's timetable - two trains that keep to their
-// tracks, never outrun the line's speed, never jump, and stand still at the three stations - then
+// Norda Kvartalo (world/NorthQuarter.hpp): La Levita, a loop round the city, and its timetable - four
+// trains that keep to their tracks, never outrun the line's speed, never jump, and stand still at every station - then
 // the world map's district: its streets, its blocks of three-flats, walk-ups and taverns, the
 // elevated deck the whole length of the line on its bents, the stations' platforms you can climb
 // to, and the streets and alleys open to cars and people under the deck.
@@ -32,24 +32,35 @@ int main() {
         check(std::hypot(b.x - a.x, b.y - a.y) < 1.01F, "the line is one piece");
         check(nq::distance(a.x, a.y) < .05F, "on its own line");
     }
-    // The timetable: a round of the line, both trains, a tenth of a second at a time.
+    // The loop closes on itself.
+    {
+        const Vector2 a = nq::at(0), b = nq::at(total - .01F);
+        check(std::hypot(b.x - a.x, b.y - a.y) < .05F, "La Levita is a loop round the city");
+    }
+    // It goes round the whole city: north of Norda Kvartalo, down both suburbs, along the south side.
+    for (const Vector2 p : {Vector2{0, -294}, Vector2{330, 0}, Vector2{0, nq::l_south}, Vector2{-330, 0}})
+        check(nq::distance(p.x, p.y) < .05F, "the line passes " + std::to_string(p.x) + "," + std::to_string(p.y));
+    // The timetable: a round of the loop, all four trains, a tenth of a second at a time.
     const double round = nq::round_time();
-    check(round > 200 && round < 600, "a round of the line in a few minutes: " + std::to_string(round));
-    int stood[2][nq::stations.size()]{};
-    for (int k = 0; k < 2; ++k) {
+    check(round > 300 && round < 900, "a round of the loop in a few minutes: " + std::to_string(round));
+    int stood[nq::train_count][nq::stations.size()]{};
+    for (int k = 0; k < nq::train_count; ++k) {
         float last = nq::train(k, 0).s;
-        for (double t = .1; t < round * 2; t += .1) {
+        for (double t = .1; t < round * 1.2; t += .1) {
             const auto train = nq::train(k, t);
-            check(train.s - nq::train_half >= -.01F && train.s + nq::train_half <= total + .01F, "the trains stay on the line");
+            check(train.s >= 0 && train.s < total, "the trains stay on the line");
             check(std::abs(train.speed) <= nq::cruise + .3F, "never faster than the line's speed");
-            check(std::abs(train.s - last) <= nq::cruise * .1F + .05F, "never a jump");
+            const float moved = std::abs(std::remainder(train.s - last, total));
+            check(moved <= nq::cruise * .1F + .05F, "never a jump");
+            check(train.track == (k >= 2 ? 1 : 0), "each pair keeps to its track");
+            if (!train.standing && std::abs(train.speed) > .5F) check((train.speed > 0) == (k < 2), "each pair round its own way");
             last = train.s;
             for (int c = 0; c < 2; ++c) {
                 const auto car = nq::car(train, c);
                 check(std::abs(nq::distance(car.at.x, car.at.z) - 1.8F) < .15F, "each car on its own track");
             }
             if (train.standing)
-                for (std::size_t i = 0; i < nq::stations.size(); ++i) stood[k][i] += std::abs(train.s - nq::station_s(i)) < 1;
+                for (std::size_t i = 0; i < nq::stations.size(); ++i) stood[k][i] += std::abs(std::remainder(train.s - nq::station_s(i), total)) < 1;
         }
         for (const auto& n : stood[k]) check(n > 0, "each train stands at every station");
     }
@@ -68,7 +79,7 @@ int main() {
     int streets = 0;
     for (const auto& r : capital->roads)
         streets += (r.start.z == r.end.z && (r.start.z == nq::streets[0] || r.start.z == nq::streets[1]) && r.start.x < -170 && r.end.x > 170) ||
-                   (r.start.x == r.end.x && std::abs(r.start.x) > 80 && std::min(r.start.z, r.end.z) < -nq::north_edge + 1);
+                   (r.start.x == r.end.x && std::abs(r.start.x) > 80 && std::abs(r.start.x) < 200 && std::min(r.start.z, r.end.z) < -nq::north_edge + 1);   // (not the blocks east of the L)
     check(streets == 6, "the avenues on north and the two new streets across the city: " + std::to_string(streets));
     int flats = 0, walkups = 0, taverns = 0, murals = 0, stations = 0;
     std::vector<Vector3> decks;
@@ -84,7 +95,7 @@ int main() {
     }
     check(flats >= 30 && walkups >= 12 && taverns >= 3 && murals >= 2, "three-flats, walk-ups, taverns and murals: " + std::to_string(flats) + "/" +
           std::to_string(walkups) + "/" + std::to_string(taverns) + "/" + std::to_string(murals));
-    check(stations == static_cast<int>(nq::stations.size()), "five stations on La Levita");
+    check(stations == static_cast<int>(nq::stations.size()), "nine stations on La Levita");
     for (float d = 1; d < total - 1; d += 2) {
         const Vector2 p = nq::at(d);
         float best = 1e9F;
@@ -97,6 +108,9 @@ int main() {
     for (const float side : {-1.0F, 1.0F})   // down the suburb streets, and over their cross streets
         for (const float z : {-150.0F, -126.0F, -100.0F, -84.0F})
             if (side > 0 || z != -84) under.push_back({side * nq::suburb_street, z});
+    // ...and down the suburbs' streets on south to the city's south side, and along it.
+    for (const Vector2 u : {Vector2{330, 40}, Vector2{-330, 40}, Vector2{330, 210}, Vector2{-330, 210}, Vector2{-60, nq::l_south}, Vector2{220, nq::l_south}})
+        under.push_back(u);
     for (const auto& u : under) {
         const float x = u.x;
         const Vector3 p{x, WorldCollision::ground_height({x, street + 1, u.y}, street, region), u.y};

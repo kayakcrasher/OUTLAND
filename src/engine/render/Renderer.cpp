@@ -1258,7 +1258,7 @@ void Renderer::run() {
                         board.position=local(side*5.4F,world::north::l_platform+2.3F,0);
                         board.yaw=a.rotation_y+(side<0 ? 90.0F : 270.0F);   // (faces across, toward the tracks)
                         board.max_width=5.0F;
-                        board.front={{name,.5F},{"LA LEVITA · OKCIDENTA PARKO - ORIENTA VERDA",.2F}};
+                        board.front={{name,.5F},{"LA LEVITA · ĈIRKAŬ LA URBO",.2F}};
                         board.board=Color{18,60,44,255};board.ink=WHITE;
                         signage.signs.push_back(std::move(board));
                     }
@@ -8400,12 +8400,12 @@ void Renderer::run() {
                     DrawModelEx(*model,at,{0,1,0},a.rotation_y+(ship ? pose.yaw : 0.0F),{1,1,1},WHITE);
             }
         }
-        // La Levita's two trains (world::north) on their timetable, each car on its own stretch of the
-        // line (round the curves too).
-        if(verda_region.coastal_layout() && camera.position.z<120 && camera.position.z>-500 && std::abs(camera.position.x)<600)
+        // La Levita's four trains (world::north) on their timetable round the loop, each car on its own
+        // stretch of the line (round the curves too).
+        if(verda_region.coastal_layout() && camera.position.z<520 && camera.position.z>-500 && std::abs(camera.position.x)<600)
             if(Model* car_model=get_world_asset_model("assets/verda/city/north/l_car.glb",character_registry)) {
                 static const float street=world::terrain::TerrainHeight::sample(0,0);
-                for(int k=0;k<2;++k) {
+                for(int k=0;k<world::north::train_count;++k) {
                     const auto t=world::north::train(k,GetTime());
                     for(int which=0;which<2;++which) {
                         const auto c=world::north::car(t,which);

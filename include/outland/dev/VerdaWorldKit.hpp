@@ -27,6 +27,8 @@ struct WorldKitReport {
     bool sky_tower{false};   // Kristala Turo (world::tower)
     std::vector<Vector3> pizzerias;   // Picolando's (design origins)
     int garden_buildings{0}, garden_homes{0};   // Ĝardenkvartalo (world kit garden_quarter())
+    int east_blocks{0}, east_homes{0};   // the Chicago blocks east of La Levita (world kit east_blocks())
+    int under_line{0};                // lamps and trees taken out from under La Levita's deck
     int crowded_trees{0};             // trees taken out of lamps, fences and posts (the last pass)
     int county_roads{0}, county_homes{0}, county_donors{0}, village_buildings{0}, village_homes{0};   // Sovaĝejo's country (world::county)
     int baptist_churches{0}, orthodox_churches{0};   // game::culture::Faith: the west's chapels, the east's churches

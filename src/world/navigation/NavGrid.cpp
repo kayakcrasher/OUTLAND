@@ -14,16 +14,16 @@ using physics::WorldCollision;
 
 int floor_div(int a,int b) { return a>=0 ? a/b : -((-a+b-1)/b); }
 std::uint64_t node_key(int x,int z,int level) {
-    // 30 bits per axis is ±268 km of 0.5 m cells; 2 bits of level (max_levels = 4).
+    // 30 bits per axis is ±268 km of 0.5 m cells; 4 bits of level (max_levels = 6).
     return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x)&0x3FFFFFFFU)<<34) |
-           (static_cast<std::uint64_t>(static_cast<std::uint32_t>(z)&0x3FFFFFFFU)<<4) | static_cast<std::uint64_t>(level&3);
+           (static_cast<std::uint64_t>(static_cast<std::uint32_t>(z)&0x3FFFFFFFU)<<4) | static_cast<std::uint64_t>(level&15);
 }
 int sign_extend30(std::uint64_t v) {
     const auto bits=static_cast<std::uint32_t>(v&0x3FFFFFFFU);
     return static_cast<int>((bits&0x20000000U) ? (bits|0xC0000000U) : bits);
 }
 void unpack(std::uint64_t key,int& x,int& z,int& level) {
-    x=sign_extend30(key>>34);z=sign_extend30(key>>4);level=static_cast<int>(key&3);
+    x=sign_extend30(key>>34);z=sign_extend30(key>>4);level=static_cast<int>(key&15);
 }
 float flat(Vector3 a,Vector3 b) { return std::hypot(a.x-b.x,a.z-b.z); }
 bool finite(Vector3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }

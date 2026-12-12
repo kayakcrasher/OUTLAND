@@ -367,6 +367,9 @@ int main() {
         // Verda City's ballpark: an 8 m road from its gate to the street.
         else if (road.width == 8 && std::hypot(road.start.x - world::ballpark::parks[0].centre.x, road.start.z - world::ballpark::parks[0].centre.z) < 90) continue;
         // Ĝardenkvartalo: the garden street out of Norda Kvartalo's (12 m) and the ring round its plaza (8 m).
+        // The Chicago blocks east of La Levita: their avenue and streets (12 m), the suburbs' edge street carried north (8 m).
+        else if ((road.width == 12 || road.width == 8) && world::layout::east_blocks_outside(road.start.x, road.start.z) == 0 &&
+                 world::layout::east_blocks_outside(road.end.x, road.end.z) == 0) continue;
         else if ((road.width == 12 || road.width == 8) && world::layout::garden_outside(road.start.x, road.start.z) == 0 &&
                  world::layout::garden_outside(road.end.x, road.end.z) == 0) continue;
         else check(world::roads::turnaround_road(road.width), "a capital road that is neither street, highway nor bus turnaround");

@@ -52,6 +52,15 @@ inline float garden_outside(float x, float z) {
     const float dz = std::max({z + garden_south, -garden_north - z, 0.0F});
     return std::hypot(dx, dz);
 }
+// The Chicago blocks east of La Levita (the world kit's east_blocks()): from the L's corridor to the
+// east suburbs' edge street, from behind the suburbs' north row north to their far street.
+inline constexpr float east_blocks_x0 = 338, east_blocks_x1 = 484, east_blocks_z0 = -376, east_blocks_z1 = -150;
+// How far (x, z) is outside their level ground (0 inside).
+inline float east_blocks_outside(float x, float z) {
+    const float dx = std::max({east_blocks_x0 - x, x - east_blocks_x1, 0.0F});
+    const float dz = std::max({east_blocks_z0 - z, z - east_blocks_z1, 0.0F});
+    return std::hypot(dx, dz);
+}
 inline constexpr bool in_downtown(float x, float z) { return x > -downtown_half_x && x < downtown_half_x && z > -downtown_half_z - 90 && z < downtown_half_z + 90; }
 // Ŝtata Malliberejo, Verda's only state prison: alone on a level pad outside the ring road to the
 // south-east, a kilometre from the nearest town; its gate faces the ring (yaw 45: the model's

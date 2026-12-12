@@ -219,7 +219,8 @@ int main() {
         });
         check(away, "it pulls away and gets up to speed");
     }
-    // Someone steps out in front.
+    // Someone steps out in front (once it is back in its own lane, if it pulled out round a parked car).
+    world.run(watcher, 20, [&] {return state.passing <= 0 && runtime.speed > 4;});
     const Vector3 ahead = roads::route_point(state.route, state.progress + 9);
     world.run(ahead, 5);
     check(std::abs(runtime.speed) < .6F && flat(runtime.position, ahead) > 2, "it stops for a pedestrian");

@@ -48,3 +48,23 @@ Every building is enterable. Island life fills the flats and bungalows: Verda Ci
 `layout::garden_outside` levels |x| 150–338, z −300 to −150, blending out over 80 m like the
 other pads. The suburbs' north row and Norda Kvartalo already stood on level ground, so nothing
 built before moved.
+
+## The east blocks
+East of the garden quarter's east pocket, the land between La Levita's east leg (x = 330) and the
+east suburbs' edge street (x = 476) was still empty. Now it is two more Chicago blocks
+(`dev::east_blocks`, after the garden quarter; level ground `layout::east_blocks_outside`,
+x 338–484, z −376 to −150).
+
+- **Streets:** an avenue at x = 366 (12 m) from the boulevard's cross street at z = −168 down to
+  z = −364; cross streets at z = −280 and z = −364 (12 m) out to the suburbs' edge street, which
+  now runs on to z = −364.
+- **The block** (centre 406, −322): three-flats, walk-ups and a corner tavern on both faces, back
+  to back across an alley, with cars parked at the kerb (the same builder as Norda Kvartalo's rows,
+  `ChicagoRows`).
+- **The facing row** along the south side of z = −280, its fronts to the street and its back to
+  the suburbs, with a paved **garden walk**, three lamps and a line of trees in front.
+- A **pocket of trees** between the block and the edge street.
+- Fences, bins and benches that the new avenue would have run through are taken out, and trees on
+  any street are cleared.
+
+Every building is enterable. Each home adds two to Verda City's population.

@@ -19,11 +19,13 @@ inline constexpr float north_edge = 344;    // the level ground reaches z = -nor
 inline constexpr float alley_half = 3;      // each block's alley, along x down its middle
 inline constexpr float front = 30;          // the buildings' fronts: this far from a block's centre
 
-// La Levita, the elevated railway: out of Okcidenta Parko (in the west suburbs' park, the empty
-// middle of their blocks), up the suburb street at x = -330 on bents either side of it, round onto
-// Norda Kvartalo's second-row alley and east along it over the avenues and the highway, round again
-// and down the east suburbs' street at x = 330 to Orienta Verda. The line runs on its centre line,
-// its two tracks either side of it; where it crosses open country the ground is levelled under it.
+// La Levita, the elevated railway: a loop round the whole city. Up the west suburbs' middle
+// street at x = -330 on bents either side of it, round onto Norda Kvartalo's second-row alley and
+// east along it over the avenues and the highway, round again and down the east suburbs' middle
+// street at x = 330, round below the suburbs and west along the city's south side over the
+// highway, and round up the west street again. The line runs on its centre line, its two tracks
+// either side of it; where it crosses open country (the city's corners) the ground is levelled
+// under it.
 inline constexpr float l_z = rows[1];
 inline constexpr float l_deck = 6.8F;       // the deck's top above the street; the rails on it
 inline constexpr float l_rail = .16F;
@@ -31,22 +33,28 @@ inline constexpr float l_platform = 7.9F;
 inline constexpr std::array<float, 2> l_tracks{-1.8F, 1.8F};   // the tracks either side of the centre line (+: to its left)
 inline constexpr float l_piece = 20;        // a straight deck piece's length (round a curve, 4.4 m)
 inline constexpr float suburb_street = 330; // the suburb streets the line runs down (x = -330, 330)
+inline constexpr float l_south = 300;       // the south side's straight (z)
 inline constexpr float car_length = 14.7F, car_gap = .6F;
 
-// The line's pieces, west to east: straights and quarter circles (centre, radius).
+// The line's pieces, round the loop (it ends where it starts): straights and quarter circles
+// (centre, radius).
 struct Piece { bool arc; Vector2 a, b, centre; float radius; };
-inline constexpr std::array<Piece, 7> pieces{{
-    {false, {-226, -35}, {-290, -35}, {}, 0},
-    {true, {-290, -35}, {-330, -75}, {-290, -75}, 40},
-    {false, {-330, -75}, {-330, -250}, {}, 0},
+inline constexpr std::array<Piece, 8> pieces{{
+    {false, {-330, 256}, {-330, -250}, {}, 0},
     {true, {-330, -250}, {-286, -294}, {-286, -250}, 44},
     {false, {-286, -294}, {286, -294}, {}, 0},
     {true, {286, -294}, {330, -250}, {286, -250}, 44},
-    {false, {330, -250}, {330, -110}, {}, 0},
+    {false, {330, -250}, {330, 256}, {}, 0},
+    {true, {330, 256}, {286, 300}, {286, 256}, 44},
+    {false, {286, 300}, {-286, 300}, {}, 0},
+    {true, {-286, 300}, {-330, 256}, {-286, 256}, 44},
 }};
 struct Station { const char* name; Vector2 at; };
-inline constexpr std::array<Station, 5> stations{{{"Okcidenta Parko", {-256, -35}}, {"Okcidento", {-130, -294}}, {"Centro", {45, -294}},
-                                                 {"Oriento", {130, -294}}, {"Orienta Verda", {330, -136}}}};
+// Nine stations: Okcidenta Parko by the west suburbs' park, Norda Kvartalo's three, Orienta Verda,
+// and four on the southern half (each between two cross streets, clear of the highway).
+inline constexpr std::array<Station, 9> stations{{{"Okcidenta Parko", {-330, -42}}, {"Okcidento", {-130, -294}}, {"Centro", {45, -294}},
+                                                 {"Oriento", {130, -294}}, {"Orienta Verda", {330, -136}}, {"Sudorienta", {330, 126}},
+                                                 {"Suda Oriento", {150, 300}}, {"Suda Okcidento", {-150, 300}}, {"Sudokcidenta", {-330, 126}}}};
 inline constexpr float station_half = 20, train_half = car_length + car_gap * .5F;
 
 namespace detail {
@@ -71,13 +79,22 @@ inline Vector2 piece_at(const Piece& p, float d, Vector2& heading) {
 }
 // The line's length, and the point `s` metres along it from its west end (with the way it runs).
 inline float length() {
-    float total = 0;
-    for (const auto& p : pieces) total += detail::piece_length(p);
+    static const float total = [] {
+        float t = 0;
+        for (const auto& p : pieces) t += detail::piece_length(p);
+        return t;
+    }();
     return total;
+}
+// (s wraps round the loop.)
+inline float wrap(float s) {
+    const float l = length();
+    s = std::fmod(s, l);
+    return s < 0 ? s + l : s;
 }
 inline Vector2 at(float s, Vector2* heading = nullptr) {
     Vector2 h{};
-    s = std::clamp(s, 0.0F, length());
+    s = wrap(s);
     for (std::size_t i = 0; i < pieces.size(); ++i) {
         const float l = detail::piece_length(pieces[i]);
         if (s <= l || i + 1 == pieces.size()) {
@@ -122,10 +139,13 @@ inline float distance(float x, float z) {
     along(x, z, &d);
     return d;
 }
-// How far (x, z) is outside the levelled strip under the line where it crosses open country (its
-// corners between Norda Kvartalo and the suburbs; 1e9 elsewhere - the city's ground is level there).
+// How far (x, z) is outside the levelled strip under the line where it crosses open country (the
+// city's corners: north of the suburbs, and the south side below the suburbs and downtown; 1e9
+// elsewhere - the city's ground is level there).
 inline float corridor_outside(float x, float z) {
-    if (z > -150 || z < -360 || std::abs(x) < 150 || std::abs(x) > 400) return 1e9F;
+    const bool north = z <= -150 && z >= -360 && std::abs(x) >= 150 && std::abs(x) <= 400;
+    const bool south = z >= 170 && z <= 360 && std::abs(x) <= 400;
+    if (!north && !south) return 1e9F;
     return std::max(distance(x, z) - 14, 0.0F);
 }
 inline float station_s(std::size_t i) { return along(stations[i].at.x, stations[i].at.y); }
@@ -136,15 +156,17 @@ inline Vector2 beside(float s, float lateral) {
     return {p.x - h.y * lateral, p.y + h.x * lateral};
 }
 
-// The trains: each shuttles on its own track from one end of the line to the other and back,
-// stopping at every station - braking into each and pulling away (cruise m/s, accel m/s^2),
-// standing `dwell` s at each. The second runs half a round behind the first.
+// The trains: four, round and round the loop, stopping at every station - braking into each and
+// pulling away (cruise m/s, accel m/s^2), standing `dwell` s at each. Two go round one way on one
+// track, half a round apart; two the other way on the other.
 inline constexpr float cruise = 14, accel = 1.1F, dwell = 14;
+inline constexpr int train_count = 4;
+// The stations' places round the loop, in order.
 inline const std::vector<float>& stops() {
     static const std::vector<float> list = [] {
         std::vector<float> s;
         for (std::size_t i = 0; i < stations.size(); ++i) s.push_back(station_s(i));
-        for (std::size_t i = stations.size() - 1; i-- > 1;) s.push_back(station_s(i));
+        std::sort(s.begin(), s.end());
         return s;
     }();
     return list;
@@ -164,39 +186,51 @@ inline float leg_distance(float d, float t) {
     if (t > total - ramp_t) {const float r = total - t; return d - .5F * accel * r * r;}
     return .5F * accel * ramp_t * ramp_t + (t - ramp_t) * top;
 }
-inline float round_time() {
+// The run from stop i to the next round the loop (forward).
+inline float leg(std::size_t i) {
     const auto& st = stops();
+    return wrap(st[(i + 1) % st.size()] - st[i]);
+}
+inline float round_time() {
     float total = 0;
-    for (std::size_t i = 0; i < st.size(); ++i) total += dwell + leg_time(std::abs(st[(i + 1) % st.size()] - st[i]));
+    for (std::size_t i = 0; i < stops().size(); ++i) total += dwell + leg_time(leg(i));
     return total;
 }
 struct Train { float s; float speed; bool standing; int track; };
-// Train k (0 or 1) at `seconds` (any clock): how far along the line its middle is, its speed
-// (+ toward the east end) and whether it stands at a station; it keeps to track k.
+// Train k (0..3) at `seconds` (any clock): how far round the loop its middle is (0..length), its
+// speed (+ the way the line runs) and whether it stands at a station. 0 and 1 run forward on track
+// 0, 2 and 3 backward on track 1; the second of each pair half a round behind the first.
 inline Train train(int k, double seconds) {
     const auto& st = stops();
+    const std::size_t n = st.size();
+    const bool back = k >= 2;
+    const int track = back ? 1 : 0;
     const double round = round_time();
-    double t = std::fmod(seconds + (k ? round * .5 : 0), round);
+    double t = std::fmod(seconds + ((k & 1) ? round * .5 : 0) + (back ? round * .25 : 0), round);
     if (t < 0) t += round;
-    for (std::size_t i = 0; i < st.size(); ++i) {
-        const float from = st[i], to = st[(i + 1) % st.size()], d = std::abs(to - from);
-        if (t < dwell) return {from, 0, true, k & 1};
+    for (std::size_t j = 0; j < n; ++j) {
+        // Forward: stop j to stop j+1. Backward: stop n-1-j to the one before it.
+        const std::size_t from_i = back ? (n - 1 - j) : j;
+        const std::size_t leg_i = back ? (from_i + n - 1) % n : j;
+        const float from = st[from_i], d = leg(leg_i), dir = back ? -1.0F : 1.0F;
+        if (t < dwell) return {from, 0, true, track};
         t -= dwell;
         const float run = leg_time(d);
         if (t < run) {
-            const float s = leg_distance(d, static_cast<float>(t)), dir = to > from ? 1.0F : -1.0F;
+            const float s = leg_distance(d, static_cast<float>(t));
             const float ahead = leg_distance(d, static_cast<float>(t) + .05F);
-            return {from + dir * s, dir * (ahead - s) / .05F, false, k & 1};
+            return {wrap(from + dir * s), dir * (ahead - s) / .05F, false, track};
         }
         t -= run;
     }
-    return {st[0], 0, true, k & 1};
+    return {st[0], 0, true, track};
 }
 // Where a car of a train stands: its middle on the rails (x, z; y the rails' top above the street)
-// and its yaw (degrees, the model's +Z along the line). car 0 is the west-end car.
+// and its yaw (degrees, the model's +Z along the line). car 0 is the one behind (the way the line
+// runs).
 struct Car { Vector3 at; float yaw; };
 inline Car car(const Train& t, int which) {
-    const float s = t.s + (which ? 1.0F : -1.0F) * (car_length + car_gap) * .5F;
+    const float s = wrap(t.s + (which ? 1.0F : -1.0F) * (car_length + car_gap) * .5F);
     Vector2 h{};
     at(s, &h);
     const Vector2 p = beside(s, l_tracks[static_cast<std::size_t>(t.track)]);

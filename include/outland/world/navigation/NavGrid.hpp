@@ -57,7 +57,7 @@ public:
     std::size_t evaluated_cells() const { return evaluated_; }
     std::size_t cached_tiles() const { return tiles_.size(); }
 
-    static constexpr int max_levels = 4;
+    static constexpr int max_levels = 6;   // a four-storey walk-up: its roof, four floors and the street
     static constexpr float goal_snap = 6;   // metres searched for standing room near a blocked goal
     static constexpr int tile_cells = 32;
 

@@ -61,53 +61,58 @@ They are on the world kit's list of enterable buildings, so each gets a loot spo
 floor.
 
 ## La Levita, the elevated railway
-The line runs about **1.15 km** in a U round the north of the city (`world::north::pieces`).
+The line is a **loop round the whole city**, about **2.43 km** (`world::north::pieces`, `north::length()`).
 
-**The route:**
-1. **Okcidenta Parko**, the west terminal, stands in the park in the middle of the west suburbs'
-   blocks (their empty heart).
-2. The line curves out of the park onto the suburb street at x = −330 and runs north up it, on
-   **wide bents** whose posts stand on the verges either side, so the street stays open under it.
-3. It swings round onto Norda Kvartalo's second-row alley and runs east over it, crossing the
+**The route** (clockwise from the west side):
+1. Up the west suburbs' street at x = −330, on **wide bents** whose posts stand on the verges
+   either side, so the street stays open under it. **Okcidenta Parko** stands in the middle of
+   the west suburbs' blocks; **Sudokcidenta** near the south end of the street.
+2. Round a curve onto Norda Kvartalo's second-row alley (z = −294) and east over it, crossing the
    avenues and the highway on long spans: **Okcidento**, **Centro** and **Oriento** stations.
-4. It swings round again and runs down the east suburbs' street at x = 330 to **Orienta Verda**,
-   the east terminal.
+3. Round again and south down the east suburbs' street at x = 330: **Orienta Verda** and
+   **Sudorienta**.
+4. Round the south-east curve and west along z = 300, south of the suburbs and over the south
+   highway: **Suda Oriento** and **Suda Okcidento**.
+5. Round the last curve back onto the west street.
 
 **How it's built:**
-- **Deck:** 20 m pieces down the straights (`north/l_deck.glb`), 4.4 m pieces round the curves
-  (`north/l_deck_4.glb`).
+- **Deck:** 20 m pieces down the straights (`north/l_deck.glb`), 4.4 m pieces round the four
+  curves (`north/l_deck_4.glb`).
 - **Bents:** one every 16 m or so (`north/l_bent.glb`, wide ones `north/l_bent_wide.glb`). A bent
   goes up only where both its posts stand clear of every street the line runs over or crosses.
-- **The ground:** where the line crosses open country between Norda Kvartalo and the suburbs, the
-  ground under it is levelled (`north::corridor_outside`).
-- **Stations:** five (`north/l_station.glb`).
+- **The ground:** where the line crosses open country, north and south, the ground under it is
+  levelled (`north::corridor_outside`).
+- **Under the line:** street lights, lamps, signals and trees are cleared from under the deck and
+  round every station's stairs (`clear_under_line` in the world kit).
+- **Stations:** nine (`north/l_station.glb`).
   - Each has side platforms under canopies with benches, and stairs down from each. A stair climbs to a
     landing beside its platform; the platform's railing opens onto the landing and is closed everywhere
     else, along the stair too. The landing is railed round. The walkway is the platform's outer lane,
     past the benches and the canopy posts.
-  - A board over each platform names the station: "LA LEVITA · OKCIDENTA PARKO - ORIENTA VERDA".
+  - A board over each platform names the station: "LA LEVITA · ĈIRKAŬ LA URBO" (round the city).
 - **Under it:** cars and people pass freely, because collision meets its real shape
   (`WorldCollision::elevated`).
 
 **The trains:**
-- Two two-car trains (`north/l_car.glb`), each shuttling on its own track from one terminal to the
-  other and back.
+- Four two-car trains (`north/l_car.glb`): two go round clockwise on one track, two
+  anticlockwise on the other (`north::train(k, t)`).
 - They stop at every station: 14 m/s top speed, 1.1 m/s², 14 s at each stop. A round takes about
-  six minutes.
-- The second runs half a round behind the first.
+  seven minutes (413 s).
+- On each track the second train runs half a round behind the first; the anticlockwise pair is
+  set a quarter round off the clockwise pair, so a train comes by about every three and a half
+  minutes each way.
 - Each car is drawn on its own stretch of the line (`north::car`), so the trains bend round the
-  curves.
-- They are scenery: you can't ride them.
+  curves; positions wrap round the loop (`north::wrap`).
 
 ## Tests
 `outland_north_quarter_tests` checks:
-- the line is one continuous path;
+- the line is one closed loop passing all four sides of the city;
 - the timetable: each car keeps to its track, the trains stay on the line, never outrun it or
-  jump, and stand at every station;
+  jump (across the wrap too), and stand at all nine stations; a round takes 5 to 15 minutes;
 - the map:
   - the new streets;
   - the three-flats, walk-ups, taverns and murals;
-  - the deck the whole length of the line, and five stations;
+  - the deck the whole length of the line, and nine stations;
   - the avenues, highway, alleys, suburb streets and their cross streets open to cars and walkers
     under it;
   - at every station, both platforms: up the stair from the street, across the landing and along the platform, and no stepping off its side onto the stair.
