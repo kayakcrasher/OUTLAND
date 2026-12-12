@@ -1858,6 +1858,12 @@ void Renderer::run() {
         return current;
     };
     bot_world.trace=[&](Vector3 a,Vector3 b){return combat_world.trace_segment(a,b,false,false,true);};
+    // The bots' grenades bounce off the same walls, roofs and ground as the player's.
+    bot_world.grenade_world.collide=[&](Vector3 a,Vector3 b,Vector3& point,Vector3& normal) {
+        const auto hit=combat_world.trace_segment(a,b,false,false,true);
+        if(!hit.hit()) return false;
+        point=hit.position;normal=hit.normal;return true;
+    };
     bot_world.sounds=&sound_bus;
     // Walkable-space graph shared by bots and NPCs. Exploring new ground is spread over frames
     // (cell budget per search) and at most two searches run per frame across every mover.
@@ -6741,6 +6747,7 @@ void Renderer::run() {
                 frame.player_weapon=weapons.selected();
                 frame.player_in_vehicle=driving;
                 if(lan_royale) frame.others=lan_play.others();
+                frame.bot_grenades=!lan_royale;   // (a LAN client mirrors the bots and would never see them)
                 const double bots_t0=GetTime();
                 bot_drivers.update(dt,br_bots,vehicles,verda_region,feet,player_health.alive(),mode_session.radius(),bot_world.environment.line_of_sight,mode_session.center());
                 br_bots.update(frame,bot_world);
@@ -6750,6 +6757,13 @@ void Renderer::run() {
                 const Vector3 ear_forward=Vector3Subtract(camera.target,camera.position);
                 for(const Vector3 past:br_bots.events().near_misses) gun_audio.near_miss(past,camera.position,ear_forward);
                 for(const Vector3 strike:br_bots.events().ricochets) gun_audio.ricochet(strike,camera.position,ear_forward);
+                // The bots' grenades: the bang, the shake and the buzz, as for the player's own.
+                for(const Vector3 bang:br_bots.events().blasts) {
+                    gun_audio.explosion(bang,camera.position,ear_forward);
+                    const float near=Vector3Distance(bang,feet);
+                    haptics.explosion(near);
+                    combat_feedback.blast(std::clamp(1-near/45,0.0F,1.0F)*.6F);
+                }
                 if(br_bots.events().player_damage>0) {hurt_from=br_bots.events().player_damage_from;hurt_directional=true;lan_last_attacker=-1;}
                 // The host's bots shooting the other players: each hit goes to whoever it hit.
                 if(lan_royale && lan.in_match())
@@ -8639,13 +8653,32 @@ void Renderer::run() {
             DrawSphere(gun_muzzle,.12F,Color{255,228,135,255});
             DrawCylinderEx(gun_muzzle,Vector3Add(gun_muzzle,Vector3Scale(gun_direction,.45F)),.09F,0,6,Color{255,169,65,255});
         }
-        if(Model* grenade_model=grenades.live().empty() ? nullptr : get_world_asset_model("assets/verda/combat/frag_grenade.glb",character_registry))
-            for(const auto& g:grenades.live()) {
+        // Frag grenades (the player's, other players', and the bots') and every blast.
+        const auto draw_frags=[&](const game::combat::Grenades& set) {
+        if(Model* grenade_model=set.live().empty() ? nullptr : get_world_asset_model("assets/verda/combat/frag_grenade.glb",character_registry))
+            for(const auto& g:set.live()) {
                 if(g.rocket) continue;
                 // Tumbling through the air, settling once it has stopped.
                 const float spin=g.fuse*720.0F*std::min(1.0F,Vector3Length(g.velocity)/4.0F);
                 DrawModelEx(*grenade_model,Vector3Subtract(g.position,{0,.05F,0}),Vector3Normalize({1,.3F,.2F}),spin,{1.6F,1.6F,1.6F},WHITE);
             }
+        for(const auto& e:set.explosions()) {
+            const float t=e.age/game::combat::Grenades::explosion_life, big=e.rocket ? 1.5F : 1.0F;
+            if(t<.25F) {
+                // The fireball: a solid white-hot core inside an additive orange burst.
+                const float k=t/.25F;
+                DrawSphere(e.position,(1.0F+k*3.2F)*big,Color{236,110,24,static_cast<unsigned char>(235*(1-k*.6F))});
+                if(k<.6F) DrawSphere(e.position,(.6F+k*2.0F)*big,Color{255,214,120,255});
+                BeginBlendMode(BLEND_ADDITIVE);
+                DrawSphere(e.position,(.5F+k*1.4F)*big,Color{static_cast<unsigned char>(200*(1-k)),static_cast<unsigned char>(150*(1-k)),static_cast<unsigned char>(60*(1-k)),255});
+                EndBlendMode();
+            }
+            const float rise=std::min(1.0F,t*1.6F);
+            DrawSphere({e.position.x,e.position.y+.6F+t*2.6F,e.position.z},(1.0F+rise*2.4F)*big,Fade(Color{72,70,66,255},.6F*(1-t)));
+        }
+        };
+        draw_frags(grenades);
+        if(game_mode==game::GameMode::BattleRoyale) draw_frags(br_bots.grenades());
         // Rockets in flight: a dark body nose-first, the motor's flame and a trail of smoke.
         for(const auto& g:grenades.live()) {
             if(!g.rocket) continue;
@@ -8663,20 +8696,6 @@ void Renderer::run() {
                 if(back>flown*Vector3Length(g.velocity)) break;
                 DrawSphere(Vector3Subtract(tail,Vector3Scale(heading,back)),.14F+.045F*static_cast<float>(k),Fade(Color{196,192,184,255},.55F-.03F*static_cast<float>(k)));
             }
-        }
-        for(const auto& e:grenades.explosions()) {
-            const float t=e.age/game::combat::Grenades::explosion_life, big=e.rocket ? 1.5F : 1.0F;
-            if(t<.25F) {
-                // The fireball: a solid white-hot core inside an additive orange burst.
-                const float k=t/.25F;
-                DrawSphere(e.position,(1.0F+k*3.2F)*big,Color{236,110,24,static_cast<unsigned char>(235*(1-k*.6F))});
-                if(k<.6F) DrawSphere(e.position,(.6F+k*2.0F)*big,Color{255,214,120,255});
-                BeginBlendMode(BLEND_ADDITIVE);
-                DrawSphere(e.position,(.5F+k*1.4F)*big,Color{static_cast<unsigned char>(200*(1-k)),static_cast<unsigned char>(150*(1-k)),static_cast<unsigned char>(60*(1-k)),255});
-                EndBlendMode();
-            }
-            const float rise=std::min(1.0F,t*1.6F);
-            DrawSphere({e.position.x,e.position.y+.6F+t*2.6F,e.position.z},(1.0F+rise*2.4F)*big,Fade(Color{72,70,66,255},.6F*(1-t)));
         }
         }
         // A pump or bolt works through the cycle after each shot of a slow gun.
@@ -9219,6 +9238,34 @@ void Renderer::run() {
                 const Vector2 side{-sy*20,sx*20};
                 DrawTriangle(tip,Vector2Add(base,side),Vector2Subtract(base,side),Color{230,40,30,alpha});
                 DrawTriangle(tip,Vector2Subtract(base,side),Vector2Add(base,side),Color{230,40,30,alpha});
+            }
+            // A bot's grenade come down within reach: GRENADE! flashes, an arrow points to it, and
+            // a ring marks it where it lies on screen - time to run (the fuse is 2.8 s).
+            if (game_mode==game::GameMode::BattleRoyale && !driving) {
+                const Vector3 feet{player.position.x,player.position.y-1.0F,player.position.z};
+                const game::combat::Grenade* close=nullptr;float nearest=1e9F;
+                for (const auto& g:br_bots.grenades().live()) {
+                    const float d=Vector3Distance(g.position,feet);
+                    if (d<game::combat::Grenades::blast_radius+3 && d<nearest && Vector3Length(g.velocity)<9) {nearest=d;close=&g;}
+                }
+                if (close) {
+                    const bool on=std::fmod(GetTime(),.4)<.25;
+                    const char* warn="GRENADE!";
+                    const int size=34;
+                    DrawText(warn,screen_width/2-MeasureText(warn,size)/2,screen_height/2-120,size,on ? Color{255,70,50,255} : Color{255,200,80,255});
+                    const Vector3 look=Vector3Subtract(camera.target,camera.position);
+                    const Vector3 to=Vector3Subtract(close->position,camera.position);
+                    const float angle=std::atan2(to.x,to.z)-std::atan2(look.x,look.z);
+                    const float sx=-std::sin(angle), sy=-std::cos(angle);
+                    const Vector2 c{screen_width*.5F,screen_height*.5F};
+                    const Vector2 tip{c.x+sx*96,c.y+sy*96}, base{c.x+sx*70,c.y+sy*70}, side{-sy*14,sx*14};
+                    DrawTriangle(tip,Vector2Add(base,side),Vector2Subtract(base,side),Color{255,170,40,230});
+                    DrawTriangle(tip,Vector2Subtract(base,side),Vector2Add(base,side),Color{255,170,40,230});
+                    if (Vector3DotProduct(to,look)>0) {
+                        const Vector2 at=GetWorldToScreen(close->position,camera);
+                        DrawRing(at,14,18,0,360,24,on ? Color{255,70,50,230} : Color{255,200,80,230});
+                    }
+                }
             }
         }
         if(lan_match) {

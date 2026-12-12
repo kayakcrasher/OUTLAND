@@ -367,6 +367,87 @@ int main() {
         }
         for(const auto& bot:match.bots()) check(std::isfinite(bot.position().x) && std::isfinite(bot.position().y),"bots stay finite");
     }
+    // ---- Grenades: a bot lobs one at an enemy who ducked behind cover ----
+    {
+        // The lob lands where it is aimed (the grenades' own flight: gravity, drag, bounces).
+        const game::combat::GrenadeWorld flat{[](Vector3,Vector3 b,Vector3& point,Vector3& normal) {
+            if(b.y>0) return false;
+            point={b.x,0,b.z};normal={0,1,0};return true;
+        }};
+        for(const float d:{12.0F,20.0F,30.0F}) {
+            Vector3 v{};
+            check(CombatBot::lob({0,1.45F,0},{d,0,0},22,v),"a lob within reach");
+            game::combat::Grenades fly;fly.spawn_owned({0,1.45F,0},v,1);
+            // Where it first comes down (it rolls a little after).
+            Vector3 first{};
+            for(int i=0;i<400 && first.x==0;++i) {
+                const float before=fly.live().empty() ? 0 : fly.live()[0].position.y;
+                fly.update(.01F,flat);
+                if(!fly.live().empty() && fly.live()[0].position.y<.1F && before>=.1F) first=fly.live()[0].position;
+            }
+            check(std::abs(first.x-d)<1.5F && std::abs(first.z)<.1F,"the lob comes down on its mark at "+std::to_string(d)+" m");
+        }
+        Vector3 v{};
+        check(!CombatBot::lob({0,1.45F,0},{80,0,0},22,v),"no lob beyond a throw");
+        // Carried by a share of the field, never more than two, the same at every level.
+        int carrying=0,most=0;
+        for(std::uint64_t seed=1;seed<=1000;++seed) {const int n=BattleRoyaleBots::grenades_for(seed);carrying+=n>0;most=std::max(most,n);}
+        check(carrying>300 && carrying<500 && most==2,"about 40% of bots carry grenades");
+
+        // A fight: the bot sees the player 20 m away, then a wall goes up between them.
+        Range range;range.frozen=true;
+        BattleRoyaleBots match;
+        auto& bot=match.add_bot({0,0,0},WeaponId::Rifle,BotLevel::Medium,31);bot.set_yaw(0);
+        bot.give_grenades(2);
+        auto world=range.world();
+        world.grenade_world=flat;
+        const Vector3 player{0,0,20};
+        int throws=0,blasts=0;float hurt=0;
+        for(float t=0;t<2.5F;t+=.02F) {
+            BattleRoyaleFrame frame;frame.dt=.02F;frame.now=t;frame.player_feet=player;
+            match.update(frame,world);throws+=match.events().throws;
+            match.bots()[0].set_health(100);
+        }
+        check(throws==0,"no grenade at an enemy in the open");
+        range.walls.push_back({{-6,0,10},{6,3,10.5F}});
+        world=range.world();world.grenade_world=flat;
+        for(float t=2.5F;t<20;t+=.02F) {
+            BattleRoyaleFrame frame;frame.dt=.02F;frame.now=t;frame.player_feet=player;
+            match.update(frame,world);
+            throws+=match.events().throws;blasts+=static_cast<int>(match.events().blasts.size());hurt+=match.events().player_damage;
+        }
+        std::cout<<"grenades: "<<throws<<" thrown, "<<blasts<<" went off, "<<hurt<<" damage to the player behind the wall\n";
+        check(throws>=1 && throws<=2 && match.bots()[0].grenades()==2-throws,"the bot lobs its grenades over the wall (and no more than it had)");
+        check(blasts==throws,"each one goes off");
+        check(hurt>0,"the blast reaches the player behind the wall");
+
+        // Without grenades, the same fight never brings one.
+        BattleRoyaleBots bare;
+        auto& plain=bare.add_bot({0,0,0},WeaponId::Rifle,BotLevel::Hard,31);plain.set_yaw(0);
+        Range open;open.frozen=true;
+        auto bare_world=open.world();bare_world.grenade_world=flat;
+        int none=0;
+        for(float t=0;t<20;t+=.02F) {
+            if(t>2.5F && open.walls.empty()) {open.walls.push_back({{-6,0,10},{6,3,10.5F}});bare_world=open.world();bare_world.grenade_world=flat;}
+            BattleRoyaleFrame frame;frame.dt=.02F;frame.now=t;frame.player_feet=player;
+            bare.update(frame,bare_world);none+=bare.events().throws;
+            bare.bots()[0].set_health(100);
+        }
+        check(none==0,"a bot without grenades throws none");
+        // In LAN play (bot_grenades off) a throw is dropped, not flown.
+        BattleRoyaleBots lan;
+        auto& lan_bot=lan.add_bot({0,0,0},WeaponId::Rifle,BotLevel::Hard,31);lan_bot.set_yaw(0);lan_bot.give_grenades(2);
+        Range lan_range;lan_range.frozen=true;
+        auto lan_world=lan_range.world();lan_world.grenade_world=flat;
+        int lan_throws=0;
+        for(float t=0;t<20;t+=.02F) {
+            if(t>2.5F && lan_range.walls.empty()) {lan_range.walls.push_back({{-6,0,10},{6,3,10.5F}});lan_world=lan_range.world();lan_world.grenade_world=flat;}
+            BattleRoyaleFrame frame;frame.dt=.02F;frame.now=t;frame.player_feet=player;frame.bot_grenades=false;
+            lan.update(frame,lan_world);lan_throws+=lan.events().throws;
+            lan.bots()[0].set_health(100);
+        }
+        check(lan_throws==0 && lan.grenades().live().empty(),"no bot grenades in LAN play");
+    }
     std::cout<<"combat bot tests passed\n";
     return 0;
 }

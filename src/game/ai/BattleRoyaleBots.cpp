@@ -54,7 +54,7 @@ CombatBot& BattleRoyaleBots::add_bot(Vector3 feet,combat::WeaponId weapon,BotLev
 void BattleRoyaleBots::clear() {
     bots_.clear();agents_.clear();sounds_.clear();own_bus_.clear();heard_up_to_=0;shots_.clear();
     tracers_.clear();feed_.clear();events_={};elapsed_=0;mounted_.clear();asleep_.clear();hidden_.clear();lag_.clear();
-    player_kills_=0;
+    player_kills_=0;grenades_.reset(0);
 }
 
 void BattleRoyaleBots::start(const world::VerdaRegion& region,BotLevel level,int count,std::uint64_t seed,Vector3 player_feet,
@@ -91,8 +91,15 @@ void BattleRoyaleBots::start(const world::VerdaRegion& region,BotLevel level,int
             pick<.96F ? combat::WeaponId::MarksmanRifle : combat::WeaponId::Sniper;
         auto& bot=add_bot(feet,weapon,level,state);
         bot.set_roam_center(center,140);
+        bot.give_grenades(grenades_for(state));
         placed.push_back(feet);
     }
+}
+
+int BattleRoyaleBots::grenades_for(std::uint64_t seed) {
+    std::uint64_t state=mix(seed^0x6772656eULL);
+    const float roll=unit(state);
+    return roll<.15F ? 2 : roll<.4F ? 1 : 0;   // (15% carry two, 25% one)
 }
 
 int BattleRoyaleBots::alive_bots() const {
@@ -265,6 +272,59 @@ void BattleRoyaleBots::update(const BattleRoyaleFrame& frame,const BotWorld& wor
         const auto* shooter=find(shot.shooter);
         bus.emit(sound::SoundKind::Gunshot,shooter ? shooter->position() : shot.origin,
             combat::definition(shot.weapon).hearing,shot.shooter,frame.now);
+    }
+    // Grenades: lobbed at whoever ducked behind cover; they bounce and go off after the fuse.
+    for(auto& bot:bots_) {
+        BotThrow lobbed;
+        if(!bot.take_throw(lobbed) || !frame.bot_grenades) continue;
+        grenades_.spawn_owned(lobbed.origin,lobbed.velocity,lobbed.thrower);
+        ++events_.throws;
+    }
+    combat::GrenadeWorld fly=world.grenade_world;
+    if(!fly.collide) fly.collide=[](Vector3 a,Vector3 b,Vector3& point,Vector3& normal) {
+        const float ground=world::terrain::TerrainHeight::sample(b.x,b.z);
+        if(!std::isfinite(ground) || b.y>ground) return false;
+        point={b.x,ground,b.z};normal={0,1,0};
+        (void)a;return true;
+    };
+    grenades_.update(dt,fly);
+    for(std::size_t i=0;i<grenades_.exploded().size();++i)
+        blast(grenades_.exploded()[i],i<grenades_.exploded_owner().size() ? grenades_.exploded_owner()[i] : -1,frame,world,bus);
+}
+
+void BattleRoyaleBots::blast(Vector3 at,int thrower,const BattleRoyaleFrame& frame,const BotWorld& world,sound::SoundBus& bus) {
+    events_.blasts.push_back(at);
+    bus.emit(sound::SoundKind::Gunshot,at,400,thrower,frame.now);
+    const Vector3 core{at.x,at.y+.35F,at.z};
+    const auto open=[&](Vector3 to){return !world.environment.line_of_sight || world.environment.line_of_sight(core,to);};
+    const float reach=combat::Grenades::blast_radius;
+    // The player (in a car, the car takes it), the other players and every bot in reach and in the open.
+    if(frame.player_alive && !frame.player_in_vehicle) {
+        const Vector3 chest{frame.player_feet.x,frame.player_feet.y+1.1F,frame.player_feet.z};
+        const float d=Vector3Distance(core,chest);
+        if(d<reach && open(chest)) {
+            events_.player_damage+=combat::Grenades::damage_at(d);
+            events_.player_damage_from=at;events_.player_damage_by=thrower;
+        }
+    }
+    for(const auto& other:frame.others) {
+        if(!other.alive || other.in_vehicle) continue;
+        const Vector3 chest{other.feet.x,other.feet.y+1.1F,other.feet.z};
+        const float d=Vector3Distance(core,chest);
+        if(d<reach && open(chest)) events_.other_hits.push_back({other.id,combat::Grenades::damage_at(d),at,thrower});
+    }
+    for(auto& bot:bots_) {
+        if(!bot.alive() || mounted(bot.id())) continue;
+        if(world.environment.hostile && thrower>0 && bot.id()!=thrower && !world.environment.hostile(thrower,bot.id())) continue;
+        const Vector3 chest{bot.position().x,bot.position().y+1.1F,bot.position().z};
+        const float d=Vector3Distance(core,chest);
+        if(d>=reach || !open(chest)) continue;
+        const float amount=combat::Grenades::damage_at(d);
+        bot.set_health(std::max(0.0F,bot.health()-amount));
+        bot.on_damage(amount,at,frame.now);
+        if(bot.alive()) continue;
+        ++events_.kills;
+        add_feed(bot.id()==thrower ? bot_name(bot.id())+" BLEW HIMSELF UP" : bot_name(thrower)+" ELIMINATED "+bot_name(bot.id())+" (GRENADE)");
     }
 }
 

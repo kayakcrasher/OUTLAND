@@ -113,8 +113,75 @@ void CombatBot::tick(float dt,double now,const std::vector<BotAgent>& agents,con
     if(decision_clock_>=difficulty_.decision_interval) {
         decision_clock_=0;
         decide(now,environment);
+        consider_grenade(now);
     }
     act(dt,now,environment,shots);
+}
+
+bool CombatBot::lob(Vector3 from,Vector3 to,float max_speed,Vector3& velocity) {
+    // The grenades' own flight (combat::Grenades): gravity, and air drag that slows every
+    // direction by e^(-k t). With drag the path has a closed form:
+    //   across(t) = v cos a (1 - e^(-kt)) / k
+    //   up(t)     = (v sin a + g/k)(1 - e^(-kt)) / k - g t / k
+    constexpr float g=9.81F, k=.15F;
+    const float dx=std::hypot(to.x-from.x,to.z-from.z), dy=to.y-from.y;
+    if(!std::isfinite(dx) || !std::isfinite(dy) || dx<1) return false;
+    // How far across the grenade is when it comes back down to the target's height, at speed v.
+    const auto reach=[&](float v,float a) {
+        const float vx=v*std::cos(a), vy=v*std::sin(a);
+        const auto up=[&](float t){return (vy+g/k)*(1-std::exp(-k*t))/k-g*t/k;};
+        // The top of the arc, then down to dy.
+        const float top=std::log(1+k*vy/g)/k;
+        if(up(top)<dy) return -1.0F;
+        float lo=top,hi=top+10;
+        for(int i=0;i<40;++i) {const float mid=(lo+hi)*.5F;if(up(mid)>dy) lo=mid;else hi=mid;}
+        return vx*(1-std::exp(-k*hi))/k;
+    };
+    // A low arc first (quick, hard to dodge), then a high one over a wall.
+    for(const float degrees:{32.0F,52.0F}) {
+        const float a=degrees*DEG2RAD;
+        if(reach(max_speed,a)<dx) continue;
+        float lo=.5F,hi=max_speed;
+        for(int i=0;i<40;++i) {const float mid=(lo+hi)*.5F;if(reach(mid,a)<dx) lo=mid;else hi=mid;}
+        const float hx=(to.x-from.x)/dx, hz=(to.z-from.z)/dx;
+        velocity={hx*std::cos(a)*hi,std::sin(a)*hi,hz*std::cos(a)*hi};
+        return true;
+    }
+    return false;
+}
+
+void CombatBot::consider_grenade(double now) {
+    if(grenades_<=0 || throw_pending_ || now-grenade_at_<grenade_cooldown || reload_left_>0 || heal_left_>0) return;
+    // An enemy it had reacted to, seen within the last few seconds, now out of sight behind cover.
+    const BotContact* best=nullptr;
+    for(const auto& contact:contacts_) {
+        // (Out of sight, the reaction lapses to half: .5 or more means it was really seen.)
+        if(contact.visible || contact.awareness<.5F || now-contact.seen_at>5) continue;
+        const float d=Vector3Distance(contact.last_seen,position_);
+        if(d<grenade_min_range || d>grenade_max_range) continue;
+        if(!best || contact.seen_at>best->seen_at) best=&contact;
+    }
+    if(!best) return;
+    // Not every chance: the bolder the bot, the sooner it reaches for one.
+    if(random()>.25F+difficulty_.aggression*.5F) return;
+    const Vector3 hand{position_.x,position_.y+eye_height-.1F,position_.z};
+    Vector3 aim=best->last_seen;
+    // Lobbed by eye: off by a little in direction and distance, more for a poor shot.
+    const float error=difficulty_.aim_error_deg*.04F;
+    const float d=std::hypot(aim.x-hand.x,aim.z-hand.z);
+    const float spread=d*error*(random()*2-1), short_long=d*error*(random()*2-1);
+    if(d>1e-3F) {
+        const float hx=(aim.x-hand.x)/d, hz=(aim.z-hand.z)/d;
+        aim.x+=hx*short_long-hz*spread;
+        aim.z+=hz*short_long+hx*spread;
+    }
+    Vector3 velocity{};
+    if(!lob(hand,aim,22,velocity)) return;
+    yaw_=std::atan2(aim.x-position_.x,aim.z-position_.z)*RAD2DEG;
+    throw_={id_,hand,velocity};
+    throw_pending_=true;
+    --grenades_;
+    grenade_at_=now;
 }
 
 void CombatBot::perceive(float dt,double now,const std::vector<BotAgent>& agents,const std::vector<BotSound>& sounds,

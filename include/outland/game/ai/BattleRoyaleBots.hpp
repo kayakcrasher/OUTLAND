@@ -1,6 +1,7 @@
 #pragma once
 #include "outland/game/ai/CombatBot.hpp"
 #include "outland/game/combat/CombatWorld.hpp"
+#include "outland/game/combat/Grenades.hpp"
 #include "outland/game/sound/SoundBus.hpp"
 #include <functional>
 #include <string>
@@ -22,6 +23,8 @@ struct BotWorld {
     // gunfire and footsteps), and the owner emits the player's sounds. When null the match keeps
     // a private bus and emits the player's sounds from the frame.
     sound::SoundBus* sounds{nullptr};
+    // Where the bots' grenades bounce (walls, roofs, the ground). Unset: the terrain alone.
+    combat::GrenadeWorld grenade_world;
 };
 
 struct BotTracer { Vector3 start{}, end{}; float life{0}; };
@@ -43,6 +46,7 @@ struct BattleRoyaleFrame {
     combat::WeaponId player_weapon{combat::WeaponId::Rifle};
     bool player_in_vehicle{false}; // the vehicle trace handles occupants
     std::vector<OtherPlayer> others;
+    bool bot_grenades{true};       // bots may throw theirs (off in LAN play, where the others mirror the bots)
 };
 
 struct BattleRoyaleEvents {
@@ -54,6 +58,8 @@ struct BattleRoyaleEvents {
     // past the ear), and where each struck the ground or a wall close by (a ricochet).
     std::vector<Vector3> near_misses, ricochets;
     std::vector<OtherHit> other_hits;   // bot rounds that hit the other players
+    std::vector<Vector3> blasts;        // bots' grenades that went off this frame (for the bang and the shake)
+    int throws{0};                      // grenades bots threw this frame
 };
 
 class BattleRoyaleBots {
@@ -119,9 +125,15 @@ public:
     [[nodiscard]] const std::vector<std::string>& feed() const { return feed_; }
     [[nodiscard]] double elapsed() const { return elapsed_; }
     [[nodiscard]] int player_kills() const { return player_kills_; }
+    // The bots' grenades in flight and their blasts (drawn like the player's).
+    [[nodiscard]] const combat::Grenades& grenades() const { return grenades_; }
+    // Grenades each bot lands with: a share carry one or two (seeded, the same at every level).
+    static int grenades_for(std::uint64_t seed);
 
 private:
     void resolve(const BotShot& shot, const BattleRoyaleFrame& frame, const BotWorld& world);
+    void blast(Vector3 at, int thrower, const BattleRoyaleFrame& frame, const BotWorld& world, sound::SoundBus& bus);
+    combat::Grenades grenades_;
 
     std::vector<CombatBot> bots_;
     std::vector<BotAgent> agents_;

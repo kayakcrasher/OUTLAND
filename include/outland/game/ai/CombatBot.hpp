@@ -41,6 +41,8 @@ struct BotAgent {
 };
 struct BotSound { Vector3 position{}; float radius{0}; int source{-1}; };
 struct BotShot { int shooter{0}; Vector3 origin{}, direction{}; float damage{0}; combat::WeaponId weapon{}; };
+// A frag grenade a bot lobbed: from its hand with this velocity (the owner flies it).
+struct BotThrow { int thrower{0}; Vector3 origin{}, velocity{}; };
 
 struct BotEnvironment {
     std::function<bool(Vector3, Vector3)> line_of_sight;       // eye to eye, true if clear
@@ -94,6 +96,16 @@ public:
     int reserve() const { return reserve_; }
     int medkits() const { return medkits_; }
     void give_medkits(int count) { medkits_ += count; }
+    // Frag grenades (Battle Royale bots only; nobody else carries them). A bot lobs one at an enemy
+    // it was fighting who has just ducked out of sight behind cover, 9-32 m away, no more often
+    // than every `grenade_cooldown` s. The throw is read once with take_throw().
+    int grenades() const { return grenades_; }
+    void give_grenades(int count) { grenades_ = count > 0 ? grenades_ + count : grenades_; }
+    bool take_throw(BotThrow& out) { if (!throw_pending_) return false; out = throw_; throw_pending_ = false; return true; }
+    static constexpr float grenade_min_range = 9, grenade_max_range = 32, grenade_cooldown = 12;
+    // The lob that lands a grenade (gravity 9.81) from `from` on `to`: the launch velocity, false if
+    // it is beyond a throw (speed over `max_speed` at both a low and a high arc).
+    static bool lob(Vector3 from, Vector3 to, float max_speed, Vector3& velocity);
     combat::WeaponId weapon() const { return weapon_; }
     Vector3 destination() const { return destination_; }
     const world::navigation::PathFollower& follower() const { return follower_; }
@@ -122,6 +134,7 @@ private:
     bool find_cover(Vector3 threat, const BotEnvironment& environment, Vector3& out);
     bool find_flank(Vector3 threat, const BotEnvironment& environment, Vector3& out);
     void act(float dt, double now, const BotEnvironment& environment, std::vector<BotShot>& shots);
+    void consider_grenade(double now);
     float preferred_range() const;
     float effective_range() const;
 
@@ -140,7 +153,10 @@ private:
     double last_damage_at_{-1e9}, last_hit_given_at_{-1e9}, decided_at_{-1e9}, intent_since_{0}, flank_searched_at_{-1e9};
     Vector3 damage_from_{};
     float decision_clock_{0}, stuck_time_{0};
-    int loaded_{0}, reserve_{0}, medkits_{1}, burst_{0};
+    int loaded_{0}, reserve_{0}, medkits_{1}, burst_{0}, grenades_{0};
+    double grenade_at_{-1e9};
+    bool throw_pending_{false};
+    BotThrow throw_{};
     float cooldown_{0}, reload_left_{0}, heal_left_{0};
     world::navigation::PathFollower follower_;
     bool repathed_{false};

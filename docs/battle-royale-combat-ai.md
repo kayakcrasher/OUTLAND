@@ -31,6 +31,9 @@ Battle Royale now drops **99 bots** onto Verda with you (100 players). They figh
 - **Push** to an enemy's last known position.
 - **Flank** to a side point that has a line of sight to the enemy.
 - **Retreat** when dying with no medkit.
+- **Grenade** (Battle Royale only): an enemy it was fighting has ducked out of sight behind cover
+  9–32 m away in the last 5 s. The bolder the bot, the likelier it reaches for one, at most one
+  every 12 s. See *Grenades* below.
 - **Investigate** a sound.
 - **Roam.**
 
@@ -55,6 +58,23 @@ Every level has the same health (100), weapons, ammunition, medkit, speed, view 
 Measured in tests:
 - **First shot at an enemy in the open:** 0.96 s on Easy, 0.56 s on Medium, 0.30 s on Hard.
 - **Hit rate at 40 m:** 10% on Easy, 28% on Medium, 54% on Hard.
+
+### Grenades
+
+About 40% of the bots land with frag grenades (15% with two, 25% with one), the same share at every
+level. Nobody else carries them: not the campaign's gangsters or police.
+
+- **The throw:** a lob, solved exactly for the grenade's own flight (gravity and air drag), lands on
+  the enemy's last known position. A low 32° arc is tried first, then a 52° one over a wall. The
+  hand is off by a little, more for a poorer shot: up to ±24% of the distance on Easy, ±14% on Medium
+  and ±9% on Hard.
+- **The blast:** the same as the player's (`combat::Grenades`): 8.5 m reach, lethal inside 2.5 m,
+  and walls between stop it. It hurts the player, the other players and every bot in reach. The
+  thrower gets the kill in the feed (`BOT 12 ELIMINATED BOT 40 (GRENADE)`), and the blast is heard
+  like a gunshot.
+- **Warning:** when a bot's grenade comes down within reach of you, **GRENADE!** flashes, an orange
+  arrow points to it, and a ring marks it on screen. The fuse is 2.8 s.
+- **LAN play:** off. The other games mirror the host's bots and would never see the grenade.
 
 ## Code
 
@@ -92,5 +112,5 @@ DEV 41/41, release 34/34. A real match was played under Xvfb (software GL).
 - Navigation is straight-line with sliding and stuck recovery. There is no navmesh, so bots don't plan routes through buildings or up stairs.
 - Bots don't loot: they start fully kitted and never pick up items.
 - The circle steers bots but doesn't damage anyone outside it yet.
-- No vehicles for bots, no crouch/prone, and no grenades.
+- No crouch/prone for bots.
 - Bot bodies haven't been checked closely on screen. They use the same character renderer as NPCs.

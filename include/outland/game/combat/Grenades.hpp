@@ -15,6 +15,7 @@ struct Grenade {
     bool remote{false};   // thrown by another player (LAN): it hurts us, but its hits on others are theirs to send
     bool rocket{false};   // a rocket: flies straight, goes off on whatever it hits
     bool friendly{false}; // a teammate's (LAN, playing as a side): it does not hurt us
+    int owner{-1};        // who threw it, when the caller keeps score (a Battle Royale bot)
 };
 struct Explosion {
     Vector3 position{};
@@ -42,7 +43,7 @@ public:
     static float blast_radius_of(bool rocket) { return rocket ? rocket_blast_radius : blast_radius; }
     static float damage_at(float distance, bool rocket) { return rocket ? rocket_damage_at(distance) : damage_at(distance); }
 
-    void reset(int count) { live_.clear(); explosions_.clear(); exploded_.clear(); exploded_remote_.clear(); exploded_rocket_.clear(); exploded_friendly_.clear(); count_ = count; cooldown_ = 0; }
+    void reset(int count) { live_.clear(); explosions_.clear(); exploded_.clear(); exploded_remote_.clear(); exploded_rocket_.clear(); exploded_friendly_.clear(); exploded_owner_.clear(); count_ = count; cooldown_ = 0; }
     void give(int count) { count_ += count; }
     // Grenades carried in the bag: the count follows it (a throw then takes one from the bag).
     void set_count(int count) { count_ = count < 0 ? 0 : count; }
@@ -55,6 +56,8 @@ public:
     void launch_rocket(Vector3 origin, Vector3 velocity, bool remote = false, bool friendly = false) { live_.push_back({origin, velocity, rocket_life, 0, remote, true, friendly}); }
     // Another player's throw, replayed here (LAN play); a teammate's is `friendly`.
     void spawn_remote(Vector3 origin, Vector3 velocity, bool friendly = false) { live_.push_back({origin, velocity, fuse_seconds, 0, true, false, friendly}); }
+    // A grenade thrown by someone the caller keeps score for (exploded_owner() names them).
+    void spawn_owned(Vector3 origin, Vector3 velocity, int owner) { live_.push_back({origin, velocity, fuse_seconds, 0, false, false, false, owner}); }
 
     [[nodiscard]] const std::vector<Grenade>& live() const { return live_; }
     [[nodiscard]] const std::vector<Explosion>& explosions() const { return explosions_; }
@@ -66,12 +69,15 @@ public:
     [[nodiscard]] const std::vector<bool>& exploded_rocket() const { return exploded_rocket_; }
     // For each of exploded(): a teammate's (it spares us).
     [[nodiscard]] const std::vector<bool>& exploded_friendly() const { return exploded_friendly_; }
+    // For each of exploded(): who threw it (-1: not kept).
+    [[nodiscard]] const std::vector<int>& exploded_owner() const { return exploded_owner_; }
 
 private:
     std::vector<Grenade> live_;
     std::vector<Explosion> explosions_;
     std::vector<Vector3> exploded_;
     std::vector<bool> exploded_remote_, exploded_rocket_, exploded_friendly_;
+    std::vector<int> exploded_owner_;
     int count_{0};
     float cooldown_{0};
 };

@@ -36,6 +36,7 @@ void Grenades::update(float dt, const GrenadeWorld& world) {
     exploded_remote_.clear();
     exploded_friendly_.clear();
     exploded_rocket_.clear();
+    exploded_owner_.clear();
     if (!std::isfinite(dt) || dt <= 0) return;
     dt = std::min(dt, .1F);
     cooldown_ = std::max(0.0F, cooldown_ - dt);
@@ -66,6 +67,7 @@ void Grenades::update(float dt, const GrenadeWorld& world) {
                 exploded_remote_.push_back(g.remote);
                 exploded_rocket_.push_back(true);
                 exploded_friendly_.push_back(g.friendly);
+                exploded_owner_.push_back(g.owner);
             }
             continue;
         }
@@ -97,6 +99,7 @@ void Grenades::update(float dt, const GrenadeWorld& world) {
             exploded_remote_.push_back(g.remote);
             exploded_rocket_.push_back(false);
             exploded_friendly_.push_back(g.friendly);
+            exploded_owner_.push_back(g.owner);
         }
     }
     std::erase_if(live_, [](const Grenade& g) { return g.fuse <= 0; });
