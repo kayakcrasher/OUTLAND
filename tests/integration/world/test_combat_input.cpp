@@ -1,5 +1,6 @@
 #include "outland/input/InputSystem.hpp"
 #include "outland/input/Bindings.hpp"
+#include "outland/input/Gamepad.hpp"
 #include <raylib.h>
 #include <cassert>
 #include <cmath>
@@ -14,6 +15,10 @@ bool mouse_pressed=false, mouse_down=false, right_down=false, right_pressed=fals
 float wheel=0;
 bool key_f=false;
 bool walking=false, sprinting=false, key_reload=false, key_weapon=false, key_grenade=false, key_sight=false;
+// A virtual controller.
+bool pad_connected=false;
+float pad_axes[6]{0,0,0,0,-1,-1};
+bool pad_down[32]{}, pad_pressed[32]{};
 }
 extern "C" {
 int GetTouchPointCount() { return static_cast<int>(touches.size()); }
@@ -26,6 +31,12 @@ bool IsKeyDown(int key) { return (key==KEY_W && walking) || (key==KEY_LEFT_SHIFT
 bool IsKeyPressed(int key) { return (key==KEY_R && key_reload) || (key==KEY_Q && key_weapon) || (key==KEY_G && key_grenade) || (key==KEY_X && key_sight); }
 float GetMouseWheelMove() { return wheel; }
 int GetKeyPressed() { return 0; }
+bool IsGamepadAvailable(int) { return pad_connected; }
+bool IsGamepadButtonDown(int, int button) { return pad_down[button]; }
+bool IsGamepadButtonPressed(int, int button) { return pad_pressed[button]; }
+int GetGamepadButtonPressed() { for (int b=0;b<32;++b) if (pad_pressed[b]) return b; return GAMEPAD_BUTTON_UNKNOWN; }
+float GetGamepadAxisMovement(int, int axis) { return pad_axes[axis]; }
+float GetFrameTime() { return 1.0F/60; }
 }
 
 int main() {
@@ -243,5 +254,60 @@ int main() {
     assert(outland::input::Bindings::name(bindings[outland::input::Action::Fire][0])=="LEFT MOUSE" && outland::input::Bindings::name(KEY_SPACE)=="SPACE");
     input.set_bindings(bindings);
     key_f=true; input.update(1280,720); assert(input.player().fire && !input.player().interact); key_f=false;
+    // The controller: the stick shaping first (pure), then a pad played through the input system.
+    {
+        namespace pad=outland::input::gamepad;
+        assert(pad::shape_stick({.1F,.1F}).x==0);                                   // drift inside the dead zone
+        const auto rim=pad::shape_stick({1,0});assert(std::abs(rim.x-1)<1e-5F);    // the rim is full
+        const auto half=pad::shape_stick({.59F,0});assert(half.x>.45F && half.x<.55F);   // rescaled past the zone
+        assert(std::abs(std::hypot(pad::shape_stick({.9F,.9F}).x,pad::shape_stick({.9F,.9F}).y)-1)<1e-5F);   // a corner is no faster
+        assert(pad::look_turn({.4F,0},1,1).x<pad::look_turn({1,0},1,1).x*.2F);      // fine near the middle
+        assert(std::abs(pad::look_turn({1,0},1,1).x-pad::look_rate)<1e-4F);
+        assert(std::abs(pad::look_turn({1,0},2,.5F).x-pad::look_rate)<1e-4F);       // sensitivity and time scale it
+        assert(pad::trigger(-1)==0 && pad::trigger(1)==1 && std::abs(pad::trigger(0)-.5F)<1e-6F && pad::trigger(NAN)==0);
+        assert(pad::trigger(0)<pad::trigger_on);                                     // an idle 0 is no pull
+        outland::input::InputSystem pi;
+        pi.set_touch_controls(false);
+        pi.update(1280,720);assert(!pi.pad_active());
+        pad_connected=true;
+        pi.update(1280,720);   // (the triggers seen at rest)
+        // Walk forward, turn right, aim and fire.
+        pad_axes[GAMEPAD_AXIS_LEFT_Y]=-1;pad_axes[GAMEPAD_AXIS_RIGHT_X]=1;
+        pad_axes[GAMEPAD_AXIS_LEFT_TRIGGER]=1;pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=1;
+        pi.update(1280,720);
+        {const auto& p=pi.player();
+         assert(p.move_y<-.99F && p.look_dx>0 && p.aim && p.fire && pi.pad_active());}
+        // Release the triggers; A jumps, X reloads, Y uses, D-pad up swaps the gun.
+        pad_axes[GAMEPAD_AXIS_LEFT_TRIGGER]=pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=-1;
+        for (int b : {GAMEPAD_BUTTON_RIGHT_FACE_DOWN,GAMEPAD_BUTTON_RIGHT_FACE_LEFT,GAMEPAD_BUTTON_RIGHT_FACE_UP,GAMEPAD_BUTTON_LEFT_FACE_UP}) pad_pressed[b]=true;
+        pi.player().clear_frame_actions();pi.update(1280,720);
+        {const auto& p=pi.player();
+         assert(p.jump && p.reload && p.interact && p.next_weapon && !p.fire && !p.aim);}
+        for (auto& b : pad_pressed) b=false;
+        // L3 sprints until the stick comes back to the middle.
+        pad_pressed[GAMEPAD_BUTTON_LEFT_THUMB]=true;pi.player().clear_frame_actions();pi.update(1280,720);assert(pi.player().sprint);
+        pad_pressed[GAMEPAD_BUTTON_LEFT_THUMB]=false;pi.update(1280,720);assert(pi.player().sprint);
+        pad_axes[GAMEPAD_AXIS_LEFT_Y]=0;pi.update(1280,720);assert(!pi.player().sprint);
+        pad_axes[GAMEPAD_AXIS_LEFT_Y]=-1;pi.update(1280,720);assert(!pi.player().sprint);
+        // At the wheel: the stick only steers, the triggers drive, D-pad down is the radio.
+        pi.set_driving(true);
+        pad_axes[GAMEPAD_AXIS_LEFT_X]=-1;pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=1;pad_pressed[GAMEPAD_BUTTON_LEFT_FACE_DOWN]=true;
+        pi.player().clear_frame_actions();pi.update(1280,720);
+        {const auto& p=pi.player();
+         assert(p.move_x<-.99F && p.move_y==0 && p.gas>.99F && p.brake_pedal==0 && p.radio && !p.inventory && !p.fire);}
+        pad_pressed[GAMEPAD_BUTTON_LEFT_FACE_DOWN]=false;pi.set_driving(false);
+        // A trigger a driver reports as 0 until first pulled is no pull (nor gas) until seen at rest.
+        pad_connected=false;pi.update(1280,720);assert(!pi.pad_active());
+        pad_connected=true;pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=0;pad_axes[GAMEPAD_AXIS_LEFT_X]=pad_axes[GAMEPAD_AXIS_LEFT_Y]=pad_axes[GAMEPAD_AXIS_RIGHT_X]=0;
+        pi.set_driving(true);pi.update(1280,720);assert(pi.player().gas==0);
+        pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=-1;pi.update(1280,720);
+        pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=0;pi.update(1280,720);assert(pi.player().gas>.4F);
+        pi.set_driving(false);
+        // The mouse moving takes over from the pad.
+        pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=-1;
+        pi.set_mouse_look(true,{4,0});pi.update(1280,720);assert(!pi.pad_active());
+        pad_connected=false;
+    }
+    std::cout<<"[PASS] Controller: sticks, triggers, buttons, sprint latch, driving\n";
     std::cout<<"[PASS] Swipe look, floating stick, mouse look, bindings, stable touch ownership, actions, mouse deduplication and Creator/modal isolation\n";
 }

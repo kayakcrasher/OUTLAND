@@ -264,6 +264,7 @@ add_library(
 
     src/creator/CreatorMapIO.cpp
     src/input/InputSystem.cpp
+    src/input/Gamepad.cpp
     src/input/TouchCustom.cpp
     src/input/Bindings.cpp
         src/input/PointerEvents.cpp
@@ -600,7 +601,7 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_gun_audio_tests PRIVATE outland_render)
     target_compile_options(outland_gun_audio_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_gun_audio_tests COMMAND outland_gun_audio_tests)
-    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Bindings.cpp)
+    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp)
     target_include_directories(outland_combat_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_combat_input_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_combat_input_tests COMMAND outland_combat_input_tests)

@@ -248,7 +248,7 @@ void VehicleRenderer::camera(Camera3D &camera, const VehicleSystem &system,
         camera.position = eye;
         camera.target = Vector3Add(eye, {std::sin(yaw) * std::cos(look) * 10, std::sin(look) * 10, std::cos(yaw) * std::cos(look) * 10});
         camera.up = {0, 1, 0};
-        camera.fovy = 74 + speed * 6;
+        camera.fovy = fov_ + 4 + speed * 6;
         following_ = false;
         return;
     }
@@ -271,7 +271,7 @@ void VehicleRenderer::camera(Camera3D &camera, const VehicleSystem &system,
     camera.position = follow_position_;
     camera.target = follow_target_;
     camera.up = {0, 1, 0};
-    camera.fovy = 70 + speed * 10;
+    camera.fovy = fov_ + speed * 10;
     following_ = true;
 }
 } // namespace outland::game::vehicles

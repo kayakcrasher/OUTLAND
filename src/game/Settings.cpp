@@ -3,6 +3,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 
 namespace outland::game {
@@ -25,6 +26,7 @@ bool GameSettings::load(const std::string& path) {
         if (key == "touch_sensitivity") in >> read.look_sensitivity;
         else if (key == "mouse_sensitivity") in >> read.mouse_sensitivity;
         else if (key == "aim_sensitivity") in >> read.aim_sensitivity;
+        else if (key == "pad_sensitivity") in >> read.pad_sensitivity;
         else if (key == "button_size") in >> read.button_size;
         else if (key == "volume") in >> read.volume;
         else if (key == "muted") flag(in, read.muted);
@@ -37,6 +39,10 @@ bool GameSettings::load(const std::string& path) {
         else if (key == "footsteps") flag(in, read.footsteps);
         else if (key == "graphics") { int v = 0; in >> v; read.graphics = static_cast<Graphics>(std::clamp(v, 0, 2)); }
         else if (key == "news") { int v = 0; in >> v; read.news = static_cast<News>(std::clamp(v, 0, 2)); }
+        else if (key == "field_of_view") in >> read.field_of_view;
+        else if (key == "frame_rate") in >> read.frame_rate;
+        else if (key == "display") { int v = 0; in >> v; read.display = static_cast<Display>(std::clamp(v, 0, 1)); }
+        else if (key == "show_fps") flag(in, read.show_fps);
         else if (key == "touch_controls") { int v = 0; in >> v; read.touch_controls = static_cast<TouchControls>(std::clamp(v, 0, 2)); }
         else if (key == "touch") {
             std::string name; input::TouchCustom c;
@@ -50,13 +56,16 @@ bool GameSettings::load(const std::string& path) {
                 if (name == input::Bindings::key(static_cast<input::Action>(i))) read.bindings.codes[i] = {a, b};
         }
     }
-    for (float* v : {&read.look_sensitivity, &read.mouse_sensitivity, &read.aim_sensitivity, &read.button_size, &read.volume, &read.radio_volume})
+    for (float* v : {&read.look_sensitivity, &read.mouse_sensitivity, &read.aim_sensitivity, &read.button_size, &read.volume, &read.radio_volume, &read.field_of_view, &read.pad_sensitivity})
         if (!std::isfinite(*v)) return false;
     read.look_sensitivity = std::clamp(read.look_sensitivity, min_sensitivity, max_sensitivity);
     read.mouse_sensitivity = std::clamp(read.mouse_sensitivity, min_mouse, max_mouse);
     read.aim_sensitivity = std::clamp(read.aim_sensitivity, min_aim, max_aim);
+    read.pad_sensitivity = std::clamp(read.pad_sensitivity, min_pad, max_pad);
     read.button_size = std::clamp(read.button_size, min_buttons, max_buttons);
     read.volume = std::clamp(read.volume, 0.0F, 1.0F);
+    read.field_of_view = std::clamp(read.field_of_view, min_fov, max_fov);
+    read.frame_rate = next_frame_rate(read.frame_rate, 0);
     read.radio_volume = std::clamp(read.radio_volume, 0.0F, 1.0F);
     read.radio_station = std::clamp(read.radio_station, -1, 63);   // (the radio keeps it to its stations)
     read.mouse_look = mouse_look;
@@ -69,16 +78,31 @@ bool GameSettings::save(const std::string& path) const {
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
     std::ofstream output(path, std::ios::trunc);
     output << "touch_sensitivity " << look_sensitivity << "\nmouse_sensitivity " << mouse_sensitivity
-           << "\naim_sensitivity " << aim_sensitivity << "\ninvert_y " << invert_y << "\naim_toggle " << aim_toggle
+           << "\naim_sensitivity " << aim_sensitivity << "\npad_sensitivity " << pad_sensitivity << "\ninvert_y " << invert_y << "\naim_toggle " << aim_toggle
            << "\naim_assist " << aim_assist << "\nvibration " << vibration << "\nfootsteps " << footsteps << "\ntouch_controls " << static_cast<int>(touch_controls)
            << "\nbutton_size " << button_size << "\nvolume " << volume << "\nmuted " << (muted ? 1 : 0)
            << "\nradio_volume " << radio_volume << "\nradio_station " << radio_station
-           << "\ngraphics " << static_cast<int>(graphics) << "\nnews " << static_cast<int>(news) << '\n';
+           << "\ngraphics " << static_cast<int>(graphics) << "\nnews " << static_cast<int>(news)
+           << "\nfield_of_view " << field_of_view << "\nframe_rate " << frame_rate << "\ndisplay " << static_cast<int>(display)
+           << "\nshow_fps " << (show_fps ? 1 : 0) << '\n';
     for (std::size_t i = 0; i < input::action_count; ++i)
         output << "bind " << input::Bindings::key(static_cast<input::Action>(i)) << ' ' << bindings.codes[i][0] << ' '
                << bindings.codes[i][1] << '\n';
     for (const auto& [name, c] : touch_layout) output << "touch " << name << ' ' << c.x << ' ' << c.y << ' ' << c.scale << '\n';
     return static_cast<bool>(output);
+}
+
+int GameSettings::next_frame_rate(int rate, int step) {
+    constexpr int n = static_cast<int>(std::size(frame_rates));
+    // Where `rate` sits in the list: its own place, or the nearest capped rate above it (an
+    // unlimited or out-of-range rate is the last).
+    int at = n - 1;
+    if (rate > 0)
+        for (int i = 0; i < n - 1; ++i)
+            if (frame_rates[i] >= rate) { at = i; break; }
+    if (rate > 0 && rate > frame_rates[n - 2]) at = n - 2;
+    at = std::clamp(at + step, 0, n - 1);
+    return frame_rates[at];
 }
 
 void GameSettings::reset_controls() {
@@ -89,6 +113,9 @@ void GameSettings::reset_controls() {
     fresh.radio_station = radio_station;
     fresh.graphics = graphics;
     fresh.news = news;
+    fresh.frame_rate = frame_rate;
+    fresh.display = display;
+    fresh.show_fps = show_fps;
     fresh.mouse_look = mouse_look;
     *this = fresh;
 }

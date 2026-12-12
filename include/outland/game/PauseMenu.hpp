@@ -18,10 +18,13 @@ public:
     enum class Result { None, Resume, SettingsChanged, Save, Restart, QuitHome, QuitGame, EditTouchLayout, Leave };
     // The settings rows, top to bottom.
     enum class Row {
-        Mouse, Touch, AimSensitivity, InvertY, AimToggle, AimAssist, TouchControls, ButtonSize, TouchLayout, Vibration, Volume, RadioVolume, Footsteps, Sound, Graphics, News,
+        Mouse, Touch, PadLook, AimSensitivity, InvertY, AimToggle, AimAssist, TouchControls, ButtonSize, TouchLayout, Vibration,
+        Volume, RadioVolume, Footsteps, Sound, Graphics, News, FieldOfView, FrameRate, Display, ShowFps,
         Count
     };
     static constexpr int row_count = static_cast<int>(Row::Count);
+    // The settings page is two columns: controls on the left, sound and the screen on the right.
+    static constexpr int settings_per_column = (row_count + 1) / 2;
 
     [[nodiscard]] bool is_open() const { return open_; }
     void open();

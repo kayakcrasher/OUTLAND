@@ -1,4 +1,5 @@
 #include "outland/game/PauseMenu.hpp"
+#include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <algorithm>
 #include <cmath>
@@ -34,7 +35,8 @@ struct Words {
     const char* back, *reset_settings, *reset_keys;
     const char* rows[PauseMenu::row_count][2];   // label, hint (or nullptr)
     const char* on, *off, *toggle, *hold;
-    const char* touch_modes[3], *graphics_modes[3], *news_modes[3];
+    const char* touch_modes[3], *graphics_modes[3], *news_modes[3], *display_modes[2];
+    const char* unlimited;
     const char* edit;
     const char* press_key, *capture_note, *note;
 };
@@ -46,10 +48,11 @@ constexpr Words english{
     "BACK", "RESET CONTROLS", "RESET KEYS",
     {{"Mouse sensitivity", "PC: how far the view turns per mouse movement"},
      {"Touch look sensitivity", "phones: swipe on the right of the screen to look"},
+     {"Controller look", "how fast the right stick turns the view"},
      {"Aiming sensitivity", "extra slow-down while aiming down sights"},
      {"Invert look up/down", nullptr},
      {"Aim (right mouse)", nullptr},
-     {"Touch aim assist", "slows and nudges the view onto enemies"},
+     {"Aim assist", "touch and controller: slows and nudges the view onto enemies"},
      {"On-screen controls", "AUTO: on phones and touch screens"},
      {"Touch button size", nullptr},
      {"Touch layout", "move and resize each on-screen button"},
@@ -59,9 +62,14 @@ constexpr Words english{
      {"Footsteps", "the sound of your own feet"},
      {"Sound", nullptr},
      {"Graphics", "AUTO adapts resolution to keep play smooth"},
-     {"Messages", "AUTO: your business, island news once you've played a while"}},
+     {"Messages", "AUTO: your business, island news once you've played a while"},
+     {"Field of view", "how wide you see, on foot and at the wheel"},
+     {"Frame rate", "PC: the most frames a second"},
+     {"Display", "PC: F11 switches too"},
+     {"FPS counter", "frames a second, top right"}},
     "ON", "OFF", "TOGGLE", "HOLD",
-    {"AUTO", "ON", "OFF"}, {"AUTO", "FAST", "SHARP"}, {"AUTO", "ONLY MINE", "OFF"},
+    {"AUTO", "ON", "OFF"}, {"AUTO", "FAST", "SHARP"}, {"AUTO", "ONLY MINE", "OFF"}, {"WINDOWED", "FULLSCREEN"},
+    "UNLIMITED",
     "EDIT",
     "PRESS A KEY",
     "Press a key or mouse button.  ESC cancels, BACKSPACE clears the slot.",
@@ -70,7 +78,7 @@ constexpr Words english{
 bool toggle_row(PauseMenu::Row row) {
     using R = PauseMenu::Row;
     return row == R::TouchLayout || row == R::InvertY || row == R::AimToggle || row == R::AimAssist || row == R::TouchControls || row == R::Vibration ||
-           row == R::Footsteps || row == R::Sound || row == R::Graphics || row == R::News;
+           row == R::Footsteps || row == R::Sound || row == R::Graphics || row == R::News || row == R::Display || row == R::ShowFps;
 }
 int rows_per_column() { return static_cast<int>((input::action_count + 1) / 2); }
 } // namespace
@@ -97,7 +105,7 @@ bool PauseMenu::tapped_menu_button(int width, int height, bool focused) {
 Rectangle PauseMenu::panel(int width, int height, Page page) {
     const float s = scale_of(width, height), w = static_cast<float>(width), h = static_cast<float>(height);
     float pw = 420 * s, ph = 590 * s;
-    if (page == Page::Settings) { pw = 760 * s; ph = (150 + row_count * 36) * s; }
+    if (page == Page::Settings) { pw = 1120 * s; ph = (150 + settings_per_column * 40) * s; }
     if (page == Page::Controls) { pw = 1120 * s; ph = (175 + rows_per_column() * 36) * s; }
     pw = std::min(pw, w - 16);
     ph = std::min(ph, h - 16);
@@ -113,11 +121,15 @@ Rectangle PauseMenu::main_button(int index, int width, int height) {
 Rectangle PauseMenu::row_button(Row row, int side, int width, int height) {
     const float s = scale_of(width, height);
     const auto p = panel(width, height, Page::Settings);
+    const int index = static_cast<int>(row), column = index / settings_per_column, line = index % settings_per_column;
+    const float column_width = (p.width - 72 * s) / 2;
     // (On a short screen the rows close up to fit above the footer's buttons.)
-    const float pitch = std::min(36 * s, (p.height - 66 * s - 66 * s) / static_cast<float>(row_count)), tall = std::min(34 * s, pitch - 2 * s);
-    const float y = p.y + 66 * s + static_cast<float>(static_cast<int>(row)) * pitch, right = p.x + p.width - 24 * s;
-    if (toggle_row(row)) return {right - 170 * s, y, 170 * s, tall};
-    return side == 0 ? Rectangle{right - 170 * s, y, 46 * s, tall} : Rectangle{right - 46 * s, y, 46 * s, tall};
+    const float pitch = std::min(40 * s, (p.height - 66 * s - 66 * s) / static_cast<float>(settings_per_column)), tall = std::min(34 * s, pitch - 2 * s);
+    const float y = p.y + 66 * s + static_cast<float>(line) * pitch;
+    const float right = p.x + 24 * s + static_cast<float>(column) * (column_width + 24 * s) + column_width;
+    const float wide = std::min(170 * s, column_width * .42F), narrow = std::min(46 * s, wide * .3F);
+    if (toggle_row(row)) return {right - wide, y, wide, tall};
+    return side == 0 ? Rectangle{right - wide, y, narrow, tall} : Rectangle{right - narrow, y, narrow, tall};
 }
 
 Rectangle PauseMenu::slot(int action, int slot_index, int width, int height) {
@@ -179,7 +191,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
         if (page_ == Page::Main) result = Result::Resume;
         else page_ = Page::Main;
     };
-    if (focused && IsKeyPressed(KEY_ESCAPE) && !warm_) back();
+    if (focused && (IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) && !warm_) back();
     const auto changed = [&] { if (result == Result::None) result = Result::SettingsChanged; };
     const auto step = [&](float& value, float by, float lo, float hi) {
         const float next = std::clamp(std::round((value + by) * 100) / 100, lo, hi);
@@ -231,6 +243,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                 const float sign = side == 0 ? -1.0F : 1.0F;
                 switch (row) {
                 case Row::Mouse: step(settings.mouse_sensitivity, .1F * sign, GameSettings::min_mouse, GameSettings::max_mouse); break;
+                case Row::PadLook: step(settings.pad_sensitivity, .1F * sign, GameSettings::min_pad, GameSettings::max_pad); break;
                 case Row::Touch: step(settings.look_sensitivity, .1F * sign, GameSettings::min_sensitivity, GameSettings::max_sensitivity); break;
                 case Row::AimSensitivity: step(settings.aim_sensitivity, .05F * sign, GameSettings::min_aim, GameSettings::max_aim); break;
                 case Row::ButtonSize: step(settings.button_size, .1F * sign, GameSettings::min_buttons, GameSettings::max_buttons); break;
@@ -255,6 +268,19 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                     settings.news = static_cast<GameSettings::News>((static_cast<int>(settings.news) + 1) % 3);
                     changed();
                     break;
+                case Row::FieldOfView: step(settings.field_of_view, 5 * sign, GameSettings::min_fov, GameSettings::max_fov); break;
+                case Row::FrameRate:
+                    if (const int next = GameSettings::next_frame_rate(settings.frame_rate, side == 0 ? -1 : 1); next != settings.frame_rate) {
+                        settings.frame_rate = next;
+                        changed();
+                    }
+                    break;
+                case Row::Display:
+                    settings.display = settings.display == GameSettings::Display::Windowed ? GameSettings::Display::Fullscreen
+                                                                                          : GameSettings::Display::Windowed;
+                    changed();
+                    break;
+                case Row::ShowFps: settings.show_fps = !settings.show_fps; changed(); break;
                 case Row::Count: break;
                 }
             }
@@ -305,13 +331,19 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
         const auto& graphics_modes = w.graphics_modes;
         for (const auto& line : lines) {
             const auto r = row_button(line.row, 1, width, height);
-            text(font, line.label, {p.x + 24 * s, r.y + 2 * s}, 17 * s, ink);
-            if (line.hint && p.width > 600 * s) text(font, line.hint, {p.x + 24 * s, r.y + 20 * s}, 11 * s, dim);
+            const int column = static_cast<int>(line.row) / settings_per_column;
+            const float left = p.x + 24 * s + static_cast<float>(column) * ((p.width - 72 * s) / 2 + 24 * s);
+            const float room = row_button(line.row, 0, width, height).x - left - 8 * s;
+            float size = 17 * s;
+            while (size > 9 && measure(font, line.label, size) > room) size -= 1;
+            text(font, line.label, {left, r.y + 2 * s}, size, ink);
+            if (line.hint && r.height >= 30 * s && measure(font, line.hint, 11 * s) <= room) text(font, line.hint, {left, r.y + 20 * s}, 11 * s, dim);
             const char* value = nullptr;
             bool on = false;
             switch (line.row) {
             case Row::Mouse: value = TextFormat("%.1f", settings.mouse_sensitivity); break;
             case Row::Touch: value = TextFormat("%.1f", settings.look_sensitivity); break;
+            case Row::PadLook: value = TextFormat("%.1f", settings.pad_sensitivity); break;
             case Row::AimSensitivity: value = TextFormat("%.2f", settings.aim_sensitivity); break;
             case Row::ButtonSize: value = TextFormat("%d%%", static_cast<int>(std::round(settings.button_size * 100))); break;
             case Row::Volume: value = TextFormat("%d%%", static_cast<int>(std::round(settings.volume * 100))); break;
@@ -328,6 +360,14 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
                 break;
             case Row::Graphics: button(r, graphics_modes[static_cast<int>(settings.graphics)], true, font, s); break;
             case Row::News: button(r, w.news_modes[static_cast<int>(settings.news)], settings.news != GameSettings::News::Off, font, s); break;
+            case Row::FieldOfView: value = TextFormat("%d", static_cast<int>(std::round(settings.field_of_view))); break;
+            case Row::FrameRate: value = settings.frame_rate > 0 ? TextFormat("%d", settings.frame_rate) : w.unlimited; break;
+            case Row::Display: {
+                const bool full = settings.display == GameSettings::Display::Fullscreen;
+                button(r, w.display_modes[full ? 1 : 0], full, font, s);
+                break;
+            }
+            case Row::ShowFps: on = settings.show_fps; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::Count: break;
             }
             if (value) {

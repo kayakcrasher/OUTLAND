@@ -2,6 +2,7 @@
 #include "outland/game/TouchLayoutEditor.hpp"
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <raylib.h>
 #include <iostream>
 #include <string>
@@ -99,6 +100,43 @@ int main() {
                 check(r.x >= 0 && r.x + r.width <= size.x + .5F, "editor tool on screen");
             }
     }
+    // PC display settings: field of view, frame rate, fullscreen and the FPS counter survive a save,
+    // odd values are tamed, and RESET CONTROLS keeps the screen as it was.
+    {
+        using S = game::GameSettings;
+        check(S::next_frame_rate(60, 1) == 75 && S::next_frame_rate(60, -1) == 30, "frame rate steps");
+        check(S::next_frame_rate(240, 1) == 0 && S::next_frame_rate(0, 1) == 0 && S::next_frame_rate(0, -1) == 240, "UNLIMITED after 240");
+        check(S::next_frame_rate(30, -1) == 30, "30 is the floor");
+        check(S::next_frame_rate(100, 0) == 120 && S::next_frame_rate(999, 0) == 240 && S::next_frame_rate(-5, 0) == 0, "odd rates snap");
+        S saved;
+        saved.field_of_view = 90;
+        saved.frame_rate = 144;
+        saved.display = S::Display::Fullscreen;
+        saved.show_fps = true;
+        const auto path = (std::filesystem::temp_directory_path() / "outland_settings_display_test.cfg").string();
+        check(saved.save(path), "display settings saved");
+        S back;
+        check(back.load(path) && std::abs(back.field_of_view - 90) < 1e-3F && back.frame_rate == 144 && back.display == S::Display::Fullscreen &&
+              back.show_fps, "display settings read back");
+        back.reset_controls();
+        check(back.field_of_view == 70 && back.frame_rate == 144 && back.display == S::Display::Fullscreen && back.show_fps,
+              "RESET CONTROLS resets the view, not the screen");
+        {
+            std::ofstream wild(path, std::ios::trunc);
+            wild << "field_of_view 400\nframe_rate 77\ndisplay 9\n";
+        }
+        S tamed;
+        check(tamed.load(path) && tamed.field_of_view == S::max_fov && tamed.frame_rate == 120 && tamed.display == S::Display::Fullscreen,
+              "silly display settings tamed");
+        std::filesystem::remove(path);
+        // The settings page's two columns: the screen rows sit in the right-hand one.
+        for (const auto [w, h] : {std::pair{1280, 720}, std::pair{844, 390}}) {
+            const auto left = Menu::row_button(Menu::Row::Mouse, 1, w, h), right = Menu::row_button(Menu::Row::FieldOfView, 1, w, h);
+            check(right.x > left.x + 100, "two settings columns");
+            check(Menu::row_button(Menu::Row::Mouse, 0, w, h).x + Menu::row_button(Menu::Row::Mouse, 0, w, h).width <= left.x,
+                  "- left of +");
+        }
+    }
     if (failures) return 1;
-    std::cout << "[PASS] Pause menu layout on PC and phone screens; PC-style default keys\n";
+    std::cout << "[PASS] Pause menu layout on PC and phone screens; PC-style default keys; display settings\n";
 }

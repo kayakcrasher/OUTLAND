@@ -1,10 +1,12 @@
 #include <chrono>
 #include "outland/input/InputSystem.hpp"
+#include "outland/input/Gamepad.hpp"
 
 #include <raylib.h>
 #include <raymath.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace outland::input {
 namespace {
@@ -303,6 +305,7 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
         player_.look_dx += mouse_motion_.x * mouse_radians * look_.mouse;
         player_.look_dy += mouse_motion_.y * mouse_radians * look_.mouse;
     }
+    read_gamepad(gameplay);
     if (look_.invert_y) { player_.look_dy = -player_.look_dy; player_.look_y = -player_.look_y; }
     const auto& b = bindings_;
     if (b.down(Action::Forward, mouse_buttons)) player_.move_y -= 1;
@@ -338,6 +341,66 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     if (player_.crouch) player_.sprint = false;
     // Sprinting lowers the sights, as in any battle royale.
     if (player_.sprint && Vector2Length(movement) > .1F) {aim_toggled_ = false; player_.aim = false;}
+}
+
+void InputSystem::read_gamepad(bool gameplay) {
+    namespace pad = gamepad;
+    if (!pad::available()) { pad_sprint_ = pad_active_ = false; return; }
+    const Vector2 stick = pad::left_stick();
+    // On foot the stick is round; at the wheel only across counts, so a stick pushed a little
+    // forward as well still steers full lock.
+    const Vector2 move = driving_ ? Vector2{pad::shape_stick({stick.x, 0}).x, 0} : pad::shape_stick(stick);
+    const Vector2 turn = pad::look_turn(pad::right_stick(), look_.pad, GetFrameTime());
+    const float lt = pad::left_trigger(), rt = pad::right_trigger();
+    const bool any = move.x != 0 || move.y != 0 || turn.x != 0 || turn.y != 0 || lt > .1F || rt > .1F || GetGamepadButtonPressed() != GAMEPAD_BUTTON_UNKNOWN;
+    // The mouse or a touch takes over again as soon as it moves.
+    if (any) pad_active_ = true;
+    else if (mouse_motion_.x != 0 || mouse_motion_.y != 0 || GetTouchPointCount() > 0) pad_active_ = false;
+    player_.move_x += move.x;
+    if (!driving_) player_.move_y += move.y;   // at the wheel the stick only steers; the triggers drive
+    player_.look_dx += turn.x;
+    player_.look_dy += turn.y;
+    const auto up = [](GamepadButton b) { return pad::pressed(b); };
+    const auto held = [](GamepadButton b) { return pad::down(b); };
+    // A / jump; held at the wheel it is the handbrake.
+    player_.jump |= up(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+    player_.brake |= held(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+    player_.toggle_view |= up(GAMEPAD_BUTTON_RIGHT_THUMB);
+    if (driving_) {
+        player_.gas = std::max(player_.gas, rt);
+        player_.brake_pedal = std::max(player_.brake_pedal, lt);
+        player_.lights |= up(GAMEPAD_BUTTON_LEFT_FACE_UP);
+        player_.radio |= up(GAMEPAD_BUTTON_LEFT_FACE_DOWN);
+        player_.hitch |= up(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
+        player_.interact |= up(GAMEPAD_BUTTON_RIGHT_FACE_UP);
+        player_.inventory |= up(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
+        if (drive_by_) player_.fire |= held(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+        pad_sprint_ = false;
+        player_.sprint |= held(GAMEPAD_BUTTON_LEFT_THUMB);   // (the boost)
+        return;
+    }
+    // L3 sprints until the stick comes back to rest (or crouching cancels it).
+    if (up(GAMEPAD_BUTTON_LEFT_THUMB)) pad_sprint_ = !pad_sprint_;
+    if (std::hypot(move.x, move.y) < .2F) pad_sprint_ = false;
+    player_.sprint |= pad_sprint_;
+    if (!gameplay) return;
+    player_.crouch |= held(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+    if (player_.crouch) pad_sprint_ = false;
+    player_.aim |= lt >= pad::trigger_on;
+    player_.fire |= rt >= pad::trigger_on;
+    player_.reload |= up(GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
+    player_.interact |= up(GAMEPAD_BUTTON_RIGHT_FACE_UP);
+    player_.heal |= up(GAMEPAD_BUTTON_LEFT_TRIGGER_1);
+    player_.grenade |= up(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+    player_.next_weapon |= up(GAMEPAD_BUTTON_LEFT_FACE_UP);
+    player_.inventory |= up(GAMEPAD_BUTTON_LEFT_FACE_DOWN);
+    player_.sight |= up(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
+    // D-pad right: a gang member's tag, an officer's backup call, or else the fire mode.
+    if (up(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) {
+        if (tagger_) player_.tag = true;
+        else if (officer_) player_.backup = true;
+        else player_.fire_mode = true;
+    }
 }
 
 void InputSystem::set_mouse_look(bool captured, Vector2 motion) {

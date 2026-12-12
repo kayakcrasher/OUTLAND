@@ -62,14 +62,46 @@ pointer, and that opens the pause menu.
 | Drop / hitch the trailer (a stopped rig) | J (touch: HITCH) |
 | Fire the roof gun (a rig or truck with one fitted) | left mouse button at the wheel |
 | Mute | N |
+| Fullscreen / windowed (PC) | F11 |
 
-Every action except ESC and N can be rebound on the **CONTROLS** page. Each action has two slots:
+Every action except ESC, N and F11 can be rebound on the **CONTROLS** page. Each action has two slots:
 
 - Click a slot, then press the new key or mouse button. A key moves to its new action; it is never bound twice.
 - ESC cancels and BACKSPACE clears the slot.
 - **RESET KEYS** brings back the defaults.
 
 The bottom-left hints (`LMB FIRE  RMB AIM  R RELOAD  Q SWAP`) follow the bindings.
+
+## Controller (PC)
+
+Plug in an Xbox, PlayStation or other pad and play with it straight away. The keyboard and mouse
+keep working beside it. Whichever you touched last is in charge, and aim assist helps the sticks as
+it helps thumbs on a phone.
+
+| Action | Controller |
+|---|---|
+| Move (at the wheel: steer) | left stick |
+| Look | right stick: gentle near the middle, fast at the rim. Speed: SETTINGS > Controller look |
+| Aim down sights (at the wheel: brake / reverse) | LT |
+| Fire (at the wheel: gas) | RT |
+| Jump (at the wheel: handbrake) | A / ✕ |
+| Crouch (hold) | B / ○ |
+| Reload | X / □ |
+| Use / get in / get out | Y / △ |
+| Heal | LB |
+| Throw a grenade (at the wheel with a gun: fire) | RB |
+| Sprint (at the wheel: boost) | L3: click, and you sprint until you stop |
+| Camera view | R3 |
+| Next weapon (at the wheel: police lights) | D-pad up |
+| Bag (at the wheel: radio) | D-pad down |
+| Sight (at the wheel: drop / hitch the trailer) | D-pad left |
+| Fire mode; a gang member sprays the tag, an officer calls backup | D-pad right (at the wheel: the bag) |
+| Map | VIEW / BACK |
+| Pause | MENU / START. In the pause menu, the map, the bag and the shops, B or START backs out |
+
+The menus' own buttons are still clicked or tapped. The code is in `input::gamepad`
+(`include/outland/input/Gamepad.hpp`), merged into `InputSystem` beside the keys
+(`outland_combat_input_tests` plays a virtual pad).
 
 ## Phones and tablets
 
@@ -118,7 +150,7 @@ ESC goes back a page, and from the first page resumes.
 | Aiming sensitivity | 0.30–1.50, on top of the zoom's own slow-down while aiming | 0.80 |
 | Invert look up/down | on / off | off |
 | Aim (right mouse) | HOLD / TOGGLE | HOLD |
-| Touch aim assist | on / off: near an enemy the look slows, and while aiming or firing it drifts onto them (touch only) | on |
+| Aim assist | on / off: near an enemy the look slows, and while aiming or firing it drifts onto them (touch and controller only; never the mouse) | on |
 | On-screen controls | AUTO / ON / OFF | AUTO |
 | Touch button size | 70–140% | 100% |
 | Vibration | on / off (phones) | on |
@@ -126,8 +158,14 @@ ESC goes back a page, and from the first page resumes.
 | Volume, Sound | 10% steps; on / off | 80%, on |
 | Car radio | the radio's volume (on top of Volume), 10% steps | 70% |
 | Graphics | AUTO / FAST / SHARP | AUTO |
+| Controller look | 0.3–3.0: the right stick at its rim turns 3.4 radians a second × setting | 1.0 |
+| Field of view | 60–100° (5° steps): how wide you see on foot. Aiming still zooms to each sight's own view, and the car's chase camera starts here and widens with speed | 70 |
+| Frame rate | PC: 30 / 60 / 75 / 120 / 144 / 165 / 240 / UNLIMITED (browsers and phones pace themselves) | 60 |
+| Display | PC: WINDOWED / FULLSCREEN (borderless, on the window's monitor). **F11** switches too | WINDOWED |
+| FPS counter | on / off: frames a second, top right (always on in development builds) | off |
 
-- **RESET CONTROLS** restores the defaults for everything except the sound and graphics.
+- The settings page has two columns: controls on the left, sound and the screen on the right.
+- **RESET CONTROLS** restores the defaults for everything except the sound, graphics, frame rate, display and FPS counter.
 - Settings save to `profiles/settings.cfg` with the key bindings (`bind fire -1 0`; mouse buttons are negative and the wheel is -20).
 - The old look stick's `look_sensitivity` line is ignored, because swipes and the mouse are measured differently.
 

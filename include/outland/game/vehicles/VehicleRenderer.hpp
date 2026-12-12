@@ -18,13 +18,16 @@ class VehicleRenderer {
     // the head). Only while driving; a ride as a passenger keeps the chase camera.
     void set_cab(bool on) { cab_ = on; following_ = false; }
     [[nodiscard]] bool cab() const { return cab_; }
+    // The player's field of view (SETTINGS, degrees): the chase camera starts there and widens
+    // with speed; the cab view sees a little wider still.
+    void set_field_of_view(float degrees) { fov_ = degrees; }
 
   private:
     assets::ModelCache models_{128};
     // Repainted bodies (game::autos paints): one cache per paint, each body recoloured once.
     std::array<std::unique_ptr<assets::ModelCache>, 16> painted_{};   // one per paint (game::autos::paints)
     bool following_{false}, cab_{false};
-    float trailer_{0};
+    float trailer_{0}, fov_{70};
     Vector3 follow_position_{}, follow_target_{};
 };
 } // namespace outland::game::vehicles

@@ -53,6 +53,7 @@
 #include "outland/engine/render/StaticWorld.hpp"
 
 #include "outland/input/InputSystem.hpp"
+#include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <unordered_set>
 #include "outland/input/TouchHUD.hpp"
@@ -1467,7 +1468,7 @@ void Renderer::run() {
     car_radio.set_station(settings.radio_station);
     double radio_clock=static_cast<double>(std::time(nullptr)%86400);
     const auto apply_settings=[&]() {
-        input_system.set_look({settings.look_sensitivity,settings.mouse_sensitivity,settings.invert_y,settings.aim_toggle});
+        input_system.set_look({settings.look_sensitivity,settings.mouse_sensitivity,settings.invert_y,settings.aim_toggle,settings.pad_sensitivity});
         input_system.set_bindings(settings.bindings);
         input_system.set_button_size(settings.button_size);
         input_system.layout()=input::customised(settings.touch_layout);   // the player's own button layout
@@ -1476,6 +1477,13 @@ void Renderer::run() {
         environment_audio.set_volume(settings.volume);
         if(environment_audio.muted()!=settings.muted) environment_audio.toggle_mute();
         render_scale.set_mode(static_cast<int>(settings.graphics));
+        vehicle_renderer.set_field_of_view(settings.field_of_view);
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+        // PC: the frame cap and the window (browsers and phones pace and size themselves).
+        SetTargetFPS(settings.frame_rate);
+        const bool fullscreen=settings.display==game::GameSettings::Display::Fullscreen;
+        if(fullscreen!=IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) ToggleBorderlessWindowed();
+#endif
     };
     const auto store_settings=[&]() {
         settings.volume=environment_audio.volume();settings.muted=environment_audio.muted();
@@ -1937,6 +1945,14 @@ void Renderer::run() {
         if (!map_screen.is_open() && !pause_menu.is_open() && IsKeyPressed(KEY_N)) {
             environment_audio.toggle_mute();store_settings();
         }
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+        // F11: fullscreen (borderless, on the monitor the window is on) and back, as in other PC games.
+        if (IsKeyPressed(KEY_F11)) {
+            settings.display=settings.display==game::GameSettings::Display::Fullscreen ? game::GameSettings::Display::Windowed
+                                                                                       : game::GameSettings::Display::Fullscreen;
+            apply_settings();store_settings();
+        }
+#endif
         if (IsKeyPressed(KEY_LEFT_BRACKET)) {environment_audio.set_volume(environment_audio.volume() - 0.1F);store_settings();}
         if (IsKeyPressed(KEY_RIGHT_BRACKET)) {environment_audio.set_volume(environment_audio.volume() + 0.1F);store_settings();}
 
@@ -3106,7 +3122,9 @@ void Renderer::run() {
         {
             const bool lost_mouse=mouse_wanted && mouse_was_captured && !mouse_captured;
             mouse_was_captured=mouse_captured;
-            const bool escape=IsKeyPressed(KEY_ESCAPE);
+            // A controller's MENU/START works as ESC; its B also backs out of the bag and the shops.
+            const bool pad_back=input::gamepad::menu_pressed() || ((inventory_open || shop_open || store_open) && input::gamepad::back_pressed());
+            const bool escape=IsKeyPressed(KEY_ESCAPE) || pad_back;
             const bool menu_tapped=!pause_menu.is_open() && pause_menu.tapped_menu_button(screen_width,screen_height,IsWindowFocused());
             if(!pause_menu.is_open() && !poker_open && !map_screen.is_open()) {
                 if(escape && inventory_open) {inventory_open=false;input_system.cancel_controls();}
@@ -3282,7 +3300,7 @@ void Renderer::run() {
 #endif
         // The map is modal like the bag; MAP / M opens it during play.
         if(!map_screen.is_open() && !pause_menu.is_open() && game_mode!=game::GameMode::DevLab && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open && !mode_session.terminal() &&
-           (map_screen.tapped_map_button(screen_width,screen_height,IsWindowFocused()) || (IsWindowFocused() && settings.bindings.pressed(input::Action::Map,mouse_captured)))) {
+           (map_screen.tapped_map_button(screen_width,screen_height,IsWindowFocused()) || (IsWindowFocused() && (settings.bindings.pressed(input::Action::Map,mouse_captured) || input::gamepad::pressed(GAMEPAD_BUTTON_MIDDLE_LEFT))))) {
             map_screen.open();input_system.cancel_controls();
         }
         if(map_screen.is_open() && mode_session.terminal()) map_screen.close();
@@ -5373,7 +5391,7 @@ void Renderer::run() {
             if(controls.sight && !driving && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open())) sight_mounts.cycle(weapons.selected(),sights_owned);
         }
         const auto sight=weapons.available() ? sight_mounts.mounted(weapons.selected()) : game::combat::Sight::Iron;
-        const float sight_fov=weapons.available() ? game::combat::sight_fov(weapons.selected(),sight) : 70.0F;
+        const float sight_fov=weapons.available() ? game::combat::sight_fov(weapons.selected(),sight) : settings.field_of_view;
 
         // ====================================================
         // CAMERA LOOK
@@ -5383,7 +5401,7 @@ void Renderer::run() {
         // the look slows, and while aiming or firing the sight drifts gently onto them. Walls hide
         // them from it; mouse players get none.
         float assist=1.0F;
-        if (settings.aim_assist && input_system.touch_device() && !driving && weapons.available() && player_health.alive() && !creator_active) {
+        if (settings.aim_assist && (input_system.touch_device() || input_system.pad_active()) && !driving && weapons.available() && player_health.alive() && !creator_active) {
             const Vector3 eye{player.position.x,player.position.y+.75F,player.position.z};
             const Vector3 view{std::sin(player.yaw)*std::cos(player.pitch),std::sin(player.pitch),std::cos(player.yaw)*std::cos(player.pitch)};
             float best=1e9F;Vector3 best_dir{};
@@ -5417,7 +5435,7 @@ void Renderer::run() {
         // player's aiming sensitivity. Mouse and swipes turn by how far they moved (look_dx/dy);
         // the Creator's look stick turns at a rate.
         const float aim_factor =
-            (controls.aim && !driving ? sight_fov / 70.0F * settings.aim_sensitivity : 1.0F) * assist;
+            (controls.aim && !driving ? std::min(1.0F, sight_fov / settings.field_of_view) * settings.aim_sensitivity : 1.0F) * assist;
         const float look_speed =
             input_system
                 .layout()
@@ -5775,7 +5793,7 @@ void Renderer::run() {
             player.position.z
         };
 
-        const float desired_fov = controls.aim && !driving ? sight_fov : 70.0F;
+        const float desired_fov = controls.aim && !driving ? sight_fov : settings.field_of_view;
         camera.fovy += (desired_fov-camera.fovy) * (1.0F-std::exp(-dt*12.0F));
         // Through a scope (2x, 4x, sniper) the view is the scope itself, in either camera.
         const bool scoped=controls.aim && !driving && weapons.available() && game::combat::sight_info(sight).scope;
@@ -5825,7 +5843,7 @@ void Renderer::run() {
             camera.position=Vector3Add(drop_camera,{shake*std::sin(t*31),shake*std::sin(t*27+1),shake*std::cos(t*29)});
             camera.target=Vector3Add(focus,Vector3Scale(view_dir,20));
             drop_camera_ready=true;
-            camera.fovy+=((skydiver.stage()==DiveStage::Freefall ? 80.0F : 70.0F)-camera.fovy)*(1-std::exp(-dt*3));
+            camera.fovy+=((skydiver.stage()==DiveStage::Freefall ? settings.field_of_view+10.0F : settings.field_of_view)-camera.fovy)*(1-std::exp(-dt*3));
         } else drop_camera_ready=false;
         // High above the island the town draws further out, so the ground below reads.
         const float camera_height=camera.position.y-world::terrain::TerrainHeight::sample(camera.position.x,camera.position.z);
@@ -10894,12 +10912,13 @@ void Renderer::run() {
         }
         if(touch_editor.is_open()) touch_editor.draw(settings,screen_width,screen_height,&sign_renderer.font());
         else pause_menu.draw(settings,screen_width,screen_height,&sign_renderer.font(),can_quit_game);
+        // The FPS counter: always in development builds, and when SETTINGS turns it on.
 #ifdef OUTLAND_DEV_TOOLS
-        DrawFPS(
-            screen_width - 90,
-            10
-        );
+        constexpr bool dev_fps=true;
+#else
+        constexpr bool dev_fps=false;
 #endif
+        if(dev_fps || settings.show_fps) DrawFPS(screen_width - 90, 10);
 
         if(perf.enabled()) {
             DrawRectangle(8,screen_height-102,std::min(screen_width-16,670),70,Fade(BLACK,.8F));

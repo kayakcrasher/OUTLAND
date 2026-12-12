@@ -1,4 +1,5 @@
 #include "outland/game/MapScreen.hpp"
+#include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -119,7 +120,7 @@ MapScreen::Change MapScreen::update(GameSettings& settings, int width, int heigh
             }
         }
     }
-    if (focused && !fresh && (IsKeyPressed(KEY_M) || IsKeyPressed(KEY_ESCAPE))) change = Change::Close;
+    if (focused && !fresh && (IsKeyPressed(KEY_M) || IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed() || input::gamepad::pressed(GAMEPAD_BUTTON_MIDDLE_LEFT))) change = Change::Close;
     if (change == Change::Close) close();
     return change;
 }

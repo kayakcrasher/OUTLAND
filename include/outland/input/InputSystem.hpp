@@ -39,6 +39,8 @@ public:
     [[nodiscard]] bool navigation_owns_point(Vector2 point,int width,int height) const;
     // A touch screen has been used: aim assist helps thumbs as it does on phones in PUBG/Fortnite.
     [[nodiscard]] bool touch_device() const { return had_native_touch_; }
+    // A controller was the last thing played with: aim assist helps the sticks as it helps thumbs.
+    [[nodiscard]] bool pad_active() const { return pad_active_; }
 
     // How the player looks and which keys do what (from game::GameSettings).
     struct Look {
@@ -46,6 +48,7 @@ public:
         float mouse{1.0F};      // .0008 radians per pixel at 1.0
         bool invert_y{false};
         bool aim_toggle{false}; // mouse/keys: AIM toggles the sights instead of holding
+        float pad{1.0F};        // controller: the right stick's turn rate (gamepad::look_rate at 1.0)
     };
     void set_look(const Look& look) { look_ = look; }
     void set_bindings(const Bindings& bindings) { bindings_ = bindings; }
@@ -117,6 +120,9 @@ private:
     double more_until_{0};
     bool blocked_{false};
     int width_{0}, height_{0};
+    // The controller: L3 sprints until the stick comes back to the middle; the last input was it.
+    bool pad_sprint_{false}, pad_active_{false};
+    void read_gamepad(bool gameplay);
 };
 
 }
