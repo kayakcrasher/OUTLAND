@@ -75,6 +75,29 @@ signs, shops and places.
 USE (or tapping the USE button) shows the next line. If the game is quit during a talk, the talk
 starts again when the slot is next loaded.
 
+## The chapters
+
+Once Ron has handed over the house, the island is the player's, and the **chapters** give that
+freedom a shape (`game::campaign::Chapters`; test `outland_chapters_tests`). Each is a few goals
+across what Verda offers. Meet them all and the chapter closes: a banner, money in hand, and a word
+from the family on the phone. A goal once met stays met (spending the money or losing a rank later
+takes nothing back), and goals met early count when their chapter comes round.
+
+| Chapter | Goals | Reward |
+| --- | --- | --- |
+| 1 · **Bonvenon hejmen** (Welcome home) | do 3 jobs (pizzas, loads or career jobs); earn 1,000 kr; buy something to wear; drive 10 km | 1,500 kr, and Uncle Ron |
+| 2 · **La vivo** (Making a living) | choose a road (the truckers, the Policio or the Green Hand); earn its second rank; buy a car; have 10,000 kr in hand | 5,000 kr, and Dario |
+| 3 · **Nomo sur Verda** (A name on Verda) | win a street race; buy a home of your own (Ron's house and Dario's flat don't count); earn the third rank; earn 50,000 kr in all | 15,000 kr, and Uncle Ron |
+| 4 · **La fino de la vojo** (The end of the road) | the player's own road, to its end: **trucker** - a rig from the brotherhood, 25 loads, Reĝo de la Vojo; **cop** - the Gang Task Force, a Ŝosea Patrolo outpost, Leŭtenanto; **gang** - hold 3 towns, rule Verda, drive out the occupiers | 50,000 kr: THE END OF THE ROAD |
+
+On screen, the chapter in hand sits at the top right, folded to its next goal; it opens to every
+goal (with how far along each is) for a while after anything changes. A goal met shows as **GOAL
+MET** at the top. The bag's QUESTS list every goal still to meet with a hint on where to start.
+The goals met and chapters closed save with the slot (`goals=`).
+
+Dev: `OUTLAND_DEV_CHAPTERS=N` starts with the chapters before N closed; `N+` with N's goals met as
+well, so it closes at once (the banner).
+
 ## Save slots
 CAMPAIGN on the home screen opens **three save slots**:
 - A used slot shows where the player was, how long they have played and when it was saved. Tap

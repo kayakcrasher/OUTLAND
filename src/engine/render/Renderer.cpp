@@ -31,6 +31,7 @@
 #include "outland/game/pizza/Picolando.hpp"
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
+#include "outland/game/campaign/Chapters.hpp"
 #include "outland/game/TouchLayoutEditor.hpp"
 #include <ctime>
 #include "outland/world/roads/RoadGraph.hpp"
@@ -861,6 +862,12 @@ void Renderer::run() {
     int dario_flat=-1;
     constexpr const char* dario_name="Uncle Dario";
     float autosave_wait=0,autosave_note=0,slots_refresh=0;
+    // The chapters (game::campaign::Chapters): checked once a second in free play; a goal met shows
+    // for a moment, a chapter closed gets the banner (and the next one's opening).
+    game::campaign::Chapters chapters;
+    float chapter_wait=0,chapter_banner=0,chapter_show=0,goal_toast_time=0;
+    int chapter_banner_number=0;bool chapter_banner_last=false;
+    std::string goal_toast;
     constexpr float autosave_every=120;
     // The cargo terminal's quay, where the player comes off the ship and Uncle Ron waits by his truck.
     // (world::harbour: off the ship's brow, through the arrival hall, over the zebra to the waiting area.)
@@ -1636,6 +1643,7 @@ void Renderer::run() {
     const auto save_campaign=[&](bool everything) {
         if(campaign_path.empty()) return true;
         campaign.stage=story.stage();
+        campaign.goals=chapters.done();
         if(story.stage()==game::campaign::Stage::Free && player_health.alive()) {
             const auto* car=vehicles.driver();
             campaign.has_position=true;
@@ -1715,6 +1723,29 @@ void Renderer::run() {
         return Color{176,128,74,255};   // the ranching families: saddle brown
     };
     const auto player_gang=[&]{return career.state().side==game::career::Side::Gang ? career.state().gang : -1;};
+    // Where the player stands, as the chapters read it.
+    const auto chapter_progress=[&] {
+        game::campaign::Progress p;
+        const auto& wallet=loot_session.economy();
+        p.money=wallet.money;p.earned=stats.earned();p.km_driven=stats.km_driven();
+        p.outfits=static_cast<int>(wallet.wardrobe.size());p.cars=static_cast<int>(wallet.cars.size());
+        for(const auto& id:wallet.properties) {
+            const bool given=(ron_home>=0 && ron_home<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(ron_home)].id==id) ||
+                             (dario_flat>=0 && dario_flat<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(dario_flat)].id==id) ||
+                             id==game::economy::Stash::property_id;
+            if(!given) ++p.homes;
+        }
+        p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done;
+        p.race_wins=campaign.race_wins;
+        const auto side=career.state().side;
+        p.road=side==game::career::Side::Trucker ? game::campaign::Road::Trucker : side==game::career::Side::Police ? game::campaign::Road::Cop :
+               side==game::career::Side::Gang ? game::campaign::Road::Gang : game::campaign::Road::None;
+        p.rank=side==game::career::Side::Civilian ? 0 : career.rank();
+        p.task_force=career.state().task_force;p.outposts=career.state().outposts_built;p.rig=career.state().rig_issued;
+        if(const int gang=player_gang();gang>=0) {p.towns=territory.towns_of(gang);p.rules_island=territory.rules_island(gang);}
+        p.liberated=endgame.phase()==game::mafia::EndPhase::Free;
+        return p;
+    };
     // What reaches the news line on the screen (SETTINGS > Messages): the player's own business
     // (their race, their load, their turf, their job) unless messages are off; the island's
     // goings-on (feasts, the league) only on AUTO, and only once they've played a while - a
@@ -2983,6 +3014,23 @@ void Renderer::run() {
                     ship_held=story.stage()==game::campaign::Stage::Arrival;
                     ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
+                    chapters=game::campaign::Chapters{};chapters.restore(campaign.goals);
+#ifdef OUTLAND_DEV_TOOLS
+                    // OUTLAND_DEV_CHAPTERS=N: chapters before N closed; N+ : and N's goals met (it closes at once).
+                    if(const char* want=std::getenv("OUTLAND_DEV_CHAPTERS");want && *want) {
+                        const int upto=std::clamp(std::atoi(want),1,game::campaign::Chapters::count);
+                        const bool close=std::string(want).find('+')!=std::string::npos;
+                        std::vector<std::string> done;
+                        game::campaign::Progress road;road.road=game::campaign::Road::Trucker;
+                        for(int k=1;k<=upto;++k) {
+                            if(k==upto && !close) break;
+                            for(const auto& g:chapters.chapter(k,road).goals) done.push_back(g.id);
+                            if(k<upto) done.push_back("ch"+std::to_string(k));
+                        }
+                        chapters.restore(done);
+                    }
+#endif
+                    chapter_wait=2;chapter_banner=0;goal_toast_time=0;chapter_show=story.stage()==game::campaign::Stage::Free ? 10.0F : 0.0F;
 #ifdef OUTLAND_DEV_TOOLS
                     if(const char* soon=std::getenv("OUTLAND_DEV_PHONE"); soon && *soon=='1') phone.ring_in(5);   // dev: a call within seconds
 #endif
@@ -6963,6 +7011,30 @@ void Renderer::run() {
                             autosave_wait=autosave_every;
                             if(save_campaign(true)) autosave_note=2.5F;
                         }
+                        // The chapters: where the player stands, once a second. A goal met shows for
+                        // a moment; a chapter closed pays out, has the family ring with a word, and
+                        // opens the next.
+                        // (A step at most a tenth of a second: the frame after a load can take seconds.)
+                        const float shown=std::min(dt,.1F);
+                        chapter_banner=std::max(0.0F,chapter_banner-shown);goal_toast_time=std::max(0.0F,goal_toast_time-shown);chapter_show=std::max(0.0F,chapter_show-shown);
+                        if(moved_on && story.stage()==game::campaign::Stage::Free) chapter_show=12;   // the story's done: the first chapter's goals
+                        if(story.stage()==game::campaign::Stage::Free && player_health.alive() && (chapter_wait-=dt)<=0) {
+                            chapter_wait=1;
+                            const auto news=chapters.update(chapter_progress());
+                            if(!news.goals_done.empty()) {
+                                goal_toast=news.goals_done.back();goal_toast_time=4.5F;chapter_show=std::max(chapter_show,6.0F);
+                                gun_audio.kill_confirm();
+                            }
+                            if(news.chapter_done>0) {
+                                loot_session.economy().money+=news.reward;loot_session.changed();
+                                chapter_banner=7;chapter_banner_number=news.chapter_done;chapter_banner_last=news.finished;
+                                chapter_show=news.finished ? 0.0F : 14.0F;
+                                if(!news.word.empty()) {chief_line=news.caller+": \""+news.word+"\"";chief_line_time=12;}
+                                if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
+                                haptics.hit_given(true);
+                            }
+                            if(!news.goals_done.empty() || news.chapter_done>0) save_campaign(news.chapter_done>0);
+                        }
                     }
                     // Verda Transporto: the boss at his door; the load in hand (cattle called, loaded, shipped).
                     if(depot_boss.placed) {
@@ -9229,6 +9301,19 @@ void Renderer::run() {
             if(!campaign_path.empty() && !story.objective().empty())
                 quests.push_back({"THE STORY",story.objective(),
                                   uncle_ron.placed ? TextFormat("%.0f m",metres(uncle_ron.at)) : "",Color{255,214,120,255}});
+            // The chapter in hand: its goals still to meet, with how far along each is.
+            if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free) {
+                const auto progress=chapter_progress();
+                if(chapters.finished()) quests.push_back({"THE CAMPAIGN","Every chapter closed. Verda is yours - the island goes on, and so can you.","",Color{255,214,120,255}});
+                else {
+                    const auto c=chapters.current(progress);
+                    int met=0;
+                    for(const auto& g:c.goals) met+=g.done;
+                    for(const auto& g:c.goals) if(!g.done)
+                        quests.push_back({TextFormat("CHAPTER %d  ·  %s  (%d/%d)",c.number,c.subtitle.c_str(),met,static_cast<int>(c.goals.size())),
+                                          g.text+" - "+g.hint,g.count,Color{255,214,120,255}});
+                }
+            }
             if(career.state().side!=game::career::Side::Civilian) {
                 const bool cop=career.on_duty(),trucker=career.trucker();
                 const Color tint=cop ? Color{110,160,255,255} : trucker ? Color{230,150,60,255} : game::mafia::gangs[static_cast<std::size_t>(std::max(0,career.state().gang))].color;
@@ -9455,6 +9540,76 @@ void Renderer::run() {
                     const float gw=MeasureTextEx(font,text.c_str(),19,1).x;
                     DrawRectangle(static_cast<int>(screen_width/2-gw/2-14),132,static_cast<int>(gw+28),32,Fade(BLACK,.55F));
                     DrawTextEx(font,text.c_str(),{screen_width/2-gw/2,138},19,1,Color{255,214,120,255});
+                }
+                // The chapters: the chapter in hand (for a while after anything changes, and in the
+                // bag's QUESTS), the goal just met, and a chapter closed.
+                if(story.stage()==game::campaign::Stage::Free && !map_screen.is_open() && !inventory_open) {
+                    const auto progress=chapter_progress();
+                    const auto thousands=[](std::int64_t n) {
+                        std::string d=std::to_string(n),out;
+                        for(std::size_t i=0;i<d.size();++i) {if(i>0 && (d.size()-i)%3==0) out+=',';out+=d[i];}
+                        return out;
+                    };
+                    if(!chapters.finished()) {
+                        // Folded to the chapter and its next goal; open (every goal) for a while
+                        // after anything changes.
+                        auto c=chapters.current(progress);
+                        const bool open=chapter_show>0;
+                        if(!open) {
+                            std::vector<game::campaign::Goal> next;
+                            for(const auto& g:c.goals) if(!g.done) {next.push_back(g);break;}
+                            c.goals=next;
+                        }
+                        const float alpha=open ? .85F+.15F*std::clamp(chapter_show,0.0F,1.0F) : .85F;
+                        const std::string head=TextFormat("CHAPTER %d  ·  %s",c.number,c.title.c_str());
+                        float w=std::max(MeasureTextEx(font,head.c_str(),18,1).x,MeasureTextEx(font,c.subtitle.c_str(),14,1).x);
+                        for(const auto& g:c.goals) w=std::max(w,MeasureTextEx(font,g.text.c_str(),15,1).x+28+MeasureTextEx(font,g.count.c_str(),13,1).x+16);
+                        w=std::min(w+24,screen_width*.42F);
+                        const float x=screen_width-w-18,y=170,h=58+24*static_cast<float>(c.goals.size());
+                        DrawRectangleRounded({x,y,w,h},.06F,6,Fade(Color{12,16,12,255},.72F*alpha));
+                        DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),3,static_cast<int>(h-16),Fade(Color{255,214,120,255},alpha));
+                        DrawTextEx(font,head.c_str(),{x+14,y+8},18,1,Fade(Color{255,214,120,255},alpha));
+                        DrawTextEx(font,c.subtitle.c_str(),{x+14,y+29},14,1,Fade(Color{190,200,175,255},alpha));
+                        for(std::size_t k=0;k<c.goals.size();++k) {
+                            const auto& g=c.goals[k];
+                            const float gy=y+52+24*static_cast<float>(k);
+                            const Color ink=g.done ? Color{120,220,140,255} : Color{236,240,226,255};
+                            DrawRectangleLines(static_cast<int>(x+14),static_cast<int>(gy+2),12,12,Fade(ink,alpha));
+                            if(g.done) DrawRectangle(static_cast<int>(x+17),static_cast<int>(gy+5),6,6,Fade(ink,alpha));
+                            DrawTextEx(font,g.text.c_str(),{x+34,gy},15,1,Fade(ink,alpha));
+                            if(!g.done && !g.count.empty()) {
+                                const float cw=MeasureTextEx(font,g.count.c_str(),13,1).x;
+                                DrawTextEx(font,g.count.c_str(),{x+w-cw-12,gy+2},13,1,Fade(Color{170,190,150,255},alpha));
+                            }
+                        }
+                    }
+                    if(goal_toast_time>0 && chapter_banner<=0) {
+                        const float alpha=std::clamp(goal_toast_time,0.0F,1.0F);
+                        const std::string text="GOAL MET  ·  "+goal_toast;
+                        const float tw=MeasureTextEx(font,text.c_str(),20,1).x;
+                        DrawRectangle(static_cast<int>(screen_width/2-tw/2-16),176,static_cast<int>(tw+32),34,Fade(Color{14,40,22,255},.8F*alpha));
+                        DrawTextEx(font,text.c_str(),{screen_width/2-tw/2,183},20,1,Fade(Color{140,235,160,255},alpha));
+                    }
+                    if(chapter_banner>0) {
+                        // In over half a second, held, out over the last second.
+                        const float alpha=std::clamp(std::min((7-chapter_banner)/.5F,chapter_banner),0.0F,1.0F);
+                        const auto closed=chapters.chapter(chapter_banner_number,progress);
+                        const std::string top=chapter_banner_last ? "THE END OF THE ROAD" : TextFormat("CHAPTER %d COMPLETE",chapter_banner_number);
+                        const std::string mid=closed.title+"  ·  "+closed.subtitle;
+                        const std::string pay="+"+thousands(closed.reward)+" kr";
+                        const std::string next=chapter_banner_last ? std::string("Verda is yours. The island goes on - so can you.") :
+                            [&]{const auto n=chapters.current(progress);return std::string(TextFormat("Next: Chapter %d  ·  %s",n.number,n.subtitle.c_str()));}();
+                        const float cy=screen_height*.30F;
+                        DrawRectangle(0,static_cast<int>(cy-14),screen_width,128,Fade(BLACK,.6F*alpha));
+                        const auto centred=[&](const std::string& t,float y,float size,Color c) {
+                            const float tw=MeasureTextEx(font,t.c_str(),size,1).x;
+                            DrawTextEx(font,t.c_str(),{screen_width/2-tw/2,y},size,1,Fade(c,alpha));
+                        };
+                        centred(top,cy,34,Color{255,214,120,255});
+                        centred(mid,cy+42,20,Color{236,240,226,255});
+                        centred(pay,cy+66,22,Color{140,235,160,255});
+                        centred(next,cy+92,16,Color{190,200,175,255});
+                    }
                 }
                 if(autosave_note>0) {
                     const float alpha=std::clamp(autosave_note,0.0F,1.0F);

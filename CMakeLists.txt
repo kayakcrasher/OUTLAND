@@ -187,6 +187,7 @@ add_library(
     src/game/freight/Trucking.cpp
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
+    src/game/campaign/Chapters.cpp
     src/game/radio/Radio.cpp
     src/game/radio/RadioAudio.cpp
     src/game/life/LifeSimulation.cpp
@@ -843,6 +844,10 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_campaign_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_campaign_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_campaign_tests COMMAND outland_campaign_tests)
+    add_executable(outland_chapters_tests tests/unit/campaign/test_chapters.cpp src/game/campaign/Campaign.cpp src/game/campaign/Chapters.cpp)
+    target_include_directories(outland_chapters_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+    target_compile_options(outland_chapters_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_chapters_tests COMMAND outland_chapters_tests)
     add_executable(outland_autos_tests tests/unit/autos/test_autos.cpp src/game/autos/Autos.cpp)
     target_include_directories(outland_autos_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_autos_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

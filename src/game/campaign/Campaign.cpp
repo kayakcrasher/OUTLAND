@@ -38,6 +38,11 @@ std::string serialise(const CampaignState& s) {
         out << "\n";
     }
     out << "races=" << s.races << "," << s.race_wins << "\n";
+    if (!s.goals.empty()) {
+        out << "goals=";
+        for (std::size_t i = 0; i < s.goals.size(); ++i) out << (i ? "," : "") << s.goals[i];
+        out << "\n";
+    }
     return out.str();
 }
 
@@ -64,12 +69,13 @@ bool parse(const std::string& text, CampaignState& s) {
         else if (key == "saved") s.saved_at = std::max<long long>(0, std::atoll(value.c_str()));
         else if (key == "place") s.place = value;
         else if (key == "ron_truck") s.ron_truck = value;
-        else if (key == "calls") {
+        else if (key == "calls" || key == "goals") {
+            auto& list = key == "calls" ? s.calls : s.goals;
             std::size_t from = 0;
             while (from <= value.size()) {
                 const auto comma = value.find(',', from);
                 const auto topic = value.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
-                if (!topic.empty() && topic.size() < 64) s.calls.push_back(topic);
+                if (!topic.empty() && topic.size() < 64 && list.size() < 256) list.push_back(topic);
                 if (comma == std::string::npos) break;
                 from = comma + 1;
             }

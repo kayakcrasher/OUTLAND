@@ -1,0 +1,82 @@
+#include "outland/game/campaign/Campaign.hpp"
+#include "outland/game/campaign/Chapters.hpp"
+#include <iostream>
+#include <string>
+using namespace outland::game::campaign;
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) {
+    if (!ok) { ++failures; std::cerr << "FAIL: " << what << '\n'; }
+}
+} // namespace
+int main() {
+    Chapters chapters;
+    Progress p;
+    // A new life: chapter one, nothing met.
+    check(chapters.number() == 1 && !chapters.finished(), "it starts at chapter one");
+    auto news = chapters.update(p);
+    check(news.goals_done.empty() && news.chapter_done == 0, "nothing met yet");
+    check(chapters.next_goal(p) == "Do 3 jobs", "the first goal is work: " + chapters.next_goal(p));
+    // Partly there: the count reads as it stands.
+    p.pizzas = 2;
+    p.earned = 420;
+    auto c = chapters.current(p);
+    check(c.goals[0].count == "2 / 3" && !c.goals[0].done && c.goals[1].count == "420 / 1,000 kr", "progress reads as counts: " + c.goals[1].count);
+    // Two goals met: marked, and said once.
+    p.pizzas = 3;
+    p.earned = 1200;
+    news = chapters.update(p);
+    check(news.goals_done.size() == 2 && news.chapter_done == 0, "two goals met");
+    check(chapters.update(p).goals_done.empty(), "and said only once");
+    // Met stays met: the money spent, the goal still counts.
+    p.earned = 1200;
+    p.pizzas = 0;
+    check(chapters.current(p).goals[0].done, "a goal met stays met");
+    // The rest: the chapter closes, with its reward and a word.
+    p.outfits = 1;
+    p.km_driven = 12;
+    news = chapters.update(p);
+    check(news.chapter_done == 1 && news.reward == 1500 && !news.word.empty() && news.caller == "Uncle Ron", "chapter one closes with a reward");
+    check(chapters.number() == 2, "and chapter two opens");
+    // Chapter two needs a road; a later goal met early counts when its chapter comes.
+    p.cars = 1;
+    p.money = 12000;
+    news = chapters.update(p);
+    check(news.goals_done.size() == 2 && news.chapter_done == 0, "a car and the savings, but no road yet");
+    p.road = Road::Trucker;
+    p.rank = 1;
+    news = chapters.update(p);
+    check(news.chapter_done == 2 && news.reward == 5000, "the road taken: chapter two closes");
+    // Saved and restored: where it was.
+    CampaignState state;
+    state.goals = chapters.done();
+    CampaignState loaded;
+    check(parse(serialise(state), loaded) && loaded.goals == state.goals, "the goals save with the slot");
+    Chapters again;
+    again.restore(loaded.goals);
+    check(again.number() == 3, "and restore to chapter three");
+    // Chapter three, then the road's own end.
+    p.race_wins = 1;
+    p.homes = 1;
+    p.rank = 2;
+    p.earned = 60000;
+    news = again.update(p);
+    check(news.chapter_done == 3 && again.number() == 4, "chapter three closes");
+    auto last = again.current(p);
+    check(last.subtitle.find("Kamionistoj") != std::string::npos && last.goals.size() == 3, "the last chapter is the trucker's");
+    // Changing road changes the last chapter's goals.
+    Progress cop = p;
+    cop.road = Road::Cop;
+    check(again.current(cop).goals[0].text == "Join the Gang Task Force", "a cop's last chapter is the Policio's");
+    Progress none = p;
+    none.road = Road::None;
+    check(again.current(none).goals.size() == 1 && !again.current(none).goals[0].done, "no road: choose one again");
+    p.rig = true;
+    p.loads = 25;
+    p.rank = 4;
+    news = again.update(p);
+    check(news.chapter_done == 4 && news.finished && again.finished() && news.reward == 50000, "the end of the road");
+    check(again.next_goal(p).empty() && again.update(p).chapter_done == 0, "finished: nothing more to do");
+    if (failures == 0) std::cout << "chapters ok\n";
+    return failures == 0 ? 0 : 1;
+}
