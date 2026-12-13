@@ -249,3 +249,53 @@ The result screen shows, under its buttons:
 - any new bests;
 - the level bar;
 - the record line.
+
+## Daily challenges
+
+Every day brings three challenges (`game::royale::Progression`, test `outland_royale_tests`).
+They are the same for everyone that day and are picked from the local date: one easy, one middling,
+one hard, never the same kind twice. They come from this pool, each in three sizes:
+
+- kills: any gun, a shotgun, a pistol, a rifle;
+- long shots of 100 m or more;
+- double kills or better;
+- medals;
+- supply drops looted;
+- top-10 finishes and wins;
+- minutes survived in one match;
+- kilometres driven.
+
+Progress builds over the day's offline matches. A challenge completed pays its XP into the record
+at once, shown at the top of the screen as `CHALLENGE  ...` and listed on the result screen. A new
+day starts three new challenges.
+
+## The locker
+
+Levels unlock cosmetics, worn in Battle Royale and chosen in the **LOCKER**. The home screen has a
+Battle Royale panel on the right with the level, the day's challenges and the next unlock, and the
+locker opens from it.
+
+| Level | Unlock |
+| --- | --- |
+| 2 | Vakera ĉapelo (the Vakeroj's cattleman hat) |
+| 3 | Ruĝa: a red parachute |
+| 4 | Stilo 07 (street clothes) |
+| 5 | Kampanja ĉapelo (the patrol's campaign hat) |
+| 6 | Ora: a gold parachute |
+| 7 | Protekta kostumo (the hazmat suit) |
+| 8 | Kasko (a combat helmet) |
+| 10 | Nokta: a night-black parachute |
+| 11 | Stilo 12 (street clothes) |
+| 12 | Ĉefa kaskedo (the Chief's cap) |
+| 14 | Ĉiela: a sky-blue parachute |
+| 15 | Kostumo de la Verda Mano (the Green Hand's suit) |
+| 20 | Ĉielarka: a rainbow parachute |
+
+How each is worn:
+
+- **Parachutes:** the player's own chute is a copy of the model with its green panels repainted.
+  Everyone else's stays green.
+- **Hats and outfits:** worn on the ground and in the dive.
+- **Level-ups:** the result screen names whatever a level-up unlocked.
+
+The challenges and the loadout are saved beside the record as `battle_royale.loot.progress`.

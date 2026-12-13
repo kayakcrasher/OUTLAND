@@ -34,6 +34,7 @@
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
 #include "outland/game/royale/Medals.hpp"
+#include "outland/game/royale/Progression.hpp"
 #include "outland/game/royale/SupplyDrops.hpp"
 #include "outland/game/TouchLayoutEditor.hpp"
 #include <ctime>
@@ -668,6 +669,19 @@ void Renderer::run() {
     int br_bots_started=0,crate_roll=0;
     struct MedalCall {std::string name;int xp;float time;};
     std::vector<MedalCall> medal_calls;
+    // Battle Royale progression: the day's challenges and the locker (game::royale::Progression).
+    game::royale::Progression br_progress;
+    std::string br_progress_path;
+    int br_level_at_start=1;
+    float br_drive_metres=0;
+    std::vector<std::string> br_challenge_lines,br_unlock_lines;
+    bool royale_loaded=false;          // the record and progress read for the home screen
+    bool locker_open=false;
+    // The player's own parachute (a copy of the model, its green panels in the locker's colour).
+    Model player_chute{};
+    bool player_chute_loaded=false;
+    std::string player_chute_colour;
+    std::vector<unsigned char> player_chute_colours;   // the model's own vertex colours
     bool drop_camera_ready=false;
     bool dropping=false, drop_flying=false, drop_drivers_pending=false;
     // Explore: La Mafio, a Krimulo crew in every town (bots in br_bots), and the Green Hand's
@@ -1780,6 +1794,200 @@ void Renderer::run() {
         if(wanted) {gang_news=std::move(text);gang_news_time=seconds;if(!gossip) gossip_heard=gang_news;}
         else if(gossip) quiet_news=std::move(text);
     };
+    // Battle Royale: the record and the day's challenges and locker, from disk and back.
+    const auto load_royale=[&]{
+        br_record_path=game::inventory::LootSave::profile_path(map_path,game::GameMode::BattleRoyale)+".record";
+        br_progress_path=game::inventory::LootSave::profile_path(map_path,game::GameMode::BattleRoyale)+".progress";
+        br_record={};br_progress={};
+        if(FileExists(br_record_path.c_str())) if(char* text=LoadFileText(br_record_path.c_str())) {
+            if(!game::royale::Record::parse(text,br_record)) br_record={};
+            UnloadFileText(text);
+        }
+        if(FileExists(br_progress_path.c_str())) if(char* text=LoadFileText(br_progress_path.c_str())) {
+            if(!game::royale::Progression::parse(text,br_progress)) br_progress={};
+            UnloadFileText(text);
+        }
+        br_progress.roll(game::royale::Progression::today());
+        royale_loaded=true;
+    };
+    const auto save_royale=[&]{
+        if(br_record_path.empty()) return;
+        std::error_code made;
+        std::filesystem::create_directories(std::filesystem::path(br_record_path).parent_path(),made);
+        const auto record=br_record.serialise(),progress=br_progress.serialise();
+        if(!SaveFileText(br_record_path.c_str(),const_cast<char*>(record.c_str()))) TraceLog(LOG_WARNING,"OUTLAND royale: could not save %s",br_record_path.c_str());
+        if(!SaveFileText(br_progress_path.c_str(),const_cast<char*>(progress.c_str()))) TraceLog(LOG_WARNING,"OUTLAND royale: could not save %s",br_progress_path.c_str());
+    };
+    // Something toward the day's challenges (offline matches only); one completed pays its xp now.
+    const auto challenge=[&](game::royale::ChallengeKind kind,int amount) {
+        if(game_mode!=game::GameMode::BattleRoyale || lan_match || br_progress_path.empty()) return;
+        br_progress.roll(game::royale::Progression::today());
+        const auto done=br_progress.add(kind,amount);
+        for(const auto& c:done) {
+            br_record.xp+=c.xp;
+            medal_calls.push_back({"CHALLENGE  "+c.text,c.xp,3.4F});
+            br_challenge_lines.push_back(c.text+TextFormat("  +%d",c.xp));
+        }
+        if(!done.empty()) save_royale();
+    };
+    // The player's parachute in the locker's colour: the model's green panels repainted.
+    const auto player_chute_model=[&](const std::string& id) -> Model* {
+        const auto* look=game::royale::cosmetic(id);
+        if(!look) return nullptr;
+        if(!player_chute_loaded) {
+            player_chute_loaded=true;
+            const Model* shared=get_world_asset_model("assets/verda/aircraft/parachute.glb",character_registry);
+            if(!shared || shared->meshCount<1) return nullptr;
+            player_chute=LoadModel(TextFormat("%s/assets/verda/aircraft/parachute.glb",GetWorkingDirectory()));
+            if(player_chute.meshCount<1 || !player_chute.meshes[0].colors) {UnloadModel(player_chute);player_chute={};return nullptr;}
+            const auto& m=player_chute.meshes[0];
+            player_chute_colours.assign(m.colors,m.colors+static_cast<std::size_t>(m.vertexCount)*4);
+        }
+        if(player_chute.meshCount<1) return nullptr;
+        if(player_chute_colour!=id) {
+            player_chute_colour=id;
+            auto& m=player_chute.meshes[0];
+            for(int v=0;v<m.vertexCount;++v) {
+                const unsigned char* o=&player_chute_colours[static_cast<std::size_t>(v)*4];
+                unsigned char* c=&m.colors[static_cast<std::size_t>(v)*4];
+                c[0]=o[0];c[1]=o[1];c[2]=o[2];c[3]=o[3];
+                if(o[1]<=o[0]+40) continue;   // the white panels and the black lines stay
+                const float shade=static_cast<float>(o[1])/158.0F;
+                Color paint=look->colour;
+                if(look->rainbow) paint=ColorFromHSV(std::fmod(std::atan2(m.vertices[v*3],m.vertices[v*3+2])*RAD2DEG+360.0F,360.0F),.8F,1);
+                c[0]=static_cast<unsigned char>(std::min(255.0F,paint.r*shade));
+                c[1]=static_cast<unsigned char>(std::min(255.0F,paint.g*shade));
+                c[2]=static_cast<unsigned char>(std::min(255.0F,paint.b*shade));
+            }
+            UpdateMeshBuffer(m,3,m.colors,m.vertexCount*4,0);
+        }
+        return &player_chute;
+    };
+    // The home screen's Battle Royale panel (level, the day's challenges, the LOCKER button), and the
+    // locker itself: three columns, a row for each cosmetic.
+    const auto royale_panel=[&](int w,int h) -> Rectangle {(void)h;return {static_cast<float>(w-390),112,370,370};};
+    const auto locker_button=[&](int w,int h) -> Rectangle {const auto p=royale_panel(w,h);return {p.x+20,p.y+p.height-60,p.width-40,44};};
+    const auto locker_entries=[&](game::royale::CosmeticKind kind) {
+        std::vector<const game::royale::Cosmetic*> list{nullptr};   // the default first
+        for(const auto& c:game::royale::cosmetics()) if(c.kind==kind) list.push_back(&c);
+        return list;
+    };
+    const auto locker_row=[&](int column,int row,int w,int h) -> Rectangle {
+        (void)h;
+        const float cw=std::min(380.0F,(static_cast<float>(w)-80)/3);
+        const float x0=(static_cast<float>(w)-3*cw-40)/2;
+        return {x0+static_cast<float>(column)*(cw+20),150+static_cast<float>(row)*46,cw,40};
+    };
+    const auto locker_close=[&](int w,int h) -> Rectangle {return {static_cast<float>(w)/2-100,static_cast<float>(h)-86,200,48};};
+    const auto default_name=[](game::royale::CosmeticKind kind) {
+        return kind==game::royale::CosmeticKind::Hat ? "No hat" : kind==game::royale::CosmeticKind::Outfit ? "Your own clothes" : "Verda green";
+    };
+    const auto draw_royale_home=[&](int w,int h) {
+        if(w<1150) return;
+        const auto panel=royale_panel(w,h);
+        DrawRectangleRounded(panel,.04F,8,Color{20,26,21,225});
+        DrawRectangleRoundedLines(panel,.04F,8,Color{120,140,110,255});
+        int y=static_cast<int>(panel.y)+16;
+        const int x=static_cast<int>(panel.x)+20,width=static_cast<int>(panel.width)-40;
+        DrawText("BATTLE ROYALE",x,y,20,RAYWHITE);
+        const int level=br_record.level();
+        DrawText(TextFormat("LEVEL %d",level),x+width-MeasureText(TextFormat("LEVEL %d",level),20),y,20,Color{255,206,80,255});
+        y+=30;
+        const float into=1-static_cast<float>(br_record.to_next())/static_cast<float>(std::max<std::int64_t>(1,br_record.step()));
+        DrawRectangle(x,y,width,10,Color{40,46,40,255});
+        DrawRectangle(x,y,static_cast<int>(width*std::clamp(into,0.0F,1.0F)),10,Color{255,196,70,255});
+        y+=16;
+        DrawText(TextFormat("%lld XP to level %d  ·  %d matches  ·  %d wins",static_cast<long long>(br_record.to_next()),level+1,br_record.matches,br_record.wins),x,y,13,Color{170,180,165,255});
+        y+=30;
+        DrawText("TODAY'S CHALLENGES",x,y,16,Color{140,210,255,255});
+        y+=26;
+        for(const auto& c:br_progress.challenges()) {
+            DrawText(c.text.c_str(),x,y,14,c.done ? Color{120,230,150,255} : RAYWHITE);
+            const char* xp=TextFormat("+%d XP",c.xp);
+            DrawText(xp,x+width-MeasureText(xp,14),y,14,Color{255,206,80,255});
+            y+=19;
+            DrawRectangle(x,y,width-90,7,Color{40,46,40,255});
+            DrawRectangle(x,y,static_cast<int>((width-90)*std::clamp(static_cast<float>(c.progress)/static_cast<float>(std::max(1,c.target)),0.0F,1.0F)),7,
+                          c.done ? Color{120,230,150,255} : Color{140,210,255,255});
+            const char* of=c.done ? "DONE" : c.kind==game::royale::ChallengeKind::DriveMetres ? TextFormat("%.1f / %d km",c.progress/1000.0F,c.target/1000) :
+                TextFormat("%d / %d",c.progress,c.target);
+            DrawText(of,x+width-MeasureText(of,12),y-3,12,Color{170,180,165,255});
+            y+=24;
+        }
+        DrawText("New challenges every day.",x,y,12,Color{130,140,125,255});
+        y+=26;
+        // The next unlock.
+        const game::royale::Cosmetic* next=nullptr;
+        for(const auto& c:game::royale::cosmetics()) if(c.level>level) {next=&c;break;}
+        // (The island's font: the names are Esperanto.)
+        const Font& font=sign_renderer.font();
+        const std::string upcoming=next ? TextFormat("Next: level %d - %s",next->level,next->name.c_str()) : "Every unlock is yours.";
+        DrawTextEx(font,upcoming.c_str(),{static_cast<float>(x),static_cast<float>(y)},15,1,Color{200,200,190,255});
+        const auto b=locker_button(w,h);
+        const bool hovered=CheckCollisionPointRec(GetMousePosition(),b);
+        DrawRectangleRounded(b,.15F,8,hovered ? Color{80,100,72,240} : Color{38,45,38,230});
+        DrawRectangleRoundedLines(b,.15F,8,WHITE);
+        const char* label="LOCKER";
+        DrawText(label,static_cast<int>(b.x+b.width/2)-MeasureText(label,20)/2,static_cast<int>(b.y)+12,20,RAYWHITE);
+    };
+    const auto draw_locker=[&](int w,int h) {
+        DrawRectangle(0,0,w,h,Color{14,18,15,245});
+        const char* title="LOCKER";
+        DrawText(title,w/2-MeasureText(title,34)/2,40,34,RAYWHITE);
+        const char* sub=TextFormat("Level %d  ·  worn in Battle Royale  ·  levels unlock more",br_record.level());
+        DrawText(sub,w/2-MeasureText(sub,15)/2,84,15,Color{170,180,165,255});
+        const int level=br_record.level();
+        for(int column=0;column<3;++column) {
+            const auto kind=static_cast<game::royale::CosmeticKind>(column);
+            const auto head=locker_row(column,-1,w,h);
+            DrawText(game::royale::cosmetic_kind_name(kind),static_cast<int>(head.x),static_cast<int>(head.y)+14,18,Color{140,210,255,255});
+            const auto entries=locker_entries(kind);
+            for(int row=0;row<static_cast<int>(entries.size());++row) {
+                const auto* c=entries[static_cast<std::size_t>(row)];
+                const auto r=locker_row(column,row,w,h);
+                const bool locked=c && c->level>level;
+                const bool worn=br_progress.loadout.slot(kind)==(c ? c->id : std::string());
+                const bool hovered=!locked && CheckCollisionPointRec(GetMousePosition(),r);
+                DrawRectangleRounded(r,.15F,6,worn ? Color{70,96,64,245} : hovered ? Color{52,64,50,240} : Color{30,36,31,235});
+                DrawRectangleRoundedLines(r,.15F,6,worn ? Color{150,230,140,255} : locked ? Color{70,76,70,255} : Color{120,130,115,255});
+                if(c && kind==game::royale::CosmeticKind::Chute) {
+                    const Color swatch=c->rainbow ? ColorFromHSV(std::fmod(static_cast<float>(GetTime())*60,360.0F),.8F,1) : c->colour;
+                    DrawRectangle(static_cast<int>(r.x)+10,static_cast<int>(r.y)+12,16,16,locked ? Fade(swatch,.3F) : swatch);
+                } else if(!c && kind==game::royale::CosmeticKind::Chute) DrawRectangle(static_cast<int>(r.x)+10,static_cast<int>(r.y)+12,16,16,Color{0,158,72,255});
+                const int tx=static_cast<int>(r.x)+(kind==game::royale::CosmeticKind::Chute ? 34 : 12);
+                const std::string name=c ? c->name : default_name(kind);
+                DrawTextEx(sign_renderer.font(),name.c_str(),{static_cast<float>(tx),r.y+10},17,1,locked ? Color{110,116,108,255} : RAYWHITE);
+                const char* tag=locked ? TextFormat("LEVEL %d",c->level) : worn ? "WORN" : "";
+                DrawText(tag,static_cast<int>(r.x+r.width)-MeasureText(tag,13)-10,static_cast<int>(r.y)+14,13,locked ? Color{200,150,90,255} : Color{150,230,140,255});
+            }
+        }
+        const auto b=locker_close(w,h);
+        DrawRectangleRounded(b,.15F,8,CheckCollisionPointRec(GetMousePosition(),b) ? Color{80,100,72,240} : Color{38,45,38,230});
+        DrawRectangleRoundedLines(b,.15F,8,WHITE);
+        DrawText("BACK",static_cast<int>(b.x+b.width/2)-MeasureText("BACK",20)/2,static_cast<int>(b.y)+14,20,RAYWHITE);
+    };
+    // The locker's clicks (true while it is open: the home screen underneath takes none).
+    const auto locker_input=[&](int w,int h) {
+        if(!royale_loaded) load_royale();
+        const bool click=IsWindowFocused() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        const Vector2 at=GetMousePosition();
+        if(!locker_open) {
+            if(click && w>=1150 && CheckCollisionPointRec(at,locker_button(w,h))) {locker_open=true;return true;}
+            return false;
+        }
+        if(IsKeyPressed(KEY_ESCAPE) || (click && CheckCollisionPointRec(at,locker_close(w,h)))) {locker_open=false;save_royale();return true;}
+        if(click)
+            for(int column=0;column<3;++column) {
+                const auto kind=static_cast<game::royale::CosmeticKind>(column);
+                const auto entries=locker_entries(kind);
+                for(int row=0;row<static_cast<int>(entries.size());++row)
+                    if(CheckCollisionPointRec(at,locker_row(column,row,w,h))) {
+                        const auto* c=entries[static_cast<std::size_t>(row)];
+                        if(br_progress.wear(kind,c ? c->id : std::string(),br_record.level())) save_royale();
+                    }
+            }
+        return true;
+    };
     const auto tell=[&](std::string text,float seconds,bool involved) {
         if(involved) show(std::move(text),seconds);
         else quiet_news=std::move(text);
@@ -2082,7 +2290,8 @@ void Renderer::run() {
                 if(result==game::PauseMenu::Result::EditTouchLayout) pause_menu.set_status("Touch layout: edit it during play (MENU > SETTINGS)");
                 if(!pause_menu.is_open()) home_settings=false;
             } else {
-                selected=queued_mode!=game::GameMode::Home ? queued_mode : home_screen.update(screen_width,screen_height);
+                const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
+                selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
                 if(home_screen.take_lan()) {lan_screen_open=true;lan.browse();}
                 if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
@@ -2120,7 +2329,11 @@ void Renderer::run() {
             if(selected!=game::GameMode::Home) lan_restart=false;
             BeginDrawing();
             if(lan_screen_open) lan_screen.draw(screen_width,screen_height,lan,lan_name);
-            else home_screen.draw(screen_width,screen_height);
+            else {
+                home_screen.draw(screen_width,screen_height);
+                if(!home_screen.slots_open() && !home_settings && royale_loaded) draw_royale_home(screen_width,screen_height);
+                if(locker_open) draw_locker(screen_width,screen_height);
+            }
             if(home_settings || !pause_menu.is_open()) pause_menu.draw(settings,screen_width,screen_height,&sign_renderer.font(),can_quit_game);   // (and its status line)
             EndDrawing();
 
@@ -3133,11 +3346,8 @@ void Renderer::run() {
                     // OUTLAND_DEV_SUPPLY=1: a supply drop on its way at once, near where the player starts.
                     if(const char* want=std::getenv("OUTLAND_DEV_SUPPLY");want && *want=='1' && !lan_match) dev_supply_pending=true;
 #endif
-                    br_record_path=game::inventory::LootSave::profile_path(map_path,game_mode)+".record";br_record={};
-                    if(FileExists(br_record_path.c_str())) if(char* text=LoadFileText(br_record_path.c_str())) {
-                        if(!game::royale::Record::parse(text,br_record)) br_record={};
-                        UnloadFileText(text);
-                    }
+                    load_royale();
+                    br_level_at_start=br_record.level();br_drive_metres=0;br_challenge_lines.clear();br_unlock_lines.clear();
                 }
                 player_health.reset();
                 health_seen=player_health.current();hurt_directional=false;pending_kills.clear();
@@ -6239,7 +6449,19 @@ void Renderer::run() {
             if(game_mode==game::GameMode::BattleRoyale && !mode_session.terminal()) {
                 const float far=std::hypot(where.x-player.position.x,where.z-player.position.z);
                 const bool first=br_bots_started-br_bots.alive_bots()<=1 && br_tally.kills()==0;
-                for(const auto& m:br_tally.kill(mode_session.elapsed(),far,player_health.current(),first)) medal_calls.push_back({m.name,m.xp,2.6F});
+                const auto medals=br_tally.kill(mode_session.elapsed(),far,player_health.current(),first);
+                for(const auto& m:medals) medal_calls.push_back({m.name,m.xp,2.6F});
+                // The day's challenges: the kill, the gun it took, how far, and its medals.
+                using CK=game::royale::ChallengeKind;
+                using W=game::combat::WeaponId;
+                const auto gun=weapons.selected();
+                challenge(CK::Kills,1);
+                if(gun==W::Shotgun || gun==W::DoubleBarrel || gun==W::AutoShotgun) challenge(CK::ShotgunKills,1);
+                if(gun==W::Pistol || gun==W::Revolver || gun==W::MachinePistol) challenge(CK::PistolKills,1);
+                if(gun==W::Rifle || gun==W::Sniper || gun==W::MarksmanRifle || gun==W::LeverRifle || gun==W::Lmg) challenge(CK::RifleKills,1);
+                if(far>=100) challenge(CK::LongShots,1);
+                if(!medals.empty()) challenge(CK::Medals,static_cast<int>(medals.size()));
+                for(const auto& m:medals) if(m.name=="DOUBLE KILL" || m.name=="TRIPLE KILL" || m.name=="UNSTOPPABLE") challenge(CK::MultiKills,1);
             }
         }
         pending_kills.clear();
@@ -7757,6 +7979,11 @@ void Renderer::run() {
                 // where it lands, and the bots nearby making for it.
                 const auto zone=mode_session.zone();
                 auto news=supply_drops.update(dt,zone.phase,zone.next_center,zone.next_radius);
+                // Driving in the match (a challenge counts the kilometres).
+                if(const auto* car=vehicles.driver()) {
+                    br_drive_metres+=std::abs(car->speed)*dt;
+                    if(br_drive_metres>=50) {challenge(game::royale::ChallengeKind::DriveMetres,static_cast<int>(br_drive_metres));br_drive_metres=0;}
+                }
                 if(dev_supply_pending) {
                     dev_supply_pending=false;
                     news=supply_drops.update(0,game::royale::SupplyDrops::first_phase,{player.position.x+14,player.position.z+10},4);
@@ -7776,25 +8003,37 @@ void Renderer::run() {
                 const Vector3 at_feet{player.position.x,player.position.y-1,player.position.z};
                 if(const int crate=supply_drops.nearest(at_feet,3);crate>=0 && supply_drops.loot(static_cast<std::size_t>(crate))) {
                     interaction_message="SUPPLY DROP - the best on the island, all around you";interaction_remaining=4;
+                    challenge(game::royale::ChallengeKind::SupplyDrops,1);
                 }
             }
             // Kills the hit confirmation never saw (a bot finished off by the storm after the
             // player's shots, a LAN opponent): into the tally all the same.
             if(game_mode==game::GameMode::BattleRoyale && !br_reported)
-                while(br_tally.kills()<br_bots.player_kills())
-                    for(const auto& m:br_tally.kill(mode_session.elapsed(),0,player_health.current(),br_tally.kills()==0 && br_bots_started-br_bots.alive_bots()<=1))
-                        medal_calls.push_back({m.name,m.xp,2.6F});
+                while(br_tally.kills()<br_bots.player_kills()) {
+                    const auto medals=br_tally.kill(mode_session.elapsed(),0,player_health.current(),br_tally.kills()==0 && br_bots_started-br_bots.alive_bots()<=1);
+                    challenge(game::royale::ChallengeKind::Kills,1);
+                    for(const auto& m:medals) {medal_calls.push_back({m.name,m.xp,2.6F});challenge(game::royale::ChallengeKind::Medals,1);}
+                }
             // The match over: into the record (once), with what it was worth.
             if(game_mode==game::GameMode::BattleRoyale && mode_session.terminal() && !br_reported && !mode_session.squad_fighting()) {
                 br_reported=true;
                 const auto& result=mode_session.result();
-                br_report=br_record.add(br_tally,mode_session.phase()==game::SessionPhase::Won ? 1 : std::max(1,result.placement),std::max(1,result.participants));
-                if(!br_record_path.empty()) {
-                    const auto text=br_record.serialise();
-                    std::error_code made;
-                    std::filesystem::create_directories(std::filesystem::path(br_record_path).parent_path(),made);
-                    if(!SaveFileText(br_record_path.c_str(),const_cast<char*>(text.c_str()))) TraceLog(LOG_WARNING,"OUTLAND royale: could not save %s",br_record_path.c_str());
-                }
+                const bool won=mode_session.phase()==game::SessionPhase::Won;
+                const int place=won ? 1 : std::max(1,result.placement);
+                br_report=br_record.add(br_tally,place,std::max(1,result.participants));
+                // The day's challenges: how the match ended, and what came in during it.
+                if(place<=10) challenge(game::royale::ChallengeKind::TopTens,1);
+                if(won) challenge(game::royale::ChallengeKind::Wins,1);
+                challenge(game::royale::ChallengeKind::SurviveMinutes,static_cast<int>(mode_session.elapsed()/60));
+                // (Each challenge's xp went into the record as it came; the report counts it too.)
+                for(const auto& line:br_challenge_lines)
+                    if(const auto plus=line.rfind('+');plus!=std::string::npos) br_report.xp+=std::atoi(line.c_str()+plus+1);
+                br_report.level_before=br_level_at_start;
+                br_report.level_after=br_record.level();
+                for(int level=br_report.level_before+1;level<=br_report.level_after;++level)
+                    for(const auto* c:game::royale::unlocked_at(level))
+                        br_unlock_lines.push_back(std::string("UNLOCKED - ")+game::royale::cosmetic_kind_name(c->kind)+": "+c->name);
+                save_royale();
             }
             if(game_mode==game::GameMode::BattleRoyale) {
                 br_bots.sync_bodies(npcs,&character_registry);
@@ -8936,10 +9175,27 @@ void Renderer::run() {
             body.body_pitch=skydiver.body_pitch()+(body.hang>0 ? skydiver.swing()*.6F : 0.0F);
             body.body_roll=skydiver.bank();
             const Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
-            character_renderer.draw_player(character_feet,skydiver.heading(),body);
+            // In what the locker has on (Battle Royale) or the wardrobe's look.
+            const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
+            const auto* royale_hat=game_mode==game::GameMode::BattleRoyale ? game::royale::cosmetic(br_progress.loadout.hat) : nullptr;
+            if(game_mode==game::GameMode::BattleRoyale)
+                if(const auto* outfit=game::royale::cosmetic(br_progress.loadout.outfit))
+                    if(const auto* l=wardrobe_catalogue.look(outfit->ref)) look=l;
+            character_renderer.set_player(look ? look->character : std::string());
+            body.outfit=look ? outfit_texture(look->outfit) : 0U;
+            const auto held=character_renderer.draw_player(character_feet,skydiver.heading(),body);
+            if(royale_hat) {
+                if(royale_hat->ref=="helmet") draw_helmet(held);
+                else if(royale_hat->ref=="chief") draw_chief_cap(held);
+                else if(royale_hat->ref.starts_with("model:")) draw_cowboy_hat(held,royale_hat->ref.c_str()+6);
+            }
             if(skydiver.stage()==game::aircraft::DiveStage::Canopy)
-                game::aircraft::draw_parachute(get_world_asset_model("assets/verda/aircraft/parachute.glb",character_registry),
-                    Vector3Add(player.position,{0,.55F,0}),skydiver.heading(),open,skydiver.swing(),skydiver.bank());
+            {
+                // The player's own: the locker's colour (Battle Royale), else the island's green.
+                Model* chute=game_mode==game::GameMode::BattleRoyale && !br_progress.loadout.chute.empty() ? player_chute_model(br_progress.loadout.chute) : nullptr;
+                if(!chute) chute=get_world_asset_model("assets/verda/aircraft/parachute.glb",character_registry);
+                game::aircraft::draw_parachute(chute,Vector3Add(player.position,{0,.55F,0}),skydiver.heading(),open,skydiver.swing(),skydiver.bank());
+            }
         }
         if (player.third_person && !driving && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
 
@@ -8960,6 +9216,11 @@ void Renderer::run() {
             const auto& looks=wardrobe_catalogue.looks();
             const auto* look=store_open && store_ui.look()<static_cast<int>(looks.size()) ? &looks[static_cast<std::size_t>(store_ui.look())] :
                 game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
+            // Battle Royale: what the locker has on.
+            const auto* royale_hat=game_mode==game::GameMode::BattleRoyale ? game::royale::cosmetic(br_progress.loadout.hat) : nullptr;
+            if(game_mode==game::GameMode::BattleRoyale)
+                if(const auto* outfit=game::royale::cosmetic(br_progress.loadout.outfit))
+                    if(const auto* l=wardrobe_catalogue.look(outfit->ref)) look=l;
             // On the force: the Policio's uniform, whatever is in the wardrobe.
             const bool uniform=!store_open && game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
@@ -8968,7 +9229,12 @@ void Renderer::run() {
             const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : player.yaw, body);
             const auto* hat=store_open ? (store_ui.hat()>=0 ? &wardrobe_catalogue.hats()[static_cast<std::size_t>(store_ui.hat())] : nullptr) :
                 uniform ? nullptr : game::wardrobe::wearing_hat(loot_session.economy(),wardrobe_catalogue);
-            if(hat && !scoped) draw_cowboy_hat(held,hat->model.c_str());
+            if(hat && !scoped && !royale_hat) draw_cowboy_hat(held,hat->model.c_str());
+            if(royale_hat && !scoped) {
+                if(royale_hat->ref=="helmet") draw_helmet(held);
+                else if(royale_hat->ref=="chief") draw_chief_cap(held);
+                else if(royale_hat->ref.starts_with("model:")) draw_cowboy_hat(held,royale_hat->ref.c_str()+6);
+            }
 #ifdef OUTLAND_DEV_TOOLS
             // OUTLAND_DEV_HAT=1: the player wears a Vakero hat (to check how hats sit).
             if(static const bool hat=[]{const char* v=std::getenv("OUTLAND_DEV_HAT");return v && *v=='1';}();hat && !scoped) draw_cowboy_hat(held);
@@ -10557,6 +10823,14 @@ void Renderer::run() {
                 for(const auto& l:br_report.lines) worth+=(worth.empty() ? "" : "    ")+l;
                 line(worth+TextFormat("    =  +%d XP",br_report.xp),16,Color{200,210,190,255});
                 for(const auto& b:br_report.bests) line("NEW BEST - "+b,18,Color{120,230,150,255});
+                for(const auto& c:br_challenge_lines) line("CHALLENGE DONE - "+c+" XP",16,Color{255,196,70,255});
+                for(const auto& u:br_unlock_lines) {
+                    // (The island's font: the names are Esperanto.)
+                    const std::string t=u+"  (LOCKER, on the home screen)";
+                    const Vector2 size=MeasureTextEx(sign_renderer.font(),t.c_str(),17,1);
+                    DrawTextEx(sign_renderer.font(),t.c_str(),{static_cast<float>(cx)-size.x/2,static_cast<float>(y)},17,1,Color{140,210,255,255});
+                    y+=23;
+                }
                 // The level bar.
                 const int level=br_record.level();
                 const float into=1-static_cast<float>(br_record.to_next())/static_cast<float>(std::max<std::int64_t>(1,br_record.step()));

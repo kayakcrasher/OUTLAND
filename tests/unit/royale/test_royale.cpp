@@ -1,4 +1,5 @@
 #include "outland/game/royale/Medals.hpp"
+#include "outland/game/royale/Progression.hpp"
 #include "outland/game/royale/SupplyDrops.hpp"
 #include <cmath>
 #include <iostream>
@@ -86,6 +87,41 @@ int main() {
         Record loaded;
         check(Record::parse(r.serialise(), loaded) && loaded.xp == r.xp && loaded.wins == 1 && loaded.best_chain == 2, "the record saves");
         check(!Record::parse("OUTLAND_ROYALE_RECORD 1\n1 5 0 0 0 0 0 0 0 0\n", loaded), "a record with more wins than matches is refused");
+    }
+    // Daily challenges: three a day, distinct, the same all day; counted, completed once.
+    {
+        using outland::game::royale::ChallengeKind;
+        using outland::game::royale::Progression;
+        const auto a = Progression::pick(20000), b = Progression::pick(20000), c = Progression::pick(20001);
+        check(a[0].kind != a[1].kind && a[1].kind != a[2].kind && a[0].kind != a[2].kind, "three different challenges a day");
+        check(a[0].text == b[0].text && a[2].text == b[2].text, "the same challenges all day");
+        bool differs = false;
+        for (int d = 20001; d < 20010; ++d) differs |= Progression::pick(d)[0].text != a[0].text;
+        check(differs && !c[0].text.empty(), "new ones on other days");
+        check(a[0].xp < a[2].xp || a[2].kind == ChallengeKind::Wins || a[0].kind == ChallengeKind::Wins, "the third is the hard one");
+        Progression p;
+        p.roll(20000);
+        const auto kind = p.challenges()[0].kind;
+        const int target = p.challenges()[0].target;
+        int finished = 0;
+        for (int i = 0; i < target + 3; ++i) finished += static_cast<int>(p.add(kind, kind == ChallengeKind::SurviveMinutes ? i + 1 : 1).size());
+        check(finished == 1 && p.challenges()[0].done && p.challenges()[0].progress == target, "a challenge completes once");
+        // Survive counts the best match, not the sum.
+        auto survive = Progression::make(ChallengeKind::SurviveMinutes, 0);
+        check(survive.target == 6 && survive.text == "Survive 6 minutes in one match", "survive: " + survive.text);
+        check(Progression::make(ChallengeKind::DriveMetres, 1).text == "Drive 4 km in matches", "drive in km");
+        // The locker: locked until the level; saved and read back.
+        check(!p.wear(outland::game::royale::CosmeticKind::Hat, "hat_cowboy", 1) && p.wear(outland::game::royale::CosmeticKind::Hat, "hat_cowboy", 2),
+              "the cowboy hat from level 2");
+        check(!p.wear(outland::game::royale::CosmeticKind::Chute, "hat_cowboy", 50), "a hat is not a parachute");
+        check(p.wear(outland::game::royale::CosmeticKind::Chute, "chute_gold", 9), "the gold chute");
+        check(outland::game::royale::unlocked_at(2).size() == 1 && outland::game::royale::unlocked_at(9).empty(), "what each level unlocks");
+        Progression back;
+        check(Progression::parse(p.serialise(), back) && back.day() == 20000 && back.challenges()[0].done &&
+              back.loadout.hat == "hat_cowboy" && back.loadout.chute == "chute_gold" && back.loadout.outfit.empty(), "progress saved and read back");
+        check(Progression::parse("OUTLAND_ROYALE_PROGRESS 1\nday 20000\nhat ../../etc\nchute hat_cowboy\n", back) && back.loadout.hat.empty() &&
+              back.loadout.chute.empty(), "unknown cosmetics fall back to the default");
+        check(!Progression::parse("garbage", back), "garbage refused");
     }
     if (failures == 0) std::cout << "royale ok\n";
     return failures == 0 ? 0 : 1;

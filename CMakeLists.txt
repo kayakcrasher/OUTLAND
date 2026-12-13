@@ -190,6 +190,7 @@ add_library(
     src/game/campaign/Chapters.cpp
     src/game/royale/SupplyDrops.cpp
     src/game/royale/Medals.cpp
+    src/game/royale/Progression.cpp
     src/game/radio/Radio.cpp
     src/game/radio/RadioAudio.cpp
     src/game/life/LifeSimulation.cpp
@@ -856,7 +857,7 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_chapters_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_chapters_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_chapters_tests COMMAND outland_chapters_tests)
-    add_executable(outland_royale_tests tests/unit/royale/test_royale.cpp src/game/royale/SupplyDrops.cpp src/game/royale/Medals.cpp)
+    add_executable(outland_royale_tests tests/unit/royale/test_royale.cpp src/game/royale/SupplyDrops.cpp src/game/royale/Medals.cpp src/game/royale/Progression.cpp)
     target_include_directories(outland_royale_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_royale_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_royale_tests COMMAND outland_royale_tests)
