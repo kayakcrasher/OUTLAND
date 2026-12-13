@@ -76,8 +76,23 @@ exactly.
   the gas at speed it barks, each firing a hard sharp blast out of the stacks (louder than pulling,
   harder still on the brake pedal). The semi, the flatbed and the bus **sigh** as their air brakes
   set when they come to a stop.
-- **The road:** wind rising with speed, tyre rumble, and **tyre squeal** when the car slides
-  sideways, on the handbrake at speed, or spinning its wheels pulling away in something big.
+- **The road** (`EngineSynth::road`):
+  - **Tyre roar**: the tread slapping the tarmac (a band in the high hundreds of hertz, rising a
+    little with speed) over the carcass's low drone and the body on its springs. It climbs faster
+    than the speed (about 35 dB from 20 to 100 km/h) and wanders a few dB as the surface changes
+    (patched, worn, new) instead of hissing on as one flat noise.
+  - **Joints and patches** in the tarmac every 9 to 35 m, each felt twice: a low knock from the
+    front wheels, then the back 2.6 m later.
+  - **Wind**: little in town, a rush on the highway, gusting.
+  - **Off the tarmac** (`Params::surface`, from how far off the road the player's wheels are,
+    `VehicleRuntime::rough`): a lower, louder drone, and stones and grit flicked up by the tyres,
+    a crackle thickening with speed.
+  - **Tyre squeal** is a note, not a hiss: two tyres singing a little apart (1,120 Hz on a small
+    car, 960 on a V8's wide rubber, 720 on a big rig's), each wavering and chattering as the rubber
+    grips and lets go, over the scrub of the rubber. It swells in over about 30 ms and dies away
+    over 80. On dirt there is no song, only the spray. It comes from sliding sideways (the further,
+    the louder), the handbrake's locked wheels (louder the faster), stamping on the brake from
+    over 40 km/h, and wheelspin pulling away in something big or on the boost.
 
 ## The gearbox
 

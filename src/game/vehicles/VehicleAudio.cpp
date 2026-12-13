@@ -215,11 +215,16 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         p.limiter = gas > .5F && rpm >= mine.synth.profile().redline * .985F;
         // The pedal the other way is the brake (a rig's engine brake bites harder with it).
         p.brake = gas <= 0 && std::abs(v->speed) > .5F && input.throttle != 0 ? std::abs(input.throttle) : input.brake ? 1.0F : 0.0F;
-        // Tyres: sliding sideways, the handbrake at speed, wheelspin pulling away in something big.
-        float squeal = std::clamp((std::abs(v->slip) - 1.2F) / 3.0F, 0.0F, 1.0F);
-        if (input.brake && std::abs(v->speed) > 4) squeal = std::max(squeal, .7F);
-        if (gas > .95F && std::abs(speed) < .06F && std::abs(v->speed) > .3F && mine.synth.profile().cylinders >= 8) squeal = std::max(squeal, .45F);
+        // Tyres: sliding sideways (harder the further it slides), the handbrake's locked wheels (louder
+        // the faster), stamping on the brake from speed, wheelspin pulling away in something big or
+        // on the boost.
+        const float moving = std::abs(v->speed);
+        float squeal = std::clamp((std::abs(v->slip) - 1.0F) / 3.5F, 0.0F, 1.0F);
+        if (input.brake && moving > 3) squeal = std::max(squeal, std::min(.85F, .3F + moving / 25));
+        if (p.brake > .8F && moving > 12) squeal = std::max(squeal, std::min(.4F, (moving - 12) / 30));
+        if (gas > .95F && std::abs(speed) < .06F && moving > .3F && (mine.synth.profile().cylinders >= 8 || input.boost)) squeal = std::max(squeal, .5F);
         p.squeal = squeal;
+        p.surface = v->rough;
         feed(mine, p, .65F * volume_);
         if (system.events().horn)
             play(2);

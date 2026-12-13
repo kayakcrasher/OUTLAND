@@ -93,6 +93,46 @@ int main() {
         for (float v = 12; v >= 0; v -= 1) { stopping.set({true, semi.idle, 0, v, 0, 1, false, 1}); stopping.render(chunk.data(), rate / 10); }
         check(stopping.sighs() == 1, "the air brakes sigh once as it stops");
     }
+    // The road: the roar climbs steeply with speed; dirt drones louder than tarmac; a slide on the
+    // tarmac sings (a tone well above the roar), on dirt only sprays.
+    {
+        const auto road = [&](float speed, float squeal, float surface) {
+            EngineSynth s(rate);
+            s.set_profile(engine_profile("hatchback"));
+            EngineSynth::Params p;
+            p.running = false; p.speed = speed; p.squeal = squeal; p.surface = surface;
+            s.set(p);
+            std::vector<float> out(rate * 2);
+            s.render(out.data(), static_cast<int>(out.size()));
+            return std::vector<float>(out.begin() + rate, out.end());
+        };
+        const auto slow = road(8, 0, 0), fast = road(32, 0, 0), dirt = road(15, 0, 1), paved = road(15, 0, 0);
+        check(rms(fast) > rms(slow) * 4, "the tyres' roar climbs with the speed: " + std::to_string(rms(slow)) + " -> " + std::to_string(rms(fast)));
+        check(rms(fast) < .2, "but the highway doesn't drown the engine: " + std::to_string(rms(fast)));
+        check(rms(dirt) > rms(paved) * 1.2, "dirt drones louder than tarmac");
+        // How tonal: the strongest frequency's share against the band's average (a slow DFT is fine here).
+        const auto peakiness = [&](const std::vector<float>& x) {
+            double best = 0, sum = 0;
+            int bins = 0;
+            for (int hz = 600; hz <= 2000; hz += 5) {
+                double re = 0, im = 0;
+                for (int i = 0; i < 8192; ++i) {
+                    const double a = 2 * 3.14159265358979 * hz * i / rate;
+                    re += x[static_cast<std::size_t>(i)] * std::cos(a);
+                    im += x[static_cast<std::size_t>(i)] * std::sin(a);
+                }
+                const double m = re * re + im * im;
+                best = std::max(best, m);
+                sum += m;
+                ++bins;
+            }
+            return best / (sum / bins);
+        };
+        const auto sliding = road(15, 1, 0), spraying = road(15, 1, 1);
+        check(rms(sliding) > rms(paved) * 1.5, "a slide is heard over the roar");
+        check(peakiness(sliding) > peakiness(paved) * 4, "the tyres sing: " + std::to_string(peakiness(sliding)) + " vs " + std::to_string(peakiness(paved)));
+        check(peakiness(spraying) < peakiness(sliding) / 3, "on dirt they don't sing");
+    }
     // The gearbox: pulling away the revs rise, it shifts up through the gears as the speed climbs,
     // and comes back down as it slows; the revs never pass the redline.
     {

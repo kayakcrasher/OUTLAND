@@ -42,6 +42,8 @@ EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     if (exhaust == 1) { p.gain *= 1.3F; p.body_hz *= .92F; p.muffler *= 1.6F; }
     if (exhaust >= 2) { p.gain *= 1.7F; p.body_hz *= .86F; p.rasp = std::min(1.0F, p.rasp + .15F); p.pops = true; p.muffler *= 3.5F; }
     if (engine == 5) p.pops = true;
+    // A big rig's tyres groan low; a V8's wide rubber sings lower than a small car's.
+    p.squeal_hz = p.diesel ? 720 : p.cylinders >= 8 ? 960 : 1120;
     p.cylinders = std::clamp(p.cylinders, 1, 12);
     p.gears = std::max(1, p.gears);
     return p;
@@ -265,6 +267,75 @@ void EngineSynth::render(float* out, int frames) {
     }
 }
 
+// One sample of the road under a moving vehicle (speed in m/s).
+float EngineSynth::road(float speed) {
+    const float paved = 1 - surface_, rough = surface_;
+    // Every few hundredths of a second the surface changes a little (patched, worn, new): the
+    // roar wanders by a few dB instead of hissing on as one flat noise; so do the wind's gusts.
+    if (wander_-- <= 0) {
+        wander_ = static_cast<int>(rate_ * .07F);
+        texture_target_ = .5F * noise();
+        if (noise() > .6F) gust_target_ = .5F + .5F * noise();
+        chatter_target_ = .55F + .45F * std::abs(noise());
+    }
+    texture_ += (texture_target_ - texture_) * .0008F;
+    gust_level_ += (gust_target_ - gust_level_) * .0002F;
+    // The tyres' roar: the tread slapping the road (a band in the high hundreds) over the carcass's
+    // drone; it climbs faster than the speed (about 35 dB from 20 to 100 km/h). Dirt and grass
+    // drone lower and louder, with the tread's ring lost in it.
+    const float pace = std::min(1.3F, std::pow(speed / 28, 1.4F));
+    const float tread = tread_.run(noise()) * (.9F * paved + .35F * rough);
+    const float carcass = carcass_.run(noise()) * (.8F + 1.1F * rough);
+    rumble_ = rumble_ * .995F + noise() * .015F;   // the body shaking on the springs
+    float out = (tread * 1.6F + carcass * 1.4F + rumble_ * (.4F + 1.2F * rough)) * pace * (1 + .45F * texture_);
+    // The wind: little in town, a rush on the highway (its power climbs with the sixth power of the speed).
+    const float rush = std::min(1.0F, speed * speed / 1500);
+    wind_ = gust_.run(noise());
+    out += wind_ * rush * rush * (.75F + .35F * gust_level_) * .9F;
+    // Off the tarmac: stones and grit flicked up by the tyres, a crackle thickening with the speed.
+    if (rough > .05F && speed > .5F && noise() * .5F + .5F < std::min(.5F, speed * rough * 3.5F / rate_ * 60)) grit_ += .4F + .6F * std::abs(noise());
+    grit_ *= .86F;
+    out += grit_band_.run(grit_ * noise()) * 1.1F * rough;
+    // On the tarmac: the joints and patches, each felt twice (the front wheels, then the back).
+    travelled_ += speed / rate_;
+    float knock = 0;
+    if (paved > .5F && speed > 4) {
+        if (travelled_ >= next_joint_) {
+            knock = .8F + .4F * std::abs(noise());
+            second_axle_ = travelled_ + 2.6;
+            next_joint_ = travelled_ + 9 + 26 * (.5F + .5F * noise());
+        } else if (second_axle_ > 0 && travelled_ >= second_axle_) {
+            knock = .65F;
+            second_axle_ = -1;
+        }
+    } else if (travelled_ >= next_joint_) {
+        next_joint_ = travelled_ + 9;
+    }
+    out += thump_band_.run(knock * std::min(1.0F, speed / 20)) * 2.2F;
+    // A slide: the tyres sing (two of them, a little apart, each wavering and chattering as the
+    // rubber grips and lets go), over the scrub of the rubber. On dirt there is no song, only the
+    // spray of it.
+    out *= .33F;
+    float slide = 0;
+    const float want = std::clamp(params_.squeal, 0.0F, 1.0F) * (speed > .3F ? 1.0F : 0.0F);
+    squeal_level_ += (want - squeal_level_) * (want > squeal_level_ ? .0016F : .0006F);
+    if (squeal_level_ > .002F) {
+        squeal_drift_ += (noise() * .5F - squeal_drift_ * 3) / rate_ * 8;
+        chatter_ += (chatter_target_ - chatter_) * .004F;
+        const float pitch = profile_.squeal_hz * (1 + .1F * squeal_level_ + .04F * squeal_drift_);
+        squeal_phase_[0] += pitch / rate_;
+        squeal_phase_[1] += pitch * 1.071F / rate_;
+        for (auto& ph : squeal_phase_) ph -= std::floor(ph);
+        const auto tau = 2 * std::numbers::pi;
+        const float song = static_cast<float>(std::sin(tau * squeal_phase_[0]) + .25 * std::sin(2 * tau * squeal_phase_[0]) + .08 * std::sin(3 * tau * squeal_phase_[0]) +
+                                              .7 * std::sin(tau * squeal_phase_[1]));
+        const float level = squeal_level_ * std::sqrt(squeal_level_);
+        slide = (song * .13F * chatter_ * paved + scrub_.run(noise()) * (.35F * paved + .9F * rough)) * level;
+        slide += carcass * level * rough * 1.2F;   // the spray off the dirt
+    }
+    return out + slide * .55F;
+}
+
 void EngineSynth::render_block(float* out, int frames) {
     const auto& p = profile_;
     const int n = std::clamp(p.cylinders, 1, static_cast<int>(angle_.size()));
@@ -274,9 +345,9 @@ void EngineSynth::render_block(float* out, int frames) {
     const float burst_fall = std::exp(-1 / (rate_ * .0028F)), clatter_fall = std::exp(-1 / (rate_ * .0012F));
     const float blow_fall = std::exp(-1 / (rate_ * .35F)), spool_rate = 1 - std::exp(-1 / (rate_ * .7F));
     const float gain_rate = 1 - std::exp(-1 / (rate_ * .03F)), jake_rate = 1 - std::exp(-1 / (rate_ * .06F));
-    const float wind_rate = 1 - std::exp(-2 * std::numbers::pi_v<float> * 500 / rate_);
     const float sigh_fall = std::exp(-1 / (rate_ * .45F)), carry_fall = std::exp(-1 / (rate_ * .006F));
     const float speed = std::abs(params_.speed);
+    surface_ += (std::clamp(params_.surface, 0.0F, 1.0F) - surface_) * std::min(1.0F, static_cast<float>(frames) / (rate_ * .15F));
     // Lifting off at speed: the overrun (and the turbo's blow-off).
     if (last_load_ - load > .4F && spool_ > .4F) blow_ = 1;
     overrun_ = load < .08F && rpm > p.idle * 1.7F ? std::min(1.0F, overrun_ + .2F) : std::max(0.0F, overrun_ - .05F);
@@ -352,7 +423,14 @@ void EngineSynth::render_block(float* out, int frames) {
             rasp_.tune(650 + rpm * .16F, 1.3F, rate_);
             crack_.tune(p.diesel ? 3300 : 2200, 1.6F, rate_);
             hiss_.tune(2600, 1.1F, rate_);
-            squeal_.tune(1050 + 160 * std::sin(whine_phase_ * .37F), 7, rate_);
+            // The tyres: the tread's roar (rising in pitch a little with speed), the carcass's
+            // low drone, the wind round the body, the grit's crackle and the scrub of a slide.
+            tread_.tune(620 + speed * 9, .9F, rate_);
+            carcass_.tune(110 + speed * 2.5F, .8F, rate_);
+            gust_.tune(900 + speed * 25, .5F, rate_);
+            grit_band_.tune(2600, .9F, rate_);
+            thump_band_.tune(68, 2.2F, rate_);
+            scrub_.tune(2900, 1.1F, rate_);
             roar_.tune(220 + rpm * .12F, .9F, rate_);
             air_.tune(3800, .8F, rate_);
         }
@@ -451,11 +529,7 @@ void EngineSynth::render_block(float* out, int frames) {
             bright_ += (bright - bright_) * gain_rate;
             engine = ((tone_ + (recorded - tone_) * bright_) * level_ * gate_ * fade_in_ * kLoopLevel + synth) * gain_ * p.gain + (turbo + whine) * gain_;
         }
-        // The road: wind, tyre rumble, the tyres letting go.
-        wind_ += (noise() - wind_) * wind_rate;
-        rumble_ = rumble_ * .997F + noise() * .02F;
-        const float road = wind_ * std::min(1.0F, speed * speed / 1600) * .35F + rumble_ * std::min(1.0F, speed / 20) * .5F +
-                           squeal_.run(noise()) * std::clamp(params_.squeal, 0.0F, 1.0F) * 1.4F + sigh;
+        const float road = this->road(speed) + sigh;
         // (After a change of engine the old one's last sample fades out over a few milliseconds
         // instead of the sound jumping.)
         carry_ *= carry_fall;

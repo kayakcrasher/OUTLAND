@@ -18,6 +18,7 @@ struct VehicleRuntime {
     Vector3 position{};
     float yaw{}, speed{}, steering{}, wheel_angle{}, pitch{}, roll{};
     float slip{};   // sideways velocity (m/s, + to the car's right): momentum carried through a turn
+    float rough{};  // how far off the tarmac its wheels are, 0..1 (the player's vehicle; others keep to the roads)
     bool boosting{false};
     bool sleeping{true};
     float escape{0}; // metres a car that started inside an obstacle may still travel through it

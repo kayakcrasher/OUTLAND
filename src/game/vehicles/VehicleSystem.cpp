@@ -594,6 +594,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         v.boosting = controls.boost && throttle > .1F && a->vehicle.fuel > 0;
         // Off the road the player's vehicle goes as it was built to (offroad_pace), easing in.
         const float rough = driving && offroad_ ? std::clamp(offroad_(a->position), 0.0F, 1.0F) : 0.0F;
+        v.rough = rough;
         const float pace = 1 - rough * (1 - offroad_pace(*d, a->vehicle.wheel));
         // A mechanic's work (game::autos): a bigger engine pulls harder and runs faster.
         const float top = d->top_speed * performance * a->vehicle.top * pace * (v.boosting ? 1.12F : 1.0F);

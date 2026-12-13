@@ -39,6 +39,7 @@ struct EngineProfile {
     bool pops{false};         // crackles and bangs on the overrun
     float pipe{2.6F};         // metres of exhaust from the manifold to the tailpipe (the pipe's ring)
     float muffler{900};       // Hz: where the muffler starts taking the edge off
+    float squeal_hz{1120};    // the note its tyres sing sliding (bigger, heavier tyres lower)
     bool jake{false};         // an engine (compression-release) brake: barks on the overrun
     bool air_brakes{false};   // sighs when it comes to a stop
 };
@@ -95,6 +96,7 @@ public:
         float volume{1};
         bool limiter{false};  // bouncing off the rev limiter
         float brake{0};       // 0..1: on the brakes (a big rig's engine brake bites harder)
+        float surface{0};     // under the tyres: 0 tarmac .. 1 dirt, grass and gravel
     };
     explicit EngineSynth(int sample_rate = 22050) : rate_(static_cast<float>(sample_rate)) {}
     void set_profile(const EngineProfile& profile);
@@ -119,6 +121,7 @@ public:
 private:
     struct Pulse { float at{0}, length{1}, strength{0}; };
     void render_block(float* out, int frames);   // at the glided revs, load and volume
+    float road(float speed);                     // one sample of the tyres, the wind and the road
     float rpm_{-1}, load_{0}, volume_{0};         // the glided values (rpm_ < 0: not yet set)
     float last_out_{0}, carry_{0};                // the last sample out, and what's left of it after a switch
     struct Band {
@@ -146,6 +149,14 @@ private:
     std::array<double, 4> read_{};           // where each loop is playing
     std::array<float, 4> hold_{};            // each loop's share of the sound (0..1, gliding)
     int lead_{-1};                           // the loop leading (-1: none yet)
+    // The road (game::vehicles road noise): the tyres' roar, the wind, the joints in the tarmac,
+    // the grit off the road; and a slide's squeal (two tyres singing a little apart).
+    Band tread_, carcass_, gust_, grit_band_, thump_band_, scrub_;
+    float squeal_level_{0}, squeal_drift_{0}, chatter_{1}, chatter_target_{1}, texture_{0}, texture_target_{0};
+    float grit_{0}, gust_level_{0}, gust_target_{0}, surface_{0};
+    double squeal_phase_[2]{0, 0};
+    double travelled_{0}, next_joint_{8}, second_axle_{-1};
+    int wander_{0};
     float tone_{0}, gate_{1}, fade_in_{1}, level_{0}, bright_{0};
 };
 
