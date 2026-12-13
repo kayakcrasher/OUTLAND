@@ -94,6 +94,9 @@ public:
     // the wall) head into it before it closes.
     void apply_circle(Vector2 center, float radius, Vector2 next_center, float next_radius, float damage);
     void apply_circle(float radius, float damage) { apply_circle({0, 0}, radius, {0, 0}, radius, damage); }
+    // Something worth fighting over at `at` (a supply drop): the `count` nearest live bots within
+    // `within` metres make for it. Returns how many were sent.
+    int lure(Vector3 at, int count, float within);
     // A bot at the wheel (game::ai::BotDrivers) is mounted: its car carries it, it does not think,
     // shoot or get hit (bullets hit the car), and its body is hidden.
     void set_mounted(int bot, bool mounted);

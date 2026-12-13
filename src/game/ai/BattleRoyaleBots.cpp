@@ -166,6 +166,22 @@ void BattleRoyaleBots::apply_circle(Vector2 center, float radius, Vector2 next_c
     }
 }
 
+int BattleRoyaleBots::lure(Vector3 at,int count,float within) {
+    std::vector<std::pair<float,CombatBot*>> near;
+    for(auto& bot:bots_) if(bot.alive()) {
+        const float d=std::hypot(bot.position().x-at.x,bot.position().z-at.z);
+        if(d<within) near.push_back({d,&bot});
+    }
+    std::sort(near.begin(),near.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+    int sent=0;
+    for(auto& [d,bot]:near) {
+        if(sent>=count) break;
+        bot->set_roam_center(at,8);
+        ++sent;
+    }
+    return sent;
+}
+
 void BattleRoyaleBots::set_mounted(int bot,bool mounted) {
     std::erase(mounted_,bot);
     if(mounted) mounted_.push_back(bot);

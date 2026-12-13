@@ -196,3 +196,56 @@ the warning pulse sounds every second. Bots run for the next circle before the w
   weapons caches, general loot, bots and stores (120 / 260 kronoj). The best vest in the bag
   soaks bullets, blasts and bites (not the zone or crashes); the HUD shows ARMOUR I / II.
   Models: `tools/generate_armour_models.py`.
+
+## Supply drops
+
+Each new circle from phase 1 to phase 5 brings one supply drop (`game::royale::SupplyDrops`).
+It is announced as it leaves the plane with a banner and the zone horn. It is placed well inside
+the next circle, on land, released 240 m up, and comes down on a red chute at 8 m/s, about half a
+minute. It shows on the compass as SUPPLY DROP (FALLING), and then as SUPPLY DROP.
+
+When it lands it spills a crate's worth of top loot around itself (`crate_loot`), and red smoke and
+a beam rise over it until someone has been at it. There are four crates, picked by the match seed:
+
+- a sniper with a 4x scope;
+- an LMG with 120 rounds;
+- a marksman rifle;
+- a rocket launcher with an auto shotgun.
+
+Every crate also holds a heavy vest, healing and grenades. The four nearest bots within 380 m
+make for it (`BattleRoyaleBots::lure`), so a crate is a fight as often as it is a gift. Drops are
+offline only: in a LAN match every crate would have to be agreed between the players.
+
+Dev: `OUTLAND_DEV_SUPPLY=1` drops one near the player at the start of a match.
+
+## Medals, XP and the record
+
+Kills in a match earn medals (`game::royale::MatchTally`), called out at the top of the screen
+with their XP:
+
+| Medal | When | XP |
+|---|---|---|
+| FIRST BLOOD | the first kill of the match | 150 |
+| DOUBLE / TRIPLE KILL | a second or third kill within 4.5 s | 100 / 200 |
+| UNSTOPPABLE | a fourth or more within 4.5 s | 300 |
+| SHARPSHOOTER | a kill at 150 m or more | 150 |
+| CLOSE CALL | a kill on 20 HP or less | 100 |
+| RAMPAGE | 5 kills | 250 |
+| ONE-PERSON ARMY | 10 kills | 500 |
+
+When the match ends, `Record::add` turns placement, kills, survival time and medals into XP.
+`Record::add` also updates the record, which is kept next to the Battle Royale loot profile
+as `battle_royale.loot.record`. The record holds:
+
+- level, with each level 250 XP longer than the last;
+- matches, wins and top tens;
+- total and best kills;
+- the longest kill.
+
+The result screen shows, under its buttons:
+
+- the medals;
+- the XP lines;
+- any new bests;
+- the level bar;
+- the record line.

@@ -32,6 +32,8 @@
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
+#include "outland/game/royale/Medals.hpp"
+#include "outland/game/royale/SupplyDrops.hpp"
 #include "outland/game/TouchLayoutEditor.hpp"
 #include <ctime>
 #include "outland/world/roads/RoadGraph.hpp"
@@ -652,6 +654,19 @@ void Renderer::run() {
     std::uint64_t drop_seed=1;
     Vector3 drop_camera{};
     int zone_seen_phase=-1;bool zone_seen_shrinking=false;float circle_banner_time=0;std::string circle_banner;
+    // Battle Royale's supply drops (offline matches), the medals called out as the player's kills
+    // come, and the record across matches (game::royale).
+    game::royale::SupplyDrops supply_drops;
+    bool dev_supply_pending=false;   // OUTLAND_DEV_SUPPLY: one crate near the player, now
+    float drop_banner=0;
+    game::royale::MatchTally br_tally;
+    game::royale::Record br_record;
+    game::royale::MatchReport br_report;
+    std::string br_record_path;
+    bool br_reported=false;
+    int br_bots_started=0,crate_roll=0;
+    struct MedalCall {std::string name;int xp;float time;};
+    std::vector<MedalCall> medal_calls;
     bool drop_camera_ready=false;
     bool dropping=false, drop_flying=false, drop_drivers_pending=false;
     // Explore: La Mafio, a Krimulo crew in every town (bots in br_bots), and the Green Hand's
@@ -3080,6 +3095,25 @@ void Renderer::run() {
                 if(game_mode==game::GameMode::BattleRoyale)
                     mode_session.plan_circles(session_seed,[](float x,float z){
                         return world::terrain::TerrainHeight::sample(x,z)>world::layout::sea_level+4;});
+                // The supply drops (offline: a LAN match would have to agree on every crate), the
+                // medals and the record.
+                supply_drops.clear();drop_banner=0;br_tally={};br_report={};br_reported=false;medal_calls.clear();
+                br_bots_started=br_bots.alive_bots();crate_roll=static_cast<int>(session_seed%4);
+                if(game_mode==game::GameMode::BattleRoyale) {
+                    if(!lan_match) supply_drops.start(session_seed^0xc4a7e5ULL,
+                        [](float x,float z){return world::terrain::TerrainHeight::sample(x,z)>world::layout::sea_level+4;},
+                        [&](float x,float z){const float top=world::terrain::TerrainHeight::sample(x,z)+60;
+                                             return world::physics::WorldCollision::ground_height({x,top,z},top,verda_region);});
+#ifdef OUTLAND_DEV_TOOLS
+                    // OUTLAND_DEV_SUPPLY=1: a supply drop on its way at once, near where the player starts.
+                    if(const char* want=std::getenv("OUTLAND_DEV_SUPPLY");want && *want=='1' && !lan_match) dev_supply_pending=true;
+#endif
+                    br_record_path=game::inventory::LootSave::profile_path(map_path,game_mode)+".record";br_record={};
+                    if(FileExists(br_record_path.c_str())) if(char* text=LoadFileText(br_record_path.c_str())) {
+                        if(!game::royale::Record::parse(text,br_record)) br_record={};
+                        UnloadFileText(text);
+                    }
+                }
                 player_health.reset();
                 health_seen=player_health.current();hurt_directional=false;pending_kills.clear();
                 combat_feedback.reset();
@@ -6168,7 +6202,15 @@ void Renderer::run() {
             }
         }
         if(!pending_kills.empty()) {gun_audio.kill_confirm();haptics.hit_given(true);}
-        for(const Vector3 where:pending_kills) {combat_feedback.kill(where);stats.kill();}
+        for(const Vector3 where:pending_kills) {
+            combat_feedback.kill(where);stats.kill();
+            // Battle Royale: the medals this kill earned, called out.
+            if(game_mode==game::GameMode::BattleRoyale && !mode_session.terminal()) {
+                const float far=std::hypot(where.x-player.position.x,where.z-player.position.z);
+                const bool first=br_bots_started-br_bots.alive_bots()<=1 && br_tally.kills()==0;
+                for(const auto& m:br_tally.kill(mode_session.elapsed(),far,player_health.current(),first)) medal_calls.push_back({m.name,m.xp,2.6F});
+            }
+        }
         pending_kills.clear();
         environment_audio.play_combat(weapons.selected(),weapons.events());
         gun_audio.set_volume(environment_audio.volume(),environment_audio.muted());
@@ -7661,6 +7703,50 @@ void Renderer::run() {
                 mode_session.set_lan(enemies_alive(),!bots_mirrored,teammates_alive());
             }
             mode_session.update(dt,zone_feet,player_health,br_bots,vehicle_paused);
+            if(game_mode==game::GameMode::BattleRoyale && !vehicle_paused && !mode_session.terminal()) {
+                // A supply drop for each new circle: announced as it leaves the plane, its loot out
+                // where it lands, and the bots nearby making for it.
+                const auto zone=mode_session.zone();
+                auto news=supply_drops.update(dt,zone.phase,zone.next_center,zone.next_radius);
+                if(dev_supply_pending) {
+                    dev_supply_pending=false;
+                    news=supply_drops.update(0,game::royale::SupplyDrops::first_phase,{player.position.x+14,player.position.z+10},4);
+                }
+                if(news.announced) {drop_banner=4.5F;gun_audio.zone_warning();}
+                if(news.landed) {
+                    const auto& items=game::royale::crate_loot(static_cast<int>(supply_drops.drops().size()-1)+crate_roll);
+                    for(std::size_t k=0;k<items.size();++k) {
+                        const float a=static_cast<float>(k)*1.05F;
+                        const Vector3 spot{news.where.x+std::cos(a)*1.3F,news.where.y,news.where.z+std::sin(a)*1.3F};
+                        const auto* def=item_registry.find(items[k].item);
+                        const int loaded=def && def->weapon && def->category==game::inventory::ItemCategory::Weapon ? game::combat::definition(*def->weapon).magazine : 0;
+                        loot_session.edit_world().drop(item_registry,items[k].item,items[k].quantity,spot,loaded);
+                    }
+                    br_bots.lure(news.where,4,380);
+                }
+                const Vector3 at_feet{player.position.x,player.position.y-1,player.position.z};
+                if(const int crate=supply_drops.nearest(at_feet,3);crate>=0 && supply_drops.loot(static_cast<std::size_t>(crate))) {
+                    interaction_message="SUPPLY DROP - the best on the island, all around you";interaction_remaining=4;
+                }
+            }
+            // Kills the hit confirmation never saw (a bot finished off by the storm after the
+            // player's shots, a LAN opponent): into the tally all the same.
+            if(game_mode==game::GameMode::BattleRoyale && !br_reported)
+                while(br_tally.kills()<br_bots.player_kills())
+                    for(const auto& m:br_tally.kill(mode_session.elapsed(),0,player_health.current(),br_tally.kills()==0 && br_bots_started-br_bots.alive_bots()<=1))
+                        medal_calls.push_back({m.name,m.xp,2.6F});
+            // The match over: into the record (once), with what it was worth.
+            if(game_mode==game::GameMode::BattleRoyale && mode_session.terminal() && !br_reported && !mode_session.squad_fighting()) {
+                br_reported=true;
+                const auto& result=mode_session.result();
+                br_report=br_record.add(br_tally,mode_session.phase()==game::SessionPhase::Won ? 1 : std::max(1,result.placement),std::max(1,result.participants));
+                if(!br_record_path.empty()) {
+                    const auto text=br_record.serialise();
+                    std::error_code made;
+                    std::filesystem::create_directories(std::filesystem::path(br_record_path).parent_path(),made);
+                    if(!SaveFileText(br_record_path.c_str(),const_cast<char*>(text.c_str()))) TraceLog(LOG_WARNING,"OUTLAND royale: could not save %s",br_record_path.c_str());
+                }
+            }
             if(game_mode==game::GameMode::BattleRoyale) {
                 br_bots.sync_bodies(npcs,&character_registry);
                 // A fallen bot leaves its kit: its gun (loaded), ammo, and sometimes meds or a vest.
@@ -8654,6 +8740,36 @@ void Renderer::run() {
         if(weapons.available() && !driving && !creator_active && !player_health.downed() && (!player.third_person || ads_view) && !scoped)
             game::combat::CombatRenderer::draw_gun(gun_grip,look_direction,view_up,weapons.selected(),gun_reload,weapons.muzzle_flash(),true,gun_work,sight);
         if(!creator_active)loot_ui.draw_world(item_registry,loot_session.world(),loot_feet,loot_session.inventory().state().light);
+        // Battle Royale's supply drops: the crate under its chute, then on the ground in red smoke
+        // with a beam over it until someone has been at it.
+        if(game_mode==game::GameMode::BattleRoyale) for(const auto& drop:supply_drops.drops()) {
+            if(Vector3DistanceSqr(drop.at,camera.position)>1500.0F*1500.0F) continue;
+            const Vector3 c{drop.at.x,drop.at.y+.6F,drop.at.z};
+            DrawCube(c,1.3F,1.2F,1.3F,Color{72,84,52,255});
+            DrawCubeWires(c,1.32F,1.22F,1.32F,Color{30,34,24,255});
+            DrawCube({c.x,c.y,c.z},1.34F,.18F,1.34F,Color{200,40,30,255});       // the red band
+            if(!drop.landed) {
+                // The chute: a canopy on its lines.
+                const Vector3 canopy{c.x,c.y+7.5F,c.z};
+                DrawCylinder(canopy,3.4F,.6F,1.4F,14,Color{220,60,40,235});
+                DrawCylinderWires(canopy,3.4F,.6F,1.4F,14,Color{120,20,15,255});
+                for(int k=0;k<4;++k) {
+                    const float a=static_cast<float>(k)*PI/2+PI/4;
+                    DrawLine3D({c.x+std::cos(a)*.6F,c.y+.6F,c.z+std::sin(a)*.6F},{canopy.x+std::cos(a)*3.2F,canopy.y,canopy.z+std::sin(a)*3.2F},Color{40,40,40,255});
+                }
+            } else if(!drop.looted) {
+                const float t=static_cast<float>(GetTime());
+                for(int k=0;k<9;++k) {
+                    // The smoke: puffs rising and spreading, drifting with the wind.
+                    const float u=std::fmod(t*.22F+static_cast<float>(k)/9.0F,1.0F);
+                    const Vector3 puff{c.x+u*4.5F,c.y+.8F+u*16,c.z+u*1.5F+std::sin(t+static_cast<float>(k))*.4F};
+                    DrawSphere(puff,.7F+u*2.6F,Fade(Color{215,45,35,255},.45F*(1-u)));
+                }
+                const float pulse=.7F+.3F*std::sin(t*3);
+                DrawCylinder(drop.at,.18F,.05F,90,8,Fade(Color{255,70,50,255},.5F*pulse));
+                DrawCylinder(drop.at,.6F,.05F,60,10,Fade(Color{255,70,50,255},.14F*pulse));
+            }
+        }
 
         if(perf.enabled()) perf.mark(FrameStage::World,GetTime());
         // People hold what they carry: police their pistols, Battle Royale bots their loadout.
@@ -10349,7 +10465,36 @@ void Renderer::run() {
             DrawRectangle(screen_width/2-lw/2-16,screen_height-128,lw+32,64,Fade(BLACK,.6F));
             DrawText(line.c_str(),screen_width/2-lw/2,screen_height-120,22,Color{120,230,140,255});
             DrawText(keys,screen_width/2-kw/2,screen_height-90,16,LIGHTGRAY);
-        } else if(mode_session.terminal()) play_ui.draw_result(mode_session,screen_width,screen_height);
+        } else if(mode_session.terminal()) {
+            play_ui.draw_result(mode_session,screen_width,screen_height);
+            // Battle Royale: what the match was worth, the medals, new bests, and the level.
+            if(game_mode==game::GameMode::BattleRoyale && br_reported) {
+                const int cx=screen_width/2;
+                const auto under=game::PlayUI::result_button(0,screen_width,screen_height);
+                int y=static_cast<int>(under.y+under.height)+22;
+                const auto line=[&](const std::string& t,int size,Color c){const int tw=MeasureText(t.c_str(),size);DrawText(t.c_str(),cx-tw/2,y,size,c);y+=size+6;};
+                std::string medals;
+                for(const auto& m:br_tally.medals()) medals+=(medals.empty() ? "" : "  ·  ")+m.name;
+                if(!medals.empty()) line(medals,16,Color{255,210,90,255});
+                std::string worth;
+                for(const auto& l:br_report.lines) worth+=(worth.empty() ? "" : "    ")+l;
+                line(worth+TextFormat("    =  +%d XP",br_report.xp),16,Color{200,210,190,255});
+                for(const auto& b:br_report.bests) line("NEW BEST - "+b,18,Color{120,230,150,255});
+                // The level bar.
+                const int level=br_record.level();
+                const float into=1-static_cast<float>(br_record.to_next())/static_cast<float>(std::max<std::int64_t>(1,br_record.step()));
+                const int bw=360,bx=cx-bw/2;
+                y+=4;
+                DrawRectangle(bx,y,bw,12,Color{40,46,40,255});
+                DrawRectangle(bx,y,static_cast<int>(bw*std::clamp(into,0.0F,1.0F)),12,Color{255,196,70,255});
+                DrawRectangleLines(bx,y,bw,12,Color{120,130,110,255});
+                const char* lv=br_report.level_after>br_report.level_before ? TextFormat("LEVEL UP!  LEVEL %d",level) : TextFormat("LEVEL %d  ·  %lld XP TO LEVEL %d",level,static_cast<long long>(br_record.to_next()),level+1);
+                y+=18;
+                line(lv,16,br_report.level_after>br_report.level_before ? Color{255,214,90,255} : RAYWHITE);
+                line(TextFormat("%d MATCHES  ·  %d WINS  ·  %d TOP 10  ·  %d KILLS  ·  BEST %d KILLS  ·  LONGEST %.0f m",
+                                br_record.matches,br_record.wins,br_record.top_tens,br_record.kills,br_record.best_kills,br_record.longest),14,Color{170,180,165,255});
+            }
+        }
         // Outside the circle: red at the edges of the screen, pulsing, and the way back.
         if(game_mode==game::GameMode::BattleRoyale && !mode_session.terminal() && player_health.alive()) {
             const float outside=mode_session.distance(loot_feet)-mode_session.radius();
@@ -10608,6 +10753,8 @@ void Renderer::run() {
                 const float radius=next ? zone.next_radius : zone.radius;
                 const float out=std::hypot(me.x-centre.x,me.z-centre.y)-radius;
                 if(out>-15) compass_marks.push_back({{centre.x,0,centre.y},Glyph::Zone,Color{120,190,255,255},"SAFE ZONE",true});
+                for(const auto& drop:supply_drops.drops()) if(!drop.looted && flat(drop.at)>4 && flat(drop.at)<1600)
+                    compass_marks.push_back({drop.at,Glyph::Objective,Color{255,80,60,255},drop.landed ? "SUPPLY DROP" : "SUPPLY DROP (FALLING)",true});
             }
             // The player's side (LAN): each teammate on the strip, by name.
             for(const auto& r:lan_play.remotes())
@@ -10724,6 +10871,31 @@ void Renderer::run() {
                     circle_banner_time=3.5F;gun_audio.zone_warning();
                 }
                 zone_seen_phase=zone.phase;zone_seen_shrinking=zone.shrinking;
+            }
+            if(drop_banner>0) {
+                drop_banner-=dt;
+                const char* text="SUPPLY DROP INCOMING - FOLLOW THE RED SMOKE";
+                const int size=26,tw=MeasureText(text,size);
+                const auto alpha=static_cast<unsigned char>(255*std::clamp(drop_banner,0.0F,1.0F));
+                const int y=screen_height/4+(circle_banner_time>0 ? 64 : 0);
+                DrawRectangle(screen_width/2-tw/2-18,y-8,tw+36,size+16,Color{70,16,12,static_cast<unsigned char>(alpha*.75F)});
+                DrawText(text,screen_width/2-tw/2,y,size,Color{255,150,120,alpha});
+            }
+            // The medals the player's kills earned, stacked under the crosshair and fading.
+            {
+                int row=0;
+                for(auto& m:medal_calls) {
+                    m.time-=dt;
+                    if(m.time<=0) continue;
+                    const float alpha=std::clamp(m.time/.6F,0.0F,1.0F),grow=std::clamp((2.6F-m.time)/.15F,0.0F,1.0F);
+                    const int size=static_cast<int>(18+8*grow);
+                    const char* text=TextFormat("%s  +%d",m.name.c_str(),m.xp);
+                    const int tw=MeasureText(text,size),y=screen_height/2+70+row*34;
+                    DrawRectangle(screen_width/2-tw/2-12,y-5,tw+24,size+10,Fade(BLACK,.5F*alpha));
+                    DrawText(text,screen_width/2-tw/2,y,size,Fade(Color{255,210,90,255},alpha));
+                    ++row;
+                }
+                std::erase_if(medal_calls,[](const MedalCall& m){return m.time<=0;});
             }
             if(circle_banner_time>0) {
                 circle_banner_time-=dt;
