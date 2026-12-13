@@ -29,6 +29,7 @@ struct Progress {
     int loads{0};                 // freight hauled (trucking)
     int jobs{0};                  // career jobs done
     int race_wins{0};
+    int street{0};                // street events seen through (game::street)
     Road road{Road::None};
     int rank{0};                  // 0..4 on the road's ladder
     bool task_force{false};       // a cop on the Gang Task Force

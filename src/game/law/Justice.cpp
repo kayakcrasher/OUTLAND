@@ -18,13 +18,14 @@ const char* crime_name(CrimeKind kind) {
         case CrimeKind::Murder: return "murder";
         case CrimeKind::AttackOnPolice: return "attack on an officer";
         case CrimeKind::CarTheft: return "car theft";
+        case CrimeKind::Robbery: return "robbery";
         default: return "shooting";
     }
 }
 
 int crime_severity(CrimeKind kind) {
     switch (kind) {
-        case CrimeKind::Assault: return 2;
+        case CrimeKind::Assault: case CrimeKind::Robbery: return 2;
         case CrimeKind::Murder: return 3;
         case CrimeKind::AttackOnPolice: return 4;
         default: return 1;

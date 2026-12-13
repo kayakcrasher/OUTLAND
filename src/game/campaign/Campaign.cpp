@@ -38,6 +38,7 @@ std::string serialise(const CampaignState& s) {
         out << "\n";
     }
     out << "races=" << s.races << "," << s.race_wins << "\n";
+    if (s.street > 0) out << "street=" << s.street << "\n";
     if (!s.goals.empty()) {
         out << "goals=";
         for (std::size_t i = 0; i < s.goals.size(); ++i) out << (i ? "," : "") << s.goals[i];
@@ -79,6 +80,8 @@ bool parse(const std::string& text, CampaignState& s) {
                 if (comma == std::string::npos) break;
                 from = comma + 1;
             }
+        } else if (key == "street") {
+            s.street = std::clamp(std::atoi(value.c_str()), 0, 100000);
         } else if (key == "races") {
             int r = 0, w = 0;
             if (std::sscanf(value.c_str(), "%d,%d", &r, &w) == 2 && r >= 0 && w >= 0 && w <= r) { s.races = r; s.race_wins = w; }

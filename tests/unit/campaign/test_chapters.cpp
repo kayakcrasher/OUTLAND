@@ -57,11 +57,21 @@ int main() {
     check(again.number() == 3, "and restore to chapter three");
     // Chapter three, then the road's own end.
     p.race_wins = 1;
+    p.street = 2;
     p.homes = 1;
     p.rank = 2;
     p.earned = 60000;
     news = again.update(p);
+    check(news.chapter_done == 0, "two street events of three: chapter three still open");
+    p.street = 3;
+    news = again.update(p);
     check(news.chapter_done == 3 && again.number() == 4, "chapter three closes");
+    {
+        CampaignState s;
+        s.street = 7;
+        CampaignState back;
+        check(parse(serialise(s), back) && back.street == 7, "street events save with the slot");
+    }
     auto last = again.current(p);
     check(last.subtitle.find("Kamionistoj") != std::string::npos && last.goals.size() == 3, "the last chapter is the trucker's");
     // Changing road changes the last chapter's goals.

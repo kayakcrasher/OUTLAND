@@ -217,6 +217,7 @@ add_library(
     src/game/career/Career.cpp
     src/game/career/Callouts.cpp
     src/game/career/RoutineCalls.cpp
+    src/game/street/StreetEvents.cpp
     src/game/career/Crew.cpp
     src/game/career/Backup.cpp
     src/game/career/TrainingCamp.cpp
@@ -799,6 +800,11 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_definitions(outland_callout_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_callout_tests COMMAND outland_callout_tests)
 
+    add_executable(outland_street_events_tests tests/integration/street/test_street_events.cpp)
+    target_link_libraries(outland_street_events_tests PRIVATE outland_render)
+    target_compile_options(outland_street_events_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_street_events_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_street_events_tests COMMAND outland_street_events_tests)
     add_executable(outland_mafio_tests tests/integration/mafia/test_mafio.cpp)
     target_link_libraries(outland_mafio_tests PRIVATE outland_render)
     target_compile_options(outland_mafio_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

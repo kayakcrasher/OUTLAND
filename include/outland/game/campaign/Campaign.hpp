@@ -49,6 +49,7 @@ struct CampaignState {
     std::vector<std::string> calls;   // what Ron and Dario have rung about (game::campaign::Phone)
     int races{0}, race_wins{0};       // street races on the ring (game::racing)
     std::vector<std::string> goals;   // the chapters' goals met, and the chapters closed (game::campaign::Chapters)
+    int street{0};                    // street events seen through (game::street::StreetEvents)
 };
 std::string serialise(const CampaignState& state);
 bool parse(const std::string& text, CampaignState& state);

@@ -18,6 +18,7 @@
 #include "outland/game/career/Career.hpp"
 #include "outland/game/career/Backup.hpp"
 #include "outland/game/career/RoutineCalls.hpp"
+#include "outland/game/street/StreetEvents.hpp"
 #include "outland/game/career/Armory.hpp"
 #include "outland/game/law/HitAndRun.hpp"
 #include "outland/game/law/JailTerms.hpp"
@@ -768,6 +769,9 @@ void Renderer::run() {
     game::career::Callouts callouts;
     // A patrol officer's routine calls: domestics, drunk drivers, pharmacy robberies (before the Gang Task Force).
     game::career::RoutineCalls routine;
+    // Street events off duty (Explore): muggings, car thieves, stranded drivers, ambushes, cash vans.
+    game::street::StreetEvents street;
+    bool street_robbery=false;     // the van's money taken this frame: a crime for the witnesses
     // A gang member's own work: a store robbed on their own account (when each till was last emptied).
     std::unordered_map<int,double> till_robbed;
     // Tased: who is down on the ground and until when (they give up; a Krimulo can be cuffed).
@@ -1033,6 +1037,7 @@ void Renderer::run() {
     mafio.set_outsiders([&](int a,int b,double now){
         if(endgame.ours(a) || endgame.ours(b)) return endgame.hostile(a,b);   // the parliament's guard, the occupiers
         if(routine.suspect(a) || routine.suspect(b)) return routine.hostile(a,b);   // a routine call's suspect: only the officer, only while he resists
+        if(street.ours(a) || street.ours(b)) return street.hostile(a,b);            // a street event's bad guys: the player, while they fight
         const auto officer=[&](int id){return backup.officer(id) || cb_backup.officer(id) || (player_crew.partner()>=0 && id==player_crew.partner());};
         if(officer(a) || officer(b)) {
             const int gang=mafio.gang_of(officer(a) ? b : a);
@@ -1659,6 +1664,7 @@ void Renderer::run() {
         if(campaign_path.empty()) return true;
         campaign.stage=story.stage();
         campaign.goals=chapters.done();
+        campaign.street=street.done();
         if(story.stage()==game::campaign::Stage::Free && player_health.alive()) {
             const auto* car=vehicles.driver();
             campaign.has_position=true;
@@ -1752,6 +1758,7 @@ void Renderer::run() {
         }
         p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done;
         p.race_wins=campaign.race_wins;
+        p.street=street.done();
         const auto side=career.state().side;
         p.road=side==game::career::Side::Trucker ? game::campaign::Road::Trucker : side==game::career::Side::Police ? game::campaign::Road::Cop :
                side==game::career::Side::Gang ? game::campaign::Road::Gang : game::campaign::Road::None;
@@ -2433,6 +2440,24 @@ void Renderer::run() {
                                    d && d->id.find("female")==std::string::npos && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
                             npcs.spawn_bot(routine.bot(),body,park,0);
                         }
+                        // Street events: three ordinary men (a mugger, a thief, a driver, gunmen, guards).
+                        street.start(br_bots,park,session_seed+91);
+                        for(int k=0;k<game::street::StreetEvents::crew;++k) {
+                            std::string body="character_05";
+                            for(std::uint64_t n=0;n<40;++n)
+                                if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+911+static_cast<std::uint64_t>(k)*71+n*29);
+                                   d && d->id.find("female")==std::string::npos && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
+                            npcs.spawn_bot(br_bots.bots()[br_bots.bots().size()-static_cast<std::size_t>(game::street::StreetEvents::crew-k)].id(),body,park,0);
+                        }
+#ifdef OUTLAND_DEV_TOOLS
+                        // OUTLAND_DEV_STREET=<kind> (mugging, thief, stranded, ambush, van): that event, a few seconds in.
+                        if(const char* want=std::getenv("OUTLAND_DEV_STREET")) {
+                            const std::string w=want;
+                            const auto kind=w=="thief" ? game::street::EventKind::CarThief : w=="stranded" ? game::street::EventKind::Stranded :
+                                            w=="ambush" ? game::street::EventKind::Ambush : w=="van" ? game::street::EventKind::CashVan : game::street::EventKind::Mugging;
+                            street.want(kind);street.bring_forward(5);
+                        }
+#endif
                     }
                     // How it ends: the parliament's guard on Registaro de Verda's steps, and a garrison
                     // for each county seat's square (both out of the game until their part comes).
@@ -3029,7 +3054,7 @@ void Renderer::run() {
                     ship_held=story.stage()==game::campaign::Stage::Arrival;
                     ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
-                    chapters=game::campaign::Chapters{};chapters.restore(campaign.goals);
+                    chapters=game::campaign::Chapters{};chapters.restore(campaign.goals);street.set_done(campaign.street);
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_CHAPTERS=N: chapters before N closed; N+ : and N's goals met (it closes at once).
                     if(const char* want=std::getenv("OUTLAND_DEV_CHAPTERS");want && *want) {
@@ -3583,7 +3608,12 @@ void Renderer::run() {
         };
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && player_health.alive()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
-            if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) {
+            if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) {
+                // A stranded driver: on the wheel (stay close till it's done).
+                street.help(match_time);
+                interaction_message="Jacking it up...";interaction_remaining=2;
+                input_system.player().interact=false;
+            } else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) {
                 // A traffic stop: the ticket written, and he drives on.
                 routine.ticket(career,br_bots,bot_drivers,vehicles,verda_region);
                 interaction_message="TICKET WRITTEN - he's on his way, slower now";
@@ -4261,7 +4291,7 @@ void Renderer::run() {
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
-                here=(chief.placed && Vector3Distance(feet,chief.at)<2.4F) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<2.4F) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
@@ -4273,6 +4303,7 @@ void Renderer::run() {
                     else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F)
                         store_prompt="E - Ride home with Uncle Ron";
                     else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F) store_prompt="E - Talk to Uncle Ron";
+                    else if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) store_prompt="E - Change his wheel";
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";
                     else if(arrestable(feet)>=0) store_prompt="E - Arrest him";
@@ -6423,8 +6454,10 @@ void Renderer::run() {
             // nobody's business.
             bool gang_business=mafio.active() && mafio.turf_at(frame.player,60)>=0;
             for(int g=0;g<static_cast<int>(game::mafia::gangs.size());++g) gang_business|=mafio.provoked(g,match_time);
-            gang_business|=endgame.fighting();   // a siege or a war on the occupiers: nobody calls the police over it
+            gang_business|=endgame.fighting();
+            gang_business|=street.fighting();   // a mugger, a car thief, gunmen: self-defence   // a siege or a war on the occupiers: nobody calls the police over it
             if(frame.player_fired && !gang_business && !career.on_duty()) justice.crime(game::law::CrimeKind::ShotsFired,frame.player,-1,frame,island_life);
+            if(street_robbery) {street_robbery=false;justice.crime(game::law::CrimeKind::Robbery,frame.player,-1,frame,island_life);}
             // Your crew runs this town: the more of Verda it runs, the more often nobody saw a thing.
             if(const int mine=player_gang();mine>=0 && !crimes.empty())
                 if(const int here=territory.turf_at(frame.player);here>=0) {
@@ -7115,6 +7148,20 @@ void Renderer::run() {
                         }
                         if(const int pay=pizza.take_pay();pay>0) {loot_session.economy().money+=pay;loot_session.changed();}
                     }
+                    // Street events: something up nearby now and then, off duty.
+                    if(game_mode==game::GameMode::Explore) {
+                        game::street::StreetFrame sf;
+                        sf.dt=dt;sf.now=match_time;sf.player=feet;sf.alive=player_health.alive();
+                        sf.yaw=std::atan2(look_direction.x,look_direction.z);
+                        if(const auto* car=vehicles.driver()) {sf.driving=true;sf.yaw=car->yaw*DEG2RAD;}
+                        sf.busy=career.on_duty() || prison_until>=0 || booking.stage>=0 || endgame.fighting() ||
+                                (!campaign_path.empty() && story.stage()!=game::campaign::Stage::Free);
+                        const auto news=street.update(sf,call_scenes,br_bots,bot_drivers,vehicles,verda_region);
+                        if(news.pay>0) {loot_session.economy().money+=news.pay;loot_session.changed();gun_audio.kill_confirm();}
+                        if(news.crime) street_robbery=true;
+                        if(news.started) gun_audio.zone_warning();
+                        if(!news.said.empty()) show(news.said,news.started ? 8.0F : 5.0F);
+                    }
                     if(police_camp.placed()) {
                         police_camp.update(dt,feet,weapons.events().shots);
                         if(police_camp.take_graduation()) career.passed_training();
@@ -7660,6 +7707,8 @@ void Renderer::run() {
                         npcs.set_bot(routine.bot(),bot->position(),bot->yaw(),bot->health(),routine.walking() ? characters::NpcState::Wander : characters::NpcState::Idle);
                     if(!routine.armed()) npcs.set_bot_weapon(routine.bot(),-1);
                 }
+                // A street event's people: guns out only while they fight.
+                for(const auto& b:br_bots.bots()) if(street.ours(b.id()) && !street.armed(b.id())) npcs.set_bot_weapon(b.id(),-1);
                 walking_man.dress(npcs);
                 world_draw_stats().bots=world_draw_stats().bots*.9+(GetTime()-bots_t0)*1000*.1;
                 hurt_player(br_bots.events().player_damage);
@@ -8771,6 +8820,16 @@ void Renderer::run() {
             }
         }
 
+        // A street event's cash van: its money bags on the pavement, the bank's seal on each.
+        for(const auto& bag:street.bags()) {
+            if(Vector3DistanceSqr(bag,camera.position)>220.0F*220.0F) continue;
+            // A canvas sack: a squat body, its neck tied off, the bank's red seal on the tie.
+            DrawSphereEx({bag.x,bag.y+.24F,bag.z},.27F,8,10,Color{186,160,104,255});
+            DrawCylinder({bag.x,bag.y+.42F,bag.z},.09F,.13F,.16F,8,Color{170,146,94,255});
+            DrawCylinder({bag.x,bag.y+.5F,bag.z},.1F,.1F,.05F,8,Color{160,40,30,255});
+            DrawSphere({bag.x,bag.y+.6F,bag.z},.07F,Color{176,150,98,255});
+            DrawCylinder(bag,.05F,.02F,6,6,Fade(Color{255,215,90,255},.35F));
+        }
         if(perf.enabled()) perf.mark(FrameStage::World,GetTime());
         // People hold what they carry: police their pistols, Battle Royale bots their loadout.
         // Hats: the Vakeroj's cattleman hats (game::ranch).
@@ -10313,6 +10372,24 @@ void Renderer::run() {
             }
             if(game_mode==game::GameMode::Explore) {
                 DrawText(TextFormat("%lld kr",static_cast<long long>(loot_session.economy().money)),20,objective_bottom+6,16,GOLD);
+                // The street event in hand: what, where, how far.
+                if(street.active()) {
+                    const Vector3 at=street.where(br_bots,vehicles);
+                    const float far=std::hypot(at.x-player.position.x,at.z-player.position.z);
+                    const std::string head=std::string("STREET  ·  ")+street.title()+TextFormat("  ·  %.0f m",far);
+                    const int w=std::max(MeasureText(head.c_str(),16),MeasureText(street.detail().c_str(),13))+24;
+                    const int y=objective_bottom+30;
+                    DrawRectangle(14,y,w,46,Fade(BLACK,.55F));
+                    DrawRectangle(14,y,4,46,Color{255,210,70,255});
+                    DrawText(head.c_str(),26,y+6,16,Color{255,210,70,255});
+                    DrawText(street.detail().c_str(),26,y+27,13,RAYWHITE);
+                }
+                if(const float fixing=street.helping(match_time);fixing>=0) {
+                    const int bw=260,bx=screen_width/2-bw/2,by=screen_height-210;
+                    DrawText("CHANGING THE WHEEL - stay close",bx,by-20,16,RAYWHITE);
+                    DrawRectangle(bx,by,bw,12,Fade(BLACK,.6F));
+                    DrawRectangle(bx,by,static_cast<int>(bw*fixing),12,Color{255,210,70,255});
+                }
                 if(nearby_shop && !at_table && !poker_open) DrawText(TextFormat("E / USE: %s",nearby_shop->name.c_str()),screen_width/2-160,screen_height-165,20,GOLD);
                 if(home_here) {
                     const bool owned=game::economy::owns(loot_session.economy(),*home_here);
@@ -10746,6 +10823,10 @@ void Renderer::run() {
                 compass_marks.push_back({trucking.target(),Glyph::Objective,Color{90,220,140,255},trucking.title(),true});
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None && flat(pizza.target())>game::pizza::Delivery::door_reach)
                 compass_marks.push_back({pizza.target(),Glyph::Objective,Color{255,150,40,255},pizza.order().stage==game::pizza::Stage::Pickup ? "PICOLANDO" : "PIZZA",true});
+            if(street.active() && game_mode==game::GameMode::Explore) {
+                const Vector3 at=street.where(br_bots,vehicles);
+                if(flat(at)>4) compass_marks.push_back({at,Glyph::Objective,Color{255,210,70,255},street.title(),true});
+            }
             if(game_mode==game::GameMode::BattleRoyale && !mode_session.terminal()) {
                 const auto zone=mode_session.zone();
                 const bool next=zone.next_radius<zone.radius-1;

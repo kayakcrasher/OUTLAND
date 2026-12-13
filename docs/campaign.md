@@ -87,7 +87,7 @@ takes nothing back), and goals met early count when their chapter comes round.
 | --- | --- | --- |
 | 1 · **Bonvenon hejmen** (Welcome home) | do 3 jobs (pizzas, loads or career jobs); earn 1,000 kr; buy something to wear; drive 10 km | 1,500 kr, and Uncle Ron |
 | 2 · **La vivo** (Making a living) | choose a road (the truckers, the Policio or the Green Hand); earn its second rank; buy a car; have 10,000 kr in hand | 5,000 kr, and Dario |
-| 3 · **Nomo sur Verda** (A name on Verda) | win a street race; buy a home of your own (Ron's house and Dario's flat don't count); earn the third rank; earn 50,000 kr in all | 15,000 kr, and Uncle Ron |
+| 3 · **Nomo sur Verda** (A name on Verda) | win a street race; lend a hand on the street 3 times ([street events](street-events.md)); buy a home of your own (Ron's house and Dario's flat don't count); earn the third rank; earn 50,000 kr in all | 15,000 kr, and Uncle Ron |
 | 4 · **La fino de la vojo** (The end of the road) | the player's own road, to its end: **trucker** - a rig from the brotherhood, 25 loads, Reĝo de la Vojo; **cop** - the Gang Task Force, a Ŝosea Patrolo outpost, Leŭtenanto; **gang** - hold 3 towns, rule Verda, drive out the occupiers | 50,000 kr: THE END OF THE ROAD |
 
 On screen, the chapter in hand sits at the top right, folded to its next goal; it opens to every
