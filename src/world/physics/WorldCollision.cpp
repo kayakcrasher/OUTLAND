@@ -636,6 +636,20 @@ float WorldCollision::ground_height(
     float ground = terrain::TerrainHeight::sample(position.x, position.z);
     // A ring bridge's deck, for someone up on it.
     if (float deck = 0; highways::deck(position.x, position.z, deck) && feet_y + step >= deck - .3F) ground = std::max(ground, deck);
+    // The drawn houses, shops and warehouses (VerdanArchitecture::draw_house) stand on a 0.44 m
+    // foundation whose top is their floor: stand on it, not on the land under it (feet sunk into
+    // the floor read as wading in a pool).
+    constexpr float foundation = .44F, foundation_margin = .125F;
+    for (const Settlement& settlement : region.settlements()) for (const Building& building : settlement.buildings) {
+        const float dx = position.x - building.position.x, dz = position.z - building.position.z;
+        const float reach = building.size.x + building.size.z;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) continue;
+        const float angle = building.rotation_y * DEG2RAD;
+        const float local_x = dx * std::cos(angle) - dz * std::sin(angle), local_z = dx * std::sin(angle) + dz * std::cos(angle);
+        if (std::abs(local_x) > building.size.x * .5F + foundation_margin || std::abs(local_z) > building.size.z * .5F + foundation_margin) continue;
+        const float top = terrain::TerrainHeight::sample(building.position.x, building.position.z) + foundation;
+        if (feet_y + step >= top) ground = std::max(ground, top);
+    }
     any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
         // Anything model-backed can be stood on (road pieces, floor slabs), whatever its blocker flag.
         if (asset.model_path.empty() || !asset.vehicle.definition.empty()) return false;

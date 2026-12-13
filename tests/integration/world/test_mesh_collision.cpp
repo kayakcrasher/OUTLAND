@@ -134,6 +134,21 @@ int main() {
         check(std::abs(WorldCollision::ground_height(gantry, gantry.y + .05F, region) - (gantry.y + .05F)) < .02F, "stand on a floor");
         check(WorldCollision::ground_height(gantry, gantry.y - 2, region) <= gantry.y + .001F, "floors above the head are not ground");
     }
+    {
+        // A drawn house stands on its 0.44 m foundation: inside, the feet are on its top, not on
+        // the land under it (sunk into the floor, as if wading).
+        world::Building house;
+        house.id = "foundation_test"; house.position = {610, 0, 470}; house.size = {11, 4, 9}; house.rotation_y = 90;
+        site.buildings.push_back(house);
+        const float land = world::terrain::TerrainHeight::sample(610, 470);
+        const float inside = WorldCollision::ground_height({611, land + .1F, 471}, land, region);
+        check(std::abs(inside - (land + .44F)) < .01F, "stand on a house's floor: " + std::to_string(inside - land));
+        // Rotated 90 degrees: 4 m out along x is still inside (the 9 m side), 6 m out is not.
+        check(WorldCollision::ground_height({614, land, 470}, land, region) > land + .4F, "rotated footprint");
+        const float out_land = world::terrain::TerrainHeight::sample(616.5F, 470);
+        check(WorldCollision::ground_height({616.5F, out_land, 470}, out_land, region) < out_land + .05F, "outside the foundation is land");
+        site.buildings.pop_back();
+    }
     // Legacy 2D queries (vehicles, foliage, placement) keep the asset's box.
     check(WorldCollision::blocked({door_wall.x, 0, door_wall.z}, region, .2F), "box occupancy for non-walkers");
     std::cout << "mesh collision tests passed\n";
