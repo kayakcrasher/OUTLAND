@@ -27,16 +27,24 @@ click), and an engine stopping (getting out, pausing) fades over about 0.2 s ins
 
 - **Pitch.** The lowest loop plays at the engine's idle firing rate (held near its own: a big rig
   plays it slower and deeper, a V10 quicker), and the pitch climbs with the revs, a little less
-  than in step so the top loop is never stretched thin. Each loop takes over (an equal-power
-  crossfade) as the pitch passes its own recorded firing rate.
+  than in step so the top loop is never stretched thin. One loop leads at a time: the nearest
+  to the pitch, held a little past the midpoint to the next (so revs hovering there don't flip
+  it), handing over in 0.12 s (equal power). Two loops held together at one pitch drift in and
+  out of step with each other (no recording is exactly at its rate, and their lengths differ),
+  and the sum swells and hollows several times a second: it sounded choppy.
 - **Load.** On the throttle it's louder and brighter; off it, duller and quieter, quieter still on
   the overrun. Sport exhausts and straight pipes let more of the top through.
 - **Rev limiter.** Held at the redline it cuts out every third turn of the crank.
 - **No fizz, no clicks.** Each loop also keeps a copy with the top filtered off, blended in as the
   loop plays faster (sped up, a recording's top folds back down as a harsh fizz); the throttle
-  eases the level and tone up and down instead of stepping; a new engine fades in over 20 ms.
+  eases the level and tone up and down instead of stepping (opening up in 60 ms, dying back in
+  100, so a tapped key swells and eases rather than switching the sound on and off); a new engine
+  fades in over 20 ms.
 - `tools/make_engine_loops.py` cuts the loops from the source recordings: it holds each stretch
-  to a steady pitch, trims it to a whole number of firings, crossfades the seam and levels it.
+  to a steady pitch, trims it to a whole number of firings, crossfades the seam (straight, not at
+  equal power: the two sides are lined up, so at equal power the seam swelled 3 dB, a throb each
+  time round the loop), evens out swells slower than a quarter second, closes the last few
+  milliseconds onto the start, and levels it.
   The loops are 16-bit WAV (Vorbis trimmed the ends and clicked at the seam). The sources and
   their licences are in `assets/audio/engines/CREDITS.md`.
 
@@ -78,6 +86,13 @@ harder you push) and down as they fall; the revs dip through each change. Pullin
 converter slips, so the revs rise before the wheels catch up. The side-by-side has a belt (CVT):
 its revs ride the throttle.
 
+It shifts on the pedal held, not every blip of it: the throttle it goes by rises in about a third
+of a second and falls back in nearly one, and after a change it stays in the gear for 0.9 s unless
+the revs run into the limiter or fall below idle. It only changes up into a gear it would stay in.
+(Before, a tapped key or a fluttering trigger sent it hunting up and down four times a second.)
+An engine first heard already moving (getting into a rolling car, a car passing) starts in the gear
+it would be in (`Gearbox::match`), not revving up from first.
+
 ## Each vehicle
 
 | Vehicle | Engine | Gears |
@@ -103,7 +118,9 @@ pipes louder still.
 
 `VehicleAudio` keeps two engine streams (22,050 Hz mono, fed 1,536 frames at a time): the
 player's vehicle, and the nearest other vehicle on the move within 40 m (fading with distance;
-its driver's throttle comes from its autopilot). The recorded starter, ignition off, horn, doors
+its driver's throttle comes from its autopilot). The car already heard keeps that voice until
+another is clearly nearer (under 70% of its distance, less 3 m), so two cars side by side don't
+trade it back and forth with the note jumping between them. The recorded starter, ignition off, horn, doors
 and parking brake still play over them. Tests: `tests/unit/vehicles/test_engine_synth.cpp`
-(firing rates, loudness, the parts, the gearbox) and
+(firing rates, loudness, the parts, the gearbox, no gear hunting, a steady level between loops) and
 `tests/integration/vehicles/test_vehicle_audio.cpp` (the streams).

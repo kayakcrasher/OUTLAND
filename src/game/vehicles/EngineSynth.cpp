@@ -94,6 +94,31 @@ std::vector<std::string_view> engine_loops(std::string_view definition, int engi
     return {"four_0", "four_1", "four_2", "four_3"};
 }
 
+// After a change, how long the gearbox stays in the gear (seconds) unless it must change.
+constexpr float kGearSettle = .9F;
+
+float Gearbox::gear_rpm(int k, float speed, const EngineProfile& p) {
+    // Gear k tops out at (k/n)^0.7 of top speed at 92% of the redline. A petrol engine's top
+    // gears are overdrives: tall, so it cruises at top speed near 60% of the redline, not
+    // screaming at 92% (a big rig's diesel keeps close ratios and runs near its governed speed).
+    const bool governed = p.diesel && p.redline < 3000;
+    const float share = static_cast<float>(k) / static_cast<float>(std::max(1, p.gears));
+    const float top = std::pow(share, .7F) * (governed ? 1.0F : 1 + .5F * std::pow(share, 4.0F));
+    return p.redline * .92F * speed / top;
+}
+
+void Gearbox::match(float speed, float throttle, const EngineProfile& p) {
+    reset(p);
+    speed = std::clamp(std::abs(speed), 0.0F, 1.2F);
+    gas_ = std::clamp(throttle, 0.0F, 1.0F);
+    if (!p.cvt) {
+        const float up = p.redline * (.36F + .52F * gas_), down = p.redline * (.24F + .16F * gas_);
+        while (gear_ < p.gears && gear_rpm(gear_, speed, p) > up && gear_rpm(gear_ + 1, speed, p) > down + p.redline * .04F) ++gear_;
+    }
+    rpm_ = p.idle;
+    for (int i = 0; i < 120; ++i) update(1.0F / 60, speed, throttle, p);   // (two seconds, settling the revs)
+}
+
 float Gearbox::update(float dt, float speed, float throttle, const EngineProfile& p) {
     if (rpm_ <= 0) rpm_ = p.idle;
     speed = std::clamp(std::abs(speed), 0.0F, 1.2F);
@@ -102,21 +127,26 @@ float Gearbox::update(float dt, float speed, float throttle, const EngineProfile
     if (p.cvt) {
         target = p.idle + (p.redline * .82F - p.idle) * std::max(gas * .85F, speed);
     } else {
-        // Gear k tops out at (k/n)^0.7 of top speed at 92% of the redline. A petrol engine's top
-        // gears are overdrives: tall, so it cruises at top speed near 60% of the redline, not
-        // screaming at 92% (a big rig's diesel keeps close ratios and runs near its governed speed).
-        const bool governed = p.diesel && p.redline < 3000;
-        const auto top = [&](int k) {
-            const float share = static_cast<float>(k) / static_cast<float>(p.gears);
-            return std::pow(share, .7F) * (governed ? 1.0F : 1 + .5F * std::pow(share, 4.0F));
-        };
-        const auto in_gear = [&](int k) { return p.redline * .92F * speed / top(k); };
+        const auto in_gear = [&](int k) { return gear_rpm(k, speed, p); };
         shift_ = std::max(0.0F, shift_ - dt);
+        settle_ = std::max(0.0F, settle_ - dt);
+        // It shifts on the pedal held, not on every blip of it (a tapped key, a fluttering trigger):
+        // the gas it goes by rises in about a third of a second and falls back in nearly one.
+        if (gas_ < 0) gas_ = gas;
+        gas_ += (gas - gas_) * (1 - std::exp(-dt / (gas > gas_ ? .35F : .9F)));
         if (shift_ <= 0) {
             // Gently, it changes up early (about 40% of the redline); floored, late (88%).
-            const float up = p.redline * (.36F + .52F * gas), down = p.redline * (.24F + .16F * gas);
-            if (gear_ < p.gears && in_gear(gear_) > up) { ++gear_; shift_ = p.diesel ? .35F : .2F; }
-            else if (gear_ > 1 && in_gear(gear_) < down && in_gear(gear_ - 1) < p.redline * .9F) { --gear_; shift_ = .15F; }
+            const float up = p.redline * (.36F + .52F * gas_), down = p.redline * (.24F + .16F * gas_);
+            // Up only into a gear it would stay in, and (once settled in a gear) not again for a
+            // moment - unless the revs are running into the limiter or falling past a stall.
+            const bool settled = settle_ <= 0;
+            if (gear_ < p.gears && in_gear(gear_) > up && (settled || in_gear(gear_) > p.redline * .95F) &&
+                in_gear(gear_ + 1) > down + p.redline * .04F) {
+                ++gear_; shift_ = p.diesel ? .35F : .2F; settle_ = kGearSettle;
+            } else if (gear_ > 1 && in_gear(gear_) < down && in_gear(gear_ - 1) < p.redline * .9F &&
+                       (settled || in_gear(gear_) < p.idle)) {
+                --gear_; shift_ = .15F; settle_ = kGearSettle;
+            }
         }
         target = std::max(p.idle, in_gear(gear_));
         // Pulling away: the clutch (the converter) slips, so the revs rise before the wheels catch up.
@@ -173,6 +203,7 @@ void EngineSynth::set_loops(const std::vector<const EngineLoop*>& loops) {
     for (const auto* loop : loops)
         if (loop && loop->pcm.size() > 4 && loop->hz > 0 && loops_.size() < read_.size()) loops_.push_back(loop);
     read_.fill(0);
+    lead_ = -1;
     fade_in_ = 0;   // a new engine comes in over a few milliseconds, not with a click
     carry_ = last_out_;
 }
@@ -188,6 +219,9 @@ void EngineSynth::render(short* out, int frames) {
 }
 
 namespace {
+// Past the midpoint between two recordings' rates, how far the one playing holds on (in steps
+// between them), and how long it takes to hand over to the next (seconds).
+constexpr float kLoopHold = .15F, kLoopHandover = .12F;
 // The recordings are levelled to -18 dBFS; this sits them where the synthesised engine was.
 constexpr float kLoopLevel = 3.2F;
 
@@ -213,7 +247,10 @@ void EngineSynth::render(float* out, int frames) {
     // In short blocks, each at the revs, load and volume glided a step closer to those last set:
     // a block's pitch and level are steady, but they never jump between one call and the next.
     constexpr int block = 32;
-    const float rpm_glide = 1 - std::exp(-block / (rate_ * .035F)), load_glide = 1 - std::exp(-block / (rate_ * .025F));
+    const float rpm_glide = 1 - std::exp(-block / (rate_ * .035F));
+    // The load opens up in 60 ms and dies back in 100 (an engine takes a moment to breathe in and
+    // out): a key tapped on and off swells and eases instead of switching the sound on and off.
+    const float load_rise = 1 - std::exp(-block / (rate_ * .06F)), load_fall = 1 - std::exp(-block / (rate_ * .1F));
     const float volume_glide = 1 - std::exp(-block / (rate_ * .03F));
     const float rpm_target = std::max(0.0F, params_.rpm), load_target = std::clamp(params_.load, 0.0F, 1.0F);
     const float volume_target = std::clamp(params_.volume, 0.0F, 1.0F);
@@ -221,7 +258,7 @@ void EngineSynth::render(float* out, int frames) {
     for (int done = 0; done < frames;) {
         const int n = std::min(block, frames - done);
         rpm_ += (rpm_target - rpm_) * rpm_glide;
-        load_ += (load_target - load_) * load_glide;
+        load_ += (load_target - load_) * (load_target > load_ ? load_rise : load_fall);
         volume_ += (volume_target - volume_) * volume_glide;
         render_block(out + done, n);
         done += n;
@@ -266,8 +303,11 @@ void EngineSynth::render_block(float* out, int frames) {
     const float radiate = rate_ / (2 * std::numbers::pi_v<float> * 220) * std::pow(std::max(1.0F, p.idle) / std::max(rpm, p.idle), .35F) * 1.6F;
     const float width = std::clamp(cycle * (p.diesel ? .16F : .13F) * (1.15F - .3F * load), .0012F, .03F) * rate_;
     // The recordings: the lowest plays at the idle's firing rate (near its own), and the pitch
-    // climbs with the revs (a little less than in step, so the top loop is never stretched thin),
-    // handing over from loop to loop (equal power) as it passes each one's own rate.
+    // climbs with the revs (a little less than in step, so the top loop is never stretched thin).
+    // One recording leads at a time: the one nearest the pitch, held a little past the midpoint to
+    // the next (so revs hovering there don't flip it), handing over in a moment (equal power).
+    // Two recordings held together at the same pitch drift in and out of step with each other
+    // (their lengths differ), and the sum swells and hollows several times a second: choppy.
     std::array<float, 4> weight{}, speed_of{}, soft{};
     float tone_cut = 0;
     if (!loops_.empty()) {
@@ -275,16 +315,26 @@ void EngineSynth::render_block(float* out, int frames) {
         const float q0 = std::clamp(idle / 120 * static_cast<float>(n) / loops_[0]->hz, .7F, 1.3F);
         const float hz = loops_[0]->hz * q0 * std::pow(std::max(rpm, idle * .5F) / idle, .75F);
         const auto last = loops_.size() - 1;
-        if (hz <= loops_[0]->hz) weight[0] = 1;
-        else if (hz >= loops_[last]->hz) weight[last] = 1;
-        else
-            for (std::size_t i = 0; i < last; ++i)
-                if (hz < loops_[i + 1]->hz) {
-                    const float t = std::log(hz / loops_[i]->hz) / std::log(loops_[i + 1]->hz / loops_[i]->hz);
-                    weight[i] = std::cos(t * std::numbers::pi_v<float> / 2);
-                    weight[i + 1] = std::sin(t * std::numbers::pi_v<float> / 2);
-                    break;
-                }
+        // Where the pitch sits among the recordings' own rates (2.5: half way from the third to the fourth).
+        float along = hz >= loops_[last]->hz ? static_cast<float>(last) : 0.0F;
+        for (std::size_t i = 0; i < last; ++i)
+            if (hz > loops_[i]->hz && hz < loops_[i + 1]->hz) {
+                along = static_cast<float>(i) + std::log(hz / loops_[i]->hz) / std::log(loops_[i + 1]->hz / loops_[i]->hz);
+                break;
+            }
+        const int nearest = std::clamp(static_cast<int>(std::lround(along)), 0, static_cast<int>(last));
+        if (lead_ < 0 || lead_ > static_cast<int>(last)) {
+            lead_ = nearest;
+            hold_.fill(0);
+            hold_[static_cast<std::size_t>(lead_)] = 1;
+        } else if (nearest != lead_ && std::abs(along - static_cast<float>(lead_)) > .5F + kLoopHold) {
+            lead_ = nearest;
+        }
+        const float handover = static_cast<float>(frames) / (rate_ * kLoopHandover);
+        for (std::size_t i = 0; i < loops_.size(); ++i) {
+            hold_[i] = static_cast<int>(i) == lead_ ? std::min(1.0F, hold_[i] + handover) : std::max(0.0F, hold_[i] - handover);
+            weight[i] = std::sin(hold_[i] * std::numbers::pi_v<float> / 2);
+        }
         for (std::size_t i = 0; i < loops_.size(); ++i) {
             speed_of[i] = hz / loops_[i]->hz;
             soft[i] = std::clamp((speed_of[i] - 1.15F) / 1.1F, 0.0F, 1.0F);

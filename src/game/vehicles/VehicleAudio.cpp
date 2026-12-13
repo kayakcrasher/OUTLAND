@@ -119,11 +119,11 @@ VehicleAudio::~VehicleAudio() {
         if (sound.stream.buffer)
             UnloadSound(sound);
 }
-void VehicleAudio::tune(Voice &voice, const world::WorldAsset &a) {
+bool VehicleAudio::tune(Voice &voice, const world::WorldAsset &a) {
     const int engine = a.vehicle.mods[1], exhaust = a.vehicle.mods[7];
     const auto key = a.vehicle.definition + ' ' + std::to_string(engine) + ' ' + std::to_string(exhaust);
     if (voice.vehicle == a.id && voice.profile == key)
-        return;
+        return false;
     const bool same = voice.vehicle == a.id;
     voice.vehicle = a.id;
     voice.profile = key;
@@ -138,8 +138,7 @@ void VehicleAudio::tune(Voice &voice, const world::WorldAsset &a) {
     const std::lock_guard<std::mutex> hold(voice.lock);
     voice.synth.set_profile(engine_profile(a.vehicle.definition, engine, exhaust));
     voice.synth.set_loops(loops);
-    if (!same)
-        voice.box.reset(voice.synth.profile());
+    return !same;
 }
 void VehicleAudio::feed(Voice &voice, const EngineSynth::Params &params, float level) {
     if (!voice.stream.buffer)
@@ -198,12 +197,15 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
     // The player's engine: the gearbox follows the road speed and the throttle; the synth the revs.
     auto &mine = voices_[0];
     if (running) {
-        tune(mine, *a);
+        const bool fresh = tune(mine, *a);
         const auto &input = system.driver_input();
         const float top = std::max(1.0F, d->top_speed * a->vehicle.top);
         const float speed = v->speed / top;
         // Gas is the pedal pushing the way it is going (or pulling away); the other way is the brake.
         const float gas = std::abs(v->speed) < .5F || (input.throttle > 0) == (v->speed > 0) ? std::abs(input.throttle) : 0.0F;
+        // (Getting into something already rolling: it is in the gear it would be in, not first.)
+        if (fresh)
+            mine.box.match(std::abs(speed), gas, mine.synth.profile());
         const float rpm = mine.box.update(dt, std::abs(speed), gas, mine.synth.profile());
         EngineSynth::Params p;
         p.running = true;
@@ -229,11 +231,14 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         if (!mine.playing) mine.vehicle.clear();
         parking_ = false;
     }
-    // The nearest other vehicle on the move, within earshot.
+    // The nearest other vehicle on the move, within earshot. The one already heard keeps the voice
+    // until another is clearly nearer: two cars side by side would otherwise trade it back and
+    // forth, the engine note jumping between them every few frames.
+    auto &passing = voices_[1];
     const Vector3 ears = listener ? *listener : a ? a->position : Vector3{};
-    const VehicleRuntime *near = nullptr;
-    const world::WorldAsset *near_asset = nullptr;
-    float best = hearing;
+    const VehicleRuntime *near = nullptr, *held = nullptr;
+    const world::WorldAsset *near_asset = nullptr, *held_asset = nullptr;
+    float best = hearing, held_distance = hearing;
     if (listener || a)
         for (const auto &other : system.vehicles()) {
             if (v && other.id == v->id) continue;
@@ -242,13 +247,20 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
             if (!oa || !oa->vehicle.enabled || oa->vehicle.destroyed || oa->vehicle.engine <= 0) continue;
             const float distance = Vector3Distance(oa->position, ears);
             if (distance < best) { best = distance; near = &other; near_asset = oa; }
+            if (passing.playing && oa->id == passing.vehicle && distance < hearing) { held = &other; held_asset = oa; held_distance = distance; }
         }
-    auto &passing = voices_[1];
+    if (held && near != held && best > held_distance * passing_switch - passing_margin) {
+        near = held;
+        near_asset = held_asset;
+        best = held_distance;
+    }
     const auto *nd = near_asset ? system.definition(*near_asset) : nullptr;
     if (near && nd) {
-        tune(passing, *near_asset);
+        const bool fresh = tune(passing, *near_asset);
         const auto *input = system.autopilot(near->id);
         const float gas = input ? std::clamp(input->throttle, 0.0F, 1.0F) : .3F;
+        if (fresh)
+            passing.box.match(std::abs(near->speed) / std::max(1.0F, nd->top_speed), gas, passing.synth.profile());
         const float rpm = passing.box.update(dt, std::abs(near->speed) / std::max(1.0F, nd->top_speed), gas, passing.synth.profile());
         EngineSynth::Params p;
         p.running = true;

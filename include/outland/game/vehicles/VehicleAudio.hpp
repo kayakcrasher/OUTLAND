@@ -18,6 +18,9 @@ class VehicleAudio {
     static constexpr int sample_rate = 22050, chunk = 1024;
     static constexpr float fade_out = .18F;   // seconds: an engine stopping (getting out, pausing) fades, never cuts
     static constexpr float hearing = 40;   // metres: another vehicle's engine is heard this close
+    // Another takes the passing voice from the one heard only when nearer than this share of its
+    // distance, less this many metres.
+    static constexpr float passing_switch = .7F, passing_margin = 3;
     ~VehicleAudio();
     // `listener`: where the ears are (the camera); defaults to the player's vehicle.
     void update(const VehicleSystem &system, const world::VerdaRegion &region, float dt,
@@ -46,7 +49,8 @@ class VehicleAudio {
     float door_timer_{0};
     void initialize();
     void play(std::size_t index);
-    void tune(Voice &voice, const world::WorldAsset &asset);
+    // Sets the voice up for the vehicle; true when it is a different vehicle from the last.
+    bool tune(Voice &voice, const world::WorldAsset &asset);
     void feed(Voice &voice, const EngineSynth::Params &params, float level);
     void silence(Voice &voice);   // fade it out (it stops when the fade is done)
     void halt(Voice &voice);      // stop it now

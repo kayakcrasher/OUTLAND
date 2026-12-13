@@ -84,9 +84,31 @@ def seamless(x, hz):
         if score > best_score:
             best, best_score = cut, score
     out = x[:best].copy()
+    # A straight (not equal-power) crossfade: the two sides are lined up, so they add like one
+    # sound; at equal power the seam would swell 3 dB louder, a throb every time round the loop.
     ramp = np.linspace(0, 1, fade)
-    out[:fade] = x[best:best + fade] * np.sqrt(1 - ramp) + x[:fade] * np.sqrt(ramp)
+    out[:fade] = x[best:best + fade] * (1 - ramp) + x[:fade] * ramp
     return out
+
+
+def even(x, hz, seconds=.25, strength=.85):
+    """Level out swells slower than about a quarter second (the recording's own surges, a held
+    breath of the throttle): played round and round they pulse. Each firing keeps its shape."""
+    win = int(round(max(1, round(seconds * hz)) * R / hz))
+    padded = np.concatenate([x[-(win // 2):], x, x[:win - win // 2]]) ** 2
+    total = np.concatenate([[0], np.cumsum(padded)])
+    envelope = np.sqrt((total[win:win + len(x)] - total[:len(x)]) / win)
+    gain = (np.sqrt(np.mean(x ** 2)) / np.maximum(envelope, 1e-6)) ** strength
+    return x * np.clip(gain, .5, 2.2)
+
+
+def closed(x):
+    """The last few milliseconds lean toward where the loop starts again (no step at the seam)."""
+    k = int(.006 * R)
+    want = x[0] - (x[1] - x[0])
+    x = x.copy()
+    x[-k:] += (want - x[-1]) * np.linspace(0, 1, k) ** 2
+    return x
 
 
 def main():
@@ -105,7 +127,7 @@ def main():
             x, rate = steady(x, hz)
         else:
             rate = pitch(x, hz)
-        loop = seamless(x, rate)
+        loop = closed(even(seamless(x, rate), rate))
         loop *= 10 ** (-18 / 20) / np.sqrt(np.mean(loop ** 2))
         loop /= max(1.0, np.max(np.abs(loop)) / .97)
         target = args.output / f"{name}.wav"   # (Vorbis would trim the end and click at the seam)

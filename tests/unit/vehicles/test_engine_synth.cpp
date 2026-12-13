@@ -1,4 +1,5 @@
 #include "outland/game/vehicles/EngineSynth.hpp"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -116,6 +117,43 @@ int main() {
         for (int i = 0; i < 120; ++i) belt.update(1.0F / 60, 0, 1, sxs);
         check(sxs.cvt && belt.rpm() > sxs.idle * 2, "a belt drive revs up with the throttle");
     }
+    // It shifts on the pedal held, not every blip of it: a key tapped four times a second at a
+    // steady speed doesn't send it hunting up and down the gears (a choppy, hiccuping note).
+    for (const char* car : {"hatchback", "muscle", "semi"}) {
+        const auto p = engine_profile(car);
+        Gearbox box;
+        box.match(.4F, .2F, p);
+        int shifts = 0, gear = box.gear();
+        for (int i = 0; i < 600; ++i) {
+            box.update(1.0F / 60, .4F, (i / 8) % 2 == 0 ? 1.0F : 0.0F, p);
+            if (box.gear() != gear) { ++shifts; gear = box.gear(); }
+        }
+        check(shifts <= 3, std::string(car) + ": a tapped throttle doesn't hunt the gears: " + std::to_string(shifts) + " shifts in 10 s");
+        // Off the gas at a steady speed it settles in a gear and stays there.
+        for (int i = 0; i < 300; ++i) box.update(1.0F / 60, .4F, 0, p);
+        gear = box.gear();
+        shifts = 0;
+        for (int i = 0; i < 600; ++i) {
+            box.update(1.0F / 60, .4F, 0, p);
+            shifts += box.gear() != gear;
+            gear = box.gear();
+        }
+        check(shifts == 0, std::string(car) + ": cruising, it holds its gear");
+    }
+    // An engine first heard mid-drive is already in the gear it would have reached, at its revs.
+    {
+        const auto p = engine_profile("sedan");
+        Gearbox driven, heard;
+        driven.reset(p);
+        float speed = 0;
+        for (int i = 0; i < 1200; ++i) {
+            speed = std::min(.6F, speed + .002F);
+            driven.update(1.0F / 60, speed, .3F, p);
+        }
+        heard.match(.6F, .3F, p);
+        check(heard.gear() > 1 && std::abs(heard.gear() - driven.gear()) <= 1, "matched to the gear it would be in: " + std::to_string(heard.gear()) + " / " + std::to_string(driven.gear()));
+        check(std::abs(heard.rpm() - driven.rpm()) < p.redline * .15F, "and near its revs");
+    }
     // The recordings: each kind of engine its own loops, played pitched to the revs.
     {
         check(engine_loops("semi").front() == "diesel_idle" && engine_loops("muscle").front() == "v8_lope" &&
@@ -149,6 +187,31 @@ int main() {
         for (const float v : b) finite &= std::isfinite(v) && std::abs(v) <= 1;
         check(finite && rms(a) > .02, "a recorded engine you can hear");
         check(crossings(b) > crossings(a) * 1.8, "the recording's pitch climbs with the revs: " + std::to_string(crossings(a)) + " -> " + std::to_string(crossings(b)));
+        // Between two recordings' own rates only one leads, so the level holds steady: two played
+        // together at the same pitch drift in and out of step (no recording is exactly at its
+        // rate), swelling and hollowing several times a second.
+        EngineLoop low_off;
+        low_off.hz = 40;
+        for (int i = 0; i < rate; ++i) low_off.pcm.push_back(.2F * std::sin(2 * 3.14159265F * 42 * static_cast<float>(i) / rate));
+        const int n = std::max(1, p.cylinders);
+        const float q0 = std::clamp(p.idle / 120 * static_cast<float>(n) / 40, .7F, 1.3F);
+        for (const float along : {.3F, .45F, .6F}) {
+            const float rpm = p.idle * std::pow(40 * std::pow(2.0F, along) / (40 * q0), 1 / .75F);
+            EngineSynth between(rate);
+            between.set_profile(p);
+            between.set_loops({&low_off, &high});
+            between.set({true, rpm, .5F, 0, 0, 1, false});
+            std::vector<float> c(rate * 2);
+            between.render(c.data(), static_cast<int>(c.size()));
+            double lo = 1e9, hi = 0;
+            const int w = rate / 20;
+            for (int at = rate / 2; at + w <= static_cast<int>(c.size()); at += w) {
+                const double level = rms(std::vector<float>(c.begin() + at, c.begin() + at + w));
+                lo = std::min(lo, level);
+                hi = std::max(hi, level);
+            }
+            check(hi < lo * 1.35, "between two recordings the level holds steady: " + std::to_string(lo) + " .. " + std::to_string(hi));
+        }
         EngineSynth none(rate);
         none.set_loops({nullptr});
         check(!none.recorded(), "no recordings: synthesised");

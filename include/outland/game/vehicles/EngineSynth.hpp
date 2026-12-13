@@ -70,11 +70,18 @@ public:
     [[nodiscard]] int gear() const { return gear_; }
     [[nodiscard]] float rpm() const { return rpm_; }
     [[nodiscard]] bool shifting() const { return shift_ > 0; }
-    void reset(const EngineProfile& profile) { gear_ = 1; rpm_ = profile.idle; shift_ = 0; }
+    void reset(const EngineProfile& profile) { gear_ = 1; rpm_ = profile.idle; shift_ = 0; settle_ = 0; gas_ = -1; }
+    // Already under way: in the gear (and at the revs) it would have reached by now at this speed
+    // and throttle (for an engine first heard mid-drive, instead of revving up through every gear).
+    void match(float speed, float throttle, const EngineProfile& profile);
+    // The revs in gear k at `speed` (a share of top speed).
+    [[nodiscard]] static float gear_rpm(int k, float speed, const EngineProfile& profile);
 
 private:
     int gear_{1};
     float rpm_{0}, shift_{0};
+    float settle_{0};   // seconds before it will change gear again (unless it must)
+    float gas_{-1};     // the throttle it shifts by: smoothed (-1: not yet)
 };
 
 class EngineSynth {
@@ -137,6 +144,8 @@ private:
     int retune_{0};
     std::vector<const EngineLoop*> loops_;
     std::array<double, 4> read_{};           // where each loop is playing
+    std::array<float, 4> hold_{};            // each loop's share of the sound (0..1, gliding)
+    int lead_{-1};                           // the loop leading (-1: none yet)
     float tone_{0}, gate_{1}, fade_in_{1}, level_{0}, bright_{0};
 };
 
