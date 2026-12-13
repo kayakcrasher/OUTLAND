@@ -50,8 +50,8 @@ public:
         std::vector<std::pair<std::string, Color>> standings;   // biggest first: "La Verda Mano  4 towns, 2 ranches"
         std::string gang_goal;                                    // "Take the island: 3 of 10 turfs" 
         bool home_owned{false};
-        // The outbreak (Zombie Survival's story): the island washed red - theirs - but for the
-        // clearings (round the player, the hideout, the holdouts found); a label over ground zero.
+        // Hostile ground: the island washed red but for the clearings, with a label over ground
+        // zero (drawn by the retired Zombie Survival's outbreak; kept for any mode that wants it).
         bool danger{false};
         std::vector<std::pair<Vector3, float>> clear;
         std::optional<Vector3> ground_zero;

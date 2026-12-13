@@ -95,7 +95,7 @@ All of this works on every rig the game already animates. No new clips are neede
 
 ## Dev tools
 
-- `OUTLAND_DEV_ARMOURY=1` (dev builds): starts Explore, Zombie Survival or Battle Royale with every gun, loaded.
+- `OUTLAND_DEV_ARMOURY=1` (dev builds): starts Explore or Battle Royale with every gun, loaded.
 
 ## Tests
 

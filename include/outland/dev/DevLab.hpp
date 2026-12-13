@@ -13,7 +13,6 @@ enum class DevLocation {
     OpenField,
     BuildingTest,
     VehicleTest,
-    ZombieTest,
     PortoLuma,
     SouthHaven,
     Roka

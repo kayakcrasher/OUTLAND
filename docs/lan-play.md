@@ -8,7 +8,7 @@ It works on desktop and Android. The browser build has no LAN: a web page cannot
 - **HOST A GAME** opens a lobby. Your game announces itself on the network once a second.
 - Everyone else sees it under **GAMES ON THIS NETWORK** and taps it to join. A lobby holds 8 people.
 - In the lobby the host picks:
-  - **MODE**: Battle Royale, Zombie Survival or Explore.
+  - **MODE**: Battle Royale or Explore.
   - **SIDES**: everyone for themselves, **one squad** (every person on one side, against the bots), or **two teams** (even slots - the host's team, TEAM A - against odd, TEAM B). The lobby shows who is on which side, and the games list says it.
   - **BOTS**: easy, medium or hard.
 - The host then presses **START**. Everyone starts together with the same seed, so they get the same towns, loot, helicopter routes, bots and zone circles.
@@ -46,7 +46,7 @@ It works on desktop and Android. The browser build has no LAN: a web page cannot
 - **When the host dies:** the host's game keeps running the bots and the zone for everyone still alive.
 - **When the match ends:**
   - In Battle Royale, **RESTART** goes back to the lobby for the next match.
-  - In Explore and Zombie Survival, **RESTART** puts you back into the same world as the others.
+  - In Explore, **RESTART** puts you back into the same world as the others.
   - **HOME** leaves LAN play.
 
 ## How it works
@@ -65,7 +65,7 @@ The code is in `src/net` and `src/game/lan`.
 
 - Zombies, Explore residents, police and La Mafio run separately in each game. Only players, Battle Royale bots, loot and grenades are shared.
 - The host has authority over bots, but players have authority over themselves. That is fine among friends, not a defence against cheating.
-- Every player keeps their own saved bag and money in Explore and Zombie Survival.
+- Every player keeps their own saved bag and money in Explore.
 - Only the host's own bot kills, and kills by joined players, reach the shared feed. Bot-versus-bot lines show only on the host.
 
 ## Testing

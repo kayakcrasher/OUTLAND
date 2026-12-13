@@ -7,7 +7,6 @@ Verda now has a sky that follows the time of day. That means sunrise and sunset 
 | Mode | Time |
 |---|---|
 | Explore | Follows island life's clock (the `MON 07:37` at the top), so the sky matches residents' schedules |
-| Zombie Survival | Starts at 17:30 and runs an hour per real minute, so night falls about three minutes in. The time shows at the top |
 | Battle Royale | Fixed late-afternoon light (15:30), so every match is fair to see in |
 | Dev Lab | Starts at noon; **F6 / F7** step the hour back and forward |
 

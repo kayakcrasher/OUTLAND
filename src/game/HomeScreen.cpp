@@ -7,11 +7,11 @@
 namespace outland::game {
 namespace {
 #ifdef OUTLAND_DEV_TOOLS
-constexpr std::array<GameMode,4> modes{GameMode::BattleRoyale,GameMode::ZombieSurvival,GameMode::Explore,GameMode::DevLab};
-constexpr const char* labels[]{"BATTLE ROYALE","ZOMBIE SURVIVAL","CAMPAIGN","CREATIVE BUILDER (DEV)"};
+constexpr std::array<GameMode,3> modes{GameMode::BattleRoyale,GameMode::Explore,GameMode::DevLab};
+constexpr const char* labels[]{"BATTLE ROYALE","CAMPAIGN","CREATIVE BUILDER (DEV)"};
 #else
-constexpr std::array<GameMode,3> modes{GameMode::BattleRoyale,GameMode::ZombieSurvival,GameMode::Explore};
-constexpr const char* labels[]{"BATTLE ROYALE","ZOMBIE SURVIVAL","CAMPAIGN"};
+constexpr std::array<GameMode,2> modes{GameMode::BattleRoyale,GameMode::Explore};
+constexpr const char* labels[]{"BATTLE ROYALE","CAMPAIGN"};
 #endif
 void draw_text(const char* text,int x,int y,int size,Color color) { DrawText(text,x,y,size,color); }
 int measure(const char* text,int size) { return MeasureText(text,size); }

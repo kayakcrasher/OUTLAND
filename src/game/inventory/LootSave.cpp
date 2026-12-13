@@ -8,8 +8,7 @@
 namespace outland::game::inventory {
 namespace {
 bool valid(const ItemRegistry &registry, const LootSnapshot &state) {
-    if (state.mode != GameMode::Explore && state.mode != GameMode::BattleRoyale &&
-        state.mode != GameMode::ZombieSurvival)
+    if (state.mode != GameMode::Explore && state.mode != GameMode::BattleRoyale)
         return false;
     if(!economy::valid_state(state.economy)) return false;
     Inventory bag;
@@ -38,11 +37,8 @@ std::string LootSave::slot_path(const std::string &map_path, int slot) {
         .string();
 }
 std::string LootSave::profile_path(const std::string &map_path, GameMode mode) {
-    if (mode != GameMode::ZombieSurvival && mode != GameMode::BattleRoyale) return slot_path(map_path, active_slot);
-    const auto name = mode == GameMode::ZombieSurvival ? "zombie" : "battle_royale";
-    return (std::filesystem::path(map_path).parent_path().parent_path() / "profiles" /
-            (std::string(name) + ".loot"))
-        .string();
+    if (mode != GameMode::BattleRoyale) return slot_path(map_path, active_slot);
+    return (std::filesystem::path(map_path).parent_path().parent_path() / "profiles" / "battle_royale.loot").string();
 }
 bool LootSave::save(const ItemRegistry &registry, const LootSnapshot &state,
                     const std::string &path, std::string &error) {

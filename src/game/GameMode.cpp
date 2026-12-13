@@ -12,9 +12,6 @@ const char* game_mode_name(
     case GameMode::BattleRoyale:
         return "BATTLE ROYALE";
 
-    case GameMode::ZombieSurvival:
-        return "ZOMBIE SURVIVAL";
-
     case GameMode::Explore:
         return "CAMPAIGN";
 

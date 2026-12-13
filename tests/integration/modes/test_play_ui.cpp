@@ -34,7 +34,7 @@ int main() {
     touches.clear();home.update(590,720);
     touches={{11,center(HomeScreen::mode_button(0,590,720))}};assert(home.update(590,720)==GameMode::BattleRoyale);
     touches.clear();home.update(590,720);
-    touches={{13,center(HomeScreen::mode_button(3,590,720))}};
+    touches={{13,center(HomeScreen::mode_button(2,590,720))}};
 #ifdef OUTLAND_DEV_TOOLS
     assert(home.update(590,720)==GameMode::DevLab);
 #else

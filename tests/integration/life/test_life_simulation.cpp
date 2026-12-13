@@ -30,7 +30,6 @@ int main() {
     // Mode rules: one island, three interpretations.
     check(game::rules_for(game::GameMode::Explore).civilian_life,"explore has civilian life");
     check(!game::rules_for(game::GameMode::BattleRoyale).civilian_life && game::rules_for(game::GameMode::BattleRoyale).combat_bots,"battle royale suspends civilian life");
-    check(game::rules_for(game::GameMode::ZombieSurvival).zombie_ecology && game::rules_for(game::GameMode::ZombieSurvival).ammo_scarcity<1,"zombie rules");
 
     // Clock.
     auto clock=WorldClock::at(6,9,14);

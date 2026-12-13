@@ -2,7 +2,7 @@
 
 In Explore, crimes now have consequences. Residents who see you commit a crime call the police. Officers come to where it happened, look for you and either arrest you or fight you, depending on how bad it was. If you stay out of sight long enough, they give up.
 
-Only modes with civilian life (`rules_for(mode).civilian_life`, so Explore) run the justice system. Battle Royale, Zombie Survival and the Dev Lab are unchanged.
+Only modes with civilian life (`rules_for(mode).civilian_life`, so Explore) run the justice system. Battle Royale and the Dev Lab are unchanged.
 
 ## Crimes and stars
 

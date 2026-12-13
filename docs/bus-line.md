@@ -51,7 +51,7 @@ It's a full vehicle type (`bus` in `vehicle_manifest.tsv`): 12.3 m long, 2.55 m 
 - **At night** they run with headlights.
 - **The map** shows each bus as a green marker.
 - **Leaving the line:** a wrecked bus leaves the line. A running bus can't be entered.
-- **Other modes:** in Battle Royale and Zombie Survival the buses wait at Verda's depot on the north highway, where anyone can drive one.
+- **Other modes:** in Battle Royale the buses wait at Verda's depot on the north highway, where anyone can drive one.
 
 ## Riders
 

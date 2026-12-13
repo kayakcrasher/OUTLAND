@@ -182,7 +182,7 @@ the warning pulse sounds every second. Bots run for the next circle before the w
 - **Battle Royale's own loot** (`LootMode::Royale`, the `royale` rows of `loot_tables.tsv`): more
   finds at every spot (4 in general and weapons caches, 3 in medical and camp), mostly guns,
   ammunition, meds, grenades, armour and optics - no tents or cooking pots. **Every gun lies with
-  a stack of its own ammunition beside it** (two magazines' worth). Explore and Zombie Survival
+  a stack of its own ammunition beside it** (two magazines' worth). Explore
   keep their tables.
 - **Real sizes**: each item's `size` in `items.tsv` is its longest side in metres and the model is
   scaled uniformly to it (`pickup_unit_scale`). Items used to be scaled by height, so anything

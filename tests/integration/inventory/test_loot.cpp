@@ -275,7 +275,7 @@ int main() {
            resumed_weapons.ammo(combat::WeaponId::Pistol).loaded == magazine &&
            resumed_weapons.selected() == combat::WeaponId::Pistol);
     LootSnapshot wrong;
-    wrong.mode = GameMode::ZombieSurvival;
+    wrong.mode = GameMode::BattleRoyale;
     assert(!LootSave::load(registry, wrong, session.path(), error));
     LootSnapshot loaded;
     loaded.mode = GameMode::Explore;
@@ -309,12 +309,12 @@ int main() {
     assert(!broken.save(broken_weapons));
     assert(fs::file_size(resumed.path()) == fs::file_size(corrupt));
     assert(LootSave::profile_path(profile_map, GameMode::Explore) !=
-           LootSave::profile_path(profile_map, GameMode::ZombieSurvival));
+           LootSave::profile_path(profile_map, GameMode::BattleRoyale));
     assert(!broken.can_persist());
     // Partially full stacks pick up only what fits; the remainder survives on the ground.
     combat::WeaponSystem partial_weapons;
     LootSession partial(registry);
-    partial.start(GameMode::ZombieSurvival, (directory / "partial/maps/verda_creator.map").string(),
+    partial.start(GameMode::Explore, (directory / "partial/maps/verda_creator.map").string(),
                   partial_weapons);
     partial.edit_inventory().clear();
     partial_weapons.set_loaded(combat::WeaponId::Pistol, 0);

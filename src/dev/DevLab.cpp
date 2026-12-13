@@ -117,12 +117,6 @@ void DevLab::update(int width,int height,bool travel_shortcuts) {
         teleport_requested_ = true;
     }
 
-    if (focused && travel_shortcuts && IsKeyPressed(KEY_SEVEN)) {
-        location_ =
-            DevLocation::ZombieTest;
-
-        teleport_requested_ = true;
-    }
 }
 
 Vector3 DevLab::spawn_position(const world::VerdaRegion& region) const {
@@ -168,11 +162,6 @@ Vector3 DevLab::spawn_position(const world::VerdaRegion& region) const {
             30.0F
         );
 
-    case DevLocation::ZombieTest:
-        return grounded(
-            -80.0F,
-            -160.0F
-        );
     }
 
     return grounded(
@@ -270,7 +259,7 @@ void DevLab::draw_overlay(
     );
 
     DrawText(
-        "5 BUILD  6 VEHICLE  7 ZOMBIE",
+        "5 BUILD  6 VEHICLE",
         18,
         202,
         14,

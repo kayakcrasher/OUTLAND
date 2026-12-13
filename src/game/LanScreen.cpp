@@ -22,7 +22,6 @@ void button(Rectangle r, const char* text, float s, bool lit = false) {
 const char* mode_label(std::uint8_t mode) {
     switch (static_cast<GameMode>(mode)) {
     case GameMode::BattleRoyale: return "BATTLE ROYALE";
-    case GameMode::ZombieSurvival: return "ZOMBIE SURVIVAL";
     case GameMode::Explore: return "EXPLORE VERDA";
     default: return "?";
     }
