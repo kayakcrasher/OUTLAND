@@ -289,7 +289,7 @@ void squares(const world::VerdaRegion& region, const life::Island& island, Signa
             sign.yaw = yaw_of(Vector3Scale(face, -1));
             sign.post = 1.0F;
             sign.position = {spot.x - face.x * 1.6F, base + 1.5F, spot.z - face.z * 1.6F};
-            sign.front = {{"PLACO DE LA RESPUBLIKO", .3F}, {"FONDITA 1961", .18F}};
+            sign.front = {{"PLACO DE LA RESPUBLIKO", .3F}, {"FONDITA 1946", .18F}};
             sign.back = sign.front;
             sign.max_width = 4.2F;
             sign.board = {40, 40, 40, 255}; sign.ink = {230, 200, 120, 255};
