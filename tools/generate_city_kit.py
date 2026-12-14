@@ -5003,6 +5003,99 @@ def picnic_table(seed=751):
     return b
 
 
+
+# --- Sovaĝa Monto's rock: cliff faces and boulders (assets/verda/city/nature) -------------------
+def strata(base, seed):
+    """Weathered rock: speckled, in darker and lighter beds."""
+    c = Canvas(color=base, seed=seed)
+    for row in range(0, TEX, 4):
+        tone = c.rng.randint(-18, 12)
+        c.rect(0, row, TEX, row + 4, shade(base, tone), 10)
+    for _ in range(TEX * 3):
+        x, y = c.rng.randrange(TEX), c.rng.randrange(TEX)
+        c.px[y * TEX + x] = shade(base, c.rng.randint(-40, -16))
+    return c
+
+
+def rock(b, materials, cx, cy, cz, rx, ry, rz, seed, sides=8, courses=5, flat_base=True):
+    """A chunky jittered boulder (closed), faces turned outward; materials alternate course by course."""
+    rng = random.Random(seed)
+    rows = []
+    for c in range(courses + 1):
+        t = -math.pi / 2 + math.pi * c / courses
+        if flat_base and c == 0:
+            t = -math.pi / 2 + math.pi * .5 / courses
+        row = []
+        for k in range(sides):
+            a = 2 * math.pi * (k + (.5 if c % 2 else 0)) / sides
+            j = 1 if c in (0, courses) else rng.uniform(.78, 1.12)
+            row.append((cx + rx * math.cos(t) * math.sin(a) * j, cy + ry * math.sin(t) * (1 if c in (0, courses) else rng.uniform(.9, 1.08)),
+                        cz + rz * math.cos(t) * math.cos(a) * j))
+        rows.append(row)
+    centre = (cx, cy, cz)
+    for c in range(courses):
+        m = materials[c % len(materials)]
+        for k in range(sides):
+            q = [rows[c][k], rows[c][(k + 1) % sides], rows[c + 1][(k + 1) % sides], rows[c + 1][k]]
+            u = [q[2][i] - q[0][i] for i in range(3)]
+            v = [q[3][i] - q[1][i] for i in range(3)]
+            n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+            length = math.sqrt(sum(x * x for x in n)) or 1
+            n = tuple(x / length for x in n)
+            mid = [sum(p[i] for p in q) / 4 - centre[i] for i in range(3)]
+            if sum(mid[i] * n[i] for i in range(3)) < 0:
+                n = tuple(-x for x in n)
+            if not facing(q, n):
+                q = q[::-1]
+            b.raw(m, q, n, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    # The base, so it sits closed on the ground.
+    base = rows[0]
+    m = materials[0]
+    for k in range(sides):
+        q = [base[k], base[(k + 1) % sides], (cx, base[0][1], cz), (cx, base[0][1], cz)]
+        n = (0, -1, 0)
+        if not facing(q, n):
+            q = q[::-1]
+        b.raw(m, q, n, [(0, 0), (1, 0), (.5, .5), (.5, .5)])
+
+
+def rock_materials(b, seed):
+    b.material("rock", strata((138, 132, 122), seed), 1, 1)
+    b.material("rock_dark", strata((112, 106, 98), seed + 1), 1, 1)
+    b.material("rock_light", strata((156, 150, 138), seed + 2), 1, 1)
+    return ("rock", "rock_dark", "rock_light")
+
+
+def cliff_face(width, height, depth, seed):
+    """A rock face (its front to -Z): slabs and blocks heaped into a wall, the tallest in the middle,
+    a scree of smaller blocks at its foot. The back is meant to sit in the slope behind it."""
+    b = Builder()
+    mats = rock_materials(b, seed)
+    rng = random.Random(seed)
+    blocks = max(4, int(width / 3.2))
+    for k in range(blocks):
+        x = -width / 2 + width * (k + .5) / blocks + rng.uniform(-.6, .6)
+        middle = 1 - abs(x) / (width / 2)
+        h = height * (.45 + .55 * middle) * rng.uniform(.8, 1.05)
+        w = width / blocks * rng.uniform(.75, 1.0)
+        d = depth * rng.uniform(.7, 1.0)
+        rock(b, mats[k % 3:] + mats[:k % 3], x, h / 2 - .4, rng.uniform(-.4, .4), w * .62, h / 2 + .4, d / 2, seed + 7 * k, 6, 4)
+        if rng.random() < .55:   # a ledge block part way up
+            rock(b, mats, x + rng.uniform(-.8, .8), h * rng.uniform(.4, .7), -d * .35, w * .45, h * .16, d * .3, seed + 7 * k + 3, 6, 3)
+    for k in range(blocks + 2):   # the scree
+        x = rng.uniform(-width / 2, width / 2)
+        r = rng.uniform(.5, 1.3)
+        rock(b, mats, x, r * .6 - .2, -depth / 2 - rng.uniform(.3, 1.6), r, r * .7, r * .9, seed + 101 + k, 6, 3)
+    return b
+
+
+def boulder(size, seed):
+    b = Builder()
+    mats = rock_materials(b, seed)
+    rock(b, mats, 0, size * .4 - .15, 0, size * .55, size * .45, size * .5, seed, 8, 5)
+    return b
+
+
 def kit():
     pieces = []  # (relative path, builder, id, name, category, footprint w, d, h)
     def add(path, builder, ident, name, category, w, d, h):
@@ -5131,6 +5224,10 @@ def kit():
         add(f"beach/umbrella_{tone}.glb", beach_umbrella(colour, seed), f"city_beach_umbrella_{tone}", f"Beach umbrella ({tone} stripes)", "BuildingPart", 2.4, 2.4, 2.35)
         add(f"beach/lounger_{tone}.glb", lounger(colour, seed), f"city_beach_lounger_{tone}", f"Sun lounger ({tone})", "BuildingPart", .7, 1.95, .8)
         add(f"beach/hut_{tone}.glb", beach_hut(colour, seed + 10), f"city_beach_hut_{tone}", f"Beach hut ({tone} stripes)", "BuildingPart", 2.6, 2.8, 3.2)
+    for name, (w, h, d, seed) in {"cliff_face_a": (16, 16, 6, 900), "cliff_face_b": (22, 22, 7, 910), "cliff_ledge": (12, 10, 5, 920)}.items():
+        add(f"nature/{name}.glb", cliff_face(w, h, d, seed), f"city_nature_{name}", f"Rock face ({w} m wide, {h} m high; its front to -Z)", "Nature", w, d + 4, h)
+    for name, (size, seed) in {"boulder_a": (2.6, 930), "boulder_b": (4.2, 940)}.items():
+        add(f"nature/{name}.glb", boulder(size, seed), f"city_nature_{name}", f"Boulder ({size} m)", "Nature", size * 1.1, size, size * .9)
     add("beach/lifeguard_tower.glb", lifeguard_tower(), "city_beach_lifeguard_tower", "Lifeguard tower (hut on stilts, ramp)", "BuildingPart", 3.9, 7.4, 5.6)
     add("beach/ice_cream_kiosk.glb", ice_cream_kiosk(), "city_beach_ice_cream_kiosk", "Glaciaĵejo - ice-cream kiosk", "BuildingPart", 4.4, 4.4, 4.3)
     add("beach/volleyball_net.glb", volleyball_net(), "city_beach_volleyball_net", "Beach volleyball net", "BuildingPart", 9.6, .1, 2.55)

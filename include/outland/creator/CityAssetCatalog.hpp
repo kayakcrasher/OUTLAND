@@ -381,6 +381,21 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_beach_hut_green", .name = "Beach hut (green stripes)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/hut_green.glb", .thumbnail_path = "", .footprint = {2.60F, 2.80F, 3.20F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_nature_cliff_face_a", .name = "Rock face (16 m wide, 16 m high; its front to -Z)", .category = CreatorAssetCategory::Nature,
+        .model_path = "assets/verda/city/nature/cliff_face_a.glb", .thumbnail_path = "", .footprint = {16.00F, 10.00F, 16.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_nature_cliff_face_b", .name = "Rock face (22 m wide, 22 m high; its front to -Z)", .category = CreatorAssetCategory::Nature,
+        .model_path = "assets/verda/city/nature/cliff_face_b.glb", .thumbnail_path = "", .footprint = {22.00F, 11.00F, 22.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_nature_cliff_ledge", .name = "Rock face (12 m wide, 10 m high; its front to -Z)", .category = CreatorAssetCategory::Nature,
+        .model_path = "assets/verda/city/nature/cliff_ledge.glb", .thumbnail_path = "", .footprint = {12.00F, 9.00F, 10.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_nature_boulder_a", .name = "Boulder (2.6 m)", .category = CreatorAssetCategory::Nature,
+        .model_path = "assets/verda/city/nature/boulder_a.glb", .thumbnail_path = "", .footprint = {2.86F, 2.60F, 2.34F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_nature_boulder_b", .name = "Boulder (4.2 m)", .category = CreatorAssetCategory::Nature,
+        .model_path = "assets/verda/city/nature/boulder_b.glb", .thumbnail_path = "", .footprint = {4.62F, 4.20F, 3.78F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_beach_lifeguard_tower", .name = "Lifeguard tower (hut on stilts, ramp)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/lifeguard_tower.glb", .thumbnail_path = "", .footprint = {3.90F, 7.40F, 5.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

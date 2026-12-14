@@ -152,6 +152,8 @@ int main() {
             const float hanging = asset.position.y - low, sunk = high - asset.position.y;
             // A building a metre clear of the land on a side, or the land a metre and a half up its walls.
             if (hanging < 1.0F && sunk < 1.5F) continue;
+            // (Sovaĝa Monto's rock faces and boulders are set into the slope on purpose; none may hang.)
+            if (asset.model_path.find("/city/nature/") != std::string::npos && hanging < 1.0F) continue;
             ++misplaced;
             if (log()) std::cout << "  " << (hanging >= 1.0F ? "hanging " : "sunk ") << asset.id << " (" << asset.model_path << ") at " << asset.position.x << ","
                                  << asset.position.y << "," << asset.position.z << ": land from " << low << " to " << high << ", " << nearest << " m from a road\n";

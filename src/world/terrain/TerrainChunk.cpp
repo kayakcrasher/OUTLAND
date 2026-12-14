@@ -11,6 +11,7 @@
 #include <cmath>
 #include "outland/world/Highways.hpp"
 #include "outland/world/VerdaLayout.hpp"
+#include "outland/world/MountainRoad.hpp"
 
 namespace outland::world::terrain {
 
@@ -82,21 +83,32 @@ void TerrainChunk::build() {
     }
     // Painted ground (the builder's TerrainEdits): vertex colours, the island's green elsewhere.
     constexpr Color natural{112,151,77,255};
-    // Sand along the shore: the beaches above the waterline, wet sand at it, the sea floor below.
+    // Sand along the shore (and, below, the mountain's rock): the beaches above the waterline, wet sand at it, the sea floor below.
     constexpr Color sand{214,198,152,255}, wet{168,150,112,255};
-    const auto ground=[&](float y) {
+    // Bare rock on Sovaĝa Monto's steepest slopes, and grey-brown scree toward the summit.
+    constexpr Color rock{126,120,110,255}, scree{138,136,112,255};
+    const auto ground=[&](int x,int z) {
+        const float y=h(x,z);
+        if(TerrainHeight::coastal_layout() && y>layout::sea_level+6) {
+            const float px=origin_x+x*step,pz=origin_z+z*step;
+            if(mountain::massif(px,pz)<6) return natural;
+            const float steep=std::hypot(h(x+1,z)-h(x-1,z),h(x,z+1)-h(x,z-1))/(2*step);
+            const auto smooth=[](float v){v=std::clamp(v,0.0F,1.0F);return v*v*(3-2*v);};
+            const Color high=ColorLerp(natural,scree,smooth((y-200)/70)*.8F);
+            return ColorLerp(high,rock,smooth((steep-.85F)/.5F)*.8F);
+        }
         if(!TerrainHeight::coastal_layout() || y>layout::sea_level+6) return natural;
         if(y>layout::sea_level+3.5F) return ColorLerp(sand,natural,(y-layout::sea_level-3.5F)/2.5F);
         if(y>layout::sea_level+.8F) return sand;
         return ColorLerp(wet,sand,std::clamp((y-layout::sea_level+1.5F)/2.3F,0.0F,1.0F));
     };
     bool shore=false;
-    for(int z=0;z<side && !shore;++z) for(int x=0;x<side;++x) if(ground(h(x,z)).g!=natural.g) {shore=true;break;}
+    for(int z=0;z<side && !shore;++z) for(int x=0;x<side;++x) if(ground(x,z).g!=natural.g) {shore=true;break;}
     bool painted=false;
     if(!TerrainEdits::empty() || shore) {
         std::vector<unsigned char> colours(static_cast<std::size_t>(mesh.vertexCount)*4);
         for(int z=0;z<side;++z) for(int x=0;x<side;++x) {
-            const Color base=ground(h(x,z));
+            const Color base=ground(x,z);
             Color c=base;
             painted|=base.g!=natural.g;
             if(!TerrainEdits::empty()) painted|=TerrainEdits::colour_at(origin_x+x*step,origin_z+z*step,base,c);

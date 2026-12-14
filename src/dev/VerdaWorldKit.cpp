@@ -10,6 +10,7 @@
 #include "outland/world/NorthQuarter.hpp"
 #include "outland/world/SovagejoCounty.hpp"
 #include "outland/world/Backroads.hpp"
+#include "outland/world/TreeKinds.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
 #include "outland/world/Ranches.hpp"
@@ -27,6 +28,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -141,7 +143,7 @@ public:
         return true;
     }
     // A procedural street tree (drawn by VerdaRegion; no model file).
-    void tree(Vector3 position) {
+    void tree(Vector3 position, world::TreeKind kind = world::TreeKind::Street, float height = 7) {
         world::WorldAsset asset;
         for (int n = 1;; ++n) { asset.id = "creator_kit_tree_" + std::to_string(n); if (ids_.insert(asset.id).second) break; }
         // Never on a kerb a car would clip: the trunk stands clear of every carriageway (the id is
@@ -154,7 +156,7 @@ public:
                 if (road.type == world::RoadType::Highway && d < world::highways::median_half + .3F) continue;   // the planted median
                 if (d < road.width * .5F + .9F) return;
             }
-        asset.type = world::AssetType::Tree; asset.position = position; asset.size = {1, 7, 1}; asset.collision = true;
+        asset.type = world::AssetType::Tree; asset.position = position; asset.size = world::tree_size(kind, height); asset.collision = true;
         if (region_.place_world_asset(std::move(asset))) ++report.assets;
     }
     // What a part-built building is for, for Explore's island life: a purpose marker just inside
@@ -4065,6 +4067,141 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
     kit.report.backroad_homes += homes;
 }
 
+// Sovaĝa Monto's wilds: forest over the range - oaks on the lower slopes, oak and pine mixed above,
+// pine up toward the bare summit - in stands with clearings between; rock faces where the slopes
+// are steepest, and boulders. All of it clear of the roads, the pads and everything built.
+void mountain_wilds(Kit& kit, world::VerdaRegion& region) {
+    using world::TreeKind;
+    const auto land = [](float x, float z) { return world::terrain::TerrainHeight::sample(x, z); };
+    const auto slope = [&](float x, float z) {
+        const float gx = (land(x + 3, z) - land(x - 3, z)) / 6, gz = (land(x, z + 3) - land(x, z - 3)) / 6;
+        return Vector3{gx, std::hypot(gx, gz), gz};   // (x, z: the gradient; y: its steepness)
+    };
+    // What is already there, by 24 m cell: every road (with its half width) and every placed thing.
+    constexpr float cell = 24;
+    const auto key = [](float x, float z) {
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(std::floor(x / cell)))) << 32) |
+               static_cast<std::uint32_t>(static_cast<int>(std::floor(z / cell)));
+    };
+    std::unordered_map<std::uint64_t, std::vector<world::Road>> roads;
+    std::unordered_map<std::uint64_t, std::vector<Vector3>> things;   // (y: the thing's reach)
+    for (const auto& town : region.settlements()) {
+        for (const auto& road : town.roads) {
+            const float length = std::hypot(road.end.x - road.start.x, road.end.z - road.start.z);
+            const int steps = std::max(1, static_cast<int>(length / (cell * .5F)));
+            std::set<std::uint64_t> seen;
+            for (int i = 0; i <= steps; ++i) {
+                const float t = static_cast<float>(i) / static_cast<float>(steps);
+                const float x = road.start.x + (road.end.x - road.start.x) * t, z = road.start.z + (road.end.z - road.start.z) * t;
+                for (const float dx : {-cell, 0.0F, cell}) for (const float dz : {-cell, 0.0F, cell})
+                    if (seen.insert(key(x + dx, z + dz)).second) roads[key(x + dx, z + dz)].push_back(road);
+            }
+        }
+        for (const auto& a : town.assets)
+            things[key(a.position.x, a.position.z)].push_back({a.position.x, std::max(a.size.x, a.size.z) * .5F, a.position.z});
+    }
+    const auto clear = [&](float x, float z, float margin) {
+        if (world::mountain::near(x, z, margin) || world::county::near(x, z, margin) || back::near(x, z, margin)) return false;
+        if (const auto found = roads.find(key(x, z)); found != roads.end())
+            for (const auto& road : found->second) {
+                const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, l2 = dx * dx + dz * dz;
+                const float t = l2 > 0 ? std::clamp(((x - road.start.x) * dx + (z - road.start.z) * dz) / l2, 0.0F, 1.0F) : 0;
+                if (std::hypot(x - road.start.x - dx * t, z - road.start.z - dz * t) < road.width * .5F + margin) return false;
+            }
+        for (const float ox : {-cell, 0.0F, cell}) for (const float oz : {-cell, 0.0F, cell})
+            if (const auto found = things.find(key(x + ox, z + oz)); found != things.end())
+                for (const auto& t : found->second)
+                    if (std::hypot(t.x - x, t.z - z) < t.y + margin) return false;
+        return true;
+    };
+    const auto unit = [](std::uint32_t r) { return static_cast<float>(r % 10000) / 10000.0F; };
+    // Stands and clearings: a coarse field, by 90 m patch, blended.
+    const auto stand = [&](float x, float z) {
+        const float fx = x / 90, fz = z / 90;
+        const int ix = static_cast<int>(std::floor(fx)), iz = static_cast<int>(std::floor(fz));
+        const float tx = fx - static_cast<float>(ix), tz = fz - static_cast<float>(iz);
+        const auto corner = [&](int a, int b) { return unit(hash(static_cast<std::uint32_t>(a * 7919 + b * 104729 + 4242))); };
+        const float top = corner(ix, iz) + (corner(ix + 1, iz) - corner(ix, iz)) * tx;
+        const float bottom = corner(ix, iz + 1) + (corner(ix + 1, iz + 1) - corner(ix, iz + 1)) * tx;
+        return top + (bottom - top) * tz;
+    };
+    std::vector<Vector3> rocks;
+    // The rock faces first (they want the room): every 36 m, on the steepest ground.
+    for (float z = -2300; z <= -300; z += 36)
+        for (float x = -2300; x <= -900; x += 36) {
+            const auto r = hash(static_cast<std::uint32_t>(static_cast<int>(x) * 31 + static_cast<int>(z) * 977 + 61));
+            const float px = x + (unit(r) - .5F) * 20, pz = z + (unit(r >> 8) - .5F) * 20;
+            if (world::mountain::massif(px, pz) < 25) continue;
+            const Vector3 g = slope(px, pz);
+            if (g.y < .62F || !clear(px, pz, 16)) continue;
+            if (std::any_of(rocks.begin(), rocks.end(), [&](Vector3 q) { return std::hypot(q.x - px, q.z - pz) < 44; })) continue;
+            // Its front down the slope; set down to the ground at its foot, its back into the hill.
+            const Vector3 down{-g.x / g.y, 0, -g.z / g.y};
+            const int which = static_cast<int>(r % 3);
+            const char* model = which == 0 ? "cliff_face_a" : which == 1 ? "cliff_face_b" : "cliff_ledge";
+            const float depth = which == 1 ? 7.0F : which == 0 ? 6.0F : 5.0F;
+            // (Down to the lowest land under it, out to the scree at its foot.)
+            float foot = land(px, pz);
+            for (const float out : {0.0F, depth * .5F, depth * .5F + 2.0F, -depth * .5F - 2.0F})
+                for (const float side : {-.48F, -.24F, 0.0F, .24F, .48F}) {
+                    const float w = (which == 1 ? 22.0F : which == 0 ? 16.0F : 12.0F) * side;
+                    foot = std::min(foot, land(px + down.x * out - down.z * w, pz + down.z * out + down.x * w));
+                }
+            if (kit.put(city + "nature/" + model + ".glb", {px, foot - 1.2F, pz}, yaw_toward(down) + 180, false)) {
+                rocks.push_back({px, 0, pz});
+                ++kit.report.rock_faces;
+            }
+        }
+    for (const auto& q : rocks) things[key(q.x, q.z)].push_back({q.x, 14, q.z});
+    // The forest, every 14 m or so where it stands.
+    for (float z = -2400; z <= -250; z += 14)
+        for (float x = -2400; x <= -850; x += 14) {
+            const auto r = hash(static_cast<std::uint32_t>(static_cast<int>(x) * 73 + static_cast<int>(z) * 1543 + 17));
+            const float px = x + (unit(r) - .5F) * 11, pz = z + (unit(r >> 7) - .5F) * 11;
+            const float range = world::mountain::massif(px, pz);
+            if (range < 3) continue;
+            const float h = land(px, pz);
+            if (h > 270 || h < world::layout::sea_level + 6) continue;   // (the bare summit; the shore)
+            const float steep = slope(px, pz).y;
+            if (steep > 1.4F) continue;
+            const float dense = stand(px, pz);
+            float chance = dense > .55F ? .62F : dense > .35F ? .32F : .06F;
+            if (h > 210) chance *= .45F;   // thinning out toward the top
+            if (range < 12) chance *= .6F;  // the foothills' edge
+            const bool crag = steep > 1.0F;  // (only pines cling on the steepest ground, and fewer)
+            if (crag) chance *= .55F;
+            if (unit(r >> 11) > chance) continue;
+            if (!clear(px, pz, 3.5F)) continue;
+            // Oaks low, pines high, mixed between.
+            const float pine_share = std::clamp((h - 15) / 120, .2F, .95F);
+            const float pick = unit(r >> 15);
+            if (crag || pick < pine_share) {
+                kit.tree({px, h, pz}, TreeKind::Pine, 11 + 8 * unit(r >> 3));
+                ++kit.report.mountain_pines;
+            } else {
+                const float o = unit(r >> 5);
+                const TreeKind kind = o < .45F ? TreeKind::Oak : o < .75F ? TreeKind::SpreadingOak : TreeKind::TallOak;
+                kit.tree({px, h, pz}, kind, (kind == TreeKind::TallOak ? 11.0F : kind == TreeKind::SpreadingOak ? 7.5F : 9.0F) + 2.5F * unit(r >> 9));
+                ++kit.report.mountain_oaks;
+            }
+            things[key(px, pz)].push_back({px, 1.5F, pz});
+        }
+    // Boulders on the open slopes.
+    for (float z = -2300; z <= -300; z += 30)
+        for (float x = -2300; x <= -900; x += 30) {
+            const auto r = hash(static_cast<std::uint32_t>(static_cast<int>(x) * 191 + static_cast<int>(z) * 389 + 5));
+            if (unit(r) > .14F) continue;
+            const float px = x + (unit(r >> 9) - .5F) * 24, pz = z + (unit(r >> 17) - .5F) * 24;
+            if (world::mountain::massif(px, pz) < 8 || slope(px, pz).y > .9F || !clear(px, pz, 5)) continue;
+            float low = land(px, pz);
+            for (const float dx : {-2.0F, 2.0F}) for (const float dz : {-2.0F, 2.0F}) low = std::min(low, land(px + dx, pz + dz));
+            if (kit.put(city + std::string("nature/") + (r & 64 ? "boulder_a" : "boulder_b") + ".glb", {px, low - .2F, pz}, static_cast<float>(r % 360), false)) {
+                things[key(px, pz)].push_back({px, 3, pz});
+                ++kit.report.boulders;
+            }
+        }
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4139,6 +4276,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     // After those (new pieces only): Espera Strando on the north beach, and Altverdo's backroads.
     espera_strando(kit, region);
     altverdo_backroads(kit, region);
+    // After everything built: Sovaĝa Monto's forest, rock faces and boulders, in the room left.
+    mountain_wilds(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

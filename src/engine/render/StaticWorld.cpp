@@ -74,7 +74,7 @@ void StaticWorld::index(const world::VerdaRegion& region) {
             const auto key = std::make_pair(static_cast<int>(std::floor(asset.position.x / tree_cell)), static_cast<int>(std::floor(asset.position.z / tree_cell)));
             auto found = cells.find(key);
             if (found == cells.end()) {found = cells.emplace(key, trees_.size()).first; trees_.emplace_back();}
-            trees_[found->second].positions.push_back(asset.position);
+            trees_[found->second].positions.push_back({asset.position, world::tree_kind(asset), asset.size.y});
         }
         for (std::size_t r = 0; r < town.roads.size(); ++r) {
             const auto& road = town.roads[r];
@@ -93,7 +93,7 @@ void StaticWorld::index(const world::VerdaRegion& region) {
     }
     for (auto& cell : trees_) {
         Vector3 sum{};
-        for (const auto& p : cell.positions) sum = Vector3Add(sum, p);
+        for (const auto& t : cell.positions) sum = Vector3Add(sum, t.position);
         cell.centre = Vector3Scale(sum, 1.0F / static_cast<float>(cell.positions.size()));
         cell.centre.y = world::terrain::TerrainHeight::sample(cell.centre.x, cell.centre.z) + 5;
     }
@@ -164,11 +164,11 @@ void StaticWorld::draw(const world::VerdaRegion& region, Vector3 camera, const V
         if (distance > 260 * reach + tree_cell || !visible(cell.centre, tree_cell)) continue;
         const int lod = distance < 65 ? 0 : distance < 140 ? 1 : 2;
         auto& mesh = cell.lods[static_cast<std::size_t>(lod)];
-        if (cell.failed || (!mesh && budget <= 0)) {for (const auto& p : cell.positions) world::geometry::tree(p, lod); continue;}
+        if (cell.failed || (!mesh && budget <= 0)) {for (const auto& t : cell.positions) world::geometry::tree(t.position, lod, t.kind, t.height); continue;}
         if (!mesh) {
             --budget;
             mesh = std::make_unique<RecordedGeometry>();
-            cell.failed = !recorder_.record([&] {for (const auto& p : cell.positions) world::geometry::tree(p, lod);}, *mesh);
+            cell.failed = !recorder_.record([&] {for (const auto& t : cell.positions) world::geometry::tree(t.position, lod, t.kind, t.height);}, *mesh);
             continue;
         }
         mesh->draw(); ++draws_;

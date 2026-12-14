@@ -54,5 +54,7 @@ int main(int argc, char** argv) {
     std::cout << '\n';
     std::cout << "Espera Strando: " << report.strando_buildings << " buildings, " << report.strando_homes << " homes, " << report.beach_props
               << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes\n";
+    std::cout << "Sovaĝa Monto's wilds: " << report.mountain_pines << " pines, " << report.mountain_oaks << " oaks, " << report.rock_faces
+              << " rock faces, " << report.boulders << " boulders\n";
     return 0;
 }

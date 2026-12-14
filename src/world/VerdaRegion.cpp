@@ -2,6 +2,7 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/RegionGeometry.hpp"
+#include "outland/world/TreeKinds.hpp"
 #include "outland/world/assets/VerdanArchitecture.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 
@@ -211,7 +212,7 @@ void draw_road(
 }
 
 // lod 0: within 65 m (branches), 1: within 140 m (three crowns), 2: further (one crown).
-void draw_tree_lod(Vector3 position, int lod) {
+void draw_street_tree(Vector3 position, int lod) {
     position.y = terrain::TerrainHeight::sample(position.x, position.z);
     const bool detailed = lod == 0;
     const float variant = assets::variation(static_cast<int>(position.x), static_cast<int>(position.z), 5);
@@ -236,14 +237,89 @@ void draw_tree_lod(Vector3 position, int lod) {
     }
 }
 
-void draw_tree(Vector3 position, const Vector3& camera_position,const engine::ViewFrustum* view) {
+// The mountain's trees (TreeKinds.hpp): `height` is the tree's, the land's height is looked up here.
+void draw_pine(Vector3 p, int lod, float height) {
+    const bool detailed = lod == 0;
+    const float h = height > 1 ? height : 14;
+    const float lean = (assets::variation(static_cast<int>(p.x), static_cast<int>(p.z), 9) - .5F) * .3F;
+    DrawCylinderEx(p, {p.x + lean, p.y + h * .9F, p.z}, .24F + h * .012F, .08F, detailed ? 7 : 4, Color{92, 66, 46, 255});
+    // Tiers of needles, widest at the bottom, each a cone from its skirt to the next tier up.
+    const int tiers = lod == 0 ? 5 : lod == 1 ? 4 : 2;
+    const Color needles[3]{{40, 84, 54, 255}, {48, 96, 60, 255}, {34, 74, 50, 255}};
+    for (int t = 0; t < tiers; ++t) {
+        const float u = static_cast<float>(t) / static_cast<float>(tiers);
+        const float base = p.y + h * (.22F + .66F * u), top = base + h * (lod == 2 ? .55F : .3F);
+        const float radius = h * (.2F - .13F * u);
+        DrawCylinderEx({p.x + lean * u, base, p.z}, {p.x + lean * (u + .3F), top, p.z}, radius, 0, detailed ? 9 : 6, needles[t % 3]);
+    }
+}
+void draw_oak(Vector3 p, int lod, float height, world::TreeKind kind) {
+    const bool detailed = lod == 0;
+    const float variant = assets::variation(static_cast<int>(p.x), static_cast<int>(p.z), 11);
+    const float h = height > 1 ? height : 9;
+    const Color bark{98, 78, 58, 255};
+    // Three greens per kind; one oak in six already turning.
+    const bool turning = variant > .83F;
+    const Color dark = turning ? Color{150, 112, 46, 255} : kind == world::TreeKind::TallOak ? Color{70, 112, 50, 255} : Color{62, 104, 46, 255};
+    const Color mid = turning ? Color{176, 138, 58, 255} : Color{82, 128, 56, 255};
+    const Color light = turning ? Color{188, 120, 52, 255} : Color{104, 146, 64, 255};
+    const int rings = detailed ? 7 : 5, slices = detailed ? 9 : 6;
+    switch (kind) {
+        case world::TreeKind::SpreadingOak: {
+            // A short, thick trunk forking low; a wide crown in lumps round a flat top.
+            const float spread = h * .55F;
+            DrawCylinderEx(p, {p.x, p.y + h * .4F, p.z}, .55F, .4F, detailed ? 8 : 5, bark);
+            if (detailed)
+                for (int k = 0; k < 3; ++k) {
+                    const float a = variant * 6.28F + static_cast<float>(k) * 2.1F;
+                    DrawCylinderEx({p.x, p.y + h * .38F, p.z}, {p.x + std::cos(a) * spread * .55F, p.y + h * .62F, p.z + std::sin(a) * spread * .55F}, .26F, .12F, 5, bark);
+                }
+            DrawSphereEx({p.x, p.y + h * .72F, p.z}, spread * .55F, rings, slices, mid);
+            if (lod <= 1)
+                for (int k = 0; k < 5; ++k) {
+                    const float a = variant * 6.28F + static_cast<float>(k) * 1.2566F;
+                    DrawSphereEx({p.x + std::cos(a) * spread * .6F, p.y + h * (.62F + .06F * static_cast<float>(k % 2)), p.z + std::sin(a) * spread * .6F},
+                                 spread * .38F, 5, 7, k % 2 ? dark : light);
+                }
+            break;
+        }
+        case world::TreeKind::TallOak:
+            // A tall trunk, the crown a high oval of three stacked masses.
+            DrawCylinderEx(p, {p.x, p.y + h * .7F, p.z}, .42F, .2F, detailed ? 8 : 5, bark);
+            DrawSphereEx({p.x, p.y + h * .55F, p.z}, h * .2F, rings, slices, dark);
+            DrawSphereEx({p.x + .3F, p.y + h * .72F, p.z - .2F}, h * .19F, rings, slices, mid);
+            if (lod <= 1) DrawSphereEx({p.x - .2F, p.y + h * .88F, p.z + .2F}, h * .13F, 5, 7, light);
+            break;
+        default: {
+            // The round oak: a stout trunk, a broad dome of a crown.
+            const float r = h * .3F;
+            DrawCylinderEx(p, {p.x, p.y + h * .5F, p.z}, .5F, .3F, detailed ? 8 : 5, bark);
+            DrawSphereEx({p.x, p.y + h * .66F, p.z}, r, rings, slices, mid);
+            if (lod <= 1) {
+                DrawSphereEx({p.x - r * .7F, p.y + h * .58F, p.z + r * .3F}, r * .72F, 5, 7, dark);
+                DrawSphereEx({p.x + r * .65F, p.y + h * .6F, p.z - r * .35F}, r * .7F, 5, 7, light);
+                if (detailed) DrawSphereEx({p.x + r * .1F, p.y + h * .86F, p.z + r * .2F}, r * .6F, 5, 7, light);
+            }
+            break;
+        }
+    }
+}
+void draw_tree_lod(Vector3 position, int lod, world::TreeKind kind, float height) {
+    switch (kind) {
+        case world::TreeKind::Street: draw_street_tree(position, lod); return;
+        case world::TreeKind::Pine: position.y = terrain::TerrainHeight::sample(position.x, position.z); draw_pine(position, lod, height); return;
+        default: position.y = terrain::TerrainHeight::sample(position.x, position.z); draw_oak(position, lod, height, kind); return;
+    }
+}
+
+void draw_tree(Vector3 position, const Vector3& camera_position,const engine::ViewFrustum* view, world::TreeKind kind, float height) {
     const float dx=position.x-camera_position.x,dz=position.z-camera_position.z;
     if(dx*dx+dz*dz>260.0F*260.0F) return;
     const float ground = terrain::TerrainHeight::sample(position.x, position.z);
     if(view && !view->sphere({position.x,ground+5,position.z},9)) return;
     const float distance = assets::distance_squared({position.x,ground,position.z}, camera_position);
     if (distance > 260.0F * 260.0F) return;
-    draw_tree_lod(position, distance < 65.0F * 65.0F ? 0 : distance < 140.0F * 140.0F ? 1 : 2);
+    draw_tree_lod(position, distance < 65.0F * 65.0F ? 0 : distance < 140.0F * 140.0F ? 1 : 2, kind, height);
 }
 
 }
@@ -251,7 +327,7 @@ void draw_tree(Vector3 position, const Vector3& camera_position,const engine::Vi
 namespace geometry {
 void building(const Building& value, bool detailed) { draw_building_lod(value, detailed, 1); }
 void building_door(const Building& value) { draw_building_lod(value, true, 2); }
-void tree(Vector3 position, int lod) { draw_tree_lod(position, lod); }
+void tree(Vector3 position, int lod, TreeKind kind, float height) { draw_tree_lod(position, lod, kind, height); }
 int road_segments(const Road& road) {
     const float length = std::hypot(road.end.x - road.start.x, road.end.z - road.start.z);
     return length < .001F || road.width <= 0 ? 0 : std::max(1, static_cast<int>(std::ceil(length / 2.0F)));
@@ -821,7 +897,7 @@ void VerdaRegion::draw(const Vector3& camera_position, const engine::ViewFrustum
                 AssetType::Tree && asset.model_path.empty()
             ) {
                 draw_tree(
-                    asset.position, camera_position, view
+                    asset.position, camera_position, view, tree_kind(asset), asset.size.y
                 );
             }
         }

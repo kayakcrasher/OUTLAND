@@ -1,6 +1,7 @@
 #pragma once
 #include "outland/world/Building.hpp"
 #include "outland/world/Road.hpp"
+#include "outland/world/TreeKinds.hpp"
 #include <raylib.h>
 
 // The procedural world's drawing, one piece at a time and at an explicit level of detail, so it can
@@ -8,7 +9,8 @@
 namespace outland::world::geometry {
 void building(const Building& building, bool detailed);   // detailed: within 90 m; without the front door
 void building_door(const Building& building);              // the front door, as open as it is now
-void tree(Vector3 position, int lod);                     // 0 within 65 m, 1 within 140 m, 2 beyond
+// lod 0 within 65 m, 1 within 140 m, 2 beyond; the kind and height as the tree asset carries them.
+void tree(Vector3 position, int lod, TreeKind kind = TreeKind::Street, float height = 7);
 int road_segments(const Road& road);                      // 2 m ribbon segments
 // Segments [begin, end). joints: 1 rounds the start, 2 the end - a disc under the ribbon that fills
 // the notch a bend leaves where this road meets the next one at an angle.

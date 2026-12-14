@@ -140,3 +140,22 @@ Other suites:
 `maps/verda_world.map` was regenerated. The only changes are the four fence panels, and the road,
 lay-bys, lane, trailers, lights, bollards and markers added after every older piece, so older ids
 are unchanged.
+
+## The wilds
+Forest grows over the range, in stands with clearings between, all of it clear of the road, the
+pullouts, the lane and Supra Sovaĝejo's pad, the county's and the backroads' tracks, and everything
+built (`mountain_wilds()` in `src/dev/VerdaWorldKit.cpp`):
+
+- **Oaks** on the lower slopes, in three kinds: the round oak, the low spreading oak and the tall oak
+  (one in six already turning gold);
+- **Pines** taking over with height, the only trees on the steepest ground, thinning out toward the
+  bare summit (none above 270 m);
+- **Rock faces** (`assets/verda/city/nature/cliff_face_a`, `cliff_face_b`, `cliff_ledge`, 10 to 22 m
+  high) where the slopes are steepest, their fronts down the hill and their backs set into it, a
+  scree of blocks at their feet; and **boulders** on the open slopes.
+
+The land itself turns to bare grey rock on the steepest slopes and to grey-brown scree toward the
+summit (the terrain's colouring, `TerrainChunk`).
+
+The trees are procedural (`world/TreeKinds.hpp`): their kind is carried in the tree asset's size, and
+they are drawn and batched with the towns' street trees, so the forest costs little to draw.
