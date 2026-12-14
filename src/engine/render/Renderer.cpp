@@ -107,6 +107,7 @@
 #include "outland/game/combat/Health.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/terrain/TerrainWorld.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/foliage/FoliageSystem.hpp"
@@ -580,6 +581,9 @@ void Renderer::run() {
     dev::DevLab dev_lab;
 #endif
 
+    // The builder's terrain and road tools: where the crosshair meets the land, the road being drawn.
+    [[maybe_unused]] bool builder_cursor_on=false,builder_stroke=false;[[maybe_unused]] Vector3 builder_cursor{},builder_road_from{};
+    [[maybe_unused]] float builder_flatten_to=0;float terrain_flush=0;
 #ifdef OUTLAND_DEV_TOOLS
     creator::CreatorController creator_controller;
     creator::CreatorTouchUI creator_touch_ui;
@@ -1479,6 +1483,7 @@ void Renderer::run() {
     bool has_previous_location=false;
     Vector3 previous_location{};
 #endif
+    {float x0,z0,x1,z1;(void)world::terrain::TerrainEdits::take_dirty(x0,z0,x1,z1);}   // the map's own land is built as it streams in
     world::terrain::TerrainWorld terrain_world;
     world::foliage::FoliageSystem foliage_system;
     // Beside the executable on desktop; on Android the executable is the system's app process,
@@ -6208,12 +6213,117 @@ void Renderer::run() {
                     touch_ui && !creator_touch_ui.inventory_open() && !dev_modal && IsWindowFocused()
                 );
                 bool desktop_edit=false;
-                if(desktop_build) {
+                builder_cursor_on=false;
+                auto& build_state=creator_controller.state();
+                if(desktop_build && IsKeyPressed(KEY_T)) {
+                    build_state.build_tool=static_cast<creator::BuildTool>((static_cast<int>(build_state.build_tool)+1)%3);
+                    build_state.road_open=false;builder_stroke=false;creator_controller.clear_selection();
+                }
+                if(!desktop_build) builder_stroke=false;
+                if(desktop_build && build_state.build_tool!=creator::BuildTool::Place) {
+                    creator_controller.hide_preview();creator_controller.clear_selection();
+                    auto& state=build_state;
+                    if(IsKeyPressed(KEY_F)) {state.flying=!state.flying;state.noclip=state.flying;}
+                    // Where the crosshair meets the land (objects don't stop it).
+                    {
+                        const Vector3 from=camera.position,dir=camera_direction;
+                        float previous=from.y-world::terrain::TerrainHeight::sample(from.x,from.z);
+                        for(float d=.5F;d<=220;d+=.5F) {
+                            const Vector3 p=Vector3Add(from,Vector3Scale(dir,d));
+                            const float above=p.y-world::terrain::TerrainHeight::sample(p.x,p.z);
+                            if(previous>=0 && above<=0) {
+                                const Vector3 q=Vector3Add(from,Vector3Scale(dir,d-.5F+.5F*previous/std::max(.0001F,previous-above)));
+                                builder_cursor={q.x,world::terrain::TerrainHeight::sample(q.x,q.z),q.z};builder_cursor_on=true;break;
+                            }
+                            previous=above;
+                        }
+                    }
+                    const float wheel=GetMouseWheelMove();
+                    if(state.build_tool==creator::BuildTool::Terrain) {
+                        if(wheel!=0) state.brush=(state.brush+(wheel<0 ? 1 : -1)+creator::brush_count)%creator::brush_count;
+                        for(int k=0;k<9;++k) if(IsKeyPressed(KEY_ONE+k)) state.brush=k;
+                        if(IsKeyPressed(KEY_RIGHT_BRACKET)) state.brush_radius=std::min(40.0F,state.brush_radius+(state.brush_radius<6 ? 1.0F : 2.0F));
+                        if(IsKeyPressed(KEY_LEFT_BRACKET)) state.brush_radius=std::max(1.0F,state.brush_radius-(state.brush_radius<=6 ? 1.0F : 2.0F));
+                        const bool left=IsMouseButtonDown(MOUSE_BUTTON_LEFT),right=IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && state.brush<2;
+                        if(!left && !right) builder_stroke=false;
+                        else if(builder_cursor_on) {
+                            if(!builder_stroke) {creator_session.begin_stroke(verda_region);builder_stroke=true;builder_flatten_to=builder_cursor.y;}
+                            using Edits=world::terrain::TerrainEdits;
+                            const float x=builder_cursor.x,z=builder_cursor.z,r=state.brush_radius,step=std::min(dt,.1F);
+                            bool changed=false;
+                            switch(state.brush) {
+                                case 0: changed=Edits::raise(x,z,r,(right ? -1.5F : 1.5F)*step);break;
+                                case 1: changed=Edits::raise(x,z,r,(right ? 1.5F : -1.5F)*step);break;
+                                case 2: changed=Edits::flatten(x,z,r,builder_flatten_to,6*step);break;
+                                case 3: changed=Edits::smooth(x,z,r,5*step);break;
+                                case 4: changed=Edits::restore(x,z,r,3*step);break;
+                                default: changed=Edits::paint(x,z,r,static_cast<world::terrain::Ground>(state.brush-creator::shape_brushes+1));break;
+                            }
+                            if(changed) creator_session.stroke_changed();
+                        }
+                    } else {
+                        // Roads: click a point, then the next; each pair is a road, the chain goes on.
+                        if(wheel!=0) state.road_kind=(state.road_kind+(wheel<0 ? 1 : -1)+3)%3;
+                        if(IsKeyPressed(KEY_RIGHT_BRACKET)) state.road_width=std::min(16.0F,state.road_width+1);
+                        if(IsKeyPressed(KEY_LEFT_BRACKET)) state.road_width=std::max(3.0F,state.road_width-1);
+                        if(IsKeyPressed(KEY_G)) state.road_grade=!state.road_grade;
+                        if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) state.road_open=false;
+                        if(builder_cursor_on) {
+                            // Ends snap onto a road within 6 m: its end first, else its nearest point.
+                            float best=6;Vector3 snapped=builder_cursor;
+                            for(const auto& town:verda_region.settlements()) for(const auto& road:town.roads) {
+                                if(road.type==world::RoadType::Highway) continue;
+                                for(const Vector3 end:{road.start,road.end}) {
+                                    const float d=std::hypot(end.x-builder_cursor.x,end.z-builder_cursor.z);
+                                    if(d<best*.8F) {best=d/.8F;snapped=end;}
+                                }
+                                const float dx=road.end.x-road.start.x,dz=road.end.z-road.start.z,l2=dx*dx+dz*dz;
+                                if(l2<1e-4F) continue;
+                                const float t=std::clamp(((builder_cursor.x-road.start.x)*dx+(builder_cursor.z-road.start.z)*dz)/l2,0.0F,1.0F);
+                                const Vector3 q{road.start.x+dx*t,0,road.start.z+dz*t};
+                                const float d=std::hypot(q.x-builder_cursor.x,q.z-builder_cursor.z);
+                                if(d<best) {best=d;snapped=q;}
+                            }
+                            if(best>=6 && state.grid_step>0) {
+                                snapped.x=std::round(snapped.x/state.grid_step)*state.grid_step;snapped.z=std::round(snapped.z/state.grid_step)*state.grid_step;
+                            }
+                            builder_cursor={snapped.x,world::terrain::TerrainHeight::sample(snapped.x,snapped.z),snapped.z};
+                        }
+                        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && builder_cursor_on) {
+                            if(!state.road_open) {builder_road_from=builder_cursor;state.road_open=true;}
+                            else if(std::hypot(builder_cursor.x-builder_road_from.x,builder_cursor.z-builder_road_from.z)<2) {builder_note="Too short - pick a point further on";builder_note_time=2;}
+                            else {
+                                const Vector3 a=builder_road_from,b=builder_cursor;
+                                const bool laid=creator_session.edit(verda_region,[&]{
+                                    auto& towns=verda_region.editable_settlements();
+                                    if(towns.empty()) return false;
+                                    if(state.road_grade) world::terrain::TerrainEdits::grade(a,b,state.road_width*.5F+.75F,5);
+                                    std::size_t near=0;float nearest=std::numeric_limits<float>::max();
+                                    for(std::size_t t=0;t<towns.size();++t) {
+                                        const float d=std::hypot(towns[t].center.x-a.x,towns[t].center.z-a.z);
+                                        if(d<nearest) {nearest=d;near=t;}
+                                    }
+                                    world::Road road;
+                                    road.start={a.x,world::terrain::TerrainHeight::sample(a.x,a.z),a.z};
+                                    road.end={b.x,world::terrain::TerrainHeight::sample(b.x,b.z),b.z};
+                                    road.width=state.road_width;road.type=static_cast<world::RoadType>(state.road_kind);
+                                    towns[near].roads.push_back(road);
+                                    return true;
+                                });
+                                if(laid) {
+                                    builder_road_from={b.x,world::terrain::TerrainHeight::sample(b.x,b.z),b.z};
+                                    foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();
+                                }
+                            }
+                        }
+                    }
+                }
+                if(desktop_build && build_state.build_tool==creator::BuildTool::Place) {
                     // Minecraft-style: the ghost sits where the crosshair lands; right click places it,
                     // left click removes what the crosshair is on, middle click takes it in hand.
                     const Ray aim{camera.position,camera_direction};
                     creator_controller.aim_preview(verda_region,aim);
-                    auto& state=creator_controller.state();
+                    auto& state=build_state;
                     if(IsKeyPressed(KEY_R)) creator_controller.rotate_preview(IsKeyDown(KEY_LEFT_SHIFT) ? -state.rotation_step() : state.rotation_step());
                     if(IsKeyPressed(KEY_G)) state.grid_step=state.grid_step<=0 ? 1.0F : state.grid_step<1.5F ? 1.5F : 0.0F;
                     if(IsKeyPressed(KEY_RIGHT_BRACKET)) state.placement_height+=state.height_step();
@@ -6277,6 +6387,15 @@ void Renderer::run() {
             }
         }
 #endif
+        {
+            // The builder moved or painted the land: the chunks over it are built again (while a
+            // brush is held, a few times a second rather than every frame).
+            terrain_flush=std::max(0.0F,terrain_flush-dt);
+            float x0=0,z0=0,x1=0,z1=0;
+            if((!builder_stroke || terrain_flush<=0) && world::terrain::TerrainEdits::take_dirty(x0,z0,x1,z1)) {
+                terrain_world.rebuild_area(x0,z0,x1,z1);foliage_system.invalidate();terrain_flush=.15F;
+            }
+        }
 #ifdef OUTLAND_DEV_TOOLS
         if(game_mode==game::GameMode::DevLab && vehicle_dirty)creator_session.runtime_changed();
         creator_session.update(dt,verda_region);
@@ -8973,6 +9092,38 @@ void Renderer::run() {
             creator_controller.draw_world_overlay(
                 verda_region
             );
+            if(creator_active && builder_cursor_on) {
+                const auto& state=creator_controller.state();
+                const auto ground=[](float x,float z){return Vector3{x,world::terrain::TerrainHeight::sample(x,z)+.15F,z};};
+                if(state.build_tool==creator::BuildTool::Terrain) {
+                    // The brush: its rim on the land, and a smaller ring where it's at full strength.
+                    const Color ink=state.brush>=creator::shape_brushes ? world::terrain::TerrainEdits::ground_colour(static_cast<world::terrain::Ground>(state.brush-creator::shape_brushes+1)) : YELLOW;
+                    for(const float scale:{1.0F,.45F}) {
+                        const float r=state.brush_radius*scale;
+                        for(int k=0;k<48;++k) {
+                            const float a0=k*2*PI/48,a1=(k+1)*2*PI/48;
+                            DrawLine3D(ground(builder_cursor.x+std::cos(a0)*r,builder_cursor.z+std::sin(a0)*r),ground(builder_cursor.x+std::cos(a1)*r,builder_cursor.z+std::sin(a1)*r),scale<1 ? Fade(ink,.6F) : ink);
+                        }
+                    }
+                    DrawLine3D(builder_cursor,Vector3Add(builder_cursor,{0,2,0}),ink);
+                } else if(state.build_tool==creator::BuildTool::Road) {
+                    DrawCylinderWires(builder_cursor,.6F,.6F,.4F,10,YELLOW);
+                    if(state.road_open) {
+                        // The road to be: its edges on the land.
+                        const Vector3 a=builder_road_from,b=builder_cursor;
+                        const float dx=b.x-a.x,dz=b.z-a.z,length=std::max(.01F,std::hypot(dx,dz));
+                        const float sx=dz/length*state.road_width*.5F,sz=-dx/length*state.road_width*.5F;
+                        const int steps=std::max(1,static_cast<int>(length/2));
+                        for(int k=0;k<steps;++k) {
+                            const float t0=static_cast<float>(k)/steps,t1=static_cast<float>(k+1)/steps;
+                            for(const float side:{-1.0F,1.0F})
+                                DrawLine3D(ground(a.x+dx*t0+sx*side,a.z+dz*t0+sz*side),ground(a.x+dx*t1+sx*side,a.z+dz*t1+sz*side),YELLOW);
+                            DrawLine3D(ground(a.x+dx*t0,a.z+dz*t0),ground(a.x+dx*t1,a.z+dz*t1),Fade(YELLOW,.5F));
+                        }
+                        DrawCylinderWires(a,.6F,.6F,.4F,10,ORANGE);
+                    }
+                }
+            }
 
             draw_creator_model_preview(
                 creator_controller, character_registry

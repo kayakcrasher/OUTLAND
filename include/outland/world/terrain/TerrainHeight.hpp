@@ -12,6 +12,9 @@ public:
         float world_x,
         float world_z
     );
+    // The island as generated, without the builder's edits (TerrainEdits).
+    [[nodiscard]]
+    static float generated(float world_x, float world_z);
     // How far (0..1) the building pads (towns, hamlets, ranches) level the land here.
     [[nodiscard]]
     static float pad_weight(float world_x, float world_z);

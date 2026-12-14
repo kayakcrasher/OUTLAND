@@ -1,4 +1,5 @@
 #include "outland/creator/CreatorTouchUI.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include "outland/input/TouchLayout.hpp"
 
@@ -327,7 +328,8 @@ void CreatorTouchUI::update(
         if(key_pressed(KEY_DELETE))actions_.erase=true;
         if(IsKeyDown(KEY_LEFT_CONTROL) && key_pressed(KEY_Z))actions_.undo=true;
         if(IsKeyDown(KEY_LEFT_CONTROL) && key_pressed(KEY_Y))actions_.redo=true;
-        // The wheel walks the hotbar.
+        // The wheel walks the hotbar (the terrain and road tools use it for brushes and kinds).
+        if(controller.state().build_tool!=BuildTool::Place) return;
         const float wheel=GetMouseWheelMove();
         if(wheel!=0) {
             const int n=static_cast<int>(CreatorController::hotbar_size);
@@ -970,7 +972,7 @@ void CreatorTouchUI::draw(
     const int screen_width=static_cast<int>(physical_width/scale),screen_height=static_cast<int>(physical_height/scale);
     rlPushMatrix();rlScalef(scale,scale,1);
     if(desktop_) {
-        draw_hotbar(controller,screen_width,screen_height);
+        if(controller.state().build_tool==BuildTool::Place) draw_hotbar(controller,screen_width,screen_height);
         if(inventory_open_) draw_inventory(controller,screen_width,screen_height);
         else draw_desktop_hud(controller,screen_width,screen_height);
         rlPopMatrix();
@@ -1000,6 +1002,63 @@ void CreatorTouchUI::draw(
 }
 
 void CreatorTouchUI::draw_desktop_hud(const CreatorController& controller,const int screen_width,const int screen_height) const {
+    const auto& tool_state=controller.state();
+    {
+        // Which tool is in hand (T changes it), over the bottom of the screen.
+        const char* tools[3]{"BUILD","TERRAIN","ROAD"};
+        const int active=static_cast<int>(tool_state.build_tool);
+        int x=screen_width/2-150;
+        for(int t=0;t<3;++t) {
+            const Rectangle chip{static_cast<float>(x),static_cast<float>(screen_height-142),96,22};
+            DrawRectangleRec(chip,t==active ? Fade(YELLOW,.85F) : Fade(BLACK,.5F));
+            const int w=MeasureText(tools[t],14);
+            DrawText(tools[t],static_cast<int>(chip.x+48)-w/2,static_cast<int>(chip.y+4),14,t==active ? BLACK : RAYWHITE);
+            x+=102;
+        }
+        DrawText("T",screen_width/2+162,screen_height-138,14,Fade(RAYWHITE,.6F));
+    }
+    if(tool_state.build_tool!=BuildTool::Place) {
+        const int y=screen_height-112;
+        std::string first;const char* keys="";
+        if(tool_state.build_tool==BuildTool::Terrain) {
+            first=std::string(brush_name(tool_state.brush))+TextFormat("   -   brush %.0f m",tool_state.brush_radius);
+            keys="LEFT CLICK (hold) use the brush   RIGHT CLICK (hold) the opposite of raise / lower   WHEEL or 1-9 brush   [ ] size   CTRL+Z undo a stroke";
+            // The brushes, as chips; paints in their colours.
+            const int chip=48,gap=4,total=brush_count*(chip+gap)-gap;
+            for(int b=0;b<brush_count;++b) {
+                const Rectangle r{static_cast<float>(screen_width/2-total/2+b*(chip+gap)),static_cast<float>(screen_height-66),static_cast<float>(chip),52};
+                const bool on=b==tool_state.brush;
+                const Color fill=b>=shape_brushes ? world::terrain::TerrainEdits::ground_colour(static_cast<world::terrain::Ground>(b-shape_brushes+1)) : Color{30,34,32,220};
+                DrawRectangleRec(r,fill);
+                DrawRectangleLinesEx(r,on ? 3.0F : 1.0F,on ? YELLOW : LIGHTGRAY);
+                std::string label=b<shape_brushes ? brush_name(b) : brush_name(b)+6;
+                if(label.size()>7) label.resize(6);
+                const int w=MeasureText(label.c_str(),10);
+                DrawRectangle(static_cast<int>(r.x+1),static_cast<int>(r.y+r.height-15),chip-2,14,Fade(BLACK,.5F));
+                DrawText(label.c_str(),static_cast<int>(r.x+chip/2)-w/2,static_cast<int>(r.y+r.height-13),10,RAYWHITE);
+                if(b<9) DrawText(TextFormat("%d",b+1),static_cast<int>(r.x+4),static_cast<int>(r.y+3),10,on ? YELLOW : GRAY);
+            }
+        } else {
+            first=std::string(road_kind_name(tool_state.road_kind))+TextFormat(" road   -   %.0f m wide   -   ",tool_state.road_width)+
+                  (tool_state.road_grade ? "levels the land" : "follows the land")+(tool_state.road_open ? "   -   drawing" : "");
+            keys="LEFT CLICK a point, then the next (ends snap onto roads)   RIGHT CLICK stop   WHEEL kind   [ ] width   G level   CTRL+Z undo";
+            for(int k=0;k<3;++k) {
+                const Rectangle r{static_cast<float>(screen_width/2-150+k*102),static_cast<float>(screen_height-60),96,40};
+                const bool on=k==tool_state.road_kind;
+                DrawRectangleRec(r,k==0 ? Color{161,128,83,255} : k==1 ? Color{157,151,127,255} : Color{76,80,77,255});
+                DrawRectangleLinesEx(r,on ? 3.0F : 1.0F,on ? YELLOW : LIGHTGRAY);
+                const int w=MeasureText(road_kind_name(k),14);
+                DrawText(road_kind_name(k),static_cast<int>(r.x+48)-w/2,static_cast<int>(r.y+13),14,RAYWHITE);
+            }
+        }
+        const int w1=MeasureText(first.c_str(),18);
+        DrawRectangle(screen_width/2-w1/2-10,y-4,w1+20,26,Fade(BLACK,.5F));
+        DrawText(first.c_str(),screen_width/2-w1/2,y,18,RAYWHITE);
+        const int w2=MeasureText(keys,12);
+        DrawText(keys,screen_width/2-w2/2,y+26,12,Fade(RAYWHITE,.75F));
+        if(!status_.empty()) DrawText(status_.c_str(),16,screen_height-26,14,Fade(YELLOW,.85F));
+        return;
+    }
     // Above the hotbar: what's in hand, the session's status and the keys, in two quiet lines.
     const auto* asset=controller.selected_asset();
     const auto& state=controller.state();
@@ -1011,7 +1070,7 @@ void CreatorTouchUI::draw_desktop_hud(const CreatorController& controller,const 
     const int w1=MeasureText(first.c_str(),18);
     DrawRectangle(screen_width/2-w1/2-10,y-4,w1+20,26,Fade(BLACK,.5F));
     DrawText(first.c_str(),screen_width/2-w1/2,y,18,controller.preview().blocked ? Color{255,120,100,255} : RAYWHITE);
-    const char* keys="RIGHT CLICK place   LEFT CLICK remove   MIDDLE pick   WHEEL / 1-8 hotbar   E assets   R rotate   G grid   [ ] height   F fly   CTRL+Z undo";
+    const char* keys="RIGHT CLICK place   LEFT CLICK remove   MIDDLE pick   WHEEL / 1-8 hotbar   E assets   R rotate   G grid   [ ] height   F fly   T terrain / roads   CTRL+Z undo";
     const int w2=MeasureText(keys,12);
     DrawText(keys,screen_width/2-w2/2,y+26,12,Fade(RAYWHITE,.75F));
     if(!status_.empty()) DrawText(status_.c_str(),16,screen_height-26,14,Fade(YELLOW,.85F));

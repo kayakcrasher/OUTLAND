@@ -1,6 +1,7 @@
 #include "outland/world/terrain/TerrainChunk.hpp"
 
 #include "outland/world/terrain/TerrainHeight.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 
 #include "outland/engine/render/WorldShading.hpp"
 #include <raylib.h>
@@ -78,6 +79,22 @@ void TerrainChunk::build() {
         mesh.normals[v*3]=normal.x;mesh.normals[v*3+1]=normal.y;mesh.normals[v*3+2]=normal.z;
         mesh.texcoords[v*2]=static_cast<float>(x)/cells;mesh.texcoords[v*2+1]=static_cast<float>(z)/cells;
     }
+    // Painted ground (the builder's TerrainEdits): vertex colours, the island's green elsewhere.
+    constexpr Color natural{112,151,77,255};
+    bool painted=false;
+    if(!TerrainEdits::empty()) {
+        std::vector<unsigned char> colours(static_cast<std::size_t>(mesh.vertexCount)*4);
+        for(int z=0;z<side;++z) for(int x=0;x<side;++x) {
+            Color c=natural;
+            painted|=TerrainEdits::colour_at(origin_x+x*step,origin_z+z*step,natural,c);
+            const auto v=static_cast<std::size_t>(z*side+x)*4;
+            colours[v]=c.r;colours[v+1]=c.g;colours[v+2]=c.b;colours[v+3]=255;
+        }
+        if(painted) {
+            mesh.colors=static_cast<unsigned char*>(MemAlloc(mesh.vertexCount*4));
+            std::copy(colours.begin(),colours.end(),mesh.colors);
+        }
+    }
     for(int z=0;z<cells;++z) for(int x=0;x<cells;++x) {
         const int i=(z*cells+x)*6,v=z*side+x;
         mesh.indices[i]=v;mesh.indices[i+1]=v+side;mesh.indices[i+2]=v+1;
@@ -85,7 +102,7 @@ void TerrainChunk::build() {
     }
     UploadMesh(&mesh,false);
     model_=LoadModelFromMesh(mesh);
-    model_.materials[0].maps[MATERIAL_MAP_DIFFUSE].color={112,151,77,255};
+    model_.materials[0].maps[MATERIAL_MAP_DIFFUSE].color=painted ? WHITE : natural;
     engine::render::shade_model(model_);
     loaded_=true;
 }

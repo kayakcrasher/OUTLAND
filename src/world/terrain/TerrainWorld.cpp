@@ -98,6 +98,15 @@ void TerrainWorld::draw(const engine::ViewFrustum* view) const {
         }
     }
 }
+void TerrainWorld::rebuild_area(float min_x, float min_z, float max_x, float max_z) {
+    // A chunk's shading reads one grid step past its edge: a margin catches the neighbours.
+    min_x -= 4; min_z -= 4; max_x += 4; max_z += 4;
+    for (auto& c : chunks_) {
+        const float x0 = c->chunk_x() * c->size(), z0 = c->chunk_z() * c->size();
+        if (x0 > max_x || z0 > max_z || x0 + c->size() < min_x || z0 + c->size() < min_z) continue;
+        c = std::make_unique<TerrainChunk>(c->chunk_x(), c->chunk_z(), c->size(), c->resolution());
+    }
+}
 float TerrainWorld::height_at(float x, float z) const { return TerrainHeight::sample(x, z); }
 int TerrainWorld::chunk_count() const { return static_cast<int>(chunks_.size()); }
 } // namespace outland::world::terrain

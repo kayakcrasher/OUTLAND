@@ -5,19 +5,27 @@
 #include <filesystem>
 namespace outland::creator {
 void CreatorSession::changed(){dirty_=true;quiet_=0;status_="Unsaved changes - autosaving";}
+void CreatorSession::put(world::VerdaRegion& region,Snapshot snapshot) {
+    region.editable_settlements()=std::move(snapshot.settlements);
+    world::terrain::TerrainEdits::replace(std::move(snapshot.land));
+}
+void CreatorSession::begin_stroke(const world::VerdaRegion& region) {
+    if(undo_.size()==16)undo_.erase(undo_.begin());
+    undo_.push_back(take(region));redo_.clear();
+}
 bool CreatorSession::edit(world::VerdaRegion& region,const std::function<bool()>& operation) {
-    auto before=region.settlements();
+    auto before=take(region);
     if(!operation()){status_="No change - select an object or asset first";return false;}
     if(undo_.size()==16)undo_.erase(undo_.begin());
     undo_.push_back(std::move(before));redo_.clear();changed();return true;
 }
 bool CreatorSession::undo(world::VerdaRegion& region) {
     if(undo_.empty()){status_="Nothing to undo";return false;}
-    redo_.push_back(region.settlements());region.editable_settlements()=std::move(undo_.back());undo_.pop_back();changed();return true;
+    redo_.push_back(take(region));put(region,std::move(undo_.back()));undo_.pop_back();changed();return true;
 }
 bool CreatorSession::redo(world::VerdaRegion& region) {
     if(redo_.empty()){status_="Nothing to redo";return false;}
-    undo_.push_back(region.settlements());region.editable_settlements()=std::move(redo_.back());redo_.pop_back();changed();return true;
+    undo_.push_back(take(region));put(region,std::move(redo_.back()));redo_.pop_back();changed();return true;
 }
 bool CreatorSession::save(const world::VerdaRegion& region) {
     const bool result=CreatorMapIO::save(region,path_);

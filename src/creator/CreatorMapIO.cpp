@@ -18,6 +18,8 @@
 #include <unordered_set>
 #include <limits>
 #include <cmath>
+#include <algorithm>
+#include "outland/world/terrain/TerrainEdits.hpp"
 
 namespace outland::creator {
 
@@ -26,7 +28,7 @@ namespace {
 constexpr std::string_view magic =
     "OUTLAND_CREATOR_MAP";
 
-constexpr int version = 7; // 7: PURPOSE records (authored building purposes)
+constexpr int version = 8; // 7: PURPOSE records (authored building purposes); 8: TERRAIN (the builder's land edits)
 
 constexpr std::string_view creator_prefix =
     "creator_";
@@ -315,6 +317,16 @@ bool CreatorMapIO::save(
         for(const auto& marker:settlement.gameplay_markers) purpose(marker.id,marker.purpose);
     }
 
+    // The land: each touched 2 m grid point, its rise and its paint (sorted, so files diff well).
+    {
+        std::vector<std::pair<world::terrain::TerrainEdits::Key,world::terrain::TerrainCell>> land(
+            world::terrain::TerrainEdits::cells().begin(),world::terrain::TerrainEdits::cells().end());
+        std::sort(land.begin(),land.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+        for(const auto& [k,cell]:land)
+            output<<"TERRAIN "<<world::terrain::TerrainEdits::key_x(k)<<' '<<world::terrain::TerrainEdits::key_z(k)<<' '
+                  <<cell.raise<<' '<<static_cast<int>(cell.ground)<<'\n';
+    }
+
     output.flush();
 
     if (!output) {
@@ -375,7 +387,7 @@ bool CreatorMapIO::load(
 
     if (
         file_magic != magic ||
-        (file_version != 3 && file_version != 4 && file_version != 5 && file_version != 6 && file_version != version)
+        (file_version < 3 || file_version > version)
     ) {
         return false;
     }
@@ -399,8 +411,16 @@ bool CreatorMapIO::load(
         coastal_layout=flag==1;
     }
     std::string record;
+    world::terrain::TerrainEdits::Cells land;
 
     while (input >> record) {
+        if(file_version>=8 && full_snapshot && record=="TERRAIN") {
+            int x=0,z=0,ground=0;float raise=0;
+            input>>x>>z>>raise>>ground;
+            if(!input || !std::isfinite(raise) || std::abs(raise)>500 || ground<0 || ground>=world::terrain::ground_count) return false;
+            land[world::terrain::TerrainEdits::key(x,z)]={raise,static_cast<world::terrain::Ground>(ground)};
+            continue;
+        }
         if(full_snapshot && record=="SETTLEMENT") {
             world::Settlement settlement;int state=0;
             input >> std::quoted(settlement.id) >> std::quoted(settlement.name)
@@ -700,6 +720,7 @@ bool CreatorMapIO::load(
         for(std::size_t i=0;i<snapshot.size();++i)region.settlements_[i]=std::move(snapshot[i]);
         region.coastal_layout_=coastal_layout;
         world::terrain::TerrainHeight::set_coastal_layout(coastal_layout);
+        world::terrain::TerrainEdits::replace(std::move(land));   // a map without TERRAIN has the island as generated
         return true;
     }
     auto& settlements =

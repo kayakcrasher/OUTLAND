@@ -15,6 +15,7 @@
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Ballparks.hpp"
 
 namespace outland::world::foliage {
@@ -365,6 +366,7 @@ void FoliageSystem::draw(
                 bool allowed=!physics::WorldCollision::blocked({world_x,0,world_z},region,.35F);
                 if(allowed && (highways::paved_ground(world_x,world_z) || highways::network(region).on_apron(world_x,world_z))) allowed=false;   // a gore, a roundabout, a drive-in's apron
                 if(allowed && region.coastal_layout() && layout::on_quay(world_x,world_z)) allowed=false;   // Porto Luma's concrete quay
+                if(allowed && !terrain::TerrainEdits::grassy(world_x,world_z)) allowed=false;   // painted bare in the builder
                 if(allowed && terrain::TerrainHeight::coastal_layout())   // a ballpark's mown field and its car park
                     for(const auto& park:ballpark::parks) if(ballpark::footprint_distance(park,world_x,world_z)<1) {allowed=false;break;}
                 if(allowed) for(const auto& town:region.settlements()) {

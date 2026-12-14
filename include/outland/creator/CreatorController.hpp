@@ -119,6 +119,8 @@ public:
     // PC builder (crosshair): the ghost goes where the ray lands, on the ground, on top of a
     // building or model it hits, or beside it when the ray meets a wall - like stacking blocks.
     bool aim_preview(const world::VerdaRegion& region,Ray ray);
+    // The terrain and road tools: no model ghost.
+    void hide_preview() {preview_.valid=false;}
 
     // Middle click: the registry entry of whatever the ray hits (a model or a procedural
     // building), put in the current hotbar slot. False when nothing placeable is there.

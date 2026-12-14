@@ -1,5 +1,6 @@
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/RegionGeometry.hpp"
 #include "outland/world/assets/VerdanArchitecture.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -183,7 +184,10 @@ void draw_road(
     using Key=std::array<float,6>;
     static std::map<Key,std::map<int,std::array<Vector3,2>>> ribbons;
     static bool coast=terrain::TerrainHeight::coastal_layout();
-    if(coast!=terrain::TerrainHeight::coastal_layout()) {ribbons.clear();coast=terrain::TerrainHeight::coastal_layout();}
+    static std::uint64_t land=terrain::TerrainEdits::revision();
+    if(coast!=terrain::TerrainHeight::coastal_layout() || land!=terrain::TerrainEdits::revision()) {
+        ribbons.clear();coast=terrain::TerrainHeight::coastal_layout();land=terrain::TerrainEdits::revision();   // the land moved under it
+    }
     const Key key{road.start.x,road.start.z,road.end.x,road.end.z,road.width,static_cast<float>(segments)};
     if(!ribbons.contains(key) && ribbons.size()>=64) ribbons.clear();
     auto& ribbon=ribbons[key];

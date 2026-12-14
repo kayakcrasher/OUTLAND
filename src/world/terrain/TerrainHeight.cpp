@@ -1,7 +1,9 @@
 #include "outland/world/terrain/TerrainHeight.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Highways.hpp"
 
 #include <cmath>
+#include <vector>
 #include <algorithm>
 #include <string_view>
 #include "outland/world/VerdaLayout.hpp"
@@ -177,6 +179,14 @@ float TerrainHeight::unbedded(
 }
 
 float TerrainHeight::sample(
+    const float world_x,
+    const float world_z
+) {
+    // The builder's edits ride on top of everything the island generates.
+    return generated(world_x, world_z) + TerrainEdits::raise_at(world_x, world_z);
+}
+
+float TerrainHeight::generated(
     const float world_x,
     const float world_z
 ) {
@@ -428,5 +438,241 @@ float TerrainHeight::land(
     }
     return height;
 }
+
+} // namespace outland::world::terrain
+
+// ============================================================
+// THE BUILDER'S EDITS
+// ============================================================
+
+namespace outland::world::terrain {
+
+namespace {
+float ease(float v) {v=std::clamp(v,0.0F,1.0F);return v*v*(3-2*v);}
+TerrainEdits::Cells edit_cells;
+std::uint64_t edit_revision = 0;
+bool dirty = false;
+float dirty_min_x = 0, dirty_min_z = 0, dirty_max_x = 0, dirty_max_z = 0;
+void mark(float x, float z, float radius) {
+    if (!dirty) {dirty = true; dirty_min_x = x - radius; dirty_max_x = x + radius; dirty_min_z = z - radius; dirty_max_z = z + radius;}
+    else {
+        dirty_min_x = std::min(dirty_min_x, x - radius); dirty_max_x = std::max(dirty_max_x, x + radius);
+        dirty_min_z = std::min(dirty_min_z, z - radius); dirty_max_z = std::max(dirty_max_z, z + radius);
+    }
+    ++edit_revision;
+}
+const TerrainCell* find(int i, int j) {
+    const auto found = edit_cells.find(TerrainEdits::key(i, j));
+    return found == edit_cells.end() ? nullptr : &found->second;
+}
+// Every grid point within `radius` of (x, z), with its brush weight (1 in the middle, 0 at the rim).
+template <class F> bool each_point(float x, float z, float radius, F&& visit) {
+    radius = std::clamp(radius, TerrainEdits::cell * .5F, 60.0F);
+    bool changed = false;
+    const int i0 = static_cast<int>(std::floor((x - radius) / TerrainEdits::cell)), i1 = static_cast<int>(std::ceil((x + radius) / TerrainEdits::cell));
+    const int j0 = static_cast<int>(std::floor((z - radius) / TerrainEdits::cell)), j1 = static_cast<int>(std::ceil((z + radius) / TerrainEdits::cell));
+    for (int i = i0; i <= i1; ++i) for (int j = j0; j <= j1; ++j) {
+        const float px = static_cast<float>(i) * TerrainEdits::cell, pz = static_cast<float>(j) * TerrainEdits::cell;
+        const float d = std::hypot(px - x, pz - z);
+        if (d > radius) continue;
+        const float w = ease(1 - d / radius);
+        if (w <= 0) continue;
+        changed |= visit(i, j, px, pz, w);
+    }
+    if (changed) mark(x, z, radius + TerrainEdits::cell);
+    return changed;
+}
+void tidy(int i, int j) {
+    const auto found = edit_cells.find(TerrainEdits::key(i, j));
+    if (found != edit_cells.end() && std::abs(found->second.raise) < .001F && found->second.ground == Ground::Natural) edit_cells.erase(found);
+}
+}
+
+const TerrainEdits::Cells& TerrainEdits::cells() { return edit_cells; }
+bool TerrainEdits::empty() { return edit_cells.empty(); }
+
+void TerrainEdits::replace(Cells cells) {
+    // Whatever differs between the old layer and the new one is rebuilt.
+    const auto touch = [](Key k) {mark(static_cast<float>(key_x(k)) * cell, static_cast<float>(key_z(k)) * cell, cell * 2);};
+    for (const auto& [k, value] : edit_cells) {const auto other = cells.find(k); if (other == cells.end() || !(other->second == value)) touch(k);}
+    for (const auto& [k, value] : cells) if (!edit_cells.contains(k)) touch(k);
+    edit_cells = std::move(cells);
+    ++edit_revision;
+}
+
+float TerrainEdits::raise_at(float x, float z) {
+    if (edit_cells.empty()) return 0;
+    const float gx = x / cell, gz = z / cell;
+    const int i = static_cast<int>(std::floor(gx)), j = static_cast<int>(std::floor(gz));
+    const float fx = gx - static_cast<float>(i), fz = gz - static_cast<float>(j);
+    const auto r = [](int a, int b) {const auto* c = find(a, b); return c ? c->raise : 0.0F;};
+    const float a = r(i, j), b = r(i + 1, j), c = r(i, j + 1), d = r(i + 1, j + 1);
+    if (a == 0 && b == 0 && c == 0 && d == 0) return 0;
+    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+}
+
+Color TerrainEdits::ground_colour(Ground ground) {
+    switch (ground) {
+        case Ground::Grass: return {96, 146, 62, 255};
+        case Ground::Meadow: return {150, 168, 82, 255};
+        case Ground::Dirt: return {132, 102, 70, 255};
+        case Ground::Sand: return {214, 196, 146, 255};
+        case Ground::Rock: return {124, 122, 116, 255};
+        case Ground::Gravel: return {162, 156, 138, 255};
+        case Ground::Snow: return {236, 240, 244, 255};
+        case Ground::Mud: return {92, 74, 54, 255};
+        default: return {112, 151, 77, 255};
+    }
+}
+
+const char* TerrainEdits::ground_name(Ground ground) {
+    switch (ground) {
+        case Ground::Grass: return "Grass";
+        case Ground::Meadow: return "Meadow";
+        case Ground::Dirt: return "Dirt";
+        case Ground::Sand: return "Sand";
+        case Ground::Rock: return "Rock";
+        case Ground::Gravel: return "Gravel";
+        case Ground::Snow: return "Snow";
+        case Ground::Mud: return "Mud";
+        default: return "Natural";
+    }
+}
+
+bool TerrainEdits::colour_at(float x, float z, Color natural, Color& out) {
+    if (edit_cells.empty()) return false;
+    const float gx = x / cell, gz = z / cell;
+    const int i = static_cast<int>(std::floor(gx)), j = static_cast<int>(std::floor(gz));
+    const float fx = gx - static_cast<float>(i), fz = gz - static_cast<float>(j);
+    bool painted = false;
+    float r = 0, g = 0, b = 0;
+    const int di[4]{0, 1, 0, 1}, dj[4]{0, 0, 1, 1};
+    for (int k = 0; k < 4; ++k) {
+        const auto* c = find(i + di[k], j + dj[k]);
+        Color colour = natural;
+        if (c && c->ground != Ground::Natural) {colour = ground_colour(c->ground); painted = true;}
+        const float w = (di[k] ? fx : 1 - fx) * (dj[k] ? fz : 1 - fz);
+        r += colour.r * w; g += colour.g * w; b += colour.b * w;
+    }
+    if (!painted) return false;
+    out = {static_cast<unsigned char>(std::clamp(r, 0.0F, 255.0F)), static_cast<unsigned char>(std::clamp(g, 0.0F, 255.0F)),
+           static_cast<unsigned char>(std::clamp(b, 0.0F, 255.0F)), 255};
+    return true;
+}
+
+bool TerrainEdits::grassy(float x, float z) {
+    if (edit_cells.empty()) return true;
+    const auto* c = find(static_cast<int>(std::lround(x / cell)), static_cast<int>(std::lround(z / cell)));
+    return !c || c->ground == Ground::Natural || c->ground == Ground::Grass || c->ground == Ground::Meadow;
+}
+
+bool TerrainEdits::raise(float x, float z, float radius, float amount) {
+    if (amount == 0 || !std::isfinite(amount)) return false;
+    return each_point(x, z, radius, [&](int i, int j, float, float, float w) {
+        auto& c = edit_cells[key(i, j)];
+        c.raise = std::clamp(c.raise + amount * w, -200.0F, 200.0F);
+        tidy(i, j);
+        return true;
+    });
+}
+
+bool TerrainEdits::flatten(float x, float z, float radius, float target, float rate) {
+    if (!std::isfinite(target)) return false;
+    rate = std::clamp(rate, 0.0F, 1.0F);
+    return each_point(x, z, radius, [&](int i, int j, float px, float pz, float w) {
+        const float now = TerrainHeight::sample(px, pz);
+        const float step = (target - now) * std::min(1.0F, rate * (.35F + w));
+        if (std::abs(step) < .0005F) return false;
+        auto& c = edit_cells[key(i, j)];
+        c.raise = std::clamp(c.raise + step, -200.0F, 200.0F);
+        tidy(i, j);
+        return true;
+    });
+}
+
+bool TerrainEdits::smooth(float x, float z, float radius, float rate) {
+    rate = std::clamp(rate, 0.0F, 1.0F);
+    // Each point eased toward the mean of its neighbours (read before anything moves).
+    std::vector<std::pair<Key, float>> steps;
+    each_point(x, z, radius, [&](int i, int j, float px, float pz, float w) {
+        const float now = TerrainHeight::sample(px, pz);
+        float mean = 0;
+        for (int di = -1; di <= 1; ++di) for (int dj = -1; dj <= 1; ++dj) mean += TerrainHeight::sample(px + di * cell * 1.5F, pz + dj * cell * 1.5F);
+        mean /= 9;
+        steps.emplace_back(key(i, j), (mean - now) * rate * w);
+        return false;
+    });
+    bool changed = false;
+    for (const auto& [k, step] : steps) {
+        if (std::abs(step) < .0005F) continue;
+        auto& c = edit_cells[k];
+        c.raise = std::clamp(c.raise + step, -200.0F, 200.0F);
+        tidy(key_x(k), key_z(k));
+        changed = true;
+    }
+    if (changed) mark(x, z, radius + cell);
+    return changed;
+}
+
+bool TerrainEdits::restore(float x, float z, float radius, float rate) {
+    rate = std::clamp(rate, 0.0F, 1.0F);
+    return each_point(x, z, radius, [&](int i, int j, float, float, float w) {
+        const auto found = edit_cells.find(key(i, j));
+        if (found == edit_cells.end()) return false;
+        auto& c = found->second;
+        c.raise -= c.raise * std::min(1.0F, rate * (.35F + w));
+        if (std::abs(c.raise) < .01F) c.raise = 0;
+        if (w > .3F) c.ground = Ground::Natural;
+        tidy(i, j);
+        return true;
+    });
+}
+
+bool TerrainEdits::paint(float x, float z, float radius, Ground ground) {
+    return each_point(x, z, radius, [&](int i, int j, float, float, float w) {
+        if (w < .15F) return false;
+        auto& c = edit_cells[key(i, j)];
+        if (c.ground == ground) {tidy(i, j); return false;}
+        c.ground = ground;
+        tidy(i, j);
+        return true;
+    });
+}
+
+bool TerrainEdits::grade(Vector3 a, Vector3 b, float half, float shoulder) {
+    const float dx = b.x - a.x, dz = b.z - a.z, length2 = dx * dx + dz * dz;
+    if (length2 < .01F || half <= 0) return false;
+    const float reach = half + std::max(0.0F, shoulder);
+    const float min_x = std::min(a.x, b.x) - reach, max_x = std::max(a.x, b.x) + reach;
+    const float min_z = std::min(a.z, b.z) - reach, max_z = std::max(a.z, b.z) + reach;
+    bool changed = false;
+    for (int i = static_cast<int>(std::floor(min_x / cell)); i <= static_cast<int>(std::ceil(max_x / cell)); ++i)
+        for (int j = static_cast<int>(std::floor(min_z / cell)); j <= static_cast<int>(std::ceil(max_z / cell)); ++j) {
+            const float px = static_cast<float>(i) * cell, pz = static_cast<float>(j) * cell;
+            const float t = std::clamp(((px - a.x) * dx + (pz - a.z) * dz) / length2, 0.0F, 1.0F);
+            const float d = std::hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
+            if (d > reach) continue;
+            const float target = a.y + (b.y - a.y) * t;
+            auto& c = edit_cells[key(i, j)];
+            const float base = TerrainHeight::generated(px, pz);
+            const float wanted = target - base;
+            const float blend = d <= half ? 1.0F : 1 - ease((d - half) / std::max(.01F, shoulder));
+            // The shoulders only ever pull toward the bed, never past what was there.
+            c.raise = std::clamp(c.raise + (wanted - c.raise) * blend, -200.0F, 200.0F);
+            tidy(i, j);
+            changed = true;
+        }
+    if (changed) mark((a.x + b.x) * .5F, (a.z + b.z) * .5F, std::sqrt(length2) * .5F + reach + cell);
+    return changed;
+}
+
+bool TerrainEdits::take_dirty(float& min_x, float& min_z, float& max_x, float& max_z) {
+    if (!dirty) return false;
+    min_x = dirty_min_x; min_z = dirty_min_z; max_x = dirty_max_x; max_z = dirty_max_z;
+    dirty = false;
+    return true;
+}
+
+std::uint64_t TerrainEdits::revision() { return edit_revision; }
 
 } // namespace outland::world::terrain

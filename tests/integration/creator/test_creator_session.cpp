@@ -1,6 +1,9 @@
 #include "outland/creator/CreatorSession.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include <cassert>
+#include <cmath>
+#include "outland/world/terrain/TerrainEdits.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -71,6 +74,40 @@ int main() {
         world::VerdaRegion own;assert(creator::CreatorMapIO::load(own,publisher.path()));
         has_parked=false;for(const auto& settlement:own.settlements()) for(const auto& asset:settlement.assets) has_parked|=asset.id==parked.id;
         assert(has_parked);
+    }
+    {
+        // The land: brushes, paint, a road's bed, saved with the map and undone by the session.
+        using world::terrain::TerrainEdits;using world::terrain::TerrainHeight;using world::terrain::Ground;
+        TerrainEdits::replace({});
+        const float before=TerrainHeight::sample(40,40);
+        assert(TerrainEdits::raise(40,40,6,2));
+        assert(std::fabs(TerrainHeight::sample(40,40)-(before+2))<.05F);          // full strength in the middle
+        assert(std::fabs(TerrainHeight::sample(60,60)-TerrainHeight::generated(60,60))<1e-4F);   // untouched further off
+        assert(TerrainEdits::paint(40,40,4,Ground::Sand) && !TerrainEdits::grassy(40,40) && TerrainEdits::grassy(80,80));
+        Color c{};assert(TerrainEdits::colour_at(40,40,{0,0,0,255},c) && c.r==TerrainEdits::ground_colour(Ground::Sand).r);
+        assert(TerrainEdits::flatten(40,40,6,before,1));
+        assert(std::fabs(TerrainHeight::sample(40,40)-before)<.05F);
+        // A road's bed runs straight between its ends.
+        const Vector3 a{100,TerrainHeight::sample(100,100)+3,100},b{140,TerrainHeight::sample(140,100)-1,100};
+        assert(TerrainEdits::grade(a,b,4,5));
+        assert(std::fabs(TerrainHeight::sample(120,100)-(a.y+b.y)*.5F)<.05F);
+        float x0,z0,x1,z1;assert(TerrainEdits::take_dirty(x0,z0,x1,z1) && x0<=100 && x1>=140);assert(!TerrainEdits::take_dirty(x0,z0,x1,z1));
+        // Saved and loaded with the map; a map without TERRAIN brings the island back.
+        world::VerdaRegion land;
+        const auto map=dir/"terrain.map";
+        assert(creator::CreatorMapIO::save(land,map.string()));
+        const auto saved=TerrainEdits::cells();
+        TerrainEdits::replace({});assert(TerrainEdits::empty());
+        assert(creator::CreatorMapIO::load(land,map.string()));
+        assert(TerrainEdits::cells().size()==saved.size() && std::fabs(TerrainHeight::sample(120,100)-(a.y+b.y)*.5F)<.05F);
+        // Undo takes a whole stroke back, the land with it.
+        creator::CreatorSession shaper((dir/"shaper/maps/verda_creator.map").string());
+        shaper.begin_stroke(land);
+        assert(TerrainEdits::raise(200,200,5,1) && TerrainEdits::raise(200,200,5,1));shaper.stroke_changed();
+        assert(TerrainHeight::sample(200,200)>TerrainHeight::generated(200,200)+1.9F);
+        assert(shaper.undo(land) && std::fabs(TerrainHeight::sample(200,200)-TerrainHeight::generated(200,200))<1e-4F);
+        assert(shaper.redo(land) && TerrainHeight::sample(200,200)>TerrainHeight::generated(200,200)+1.9F);
+        TerrainEdits::replace({});
     }
     std::filesystem::remove_all(dir);
     std::cout<<"[PASS] Full-world persistence, generated edits/deletions/roads, undo/redo, autosave, stable path and transactional failures\n";

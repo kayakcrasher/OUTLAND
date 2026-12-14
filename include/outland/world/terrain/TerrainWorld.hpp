@@ -22,6 +22,8 @@ public:
     // Metres from the camera the streamed land surely reaches (its chunk's far edges aside).
     [[nodiscard]] float reach() const { return static_cast<float>(radius_) * kChunkSize; }
     void update(Vector3 position);
+    // The builder changed the land here: the chunks over it are built again, now.
+    void rebuild_area(float min_x, float min_z, float max_x, float max_z);
 
     [[nodiscard]]
     float height_at(

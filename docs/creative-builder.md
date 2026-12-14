@@ -15,6 +15,7 @@ in your hand sits wherever the crosshair lands. On a phone the touch toolbar des
 | Remove what the crosshair is on (outlined yellow) | LEFT CLICK (or DELETE) |
 | Take what the crosshair is on into your hand | MIDDLE CLICK |
 | Hotbar | MOUSE WHEEL or 1 - 8 |
+| Tool: build, terrain, roads | T |
 | All assets | E (or TAB / B) |
 | Turn the ghost | R (SHIFT+R the other way) |
 | Grid: off, 1 m, 1.5 m (wall modules: turns a quarter, storeys) | G |
@@ -24,6 +25,47 @@ in your hand sits wherever the crosshair lands. On a phone the touch toolbar des
 | Save (it also saves itself) | CTRL+S or F5 |
 | Publish to the game's map | F6 |
 | DEV tools (travel, drive, spawn a car) | F1 |
+
+**T** changes the tool: **BUILD** (models, above), **TERRAIN** (shape and paint the land) and
+**ROAD** (draw roads). The three chips over the bottom of the screen show which is in hand.
+
+### Terrain
+
+| Do | Key |
+|---|---|
+| Use the brush (hold) | LEFT CLICK |
+| Raise / Lower the other way (hold) | RIGHT CLICK |
+| Choose a brush | MOUSE WHEEL or 1 - 9 |
+| Brush size (1 - 40 m) | [ ] |
+| Undo the last stroke | CTRL+Z |
+
+Brushes: **Raise**, **Lower**, **Flatten** (to the height where the stroke began), **Smooth**,
+**Restore** (back to the island as generated, paint and all), and paint: grass, meadow, dirt,
+sand, rock, gravel, snow, mud. The ring on the ground is the brush; the inner ring is where it
+works at full strength. Grass doesn't grow on ground painted bare. One press-and-hold is one
+undo step.
+
+The land changes for everything: you walk and drive on it, roads and trees follow it, and models
+placed later sit on it (ones already placed keep their height). It saves with the map (format 8),
+on a 2 m grid laid over the generated island, so only what you touch is stored.
+
+### Roads
+
+| Do | Key |
+|---|---|
+| Set a point, then the next: each pair is a road, and the chain goes on from the last | LEFT CLICK |
+| Stop drawing | RIGHT CLICK |
+| Dirt, gravel or asphalt | MOUSE WHEEL |
+| Width (3 - 16 m) | [ ] |
+| Level the land under it, or let it follow the land | G |
+
+Points snap onto an existing road within 6 m (its end first, else its nearest point), so new
+streets join the network; away from roads they follow the grid when it's on. A yellow outline
+shows the next piece before you click. With levelling on (the default) the land under each piece
+is cut and filled to a straight grade between its ends, easing back into the hills over 5 m
+either side. Each piece is one undo step. LEFT CLICK in BUILD removes a road like anything else.
+
+### Build
 
 The ghost goes on the ground, on top of a building or model the crosshair hits, or beside it when
 you aim at a wall, so pieces stack and line up like blocks. It turns red when something is in the

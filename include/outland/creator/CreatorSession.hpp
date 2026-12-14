@@ -1,6 +1,7 @@
 #pragma once
 #ifdef OUTLAND_DEV_TOOLS
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 #include <functional>
 #include <string>
 #include <vector>
@@ -10,6 +11,10 @@ class CreatorSession {
 public:
     explicit CreatorSession(std::string path):path_(std::move(path)){}
     bool edit(world::VerdaRegion& region,const std::function<bool()>& operation);
+    // A brush stroke on the land: one undo step for the whole stroke, taken as it begins;
+    // stroke_changed() after each dab marks the map unsaved.
+    void begin_stroke(const world::VerdaRegion& region);
+    void stroke_changed(){changed();}
     bool undo(world::VerdaRegion& region);
     bool redo(world::VerdaRegion& region);
     bool save(const world::VerdaRegion& region);
@@ -26,7 +31,9 @@ public:
     const std::string& status() const {return status_;}
     const std::string& path() const {return path_;}
 private:
-    using Snapshot=std::vector<world::Settlement>;
+    struct Snapshot {std::vector<world::Settlement> settlements;world::terrain::TerrainEdits::Cells land;};
+    static Snapshot take(const world::VerdaRegion& region){return {region.settlements(),world::terrain::TerrainEdits::cells()};}
+    static void put(world::VerdaRegion& region,Snapshot snapshot);
     std::vector<Snapshot> undo_,redo_;
     std::string path_,publish_path_,status_{"Ready - changes autosave"};
     bool dirty_{false};float quiet_{0};
