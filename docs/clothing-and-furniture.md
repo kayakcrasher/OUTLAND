@@ -13,6 +13,8 @@ marked VESTAĴEJO, and its sign over the windows reads "VESTAĴEJO VERDA - VESTO
     charcoal suit (2500 kr). These are sold to members only.
   - Two hats: the Vakeroj's cattleman hat (150 kr) and the patrol's tan campaign hat (300 kr).
   - Other looks cost 180–495 kr.
+  - The Armo shirt (Ĉemizo de Armo) is on show too, but it is sold only at Armilejo, the gun
+    shops (150 kr, see `docs/armilejo.md`). Once you own it you can wear it here.
 - **On display:** every look stands on a mannequin.
   - Ground floor: three in the window, a row down the side wall, the counter, three fitting
     rooms, a mirror, a hat stand with both hats, racks and tables of folded clothes.

@@ -2241,6 +2241,11 @@ def mascot_armadillo(b, cx, cz, y0):
                       ("ak_metal", (34, 34, 38))):
         if name not in b.materials:
             b.material(name, flat(rgb, 2), 1, 1)
+    if "flag" not in b.materials:
+        b.material("flag", verda_flag(), 1, 1)
+    for name, rgb in (("gold", (236, 190, 60)), ("steel", (60, 62, 66))):
+        if name not in b.materials:
+            b.material(name, flat(rgb, 2), 1, 1)
     shell = ["shell", "shell_dark"]
     # Feet, stubby legs, the tail.
     for sx in (-1, 1):
@@ -2297,6 +2302,59 @@ def mascot_armadillo(b, cx, cz, y0):
           (px - .05, top - .05 - fh, pz), (0, 0, -1), both=True)
 
 
+class Scaled:
+    """A Builder seen through a uniform scale about `origin`: draw something at a different size
+    (Armo on the roof, and Armo as a plush on the counter, from one drawing)."""
+    def __init__(self, b, k, origin=(0, 0, 0)):
+        self.b, self.k, self.o = b, k, origin
+        self.materials = b.materials
+
+    def p(self, q):
+        return tuple(self.o[i] + q[i] * self.k for i in range(3))
+
+    def material(self, *args):
+        return self.b.material(*args)
+
+    def solid(self, lo, hi, material):
+        self.b.solid(self.p(lo), self.p(hi), material)
+
+    def raw(self, material, corners, normal, uvs):
+        self.b.raw(material, [self.p(c) for c in corners], normal, uvs)
+
+    def ring(self, material, cx, cz, r0, r1, y0, y1, sides=16, top_cap=False):
+        k, (ox, oy, oz) = self.k, self.o
+        self.b.ring(material, ox + cx * k, oz + cz * k, r0 * k, r1 * k, oy + y0 * k, oy + y1 * k, sides, top_cap)
+
+
+def armo_plush():
+    """The Armo plush sold at Armilejo: the mascot as a soft toy (the inventory scales it to
+    0.45 m), AK, flag and all."""
+    b = Builder()
+    mascot_armadillo(b, 0, 0, 0)
+    return b
+
+
+def armo_shirt_folded():
+    """An Armo shirt folded on a shelf: Verdan green, Armo's face on the front."""
+    b = Builder()
+    b.material("shirt", flat((0, 128, 32), 3), 1, 1)
+    b.material("shirt_fold", flat((0, 104, 26), 3), 1, 1)
+    for name, rgb in (("shell", (176, 138, 104)), ("shell_dark", (112, 82, 60)), ("eye", (250, 250, 250)),
+                      ("pupil", (16, 16, 20)), ("blush", (244, 150, 166))):
+        b.material(name, flat(rgb, 2), 1, 1)
+    b.solid((-.16, 0, -.12), (.16, .035, .12), "shirt")
+    b.solid((-.16, .035, .07), (.16, .045, .12), "shirt_fold")          # the collar fold
+    y = .045
+    b.solid((-.06, y, -.06), (.06, y + .004, .04), "shell")                # Armo's face
+    for sx in (-1, 1):
+        b.solid((sx * .045 - .012, y, .03), (sx * .045 + .012, y + .006, .075), "shell_dark")   # ears
+        b.solid((sx * .025 - .012, y + .004, -.02), (sx * .025 + .012, y + .007, .005), "eye")
+        b.solid((sx * .025 - .006, y + .007, -.014), (sx * .025 + .006, y + .009, -.002), "pupil")
+        b.solid((sx * .045 - .008, y + .004, -.045), (sx * .045 + .008, y + .006, -.035), "blush")
+    b.solid((-.018, y + .004, -.075), (.018, y + .008, -.03), "shell_dark")   # snout
+    return b
+
+
 def gun_shop():
     """Armilejo, Verda's gun shop chain (modular, one storey, enterable), dressed as loudly
     patriotic as a shop can be: green-and-white striped walls, a Verdan flag painted the height of
@@ -2322,8 +2380,6 @@ def gun_shop():
     b.material("green", flat((0, 140, 30), 2), 1, 1)
     b.material("glass", flat((70, 100, 120), 2), 1, 1)
     b.material("wood", wood(), 2, 2)
-    b.material("gun", flat((30, 30, 32), 2), 1, 1)
-    b.material("stock", flat((110, 70, 40), 3), 1, 1)
     b.material("ammo", stripes((150, 120, 50), (60, 90, 50), 4, 81), 1, 1)
     b.material("vest", flat((70, 80, 60), 4), 1, 1)
     w, d, height, t, slab = 6.0, 4.5, 4.0, .25, .2
@@ -2369,8 +2425,10 @@ def gun_shop():
         while x < x1:
             b.solid((x, .9, -d - .08), (x + .05, 2.5, -d - .03), "steel")
             x += .35
-        b.solid((x0 + .3, 1.3, -d + .35), (x1 - .3, 1.36, -d + .45), "gun")
-        b.solid((x0 + .3, 1.27, -d + .35), (x0 + 1.0, 1.4, -d + .45), "stock")
+        # A stand for the gun on show (the game draws the real gun on it, ARMILEJO_WINDOW_GUNS).
+        xm = (x0 + x1) / 2
+        b.solid((xm - .9, slab, -d + .32), (xm + .9, 1.05, -d + .6), "green")
+        b.solid((xm - .9, 1.05, -d + .32), (xm + .9, 1.1, -d + .6), "brass")
     # On the roof: Armo, the chain's mascot - a big, cute armadillo standing up at the front of the
     # roof, an AK at the hip pointing off to one side and a Verdan flag held high in the other paw.
     mascot_armadillo(b, 0, -1.6, height)
@@ -2388,12 +2446,22 @@ def gun_shop():
     b.solid((-4.5, slab, .3), (3.5, 1.0, 1.0), "wood")
     b.solid((-4.4, 1.0, .35), (3.4, 1.05, .95), "glass")
     b.solid((2.6, 1.05, .5), (3.1, 1.3, .8), "steel")
-    # Rifles racked on the back wall under a great flag.
-    for row, yy in enumerate((1.5, 2.0, 2.5)):
-        for k in range(8):
-            x = -4.8 + k * 1.2 + (row % 2) * .3
-            b.solid((x, yy, d - t - .12), (x + .9, yy + .06, d - t - .05), "gun")
-            b.solid((x, yy - .04, d - t - .12), (x + .3, yy + .1, d - t - .05), "stock")
+    # Merchandise: a row of Armo plushes along the counter, a pile of Armo shirts beside them.
+    for k, x in enumerate((-4.1, -3.6, -3.1)):
+        mascot_armadillo(Scaled(b, .075, (x, 1.05, .62)), 0, 0, 0)
+    for k in range(4):
+        b.solid((-2.6, 1.05 + k * .04, .45), (-2.28, 1.085 + k * .04, .7), "green" if k % 2 == 0 else "shell")
+    b.solid((-2.55, 1.21, .5), (-2.33, 1.215, .65), "shell")
+    # The gun wall under a great flag: a green board with brass pegs, three rows of six. The game
+    # hangs the real guns on the pegs, one of every gun Armilejo sells (ARMILEJO_WALL_GUNS in the
+    # renderer: slot centres x = -4.75 + 1.9 k, rows y = 1.35, 1.95, 2.55).
+    b.solid((-5.75, 1.0, d - t - .04), (5.75, 2.75, d - t), "green")
+    for yy in (1.35, 1.95, 2.55):
+        b.solid((-5.75, yy - .3, d - t - .07), (5.75, yy - .27, d - t - .04), "brass")   # a brass rail under each row
+        for k in range(6):
+            x = -4.75 + k * 1.9
+            for px in (x - .35, x + .25):
+                b.solid((px - .02, yy - .1, d - t - .16), (px + .02, yy - .06, d - t - .04), "brass")
     panel(b, "flag", (2.6, 3.75, d - t - .02), (-2.6, 3.75, d - t - .02), (-2.6, 2.75, d - t - .02), (2.6, 2.75, d - t - .02), (0, 0, -1))
     # Ammunition on shelves down the left wall; vests on a stand at the right.
     for yy in (.6, 1.2, 1.8):
@@ -4816,6 +4884,8 @@ def kit():
     add("civic/parking_garage.glb", parking_garage(), "city_parking_garage", "Parkumejo Centra - multi-storey car park (drive up 4 levels), rooftop mansion for sale", "Building", 38.6, 32.6, 20.2)
     add("civic/truck_depot.glb", truck_depot(), "city_truck_depot", "Verda Transporto - truck depot with office", "Building", 38, 31, 9)
     add("civic/gun_shop.glb", gun_shop(), "city_gun_shop", "Armilejo - gun shop (modular, enterable, flags and Armo the armadillo mascot on the roof)", "Building", 12.2, 9.2, 12.6)
+    add("props/armo_plush.glb", armo_plush(), "city_armo_plush", "Armo plush - the Armilejo armadillo as a soft toy", "BuildingPart", 6.22, 3.61, 4.95)
+    add("props/armo_shirt.glb", armo_shirt_folded(), "city_armo_shirt", "Armo shirt, folded", "BuildingPart", .32, .24, .06)
     add("civic/pizzeria.glb", pizzeria(), "city_pizzeria", "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", "Building", 12.2, 9.2, 8.8)
     for style, name in (("popolko", "Verda Popolko 98.1"), ("kantrio", "Radio Sovaĝejo 102.5"), ("roko", "Espera Roko 105.9"), ("disko", "Luma Disko 94.3")):
         mast = RADIO_STYLES[style]["mast"]

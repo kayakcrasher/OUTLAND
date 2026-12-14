@@ -96,3 +96,5 @@ interior_tv	Tv	furniture	assets/verda/interiors/props/tv.glb	1	0.66	none	0		0		0
 interior_wall_light	Wall light	furniture	assets/verda/interiors/props/wallLight.glb	1	0.37	none	0		0		0	0
 interior_washing_machine	Washing machine	furniture	assets/verda/interiors/props/washingMachine.glb	1	0.9	none	0		0		0	0
 spray_paint	Spray paint	utility	assets/verda/survival/runtime/Can.glb	5	0.2	none	0		0		0	0
+armo_plush	Armo plush	utility	assets/verda/city/props/armo_plush.glb	4	0.45	none	0		0		0	0
+armo_shirt	Armo shirt	utility	assets/verda/city/props/armo_shirt.glb	1	0.32	none	0		0		0	0

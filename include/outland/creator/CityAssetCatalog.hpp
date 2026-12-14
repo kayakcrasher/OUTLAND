@@ -120,6 +120,12 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_gun_shop", .name = "Armilejo - gun shop (modular, enterable, flags and Armo the armadillo mascot on the roof)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/gun_shop.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 12.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_armo_plush", .name = "Armo plush - the Armilejo armadillo as a soft toy", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/props/armo_plush.glb", .thumbnail_path = "", .footprint = {6.22F, 3.61F, 4.95F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_armo_shirt", .name = "Armo shirt, folded", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/props/armo_shirt.glb", .thumbnail_path = "", .footprint = {0.32F, 0.24F, 0.06F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_pizzeria", .name = "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/pizzeria.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 8.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

@@ -180,7 +180,7 @@ int main() {
         wardrobe::Catalogue catalogue;
         catalogue.build(registry);
         const auto civilians = registry.pool(outland::characters::CharacterPool::Civilian).size();
-        check(catalogue.looks().size() == civilians + 2, "every civilian body's clothes, and the Green Hand's two");
+        check(catalogue.looks().size() == civilians + 3, "every civilian body's clothes, the Green Hand's two and the Armo shirt");
         check(catalogue.hats().size() == 2, "the cattleman's hat and the campaign hat");
         std::set<std::string> ids;
         bool priced = true;
@@ -217,6 +217,17 @@ int main() {
         wardrobe::take_off_hat(state);
         check(state.hat.empty() && wardrobe::owns(state, catalogue, "hat_cowboy"), "a hat off is still yours");
         check(economy::valid_state(state), "the wardrobe saves");
+        // The Armo shirt is Armilejo's merchandise: not for sale here, handed over when bought there.
+        const auto* armo = catalogue.look(wardrobe::armo_shirt_look);
+        check(armo && armo->armilejo && armo->outfit == "armo_shirt", "the Armo shirt is in the catalogue");
+        const auto before = state.money;
+        check(wardrobe::buy(state, catalogue, wardrobe::armo_shirt_look, false).find("Armilejo") != std::string::npos &&
+              state.money == before && !wardrobe::owns(state, catalogue, wardrobe::armo_shirt_look), "Vestaĵejo sends you to Armilejo for it");
+        check(wardrobe::give(state, catalogue, wardrobe::armo_shirt_look).starts_with("You put on") &&
+              wardrobe::owns(state, catalogue, wardrobe::armo_shirt_look) && state.wearing == wardrobe::armo_shirt_look &&
+              state.money == before, "bought at Armilejo: yours and on");
+        check(wardrobe::buy(state, catalogue, wardrobe::armo_shirt_look, false).starts_with("You put on"), "once yours, Vestaĵejo lets you wear it");
+        check(wardrobe::give(state, catalogue, "look_nonsense").empty(), "nothing to give for an unknown look");
     }
     if (failures) return 1;
     std::cout << "[PASS] furniture in pubs and some homes; Vestaĵejo Verda and the wardrobe\n";

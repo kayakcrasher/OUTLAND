@@ -19,8 +19,13 @@ in any city. Each shop is a one-storey building from the city kit (`civic/gun_sh
 - **Armo**, the chain's mascot, stands on the roof. He is a cute armadillo about 4.5 m tall, with
   big shiny eyes, pink cheeks, a green bandana and a gold star on his chest. He holds an AK at
   the hip and a Verdan flag high in his other paw.
-- Inside: a long counter with a glass case, rifles racked on the back wall under a great flag,
-  shelves of ammunition, and a stand of vests.
+- Inside: a long counter with a glass case, shelves of ammunition, and a stand of vests.
+- **The gun wall:** behind the counter, under a great flag, is a green board with brass rails.
+  One of every gun in the game hangs on it, in three rows of six, with the handguns three abreast.
+  These are the real in-game models (`CombatRenderer::draw_gun`, drawn by the renderer at fixed
+  spots on the shop's back wall). Each display window has a stand with a gun on show: the light
+  machine gun in one, the sniper rifle in the other. Armo plushes stand along the counter next to a pile
+  of Armo shirts.
 
 ### The clerk
 
@@ -52,6 +57,25 @@ game, ammunition for each, grenades and armour. Prices are in kronoj (buy / sell
 | Rockets | 150 | 60 |
 | Frag grenade | 60 | 25 |
 | Light vest / plate carrier | 300 / 750 | 120 / 300 |
+
+### Armo merchandise
+
+Armilejo also sells its mascot's merchandise. Only Armilejo sells it, not the general stores or
+Vestaĵejo Verda:
+
+| Item | Buy | Sell |
+| --- | --- | --- |
+| Armo plush | 45 | 15 |
+| Armo shirt | 150 | - |
+
+- **Armo plush:** a soft-toy Armo (0.45 m) with his AK and flag. It goes in your bag like any
+  item, so you can carry it, drop it or sell it back. The model is
+  `assets/verda/city/props/armo_plush.glb`, drawn by the same code as the rooftop Armo
+  (`mascot_armadillo` in `tools/generate_city_kit.py`).
+- **Armo shirt:** a Verdan green shirt with Armo's face on the chest and a Verdan flag across the
+  back (`armo_shirt.png`, made by `tools/generate_gang_outfits.py`). It doesn't go in your bag:
+  you put it on as soon as you buy it, and it stays in your wardrobe (`look_armo_shirt`). After
+  that, you can change into it or out of it at Vestaĵejo Verda, which doesn't sell it.
 
 Stock is limited and restocks over time (`assets/verda/economy/offers.tsv`, kind `guns`).
 

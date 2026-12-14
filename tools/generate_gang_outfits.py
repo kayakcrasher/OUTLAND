@@ -23,6 +23,11 @@ the ball clubs' jerseys (game::sports, La Verda Basballigo):
   team_<n>_jersey.png     team n's colours: the shirt in its first colour, a band of the second
                           across the shoulders and a block of it on the back.
 
+Armilejo's merchandise (sold at every Armilejo gun shop, docs/armilejo.md):
+
+  armo_shirt.png          the Armo shirt: the shirt in Verdan green, Armo the armadillo's face
+                          on the chest and a Verdan flag across the back.
+
 and the occupiers' (game::mafia::Endgame):
 
   rusa_soldato.png        the Russian troops who land when the gangs win: the shirt turned to a
@@ -222,6 +227,68 @@ def camouflage(base):
     return image
 
 
+VERDAN_GREEN = (0, 153, 0, 255)
+OFF_WHITE = (246, 246, 240, 255)
+
+
+def armo_face(size):
+    """Armo, the Armilejo armadillo, face on: tall ears, a tan head, a long snout, big shiny
+    eyes, pink cheeks and the green bandana; upright on a transparent square."""
+    s = size * 4
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    u = s / 40
+    tan, dark, pink = (176, 138, 104, 255), (112, 82, 60, 255), (244, 150, 166, 255)
+    outline = (40, 28, 22, 255)
+    for side in (-1, 1):                                                   # ears
+        cx = s / 2 + side * 8 * u
+        d.ellipse([cx - 3.6 * u, 1 * u, cx + 3.6 * u, 17 * u], fill=outline)
+        d.ellipse([cx - 2.8 * u, 1.8 * u, cx + 2.8 * u, 16.2 * u], fill=dark)
+        d.ellipse([cx - 1.5 * u, 4 * u, cx + 1.5 * u, 14 * u], fill=pink)
+    d.ellipse([s / 2 - 13 * u, 9 * u, s / 2 + 13 * u, 33 * u], fill=outline)            # head
+    d.ellipse([s / 2 - 12 * u, 10 * u, s / 2 + 12 * u, 32 * u], fill=tan)
+    for k in range(3):                                                     # the shell bands on the brow
+        y = 12.5 * u + k * 2.4 * u
+        d.arc([s / 2 - 9 * u, y, s / 2 + 9 * u, y + 8 * u], 200, 340, fill=dark, width=int(1.1 * u))
+    d.rounded_rectangle([s / 2 - 4.5 * u, 22 * u, s / 2 + 4.5 * u, 33 * u], radius=3 * u, fill=dark)   # snout
+    d.ellipse([s / 2 - 3 * u, 29.5 * u, s / 2 + 3 * u, 33.5 * u], fill=outline)                        # nose
+    for side in (-1, 1):
+        ex = s / 2 + side * 6.5 * u
+        d.ellipse([ex - 3.6 * u, 17 * u, ex + 3.6 * u, 25 * u], fill=OFF_WHITE)
+        d.ellipse([ex - 2.4 * u, 18.4 * u, ex + 2.4 * u, 24.6 * u], fill=(16, 16, 20, 255))
+        d.ellipse([ex - 1.6 * u, 18.8 * u, ex - .2 * u, 20.4 * u], fill=OFF_WHITE)         # the shine
+        d.ellipse([s / 2 + side * 10 * u - 2 * u, 25 * u, s / 2 + side * 10 * u + 2 * u, 28 * u], fill=pink)
+    d.chord([s / 2 - 12 * u, 26 * u, s / 2 + 12 * u, 40 * u], 20, 160, fill=VERDAN_GREEN)  # bandana
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def verda_flag(width):
+    """The Verdan flag, hoist (the triangle and its star) on the left."""
+    h = width // 2
+    s = 4
+    im = Image.new("RGBA", (width * s, h * s), OFF_WHITE)
+    d = ImageDraw.Draw(im)
+    band = h * s / 5
+    for k in (0, 2, 4):
+        d.rectangle([0, k * band, width * s, (k + 1) * band], fill=VERDAN_GREEN)
+    tip = h * s * 3 ** .5 / 2
+    d.polygon([(0, -2 * s), (tip + 3 * s, h * s / 2), (0, h * s + 2 * s)], fill=VERDAN_GREEN)
+    d.polygon([(0, s), (tip - s, h * s / 2), (0, h * s - s)], fill=OFF_WHITE)
+    import math
+    cx, cy, ro, ri = tip / 3, h * s / 2, h * s * .16, h * s * .065
+    d.polygon([(cx + (ro if k % 2 == 0 else ri) * math.cos(-math.pi / 2 + k * math.pi / 5),
+                cy + (ro if k % 2 == 0 else ri) * math.sin(-math.pi / 2 + k * math.pi / 5)) for k in range(10)], fill=VERDAN_GREEN)
+    return im.resize((width, h), Image.LANCZOS)
+
+
+def armo_shirt(base):
+    image = base.copy()
+    recolour(image, shirt_mask(base), (0, 128, 32), .5)
+    stamp(image, armo_face(70), CHEST, -90)            # upright on the chest
+    stamp(image, verda_flag(100), BACK, 180)           # across the back, upright
+    return image
+
+
 def build():
     base = Image.open(SOURCE).convert("RGBA")
     out = {}
@@ -230,6 +297,7 @@ def build():
         makers.append((f"gang_{gang}_soldato.png", colours_shirt(colour)))
         makers.append((f"gang_{gang}_kapo.png", lambda b, c=colour: kapo(b, shade(c, 1), shade(c, .6), pin=False)))
     makers.append(("rusa_soldato.png", camouflage))
+    makers.append(("armo_shirt.png", armo_shirt))
     for team, (primary, secondary) in enumerate(TEAM_COLOURS):
         makers.append((f"team_{team}_jersey.png", team_jersey(primary, secondary)))
     for name, make in makers:

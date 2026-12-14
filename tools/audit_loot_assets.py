@@ -13,6 +13,8 @@ models={entry['model'] for entry in json.loads((PACK/'runtime_manifest.json').re
 models.update(path.relative_to(ROOT).as_posix() for path in (ROOT/'assets/verda/interiors/props').glob('*.glb'))
 # Generated combat props (the frag grenade): checked against their generator by CTest.
 models.update(path.relative_to(ROOT).as_posix() for path in (ROOT/'assets/verda/combat').glob('*.glb'))
+# Shop merchandise from the city kit (the Armo plush and shirt): checked by the city kit's CTest.
+models.update(path.relative_to(ROOT).as_posix() for path in (ROOT/'assets/verda/city/props').glob('*.glb'))
 for item in items:
     model=item['model']
     if not model:

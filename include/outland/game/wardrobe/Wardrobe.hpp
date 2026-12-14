@@ -22,6 +22,7 @@ struct Look {
     std::string outfit;      // a texture swapped onto that body ("" for its own), see outfit_path
     int price{0};            // kronoj
     bool green_hand{false};  // sold only to La Verda Mano
+    bool armilejo{false};    // merchandise sold at Armilejo, the gun shops (the Armo shirt), not here
 };
 struct Hat {
     std::string id, name, model;
@@ -29,12 +30,16 @@ struct Hat {
 };
 
 inline constexpr std::string_view green_hand_body = "character_05";
+// The Armo shirt: bought at Armilejo as the shop item `armo_shirt_item`, it goes straight into
+// the wardrobe as this look (on the dress-shirt body, the shirt Verdan green with Armo's face).
+inline constexpr std::string_view armo_shirt_look = "look_armo_shirt";
+inline constexpr std::string_view armo_shirt_item = "armo_shirt";
 std::string outfit_path(std::string_view outfit);   // "verda_mano_kapo" -> its PNG
 
 class Catalogue {
 public:
     // Every civilian body in the registry (in the manifest's order, the player's own first),
-    // then the Green Hand's two.
+    // then the Green Hand's two, then the Armo shirt (Armilejo's, sold there).
     void build(const characters::CharacterRegistry& registry);
     const std::vector<Look>& looks() const { return looks_; }
     const std::vector<Hat>& hats() const { return hats_; }
@@ -58,5 +63,8 @@ std::string buy(economy::EconomyState& state, const Catalogue& catalogue, std::s
 // Put on something you own (a look, a hat, or "" for no hat). False if it is not yours.
 bool wear(economy::EconomyState& state, const Catalogue& catalogue, std::string_view id);
 void take_off_hat(economy::EconomyState& state);
+// Hand over a look bought elsewhere (the Armo shirt from Armilejo): it is yours, and you put it on.
+// Returns what to tell the player ("" if there is no such look).
+std::string give(economy::EconomyState& state, const Catalogue& catalogue, std::string_view id);
 
 } // namespace outland::game::wardrobe

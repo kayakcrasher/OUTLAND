@@ -886,7 +886,7 @@ void Renderer::run() {
     struct DepotBoss { Vector3 at{}; float yaw{180}; bool placed{false}; } depot_boss;
     // Armilejo's clerks: one behind every gun shop's counter, in the chain's green fatigues, and
     // loud about it. A greeting as you come in (once a visit).
-    struct GunClerk { Vector3 at{}, door{}; float yaw{0}; int bot{0}; double greeted{-1e9}; bool inside{false}; };
+    struct GunClerk { Vector3 at{}, door{}, shop{}; float yaw{0}, shop_turn{0}; int bot{0}; double greeted{-1e9}; bool inside{false}; };   // shop: the building's origin, shop_turn its rotation (radians)
     std::vector<GunClerk> gun_clerks;
     constexpr int gun_clerk_bot=930100;
     constexpr int depot_boss_bot=930001;
@@ -1228,13 +1228,14 @@ void Renderer::run() {
     // foot soldiers' white shirt with the green hand, the officers' charcoal suit and green tie.
     // Every other gang in its own colours (gang_<n>_soldato/kapo): easy to pick out on the street.
     struct Outfits {
-        Texture2D soldato{}, kapo{}, occupier{}, clerk{};   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py)
+        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{};   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
         std::array<Texture2D,5> gang_soldato{},gang_kapo{};
         std::array<Texture2D,5> team{};   // La Verda Basballigo's jerseys (players and fans alike)
         ~Outfits() {
             if(soldato.id) UnloadTexture(soldato);
             if(occupier.id) UnloadTexture(occupier);
             if(clerk.id) UnloadTexture(clerk);
+            if(armo.id) UnloadTexture(armo);
             for(auto& t:team) if(t.id) UnloadTexture(t);
             if(kapo.id) UnloadTexture(kapo);
             for(auto* set:{&gang_soldato,&gang_kapo}) for(auto& t:*set) if(t.id) UnloadTexture(t);
@@ -1252,6 +1253,7 @@ void Renderer::run() {
         outfits.kapo=load_outfit("assets/verda/characters/outfits/verda_mano_kapo.png");
         outfits.occupier=load_outfit("assets/verda/characters/outfits/rusa_soldato.png");   // the occupiers' camouflage
         outfits.clerk=load_outfit("assets/verda/characters/outfits/armilejo_clerk.png");
+        outfits.armo=load_outfit("assets/verda/characters/outfits/armo_shirt.png");
         for(int k=0;k<5;++k) outfits.team[static_cast<std::size_t>(k)]=load_outfit(TextFormat("assets/verda/characters/outfits/team_%d_jersey.png",k));
         for(int g=1;g<5;++g) {
             outfits.gang_soldato[static_cast<std::size_t>(g)]=load_outfit(TextFormat("assets/verda/characters/outfits/gang_%d_soldato.png",g));
@@ -1293,6 +1295,7 @@ void Renderer::run() {
     const auto outfit_texture=[&](const std::string& outfit)->unsigned int {
         if(outfit=="verda_mano_soldato") return outfits.soldato.id;
         if(outfit=="verda_mano_kapo") return outfits.kapo.id;
+        if(outfit=="armo_shirt") return outfits.armo.id;
         return 0U;
     };
     std::size_t signed_world=static_cast<std::size_t>(-1);
@@ -3043,6 +3046,7 @@ void Renderer::run() {
                                 clerk.at.y=world::physics::WorldCollision::ground_height({clerk.at.x,asset.position.y+1.5F,clerk.at.z},asset.position.y+.5F,verda_region);
                                 if(!std::isfinite(clerk.at.y)) clerk.at.y=asset.position.y+.2F;
                                 clerk.yaw=asset.rotation_y+180;
+                                clerk.shop=asset.position;clerk.shop_turn=a;
                                 clerk.bot=gun_clerk_bot+static_cast<int>(gun_clerks.size());
                                 if(character_registry.find("character_16")) npcs.spawn_bot(clerk.bot,"character_16",clerk.at,clerk.yaw);
                                 gun_clerks.push_back(clerk);
@@ -5485,7 +5489,15 @@ void Renderer::run() {
                     const auto action=play_ui.shop_input(economy,*current_shop,screen_width,screen_height,IsWindowFocused());
                     if(action.close) {shop_open=false;input_system.cancel_controls();}
                     else if(action.buy || action.sell) {
-                        shop_status=loot_session.trade(economy,*current_shop,economy.offers()[action.offer],1,action.sell,weapons);
+                        const auto& offer=economy.offers()[action.offer];
+                        shop_status=loot_session.trade(economy,*current_shop,offer,1,action.sell,weapons);
+                        // The Armo shirt goes straight on, and into the wardrobe, not the bag.
+                        if(!action.sell && offer.item==game::wardrobe::armo_shirt_item && shop_status.starts_with("Bought ")
+                           && loot_session.edit_inventory().remove(std::string(game::wardrobe::armo_shirt_item),1)>0) {
+                            const auto worn=game::wardrobe::give(loot_session.economy(),wardrobe_catalogue,game::wardrobe::armo_shirt_look);
+                            if(!worn.empty()) shop_status+=" - "+worn;
+                            loot_session.changed();
+                        }
                     }
                 }
             }
@@ -9296,6 +9308,27 @@ void Renderer::run() {
             game::combat::CombatRenderer::draw_gun(Vector3Subtract(mount,Vector3Scale(aim,.25F)),aim,{0,1,0},game::combat::WeaponId::Rifle,0,
                                                    mine ? roof_gun.muzzle_flash() : 0,false);
         }
+        // Armilejo's gun wall: the real guns on the pegs, one of every gun the chain sells (three rows
+        // of six on the back wall, tools/generate_city_kit.py gun_shop), and one on each window stand.
+        for(const auto& clerk:gun_clerks) {
+            if(Vector3DistanceSqr(clerk.shop,camera.position)>45*45) continue;
+            const float c=std::cos(clerk.shop_turn),s=std::sin(clerk.shop_turn);
+            const auto at=[&](float lx,float ly,float lz) {
+                return Vector3{clerk.shop.x+lx*c+lz*s,clerk.shop.y+ly,clerk.shop.z-lx*s+lz*c};
+            };
+            const Vector3 along{c,0,-s};   // the shop's local +X: barrels point that way
+            for(std::size_t k=0;k<game::combat::weapon_count;++k) {
+                const auto id=static_cast<game::combat::WeaponId>(k);
+                const float x=-4.75F+1.9F*static_cast<float>(k%6),y=2.55F-.6F*static_cast<float>(k/6);
+                // Long guns: the grip a little behind the slot's centre, so the whole gun sits on its pegs.
+                // Handguns hang three abreast to fill their slot.
+                if(game::combat::weapons[k].hold==game::combat::WeaponHold::Pistol) {
+                    for(const float dx:{-.45F,0.0F,.45F}) game::combat::CombatRenderer::draw_gun(at(x+dx-.05F,y,4.12F),along,{0,1,0},id,0,0,false);
+                } else game::combat::CombatRenderer::draw_gun(at(x-.2F,y,4.12F),along,{0,1,0},id,0,0,false);
+            }
+            game::combat::CombatRenderer::draw_gun(at(-3.6F-.2F,1.22F,-4.04F),along,{0,1,0},game::combat::WeaponId::Lmg,0,0,false);
+            game::combat::CombatRenderer::draw_gun(at(3.6F-.2F,1.22F,-4.04F),along,{0,1,0},game::combat::WeaponId::Sniper,0,0,false);
+        }
         // A drive-by's flash at the driver's window.
         if((drive_by || ride_by) && weapons.muzzle_flash()>0) {
             DrawSphere(gun_muzzle,.12F,Color{255,228,135,255});
@@ -10271,6 +10304,8 @@ void Renderer::run() {
                     const Vector3 over=site.to_world({world::motor::car_lot_spots[i%lane],2.4F,world::motor::car_lot_rows[i/lane]});
                     if(Vector3Distance(over,camera.position)>16 ||
                        Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))<=0) continue;
+                    // Only where you can see the car: never through a wall (the gun shop next door).
+                    if(!bot_world.environment.line_of_sight(camera.position,over)) continue;
                     const Vector2 at=GetWorldToScreen(over,camera);
                     const auto& sale=game::autos::dealer[i];
                     const char* name=sale.name;

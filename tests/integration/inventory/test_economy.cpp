@@ -34,6 +34,7 @@ int main() {
         assert(false);return economy.offers().front();
     };
     for(const auto& item:items.items()) {
+        if(item.id.starts_with("armo_")) continue;   // Armilejo's own merchandise, sold only there
         bool sold=false;
         for(const auto& o:economy.offers()) if(o.item==item.id && o.kind=="general") sold=true;
         assert(sold);
@@ -68,7 +69,7 @@ int main() {
             if(const auto* ammo=items.ammo_for(item))
                 assert(std::any_of(economy.offers().begin(),economy.offers().end(),[&](const auto& o){return o.kind=="guns" && o.item==ammo->id;}));
         }
-        for(const char* extra:{"frag_grenade","vest_light","vest_heavy"})
+        for(const char* extra:{"frag_grenade","vest_light","vest_heavy","armo_plush","armo_shirt"})
             assert(std::any_of(economy.offers().begin(),economy.offers().end(),[&](const auto& o){return o.kind=="guns" && o.item==extra;}));
     }
     {   // Red dots and scopes are sold at general stores; a 4x costs more than a red dot.

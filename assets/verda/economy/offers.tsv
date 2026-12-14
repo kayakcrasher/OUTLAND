@@ -187,3 +187,5 @@ guns_taser_cartridges	guns	taser_cartridges	40	15	20
 guns_frag_grenade	guns	frag_grenade	60	25	12
 guns_vest_light	guns	vest_light	300	120	4
 guns_vest_heavy	guns	vest_heavy	750	300	2
+guns_armo_plush	guns	armo_plush	45	15	10
+guns_armo_shirt	guns	armo_shirt	150	0	6
