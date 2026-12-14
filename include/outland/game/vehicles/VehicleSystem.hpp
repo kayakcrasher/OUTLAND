@@ -62,6 +62,11 @@ class VehicleSystem {
     combat::BulletHit trace(const world::VerdaRegion &region, Vector3 start, Vector3 end,
                             bool occupants = true) const;
     void damage(world::VerdaRegion &region, const combat::BulletHit &hit, float amount);
+    // A vehicle trace() passes through: the shooter's own (a roof gun over the cab, a drive-by
+    // from the window - the player's rounds never hit what they are riding in). Set around that
+    // shooter's shots only, so everyone else's still hit it; "" for none.
+    void set_trace_ignore(std::string id) { trace_ignore_ = std::move(id); }
+    [[nodiscard]] const std::string& trace_ignore() const { return trace_ignore_; }
     // Something solid in the footprint, or ground too steep to stand a vehicle on (placing one).
     bool blocked(const world::VerdaRegion &region, Vector3 position, float yaw,
                  const VehicleDefinition &definition, float scale,
@@ -158,6 +163,7 @@ class VehicleSystem {
     std::string driver_id_;
     VehicleEvents events_{};
     std::function<void(float)> occupant_damage_;
+    std::string trace_ignore_;
     std::function<float(const std::string &, float)> fuel_hook_;
     std::function<float(Vector3)> offroad_;
     unsigned spawn_counter_{0};

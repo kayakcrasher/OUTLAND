@@ -788,7 +788,7 @@ combat::BulletHit VehicleSystem::trace(const world::VerdaRegion &r, Vector3 star
     for (std::size_t i = 0; i < vehicles_.size(); ++i) {
         const auto *a = asset(r, vehicles_[i].id);
         const auto *d = a ? definition(*a) : nullptr;
-        if (!a || !d || !a->vehicle.enabled)
+        if (!a || !d || !a->vehicle.enabled || (!trace_ignore_.empty() && vehicles_[i].id == trace_ignore_))
             continue;
         if (distance(a->position, start) > 400 * 400 && distance(a->position, end) > 400 * 400)
             continue;

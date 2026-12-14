@@ -6552,7 +6552,10 @@ void Renderer::run() {
             npcs.reconcile(verda_region,character_registry);
             npc_reconcile_timer=0;
         }
+        // The player's rounds pass through what the player is riding in (a drive-by from the window).
+        vehicles.set_trace_ignore(vehicles.driver() ? vehicles.driver()->id : std::string());
         weapons.update((shop_open || poker_open || mode_session.terminal()) ? 0.0F : dt,weapon_input,{gun_muzzle,gun_direction},combat_world);
+        vehicles.set_trace_ignore({});
         // Battle-royale recoil: each shot lifts the aim itself (the player pulls it back down);
         // once the trigger is released, part of the climb settles back on its own.
         // The view takes 65% of the kick (the rest shows in the crosshair), so a spray stays on target.
@@ -6577,6 +6580,8 @@ void Renderer::run() {
         {
             if(!roof_gun_ready) {roof_gun.reset(true);roof_gun.select(game::combat::WeaponId::Rifle);roof_gun_ready=true;}
             const auto* car=vehicles.driver();
+            // Its rounds (and the aim's trace) pass through the rig it is mounted on.
+            vehicles.set_trace_ignore(car ? car->id : std::string());
             const auto* asset=car ? vehicles.asset(verda_region,car->id) : nullptr;
             roof_gun_on=asset && asset->vehicle.gun && !asset->vehicle.destroyed && !creator_active && !inventory_open && player_health.alive();
             if(roof_gun_on) {
@@ -6596,6 +6601,7 @@ void Renderer::run() {
                 }
                 for(const auto& note:roof_gun.events().hits) combat_feedback.hit(note.position,note.damage,note.headshot);
             } else if(roof_gun_ready) roof_gun.update(dt,{},{},combat_world);   // its rounds still in the air fly on
+            vehicles.set_trace_ignore({});
         }
         // The rocket launcher: each shot sends a rocket off (flown and burst by the grenade system).
         for(const auto& launch:weapons.events().launches) {
