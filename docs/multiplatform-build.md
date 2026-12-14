@@ -1,6 +1,51 @@
-# OUTLAND: Android APK and iPhone Safari
+# OUTLAND: Windows, Android APK and iPhone Safari
 
 The C++20 game, raylib 6 renderer, world, combat, BR, Explore, Zombie, vehicles, NPCs, loot and save serializers are shared. `src/platform/Runtime.cpp` supplies filesystem setup, browser pacing and storage synchronization. These are production builds: Creator/Dev Lab are excluded, including the release menu entry. Desktop DEV remains available with `OUTLAND_DEV_TOOLS=ON`.
+
+## Windows build (cross-compiled from Linux / WSL2)
+
+```sh
+sudo apt install g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix zip
+tools/build_windows.sh        # -> build/windows-x64/OUTLAND-windows-x64.zip
+```
+
+- **What it makes:** a 64-bit `OUTLAND.exe` built with MinGW-w64 (`cmake/mingw-w64-x86_64.cmake`)
+  against the same pinned raylib 6 release as Android and the web, with dev tools off.
+  - The C and C++ runtimes are linked in, so it needs only DLLs that ship with Windows (OpenGL,
+    Winsock, WinMM).
+  - It carries the app icon (`platform/windows/outland.ico`, from `tools/generate_app_icon.py`)
+    and version details (`platform/windows/outland.rc.in`).
+- **The zip:** `OUTLAND/OUTLAND.exe`, the staged `assets` and `maps` folders, and a
+  `README.txt`. At startup the game changes to the .exe's own folder, so a shortcut works from
+  anywhere.
+- **Saves, settings and the log:** in `%APPDATA%\OUTLAND`.
+- **Graphics:** needs OpenGL 3.3.
+- **Offline builds:** set `OUTLAND_RAYLIB_SOURCE` to a raylib 6 checkout.
+- **CI:** the **windows** job in `.github/workflows/platform-builds.yml` builds the zip on every
+  push to main and uploads it as the `OUTLAND-windows-x64` artifact.
+
+## Releases
+
+- **Tagging:** push a tag `vX.Y.Z` (keep it in step with `project(VERSION)` in `CMakeLists.txt`).
+  The workflow builds Android and Windows, then publishes a GitHub pre-release with
+  `OUTLAND-vX.Y.Z-android.apk` and `OUTLAND-vX.Y.Z-windows-x64.zip` attached.
+- **Android signing:** with the repository secrets `OUTLAND_KEYSTORE_BASE64` (the keystore,
+  base64), `OUTLAND_KEY_ALIAS` and `OUTLAND_SIGNING_PASSWORD`, every CI APK is signed with that
+  one key, so a new APK installs over the old one and keeps its saves. Without the secrets each
+  run signs with a throwaway key.
+- **Telling builds apart:** the title screen shows the version and commit (`v0.2.0 (1a2b3c4)`,
+  `platform::version_label`).
+
+## The log
+
+- **Where:** every desktop run writes `outland.log` to the save folder (`%APPDATA%\OUTLAND` on
+  Windows, `~/.local/share/outland` on Linux). The previous run's log is kept as
+  `outland.prev.log`.
+- **What it holds:**
+  - the version, the OS, and the graphics card and driver at the top;
+  - every engine message, timed;
+  - on Windows, a `CRASH:` line with the exception code if the game crashes.
+- **Code:** `src/platform/Log.cpp`.
 
 ## Android build (Linux x86_64 / WSL2)
 

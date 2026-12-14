@@ -1,0 +1,28 @@
+// OUTLAND.exe's resources: the icon (tools/generate_app_icon.py) and the version shown in
+// Explorer's Properties. CMake fills in the version from project().
+#include <winver.h>
+
+1 ICON "@OUTLAND_ICON@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "OUTLAND"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "ProductName", "OUTLAND"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+            VALUE "OriginalFilename", "OUTLAND.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

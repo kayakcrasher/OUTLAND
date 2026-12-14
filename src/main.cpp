@@ -5,6 +5,7 @@
 #include <iostream>
 
 int main() {
+    outland::platform::start_log();
     outland::engine::Game game;
     outland::engine::Renderer renderer;
 

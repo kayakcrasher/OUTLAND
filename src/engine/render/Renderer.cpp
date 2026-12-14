@@ -612,8 +612,11 @@ void Renderer::run() {
         game::GameMode::Home;
 
     const auto environment_path=[](const char* name){const auto* value=std::getenv(name);return value ? std::string(value):std::string{};};
-    const std::string map_path=creator::CreatorMapIO::writable_path(GetApplicationDirectory(),environment_path("HOME"),environment_path("OUTLAND_SAVE_DIR"));
-    const std::string initial_map=creator::CreatorMapIO::startup_map(GetApplicationDirectory(),environment_path("HOME"),environment_path("OUTLAND_SAVE_DIR"));
+    // Where saves, settings and the player's map live: OUTLAND_SAVE_DIR (set by platform::initialize
+    // on Android, the web and Windows), else ~/.local/share/outland.
+    const std::string save_dir=environment_path("OUTLAND_SAVE_DIR");
+    const std::string map_path=creator::CreatorMapIO::writable_path(GetApplicationDirectory(),environment_path("HOME"),save_dir);
+    const std::string initial_map=creator::CreatorMapIO::startup_map(GetApplicationDirectory(),environment_path("HOME"),save_dir);
     world::VerdaRegion verda_region(!FileExists(initial_map.c_str()));
     if(FileExists(initial_map.c_str())) {
         const bool loaded=creator::CreatorMapIO::load(verda_region,initial_map);

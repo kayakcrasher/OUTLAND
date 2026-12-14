@@ -6,6 +6,7 @@ OUTLAND across the top (assets/fonts/DejaVuSans-Bold.ttf).
                                 colour and the star and title as the foreground, kept inside the
                                 safe zone so any launcher mask (circle, squircle) shows it whole
   platform/web/icon-*.png       the browser tab icon and the home-screen icon (iPhone, Android)
+  platform/windows/outland.ico  the Windows .exe's icon (16 to 256 px), linked in by outland.rc
 
     python3 tools/generate_app_icon.py            # write the icons
     python3 tools/generate_app_icon.py --check    # fail if the committed icons are stale
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FONT = ROOT / "assets/fonts/DejaVuSans-Bold.ttf"
 RES = ROOT / "platform/android/res"
 WEB = ROOT / "platform/web"
+WINDOWS = ROOT / "platform/windows"
 
 BACKGROUND = "#13261A"
 BACK_CENTRE = (34, 66, 44)
@@ -145,6 +147,10 @@ def outputs():
     # The web: tab icon, home-screen icons, a preview.
     for size in (32, 180, 192, 512):
         files[WEB / f"icon-{size}.png"] = png(full_icon(size))
+    # Windows: one .ico holding every size Explorer and the taskbar ask for.
+    out = io.BytesIO()
+    full_icon(256).save(out, "ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    files[WINDOWS / "outland.ico"] = out.getvalue()
     return files
 
 

@@ -25,10 +25,11 @@ option(
     OFF
 )
 
-# Cross builds must never discover the host's raylib through pkg-config.
-if(ANDROID OR EMSCRIPTEN)
+# Cross builds (and Windows, which has no pkg-config raylib) must never discover the host's
+# raylib through pkg-config: they build the pinned raylib 6 release themselves.
+if(ANDROID OR EMSCRIPTEN OR WIN32)
     if(CMAKE_VERSION VERSION_LESS 3.25)
-        message(FATAL_ERROR "Android/Web raylib 6 builds require CMake 3.25 or newer.")
+        message(FATAL_ERROR "Android/Web/Windows raylib 6 builds require CMake 3.25 or newer.")
     endif()
     if(OUTLAND_DEV_TOOLS OR OUTLAND_BUILD_TESTS)
         message(FATAL_ERROR "Platform releases require OUTLAND_DEV_TOOLS=OFF and OUTLAND_BUILD_TESTS=OFF; run shared tests on desktop.")
@@ -40,6 +41,9 @@ if(ANDROID OR EMSCRIPTEN)
     if(ANDROID)
         set(PLATFORM Android CACHE STRING "" FORCE)
         set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
+    elseif(WIN32)
+        set(PLATFORM Desktop CACHE STRING "" FORCE)
+        set(OPENGL_VERSION "3.3" CACHE STRING "" FORCE)
     else()
         set(PLATFORM Web CACHE STRING "" FORCE)
         set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
@@ -62,7 +66,9 @@ if(ANDROID OR EMSCRIPTEN)
         target_link_libraries(raylib PRIVATE GLESv3)
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    execute_process(COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/patch_raylib_platform.py" "${raylib_SOURCE_DIR}" "${PLATFORM}" COMMAND_ERROR_IS_FATAL ANY)
+    if(ANDROID OR EMSCRIPTEN)
+        execute_process(COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/patch_raylib_platform.py" "${raylib_SOURCE_DIR}" "${PLATFORM}" COMMAND_ERROR_IS_FATAL ANY)
+    endif()
     set(RAYLIB_LIBRARIES raylib)
     set(RAYLIB_INCLUDE_DIRS "${raylib_SOURCE_DIR}/src")
 else()
@@ -136,6 +142,7 @@ add_library(
     src/game/vehicles/EngineSynth.cpp
     src/game/player/PlayerStats.cpp
     src/platform/Runtime.cpp
+    src/platform/Log.cpp
     src/platform/Haptics.cpp
     src/assets/ModelCache.cpp
     src/engine/render/Renderer.cpp
@@ -404,6 +411,16 @@ if(ANDROID)
     target_include_directories(outland_render PRIVATE "${ANDROID_NDK}/sources/android/native_app_glue")
     target_link_options(outland PRIVATE "-Wl,-u,ANativeActivity_onCreate" "-Wl,-z,max-page-size=16384")
     target_link_libraries(outland PRIVATE android log)
+elseif(WIN32)
+    # A windowed app (no console), one self-contained .exe: the C/C++ runtimes linked in.
+    set(OUTLAND_ICON "${PROJECT_SOURCE_DIR}/platform/windows/outland.ico")
+    configure_file(platform/windows/outland.rc.in "${CMAKE_BINARY_DIR}/outland.rc" @ONLY)
+    add_executable(outland WIN32 src/main.cpp "${CMAKE_BINARY_DIR}/outland.rc")
+    set_target_properties(outland PROPERTIES OUTPUT_NAME OUTLAND)
+    target_link_libraries(outland_render PUBLIC ws2_32)
+    if(MINGW)
+        target_link_options(outland PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
+    endif()
 else()
     add_executable(outland src/main.cpp)
 endif()
@@ -1153,6 +1170,18 @@ endif()
 
 message(STATUS "================================")
 message(STATUS "OUTLAND ${PROJECT_VERSION}")
+
+# The build's version and commit, on the title screen and at the top of outland.log
+# (platform::version_label). CI passes OUTLAND_COMMIT; otherwise git is asked at configure time.
+if(NOT OUTLAND_COMMIT)
+    execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                    OUTPUT_VARIABLE OUTLAND_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(NOT OUTLAND_COMMIT)
+        set(OUTLAND_COMMIT "unknown")
+    endif()
+endif()
+set_source_files_properties(src/platform/Log.cpp PROPERTIES COMPILE_DEFINITIONS
+    "OUTLAND_VERSION=\"${PROJECT_VERSION}\";OUTLAND_COMMIT=\"${OUTLAND_COMMIT}\"")
 message(STATUS "C++ standard: ${CMAKE_CXX_STANDARD}")
 message(STATUS "Tests: ${OUTLAND_BUILD_TESTS}")
 message(STATUS "raylib: ${RAYLIB_VERSION}")

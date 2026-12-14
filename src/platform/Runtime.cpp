@@ -77,6 +77,10 @@ bool initialize() {
 #elif defined(__EMSCRIPTEN__)
     setenv("OUTLAND_SAVE_DIR","/saves",1);
     return ChangeDirectory("/");
+#elif defined(_WIN32)
+    // Saves are in %APPDATA%\OUTLAND (start_log set OUTLAND_SAVE_DIR); assets beside the .exe,
+    // whatever folder a shortcut starts in.
+    return ChangeDirectory(GetApplicationDirectory());
 #else
     return true;
 #endif

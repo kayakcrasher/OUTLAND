@@ -2,6 +2,7 @@
 #include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include "outland/net/LanSession.hpp"
+#include "outland/platform/Runtime.hpp"
 #include <algorithm>
 #include <array>
 namespace outland::game {
@@ -109,6 +110,10 @@ void HomeScreen::draw(int w,int h) const {
     draw_text("OUTLAND",w/2-measure("OUTLAND",size)/2,static_cast<int>(title.y),size,RAYWHITE);
     const auto subtitle=box(0,165,900,40,w,h);const int small=std::max(10,static_cast<int>(22*s));
     draw_text("BONVENON AL VERDA",w/2-measure("BONVENON AL VERDA",small)/2,static_cast<int>(subtitle.y),small,LIGHTGRAY);
+    // The build, bottom right: playtest notes say which one they are about.
+    const int tiny=std::max(9,static_cast<int>(14*s));
+    const char* version=platform::version_label();
+    draw_text(version,w-measure(version,tiny)-static_cast<int>(10*s),h-tiny-static_cast<int>(8*s),tiny,Color{130,140,128,255});
     if(slots_open_) {
         // CAMPAIGN: the three save slots.
         const auto heading=box(0,200,900,30,w,h);const int head=std::max(12,static_cast<int>(26*s));
