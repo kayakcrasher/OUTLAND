@@ -43,6 +43,7 @@ struct Place {
     bool civic_hall{false}; // the parliament's hall: a big open floor, a full house of staff
     bool mixed_home{false}; // shop/pub with a flat above: also a home
     int home_capacity{0}, job_capacity{0};
+    std::string model_id;   // the model building a marker place sits inside, if any (tells an Armilejo from a corner shop)
 };
 
 enum class Occupation : std::uint8_t {

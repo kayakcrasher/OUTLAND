@@ -143,6 +143,7 @@ add_library(
     src/game/player/PlayerStats.cpp
     src/platform/Runtime.cpp
     src/platform/Log.cpp
+    src/input/Prompts.cpp
     src/platform/Haptics.cpp
     src/assets/ModelCache.cpp
     src/engine/render/Renderer.cpp
@@ -606,6 +607,11 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_grenade_feedback_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_grenade_feedback_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_grenade_feedback_tests COMMAND outland_grenade_feedback_tests)
+
+    add_executable(outland_prompt_tests tests/unit/input/test_prompts.cpp src/input/Prompts.cpp)
+    target_include_directories(outland_prompt_tests PRIVATE "${PROJECT_SOURCE_DIR}/include")
+    target_compile_options(outland_prompt_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_prompt_tests COMMAND outland_prompt_tests)
 
     add_executable(outland_instrument_tests tests/unit/hud/test_instruments.cpp)
     target_link_libraries(outland_instrument_tests PRIVATE outland_render)

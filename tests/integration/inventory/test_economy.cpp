@@ -24,6 +24,12 @@ int main() {
     world::VerdaRegion region;assert(creator::CreatorMapIO::load(region,(root/"maps/verda_world.map").string()));
     const auto island=life::build_island(region,nullptr);assert(!island.residents.empty());
     economy.build(island.places);assert(!economy.shops().empty());
+    {   // The five Armilejo gun shops on the island are "guns" shops named Armilejo (their door markers
+        // take the gun shop building's id), not general stores.
+        int guns=0;
+        for(const auto& shop:economy.shops()) if(shop.kind=="guns") {assert(shop.name=="Armilejo");++guns;}
+        assert(guns==5);
+    }
     const economy::Shop* general=nullptr;
     for(const auto& shop:economy.shops()) if(shop.kind=="general") {general=&shop;break;}
     assert(general);assert(economy.nearest(general->door));

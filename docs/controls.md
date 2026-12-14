@@ -30,6 +30,8 @@ The mouse looks around. The game captures the pointer while you play and lets it
 In a browser the first click captures it ("CLICK TO PLAY"). The browser's own ESC frees the
 pointer, and that opens the pause menu.
 
+**Prompts name your button.** Every on-screen prompt that says USE shows the button you actually press: `[E]` on keyboard (or whatever you rebound Interact to), `[Y]` once a gamepad is in use, and USE on touch screens. So "USE by the bed: SLEEP" reads "[E] by the bed: SLEEP" on a PC (`input::prompts`, set each frame in `Renderer.cpp`). Shop doors show a boxed prompt, "[E] - Shop: Armilejo", under the resident caption.
+
 | Action | Keys (default) |
 |---|---|
 | Move | W A S D (or the arrow keys) |

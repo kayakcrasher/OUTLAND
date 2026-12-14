@@ -148,10 +148,26 @@
 #include <array>
 #include <filesystem>
 #include <unordered_map>
+#include "outland/input/Prompts.hpp"
 
 namespace outland::engine {
 
 namespace {
+
+// Every line of HUD text the renderer draws or measures names the interact button where it says
+// "USE" ("[E] to talk", "[Y] to talk"; touch keeps the on-screen USE button's name): raylib's text
+// functions are routed through input::prompts for this file only (the label is set each frame
+// from the input device). Measuring goes through the same filter, so boxes fit the drawn text.
+void keyed_draw_text(const char* text,int x,int y,int size,Color colour) {DrawText(input::prompts::with_keys(text),x,y,size,colour);}
+void keyed_draw_text_ex(Font font,const char* text,Vector2 at,float size,float spacing,Color colour) {
+    DrawTextEx(font,input::prompts::with_keys(text),at,size,spacing,colour);
+}
+int keyed_measure_text(const char* text,int size) {return MeasureText(input::prompts::with_keys(text),size);}
+Vector2 keyed_measure_text_ex(Font font,const char* text,float size,float spacing) {return MeasureTextEx(font,input::prompts::with_keys(text),size,spacing);}
+#define DrawText keyed_draw_text
+#define DrawTextEx keyed_draw_text_ex
+#define MeasureText keyed_measure_text
+#define MeasureTextEx keyed_measure_text_ex
 
 // Where the player stands on stepping off a bus: on the kerb, toward the nearest stop's shelter.
 Vector3 bus_exit_point(const game::transit::BusLine& line,int index,const world::VerdaRegion& region) {
@@ -2278,6 +2294,14 @@ void Renderer::run() {
             (settings.touch_controls==game::GameSettings::TouchControls::Auto && (touch_screen || touch_seen));
         settings.mouse_look=!touch_ui;
         input_system.set_touch_controls(touch_ui);
+        // What "USE" reads as in prompts this frame: the on-screen button on touch, the gamepad's
+        // Y (Xbox layout; triangle on PlayStation) once a pad is in use, else the bound key.
+        {
+            const auto& use=settings.bindings[input::Action::Interact];
+            const int code=use[0]!=0 ? use[0] : use[1];
+            input::prompts::set_use_label(touch_ui ? std::string("USE") : input_system.pad_active() ? std::string("[Y]") :
+                                          "["+input::Bindings::name(code)+"]");
+        }
         const bool mouse_captured=!touch_ui && input::PointerEvents::mouse_captured();
         input_system.set_mouse_look(mouse_captured,input::PointerEvents::mouse_motion());
 
@@ -11088,7 +11112,15 @@ void Renderer::run() {
                     DrawRectangle(bx,by,bw,12,Fade(BLACK,.6F));
                     DrawRectangle(bx,by,static_cast<int>(bw*fixing),12,Color{255,210,70,255});
                 }
-                if(nearby_shop && !at_table && !poker_open) DrawText(TextFormat("E / USE: %s",nearby_shop->name.c_str()),screen_width/2-160,screen_height-165,20,GOLD);
+                // At a shop's door: the same boxed prompt as every other, where the others sit (under a
+                // resident's name, so the two never overlap).
+                if(nearby_shop && !at_table && !poker_open && store_prompt.empty() && !shop_open && !inventory_open) {
+                    const Font& font=sign_renderer.font();
+                    const std::string line="USE - Shop: "+nearby_shop->name;
+                    const float width=MeasureTextEx(font,line.c_str(),20,1).x;
+                    DrawRectangle(static_cast<int>(screen_width/2-width/2-10),screen_height-134,static_cast<int>(width+20),30,Fade(BLACK,.55F));
+                    DrawTextEx(font,line.c_str(),{screen_width/2-width/2,static_cast<float>(screen_height-129)},20,1,YELLOW);
+                }
                 if(home_here) {
                     const bool owned=game::economy::owns(loot_session.economy(),*home_here);
                     const std::string line=!owned ? home_here->name+" - FOR SALE "+std::to_string(home_here->price)+" kr   USE: BUY" :

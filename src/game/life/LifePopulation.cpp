@@ -181,6 +181,14 @@ void build_places(Island& island,const world::VerdaRegion& region) {
             }
             if(retagged || marker.purpose==world::BuildingPurpose::Vacant) continue;
             Place place;place.id=marker.id;place.building_id=marker.id;place.settlement=static_cast<int>(s);
+            // A marker just inside a model building (an Armilejo gun shop, say) notes that building's
+            // id, so what kind of shop it is can be told from the model (game::economy).
+            for(const auto& model:owner.assets) {
+                if(model.model_path.find("/city/")==std::string::npos || !model.vehicle.definition.empty()) continue;
+                const float a=model.rotation_y*DEG2RAD,dx=marker.position.x-model.position.x,dz=marker.position.z-model.position.z;
+                const float lx=dx*std::cos(a)-dz*std::sin(a),lz=dx*std::sin(a)+dz*std::cos(a);
+                if(std::abs(lx)<=model.size.x/2 && std::abs(lz)<=model.size.z/2) {place.model_id=model.id;break;}
+            }
             place.interior=marker.position;place.building_yaw=marker.rotation_y;place.building_size={3,3,3};
             place.door=door_position(marker.position,{0,0,0},marker.rotation_y,2.0F);
             place.kind=kind_of(marker.purpose);

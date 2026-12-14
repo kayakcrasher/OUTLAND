@@ -1,3 +1,4 @@
+#include <cctype>
 #include "outland/game/economy/Economy.hpp"
 #include <algorithm>
 #include <cmath>
@@ -47,9 +48,12 @@ void Economy::build(const std::vector<life::Place>& places) {
         std::string kind;
         switch(place.kind) {
         case life::PlaceKind::Shop:
-            kind=place.building_id.find("gun_shop")!=std::string::npos ? "guns" :
-                place.building_id.find("furniture")!=std::string::npos ? "furniture" :
-                place.building_id.find("hardware")!=std::string::npos ? "hardware" : "general";
+        {
+            const auto is=[&](const char* word) {
+                return place.building_id.find(word)!=std::string::npos || place.model_id.find(word)!=std::string::npos;
+            };
+            kind=is("gun_shop") ? "guns" : is("furniture") ? "furniture" : is("hardware") ? "hardware" : "general";
+        }
             break;
         case life::PlaceKind::Clinic: kind="medical";break;
         case life::PlaceKind::Garage: kind="hardware";break;
@@ -57,7 +61,9 @@ void Economy::build(const std::vector<life::Place>& places) {
         default:continue;
         }
         if(shops_.size()>=256) break;
-        shops_.push_back({place.id,kind=="guns" ? std::string("Armilejo") : kind+" store",kind,place.door});
+        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="pub" ? std::string("Pub") : kind+" store";
+        name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
+        shops_.push_back({place.id,name,kind,place.door});
     }
 }
 const Shop* Economy::nearest(Vector3 feet, const std::function<bool(Vector3)>& reachable) const {
