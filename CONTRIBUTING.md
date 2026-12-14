@@ -199,15 +199,65 @@ documentation consistent.
 
 ## AI-Assisted Contributions
 
-AI-assisted development is welcome.
+OUTLAND openly embraces AI-assisted development.
+Artificial intelligence has played a significant
+role in the creation of this project.
 
-Contributors remain responsible for
-the correctness, quality and provenance
-of their submissions.
+AI is welcome as a tool for learning, programming,
+research, creativity and problem-solving.
 
-Review generated code and assets,
-run appropriate tests and avoid
-submitting unverified changes.
+However, AI assistance does not excuse poor quality,
+lack of effort or a lack of creative direction.
+
+### Contributor Responsibilities
+
+Contributors using AI are expected to:
+
+- Understand the work they submit.
+- Review and verify generated code.
+- Investigate and resolve introduced bugs.
+- Run relevant tests.
+- Respect existing architecture and established lore.
+- Exercise independent judgement and creativity.
+- Verify asset provenance and redistribution rights.
+- Take responsibility for their contributions.
+
+### Unacceptable Contributions
+
+The following are not permitted:
+
+- Unreviewed AI-generated code or assets.
+- Careless mass-generated content.
+- Submitting known bugs without disclosure.
+- Fabricated test results or technical claims.
+- Repeatedly generating patches without investigating
+  the underlying problem.
+- Generic content that disregards Verda's identity.
+- Using AI as an excuse to avoid accountability.
+
+Contributors are not expected to know everything.
+Learning, asking questions and making mistakes
+are natural parts of development.
+
+However, contributors must demonstrate a genuine
+effort to understand and resolve problems.
+
+Incomplete work may be discussed openly in issues
+or draft pull requests, provided its limitations
+are clearly disclosed.
+
+### Our Philosophy
+
+AI should amplify human creativity, not replace it.
+
+We value thoughtful design, experimentation,
+persistence, originality and verified results.
+
+The standard of a contribution is determined by
+its quality, not by whether AI was used to create it.
+
+Maintainers may reject contributions that fail
+to meet these standards.
 
 ## Licensing and Asset Rights
 
