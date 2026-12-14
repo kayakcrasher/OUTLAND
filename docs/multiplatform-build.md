@@ -33,7 +33,7 @@ tools/build_windows.sh        # -> build/windows-x64/OUTLAND-windows-x64.zip
   base64), `OUTLAND_KEY_ALIAS` and `OUTLAND_SIGNING_PASSWORD`, every CI APK is signed with that
   one key, so a new APK installs over the old one and keeps its saves. Without the secrets each
   run signs with a throwaway key.
-- **Telling builds apart:** the title screen shows the version and commit (`v0.2.0 (1a2b3c4)`,
+- **Telling builds apart:** the title screen shows the version and commit (`v0.3.0 (1a2b3c4)`,
   `platform::version_label`).
 
 ## The log
