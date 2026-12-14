@@ -117,6 +117,8 @@ Play with friends over a local network.
 
 ## Help Build Verda
 
+[Read the contribution guidelines](CONTRIBUTING.md)
+
 OUTLAND is an independent project
 under active development.
 
