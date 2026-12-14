@@ -173,6 +173,40 @@ int main() {
             }
     for (const char* name : {"Porto Luma", "Roka", "Suda Haveno", "Espera"}) check(onward.contains(name), std::string("the capital points to ") + name);
 
+    // Verda City has outgrown its old circle: its welcome signs stand at the city's real edge, out
+    // past the suburbs, on every highway in.
+    {
+        Vector3 centre{};
+        for (const auto& town : region.settlements()) if (town.id == "capital_verda") centre = town.center;
+        int welcomes = 0;
+        for (const auto& sign : signage.signs) {
+            if (sign.kind != SignKind::TownEntry || sign.place != "capital_verda") continue;
+            ++welcomes;
+            const float d = std::hypot(sign.position.x - centre.x, sign.position.z - centre.z);
+            check(d > 340, "Verda's welcome sign at the city's edge, not inside it: " + std::to_string(d) + " m");
+            check(neighbourhood_at({sign.position.x - centre.x, 0, sign.position.z - centre.z}) < 0, "no welcome sign inside a neighbourhood");
+        }
+        check(welcomes >= 4, "Verda is welcomed on all four highways in: " + std::to_string(welcomes));
+
+        // A board for each neighbourhood where the streets cross into it, off the road.
+        std::map<std::string, int> boards;
+        for (const auto& sign : signage.signs) {
+            if (sign.kind != SignKind::Neighbourhood) continue;
+            ++boards[sign.place];
+            check(sign.front.size() == 2 && sign.front[0].text == sign.place && sign.front[1].text == "VERDA URBO", "neighbourhood text: " + all_text(sign));
+            for (const auto& other : region.settlements()) for (const auto& road : other.roads) {
+                const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, l2 = dx * dx + dz * dz;
+                const float t = l2 < 1e-6F ? 0 : std::clamp(((sign.position.x - road.start.x) * dx + (sign.position.z - road.start.z) * dz) / l2, 0.0F, 1.0F);
+                const float d = std::hypot(sign.position.x - road.start.x - dx * t, sign.position.z - road.start.z - dz * t);
+                check(d > road.width * .5F + .5F, "neighbourhood sign off the road: " + sign.place);
+            }
+        }
+        std::cout << kinds[SignKind::Neighbourhood] << " neighbourhood signs\n";
+        for (const char* name : {"URBOCENTRO", "NORDA KVARTALO", "ĜARDENKVARTALO", "OKCIDENTA VERDA", "ORIENTA VERDA", "INDUSTRIA KVARTALO"})
+            check(boards[name] >= 1, std::string("signed into ") + name);
+        check(boards["URBOCENTRO"] >= 8 && boards["NORDA KVARTALO"] >= 4, "downtown and the north side are signed on every way in");
+    }
+
     // Street names on the downtown signals: two different streets at every signal.
     std::map<std::string, std::vector<std::string>> blades;
     for (const auto& sign : signage.signs) if (sign.kind == SignKind::Street) blades[sign.place].push_back(sign.front.front().text);

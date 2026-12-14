@@ -159,3 +159,18 @@ summit (the terrain's colouring, `TerrainChunk`).
 
 The trees are procedural (`world/TreeKinds.hpp`): their kind is carried in the tree asset's size, and
 they are drawn and batched with the towns' street trees, so the forest costs little to draw.
+
+## The rest of the island
+
+The world kit's `island_wilds()` runs after `mountain_wilds()` and plants the rest of Verda the same
+way. It covers the island away from the mountain: groves and copses wherever a coarse
+120 m field runs high, lone trees in the open fields between, and fewer along the shore.
+- **Oaks** (round, spreading and tall) fill the lowlands.
+- **Pines** come in as the hills rise, from 14% to 75% of trees.
+- **Plain broadleaves** are one tree in ten.
+- **What stays open:** Verda City to its edge, every town's ground and fields, the ranches'
+  pastures, the hamlets, every road (with extra room for a highway's verge and the ring's levee
+  bank), every claimed lot and everything already built, and the beaches.
+- The build prints its count: `The island's woods: N oaks, N pines, N broadleaves`. There are
+  about 10,900 trees in all.
+

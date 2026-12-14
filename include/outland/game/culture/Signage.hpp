@@ -14,7 +14,7 @@ namespace outland::game::culture {
 
 // Homemade: hand-painted boards along Ferarbaro's back roads. Highway: the big green boards on the
 // ring road and at its interchanges (exits, distances, the way onto the ring).
-enum class SignKind : std::uint8_t { Shopfront, TownEntry, Distance, Street, BusStop, Notice, Homemade, Highway };
+enum class SignKind : std::uint8_t { Shopfront, TownEntry, Distance, Street, BusStop, Notice, Homemade, Highway, Neighbourhood };
 
 struct SignLine {
     std::string text;   // UTF-8 Esperanto
@@ -54,6 +54,10 @@ struct Signage {
 // Builds every sign and flag. `island` supplies places (with their designated purposes) and the
 // residents who run them. Deterministic for the same region and island.
 Signage build_signage(const world::VerdaRegion& region, const life::Island& island);
+
+// Which of Verda City's neighbourhoods a point is in, given as an offset from the capital's
+// centre: an index into the neighbourhood list, or -1 outside them all.
+int neighbourhood_at(Vector3 offset);
 
 // The Verda flag: five green and white stripes with a white hoist triangle carrying a green star,
 // Cuba's layout in Esperanto's colours. CPU image, `width` x width/2.

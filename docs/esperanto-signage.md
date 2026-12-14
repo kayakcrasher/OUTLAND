@@ -21,7 +21,21 @@ Verda is an Esperanto-speaking island (see [verda-lore.md](verda-lore.md)), so e
 
 **Town entries:**
 - Where each road enters a town there's a green "BONVENON AL / ROKA / RESPUBLIKO VERDA" sign on the incoming driver's right. The capital's says "ĈEFURBO DE VERDA" instead.
+- Verda City's welcome signs stand at the city's real edge, out past the suburbs, the industrial quarter and the ballpark, on each highway in (about 440 m out to the north, 360 m south, 650 m east and 700 m west). They used to stand 230 m from the centre, well inside the grown city.
 - "ĜIS REVIDO!" is on the back.
+
+**Neighbourhoods:** where a street crosses into one of Verda City's neighbourhoods, a blue board on the incoming driver's right names it, with "VERDA URBO" below:
+
+| Board | Neighbourhood |
+|---|---|
+| URBOCENTRO | Downtown: the grid and the south row |
+| NORDA KVARTALO | The north side's two rows of Chicago blocks |
+| ĜARDENKVARTALO | The garden quarter, both pockets, and the east blocks |
+| OKCIDENTA VERDA | The west suburbs |
+| ORIENTA VERDA | The east suburbs |
+| INDUSTRIA KVARTALO | The industrial quarter round Verda Transporto |
+
+Where the corner is built up to the kerb, the board stands across the road or just before the line instead.
 
 **Distance signs:**
 - On each way out of town, a sign lists the towns that road is the best way to, with road distances, e.g. "Porto Luma  1,6 km".
@@ -54,7 +68,9 @@ All flags ripple in the wind.
   - **Shopfronts** come from island life's places, so they use the same purposes as residents (authored in the Creator or designated).
     - Procedural houses: the sign sits on the front wall above the 2.35 m doorway.
     - Model buildings: the facade is found by marching from outside the door toward the interior at sign height until something solid is hit.
-  - **Town radius** is the furthest workplace door plus 18 m. Entry signs go where roads cross that circle.
+  - **Town radius** is the furthest workplace door plus 18 m (at most 230 m). Entry signs go where roads cross that circle.
+  - **Verda City's limit** is instead a rounded box round the whole city (`city_limit` in `Signage.cpp`). The ranches and hamlets around it stay outside. Crossings are found by walking each road in 3 m steps and halving down to a few centimetres, so any limit shape works.
+  - **Neighbourhoods** are boxes from the capital's centre (`neighbourhood_at`, first match wins). A board goes up where a two-way street at least 7 m wide crosses from one into another.
   - **Onward distances** use a shortest-path search over the road network that never goes back through the town.
   - **Street names** are assigned per straight road line. Each signal picks the two nearest lines that cross.
   - **Flagpole spots** around a square are searched outward until one is clear of buildings, props and roads.

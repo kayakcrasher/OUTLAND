@@ -26,6 +26,17 @@ using life::PlaceKind;
 constexpr Vector3 wind{.8F, 0, .6F};
 
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
+
+// Verda City's limit, from its centre: a rounded box (a superellipse) round all of it - downtown,
+// Norda Kvartalo and the garden quarter to the north, the south row, Okcidenta Verda and the
+// industrial quarter to the west, Orienta Verda and the ballpark to the east. <= 1 is inside.
+// (North is -z.) The ranches and hamlets round it stay outside.
+float city_limit(float dx, float dz) {
+    const float ax = dx < 0 ? 700.0F : 650.0F, az = dz < 0 ? 440.0F : 360.0F;
+    const float u = dx / ax, v = dz / az;
+    return std::sqrt(std::sqrt(u * u * u * u + v * v * v * v));
+}
+constexpr float city_outer = 720; // no point of the limit is further out than this
 Vector3 flat_dir(Vector3 from, Vector3 to) {
     const float length = flat(from, to);
     return length < 1e-3F ? Vector3{0, 0, 0} : Vector3{(to.x - from.x) / length, 0, (to.z - from.z) / length};
@@ -445,6 +456,15 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
             radius[static_cast<std::size_t>(place.settlement)] = std::max(radius[static_cast<std::size_t>(place.settlement)],
                 flat(place.door, towns[static_cast<std::size_t>(place.settlement)].center) + 18);
     for (auto& r : radius) r = std::min(r, 230.0F);
+    // Inside a town's limits: a circle round its workplaces, but the capital has outgrown any
+    // circle - its limit is the city's own edge, round the suburbs, the industrial quarter and the
+    // ballpark (`city_limit`).
+    std::vector<float> outer(radius);
+    for (std::size_t s = 0; s < towns.size(); ++s) if (towns[s].id == "capital_verda") outer[s] = city_outer;
+    const auto inside = [&](std::size_t s, Vector3 p) {
+        if (towns[s].id == "capital_verda") return city_limit(p.x - towns[s].center.x, p.z - towns[s].center.z) <= 1;
+        return flat(p, towns[s].center) < radius[s];
+    };
 
     // Road graph: endpoints within a metre are one node.
     std::vector<Vector3> nodes;
@@ -466,7 +486,6 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
 
     for (std::size_t s = 0; s < towns.size(); ++s) {
         const Vector3 c = towns[s].center;
-        const float R = radius[s];
         struct Exit { Vector3 at, out; float width; std::vector<float> to; };
         std::vector<Exit> exits;
         // Every place a road crosses the town's circle, leaving: a road with one end in town, or a
@@ -474,19 +493,34 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
         struct Crossing { Vector3 at, outside; };
         std::vector<std::pair<const world::Road*, Crossing>> crossings;
         for (const auto* road : roads) {
-            const float dx = road->end.x - road->start.x, dz = road->end.z - road->start.z;
-            const float fx = road->start.x - c.x, fz = road->start.z - c.z;
-            const float qa = dx * dx + dz * dz, qb = 2 * (fx * dx + fz * dz), qc = fx * fx + fz * fz - R * R;
-            const float disc = qb * qb - 4 * qa * qc;
-            if (qa < 1e-6F || disc <= 0) continue;
-            const bool through = flat(road->start, c) >= R && flat(road->end, c) >= R;
-            if (through && road->type != world::RoadType::Highway) continue;
+            const bool in_a = inside(s, road->start), in_b = inside(s, road->end);
+            const float length = flat(road->start, road->end);
+            if (length < 1e-3F) continue;
+            if (!in_a && !in_b) {
+                // Both ends out: only a highway passing through the edge of town counts, and only
+                // if it reaches in at all (a quick test against the town's outer bound first).
+                if (road->type != world::RoadType::Highway) continue;
+                const float dx = road->end.x - road->start.x, dz = road->end.z - road->start.z;
+                const float t = std::clamp(((c.x - road->start.x) * dx + (c.z - road->start.z) * dz) / (length * length), 0.0F, 1.0F);
+                if (flat(Vector3{road->start.x + dx * t, 0, road->start.z + dz * t}, c) > outer[s]) continue;
+            }
             if (world::one_way(road->type)) continue;   // (an interchange's slip roads and roundabout are not a way into town)
-            for (const float sign : {-1.0F, 1.0F}) {
-                const float t = (-qb + sign * std::sqrt(disc)) / (2 * qa);
-                if (t <= 0 || t >= 1) continue;
-                // The smaller root enters the circle going start -> end; the larger leaves it.
-                crossings.push_back({road, {Vector3Lerp(road->start, road->end, t), sign < 0 ? road->start : road->end}});
+            // Walk the road in short steps; every change of side is a crossing, found to a few cm.
+            const int steps = std::max(1, static_cast<int>(length / 3));
+            bool was = in_a;
+            for (int k = 1; k <= steps; ++k) {
+                const float t1 = static_cast<float>(k) / static_cast<float>(steps);
+                const bool now = inside(s, Vector3Lerp(road->start, road->end, t1));
+                if (now == was) continue;
+                float lo = static_cast<float>(k - 1) / static_cast<float>(steps), hi = t1;
+                for (int i = 0; i < 12; ++i) {
+                    const float mid = (lo + hi) * .5F;
+                    (inside(s, Vector3Lerp(road->start, road->end, mid)) == was ? lo : hi) = mid;
+                }
+                const float t = (lo + hi) * .5F;
+                // Entering going start -> end leaves the town towards the start, and the other way.
+                if (t > 0 && t < 1) crossings.push_back({road, {Vector3Lerp(road->start, road->end, t), now ? road->start : road->end}});
+                was = now;
             }
         }
         for (const auto& [road, crossing] : crossings) {
@@ -504,7 +538,7 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
                 const auto [d, n] = open.top(); open.pop();
                 if (d > cost[static_cast<std::size_t>(n)]) continue;
                 for (const auto& e : edges[static_cast<std::size_t>(n)]) {
-                    if (flat(nodes[static_cast<std::size_t>(e.to)], c) < R) continue;
+                    if (inside(s, nodes[static_cast<std::size_t>(e.to)])) continue;
                     const float next = d + e.length;
                     if (next < cost[static_cast<std::size_t>(e.to)]) {cost[static_cast<std::size_t>(e.to)] = next; open.emplace(next, e.to);}
                 }
@@ -512,7 +546,7 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
             for (std::size_t t = 0; t < towns.size(); ++t) {
                 if (t == s) continue;
                 for (std::size_t n = 0; n < nodes.size(); ++n) {
-                    if (cost[n] == std::numeric_limits<float>::max() || flat(nodes[n], towns[t].center) > radius[t]) continue;
+                    if (cost[n] == std::numeric_limits<float>::max() || !inside(t, nodes[n])) continue;
                     const float d = cost[n] + flat(nodes[n], towns[t].center);
                     if (exit.to[t] < 0 || d < exit.to[t]) exit.to[t] = d;
                 }
@@ -967,6 +1001,96 @@ void rest_area_signs(const world::VerdaRegion& region, Signage& out) {
     }
 }
 
+// Verda City's neighbourhoods: where a street enters one, a blue board names it, on the incoming
+// driver's right. Bounds from the capital's centre (north is -z); the first that holds a point wins.
+struct Neighbourhood { const char* name; float x0, x1, z0, z1; };
+constexpr Neighbourhood neighbourhood_bounds[]{
+    {"NORDA KVARTALO", -180, 180, -350, -176},
+    {"ĜARDENKVARTALO", -485, -180, -390, -176},
+    {"ĜARDENKVARTALO", 180, 485, -390, -176},
+    {"URBOCENTRO", -180, 180, -176, 280},
+    {"OKCIDENTA VERDA", -485, -180, -176, 220},
+    {"ORIENTA VERDA", 180, 485, -176, 220},
+    {"INDUSTRIA KVARTALO", -665, -485, -190, -25},
+};
+
+int neighbourhood_at(Vector3 offset) {
+    for (std::size_t i = 0; i < std::size(neighbourhood_bounds); ++i) {
+        const auto& n = neighbourhood_bounds[i];
+        if (offset.x >= n.x0 && offset.x < n.x1 && offset.z >= n.z0 && offset.z < n.z1) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+void neighbourhoods(const world::VerdaRegion& region, Signage& out) {
+    const world::Settlement* capital = nullptr;
+    for (const auto& town : region.settlements()) if (town.id == "capital_verda") capital = &town;
+    if (!capital) return;
+    const Vector3 c = capital->center;
+    const auto district = [&](Vector3 p) {
+        const int i = neighbourhood_at({p.x - c.x, 0, p.z - c.z});
+        return i < 0 ? std::string() : std::string(neighbourhood_bounds[i].name);
+    };
+    struct Placed { Vector3 at; std::string name; };
+    std::vector<Placed> placed;
+    for (const auto& town : region.settlements()) for (const auto& road : town.roads) {
+        if (world::one_way(road.type) || road.width < 7) continue;
+        const float length = flat(road.start, road.end);
+        if (length < 1e-3F || flat(road.start, c) > city_outer && flat(road.end, c) > city_outer) continue;
+        const int steps = std::max(1, static_cast<int>(length / 3));
+        std::string was = district(road.start);
+        for (int k = 1; k <= steps; ++k) {
+            const float t1 = static_cast<float>(k) / static_cast<float>(steps);
+            const std::string now = district(Vector3Lerp(road.start, road.end, t1));
+            if (now == was) continue;
+            float lo = static_cast<float>(k - 1) / static_cast<float>(steps), hi = t1;
+            for (int i = 0; i < 12; ++i) {
+                const float mid = (lo + hi) * .5F;
+                (district(Vector3Lerp(road.start, road.end, mid)) == was ? lo : hi) = mid;
+            }
+            const Vector3 at = Vector3Lerp(road.start, road.end, (lo + hi) * .5F);
+            // A board for each way across, naming the side it leads into (none out of the city:
+            // that's the welcome sign's job).
+            for (const bool forward : {true, false}) {
+                const std::string& into = forward ? now : was;
+                if (into.empty()) continue;
+                const Vector3 d = forward ? flat_dir(road.start, road.end) : flat_dir(road.end, road.start);
+                if (std::any_of(placed.begin(), placed.end(), [&](const Placed& p) {return p.name == into && flat(p.at, at) < 14;})) continue;
+                // On the pavement just past the line, clear of the kerb, lamps, trees and walls; a
+                // little further in, or further from the kerb, if the corner is busy.
+                const Vector3 right{-d.z, 0, d.x};
+                Vector3 p{};
+                bool clear = false;
+                // (Failing all that, across the road, on the driver's left.)
+                for (const float hand : {1.0F, -1.0F}) {
+                    for (const float along : {6.0F, 10.0F, 3.0F, 14.0F, 19.0F, 25.0F, -4.0F, -9.0F, -14.0F}) {
+                        for (const float out : {1.9F, 2.6F, 3.4F, 4.3F}) {
+                            const float aside = (road.width * .5F + out) * hand;
+                            p = {at.x + d.x * along + right.x * aside, 0, at.z + d.z * along + right.z * aside};
+                            if ((clear = clear_spot(region, p, .35F))) break;
+                        }
+                        if (clear) break;
+                    }
+                    if (clear) break;
+                }
+                if (!clear) { if (std::getenv("OUTLAND_SIGN_DEBUG")) std::printf("no room for %s at %.0f,%.0f\n", into.c_str(), at.x, at.z); continue; }
+                Sign sign;
+                sign.kind = SignKind::Neighbourhood;
+                sign.place = into;
+                sign.post = 1.6F;
+                sign.position = {p.x, ground(region, p, c.y) + sign.post + .55F, p.z};
+                sign.yaw = yaw_of(Vector3Scale(d, -1));
+                sign.front = {{into, .42F}, {"VERDA URBO", .2F}};
+                sign.board = {26, 58, 118, 255};
+                sign.max_width = 3.6F;
+                out.signs.push_back(std::move(sign));
+                placed.push_back({at, into});
+            }
+            was = now;
+        }
+    }
+}
+
 Signage build_signage(const world::VerdaRegion& region, const life::Island& island) {
     Signage out;
     shopfronts(region, island, out);
@@ -975,6 +1099,7 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     bus_stops(region, out);
     street_blades(region, out);
     town_roads(region, island, out);
+    neighbourhoods(region, out);
     backcountry(region, out);
     highway_signs(region, out);
     rest_area_signs(region, out);

@@ -60,6 +60,7 @@ struct WorldKitReport {
     // Espera Strando, the beach town (layout::strando_*), and Altverdo's backroads (world/Backroads.hpp).
     int strando_buildings{0}, strando_homes{0}, beach_props{0}, backroad_roads{0}, backroad_homes{0};
     int mountain_pines{0}, mountain_oaks{0}, rock_faces{0}, boulders{0};
+    int island_pines{0}, island_oaks{0}, island_broadleaves{0};   // the rest of the island's woods
     std::vector<KitBuilding> enterable;
     std::vector<Vector3> skipped;     // centres of lots left empty because something was there
     std::vector<std::string> missing; // catalog models that could not be placed

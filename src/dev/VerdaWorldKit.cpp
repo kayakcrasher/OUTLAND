@@ -61,6 +61,8 @@ public:
     }
     // Reserve a lot outright (no checks): ground already spoken for, like a roundabout's island.
     void reserve(Lot lot) { taken_.push_back(lot); }
+    // Every lot claimed or reserved so far.
+    const std::vector<Lot>& lots() const { return taken_; }
     void release(Lot lot) {
         std::erase_if(taken_, [&](const Lot& l) { return l.x0 == lot.x0 && l.z0 == lot.z0 && l.x1 == lot.x1 && l.z1 == lot.z1; });
     }
@@ -4226,6 +4228,128 @@ void mountain_wilds(Kit& kit, world::VerdaRegion& region) {
         }
 }
 
+// The rest of the island's woods: off the mountain (mountain_wilds has that), out of the towns,
+// the ranches' pastures and every lot, road and thing built - groves of oak in the lowlands,
+// copses and lone trees between, pines coming in as the hills rise, and fewer near the shore's
+// wind. A coarse field (by 120 m patch) makes the groves and the open fields between them.
+void island_wilds(Kit& kit, world::VerdaRegion& region) {
+    using world::TreeKind;
+    const auto land = [](float x, float z) { return world::terrain::TerrainHeight::sample(x, z); };
+    const auto steepness = [&](float x, float z) {
+        return std::hypot((land(x + 3, z) - land(x - 3, z)) / 6, (land(x, z + 3) - land(x, z - 3)) / 6);
+    };
+    constexpr float cell = 24;
+    const auto key = [](float x, float z) {
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(std::floor(x / cell)))) << 32) |
+               static_cast<std::uint32_t>(static_cast<int>(std::floor(z / cell)));
+    };
+    std::unordered_map<std::uint64_t, std::vector<world::Road>> roads;
+    std::unordered_map<std::uint64_t, std::vector<Vector3>> things;   // (y: the thing's reach)
+    std::unordered_map<std::uint64_t, std::vector<Lot>> lots;
+    for (const auto& town : region.settlements()) {
+        for (const auto& road : town.roads) {
+            const float length = std::hypot(road.end.x - road.start.x, road.end.z - road.start.z);
+            const int steps = std::max(1, static_cast<int>(length / (cell * .5F)));
+            std::set<std::uint64_t> seen;
+            for (int i = 0; i <= steps; ++i) {
+                const float t = static_cast<float>(i) / static_cast<float>(steps);
+                const float x = road.start.x + (road.end.x - road.start.x) * t, z = road.start.z + (road.end.z - road.start.z) * t;
+                for (const float dx : {-cell, 0.0F, cell}) for (const float dz : {-cell, 0.0F, cell})
+                    if (seen.insert(key(x + dx, z + dz)).second) roads[key(x + dx, z + dz)].push_back(road);
+            }
+        }
+        for (const auto& a : town.assets) {
+            // (A tree already there keeps a little room round it; anything else, its whole size.)
+            const float reach = a.model_path.empty() && a.type == world::AssetType::Tree ? 5.0F : std::max(a.size.x, a.size.z) * .5F;
+            things[key(a.position.x, a.position.z)].push_back({a.position.x, reach, a.position.z});
+        }
+    }
+    for (const auto& lot : kit.lots())
+        for (float x = std::floor(lot.x0 / cell) * cell; x <= lot.x1; x += cell)
+            for (float z = std::floor(lot.z0 / cell) * cell; z <= lot.z1; z += cell) lots[key(x, z)].push_back(lot);
+    // The places people live and farm, kept open: each town's built ground and fields, Verda City
+    // to its edge, the ranches' pastures.
+    struct Keep { Vector3 at; float radius; };
+    std::vector<Keep> keep;
+    Vector3 capital{};
+    for (const auto& town : region.settlements()) {
+        const std::string& id = town.id;
+        if (id == "capital_verda") { capital = town.center; continue; }
+        const float r = id.starts_with("ranch_bovbazaro") ? 200.0F : id.starts_with("ranch_") ? 240.0F
+                      : id.starts_with("hamlet_") ? 110.0F : id == "ferarbaro_sovagejo" ? 140.0F
+                      : id == "beach_espera_strando" ? 300.0F : id == "port_luma" ? 430.0F : 380.0F;
+        keep.push_back({town.center, r});
+    }
+    const auto open_country = [&](float x, float z) {
+        const float u = (x - capital.x) / (x < capital.x ? 780.0F : 730.0F), v = (z - capital.z) / (z < capital.z ? 520.0F : 440.0F);
+        if (u * u * u * u + v * v * v * v < 1) return false;
+        for (const auto& k : keep) if (std::hypot(x - k.at.x, z - k.at.z) < k.radius) return false;
+        return true;
+    };
+    const auto clear = [&](float x, float z, float margin) {
+        if (world::mountain::near(x, z, margin) || world::county::near(x, z, margin) || back::near(x, z, margin)) return false;
+        if (const auto found = roads.find(key(x, z)); found != roads.end())
+            for (const auto& road : found->second) {
+                // (A highway's verge and the ring's levee bank want more room.)
+                const float m = road.type == world::RoadType::Highway ? margin + 7 : margin;
+                const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, l2 = dx * dx + dz * dz;
+                const float t = l2 > 0 ? std::clamp(((x - road.start.x) * dx + (z - road.start.z) * dz) / l2, 0.0F, 1.0F) : 0;
+                if (std::hypot(x - road.start.x - dx * t, z - road.start.z - dz * t) < road.width * .5F + m) return false;
+            }
+        if (const auto found = lots.find(key(x, z)); found != lots.end())
+            for (const auto& lot : found->second)
+                if (x > lot.x0 - margin && x < lot.x1 + margin && z > lot.z0 - margin && z < lot.z1 + margin) return false;
+        for (const float ox : {-cell, 0.0F, cell}) for (const float oz : {-cell, 0.0F, cell})
+            if (const auto found = things.find(key(x + ox, z + oz)); found != things.end())
+                for (const auto& t : found->second)
+                    if (std::hypot(t.x - x, t.z - z) < t.y + margin) return false;
+        return true;
+    };
+    const auto unit = [](std::uint32_t r) { return static_cast<float>(r % 10000) / 10000.0F; };
+    const auto field = [&](float x, float z, float size, std::uint32_t salt) {
+        const float fx = x / size, fz = z / size;
+        const int ix = static_cast<int>(std::floor(fx)), iz = static_cast<int>(std::floor(fz));
+        const float tx = fx - static_cast<float>(ix), tz = fz - static_cast<float>(iz);
+        const float sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
+        const auto corner = [&](int a, int b) { return unit(hash(static_cast<std::uint32_t>(a * 7919 + b * 104729) + salt)); };
+        const float top = corner(ix, iz) + (corner(ix + 1, iz) - corner(ix, iz)) * sx;
+        const float bottom = corner(ix, iz + 1) + (corner(ix + 1, iz + 1) - corner(ix, iz + 1)) * sx;
+        return top + (bottom - top) * sz;
+    };
+    for (float z = -2900; z <= 2600; z += 16)
+        for (float x = -2700; x <= 2700; x += 16) {
+            const auto r = hash(static_cast<std::uint32_t>(static_cast<int>(x) * 97 + static_cast<int>(z) * 2399 + 77));
+            const float px = x + (unit(r) - .5F) * 13, pz = z + (unit(r >> 7) - .5F) * 13;
+            const float h = land(px, pz);
+            if (h < world::layout::sea_level + 12) continue;          // (the beaches and the shore)
+            if (world::mountain::massif(px, pz) >= 3) continue;        // (mountain_wilds' ground)
+            if (!open_country(px, pz)) continue;
+            const float dense = field(px, pz, 120, 9001) * .75F + field(px, pz, 45, 313) * .25F;
+            float chance = dense > .6F ? .72F : dense > .5F ? .34F : dense > .4F ? .1F : .025F;
+            if (h < world::layout::sea_level + 22) chance *= .5F;      // the shore's wind
+            const float steep = steepness(px, pz);
+            if (steep > 1.2F) continue;
+            if (unit(r >> 11) > chance) continue;
+            if (!clear(px, pz, 4.0F)) continue;
+            // Oaks in the lowlands, pines as the hills rise, an ordinary broadleaf here and there.
+            const float pine_share = std::clamp((h - 4) / 70, .14F, .75F);
+            const float pick = unit(r >> 15);
+            if (pick < pine_share) {
+                kit.tree({px, h, pz}, TreeKind::Pine, 10 + 8 * unit(r >> 3));
+                ++kit.report.island_pines;
+            } else if (pick > .9F) {
+                kit.tree({px, h, pz}, TreeKind::Street, 6.5F + 2.5F * unit(r >> 9));
+                ++kit.report.island_broadleaves;
+            } else {
+                const float o = unit(r >> 5);
+                const TreeKind kind = o < .45F ? TreeKind::Oak : o < .8F ? TreeKind::SpreadingOak : TreeKind::TallOak;
+                kit.tree({px, h, pz}, kind, (kind == TreeKind::TallOak ? 11.0F : kind == TreeKind::SpreadingOak ? 7.5F : 9.0F) + 2.5F * unit(r >> 9));
+                ++kit.report.island_oaks;
+            }
+            things[key(px, pz)].push_back({px, 2.0F, pz});
+        }
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4302,6 +4426,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     altverdo_backroads(kit, region);
     // After everything built: Sovaĝa Monto's forest, rock faces and boulders, in the room left.
     mountain_wilds(kit, region);
+    // After them: the rest of the island's woods, in the room left everywhere else.
+    island_wilds(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);
