@@ -6,7 +6,7 @@ These points come from the game's creator.
 
 - **Verda is a mini nation that speaks Esperanto.** Its people call themselves *Esperantistoj*. As much of the world's writing as possible is in Esperanto.
 - **The people are Slavic and Anglo.** Their first names are Esperantised (Petro, Johano, Ludmila). Their family names are Slavic or English (Novak, Kovač, Walker, Fletcher).
-- **The whole island was a Cold War experiment that was forgotten.** Nobody came back for it. It carried on and survived on its own.
+- **Verda was founded in 1946 as a joint American-Soviet experimental settlement following the Second World War.** Esperanto was adopted as a neutral common language. As relations between the founding powers deteriorated, the experiment was abandoned. Its inhabitants survived independently and developed their own national identity.
 - **The island is strange.** That strangeness is why everything happens here: the battle royales, the zombies, and an everyday life that carries on as if neither were unusual.
 - **The flag looks like Cuba's but is green like the Esperanto flag.**
 - **The law is slipping.** Verda's people are becoming lawless, and the Policio knows what that means: if the gangs win, the island's sovereignty goes with them. A broken Verda is an open door, and Russia is waiting on the other side of it.
@@ -36,7 +36,6 @@ Both careers argue over the same question: who holds Verda together.
 
 These are proposals that fill gaps in the canon. Change them freely.
 
-- **The founding year is 1961.** The courthouse square plaque reads "PLACO DE LA RESPUBLIKO, FONDITA 1961".
 - **Instituto 47** is one of the capital's office signs, a nod to whatever the experiment really was.
 - **Cold War leftovers** show up in the signs:
   - a numbered factory ("FABRIKO N-RO 7") and a works co-op;
