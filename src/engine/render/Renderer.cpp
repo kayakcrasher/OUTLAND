@@ -38,6 +38,7 @@
 #include "outland/game/royale/SupplyDrops.hpp"
 #include "outland/game/TouchLayoutEditor.hpp"
 #include <ctime>
+#include <sstream>
 #include "outland/world/roads/RoadGraph.hpp"
 #include "outland/game/mafia/MafioRenderer.hpp"
 #include "outland/game/services/EmergencyServices.hpp"
@@ -899,6 +900,7 @@ void Renderer::run() {
     // for a moment, a chapter closed gets the banner (and the next one's opening).
     game::campaign::Chapters chapters;
     float chapter_wait=0,chapter_banner=0,chapter_show=0,goal_toast_time=0;
+    bool chapter_full=false;   // P asked for the whole chapter; otherwise only its next goal, in one line
     int chapter_banner_number=0;bool chapter_banner_last=false;
     std::string goal_toast;
     constexpr float autosave_every=120;
@@ -1921,8 +1923,11 @@ void Renderer::run() {
         for(const auto& c:game::royale::cosmetics()) if(c.level>level) {next=&c;break;}
         // (The island's font: the names are Esperanto.)
         const Font& font=sign_renderer.font();
-        const std::string upcoming=next ? TextFormat("Next: level %d - %s",next->level,next->name.c_str()) : "Every unlock is yours.";
-        DrawTextEx(font,upcoming.c_str(),{static_cast<float>(x),static_cast<float>(y)},15,1,Color{200,200,190,255});
+        std::string upcoming=next ? TextFormat("Next: level %d - %s",next->level,next->name.c_str()) : "Every unlock is yours.";
+        // Kept inside the panel: the English gloss goes first, then letters.
+        if(MeasureTextEx(font,upcoming.c_str(),14,1).x>330) if(const auto cut=upcoming.find(" (");cut!=std::string::npos) upcoming.erase(cut);
+        while(upcoming.size()>4 && MeasureTextEx(font,upcoming.c_str(),14,1).x>330) upcoming.erase(upcoming.size()-4),upcoming+="...";
+        DrawTextEx(font,upcoming.c_str(),{static_cast<float>(x),static_cast<float>(y)},14,1,Color{200,200,190,255});
         const auto b=locker_button(w,h);
         const bool hovered=CheckCollisionPointRec(GetMousePosition(),b);
         DrawRectangleRounded(b,.15F,8,hovered ? Color{80,100,72,240} : Color{38,45,38,230});
@@ -3283,7 +3288,7 @@ void Renderer::run() {
                         chapters.restore(done);
                     }
 #endif
-                    chapter_wait=2;chapter_banner=0;goal_toast_time=0;chapter_show=story.stage()==game::campaign::Stage::Free ? 10.0F : 0.0F;
+                    chapter_wait=2;chapter_banner=0;goal_toast_time=0;chapter_show=story.stage()==game::campaign::Stage::Free ? 6.0F : 0.0F;chapter_full=false;
 #ifdef OUTLAND_DEV_TOOLS
                     if(const char* soon=std::getenv("OUTLAND_DEV_PHONE"); soon && *soon=='1') phone.ring_in(5);   // dev: a call within seconds
 #endif
@@ -7314,18 +7319,23 @@ void Renderer::run() {
                         // (A step at most a tenth of a second: the frame after a load can take seconds.)
                         const float shown=std::min(dt,.1F);
                         chapter_banner=std::max(0.0F,chapter_banner-shown);goal_toast_time=std::max(0.0F,goal_toast_time-shown);chapter_show=std::max(0.0F,chapter_show-shown);
-                        if(moved_on && story.stage()==game::campaign::Stage::Free) chapter_show=12;   // the story's done: the first chapter's goals
+                        if(moved_on && story.stage()==game::campaign::Stage::Free) {chapter_show=8;chapter_full=false;}   // the story's done: the first chapter's goals
+                        // P: the chapter's goals again, for a few seconds.
+                        if(IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open && !creator_active && IsKeyPressed(KEY_P)) {
+                            // P toggles the whole chapter (8 s); again hides it.
+                            if(chapter_full && chapter_show>0) chapter_show=0; else {chapter_full=true;chapter_show=8;}
+                        }
                         if(story.stage()==game::campaign::Stage::Free && player_health.alive() && (chapter_wait-=dt)<=0) {
                             chapter_wait=1;
                             const auto news=chapters.update(chapter_progress());
                             if(!news.goals_done.empty()) {
-                                goal_toast=news.goals_done.back();goal_toast_time=4.5F;chapter_show=std::max(chapter_show,6.0F);
+                                goal_toast=news.goals_done.back();goal_toast_time=4.5F;   // the toast says it; no panel
                                 gun_audio.kill_confirm();
                             }
                             if(news.chapter_done>0) {
                                 loot_session.economy().money+=news.reward;loot_session.changed();
                                 chapter_banner=7;chapter_banner_number=news.chapter_done;chapter_banner_last=news.finished;
-                                chapter_show=news.finished ? 0.0F : 14.0F;
+                                chapter_show=news.finished ? 0.0F : 8.0F;chapter_full=false;
                                 if(!news.word.empty()) {chief_line=news.caller+": \""+news.word+"\"";chief_line_time=12;}
                                 if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
                                 haptics.hit_given(true);
@@ -9991,22 +10001,30 @@ void Renderer::run() {
                         for(std::size_t i=0;i<d.size();++i) {if(i>0 && (d.size()-i)%3==0) out+=',';out+=d[i];}
                         return out;
                     };
-                    if(!chapters.finished()) {
-                        // Folded to the chapter and its next goal; open (every goal) for a while
-                        // after anything changes.
-                        auto c=chapters.current(progress);
-                        const bool open=chapter_show>0;
-                        if(!open) {
-                            std::vector<game::campaign::Goal> next;
-                            for(const auto& g:c.goals) if(!g.done) {next.push_back(g);break;}
-                            c.goals=next;
-                        }
-                        const float alpha=open ? .85F+.15F*std::clamp(chapter_show,0.0F,1.0F) : .85F;
+                    if(!chapters.finished() && chapter_show>0 && !chapter_full) {
+                        // On its own it's one small line, the next goal, under the buttons.
+                        const auto c=chapters.current(progress);
+                        const float alpha=std::clamp(chapter_show,0.0F,1.0F);
+                        std::string next;
+                        for(const auto& g:c.goals) if(!g.done) {next=g.text+(g.count.empty() ? "" : "  "+g.count);break;}
+                        const std::string line=TextFormat("CH %d  ·  %s",c.number,next.c_str());
+                        const std::string hint="P";
+                        const float lw=MeasureTextEx(font,line.c_str(),14,1).x,w=lw+44;
+                        const float x=screen_width-w-18,y=90;
+                        DrawRectangleRounded({x,y,w,26},.3F,6,Fade(Color{12,16,12,255},.6F*alpha));
+                        DrawTextEx(font,line.c_str(),{x+10,y+6},14,1,Fade(Color{255,214,120,255},alpha));
+                        DrawTextEx(font,hint.c_str(),{x+w-20,y+6},14,1,Fade(Color{150,160,140,255},alpha));
+                    }
+                    if(!chapters.finished() && chapter_show>0 && chapter_full) {
+                        // Only for a while after anything changes (a slot loaded, a goal met, a
+                        // new chapter) or on P, fading out; the bag's QUESTS have it any time.
+                        const auto c=chapters.current(progress);
+                        const float alpha=std::clamp(chapter_show,0.0F,1.0F);
                         const std::string head=TextFormat("CHAPTER %d  ·  %s",c.number,c.title.c_str());
                         float w=std::max(MeasureTextEx(font,head.c_str(),18,1).x,MeasureTextEx(font,c.subtitle.c_str(),14,1).x);
                         for(const auto& g:c.goals) w=std::max(w,MeasureTextEx(font,g.text.c_str(),15,1).x+28+MeasureTextEx(font,g.count.c_str(),13,1).x+16);
                         w=std::min(w+24,screen_width*.42F);
-                        const float x=screen_width-w-18,y=170,h=58+24*static_cast<float>(c.goals.size());
+                        const float x=screen_width-w-18,y=170,h=76+24*static_cast<float>(c.goals.size());
                         DrawRectangleRounded({x,y,w,h},.06F,6,Fade(Color{12,16,12,255},.72F*alpha));
                         DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),3,static_cast<int>(h-16),Fade(Color{255,214,120,255},alpha));
                         DrawTextEx(font,head.c_str(),{x+14,y+8},18,1,Fade(Color{255,214,120,255},alpha));
@@ -10018,6 +10036,7 @@ void Renderer::run() {
                             DrawRectangleLines(static_cast<int>(x+14),static_cast<int>(gy+2),12,12,Fade(ink,alpha));
                             if(g.done) DrawRectangle(static_cast<int>(x+17),static_cast<int>(gy+5),6,6,Fade(ink,alpha));
                             DrawTextEx(font,g.text.c_str(),{x+34,gy},15,1,Fade(ink,alpha));
+                            if(k+1==c.goals.size()) DrawTextEx(font,"P - hide",{x+14,gy+24},12,1,Fade(Color{150,160,140,255},alpha));
                             if(!g.done && !g.count.empty()) {
                                 const float cw=MeasureTextEx(font,g.count.c_str(),13,1).x;
                                 DrawTextEx(font,g.count.c_str(),{x+w-cw-12,gy+2},13,1,Fade(Color{170,190,150,255},alpha));
@@ -10643,12 +10662,25 @@ void Renderer::run() {
                     const Vector3 at=street.where(br_bots,vehicles);
                     const float far=std::hypot(at.x-player.position.x,at.z-player.position.z);
                     const std::string head=std::string("STREET  ·  ")+street.title()+TextFormat("  ·  %.0f m",far);
-                    const int w=std::max(MeasureText(head.c_str(),16),MeasureText(street.detail().c_str(),13))+24;
-                    const int y=objective_bottom+30;
-                    DrawRectangle(14,y,w,46,Fade(BLACK,.55F));
-                    DrawRectangle(14,y,4,46,Color{255,210,70,255});
+                    // The detail wrapped to a narrow card (it sits beside the action, not across it).
+                    std::vector<std::string> lines{""};
+                    {
+                        std::istringstream words(street.detail());
+                        std::string word;
+                        while(words>>word) {
+                            const std::string trial=lines.back().empty() ? word : lines.back()+" "+word;
+                            if(MeasureText(trial.c_str(),13)>330 && !lines.back().empty()) lines.push_back(word);
+                            else lines.back()=trial;
+                        }
+                    }
+                    int w=MeasureText(head.c_str(),16);
+                    for(const auto& l:lines) w=std::max(w,MeasureText(l.c_str(),13));
+                    w+=24;
+                    const int y=objective_bottom+30,h=30+16*static_cast<int>(lines.size());
+                    DrawRectangle(14,y,w,h,Fade(BLACK,.55F));
+                    DrawRectangle(14,y,4,h,Color{255,210,70,255});
                     DrawText(head.c_str(),26,y+6,16,Color{255,210,70,255});
-                    DrawText(street.detail().c_str(),26,y+27,13,RAYWHITE);
+                    for(std::size_t k=0;k<lines.size();++k) DrawText(lines[k].c_str(),26,y+27+16*static_cast<int>(k),13,RAYWHITE);
                 }
                 if(const float fixing=street.helping(match_time);fixing>=0) {
                     const int bw=260,bx=screen_width/2-bw/2,by=screen_height-210;

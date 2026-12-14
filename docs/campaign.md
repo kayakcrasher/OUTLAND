@@ -90,9 +90,10 @@ takes nothing back), and goals met early count when their chapter comes round.
 | 3 · **Nomo sur Verda** (A name on Verda) | win a street race; lend a hand on the street 3 times ([street events](street-events.md)); buy a home of your own (Ron's house and Dario's flat don't count); earn the third rank; earn 50,000 kr in all | 15,000 kr, and Uncle Ron |
 | 4 · **La fino de la vojo** (The end of the road) | the player's own road, to its end: **trucker** - a rig from the brotherhood, 25 loads, Reĝo de la Vojo; **cop** - the Gang Task Force, a Ŝosea Patrolo outpost, Leŭtenanto; **gang** - hold 3 towns, rule Verda, drive out the occupiers | 50,000 kr: THE END OF THE ROAD |
 
-On screen, the chapter in hand sits at the top right, folded to its next goal; it opens to every
-goal (with how far along each is) for a while after anything changes. A goal met shows as **GOAL
-MET** at the top. The bag's QUESTS list every goal still to meet with a hint on where to start.
+On screen the chapter stays out of the way: when a slot loads or a new chapter opens, one small
+line at the top right names the next goal for a few seconds, then fades. **P** opens the whole
+chapter (every goal, with how far along each is) for eight seconds; P again closes it. A goal met
+shows as **GOAL MET** at the top. The bag's QUESTS list every goal still to meet with a hint on where to start.
 The goals met and chapters closed save with the slot (`goals=`).
 
 Dev: `OUTLAND_DEV_CHAPTERS=N` starts with the chapters before N closed; `N+` with N's goals met as

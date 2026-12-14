@@ -60,6 +60,7 @@ pointer, and that opens the pause menu.
 | Ride La Levita (3 kr) / get off | E / USE on a station's platform when a train stands there; USE at a station to get off. See [La Levita](norda-kvartalo.md#riding-la-levita) |
 | Ride as a passenger (your crew drives) | E / USE at a car's passenger (right) door with your crew near; USE again to get out |
 | Drop / hitch the trailer (a stopped rig) | J (touch: HITCH) |
+| Show / hide the campaign chapter's goals | P |
 | Fire the roof gun (a rig or truck with one fitted) | left mouse button at the wheel |
 | Mute | N |
 | Fullscreen / windowed (PC) | F11 |
