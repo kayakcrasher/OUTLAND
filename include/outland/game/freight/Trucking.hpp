@@ -1,5 +1,6 @@
 #pragma once
 #include <raylib.h>
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -44,9 +45,33 @@ struct Haul {
     Vector3 from{}, to{};
     int ranch{-1};                    // a cattle haul's ranch
     int head{0};                      // cattle aboard
-    int pay{0};
+    int pay{0};                       // the rate for the trip (the grade's rate included), before bonuses
     float work{0};                    // seconds of loading / unloading done
+    // On the road with it (from loading to the drop):
+    float allow{0};                   // seconds the drop is due in (from loading)
+    float elapsed{0};                 // seconds since loading
+    float damage{0};                  // health points the rig has lost since loading
+    bool fragile{false};              // wine, electronics, furniture, olive oil, cattle: knocks count double
+    bool rush{false};                 // a rush load (a senior driver's): less time, half again the pay
+    std::string rig;                  // the rig carrying it, and its health a frame ago (for `damage`)
+    float rig_health{-1};
+    [[nodiscard]] float condition() const { return std::clamp(100.0F - damage * (fragile ? 2.0F : 1.0F), 0.0F, 100.0F); }
 };
+
+// What a finished load paid, and why (the dispatcher reads it out).
+struct HaulReceipt {
+    int rate{0}, paid{0};
+    bool on_time{false};
+    float late{0};                    // seconds past due
+    float condition{100};
+    int streak{0};                    // clean runs in a row, this one included
+};
+
+// Verda Transporto's grades: earned by the loads delivered, each a better rate. A senior driver
+// (Sperta) is also given rush loads.
+struct TruckGrade { const char* name; int trips; float rate; };
+inline constexpr TruckGrade truck_grades[]{{"Provŝoforo", 0, 1.0F}, {"Ŝoforo", 5, 1.1F}, {"Sperta ŝoforo", 12, 1.2F}, {"Ĉefŝoforo", 25, 1.3F}};
+[[nodiscard]] int truck_grade(int trips);
 
 struct TruckFrame {
     float dt{0};
@@ -54,6 +79,7 @@ struct TruckFrame {
     Vector3 player{};                 // feet
     std::string driving;              // vehicle id at the player's wheel ("" on foot)
     float speed{0};                   // its speed, m/s
+    float health{100};                // its health (0-100): knocks on the road damage the cargo
 };
 
 // Diesel for the big rigs: Marnafto's diesel lanes (DIZELO, city kit civic/diesel_island.glb) in
@@ -83,6 +109,13 @@ public:
     static constexpr int base_pay = 180, head_pay = 60;
     static constexpr float pay_per_km = 120;
     static constexpr double confirm_seconds = 5;
+    // The drop is due in: the straight-line distance, a fifth again for the roads, at 10 m/s, plus
+    // 75 s (a rush load: 70% of that). On time pays a fifth more; late loses up to 40%, the more
+    // the later. The cargo's condition takes up to half off. Clean runs (on time, 95% or better)
+    // in a row add 5% each, up to 25%.
+    static constexpr float due_speed = 10, due_slack = 75, rush_time = .7F, rush_rate = 1.5F;
+    static constexpr float on_time_bonus = .2F, late_most = .4F, streak_step = .05F;
+    static constexpr int streak_most = 5;
 
     // Talking to the boss at the depot door. `cop`: a serving officer (he won't hire one).
     // Returns what he says.
@@ -111,6 +144,15 @@ public:
     [[nodiscard]] std::string title() const;       // "IMPORT", "CATTLE HAUL"...
     [[nodiscard]] std::string detail() const;      // what to do now
     [[nodiscard]] int trips() const { return trips_; }
+    [[nodiscard]] int grade() const { return truck_grade(trips_); }
+    [[nodiscard]] const char* grade_name() const { return truck_grades[grade()].name; }
+    [[nodiscard]] int streak() const { return streak_; }
+    [[nodiscard]] const HaulReceipt& receipt() const { return receipt_; }
+    // Seconds left before the drop is due (negative: late); only meaningful while delivering.
+    [[nodiscard]] float due_in() const { return job_.allow - job_.elapsed; }
+    // The places loads come from and go to (for the dispatcher, who sends the next load over the
+    // radio when one is delivered, and for a load restored from a save).
+    void set_world(const HaulWorld& world) { world_ = world; depot_ = world.depot; }
     [[nodiscard]] std::int64_t earned() const { return earned_; }
     int take_pay() { const int p = pay_; pay_ = 0; return p; }
     [[nodiscard]] const std::string& message() const { return message_; }
@@ -122,7 +164,9 @@ public:
     bool parse(const std::string& text);
 
 private:
-    Haul next_job(const HaulWorld& world);
+    Haul next_job(const HaulWorld& world, Vector3 start);
+    Haul next_job(const HaulWorld& world) { return next_job(world, world.depot); }
+    int settle(Vector3 here);   // a load delivered: work out the pay, start the next
     float random();
     void say(std::string text, float seconds = 4) { message_ = std::move(text); message_time_ = seconds; }
 
@@ -141,6 +185,9 @@ private:
     float nag_{0};                    // seconds before the next "wrong rig" reminder
     int cattle_tries_{0};             // waiting at the corral for the family
     bool call_pending_{false};        // the family to be told to bring cattle to the corral
+    HaulWorld world_;
+    int streak_{0};
+    HaulReceipt receipt_;
 };
 
 } // namespace outland::game::freight

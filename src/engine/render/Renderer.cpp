@@ -3015,6 +3015,7 @@ void Renderer::run() {
                                 const auto& r=ranches.ranches()[i];
                                 haul_world.ranches.push_back({std::string(r.spec->name),graph.nearest(world::ranches::load_frame(r.frame).at(world::ranches::chute.x,-3)).point,static_cast<int>(i)});
                             }
+                            trucking.set_world(haul_world);   // dispatch sends loads over the radio; a saved load resumes
                             const Vector3 b=world::layout::freight_boss;
                             depot_boss={{b.x,world::terrain::TerrainHeight::sample(b.x,b.z)+.1F,b.z},180,true};
                             std::string body="character_05";   // a man in everyday clothes, whoever the registry offers
@@ -7575,7 +7576,10 @@ void Renderer::run() {
                         npcs.set_bot(depot_boss_bot,depot_boss.at,depot_boss.yaw,100,characters::NpcState::Idle);
                         game::freight::TruckFrame haul;
                         haul.dt=dt;haul.now=match_time;haul.player=feet;
-                        if(const auto* car=vehicles.driver()) {haul.driving=car->id;haul.speed=car->speed;}
+                        if(const auto* car=vehicles.driver()) {
+                            haul.driving=car->id;haul.speed=car->speed;
+                            if(const auto* a=vehicles.asset(verda_region,car->id)) haul.health=a->vehicle.health;
+                        }
                         if(!haul.driving.empty() && !freight.hitched(haul.driving)) haul.driving.clear();   // no trailer, no load
                         const int ranch=trucking.job().ranch;
                         switch(trucking.update(haul)) {
@@ -10467,14 +10471,27 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!line.empty()) lines.push_back(line);
+                // On the road with the load: when it's due and what shape it's in; else the pay and the grade.
+                const auto& job=trucking.job();
+                std::string status;Color tone{220,226,206,255};
+                if(stage==game::freight::HaulStage::Deliver) {
+                    const float due=trucking.due_in();
+                    const int s=static_cast<int>(std::ceil(std::abs(due)));
+                    status=TextFormat("%s %d:%02d  ·  CARGO %d%%  ·  %.0f m",due>=0 ? "DUE" : "LATE",s/60,s%60,static_cast<int>(job.condition()),
+                                      std::hypot(job.to.x-player.position.x,job.to.z-player.position.z));
+                    tone=due<0 ? Color{255,120,80,255} : due<45 ? Color{255,214,120,255} : Color{150,240,170,255};
+                    if(job.condition()<80) tone=Color{255,150,90,255};
+                } else status=TextFormat("%d kr%s  ·  %s  ·  streak %d",job.pay,job.rush ? " RUSH" : "",trucking.grade_name(),trucking.streak());
+                lines.push_back(status);
                 float w=MeasureTextEx(font,title.c_str(),17,1).x;
                 for(const auto& l:lines) w=std::max(w,MeasureTextEx(font,l.c_str(),14,1).x);
                 w=std::min(w+24,max_w);
                 const float h=26+17*static_cast<float>(lines.size()),x=screen_width-w-10,y=88;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.5F));
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),Color{90,220,140,255});
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),job.rush ? Color{255,170,60,255} : Color{90,220,140,255});
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{90,220,140,255});
-                for(std::size_t k=0;k<lines.size();++k) DrawTextEx(font,lines[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,Color{220,226,206,255});
+                for(std::size_t k=0;k<lines.size();++k)
+                    DrawTextEx(font,lines[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,k+1==lines.size() ? tone : Color{220,226,206,255});
             }
             // The pizza order in hand (top right, under the load if there is one): where to, and how hot.
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None && !map_screen.is_open()) {
@@ -10498,7 +10515,7 @@ void Renderer::run() {
                     if(MeasureTextEx(font,(sub+"...").c_str(),14,1).x<=w-24) {sub+="...";break;}
                 }
                 const bool load=trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None;
-                const float x=screen_width-w-10,y=load ? 160.0F : 88.0F;
+                const float x=screen_width-w-10,y=load ? 178.0F : 88.0F;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),62,Fade(BLACK,.5F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,62,Color{214,34,30,255});
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{255,150,40,255});
@@ -10513,9 +10530,27 @@ void Renderer::run() {
             }
             if(trucking.message_time()>0) {
                 const float alpha=std::clamp(trucking.message_time(),0.0F,1.0F);
-                const float mw=MeasureTextEx(font,trucking.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-389,static_cast<int>(mw+24),28,Fade(Color{10,40,24,255},.65F*alpha));
-                DrawTextEx(font,trucking.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-384)},18,1,Fade(Color{170,240,190,255},alpha));
+                // Wrapped to fit (dispatch reads out the pay and the next load in one breath).
+                std::vector<std::string> rows;std::string row,word;
+                const std::string& text=trucking.message();
+                const float fit=screen_width*.8F;
+                for(std::size_t i=0;i<=text.size();++i) {
+                    const char c=i<text.size() ? text[i] : ' ';
+                    if(c!=' ') {word+=c;continue;}
+                    const std::string trial=row.empty() ? word : row+" "+word;
+                    if(MeasureTextEx(font,trial.c_str(),18,1).x>fit && !row.empty()) {rows.push_back(row);row=word;}
+                    else row=trial;
+                    word.clear();
+                }
+                if(!row.empty()) rows.push_back(row);
+                float mw=0;
+                for(const auto& r:rows) mw=std::max(mw,MeasureTextEx(font,r.c_str(),18,1).x);
+                const float top=static_cast<float>(screen_height-389)-22.0F*static_cast<float>(rows.size()-1);
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),static_cast<int>(top),static_cast<int>(mw+24),static_cast<int>(6+22*rows.size()),Fade(Color{10,40,24,255},.65F*alpha));
+                for(std::size_t k=0;k<rows.size();++k) {
+                    const float rw=MeasureTextEx(font,rows[k].c_str(),18,1).x;
+                    DrawTextEx(font,rows[k].c_str(),{screen_width/2-rw/2,top+5+22.0F*static_cast<float>(k)},18,1,Fade(Color{170,240,190,255},alpha));
+                }
             }
             // The street race: lining up, the count, the place and the flares.
             if(street_race.ready()) {

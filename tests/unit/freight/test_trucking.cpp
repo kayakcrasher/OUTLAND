@@ -1,6 +1,7 @@
 // Driving for Verda Transporto: signing on with the boss (never a serving officer), loads from the
 // ship, the depot and the ranches, the right rig, loading and unloading, and pay by the trip.
 #include "outland/game/freight/Trucking.hpp"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 using namespace outland::game::freight;
@@ -106,19 +107,52 @@ int main() {
             check(sit(t, job.from, rig, now) == TruckEvent::Loaded && t.job().stage == HaulStage::Deliver, "loaded at the pickup");
         }
         check(sit(t, Vector3{job.from.x + 300, 0, job.from.z}, rig, now) == TruckEvent::None, "nothing happens on the road");
+        const int rate = t.job().pay + (cattle ? 4 * Trucking::head_pay : 0);
         const auto drop = sit(t, job.to, rig, now);
-        check(drop == (cattle ? TruckEvent::ShipCattle : TruckEvent::Delivered) && t.job().stage == HaulStage::Report, "unloaded at the drop");
-        check(t.target().x == world.depot.x && t.target().z == world.depot.z, "then back to the depot");
-        const int owed = t.job().pay;
-        if (cattle) check(owed >= Trucking::base_pay + 4 * Trucking::head_pay, "cattle pay by the head too");
-        check(t.take_pay() == 0, "nothing paid until the boss pays");
-        t.talk(false, now += 30, world);
+        check(drop == (cattle ? TruckEvent::ShipCattle : TruckEvent::Delivered), "unloaded at the drop");
         const int paid = t.take_pay();
-        check(paid == owed, "the boss pays for the trip");
+        if (cattle) check(rate >= Trucking::base_pay + 4 * Trucking::head_pay, "cattle pay by the head too");
+        // Paid on the spot by dispatch: on time and unmarked, a fifth over the rate, and the clean run.
+        const auto& r = t.receipt();
+        check(r.rate == rate && r.on_time && r.condition >= 99.9F, "an on-time, unmarked load");
+        const float expect = static_cast<float>(rate) * (1 + Trucking::on_time_bonus) * (1 + Trucking::streak_step * static_cast<float>(std::min(r.streak, Trucking::streak_most)));
+        check(paid == r.paid && std::abs(static_cast<float>(paid) - expect) <= 10, "paid the rate, on time, with the streak: " + std::to_string(paid) + " vs " + std::to_string(expect));
+        check(r.streak == trips + 1, "every clean load adds to the streak");
         paid_total += paid;
         ++trips;
         ++done[static_cast<int>(job.kind)];
-        check(t.job().stage == HaulStage::Pickup, "and has the next load ready");
+        check(t.job().stage == HaulStage::Pickup && t.job().kind != HaulKind::None, "dispatch sends the next load at once, no drive back to the boss");
+    }
+    // Grades: 40 loads make a Ĉefŝoforo, at 1.3 times the rate; rush loads came up past Sperta.
+    check(t.grade() == 3 && std::string(t.grade_name()) == "Ĉefŝoforo", "40 loads: the top grade");
+    check(truck_grade(0) == 0 && truck_grade(4) == 0 && truck_grade(5) == 1 && truck_grade(12) == 2 && truck_grade(25) == 3, "grades by loads");
+    {
+        bool rush = false;
+        for (int i = 0; i < 30 && !rush; ++i) { t.talk(false, now += 30, world); t.talk(false, now += 1, world); t.talk(false, now += 30, world); rush = t.job().rush; }
+        check(rush && t.job().allow > 0, "a senior driver gets rush loads");
+    }
+    // Late and knocked about: less pay, and the streak is broken.
+    {
+        Trucking late;
+        late.seed(3);
+        late.talk(false, 0, world);
+        late.talk(false, 1, world);
+        double clock = 10;
+        while (late.job().kind == HaulKind::Cattle) { late.talk(false, clock += 30, world); late.talk(false, clock += 1, world); late.talk(false, clock += 30, world); }
+        const auto job = late.job();
+        check(job.allow > Trucking::due_slack, "a load has a due time");
+        check(sit(late, job.from, "vehicle_spawn_semi_depot_2", clock) == TruckEvent::Loaded, "loaded");
+        // On the road for twice the time it's allowed, the rig knocked from 100 to 80 on the way.
+        TruckFrame f; f.dt = .5F; f.driving = "vehicle_spawn_semi_depot_2"; f.speed = 10; f.player = {job.to.x + 500, 0, job.to.z};
+        for (float s = 0; s < job.allow * 2; s += f.dt) { f.health = s < job.allow ? 100.0F : 80.0F; late.update(f); }
+        check(late.due_in() < 0, "overdue");
+        TruckFrame stop = f; stop.speed = 0; stop.player = job.to;
+        TruckEvent e = TruckEvent::None;
+        for (int i = 0; i < 100 && e == TruckEvent::None; ++i) e = late.update(stop);
+        const auto& r = late.receipt();
+        check(e == TruckEvent::Delivered && !r.on_time && r.late > 0, "delivered late");
+        check(std::abs(r.condition - (job.fragile ? 60.0F : 80.0F)) < .5F, "the cargo shows the knocks (double for fragile): " + std::to_string(r.condition));
+        check(r.paid < r.rate && r.streak == 0, "late and damaged pays less, and no streak: " + std::to_string(r.paid) + " of " + std::to_string(r.rate));
     }
     check(done[1] > 0 && done[2] > 0 && done[3] > 0 && done[4] > 0, "imports, exports, deliveries and cattle hauls all come up");
     check(t.trips() == trips && t.earned() == paid_total, "trips and earnings counted");
@@ -130,7 +164,9 @@ int main() {
     check(t.job().stage == HaulStage::Pickup, "...and a new one when asked");
     // Saved and restored.
     Trucking back;
-    check(back.parse(t.serialise()) && back.hired() && back.trips() == t.trips() && back.earned() == t.earned(), "saved and restored");
+    check(back.parse(t.serialise()) && back.hired() && back.trips() == t.trips() && back.earned() == t.earned() && back.streak() == t.streak(), "saved and restored");
+    check(back.job().kind == t.job().kind && back.job().stage == t.job().stage && back.job().cargo == t.job().cargo && back.job().pay == t.job().pay &&
+          std::abs(back.job().to.x - t.job().to.x) < .01F && back.job().to_name == t.job().to_name, "the load in hand is saved too");
     // Without the cargo terminal: deliveries only.
     {
         auto plain = island();

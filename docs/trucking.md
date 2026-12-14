@@ -189,9 +189,43 @@ both welcome. He gives out **one load at a time**:
    yet, wait.
 3. Drive to the drop and stop to unload. Cattle come off into the pen at the cattle quay and go
    aboard the ship, and the ranch is paid for them.
-4. Go back to the boss. He pays for the trip and has the next load ready.
+4. **Dispatch pays you on the spot** over the radio and sends the next load straight away. You
+   don't drive back to the boss between loads. The pay for the run from where you are to the
+   next pickup counts half, as from the yard.
 
-**Pay** is by the trip: 180 kr, plus 120 kr a kilometre of the run (the run from the yard to the
-pickup counts half), plus 60 kr a head for cattle. **USE** twice on the boss with a load in hand
-gives it up. The panel at the top right shows the load and what to do next. Signing on, the trip
-count and the total earned are saved beside the career (`<profile>.career.trucking`).
+**Pay** is by the trip: 180 kr, plus 120 kr a kilometre of the run, plus 60 kr a head for cattle,
+at your grade's rate. Then how you drove it counts:
+
+- **On time.** Every load is due at the drop: the straight-line distance plus a fifth for the
+  roads, at 10 m/s, plus 75 s, counted from loading. On time pays **20% more**. Late loses pay
+  the later it is, up to 40%.
+- **The cargo's condition.** Every knock the rig takes after loading is a knock to the load (its
+  health lost, in points). **Fragile** loads count double: wine, electronics, furniture, olive
+  oil and cattle. The pay is cut by up to half, in line with the cargo's condition.
+- **Clean runs.** A load on time at 95% or better adds to the streak: +5% each, up to +25%. A
+  late or knocked-about load breaks it.
+
+Dispatch reads it all out: "Dispatch: 1,480 kr - on time, cargo 100%, 4 clean in a row. Next:
+..." The panel at the top right shows the load. On the road it has a line with **DUE m:ss** (or
+**LATE**), **CARGO %** and the distance, turning amber near the time and red once late. Otherwise
+it shows the pay, the grade and the streak. A rush load has an orange edge.
+
+### Grades
+
+Verda Transporto promotes its drivers by the loads they deliver:
+
+| Grade | Loads | Rate |
+|---|---|---|
+| Provŝoforo | 0 | the company rate |
+| Ŝoforo | 5 | +10% |
+| Sperta ŝoforo | 12 | +20%, and **rush loads** |
+| Ĉefŝoforo | 25 | +30% |
+
+A rush load (about three in ten for a Sperta ŝoforo and above, never cattle) is due in 70% of
+the usual time and pays half again. The boss tells you your grade and how many loads to the next.
+A brother's union rate goes on top of all this.
+
+**USE** twice on the boss with a load in hand gives it up, and USE once more gets a new one.
+Signing on, the trips, the total earned, the streak and **the load in hand**, with its clock and
+condition, are saved beside the career (`<profile>.career.trucking`). A reload picks up where you
+were. Cattle not yet loaded are called to the corral again.
