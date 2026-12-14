@@ -18,7 +18,8 @@ public:
     [[nodiscard]]
     static bool save(
         const world::VerdaRegion& region,
-        const std::string& path
+        const std::string& path,
+        bool runtime_vehicles=true   // false: leave out the cars spawned at vehicle markers
     );
 
 #endif

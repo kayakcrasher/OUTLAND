@@ -82,8 +82,12 @@ std::string CreatorMapIO::startup_map(const std::string& application_directory,c
 #ifdef OUTLAND_DEV_TOOLS
 bool CreatorMapIO::save(
     const world::VerdaRegion& region,
-    const std::string& path
+    const std::string& path,
+    const bool runtime_vehicles
 ) {
+    // The cars the game parks at its spawn markers (and where they were left) are a
+    // player's, not the world's: a published map leaves them for each game to spawn.
+    const auto marker_vehicle=[](const world::WorldAsset& asset){return !asset.vehicle.definition.empty() && asset.id.starts_with("vehicle_marker_");};
     namespace fs = std::filesystem;
 
     if (path.empty()) {
@@ -206,6 +210,7 @@ bool CreatorMapIO::save(
             const world::WorldAsset& asset :
             settlement.assets
         ) {
+            if(!runtime_vehicles && marker_vehicle(asset)) continue;
 
             output
                 << "ASSET "
@@ -260,7 +265,7 @@ bool CreatorMapIO::save(
                 << '\n';
         }
 
-        for(const auto& asset:settlement.assets) if(!asset.vehicle.definition.empty()) {
+        for(const auto& asset:settlement.assets) if(!asset.vehicle.definition.empty() && (runtime_vehicles || !marker_vehicle(asset))) {
             const auto& v=asset.vehicle;
             output<<"VEHICLE_STATE "<<std::quoted(asset.id)<<' '<<std::quoted(v.definition)<<' '<<std::quoted(v.marker)<<' '
                 <<v.home.x<<' '<<v.home.y<<' '<<v.home.z<<' '<<v.home_yaw<<' '<<v.health<<' '<<v.engine<<' '<<v.fuel<<' '<<v.enabled<<' '<<v.destroyed;

@@ -16,6 +16,10 @@ public:
     bool load(world::VerdaRegion& region);
     bool export_world(const world::VerdaRegion& region);
     std::string export_path() const;
+    // Running from a source checkout: EXPORT also writes the project's maps/verda_world.map,
+    // the world everybody's game starts from, ready to commit. Empty: no checkout found.
+    void set_publish_path(std::string path) {publish_path_=std::move(path);}
+    const std::string& publish_path() const {return publish_path_;}
     void update(float dt,const world::VerdaRegion& region);
     void runtime_changed(){changed();}
     bool dirty() const {return dirty_;}
@@ -24,7 +28,7 @@ public:
 private:
     using Snapshot=std::vector<world::Settlement>;
     std::vector<Snapshot> undo_,redo_;
-    std::string path_,status_{"Ready - changes autosave"};
+    std::string path_,publish_path_,status_{"Ready - changes autosave"};
     bool dirty_{false};float quiet_{0};
     void changed();
 };

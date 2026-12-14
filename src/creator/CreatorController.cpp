@@ -475,6 +475,118 @@ bool CreatorController::point_preview(const world::VerdaRegion& region,Ray ray) 
     check_preview_collision(region);return true;
 }
 
+namespace {
+struct SurfaceHit {
+    bool hit{false};
+    float distance{0};
+    Vector3 point{},normal{};
+    float base_y{0};
+};
+// The nearest building or model box along the ray, in world space.
+SurfaceHit nearest_surface(const world::VerdaRegion& region,Ray ray,float reach) {
+    SurfaceHit best;best.distance=reach;
+    const auto consider=[&](Vector3 base,float yaw_degrees,BoundingBox local) {
+        const float yaw=-yaw_degrees*DEG2RAD;
+        const Ray local_ray{Vector3RotateByAxisAngle(Vector3Subtract(ray.position,base),{0,1,0},yaw),Vector3RotateByAxisAngle(ray.direction,{0,1,0},yaw)};
+        const RayCollision hit=GetRayCollisionBox(local_ray,local);
+        if(!hit.hit || hit.distance<=0 || hit.distance>=best.distance) return;
+        best.hit=true;best.distance=hit.distance;
+        best.point=Vector3Add(ray.position,Vector3Scale(ray.direction,hit.distance));
+        best.normal=Vector3RotateByAxisAngle(hit.normal,{0,1,0},-yaw);
+        best.base_y=base.y;
+    };
+    for(const auto& settlement:region.settlements()) {
+        for(const auto& building:settlement.buildings) {
+            if(Vector3Distance(building.position,ray.position)>reach+40) continue;
+            const Vector3 base{building.position.x,world::terrain::TerrainHeight::sample(building.position.x,building.position.z),building.position.z};
+            consider(base,building.rotation_y,{{-building.size.x*.5F,0,-building.size.z*.5F},{building.size.x*.5F,building.size.y+.44F,building.size.z*.5F}});
+        }
+        for(const auto& asset:settlement.assets) {
+            if(Vector3Distance(asset.position,ray.position)>reach+40) continue;
+            const bool tree=asset.model_path.empty() && asset.type==world::AssetType::Tree;
+            if(tree) continue;   // canopies would swallow every aim near a park
+            const float half_x=std::max(asset.size.x*.5F,.25F),half_z=std::max(asset.size.z*.5F,.25F),height=std::max(asset.size.y,.3F);
+            consider(asset.position,asset.rotation_y,{{-half_x,0,-half_z},{half_x,height,half_z}});
+        }
+    }
+    return best;
+}
+}
+
+bool CreatorController::aim_preview(const world::VerdaRegion& region,Ray ray) {
+    preview_.valid=false;
+    if(!enabled() || Vector3LengthSqr(ray.direction)<.0001F) return false;
+    ray.direction=Vector3Normalize(ray.direction);
+    constexpr float reach=160.0F;
+    // The ground first (a bounded march), then anything nearer standing on it.
+    float ground_distance=-1;
+    {
+        float previous=ray.position.y-world::terrain::TerrainHeight::sample(ray.position.x,ray.position.z);
+        for(float distance=.5F;distance<=reach;distance+=.5F) {
+            const auto point=Vector3Add(ray.position,Vector3Scale(ray.direction,distance));
+            const float above=point.y-world::terrain::TerrainHeight::sample(point.x,point.z);
+            if(previous>=0 && above<=0) {ground_distance=distance-.5F+.5F*previous/std::max(.0001F,previous-above);break;}
+            previous=above;
+        }
+    }
+    const auto surface=nearest_surface(region,ray,ground_distance>0 ? ground_distance : reach);
+    const auto* asset=selected_asset();
+    Vector3 target{};
+    if(surface.hit) {
+        if(surface.normal.y>.6F) target=surface.point;   // on top
+        else {
+            // Against a side: stand beside it, on the same footing.
+            Vector3 out{surface.normal.x,0,surface.normal.z};
+            if(Vector3LengthSqr(out)<.0001F) out=Vector3Negate(Vector3{ray.direction.x,0,ray.direction.z});
+            out=Vector3Normalize(out);
+            const float half=asset ? std::max(asset->footprint.width,asset->footprint.depth)*.5F : .5F;
+            target=Vector3Add(surface.point,Vector3Scale(out,half+.02F));
+            target.y=std::max(surface.base_y,world::terrain::TerrainHeight::sample(target.x,target.z));
+        }
+    } else if(ground_distance>0) {
+        target=Vector3Add(ray.position,Vector3Scale(ray.direction,ground_distance));
+        target.y=world::terrain::TerrainHeight::sample(target.x,target.z);
+    } else return false;
+    if(state_.grid_step>0) {
+        target.x=std::round(target.x/state_.grid_step)*state_.grid_step;
+        target.z=std::round(target.z/state_.grid_step)*state_.grid_step;
+    }
+    target.y+=state_.placement_height;
+    preview_.position=target;preview_.rotation_y=state_.placement_yaw;preview_.valid=true;
+    check_preview_collision(region);
+    return true;
+}
+
+bool CreatorController::pick_asset(const world::VerdaRegion& region,Ray ray) {
+    if(!select_target(region,ray.position,ray.direction)) return false;
+    const auto picked=selection_;
+    selection_.clear();
+    const auto& assets=registry_.assets();
+    std::size_t found=assets.size();
+    for(const auto& settlement:region.settlements()) {
+        if(picked.type==CreatorSelectionType::WorldAsset) {
+            for(const auto& placed:settlement.assets) if(placed.id==picked.world_asset_id) {
+                for(std::size_t i=0;i<assets.size() && found==assets.size();++i)
+                    if(!placed.model_path.empty() && assets[i].model_path==placed.model_path) found=i;
+            }
+        } else if(picked.type==CreatorSelectionType::Building) {
+            for(const auto& building:settlement.buildings) if(building.id==picked.building_id) {
+                const char* id="rural_house";
+                switch(building.style) {
+                    case world::BuildingStyle::TwoStoryHouse: id="two_story_house";break;
+                    case world::BuildingStyle::Shop: id="shop";break;
+                    case world::BuildingStyle::Garage: id="garage";break;
+                    case world::BuildingStyle::Warehouse: id="warehouse";break;
+                    default: break;
+                }
+                for(std::size_t i=0;i<assets.size() && found==assets.size();++i) if(assets[i].id==id) found=i;
+            }
+        }
+    }
+    if(found==assets.size()) return false;
+    return assign_hotbar_slot(selected_hotbar_slot_,found);
+}
+
 void CreatorController::update_preview(
     const Vector3 camera_position,
     const Vector3 camera_forward

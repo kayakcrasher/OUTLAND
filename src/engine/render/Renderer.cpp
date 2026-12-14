@@ -583,6 +583,7 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
     creator::CreatorController creator_controller;
     creator::CreatorTouchUI creator_touch_ui;
+    std::string builder_note;float builder_note_time=0;   // the PC builder's own notes (picked, blocked)
     AssetThumbnails asset_thumbnails;
     creator_touch_ui.set_thumbnails([&](const creator::CreatorAssetDefinition& asset) { return asset_thumbnails.get(asset); });
 #endif
@@ -610,6 +611,22 @@ void Renderer::run() {
     }
 #ifdef OUTLAND_DEV_TOOLS
     creator::CreatorSession creator_session(map_path);
+    {
+        // A source checkout (the game run from it or from its build folder): F6 publishes into it.
+        namespace fs=std::filesystem;
+        std::error_code error;
+        for(fs::path at:{fs::current_path(error),fs::path(GetApplicationDirectory())}) {
+            for(int up=0;up<4 && !at.empty();++up,at=at.parent_path()) {
+                if(fs::exists(at/"CMakeLists.txt",error) && fs::exists(at/"maps/verda_world.map",error) && fs::exists(at/"src/creator",error)) {
+                    creator_session.set_publish_path((at/"maps/verda_world.map").string());
+                    TraceLog(LOG_INFO,"Builder: F6 publishes to %s",creator_session.publish_path().c_str());
+                    break;
+                }
+                if(at==at.parent_path()) break;
+            }
+            if(!creator_session.publish_path().empty()) break;
+        }
+    }
 #endif
     const std::string character_manifest = "assets/verda/characters/character_manifest.tsv";
     const std::string character_root = FileExists((std::string(GetApplicationDirectory()) + character_manifest).c_str())
@@ -3375,7 +3392,7 @@ void Renderer::run() {
                 if(game_mode==game::GameMode::DevLab) {
                     dev_lab.begin_builder();
                     creator_controller.state().flying=true;creator_controller.state().noclip=true;creator_controller.state().grid_step=1;
-                    creator_touch_ui.show_all_assets();creator_touch_ui.set_inventory_open(true);
+                    creator_touch_ui.show_all_assets();creator_touch_ui.set_inventory_open(touch_ui);   // a PC starts in the world (E opens the assets)
                     creator_controller.clear_selection();
                 }
 #endif
@@ -3570,6 +3587,7 @@ void Renderer::run() {
         if(nav_was_building && !creator_active) nav_grid.clear();
         nav_was_building=creator_active;
         creator_controller.set_enabled(creator_active);
+        creator_touch_ui.set_desktop(!touch_ui);
         creator_touch_ui.update(creator_controller, screen_width, screen_height, dev_modal || !IsWindowFocused(),
             [&](Vector2 p){return CheckCollisionPointRec(p,audio_button) || dev_lab.owns_point(p,screen_width,screen_height) || input_system.navigation_owns_point(p,screen_width,screen_height);});
         if (creator_active) {
@@ -3659,7 +3677,8 @@ void Renderer::run() {
             // Mouse look: the pointer is captured while playing and freed for every menu and panel.
             bool dev_ui=false;
 #ifdef OUTLAND_DEV_TOOLS
-            dev_ui=game_mode==game::GameMode::DevLab && (dev_lab.tools_open() || creator_active);
+            // On a PC the builder keeps the mouse (crosshair building) until the assets open.
+            dev_ui=game_mode==game::GameMode::DevLab && (dev_lab.tools_open() || (creator_active && (touch_ui || creator_touch_ui.inventory_open())));
 #endif
             const bool want=!touch_ui && IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open &&
                 !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !mode_session.terminal() && !dev_ui;
@@ -5745,7 +5764,7 @@ void Renderer::run() {
         creator_flying=creator_active && creator_controller.state().flying;
 #endif
         const Vector3 position_before_move=player.position;
-        const float speed = creator_flying ? 12.0F:player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
+        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
                             controls.sprint ? sprint_speed : walk_speed;
 
         Vector3 movement =
@@ -6181,17 +6200,47 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         {
             if (creator_active) {
+                const bool desktop_build=!touch_ui && mouse_captured && !creator_touch_ui.inventory_open() && !dev_modal && IsWindowFocused();
                 creator_controller.update(
                     verda_region,
                     camera.position,
                     camera_direction,
-                    !creator_touch_ui.inventory_open() && !dev_modal && IsWindowFocused()
+                    touch_ui && !creator_touch_ui.inventory_open() && !dev_modal && IsWindowFocused()
                 );
+                bool desktop_edit=false;
+                if(desktop_build) {
+                    // Minecraft-style: the ghost sits where the crosshair lands; right click places it,
+                    // left click removes what the crosshair is on, middle click takes it in hand.
+                    const Ray aim{camera.position,camera_direction};
+                    creator_controller.aim_preview(verda_region,aim);
+                    auto& state=creator_controller.state();
+                    if(IsKeyPressed(KEY_R)) creator_controller.rotate_preview(IsKeyDown(KEY_LEFT_SHIFT) ? -state.rotation_step() : state.rotation_step());
+                    if(IsKeyPressed(KEY_G)) state.grid_step=state.grid_step<=0 ? 1.0F : state.grid_step<1.5F ? 1.5F : 0.0F;
+                    if(IsKeyPressed(KEY_RIGHT_BRACKET)) state.placement_height+=state.height_step();
+                    if(IsKeyPressed(KEY_LEFT_BRACKET)) state.placement_height-=state.height_step();
+                    if(IsKeyPressed(KEY_BACKSLASH)) state.placement_height=0;
+                    if(IsKeyPressed(KEY_F)) {state.flying=!state.flying;state.noclip=state.flying;}
+                    if(IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE)) {
+                        if(creator_controller.pick_asset(verda_region,aim)) {builder_note=std::string("Picked: ")+creator_controller.selected_asset()->name;builder_note_time=2.5F;}
+                    }
+                    if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+                        if(!creator_controller.preview().valid) {builder_note="Nothing to build on there - aim at the ground or an object";builder_note_time=2.5F;}
+                        else if(creator_controller.preview().blocked) {builder_note="Blocked - something is in the way";builder_note_time=2.5F;}
+                        else {creator_controller.clear_selection();desktop_edit=creator_session.edit(verda_region,[&]{return creator_controller.place_selected(verda_region);});}
+                    }
+                    if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && creator_controller.select_target(verda_region,aim.position,aim.direction))
+                        desktop_edit=creator_session.edit(verda_region,[&]{return creator_controller.delete_selected(verda_region);});
+                    // Keep the thing under the crosshair outlined, so a left click is no surprise.
+                    if(!desktop_edit) creator_controller.select_target(verda_region,aim.position,aim.direction);
+                    else creator_controller.clear_selection();
+                    if(desktop_edit) {foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();}
+                }
 
                 if(creator_touch_ui.actions().world_pointer)creator_touch_ui.resolve_world_press(creator_controller,verda_region,
                     GetScreenToWorldRayEx(creator_touch_ui.actions().world_point,camera,screen_width,screen_height));
                 const auto& action=creator_touch_ui.actions();
                 if(action.select)creator_controller.select_target(verda_region,camera.position,camera_direction);
+                (void)desktop_edit;
                 if(action.place && creator_session.edit(verda_region,[&]{return creator_controller.place_selected(verda_region);}))creator_controller.clear_selection();
                 if(action.move)creator_session.edit(verda_region,[&]{return creator_controller.move_selected(verda_region);});
                 if(action.duplicate)creator_session.edit(verda_region,[&]{return creator_controller.duplicate_selected(verda_region);});
@@ -6222,7 +6271,8 @@ void Renderer::run() {
                     foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();
                 }
                 vehicle_dirty|=vehicles.reconcile(verda_region);
-                creator_touch_ui.set_status(creator_session.status());
+                creator_touch_ui.set_status(builder_note_time>0 ? builder_note : creator_session.status());
+                builder_note_time=std::max(0.0F,builder_note_time-dt);
 
             }
         }
@@ -9728,8 +9778,10 @@ void Renderer::run() {
 
 #ifdef OUTLAND_DEV_TOOLS
         if(creator_active && !creator_touch_ui.inventory_open() && !dev_lab.tools_open()) {
-            DrawLine(screen_width/2-6,screen_height/2,screen_width/2+6,screen_height/2,WHITE);
-            DrawLine(screen_width/2,screen_height/2-6,screen_width/2,screen_height/2+6,WHITE);
+            // A plus with a dark edge, readable on sky and on concrete.
+            const int cx=screen_width/2,cy=screen_height/2;
+            DrawRectangle(cx-10,cy-2,20,4,Fade(BLACK,.6F));DrawRectangle(cx-2,cy-10,4,20,Fade(BLACK,.6F));
+            DrawRectangle(cx-9,cy-1,18,2,WHITE);DrawRectangle(cx-1,cy-9,2,18,WHITE);
         }
         if (
             game_mode ==

@@ -18,7 +18,6 @@ namespace {
 // Fit the complete toolbar/hotbar in narrow or letterboxed Termux-X11 windows.
 float ui_scale(int width,int height){return input::editor_scale(width,height);}
 constexpr std::size_t category_count = 7;
-constexpr std::size_t assets_per_page = 8;
 
 constexpr std::array<
     CreatorAssetCategory,
@@ -91,7 +90,7 @@ Rectangle CreatorTouchUI::control_button(BuilderControl control,int width,int he
 }
 Rectangle CreatorTouchUI::logical_control_button(BuilderControl control,int width,int height) const {
     Rectangle result{};
-    if(control==BuilderControl::All)result={24,static_cast<float>(height-260),120,36};
+    if(control==BuilderControl::All)result=desktop_ ? Rectangle{150,static_cast<float>(height-128),120,34} : Rectangle{24,static_cast<float>(height-260),120,36};
     else if(control==BuilderControl::Catalog)result={width*.5F-90,40,180,36};
     else if(control==BuilderControl::Export)result={static_cast<float>(width-108),192,98,44};
     else if(control==BuilderControl::Purpose)result={static_cast<float>(width-138),244,128,44};
@@ -311,8 +310,32 @@ void CreatorTouchUI::update(
     }
 
     if (blocked || !controller.enabled()) {vertical_owner_=-1;vertical_direction_=0;return;}
-    if(key_pressed(KEY_B) || key_pressed(KEY_TAB) || (!search_open_ && key_pressed(KEY_I))) {
+    if(desktop_) {
+        // E (or Tab / B) opens the assets; with them open, Tab closes, and E too while the
+        // search is empty (letters type into it).
+        const bool toggle=inventory_open_ ? (key_pressed(KEY_TAB) || (search_.empty() && key_pressed(KEY_E)))
+                                          : (key_pressed(KEY_E) || key_pressed(KEY_TAB) || key_pressed(KEY_B));
+        if(toggle) {toggle_inventory();if(inventory_open_){search_.clear();drawer_page_=0;}while(GetCharPressed()!=0){}return;}
+    } else if(key_pressed(KEY_B) || key_pressed(KEY_TAB) || (!search_open_ && key_pressed(KEY_I))) {
         toggle_inventory();return;
+    }
+    if(desktop_ && !inventory_open_) {
+        // Space up, Shift down; the mouse and the rest of the keys are the renderer's.
+        actions_.fly_vertical=IsKeyDown(KEY_SPACE) ? 1.0F : IsKeyDown(KEY_LEFT_SHIFT) ? -1.0F : 0.0F;
+        if(key_pressed(KEY_F5) || (IsKeyDown(KEY_LEFT_CONTROL) && key_pressed(KEY_S)))actions_.save=true;
+        if(key_pressed(KEY_F6))actions_.export_world=true;
+        if(key_pressed(KEY_DELETE))actions_.erase=true;
+        if(IsKeyDown(KEY_LEFT_CONTROL) && key_pressed(KEY_Z))actions_.undo=true;
+        if(IsKeyDown(KEY_LEFT_CONTROL) && key_pressed(KEY_Y))actions_.redo=true;
+        // The wheel walks the hotbar.
+        const float wheel=GetMouseWheelMove();
+        if(wheel!=0) {
+            const int n=static_cast<int>(CreatorController::hotbar_size);
+            const int slot=(static_cast<int>(controller.selected_hotbar_slot())+(wheel<0 ? 1 : -1)+n)%n;
+            controller.select_hotbar_slot(static_cast<std::size_t>(slot));controller.clear_selection();
+        }
+        update_hotbar(controller,screen_width,screen_height);
+        return;
     }
     if(!inventory_open_) {
         for(const auto control:{BuilderControl::Up,BuilderControl::Down}) {
@@ -633,6 +656,13 @@ Rectangle CreatorTouchUI::asset_button(
     const int screen_width,
     const int screen_height
 ) const {
+    if(desktop_) {
+        // 8 x 4 picture cards.
+        constexpr float gap=8.0F;
+        const float card_width=(static_cast<float>(screen_width)-44.0F-gap*7)/8;
+        const float card_height=std::max(60.0F,(static_cast<float>(screen_height)-180.0F-140.0F-gap*3)/4);
+        return {22.0F+static_cast<float>(visible_index%8)*(card_width+gap),180.0F+static_cast<float>(visible_index/8)*(card_height+gap),card_width,card_height};
+    }
     constexpr std::size_t columns = 4;
     constexpr float gap = 8.0F;
     const float card_height = std::clamp((screen_height-460.0F)/2,36.0F,92.0F);
@@ -671,6 +701,7 @@ Rectangle CreatorTouchUI::asset_button(
 }
 
 Rectangle CreatorTouchUI::pack_button(int width, int height) const {
+    if(desktop_) return {width * .5F - 80, static_cast<float>(height - 128), 160, 34};
     return {width * .5F - 80, static_cast<float>(height - 260), 160, 36};
 }
 
@@ -689,6 +720,7 @@ std::vector<const CreatorAssetDefinition*> CreatorTouchUI::drawer_assets(const C
 }
 
 Rectangle CreatorTouchUI::page_button(bool next, int width, int height) const {
+    if(desktop_) return {next ? static_cast<float>(width - 140) : 24.0F,static_cast<float>(height - 128),116.0F,34.0F};
     return {next ? static_cast<float>(width - 140) : 24.0F,
         static_cast<float>(height - 214), 116.0F, 40.0F};
 }
@@ -703,7 +735,24 @@ void CreatorTouchUI::update_inventory(
     const int screen_height
 ) {
     if(pressed(logical_control_button(BuilderControl::All,screen_width,screen_height))) {show_all_assets();return;}
-    if(pressed(logical_control_button(BuilderControl::Search,screen_width,screen_height)))search_open_=!search_open_;
+    if(desktop_) {
+        // Typing searches; Enter takes the first match; the wheel turns the pages.
+        int code=0;bool typed=false;
+        while((code=GetCharPressed())!=0)if(code>=32 && code<127 && search_.size()<60){search_+=static_cast<char>(code);typed=true;}
+        if((key_pressed(KEY_BACKSPACE)) && !search_.empty()){search_.pop_back();typed=true;}
+        if(typed)drawer_page_=0;
+        const auto found=drawer_assets(controller);
+        if(key_pressed(KEY_ENTER) && !found.empty()) {
+            const auto& all=controller.registry().assets();
+            for(std::size_t i=0;i<all.size();++i)if(&all[i]==found.front()){controller.assign_hotbar_slot(controller.selected_hotbar_slot(),i);break;}
+            controller.clear_selection();inventory_open_=false;return;
+        }
+        const std::size_t pages=std::max<std::size_t>(1,(found.size()+per_page()-1)/per_page());
+        const float wheel=GetMouseWheelMove();
+        if(wheel<0 && drawer_page_+1<pages)++drawer_page_;
+        if(wheel>0 && drawer_page_>0)--drawer_page_;
+    }
+    if(!desktop_ && pressed(logical_control_button(BuilderControl::Search,screen_width,screen_height)))search_open_=!search_open_;
     if(search_open_) {
         int code=0;while((code=GetCharPressed())!=0)if(code>=32 && code<127 && search_.size()<60)search_+=static_cast<char>(code);
         if(key_pressed(KEY_BACKSPACE) && !search_.empty())search_.pop_back();
@@ -761,7 +810,7 @@ void CreatorTouchUI::update_inventory(
     const auto category_assets = drawer_assets(controller);
 
     const std::size_t page_count = std::max<std::size_t>(1,
-        (category_assets.size() + assets_per_page - 1) / assets_per_page);
+        (category_assets.size() + per_page() - 1) / per_page());
     drawer_page_ = std::min(drawer_page_, page_count - 1);
     if (pressed(page_button(false, screen_width, screen_height)) && drawer_page_ > 0) {
         --drawer_page_;
@@ -774,11 +823,11 @@ void CreatorTouchUI::update_inventory(
 
     const std::size_t first =
         drawer_page_ *
-        assets_per_page;
+        per_page();
 
     for (
         std::size_t visible = 0;
-        visible < assets_per_page;
+        visible < per_page();
         ++visible
     ) {
         const std::size_t category_index =
@@ -920,6 +969,13 @@ void CreatorTouchUI::draw(
     const float scale=ui_scale(physical_width,physical_height);
     const int screen_width=static_cast<int>(physical_width/scale),screen_height=static_cast<int>(physical_height/scale);
     rlPushMatrix();rlScalef(scale,scale,1);
+    if(desktop_) {
+        draw_hotbar(controller,screen_width,screen_height);
+        if(inventory_open_) draw_inventory(controller,screen_width,screen_height);
+        else draw_desktop_hud(controller,screen_width,screen_height);
+        rlPopMatrix();
+        return;
+    }
     draw_toolbar(
         controller,
         screen_width,
@@ -941,6 +997,25 @@ void CreatorTouchUI::draw(
     }
     draw_button(logical_control_button(BuilderControl::Catalog,screen_width,screen_height),inventory_open_ ? "CLOSE ASSETS [B]":"ASSETS [B]",inventory_open_);
     rlPopMatrix();
+}
+
+void CreatorTouchUI::draw_desktop_hud(const CreatorController& controller,const int screen_width,const int screen_height) const {
+    // Above the hotbar: what's in hand, the session's status and the keys, in two quiet lines.
+    const auto* asset=controller.selected_asset();
+    const auto& state=controller.state();
+    const std::string name=asset ? asset->name : std::string("nothing");
+    const std::string grid=state.grid_step>0 ? TextFormat("GRID %.1f m",state.grid_step) : "GRID off";
+    const std::string first=name+TextFormat("   -   %.0f deg   -   ",state.placement_yaw)+grid+
+        (state.placement_height!=0 ? TextFormat("   -   %+.2f m",state.placement_height) : "")+(controller.preview().blocked ? "   -   BLOCKED" : "");
+    const int y=screen_height-112;
+    const int w1=MeasureText(first.c_str(),18);
+    DrawRectangle(screen_width/2-w1/2-10,y-4,w1+20,26,Fade(BLACK,.5F));
+    DrawText(first.c_str(),screen_width/2-w1/2,y,18,controller.preview().blocked ? Color{255,120,100,255} : RAYWHITE);
+    const char* keys="RIGHT CLICK place   LEFT CLICK remove   MIDDLE pick   WHEEL / 1-8 hotbar   E assets   R rotate   G grid   [ ] height   F fly   CTRL+Z undo";
+    const int w2=MeasureText(keys,12);
+    DrawText(keys,screen_width/2-w2/2,y+26,12,Fade(RAYWHITE,.75F));
+    if(!status_.empty()) DrawText(status_.c_str(),16,screen_height-26,14,Fade(YELLOW,.85F));
+    if(!purpose_label_.empty()) {const auto text=purpose_label_+"   (U changes it)";DrawText(text.c_str(),16,screen_height-46,14,Color{140,220,255,255});}
 }
 
 // ============================================================
@@ -1098,6 +1173,15 @@ void CreatorTouchUI::draw_hotbar(
         const auto& asset =
             assets[asset_index];
 
+        if(desktop_) {
+            if(const Texture2D* preview=thumbnails_ ? thumbnails_(asset) : nullptr) {
+                const Rectangle inner{rectangle.x+3,rectangle.y+3,rectangle.width-6,rectangle.height-6};
+                DrawTexturePro(*preview,{0,0,static_cast<float>(preview->width),-static_cast<float>(preview->height)},inner,{0,0},0,WHITE);
+                DrawText(slot_text,static_cast<int>(rectangle.x+4),static_cast<int>(rectangle.y+3),11,active ? BLACK : RAYWHITE);
+                continue;
+            }
+        }
+
         char abbreviation[3]{
             '?',
             '\0',
@@ -1164,6 +1248,19 @@ void CreatorTouchUI::draw_asset_card(
             : Fade(RAYWHITE, 0.55F)
     );
 
+    if(desktop_) {
+        // The picture fills the card; the name sits under it.
+        if(const Texture2D* preview=thumbnails_ ? thumbnails_(asset) : nullptr) {
+            const float h=rectangle.height-22,w=std::min(rectangle.width-8,h*1.33F);
+            DrawTexturePro(*preview,{0,0,static_cast<float>(preview->width),-static_cast<float>(preview->height)},
+                {rectangle.x+(rectangle.width-w)*.5F,rectangle.y+3,w,h},{0,0},0,WHITE);
+        } else DrawText("...",static_cast<int>(rectangle.x+rectangle.width*.5F-6),static_cast<int>(rectangle.y+rectangle.height*.4F),14,GRAY);
+        std::string name=asset.name;
+        while(name.size()>3 && MeasureText(name.c_str(),11)>rectangle.width-8) {name.resize(name.size()-4);name+="..";}
+        DrawRectangle(static_cast<int>(rectangle.x+1),static_cast<int>(rectangle.y+rectangle.height-18),static_cast<int>(rectangle.width-2),17,Fade(BLACK,selected ? .25F : .55F));
+        DrawText(name.c_str(),static_cast<int>(rectangle.x+4),static_cast<int>(rectangle.y+rectangle.height-15),11,selected ? BLACK : RAYWHITE);
+        return;
+    }
     // Live 3D preview on the right of the card; the name wraps in the space that remains.
     float text_width=rectangle.width-12;
     if(const Texture2D* preview=thumbnails_ ? thumbnails_(asset) : nullptr) {
@@ -1247,7 +1344,10 @@ void CreatorTouchUI::draw_inventory(
     }
 
     draw_button(logical_control_button(BuilderControl::All,screen_width,screen_height),"ALL TYPES",all_categories_);
-    draw_button(logical_control_button(BuilderControl::Search,screen_width,screen_height),search_.empty() ? "SEARCH ASSETS - TAP TO TYPE" : search_.c_str(),search_open_);
+    if(desktop_) draw_button(logical_control_button(BuilderControl::Search,screen_width,screen_height),
+        search_.empty() ? "TYPE TO SEARCH   -   click a card for the hotbar   -   ENTER takes the first   -   wheel: pages   -   E / TAB close" :
+                          TextFormat("SEARCH: %s_   (ENTER takes the first)",search_.c_str()),!search_.empty());
+    else draw_button(logical_control_button(BuilderControl::Search,screen_width,screen_height),search_.empty() ? "SEARCH ASSETS - TAP TO TYPE" : search_.c_str(),search_open_);
     if(search_open_) {
         constexpr std::string_view keys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- ";
         for(std::size_t i=0;i<keys.size()+3;++i) {
@@ -1264,23 +1364,23 @@ void CreatorTouchUI::draw_inventory(
     const auto category_assets = drawer_assets(controller);
 
     const std::size_t page_count = std::max<std::size_t>(1,
-        (category_assets.size() + assets_per_page - 1) / assets_per_page);
+        (category_assets.size() + per_page() - 1) / per_page());
     draw_button(page_button(false, screen_width, screen_height), "PREVIOUS", drawer_page_ > 0);
     draw_button(page_button(true, screen_width, screen_height), "NEXT", drawer_page_ + 1 < page_count);
     DrawText(TextFormat("PAGE %d / %d  (%d ASSETS)", static_cast<int>(drawer_page_ + 1),
         static_cast<int>(page_count), static_cast<int>(category_assets.size())),
-        screen_width / 2 - 105, screen_height - 203, 16, RAYWHITE);
+        desktop_ ? screen_width / 2 + 96 : screen_width / 2 - 105, desktop_ ? screen_height - 119 : screen_height - 203, 16, RAYWHITE);
 
     const std::size_t first =
         drawer_page_ *
-        assets_per_page;
+        per_page();
 
     const auto* selected =
         controller.selected_asset();
 
     for (
         std::size_t visible = 0;
-        visible < assets_per_page;
+        visible < per_page();
         ++visible
     ) {
         const std::size_t index =

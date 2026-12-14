@@ -116,6 +116,14 @@ public:
 
     bool point_preview(const world::VerdaRegion& region,Ray ray);
 
+    // PC builder (crosshair): the ghost goes where the ray lands, on the ground, on top of a
+    // building or model it hits, or beside it when the ray meets a wall - like stacking blocks.
+    bool aim_preview(const world::VerdaRegion& region,Ray ray);
+
+    // Middle click: the registry entry of whatever the ray hits (a model or a procedural
+    // building), put in the current hotbar slot. False when nothing placeable is there.
+    bool pick_asset(const world::VerdaRegion& region,Ray ray);
+
     void draw_world_overlay(
         const world::VerdaRegion& region
     ) const;

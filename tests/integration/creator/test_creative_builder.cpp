@@ -6,6 +6,7 @@
 #include "outland/input/PointerEvents.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cassert>
 #include <cstring>
 #include <filesystem>
@@ -288,6 +289,35 @@ int main() {
     {
         input::PointerEvents events;
         assert(!events.installed());
+    }
+    {
+        // PC builder: the crosshair puts the ghost on the ground, on a roof, or beside a wall,
+        // and middle click takes what it hits in hand.
+        world::VerdaRegion region;
+        auto building = region.settlements().front().buildings.front();
+        for (auto &settlement : region.editable_settlements()) {
+            settlement.buildings.clear();settlement.roads.clear();settlement.assets.clear();settlement.gameplay_markers.clear();
+        }
+        building.position = {0, 0, 0};building.size = {4, 4, 4};building.rotation_y = 0;
+        building.style = world::BuildingStyle::Garage;
+        region.editable_settlements().front().buildings.push_back(building);
+        creator::CreatorController controller;controller.set_enabled(true);controller.state().grid_step = 0;
+        const auto& all = controller.registry().assets();
+        std::size_t part = all.size();
+        for (std::size_t i = 0; i < all.size() && part == all.size(); ++i) if (!all[i].model_path.empty() && all[i].footprint.width < 2) part = i;
+        assert(part < all.size() && controller.assign_hotbar_slot(0, part));
+        const float ground = world::terrain::TerrainHeight::sample(0, 0);
+        assert(controller.aim_preview(region, Ray{{0, ground + 50, 0}, {0, -1, 0}}));
+        assert(controller.preview().position.y > ground + 4);   // on the roof
+        assert(controller.aim_preview(region, Ray{{-20, ground + 1, 0}, {1, 0, 0}}));
+        assert(controller.preview().position.x < -2 && std::fabs(controller.preview().position.y - ground) < .5F);   // beside the wall
+        const float far = world::terrain::TerrainHeight::sample(40, 40);
+        assert(controller.aim_preview(region, Ray{{40, far + 10, 40}, {0, -1, 0}}));
+        assert(std::fabs(controller.preview().position.y - far) < .3F);   // on the ground
+        assert(!controller.aim_preview(region, Ray{{40, far + 10, 40}, {0, 1, 0}}));   // the sky
+        assert(controller.pick_asset(region, Ray{{0, ground + 50, 0}, {0, -1, 0}}));
+        assert(controller.selected_asset()->id == "garage" && controller.selected_hotbar_slot() == 0);
+        assert(!controller.selection().valid());
     }
     std::filesystem::remove_all(root);
     std::cout << "[PASS] Creative catalog, short X11 clicks, screen-ray building/model selection, "

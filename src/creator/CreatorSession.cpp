@@ -30,8 +30,13 @@ std::string CreatorSession::export_path() const {
 }
 bool CreatorSession::export_world(const world::VerdaRegion& region) {
     if(!save(region))return false;
-    if(!CreatorMapIO::save(region,export_path())) {
+    if(!CreatorMapIO::save(region,export_path(),false)) {
         status_="EXPORT FAILED - personal map is saved";return false;
+    }
+    if(!publish_path_.empty()) {
+        if(!CreatorMapIO::save(region,publish_path_,false)) {status_="PUBLISH FAILED - exported to exports/ only";return false;}
+        status_="PUBLISHED to the project's maps/verda_world.map - commit it to share";
+        return true;
     }
     status_="EXPORTED - copy exports/verda_world.map into project maps/";
     return true;

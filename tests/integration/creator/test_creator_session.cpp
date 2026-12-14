@@ -52,6 +52,26 @@ int main() {
     std::filesystem::remove(session.export_path());std::filesystem::create_directory(session.export_path());
     assert(!session.export_world(region) && !session.dirty() && std::filesystem::exists(path));
     assert(std::filesystem::is_directory(session.export_path()));
+    {
+        // Publishing into a checkout: the world, without the cars the game parks at its markers.
+        world::VerdaRegion world;
+        world::WorldAsset parked;parked.id="vehicle_marker_test_sedan_1";parked.model_path="assets/verda/vehicles/runtime/sedan_body.glb";parked.vehicle.definition="sedan";
+        world::WorldAsset placed=parked;placed.id="creator_vehicle_test_1";
+        world.editable_settlements().front().assets.push_back(parked);world.editable_settlements().front().assets.push_back(placed);
+        creator::CreatorSession publisher((dir/"publish_user/maps/verda_creator.map").string());
+        const auto target=dir/"checkout/maps/verda_world.map";std::filesystem::create_directories(target.parent_path());
+        publisher.set_publish_path(target.string());
+        assert(publisher.export_world(world) && std::filesystem::exists(target));
+        assert(publisher.status().starts_with("PUBLISHED"));
+        world::VerdaRegion shared;assert(creator::CreatorMapIO::load(shared,target.string()));
+        bool has_parked=false,has_placed=false;
+        for(const auto& settlement:shared.settlements()) for(const auto& asset:settlement.assets) {has_parked|=asset.id==parked.id;has_placed|=asset.id==placed.id;}
+        assert(!has_parked && has_placed);
+        // The player's own save keeps every car where it was left.
+        world::VerdaRegion own;assert(creator::CreatorMapIO::load(own,publisher.path()));
+        has_parked=false;for(const auto& settlement:own.settlements()) for(const auto& asset:settlement.assets) has_parked|=asset.id==parked.id;
+        assert(has_parked);
+    }
     std::filesystem::remove_all(dir);
     std::cout<<"[PASS] Full-world persistence, generated edits/deletions/roads, undo/redo, autosave, stable path and transactional failures\n";
 }

@@ -82,6 +82,11 @@ public:
     // Optional 3D previews for asset cards; returns nullptr while a preview is not ready yet.
     using ThumbnailProvider=std::function<const Texture2D*(const CreatorAssetDefinition&)>;
     void set_thumbnails(ThumbnailProvider provider) {thumbnails_=std::move(provider);}
+    // PC (mouse and keyboard): no touch toolbar; the mouse and keys build, the asset grid is
+    // bigger and typing searches it. The phone layout is unchanged.
+    void set_desktop(bool desktop) {if(desktop!=desktop_){desktop_=desktop;drawer_page_=0;search_open_=false;}}
+    [[nodiscard]] bool desktop() const {return desktop_;}
+    [[nodiscard]] std::size_t per_page() const {return desktop_ ? 32 : 8;}
 
     void update(
         CreatorController& controller,
@@ -135,6 +140,8 @@ public:
 
 private:
     ThumbnailProvider thumbnails_;
+    bool desktop_{false};
+    void draw_desktop_hud(const CreatorController& controller,int screen_width,int screen_height) const;
     bool key_pressed(int key) const;
     std::vector<int> queued_keys_;
     Rectangle logical_control_button(BuilderControl control,int width,int height) const;
