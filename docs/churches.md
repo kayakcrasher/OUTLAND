@@ -31,7 +31,7 @@ day.
 
 ## In the game
 
-- Walk up to a church's door and a line says whose it is, its saint, and today's feast or the next
+- At a church's door the prompt offers "E - Read the church notice" (USE on touch). Press it and a line says whose it is, its saint, and today's feast or the next
   one ("BAPTISTA PREĜEJO DE SANKTA PETRO. Verdan Baptists: they keep the saints and the same feasts
   as the Orthodox, and read the Esperanto King James. La Verda Mano worships here. Next feast:
   Teofanio in 3 days.").

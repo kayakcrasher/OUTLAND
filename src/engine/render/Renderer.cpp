@@ -1027,7 +1027,7 @@ void Renderer::run() {
     std::vector<world::motor::Site> motor_sites;
     // The churches (game::culture::Faith): a word about each the first time the player walks up.
     std::vector<game::culture::Church> churches;
-    int church_seen=-1;
+    int church_seen=-1;   // the church whose door the player stands at (-1: none)
     // Word gets around (game::culture::Gossip): the island's news, and what it says about the player.
     game::culture::Gossip gossip;std::string gossip_heard;
     // Street racing on the ring at night (game::racing): Fulmo and the boys at the Marnafto station.
@@ -4524,20 +4524,19 @@ void Renderer::run() {
                 }
             }
         }
-        // Walking up to a church: who worships there, its saint, the next feast.
-        if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !churches.empty()) {
-            int near=-1;float best=8;
+        // At a church's door, USE reads its notice: who worships there, its saint, the next feast.
+        // (Only when asked - walking past no longer fills the screen with it.)
+        church_seen=-1;
+        if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !churches.empty() && player_health.alive()) {
+            float best=3.5F;
             for(std::size_t i=0;i<churches.size();++i) {
                 const float d=std::hypot(player.position.x-churches[i].door.x,player.position.z-churches[i].door.z);
-                if(d<best) {best=d;near=static_cast<int>(i);}
+                if(d<best) {best=d;church_seen=static_cast<int>(i);}
             }
-            if(near>=0 && near!=church_seen) {
-                church_seen=near;
-                interaction_message=game::culture::church_notice(churches[static_cast<std::size_t>(near)],island_life.empty() ? 0 : island_life.clock().day());
+            if(church_seen>=0 && input_system.player().interact && !creator_active && !inventory_open && !map_screen.is_open()) {
+                input_system.player().interact=false;
+                interaction_message=game::culture::church_notice(churches[static_cast<std::size_t>(church_seen)],island_life.empty() ? 0 : island_life.clock().day());
                 interaction_remaining=9;
-            } else if(church_seen>=0) {
-                const auto& c=churches[static_cast<std::size_t>(church_seen)];
-                if(std::hypot(player.position.x-c.door.x,player.position.z-c.door.z)>30) church_seen=-1;
             }
         }
         // Aŭtovendejo Verda (on foot): the salesman's desk (its site), or a car on show close by (its
@@ -4632,6 +4631,7 @@ void Renderer::run() {
             const bool at_stash=stash && game::rules_for(game_mode).civilian_life && !vehicles.driver() && !game::economy::Stash::taken(loot_session.economy()) &&
                 std::hypot(feet.x-stash->at.x,feet.z-stash->at.z)<1.8F && std::abs(feet.y-stash->at.y)<1.5F;
             if(at_stash) {here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Take the holdall" : "E - Take the holdall";}
+            if(church_seen>=0 && !here) {here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Read the church notice" : "E - Read the church notice";}
             // Picolando's counter (before anyone standing about in the pizzeria).
             if(game_mode==game::GameMode::Explore && !career_path.empty() && !vehicles.driver() && !here && player_health.alive())
                 if(const int counter=pizza.at_counter(feet,pizza_world);counter>=0) {
