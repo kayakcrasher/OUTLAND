@@ -133,6 +133,8 @@ struct Resident {
     // Going to a ball game (LifeSimulation::attend): the ballpark from `game_from` till `game_until`.
     int game_place{-1};
     double game_from{-1}, game_until{-1};
+    // One of the Verdans (game::life::Verdans): their index in the cast, or -1 for everyone else.
+    int verdan{-1};
     std::string full_name() const { return first_name+" "+family_name; }
 };
 

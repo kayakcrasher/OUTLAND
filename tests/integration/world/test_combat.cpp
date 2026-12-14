@@ -121,7 +121,7 @@ int main() {
     gun.update(.05F,input,high,world);assert(gun.reload_remaining()==0 && gun.selected()==WeaponId::Rifle);
     // SWITCH WEAPON goes through the guns, then to empty hands, then back to the first gun.
     input.next_weapon=false;
-    assert(gun.select(WeaponId::Lmg) && !gun.holstered());   // (the last gun in the list)
+    assert(gun.select(WeaponId::Crossbow) && !gun.holstered());   // (the last gun in the list)
     gun.update(.05F,input,high,world);   // (the switch cooldown)
     input.next_weapon=true;gun.update(.05F,input,high,world);
     assert(gun.holstered() && !gun.available());
@@ -239,6 +239,34 @@ int main() {
         assert(definition(WeaponId::MarksmanRifle).damage*2>=100 && definition(WeaponId::LeverRifle).damage*2>=100);
         assert(definition(WeaponId::Lmg).magazine==100 && definition(WeaponId::Lmg).automatic);
         assert(count(WeaponId::Lmg,4)>count(WeaponId::Rifle,4));   // the rifle runs dry and reloads; the belt goes on
+        // The burst carbine: one pull fires exactly three, held or tapped, then a pause; rifle rounds.
+        assert(count(WeaponId::BurstCarbine,3)==3);
+        {
+            armoury.reset(false);assert(armoury.select(WeaponId::BurstCarbine));
+            for(int i=0;i<10;++i){WeaponInput idle;armoury.update(.05F,idle,high,world);}
+            int shots=0;
+            armoury.update(.02F,hold,high,world);shots+=armoury.events().shots;          // a tap...
+            WeaponInput idle;
+            for(int i=0;i<10;++i){armoury.update(.02F,idle,high,world);shots+=armoury.events().shots;}   // ...still a burst
+            assert(shots==3 && armoury.ammo().loaded==definition(WeaponId::BurstCarbine).magazine-3);
+            armoury.update(.02F,hold,high,world);assert(armoury.events().shots==0);      // inside the pause
+            for(int i=0;i<15;++i) armoury.update(.02F,idle,high,world);
+            armoury.update(.02F,hold,high,world);assert(armoury.events().shots==1);      // the next burst starts
+        }
+        assert(ammo_of(WeaponId::BurstCarbine)==WeaponId::Rifle && definition(WeaponId::BurstCarbine).damage*3>=100);
+        // The hand cannon: .357, held like a pistol, harder-hitting than the pistol, semi-automatic.
+        const auto& cannon=definition(WeaponId::HandCannon);
+        assert(ammo_of(WeaponId::HandCannon)==WeaponId::Revolver && cannon.hold==WeaponHold::Pistol && count(WeaponId::HandCannon,3)==1);
+        assert(cannon.damage*cannon.head_multiplier>=100 && cannon.magazine>revolver.magazine);
+        // The battle rifle: 7.62, automatic, two body hits, slower than the 5.56 rifle and kicking harder.
+        const auto& battle=definition(WeaponId::BattleRifle);
+        assert(ammo_of(WeaponId::BattleRifle)==WeaponId::Sniper && battle.automatic && battle.damage*2>=100);
+        assert(battle.recoil>definition(WeaponId::Rifle).recoil && count(WeaponId::BattleRifle,1.5F)<count(WeaponId::Rifle,1.5F));
+        // The crossbow: its own bolts, one at a time, slow, quiet (heard far less far than any gun).
+        const auto& bow=definition(WeaponId::Crossbow);
+        assert(ammo_of(WeaponId::Crossbow)==WeaponId::Crossbow && bow.magazine==1 && bow.muzzle_speed<150 && bow.damage>=80);
+        for(std::size_t i=0;i<weapon_count;++i)
+            if(static_cast<WeaponId>(i)!=WeaponId::Crossbow && static_cast<WeaponId>(i)!=WeaponId::Taser) assert(weapons[i].hearing>bow.hearing*5);
     }
 
     // Extra drill targets (the police training camp): traced as targets from drill_base, a bullet's

@@ -550,6 +550,10 @@ void CombatBot::act(float dt,double now,const BotEnvironment& environment,std::v
         ++burst_;
         if(burst_>=3+static_cast<int>(random()*3)) {burst_=0;cooldown_=.3F+random()*.25F;contact->tracking*=.6F;}
         else cooldown_=w.interval;
+    } else if(w.burst>1) {
+        // A burst gun: the burst from one pull, then the pause.
+        if(++burst_>=w.burst) {burst_=0;cooldown_=w.burst_pause+random()*.25F;}
+        else cooldown_=w.interval;
     } else cooldown_=w.interval+.08F+random()*.18F;
 }
 }

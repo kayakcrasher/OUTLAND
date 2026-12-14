@@ -76,6 +76,7 @@
 #include "outland/world/Zones.hpp"
 #include <optional>
 #include "outland/game/life/LifeSimulation.hpp"
+#include "outland/game/life/Verdans.hpp"
 #include "outland/game/ai/BattleRoyaleBots.hpp"
 #include "outland/game/aircraft/HelicopterDrop.hpp"
 #include "outland/game/aircraft/DropRenderer.hpp"
@@ -1240,6 +1241,32 @@ void Renderer::run() {
         if(gang==0) return officer ? outfits.kapo.id : outfits.soldato.id;
         if(gang<1 || gang>4) return 0U;
         return officer ? outfits.gang_kapo[static_cast<std::size_t>(gang)].id : outfits.gang_soldato[static_cast<std::size_t>(gang)].id;
+    };
+    // The Verdans (game::life::Verdans): the cast, their clothes, and who the player knows.
+    std::vector<game::life::Verdan> verdans;
+    {
+        std::string error;
+        if(!game::life::load_verdans(character_root+"/assets/verda/characters/verdans.tsv",verdans,error)) {
+            TraceLog(LOG_WARNING,"OUTLAND %s",error.c_str());verdans.clear();
+        }
+    }
+    struct VerdanOutfits {
+        std::vector<Texture2D> textures;
+        ~VerdanOutfits() {for(auto& t:textures) if(t.id) UnloadTexture(t);}
+    } verdan_outfits;
+    for(const auto& v:verdans) {
+        Texture2D t{};
+        if(!v.outfit.empty()) {
+            const std::string path=character_root+"/assets/verda/characters/outfits/"+v.outfit+".png";
+            if(FileExists(path.c_str())) {t=LoadTexture(path.c_str());if(t.id) {GenTextureMipmaps(&t);SetTextureFilter(t,TEXTURE_FILTER_TRILINEAR);}}
+        }
+        verdan_outfits.textures.push_back(t);
+    }
+    game::life::Acquaintances acquaintances;
+    std::string acquaintances_path,acquaintances_saved;
+    // The Verdan a resident is, if any.
+    const auto verdan_of=[&](const game::life::Resident& r)->const game::life::Verdan* {
+        return r.verdan>=0 && r.verdan<static_cast<int>(verdans.size()) ? &verdans[static_cast<std::size_t>(r.verdan)] : nullptr;
     };
     const auto outfit_texture=[&](const std::string& outfit)->unsigned int {
         if(outfit=="verda_mano_soldato") return outfits.soldato.id;
@@ -2480,6 +2507,7 @@ void Renderer::run() {
                 // Explore lives on Verda: rebuild residents from the current (possibly Creator-edited) towns.
                 if(game::rules_for(game_mode).civilian_life) {
                     island_life.build(verda_region,&character_registry);
+                    TraceLog(LOG_INFO,"OUTLAND Verdans: %d of %d at home",island_life.seat_cast(verdans),static_cast<int>(verdans.size()));
                     // Families who came by bus to the player's homes in earlier sessions.
                     for(const auto& piece:player_builds.placed()) if(piece.home() && piece.residents>0)
                         island_life.move_in(player_builds.building(piece),piece.residents,static_cast<std::uint64_t>(piece.serial)*7919U);
@@ -2882,6 +2910,9 @@ void Renderer::run() {
                     stats=game::player::PlayerStats{};stats_path=career_path+".stats";stats_money=-1;stats_placed=false;
                     if(FileExists(stats_path.c_str())) if(char* text=LoadFileText(stats_path.c_str())) {stats.parse(text);UnloadFileText(text);}
                     stats_saved=stats.serialise();
+                    acquaintances=game::life::Acquaintances{};acquaintances_path=career_path+".verdans";
+                    if(FileExists(acquaintances_path.c_str())) if(char* text=LoadFileText(acquaintances_path.c_str())) {acquaintances.parse(text);UnloadFileText(text);}
+                    acquaintances_saved=acquaintances.serialise();
                     // La Verda Basballigo: the parks, and the league where it stood (or a new one today).
                     parks=world::ballpark::find(verda_region);
                     league=game::sports::League{};
@@ -4524,8 +4555,14 @@ void Renderer::run() {
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !here) {
                 if(street_race.ready() && race_bots_out && std::hypot(feet.x-street_race.organiser().x,feet.z-street_race.organiser().z)<game::racing::StreetRace::talk_range) {
                     here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Talk to Fulmo" : "E - Talk to Fulmo";
-                } else if(!island_life.empty() && island_life.nearest(feet,2.6F)) {
-                    here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Talk" : "E - Talk";
+                } else if(const auto* near=island_life.empty() ? nullptr : island_life.facing(feet,Vector3Subtract(camera.target,camera.position),2.6F)) {
+                    here=true;
+                    if(store_prompt.empty()) {
+                        store_prompt=touch_ui ? "USE - Talk" : "E - Talk";
+                        if(const auto* verdan=verdan_of(*near))
+                            store_prompt+=" to "+verdan->first_name+(acquaintances.friend_of(verdan->id) ? std::string(" (friend)") :
+                                acquaintances.met(verdan->id)==0 ? std::string(" - you haven't met") : std::string());
+                    }
                 }
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
@@ -5504,7 +5541,23 @@ void Renderer::run() {
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && controls.interact && !home_used && !island_life.empty() &&
                !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open &&
                vehicles.nearest(verda_region,loot_feet)<0 && loot_session.world().nearest(loot_feet,2.8F,reachable_pickup)<0)
-                if(const auto* resident=island_life.nearest(loot_feet,2.6F)) {
+                if(const auto* resident=island_life.facing(loot_feet,Vector3Subtract(camera.target,camera.position),2.6F)) {
+                  if(const auto* verdan=verdan_of(*resident)) {
+                    // One of the Verdans: their own words, and they remember you.
+                    game::life::TalkContext talk;
+                    talk.met=acquaintances.met(verdan->id);talk.night=island_life.clock().night();
+                    talk.frightened=resident->fear>30;talk.activity=resident->activity;
+                    chief_line=game::life::verdan_says(*verdan,talk);chief_line_time=9;
+                    if(!talk.frightened && acquaintances.talked(verdan->id)) {
+                        interaction_message=verdan->first_name+" calls you a friend now";
+                        if(verdan->gift>0) {
+                            loot_session.economy().money+=verdan->gift;loot_session.changed();
+                            interaction_message+=TextFormat(" - and presses %d kr into your hand",verdan->gift);
+                        }
+                        interaction_remaining=5;gun_audio.kill_confirm();
+                    }
+                    home_used=true;input_system.player().interact=false;
+                  } else {
                     const auto clock=island_life.clock();
                     const int day=clock.day();
                     int in=0;
@@ -5525,6 +5578,7 @@ void Renderer::run() {
                     chief_line=resident->first_name+" "+resident->family_name+": \""+gossip.tell(clock.minutes,town,static_cast<std::uint32_t>(resident->id*31+day),small)+"\"";
                     chief_line_time=7;
                     home_used=true;input_system.player().interact=false;
+                  }
                 }
             // The ballparks' stands: USE to sit down and watch; USE (or walk off) to get up.
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver()) {
@@ -6596,8 +6650,8 @@ void Renderer::run() {
                 const auto gun=weapons.selected();
                 challenge(CK::Kills,1);
                 if(gun==W::Shotgun || gun==W::DoubleBarrel || gun==W::AutoShotgun) challenge(CK::ShotgunKills,1);
-                if(gun==W::Pistol || gun==W::Revolver || gun==W::MachinePistol) challenge(CK::PistolKills,1);
-                if(gun==W::Rifle || gun==W::Sniper || gun==W::MarksmanRifle || gun==W::LeverRifle || gun==W::Lmg) challenge(CK::RifleKills,1);
+                if(gun==W::Pistol || gun==W::Revolver || gun==W::MachinePistol || gun==W::HandCannon) challenge(CK::PistolKills,1);
+                if(gun==W::Rifle || gun==W::Sniper || gun==W::MarksmanRifle || gun==W::LeverRifle || gun==W::Lmg || gun==W::BurstCarbine || gun==W::BattleRifle || gun==W::Crossbow) challenge(CK::RifleKills,1);
                 if(far>=100) challenge(CK::LongShots,1);
                 if(!medals.empty()) challenge(CK::Medals,static_cast<int>(medals.size()));
                 for(const auto& m:medals) if(m.name=="DOUBLE KILL" || m.name=="TRIPLE KILL" || m.name=="UNSTOPPABLE") challenge(CK::MultiKills,1);
@@ -8052,6 +8106,7 @@ void Renderer::run() {
                     if(stats_save_wait<=0) {
                         stats_save_wait=10;
                         if(const auto text=stats.serialise();!stats_path.empty() && text!=stats_saved && SaveFileText(stats_path.c_str(),const_cast<char*>(text.c_str()))) stats_saved=text;
+                        if(const auto text=acquaintances.serialise();!acquaintances_path.empty() && text!=acquaintances_saved && SaveFileText(acquaintances_path.c_str(),const_cast<char*>(text.c_str()))) acquaintances_saved=text;
                     }
                 }
                 br_bots.sync_bodies(npcs,&character_registry);
@@ -9288,6 +9343,15 @@ void Renderer::run() {
         }
         character_renderer.draw_npcs(npcs, camera.position, &view,
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
+                // The Verdans in their own clothes.
+                if(actor.resident>=0 && actor.bot<0 && !island_life.empty()) {
+                    const auto& people=island_life.island().residents;
+                    const auto at=static_cast<std::size_t>(actor.resident);
+                    if(at<people.size() && people[at].id==actor.resident && people[at].verdan>=0 &&
+                       people[at].verdan<static_cast<int>(verdan_outfits.textures.size())) {
+                        if(const auto id=verdan_outfits.textures[static_cast<std::size_t>(people[at].verdan)].id) body.outfit=id;
+                    }
+                }
                 // Every gang in its colours: officers sharp, soldiers in the gang's shirt (the Green Hand's white).
                 if(actor.bot>=0 && actor.character_id==outfit_body && mafio.active())
                     if(const int gang=mafio.gang_of(actor.bot);gang>=0) body.outfit=gang_outfit(gang,mafio.officer(actor.bot));
@@ -9626,13 +9690,15 @@ void Renderer::run() {
             const int clock_width=MeasureText(clock_label.c_str(),18);
             DrawText(clock_label.c_str(),screen_width/2-clock_width/2,10,18,BLACK);
             const Vector3 feet{player.position.x,player.position.y-1.0F,player.position.z};
-            if(const auto* resident=poker_open ? nullptr : island_life.nearest(feet,3.5F)) {
+            if(const auto* resident=poker_open ? nullptr : island_life.facing(feet,Vector3Subtract(camera.target,camera.position),3.5F)) {
                 // Names are Esperanto (Paŭlo, Kovač): drawn with the sign font, which has the letters.
-                const auto line=island_life.describe(*resident);
+                auto line=island_life.describe(*resident);
+                if(const auto* verdan=verdan_of(*resident)) line+=acquaintances.friend_of(verdan->id) ? "  - a friend" : acquaintances.met(verdan->id)>0 ? "  - you've met" : "";
                 const Font& font=sign_renderer.font();
                 const int width=static_cast<int>(MeasureTextEx(font,line.c_str(),17,1).x);
-                DrawRectangle(screen_width/2-width/2-8,screen_height-122,width+16,26,Fade(BLACK,.55F));
-                DrawTextEx(font,line.c_str(),{static_cast<float>(screen_width/2-width/2),static_cast<float>(screen_height-118)},17,1,RAYWHITE);
+                // Over the USE prompt (which sits at screen_height-134), clear of the weapon panel.
+                DrawRectangle(screen_width/2-width/2-8,screen_height-166,width+16,26,Fade(BLACK,.55F));
+                DrawTextEx(font,line.c_str(),{static_cast<float>(screen_width/2-width/2),static_cast<float>(screen_height-162)},17,1,RAYWHITE);
             }
         }
 

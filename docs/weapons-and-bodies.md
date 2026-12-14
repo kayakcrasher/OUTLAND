@@ -20,10 +20,16 @@ The guns are modelled at real-world sizes, and characters hold them in their han
 | **VL30 lever rifle** | .30-30 lever action | 62 | 0.62 s (a throw of the lever) | 7 | 44° (any optic) | The backcountry's deer rifle: two body hits at medium range. Loads rifle rounds through its gate |
 | **VM14 marksman rifle** | 7.62 semi-automatic | 56 | 0.30 s | 10 | 40° (any optic) | Between the rifle and the sniper: two body hits as fast as you can aim. Loads 7.62 rounds |
 | **VL60 light machine gun** | Belt-fed 5.56 automatic | 38 | 800 rounds/min | 100 | 50° (any optic) | Suppressing fire: steady in short bursts, wild from the hip; a 5.4 s belt change. Loads rifle rounds |
+| **VC3 burst carbine** | 5.56 three-round burst | 34 | a burst in 0.13 s, then 0.3 s | 24 | 50° (any optic) | One pull fires three, held or tapped: a body burst nearly kills at medium range. Loads rifle rounds |
+| **VH357 hand cannon** | .357 semi-automatic pistol | 52 (117 to the head) | 0.26 s | 7 | 54° (red dot) | One head shot or two body hits, a big kick to wrestle down. Loads the revolver's `.357 rounds` |
+| **VB20 battle rifle** | 7.62 automatic | 50 | 570 rounds/min | 20 | 44° (any optic) | Two body hits, but the kick walks off target if you hold the trigger: fire in pairs. Loads 7.62 rounds |
+| **VX1 crossbow** | Hunting crossbow | 88 (229 to the head) | one bolt, 2.4 s to cock and load | 1 | 48° (red dot or 2×) | Almost silent (heard 14 m off, not 200+): a bolt flies at 95 m/s and drops in an arc past 40 m. Its own `Crossbow bolts` |
 
 - **Shotgun pellets** spread in a fixed cone (about 3°; 4° for the double barrel) around the aim point, whatever the stance. Air drag soon bleeds their damage away.
 - **Shells:** all three shotguns load the same 12-gauge shells (`combat::ammo_of`). Walking over shells picks them up if you carry any shotgun.
-- **Shared rounds:** the machine pistol loads 9 mm; the lever rifle and the machine gun load rifle rounds; the marksman rifle loads the sniper's 7.62. The revolver alone takes `.357 rounds`.
+- **Shared rounds:** the machine pistol loads 9 mm; the lever rifle, the machine gun and the burst carbine load rifle rounds; the marksman rifle and the battle rifle load the sniper's 7.62; the revolver and the hand cannon take `.357 rounds`. The crossbow takes its own `Crossbow bolts`.
+- **Burst fire** (`WeaponDefinition::burst`): one pull fires the whole burst even if the trigger is let go; the burst stops early if the magazine runs dry or a reload starts. Bots fire the same bursts.
+- **The crossbow** has no muzzle flash, no spent case and no report: just the string's twang, quiet enough that the sound bus barely carries it: bots and residents 15 m off don't hear it. The bolt shows on the rail until it is fired; the string runs forward while it is cocked again.
 - **Rockets:**
   - A rocket flies straight at 60 m/s and drops only a little. It goes off on the first person, car or wall it touches, or after 5 s if it hits nothing.
   - The blast reaches 10 m; walls between it and a target stop it, as with frag grenades. It hurts the shooter too.
@@ -36,9 +42,11 @@ The guns are modelled at real-world sizes, and characters hold them in their han
 - **Where to find them:**
   - loot in weapon spawns (`loot_tables.tsv`);
   - the general store in Explore (`offers.tsv`);
-  - the Armilejo gun shops (all four new guns) and the general store (the revolver and the lever rifle);
-  - new ammo items: `.45 rounds`, `12-gauge shells`, `7.62 rounds`, `.357 rounds`, `Rockets`.
-- **Battle Royale bots carry mixed loadouts:** 36% rifle, 18% SMG, 14% pistol, 4% revolver, 7% pump shotgun, 4% double barrel, 3% auto shotgun, 4% lever rifle, 3% machine gun, 3% marksman rifle, 4% sniper. Each bot fights at its gun's range. No bot carries a rocket launcher.
+  - the Armilejo gun shops (all the newer guns) and the general store;
+  - the Policio armory (the crossbow from Serĝento, the battle rifle from Leŭtenanto) and the gangs' gun men;
+  - the Battle Royale supply drops (one crate holds the battle rifle and the hand cannon);
+  - new ammo items: `.45 rounds`, `12-gauge shells`, `7.62 rounds`, `.357 rounds`, `Rockets`, `Crossbow bolts`.
+- **Battle Royale bots carry mixed loadouts:** 30% rifle, 6% burst carbine, 18% SMG, 12% pistol, 3% revolver, 3% hand cannon, 7% pump shotgun, 4% double barrel, 3% auto shotgun, 4% lever rifle, 3% machine gun, 1.5% marksman rifle, 2% battle rifle, 3.5% sniper. Each bot fights at its gun's range. No bot carries a rocket launcher or a crossbow.
 - **The ranches:** the Vakeroj keep pump shotguns; the one who drives the family's truck carries a lever rifle.
 - **Saves** list every gun's loaded rounds. Older saves with only two guns still load.
 

@@ -11,6 +11,7 @@ namespace outland::characters { class NpcSystem; }
 namespace outland::game::vehicles { class VehicleSystem; }
 
 namespace outland::game::life {
+struct Verdan;
 struct LifeConfig {
     float time_scale{30};           // island seconds per real second (48 real minutes per day)
     float materialize_radius{110};  // outdoor residents become bodies inside this
@@ -64,7 +65,9 @@ public:
     void reset(characters::NpcSystem& npcs,WorldClock start=WorldClock::at(0,7,30));
     void clear(characters::NpcSystem& npcs);
     void update(float real_dt,Vector3 player,characters::NpcSystem& npcs,bool paused=false);
-    void report_gunfire(Vector3 position);
+    // `carry`: how far this shot is heard (SoundEvent::radius). Any gun's report sends everyone
+    // within hearing_radius home; a near-silent shot (under 60 m, the crossbow) only those within it.
+    void report_gunfire(Vector3 position,float carry=1e9F);
     // Reads new events from the island sound bus: every gunshot anyone fires frightens residents.
     void hear(const sound::SoundBus& sounds);
 
@@ -73,6 +76,8 @@ public:
     const std::vector<Resident>& residents() const {return island_.residents;}
     const std::vector<Place>& places() const {return island_.places;}
     const Island& island() const {return island_;}
+    // Gives the Verdans (game::life::Verdans) their homes among the residents; call after build().
+    int seat_cast(const std::vector<Verdan>& cast);
     bool empty() const {return island_.residents.empty();}
 
     Vector3 position(const Resident& resident) const;   // body if physical, else abstract
@@ -80,6 +85,9 @@ public:
     bool travelling(const Resident& resident) const {return clock_.minutes<resident.arrive || resident.trip!=Trip::Walk;}
     std::string describe(const Resident& resident) const; // "Ivan Kovac, mechanic - working at the garage in Roka"
     const Resident* nearest(Vector3 position,float max_distance,bool physical_only=true) const;
+    // The one the player means: within reach and nearest along `forward` (the way they look);
+    // someone at your shoulder loses to the one in front of you.
+    const Resident* facing(Vector3 position,Vector3 forward,float max_distance) const;
     // Police response: send a resident (an officer) to a location at car speed while off-screen,
     // running once a body; release returns them to their schedule.
     static constexpr float response_speed=14; // m/s while abstract (patrol car)

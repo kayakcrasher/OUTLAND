@@ -122,6 +122,7 @@ void build_places(Island& island,const world::VerdaRegion& region) {
     for(std::size_t s=0;s<settlements.size();++s) {
         const auto& town=settlements[s];
         island.settlement_names.push_back(town.name.empty() ? town.id : town.name);
+        island.settlement_ids.push_back(town.id);
         island.settlement_centers.push_back(town.center);
         const auto who=identity(town.id);
         const std::size_t first=island.places.size();

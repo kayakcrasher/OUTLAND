@@ -32,6 +32,10 @@ void Haptics::shot(combat::WeaponId weapon) {
     case combat::WeaponId::LeverRifle: request(45, .9F); break;
     case combat::WeaponId::MarksmanRifle: request(35, .8F); break;
     case combat::WeaponId::Lmg: request(16, .5F); break;
+    case combat::WeaponId::BurstCarbine: request(16, .45F); break;
+    case combat::WeaponId::HandCannon: request(45, .95F); break;
+    case combat::WeaponId::BattleRifle: request(30, .75F); break;
+    case combat::WeaponId::Crossbow: request(25, .4F); break;
     }
 }
 

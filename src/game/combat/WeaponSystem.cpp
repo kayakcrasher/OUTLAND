@@ -35,6 +35,7 @@ void WeaponSystem::holster() {
     holstered_ = true;
     reload_remaining_ = 0;
     spray_ = 0;
+    burst_left_ = 0;
 }
 void WeaponSystem::refresh_reserves() {
     if (reserve_)
@@ -47,6 +48,7 @@ bool WeaponSystem::select(WeaponId id) {
     selected_ = id;
     holstered_ = false;
     reload_remaining_ = 0;
+    burst_left_ = 0;
     cooldown_ = std::max(cooldown_, .2F);
     return true;
 }
@@ -72,7 +74,7 @@ int WeaponSystem::collect_ammo() {
 }
 void WeaponSystem::reset(bool unlimited) {
     unbind_inventory();
-    unlimited_=unlimited;selected_=WeaponId::Rifle;holstered_=false;previous_fire_=false;single_={};spray_=0;since_shot_=10;
+    unlimited_=unlimited;selected_=WeaponId::Rifle;holstered_=false;previous_fire_=false;single_={};spray_=0;burst_left_=0;since_shot_=10;
     cooldown_=reload_remaining_=muzzle_flash_=hit_marker_=last_damage_=0;
     last_headshot_=false;shot_number_=impact_index_=0;random_state_=0x51f7349aU;
     events_={};bullets_={};impacts_={};
@@ -84,7 +86,7 @@ float WeaponSystem::random() {
 }
 void WeaponSystem::start_reload() {
     if(!available() || unlimited_ || reload_remaining_>0 || ammo().loaded==weapon().magazine || ammo().reserve==0) return;
-    reload_remaining_=weapon().reload_seconds;events_.reload_started=true;
+    reload_remaining_=weapon().reload_seconds;events_.reload_started=true;burst_left_=0;
 }
 bool WeaponSystem::shoot(const WeaponInput& input, ShotPose pose) {
     const auto& def=weapon();
@@ -194,10 +196,21 @@ void WeaponSystem::update(float dt,const WeaponInput& input,ShotPose pose,Combat
                 magazine.loaded+=rounds;magazine.reserve-=rounds;events_.reload_finished=true;
             }
         }
-        const bool trigger=available() && input.fire && (!single_fire() || pressed);
+        // A burst gun fires its burst from one pull, whether or not the trigger is still held.
+        const bool bursting=burst_left_>0;
+        const bool trigger=available() && (bursting || (input.fire && (!single_fire() || pressed)));
         if(trigger && !input.next_weapon && !input.sprint && reload_remaining_==0 && cooldown_<=.000001F) {
             if(unlimited_ || ammo().loaded>0) {
-                if(shoot(input,pose))pressed=false;
+                if(shoot(input,pose)) {
+                    pressed=false;
+                    const auto& def=weapon();
+                    if(def.burst>1) {
+                        burst_left_=bursting ? burst_left_-1 : def.burst-1;
+                        if(burst_left_==0) cooldown_=std::max(cooldown_,def.burst_pause);
+                    }
+                }
+            } else if(bursting) {
+                burst_left_=0;   // the magazine ran out mid-burst
             } else if(!dry_announced) {
                 // Empty: the trigger reloads, as in other shooters, if there are rounds to load;
                 // only with none left does it click.

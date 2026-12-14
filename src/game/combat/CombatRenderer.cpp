@@ -261,6 +261,107 @@ void lmg(float reload,bool irons,float line) {
     box(0,-.05F,-.22F,.016F,.05F,.12F,black);
     box(0,-.025F,-.30F,.046F,.12F,.014F,dark);             // butt plate
 }
+void burst_carbine(float reload,bool irons,float line) {
+    // The VC3: a short 5.56 carbine, coyote furniture, a burst selector, a stubby suppressor-
+    // style muzzle device, a collapsible stock.
+    static constexpr Color coyote{132,112,82,255};
+    tube(.42F,.47F,.0125F,0,dark);                         // muzzle device
+    tube(.33F,.42F,.0085F,0,metal);                        // short barrel
+    box(0,.024F,.33F,.016F,.042F,.018F,black);             // gas block and front sight
+    front_post(.33F,line,.046F,true);
+    box(0,0,.235F,.048F,.052F,.19F,coyote);                // handguard
+    box(0,.03F,.235F,.022F,.007F,.19F,black);
+    for(int k=0;k<3;++k) box(.025F,.0F,.18F+k*.045F,.002F,.012F,.02F,dark); // vent slots
+    box(0,.012F,.06F,.032F,.034F,.20F,metal);              // upper receiver
+    box(0,.033F,.06F,.022F,.008F,.18F,black);              // top rail
+    if(irons) {
+        box(0,.041F,-.02F,.022F,.008F,.014F,black);
+        rear_aperture(-.02F,line,.045F);
+    }
+    box(0,-.024F,.045F,.03F,.04F,.15F,coyote);             // lower receiver
+    box(.016F,-.01F,.0F,.002F,.008F,.012F,Color{200,60,40,255}); // the burst selector, set red
+    box(-.0165F,.012F,.05F,.002F,.012F,.04F,dark);         // ejection port
+    tilted(-12,0,-.11F-reload*.12F,.085F,.024F,.12F,.058F,coyote); // magazine
+    box(0,-.054F,.012F,.006F,.006F,.05F,black);            // trigger guard
+    tilted(20,0,-.083F,-.035F,.028F,.095F,.036F,black);    // grip
+    tube(-.06F,-.17F,.015F,-.004F,black);                  // buffer tube
+    box(0,-.012F,-.19F,.038F,.066F,.11F,coyote);           // collapsed stock
+    box(0,-.02F,-.25F,.04F,.11F,.012F,dark);               // butt pad
+}
+void hand_cannon(float reload,float line) {
+    // The VH357: a slab-sided magnum pistol, a triangular barrel with a fluted top, a long slide
+    // that locks back while it reloads.
+    static constexpr Color steel{120,124,128,255};
+    const float back=reload*.05F;
+    box(0,.010F,.07F-back,.03F,.034F,.25F,steel);          // slide
+    box(0,.028F,.08F-back,.010F,.004F,.21F,metal);         // fluted top rib
+    box(-.0155F,.014F,.06F-back,.001F,.014F,.05F,dark);    // ejection port
+    tube(.19F-back,.20F-back,.006F,.010F,dark);            // the bore
+    box(0,-.016F,.06F,.028F,.018F,.16F,metal);             // frame
+    box(0,-.034F,.03F,.006F,.006F,.05F,metal);             // trigger guard
+    tilted(16,0,-.074F-reload*.06F,-.035F,.032F,.11F,.05F,black); // the fat magnum grip
+    tilted(-30,0,.03F,-.06F,.008F,.016F,.01F,dark);        // hammer
+    rear_notch(-.04F,line,.027F);
+    front_post(.18F,line,.027F,false);
+}
+void battle_rifle(float reload,bool irons,float line) {
+    // The VB20: a long 7.62 battle rifle, walnut furniture, a slotted flash hider, a heavy
+    // twenty-round box, a steel receiver with a charging handle on the left.
+    tube(.62F,.67F,.012F,0,dark);                          // flash hider
+    for(int k=0;k<3;++k) box(0,.0F,.635F+k*.012F,.026F,.004F,.004F,black);
+    tube(.40F,.62F,.0095F,0,metal);                        // barrel
+    box(0,.026F,.47F,.018F,.05F,.02F,metal);               // front sight tower
+    front_post(.47F,line,.05F,true);
+    box(0,-.004F,.30F,.046F,.05F,.22F,wood);               // fore-end
+    box(0,.024F,.30F,.04F,.012F,.18F,metal);               // vented handguard cap
+    box(0,.010F,.07F,.036F,.042F,.24F,metal);              // receiver
+    box(0,.034F,.06F,.022F,.007F,.18F,black);              // scope rail
+    if(irons) {
+        box(0,.044F,-.03F,.024F,.012F,.016F,metal);
+        rear_aperture(-.03F,line,.048F);
+    }
+    box(.022F,.012F,.16F,.01F,.008F,.02F,dark);            // charging handle (left)
+    box(-.019F,.014F,.08F,.002F,.014F,.05F,dark);          // ejection port
+    tilted(-6,0,-.09F-reload*.12F,.11F,.03F,.09F,.06F,black); // the 20-round box
+    box(0,-.05F,.02F,.006F,.006F,.05F,metal);              // trigger guard
+    tilted(-8,0,-.03F,-.08F,.034F,.05F,.10F,wood_dark);    // wrist
+    box(0,-.04F,-.22F,.038F,.10F,.20F,wood);               // butt
+    box(0,-.044F,-.326F,.04F,.112F,.012F,dark);            // butt plate
+}
+void crossbow(float reload,bool irons,float line) {
+    // The VX1: a stock and rail, recurve limbs across the front, the string cocked back to the
+    // latch (it runs forward while being cocked again), a bolt on the rail, a foot stirrup.
+    static constexpr Color camo{88,84,60,255}, limb{40,44,40,255}, string{215,210,190,255};
+    box(0,.0F,.18F,.03F,.03F,.40F,camo);                   // the rail and barrel
+    box(0,.017F,.18F,.008F,.004F,.38F,dark);               // the flight groove
+    for(const float side:{-1.0F,1.0F}) {                   // the limbs, swept back at the tips
+        tilted(0,side*.10F,.0F,.38F,.20F,.014F,.022F,limb);
+        box(side*.205F,.0F,.355F,.012F,.016F,.06F,limb);
+    }
+    box(0,-.004F,.38F,.06F,.05F,.04F,dark);                // riser
+    box(0,-.04F,.43F,.01F,.06F,.01F,metal);                // the stirrup
+    box(0,-.068F,.43F,.07F,.008F,.01F,metal);
+    const float string_z=.08F+reload*.26F;                 // the latch, or running forward to it
+    for(const float side:{-1.0F,1.0F})
+        DrawCylinderEx({side*.21F,0,.33F},{0,.016F,string_z},.0018F,.0018F,4,string);
+    box(0,.012F,.07F,.036F,.024F,.06F,dark);               // the latch box
+    if(reload<.05F) {                                      // a bolt on the rail
+        tube(string_z,string_z+.38F,.0045F,.022F,Color{40,40,38,255});
+        DrawCylinderEx({0,.022F,string_z+.38F},{0,.022F,string_z+.41F},.006F,.0F,6,metal);
+        for(const float side:{-1.0F,1.0F}) box(side*.006F,.026F,string_z+.02F,.001F,.012F,.04F,Color{200,70,40,255});
+    }
+    box(0,.034F,.02F,.022F,.008F,.12F,black);              // optic rail
+    if(irons) {
+        box(0,.042F,.0F,.02F,.01F,.014F,black);
+        rear_aperture(.0F,line,.046F);
+        box(0,.03F,.30F,.012F,.02F,.012F,black);
+        front_post(.30F,line,.04F,true);
+    }
+    box(0,-.03F,.02F,.006F,.006F,.05F,black);              // trigger guard
+    tilted(20,0,-.07F,-.03F,.03F,.09F,.036F,camo);         // grip
+    box(0,-.02F,-.18F,.036F,.08F,.24F,camo);               // stock
+    box(0,-.024F,-.304F,.04F,.10F,.012F,dark);             // butt pad
+}
 // Optics, built on the rail top `r` at `z` along the gun.
 const Color glass{150,200,225,46}, lens_blue{70,110,150,255}, fibre{120,200,60,255};
 void red_dot(float r,float z,bool pistol) {
@@ -299,7 +400,10 @@ void optic(WeaponId id,Sight sight) {
     else if(id==WeaponId::Revolver) { rail=.029F;z=.02F; }
     else if(id==WeaponId::LeverRifle) { rail=.030F;z=.04F; box(0,.028F,.04F,.018F,.006F,.12F,black); } // a scope base on the receiver
     else if(id==WeaponId::Lmg) { rail=.058F;z=.0F; }
-    if(sight==Sight::RedDot) red_dot(rail,z,id==WeaponId::Pistol || id==WeaponId::Revolver);
+    else if(id==WeaponId::HandCannon) { rail=.027F;z=.01F; }
+    else if(id==WeaponId::BattleRifle) { rail=.040F;z=.06F; }
+    else if(id==WeaponId::Crossbow) { rail=.044F;z=.02F; }
+    if(sight==Sight::RedDot) red_dot(rail,z,id==WeaponId::Pistol || id==WeaponId::Revolver || id==WeaponId::HandCannon);
     else scope(rail,z,sight==Sight::Scope4x ? 4 : 2);
 }
 void double_barrel(float reload,float line) {
@@ -386,7 +490,10 @@ void hands(WeaponId id,const GunLayout& layout) {
 GunLayout gun_layout(WeaponId id,Sight sight) {
     const float line=sight_height(id,sight);
     switch(id) {
-        case WeaponId::Pistol: case WeaponId::MachinePistol: case WeaponId::Taser: case WeaponId::Revolver: return {0,0,line,definition(id).length};
+        case WeaponId::Pistol: case WeaponId::MachinePistol: case WeaponId::Taser: case WeaponId::Revolver: case WeaponId::HandCannon: return {0,0,line,definition(id).length};
+        case WeaponId::BurstCarbine: return {.28F,.20F,line,definition(id).length};
+        case WeaponId::BattleRifle: return {.34F,.26F,line,definition(id).length};
+        case WeaponId::Crossbow: return {.30F,.18F,line,definition(id).length};
         case WeaponId::LeverRifle: return {.33F,.24F,line,definition(id).length};
         case WeaponId::MarksmanRifle: return {.31F,.26F,line,definition(id).length};
         case WeaponId::Lmg: return {.31F,.29F,line,definition(id).length};
@@ -431,12 +538,16 @@ void CombatRenderer::draw_gun(Vector3 grip,Vector3 aim,Vector3 up,WeaponId id,fl
         case WeaponId::LeverRifle: lever_rifle(reload,work,line);break;
         case WeaponId::MarksmanRifle: marksman_rifle(reload,sight==Sight::Iron,line);break;
         case WeaponId::Lmg: lmg(reload,sight==Sight::Iron,line);break;
+        case WeaponId::BurstCarbine: burst_carbine(reload,sight==Sight::Iron,line);break;
+        case WeaponId::HandCannon: hand_cannon(reload,line);break;
+        case WeaponId::BattleRifle: battle_rifle(reload,sight==Sight::Iron,line);break;
+        case WeaponId::Crossbow: crossbow(reload,sight==Sight::Iron,line);break;
         default: rifle(reload,sight==Sight::Iron,line);break;
     }
     if(draw_hands) hands(id,gun_layout(id));
     optic(id,sight);
-    if(flash>0) {
-        const float l=definition(id).length+.02F,size=id==WeaponId::Rocket ? 2.4F : is_shotgun(id) || id==WeaponId::Sniper || id==WeaponId::Revolver || id==WeaponId::LeverRifle || id==WeaponId::MarksmanRifle ? 1.5F : id==WeaponId::Lmg ? 1.25F : 1.0F;
+    if(flash>0 && id!=WeaponId::Crossbow) {
+        const float l=definition(id).length+.02F,size=id==WeaponId::Rocket ? 2.4F : is_shotgun(id) || id==WeaponId::Sniper || id==WeaponId::Revolver || id==WeaponId::HandCannon || id==WeaponId::LeverRifle || id==WeaponId::MarksmanRifle || id==WeaponId::BattleRifle ? 1.5F : id==WeaponId::Lmg ? 1.25F : 1.0F;
         DrawSphereEx({0,0,l+.03F},.035F*size,4,6,Color{255,228,135,255});
         DrawCylinderEx({0,0,l},{0,0,l+.16F*size},.03F*size,0,5,Color{255,169,65,255});
     }

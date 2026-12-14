@@ -1,4 +1,5 @@
 #include "outland/game/life/LifeSimulation.hpp"
+#include "outland/game/life/Verdans.hpp"
 #include "outland/world/Ballparks.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/Building.hpp"
@@ -500,7 +501,7 @@ void LifeSimulation::update(float real_dt,Vector3 player,characters::NpcSystem& 
 
 void LifeSimulation::hear(const sound::SoundBus& sounds) {
     for(const auto& event:sounds.events())
-        if(event.serial>heard_up_to_ && event.kind==sound::SoundKind::Gunshot) report_gunfire(event.position);
+        if(event.serial>heard_up_to_ && event.kind==sound::SoundKind::Gunshot) report_gunfire(event.position,event.radius);
     heard_up_to_=sounds.latest();
 }
 
@@ -530,13 +531,16 @@ bool LifeSimulation::hospitalise(int resident,Vector3 door,double minutes) {
     return true;
 }
 
-void LifeSimulation::report_gunfire(Vector3 position) {
-    if(config_.hearing_radius<=0 || !std::isfinite(position.x) || !std::isfinite(position.z)) return;
+void LifeSimulation::report_gunfire(Vector3 position,float carry) {
+    // Any real report clears the streets for hearing_radius; only a near-silent shot (the
+    // crossbow) is limited to its own few metres.
+    const float reach=carry<60 ? std::min(config_.hearing_radius,carry) : config_.hearing_radius;
+    if(reach<=0 || !std::isfinite(position.x) || !std::isfinite(position.z)) return;
     for(auto& r:island_.residents) {
         if(!r.alive) continue;
         const float distance=flat_distance(this->position(r),position);
-        if(distance>config_.hearing_radius) continue;
-        const float closeness=1-distance/config_.hearing_radius;
+        if(distance>reach) continue;
+        const float closeness=1-distance/reach;
         r.fear=std::max(r.fear,.3F+.7F*closeness);
         r.shelter_until=std::max(r.shelter_until,clock_.minutes+config_.shelter_minutes*(.5+.5*closeness));
         replan(r);
@@ -654,6 +658,23 @@ std::string LifeSimulation::describe(const Resident& r) const {
     return text+" - "+activity_name(r.activity)+" ("+where+")";
 }
 
+const Resident* LifeSimulation::facing(Vector3 point,Vector3 forward,float max_distance) const {
+    const float fl=std::hypot(forward.x,forward.z);
+    if(fl<1e-4F) return nearest(point,max_distance);
+    const float fx=forward.x/fl, fz=forward.z/fl;
+    const Resident* best=nullptr;float best_score=1e9F;
+    for(const auto& r:island_.residents) {
+        if(!r.physical) continue;
+        const Vector3 at=position(r);
+        const float dx=at.x-point.x, dz=at.z-point.z, distance=std::hypot(dx,dz);
+        if(distance>max_distance) continue;
+        const float along=distance>1e-3F ? (dx*fx+dz*fz)/distance : 1.0F;
+        const float score=distance*(1.6F-along);
+        if(score<best_score) {best_score=score;best=&r;}
+    }
+    return best;
+}
+
 const Resident* LifeSimulation::nearest(Vector3 point,float max_distance,bool physical_only) const {
     const Resident* best=nullptr;float best_distance=max_distance;
     for(const auto& r:island_.residents) {
@@ -672,5 +693,9 @@ LifeStats LifeSimulation::stats() const {
         if(indoors(r)) ++s.indoors; else if(!r.physical && travelling(r)) ++s.travelling;
     }
     return s;
+}
+
+int LifeSimulation::seat_cast(const std::vector<Verdan>& cast) {
+    return seat_verdans(island_,cast);
 }
 }

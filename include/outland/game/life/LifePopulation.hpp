@@ -10,6 +10,7 @@ struct Island {
     std::vector<Place> places;
     std::vector<Resident> residents;
     std::vector<std::string> settlement_names;
+    std::vector<std::string> settlement_ids;   // the map's ids ("capital_verda"), same order
     std::vector<Vector3> settlement_centers;
     std::vector<Car> cars;
 };

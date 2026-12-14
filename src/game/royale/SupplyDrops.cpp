@@ -78,6 +78,7 @@ const std::vector<CrateItem>& crate_loot(int roll) {
         {{"lmg", 1}, {"rifle_ammo", 120}, {"scope_2x", 1}, {"vest_heavy", 1}, {"bandage", 5}, {"frag_grenade", 2}},
         {{"marksman_rifle", 1}, {"sniper_ammo", 40}, {"scope_4x", 1}, {"vest_heavy", 1}, {"antibiotics", 1}, {"bandage", 4}},
         {{"rocket_launcher", 1}, {"rockets", 3}, {"auto_shotgun", 1}, {"shotgun_shells", 24}, {"vest_heavy", 1}, {"antibiotics", 1}},
+        {{"battle_rifle", 1}, {"sniper_ammo", 40}, {"scope_2x", 1}, {"vest_heavy", 1}, {"hand_cannon", 1}, {"magnum_ammo", 21}},
     };
     return crates[static_cast<std::size_t>(std::abs(roll)) % crates.size()];
 }

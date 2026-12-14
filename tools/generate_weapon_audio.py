@@ -51,6 +51,9 @@ GUNS = {
     "lever_rifle":    dict(crack=(1.7, 2800, 1.0), boom=(105, 44, .090, 1.0), bark=(620, 2500, .055, .82), tail=(1.30, .30), drive=3.0),
     "marksman_rifle": dict(crack=(1.5, 3000, 1.0), boom=(95, 40, .100, 1.0), bark=(640, 2600, .058, .85), tail=(1.40, .31), drive=3.1),
     "lmg":            dict(crack=(1.9, 2500, 1.0), boom=(130, 52, .065, .95), bark=(680, 2700, .045, .80), tail=(1.00, .27), drive=2.9),
+    "burst_carbine":  dict(crack=(2.0, 2500, 1.0), boom=(150, 62, .052, .90), bark=(760, 2900, .038, .82), tail=(.85, .25), drive=2.7),
+    "hand_cannon":    dict(crack=(2.8, 1700, 1.0), boom=(110, 46, .080, 1.0), bark=(600, 2400, .050, .88), tail=(1.10, .30), drive=3.2),
+    "battle_rifle":   dict(crack=(1.6, 2700, 1.0), boom=(110, 44, .085, 1.0), bark=(600, 2500, .052, .85), tail=(1.25, .30), drive=3.1),
 }
 
 
@@ -141,6 +144,24 @@ def rocket(variant, distant=False):
         x = band(x, 30, 900) + echoes(band(x, 30, 600), [.25, .6], [.4, .25], 600)
         return finish(x, 1.8, .85)
     return finish(x, 2.4)
+
+
+def crossbow(variant, distant=False):
+    """The string let go: a low twang off the limbs, the snap of the string on its stops and the
+    bolt's hiss leaving - no report; at any distance it is all but gone."""
+    rng = np.random.default_rng(900 + variant * 7 + distant)
+    t = np.arange(int(.55 * RATE)) / RATE
+    noise = rng.uniform(-1, 1, len(t))
+    f = 118 * (1 + .03 * (variant - 1))
+    twang = (np.sin(2 * np.pi * f * t) + .45 * np.sin(2 * np.pi * f * 2.02 * t) + .2 * np.sin(2 * np.pi * f * 3.1 * t))
+    twang *= np.exp(-t / .09) * (1 - np.exp(-t / .0008))
+    snap = band(noise, 900, 6000) * np.exp(-t / .006)
+    thump = band(noise, 60, 400) * np.exp(-t / .03)
+    hiss = band(rng.uniform(-1, 1, len(t)), 2500, 9000) * np.exp(-((t - .06) / .05) ** 2) * .3
+    x = twang * .8 + snap * .9 + thump * .7 + hiss
+    if distant:
+        return finish(band(x, 60, 1200) * .25, 1.2, .3)
+    return finish(x, 1.6, .7)
 
 
 def explosion(distant=False):
@@ -237,6 +258,10 @@ RELOADS = {
     "lever_rifle":    (3.6, [("shell", .40), ("shell", .90), ("shell", 1.40), ("shell", 1.90), ("shell", 2.40), ("lever", 3.05), ("lever", 3.25)]),
     "marksman_rifle": (2.9, [("release", .12), ("out", .22), ("in", 1.30), ("slap", 1.48), ("handle", 2.20)]),
     "lmg":            (5.4, [("handle", .25), ("hinge", .95), ("out", 1.40), ("in", 2.90), ("hinge_shut", 4.10), ("slap", 4.40), ("handle", 4.85)]),
+    "burst_carbine":  (2.0, [("release", .12), ("out", .20), ("in", 1.00), ("slap", 1.16), ("handle", 1.55)]),
+    "hand_cannon":    (2.2, [("release", .10), ("out", .18), ("in", 1.05), ("slap", 1.20), ("slide", 1.62)]),
+    "battle_rifle":   (2.5, [("release", .14), ("out", .26), ("in", 1.30), ("slap", 1.50), ("handle", 1.95)]),
+    "crossbow":       (2.4, [("slide_in", .20), ("lever", 1.10), ("shell", 1.75), ("release", 2.15)]),
 }
 
 
@@ -489,6 +514,9 @@ def chute_open():
 
 def sounds():
     out = {}
+    for variant in range(3):
+        out[f"crossbow_{variant}.wav"] = crossbow(variant)
+    out["crossbow_distant.wav"] = crossbow(1, distant=True)
     for name in GUNS:
         for variant in range(3):
             out[f"{name}_{variant}.wav"] = gunshot(name, variant)

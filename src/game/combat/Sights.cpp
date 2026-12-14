@@ -25,6 +25,9 @@ float rail(WeaponId weapon) {
         case WeaponId::Revolver: return .029F;
         case WeaponId::LeverRifle: return .031F;
         case WeaponId::Lmg: return .058F;
+        case WeaponId::HandCannon: return .027F;
+        case WeaponId::BattleRifle: return .040F;
+        case WeaponId::Crossbow: return .044F;
         default: return .037F;
     }
 }
@@ -42,6 +45,9 @@ float iron(WeaponId weapon) {
         case WeaponId::Revolver: return .035F;
         case WeaponId::LeverRifle: return .036F;
         case WeaponId::Lmg: return .074F;
+        case WeaponId::HandCannon: return .033F;
+        case WeaponId::BattleRifle: return .066F;
+        case WeaponId::Crossbow: return .060F;
         default: return .062F;
     }
 }
@@ -59,7 +65,8 @@ bool sight_fits(WeaponId weapon, Sight sight) {
     if(sight==Sight::Iron) return weapon!=WeaponId::Sniper;
     if(sight==Sight::Sniper) return weapon==WeaponId::Sniper;
     switch(weapon) {
-        case WeaponId::Pistol: case WeaponId::MachinePistol: case WeaponId::Revolver: return sight==Sight::RedDot;
+        case WeaponId::Pistol: case WeaponId::MachinePistol: case WeaponId::Revolver: case WeaponId::HandCannon: return sight==Sight::RedDot;
+        case WeaponId::Crossbow: return sight!=Sight::Scope4x;
         case WeaponId::Taser: return false;
         case WeaponId::Shotgun: case WeaponId::AutoShotgun: case WeaponId::Rocket: return sight!=Sight::Scope4x;
         case WeaponId::DoubleBarrel: return sight==Sight::RedDot;
@@ -77,7 +84,7 @@ float sight_fov(WeaponId weapon, Sight sight) {
 
 float sight_height(WeaponId weapon, Sight sight) {
     switch(sight) {
-        case Sight::RedDot: return rail(weapon)+(weapon==WeaponId::Pistol || weapon==WeaponId::Revolver ? .016F : .026F);
+        case Sight::RedDot: return rail(weapon)+(weapon==WeaponId::Pistol || weapon==WeaponId::Revolver || weapon==WeaponId::HandCannon ? .016F : .026F);
         case Sight::Scope2x: return rail(weapon)+.032F;
         case Sight::Scope4x: return rail(weapon)+.036F;
         default: return iron(weapon);

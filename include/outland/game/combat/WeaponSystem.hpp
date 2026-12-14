@@ -84,7 +84,7 @@ private:
     float random();
     WeaponId selected_{WeaponId::Rifle};
     std::array<bool,weapon_count> single_{};
-    int spray_{0};
+    int spray_{0}, burst_left_{0}; // burst_left_: shots still to come in a burst already pulled
     float since_shot_{10};
     std::array<Magazine,weapon_count> ammo_{};
     std::array<Bullet,96> bullets_{};

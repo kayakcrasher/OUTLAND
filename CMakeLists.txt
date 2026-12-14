@@ -182,6 +182,7 @@ add_library(
     src/game/life/LifeTypes.cpp
     src/game/life/LifePopulation.cpp
     src/game/life/WalkingMan.cpp
+    src/game/life/Verdans.cpp
     src/game/ranch/Ranches.cpp
     src/game/freight/Freight.cpp
     src/game/freight/Trucking.cpp
@@ -1006,6 +1007,7 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_generated_drop_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_drop_models.py" --check)
         add_test(NAME outland_generated_ranch_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_ranch_models.py" --check)
         add_test(NAME outland_generated_weapon_audio COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_weapon_audio.py" --check)
+        add_test(NAME outland_generated_verdan_outfits COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_verdan_outfits.py" --check)
         add_test(NAME outland_city_kit_validation COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_city_kit.py" --check)
         file(GLOB OUTLAND_TRAILER_MODELS "${PROJECT_SOURCE_DIR}/assets/verda/residential/trailers/*.glb")
         add_test(NAME outland_trailer_texture_validation COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/convert_glb_jpeg_to_png.py" --check ${OUTLAND_TRAILER_MODELS})
@@ -1071,6 +1073,12 @@ if(OUTLAND_BUILD_TESTS)
         target_compile_options(outland_builder_roads_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         target_compile_definitions(outland_builder_roads_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
         add_test(NAME outland_builder_roads_tests COMMAND outland_builder_roads_tests)
+
+        add_executable(outland_verdans_tests tests/integration/life/test_verdans.cpp)
+        target_link_libraries(outland_verdans_tests PRIVATE outland_render)
+        target_compile_options(outland_verdans_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_verdans_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_verdans_tests COMMAND outland_verdans_tests)
 
         add_executable(outland_creator_touch_tests tests/integration/creator/test_creator_touch_ui.cpp)
         target_link_libraries(outland_creator_touch_tests PRIVATE outland_render)

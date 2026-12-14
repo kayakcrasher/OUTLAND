@@ -7,8 +7,9 @@ namespace outland::game::combat {
 
 // Saves store weapons by index: append new weapons, never reorder.
 enum class WeaponId : std::size_t { Pistol, Rifle, Smg, Shotgun, Sniper, DoubleBarrel, AutoShotgun, Rocket, MachinePistol, Taser,
-                                    Revolver, LeverRifle, MarksmanRifle, Lmg };
-inline constexpr std::size_t weapon_count = 14;
+                                    Revolver, LeverRifle, MarksmanRifle, Lmg, BurstCarbine, HandCannon, BattleRifle,
+                                    Crossbow };
+inline constexpr std::size_t weapon_count = 18;
 
 // How the body holds it: a pistol in both hands at arm's length, long guns shouldered.
 enum class WeaponHold : unsigned char { Pistol, Shouldered };
@@ -45,6 +46,8 @@ struct WeaponDefinition {
     int sound;              // 0 pistol report, 1 rifle report
     float sound_pitch;
     bool launcher{false};   // fires a rocket (Grenades) instead of bullets; `muzzle_speed` is its speed
+    int burst{0};           // shots per trigger pull (0: one, or held for automatic)
+    float burst_pause{0};   // seconds after a burst before the next pull fires
 };
 
 // Gameplay values in metres, seconds and radians; tune against device playtests.
@@ -114,6 +117,26 @@ inline constexpr std::array<WeaponDefinition, weapon_count> weapons{{
     {"VL60 LIGHT MACHINE GUN", 100, 200, true, 0.075F, 5.4F, 860.0F, 38.0F, 0.08F, 0.060F, 0.0020F, 0.0075F,
      0.08F, 0.0060F, 0.50F, 0.10F, 50.0F, 2.20F, 0.90F,
      1, 0, "lmg", WeaponHold::Shouldered, 0.80F, 330, 150, 1, 0.92F},
+    // 5.56 burst carbine: a short barrel and a three-round burst per pull, the three shots inside
+    // a fifth of a second - a body burst nearly kills. Takes rifle rounds; any optic fits.
+    {"VC3 BURST CARBINE", 24, 96, false, 0.062F, 2.0F, 820.0F, 34.0F, 0.09F, 0.036F, 0.0016F, 0.0070F,
+     0.05F, 0.0040F, 0.60F, 0.07F, 50.0F, 2.25F, 0.90F,
+     1, 0, "burst_carbine", WeaponHold::Shouldered, 0.44F, 280, 110, 1, 1.12F, false, 3, 0.30F},
+    // .357 gas-operated hand cannon: a big slab of a pistol, seven rounds of magnum as fast as
+    // you can wrestle the muzzle back down. Takes the revolver's .357 rounds.
+    {"VH357 HAND CANNON", 7, 35, false, 0.26F, 2.2F, 450.0F, 52.0F, 0.10F, 0.034F, 0.0030F, 0.0300F,
+     0.0F, 0.0090F, 0.45F, 0.07F, 54.0F, 2.25F, 0.90F,
+     1, 0, "hand_cannon", WeaponHold::Pistol, 0.24F, 250, 50, 0, 0.70F},
+    // 7.62 battle rifle: full auto, twenty heavy rounds, two body hits - and a kick that walks
+    // off the target if you hold the trigger. Takes the sniper's 7.62 rounds.
+    {"VB20 BATTLE RIFLE", 20, 60, true, 0.105F, 2.5F, 830.0F, 50.0F, 0.05F, 0.050F, 0.0012F, 0.0150F,
+     0.11F, 0.0070F, 0.45F, 0.08F, 44.0F, 2.35F, 0.90F,
+     1, 0, "battle_rifle", WeaponHold::Shouldered, 0.66F, 340, 170, 1, 0.82F},
+    // Hunting crossbow: one bolt, a slow cocking pull, a heavy hit that drops in an arc past
+    // 40 m - and barely a sound, so nobody 30 m off hears it. Its own bolts.
+    {"VX1 CROSSBOW", 1, 15, false, 1.0F, 2.4F, 95.0F, 88.0F, 0.02F, 0.024F, 0.0015F, 0.0100F,
+     0.0F, 0.0040F, 0.90F, 0.0F, 48.0F, 2.60F, 0.90F,
+     1, 0, "crossbow", WeaponHold::Shouldered, 0.50F, 14, 60, 0, 1.0F},
 }};
 // The taser's darts reach this far (metres); further off they fall short.
 inline constexpr float taser_reach = 10.5F;
@@ -123,13 +146,15 @@ inline const WeaponDefinition& definition(WeaponId id) {
 }
 
 // The ammunition a weapon loads: every shotgun takes the same 12-gauge shells, the machine pistol
-// the pistol's 9 mm, the lever rifle and the machine gun rifle rounds, the marksman rifle 7.62.
+// the pistol's 9 mm, the lever rifle, machine gun and burst carbine rifle rounds, the marksman
+// and battle rifles 7.62, the hand cannon the revolver's .357. The crossbow takes its own bolts.
 inline constexpr WeaponId ammo_of(WeaponId id) {
     switch (id) {
         case WeaponId::DoubleBarrel: case WeaponId::AutoShotgun: return WeaponId::Shotgun;
         case WeaponId::MachinePistol: return WeaponId::Pistol;
-        case WeaponId::LeverRifle: case WeaponId::Lmg: return WeaponId::Rifle;
-        case WeaponId::MarksmanRifle: return WeaponId::Sniper;
+        case WeaponId::LeverRifle: case WeaponId::Lmg: case WeaponId::BurstCarbine: return WeaponId::Rifle;
+        case WeaponId::MarksmanRifle: case WeaponId::BattleRifle: return WeaponId::Sniper;
+        case WeaponId::HandCannon: return WeaponId::Revolver;
         default: return id;
     }
 }

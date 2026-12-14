@@ -22,7 +22,7 @@ struct ArmoryItem {
     int rounds;            // ...how many (or how many of the item itself, for gear)
 };
 
-inline constexpr std::array<ArmoryItem, 17> armory{{
+inline constexpr std::array<ArmoryItem, 21> armory{{
     {"pistol", "V9 pistol", 0, 0, 150, "pistol_ammo", 45},
     {"taser", "VT2 taser", 0, -1, 0, "taser_cartridges", 8},
     {"vest_heavy", "Plate carrier (armour II)", 0, 2, 900, "", 0},
@@ -40,6 +40,10 @@ inline constexpr std::array<ArmoryItem, 17> armory{{
     {"lever_rifle", "VL30 lever rifle", 1, 1, 450, "rifle_ammo", 42},
     {"marksman_rifle", "VM14 marksman rifle", 3, 3, 800, "sniper_ammo", 30},
     {"lmg", "VL60 light machine gun", 4, 4, 1600, "rifle_ammo", 200},
+    {"burst_carbine", "VC3 burst carbine", 2, 2, 700, "rifle_ammo", 96},
+    {"hand_cannon", "VH357 hand cannon", 2, 1, 520, "magnum_ammo", 35},
+    {"crossbow", "VX1 crossbow", 2, 1, 480, "crossbow_bolts", 15},
+    {"battle_rifle", "VB20 battle rifle", 3, 3, 1100, "sniper_ammo", 60},
 }};
 
 // Whether an officer of `rank` may draw item `index` (free), or a gangster of `rank` buy it.
