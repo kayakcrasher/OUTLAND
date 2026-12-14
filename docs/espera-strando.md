@@ -41,7 +41,7 @@ Five blocks between the back street and the promenade:
 - **West end:** beach cottages facing the sea.
 - **Main Street row:** shops on the promenade.
 - **Placo Strando**, the middle block: a park square with trees, **Glaciaĵejo** (the ice-cream
-  kiosk) facing the sea, and a bus shelter on the back street.
+  kiosk) facing the sea, and a bench shelter on the back street.
 - **The beach bar** (a corner tavern, a pub in island life) and a shop with flats over it.
 - **Hotelo Strando**, a seven-storey brick hotel looking out to sea.
 
@@ -54,6 +54,8 @@ enterable, each a home). Cars park at the back street's kerb.
 - Two **lifeguard towers**, two **volleyball nets**.
 - **The pier**, 90 m long on piles, from the sand below the plaza out over the water.
 
-## Still to come
-- **The bus:** Linio 1 doesn't stop at Espera Strando yet. The shelter on Placo Strando is waiting
-  for a connection to Espera.
+## The bus
+Linio 1 calls here between Espera and Ruldomaro. Its stop is on Strandvojo just above the town (east
+kerb). Past the stop, a paved turnaround off to the east lets the bus turn and climb back up to
+Espera. It's 5 kr a ride, as anywhere on the line. Placo Strando's bench shelter on the back street
+is just a bench.

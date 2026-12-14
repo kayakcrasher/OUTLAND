@@ -2,9 +2,14 @@
 
 Three green city buses, each with a driver at the wheel, run a loop through every town in Explore:
 
-**Verda → Espera → Porto Luma → Suda Haveno → Sovaĝejo → Roka → Verda**
+**Verda → Espera → Espera Strando → Ruldomaro → Porto Luma → Suda Haveno → Roka → Verda**
 
-The loop is 13.3 km.
+The loop is about 15.6 km. From Espera the bus runs down Strandvojo to Espera Strando, the beach
+town, turns round above it and climbs back up, then goes on round the island.
+
+The order is the capital's stop first, then clockwise from the north by bearing
+(`world/roads/LineOrder.hpp`, shared by the bus line and the map kit). A stop a little west of north
+counts as just before north, so Espera always comes straight before Espera Strando.
 
 ## The stops
 
@@ -16,6 +21,8 @@ Every town has a stop from the Transit kit (`assets/verda/transit/`, El Bolillo 
 
 They stand beside a road near the town centre, built by `outland_build_world` (`bus_stops()` in `VerdaWorldKit.cpp`):
 - **Verda's stop** is on the north highway just outside downtown, where a 12 m bus can pull in.
+- **Espera Strando's stop** is on Strandvojo, 70 m above the town's back street, on the east kerb
+  (`espera_strando()`), with its turnaround just past it to the east.
 - **Placement:** each stop is nearer its own town than any other, and at least 24 m from any junction.
 - **Kerb side:** each shelter is on the kerb the bus actually pulls into, the side traffic keeps to. The kit traces the line on the road graph to work out which way buses pass each stop.
 - **Sign:** each shelter carries a **BUSHALTEJO · *TOWN* · LINIO 1 · INSULA RONDO** sign.
@@ -24,7 +31,7 @@ They stand beside a road near the town centre, built by `outland_build_world` (`
 
 ### Turnarounds
 
-Espera, Porto Luma, Suda Haveno and Sovaĝejo each sit at the end of their own road, so the line has to come back the way it came. Instead of the bus spinning on the spot, the kit builds a paved **turnaround** past the stop:
+Some towns, Espera Strando among them, sit at the end of their own road (four turnarounds in all), so the line has to come back the way it came. Instead of the bus spinning on the spot, the kit builds a paved **turnaround** past the stop:
 - either a stem off to the side leading to a 13 m ring;
 - or a turning circle where the road ends.
 

@@ -4,6 +4,7 @@
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/roads/Turnaround.hpp"
+#include "outland/world/roads/LineOrder.hpp"
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -39,10 +40,7 @@ bool BusLine::build(const world::VerdaRegion& region, const vehicles::VehicleSys
         stops_.push_back({asset.id, nearest ? nearest->name : std::string(), asset.position, spot.point, 0});
     }
     if (stops_.size() < 2) {stops_.clear(); return false;}
-    const auto clockwise = [](const BusStop& s) {
-        const float r = std::hypot(s.kerb.x, s.kerb.z);
-        return r < 600 ? -1.0F : std::fmod(std::atan2(s.kerb.x, -s.kerb.z) + 2 * PI, 2 * PI);
-    };
+    const auto clockwise = [](const BusStop& s) { return world::roads::line_order(s.kerb); };
     std::sort(stops_.begin(), stops_.end(), [&](const BusStop& a, const BusStop& b) {return clockwise(a) < clockwise(b);});
     // The loop: each stop to the next along the roads, back to the first. Each stop sits where
     // its leg begins. Where the line has to come back the way it came, the leg goes round the

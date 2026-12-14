@@ -48,8 +48,7 @@ int main() {
     // Every town has a stop but the backcountry (Sovaĝejo) and the small highway hamlets.
     std::size_t served = 0;
     for (const auto& town : region.settlements())
-        // (Espera Strando, beach_*, waits for its own connection from Espera, off the island loop.)
-        served += town.id != "ferarbaro_sovagejo" && !town.id.starts_with("ranch_") && !town.id.starts_with("beach_") && (!town.id.starts_with("hamlet_") || town.id == "hamlet_ruldomaro");
+        served += town.id != "ferarbaro_sovagejo" && !town.id.starts_with("ranch_") && (!town.id.starts_with("hamlet_") || town.id == "hamlet_ruldomaro");
     check(line.stops().size() == served, "a stop in every town");
     for (const auto& stop : line.stops()) check(stop.town != "Sovaĝejo", "no bus out to Sovaĝejo");
     std::set<std::string> towns;
@@ -121,7 +120,9 @@ int main() {
         int at = -1;
         for (int i = 0; i < 6000 && at < 0; ++i) {
             line.update(.1F, region, vehicles, far_away, nullptr);
-            for (std::size_t b = 0; b < line.buses().size(); ++b) if (line.buses()[b].dwell > 1) at = static_cast<int>(b);
+            // (A bus at a stop with room: a full one turns the player away.)
+            for (std::size_t b = 0; b < line.buses().size(); ++b)
+                if (line.buses()[b].dwell > 1 && line.aboard(static_cast<int>(b)) < line.config().capacity) at = static_cast<int>(b);
         }
         check(at >= 0 && line.board(at) && line.buses()[static_cast<std::size_t>(at)].player, "the player gets on at a stop");
         for (int i = 0; i < 6000 && line.buses()[static_cast<std::size_t>(at)].dwell > 0; ++i) line.update(.1F, region, vehicles, far_away, nullptr);

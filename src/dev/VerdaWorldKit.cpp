@@ -18,6 +18,7 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/roads/RoadGraph.hpp"
 #include "outland/world/roads/Turnaround.hpp"
+#include "outland/world/roads/LineOrder.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
@@ -1129,9 +1130,7 @@ void bus_stops(Kit& kit, world::VerdaRegion& region) {
     }
     // The line runs from the capital, then clockwise from the north (as game::transit::BusLine
     // does), so each shelter goes on the kerb the bus pulls into: the side traffic keeps to.
-    const auto clockwise = [](Vector3 p) {
-        return std::hypot(p.x, p.z) < 600 ? -1.0F : std::fmod(std::atan2(p.x, -p.z) + 2 * PI, 2 * PI);
-    };
+    const auto clockwise = [](Vector3 p) { return world::roads::line_order(p); };
     std::sort(stops.begin(), stops.end(), [&](const Stop& a, const Stop& b) {return clockwise(a.spots.front().at) < clockwise(b.spots.front().at);});
     const world::roads::RoadGraph graph(region);
     for (std::size_t i = 0; i < stops.size(); ++i) {
@@ -3836,8 +3835,33 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
     kit.add_roads(roads);
     for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F})
         for (const float z : {back_z, prom_z}) kit.put(city + "ground/intersection_12.glb", {x, ground, z}, 0, false);
-    // Strandvojo's lamps, down its east side.
-    for (float z = -1950; z > back_z + 10; z -= 40) kit.put(urban + "Traffic lights/street_light.glb", {40 + street * .5F + 1.2F, 0, z}, 270);
+    // Linio 1's stop, on Strandvojo above the town: on the east kerb, the side a bus coming down
+    // from Espera keeps to, and past it a turnaround off to the east, where the bus turns back up
+    // for Espera (game::transit::BusLine finds both).
+    constexpr float stop_z = -2330, turn_z = stop_z - 28;
+    {
+        const float w = world::roads::Turnaround::width;
+        const auto loop = world::roads::turnaround_at({40, 0, turn_z}, {1, 0, 0}, street * .5F + 8);
+        roads.clear();
+        roads.push_back({loop.junction, loop.stem_end, w, world::RoadType::Asphalt});
+        for (std::size_t k = 0; k < loop.ring.size(); ++k) roads.push_back({loop.ring[k], loop.ring[(k + 1) % loop.ring.size()], w, world::RoadType::Asphalt});
+        kit.claim(loop.centre, world::roads::Turnaround::radius + 1, world::roads::Turnaround::radius + 1, 0);
+        for (const auto& road : roads) town->roads.push_back(road);
+        kit.add_roads(roads);
+        ++kit.report.turnarounds;
+        const float facing = -90;   // (the shelter's front to the road, west)
+        const auto out = [&](float off, float ahead) { return Vector3{40 + street * .5F + off, 0, stop_z - ahead}; };
+        kit.claim(out(3.3F, 0), 2.4F, 1.3F, facing);
+        kit.put(transit + "bus_stop.glb", out(3.3F, 0), facing);
+        for (const float a : {-1.0F, 1.0F}) kit.put(transit + "concrete.glb", out(1.2F, a * 2.1F), facing);
+        kit.put(transit + "bus_stop_sign_01.glb", out(.7F, 4.0F), facing + 90);
+        kit.put(transit + "lamppost.glb", out(2.3F, -6.5F), facing);
+        ++kit.report.bus_stops;
+    }
+    // Strandvojo's lamps, down its east side (none where the stop and the turnaround are).
+    for (float z = -1950; z > back_z + 10; z -= 40)
+        if (std::abs(z - stop_z) > 12 && std::abs(z - turn_z) > 12)
+            kit.put(urban + "Traffic lights/street_light.glb", {40 + street * .5F + 1.2F, 0, z}, 270);
     int homes = 0, parked = 0;
     static constexpr const char* cottages[]{"sky", "rose", "cream", "sage"};
     const auto cottage_row = [&](float bx, bool sea_side, std::uint32_t seed) {
@@ -3856,7 +3880,7 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         kit.put(city + (plaza ? "ground/courthouse_square_68.glb" : "ground/sidewalk_block_68.glb"), {bx, ground, cz}, 0, false);
         const auto seed = 7100U + static_cast<std::uint32_t>(bx + 300);
         if (plaza) {
-            // Placo Strando: trees round the square, the kiosk facing the sea, the bus stop on the back street.
+            // Placo Strando: trees round the square, the kiosk facing the sea, a bench shelter on the back street.
             for (int i = 0; i < 4; ++i) for (const float t : {-22.0F, 22.0F})
                 kit.tree(at(i % 2 ? t : (i < 2 ? -27 : 27), cz + (i % 2 ? (i < 2 ? -27 : 27) : t)));
             kit.put(beach + "ice_cream_kiosk.glb", at(-12, cz - 26), 0, false);
