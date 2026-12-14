@@ -71,12 +71,21 @@ The buses carry people:
 
 In Explore and the campaign, the player can ride too:
 
-- Walk up to a bus standing at a stop and press USE. The fare is 4 kr. A full bus has no room.
-- The camera follows the bus. A line at the bottom shows the next stop and how many are aboard.
-- Press USE when the bus is at a stop to get off, on the shelter's side. You can't get off while
-  it is moving, or shoot from the bus.
+- Walk up to a bus standing at a stop and press USE ("E - Board Linio 1 (5 kr)"). The fare is
+  5 Verdan kronoj (`game::transit::bus_fare`), any distance. A full bus has no room.
+- At a stop with no bus there, the prompt says roughly when the next one comes
+  (`BusLine::next_bus_in`: the way round at town pace plus a wait at each stop on the way).
+- With a waypoint set on the map (M), the bus lets you off at the stop nearest it
+  (`BusLine::set_destination`, `nearest_stop`); the prompt shows where you are getting off.
+- Between stops, press USE to ring the bell: you get off automatically at the next stop
+  (`BusLine::player_arrived`). While the bus stands at a stop, USE gets you off there.
+- You step off on the shelter's side. The camera follows the bus, and you can't shoot from it.
 
 ## Tests
+
+- The player's ride: on at a stop, not off while moving, off at the next stop; then a ride to a
+  stop two along that lets the player off there (and only there); the fare is 5 kr; a bus
+  standing at a stop is due now, and the next one elsewhere is a while off.
 
 - **`outland_bus_line_tests`** runs the line for 40 simulated minutes and checks:
   - there is a stop in every town, named for it, starting at the capital;

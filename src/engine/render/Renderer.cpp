@@ -153,6 +153,21 @@ namespace outland::engine {
 
 namespace {
 
+// Where the player stands on stepping off a bus: on the kerb, toward the nearest stop's shelter.
+Vector3 bus_exit_point(const game::transit::BusLine& line,int index,const world::VerdaRegion& region) {
+    const auto& bus=line.buses()[static_cast<std::size_t>(index)];
+    Vector3 kerb=bus.position;
+    float nearest=1e9F;
+    for(const auto& stop:line.stops())
+        if(const float d=Vector3Distance(stop.kerb,bus.position);d<nearest) {nearest=d;kerb=stop.shelter;}
+    Vector3 out=Vector3Subtract(kerb,bus.position);out.y=0;
+    out=Vector3Length(out)>.1F ? Vector3Normalize(out) : Vector3{1,0,0};
+    Vector3 at=Vector3Add(bus.position,Vector3Scale(out,3.0F));
+    at.y=world::physics::WorldCollision::ground_height({at.x,bus.position.y+2,at.z},bus.position.y+2,region);
+    if(!std::isfinite(at.y)) at.y=world::terrain::TerrainHeight::sample(at.x,at.z);
+    return at;
+}
+
 assets::ModelCache& world_asset_model_cache() {
     static assets::ModelCache cache;
     return cache;
@@ -4522,6 +4537,24 @@ void Renderer::run() {
                     }
                 }
             }
+            // Linio 1: at a stop, the bus standing there (board for the fare) or when the next one
+            // is due; aboard, where you're getting off.
+            if(bus_line.running() && game::rules_for(game_mode).civilian_life && !vehicles.driver() && !train_ride.riding() && store_prompt.empty()) {
+                namespace tr=game::transit;
+                if(bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size())) {
+                    const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
+                    const auto& stops=bus_line.stops();
+                    if(bus.player_stop>=0) store_prompt="Linio 1 - getting off at "+stops[static_cast<std::size_t>(bus.player_stop)].town;
+                    else if(bus.dwell>0) store_prompt=std::string(touch_ui ? "USE" : "E")+" - Get off here ("+stops[static_cast<std::size_t>(bus.next_stop)].town+")";
+                    else store_prompt=std::string(touch_ui ? "USE" : "E")+" - Ring the bell (next stop: "+stops[static_cast<std::size_t>(bus.next_stop)].town+")";
+                } else if(const int b=bus_line.bus_at_stop(feet,9);b>=0) {
+                    store_prompt=std::string(touch_ui ? "USE - " : "E - ")+"Board Linio 1 ("+std::to_string(tr::bus_fare)+" kr)";
+                } else if(const int stop=bus_line.nearest_stop(feet);stop>=0 && Vector3Distance(feet,bus_line.stops()[static_cast<std::size_t>(stop)].shelter)<6) {
+                    const float wait=bus_line.next_bus_in(stop);
+                    if(wait<3600) store_prompt=TextFormat("Linio 1, %s - the next bus in about %d min (%d kr)",bus_line.stops()[static_cast<std::size_t>(stop)].town.c_str(),
+                                                          std::max(1,static_cast<int>(std::round(wait/60))),tr::bus_fare);
+                }
+            }
             // Kristala Turo's elevator.
             bool lift_here=false;
             if(tower_here && !vehicles.driver() && lift_ride<0) {
@@ -5221,22 +5254,14 @@ void Renderer::run() {
             } else if(bus_ride>=0) {
                 // On the bus: off at a stop, toward the shelter.
                 if(bus_line.alight(bus_ride)) {
-                    const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
-                    Vector3 kerb=bus.position;
-                    float nearest=1e9F;
-                    for(const auto& stop:bus_line.stops())
-                        if(const float d=Vector3Distance(stop.kerb,bus.position);d<nearest) {nearest=d;kerb=stop.shelter;}
-                    Vector3 out=Vector3Subtract(kerb,bus.position);out.y=0;
-                    out=Vector3Length(out)>.1F ? Vector3Normalize(out) : Vector3{1,0,0};
-                    Vector3 at=Vector3Add(bus.position,Vector3Scale(out,3.0F));
-                    at.y=world::physics::WorldCollision::ground_height({at.x,bus.position.y+2,at.z},bus.position.y+2,verda_region);
-                    if(!std::isfinite(at.y)) at.y=world::terrain::TerrainHeight::sample(at.x,at.z);
-                    player.position=Vector3Add(at,{0,1,0});player.vertical_velocity=0;
+                    player.position=Vector3Add(bus_exit_point(bus_line,bus_ride,verda_region),{0,1,0});player.vertical_velocity=0;
                     bus_ride=-1;vehicle_renderer.reset_camera();
                     interaction_message="Off the bus";
                 } else {
+                    // Between stops: ring the bell, and off at the next one.
                     const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
-                    interaction_message="Get off at the next stop: "+bus_line.stops()[static_cast<std::size_t>(bus.next_stop)].town;
+                    bus_line.set_destination(bus_ride,bus.next_stop);
+                    interaction_message="Ding! Getting off at the next stop: "+bus_line.stops()[static_cast<std::size_t>(bus.next_stop)].town;
                 }
             } else if(riding_now) {
                 // USE in the passenger seat: "Pull over here."
@@ -5270,13 +5295,19 @@ void Renderer::run() {
                 }
                 // At a bus standing at its stop: on board, for the fare.
                 else if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,9) : -1;b>=0) {
-                    constexpr int fare=4;
-                    if(loot_session.economy().money<fare) interaction_message="The fare is 4 kr";
+                    constexpr int fare=game::transit::bus_fare;
+                    if(loot_session.economy().money<fare) interaction_message="The bus fare is "+std::to_string(fare)+" kr";
                     else if(!bus_line.board(b)) interaction_message="The bus is full - wait for the next one";
                     else {
                         loot_session.economy().money-=fare;loot_session.changed();
                         bus_ride=b;input_system.cancel_controls();vehicle_orbit=vehicle_pitch=0;vehicle_renderer.reset_camera();
-                        interaction_message="On the bus - 4 kr. USE at a stop to get off";
+                        // Going somewhere on the map: off at the stop nearest the waypoint.
+                        const int here=bus_line.buses()[static_cast<std::size_t>(b)].next_stop;
+                        const int there=map_screen.pin() ? bus_line.nearest_stop(*map_screen.pin()) : -1;
+                        if(there>=0 && there!=here) {
+                            bus_line.set_destination(b,there);
+                            interaction_message="Linio 1 to "+bus_line.stops()[static_cast<std::size_t>(there)].town+" - "+std::to_string(fare)+" kr. You'll be let off there";
+                        } else interaction_message="On Linio 1 - "+std::to_string(fare)+" kr. USE to ring the bell for the next stop";
                     }
                     interaction_remaining=3;
                     vehicle=-1;
@@ -6226,7 +6257,15 @@ void Renderer::run() {
         if(bus_ride>=0) {
             const bool ok=bus_ride<static_cast<int>(bus_line.buses().size()) && bus_line.buses()[static_cast<std::size_t>(bus_ride)].running &&
                           bus_line.buses()[static_cast<std::size_t>(bus_ride)].player && player_health.alive();
-            if(ok) {
+            if(ok && bus_line.player_arrived(bus_ride)) {
+                // At the stop the bell was rung for (or the one for the waypoint): off.
+                const std::string town=bus_line.stops()[static_cast<std::size_t>(bus_line.buses()[static_cast<std::size_t>(bus_ride)].next_stop)].town;
+                const Vector3 at=bus_exit_point(bus_line,bus_ride,verda_region);
+                bus_line.alight(bus_ride);
+                player.position=Vector3Add(at,{0,1,0});player.vertical_velocity=0;
+                bus_ride=-1;vehicle_renderer.reset_camera();
+                interaction_message="Off the bus at "+town;interaction_remaining=3;
+            } else if(ok) {
                 const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
                 const float a=bus.yaw*DEG2RAD;
                 player.position={bus.position.x-std::cos(a)*.6F-std::sin(a)*1.0F,bus.position.y+1.3F,bus.position.z+std::sin(a)*.6F-std::cos(a)*1.0F};
@@ -8995,10 +9034,10 @@ void Renderer::run() {
                 for(int k=0;k<sermon_people;++k) {
                     Vector3 local;
                     if(baptist) {
-                        // Seven rows of pews, two banks either side of the aisle, filled from the front.
-                        const int row=6-(k/8)%7,seat=k%8;
-                        const float x=seat<4 ? -4.05F+static_cast<float>(seat)*.85F : 1.25F+static_cast<float>(seat-4)*.85F;
-                        local={x,.65F-.42F,-6.6F+static_cast<float>(row)*1.45F+.22F};
+                        // On the pew seats, filled from the front (the body's origin goes where a
+                        // seated body's would on a bus seat: seat +.1 -.92).
+                        const Vector3 seat=game::culture::pew_seat(k);
+                        local={seat.x,seat.y+.1F-.92F,seat.z};
                     } else {
                         // The faithful stand, in loose rows, before the iconostasis.
                         const int row=k/8,col=k%8;

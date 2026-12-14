@@ -192,19 +192,22 @@ void steer_along(const world::roads::Route& route, float& progress, float& stuck
     const float want = std::atan2(target.x - car.position.x, target.z - car.position.z) * RAD2DEG;
     const float error = std::remainder(want - car.yaw, 360.0F);
     input.steer = std::clamp(error / 22.0F, -1.0F, 1.0F);
-    float near_yaw = 0, far_yaw = 0;
-    world::roads::route_point(route, progress + 4, &near_yaw);
-    world::roads::route_point(route, progress + 26, &far_yaw);
-    float limit = std::abs(std::remainder(far_yaw - near_yaw, 360.0F)) > 25 ? bends : straight;
+    // Bends: braked for in good time, to what each one's radius allows (bolder than a resident:
+    // 4.5 m/s² sideways), never under `bends` (the old flat speed for any bend) nor over `straight`.
+    float limit = std::max(std::min(bends, straight), world::roads::route_speed_limit(route, progress, straight, 10.0F + speed * speed / 7.0F, 4.5F, 4.5F));
     if (std::abs(error) > 45) limit = std::min(limit, 4.0F);
     limit = std::min(limit, std::max(2.0F, std::sqrt(2 * 3.0F * std::max(0.0F, remaining))));
-    // Cars in the lane ahead: slow behind them.
+    // Cars in the lane ahead: hold a gap at their speed (a stopping distance behind), rather than
+    // crawling up to their bumper.
     const Vector3 forward{std::sin(car.yaw * DEG2RAD), 0, std::cos(car.yaw * DEG2RAD)};
     for (const auto& other : cars.vehicles()) {
         if (other.id == car.id) continue;
         const float x = other.position.x - car.position.x, z = other.position.z - car.position.z;
         const float ahead = x * forward.x + z * forward.z, lateral = std::abs(x * forward.z - z * forward.x);
-        if (ahead > 1.5F && ahead < 6 + std::abs(speed) * 1.3F && lateral < 1.8F) limit = std::min(limit, 1.0F);
+        if (ahead <= 1.5F || ahead > 8 + std::abs(speed) * 1.6F || lateral > 1.8F) continue;
+        const float along = std::sin(other.yaw * DEG2RAD) * forward.x + std::cos(other.yaw * DEG2RAD) * forward.z;
+        const float lead = std::max(0.0F, other.speed * along);
+        limit = std::min(limit, std::max(1.0F, std::sqrt(lead * lead + 2 * 4.5F * std::max(0.0F, ahead - 5.0F))));
     }
     if (limit > 1 && std::abs(speed) < .3F) stuck += dt;
     else stuck = 0;

@@ -53,6 +53,17 @@ struct World {
 
 int main() {
     using game::law::CrimeKind;
+    {
+        // Bend speeds: a straight road runs at the cap; a right-angle corner ahead is taken slowly,
+        // and braked for in good time (the limit rises with distance from it).
+        world::roads::Route straight{{{0, 0, 0}, {0, 0, 200}}, {0}, 200, true};
+        check(std::abs(world::roads::route_speed_limit(straight, 10, 11) - 11) < .01F, "a straight road runs at the cap");
+        world::roads::Route corner{{{0, 0, 0}, {0, 0, 100}, {100, 0, 100}}, {0, 0}, 200, true};
+        const float at = world::roads::route_speed_limit(corner, 95, 11), before = world::roads::route_speed_limit(corner, 60, 11);
+        check(at < 6 && at > 2, "a right-angle turn is taken slowly: " + std::to_string(at));
+        check(before > at + 2, "the turn is braked for nearer it, not far back: " + std::to_string(before));
+        check(world::roads::route_speed_limit(corner, 105, 11) > 10, "past the corner, back up to speed");
+    }
     check(game::law::crime_severity(CrimeKind::CarTheft) == 1 && std::string(game::law::crime_name(CrimeKind::CarTheft)) == "car theft", "car theft is a one-star crime");
 
     world::physics::MeshCollisionLibrary::add_root(OUTLAND_SOURCE_DIR);

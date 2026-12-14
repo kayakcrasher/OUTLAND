@@ -139,7 +139,7 @@ void LifeSimulation::route_car(Resident& r) {
     for (std::size_t i = 0; i + 1 < car.route.points.size(); ++i) car.route.length += flat(car.route.points[i], car.route.points[i + 1]);
     car.route.complete = middle.complete;
     car.progress = 0;
-    car.stuck = car.reverse = car.waiting = 0;
+    car.stuck = car.reverse = car.waiting = car.yielding = 0;
     car.attempts = 0;
     // Somewhere this close is no drive at all, and no road goes there: get out and walk.
     if (car.route.length < 25 || !car.route.complete) {park_car(r.car, true); leave_car(r, false);}
@@ -203,7 +203,7 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
         if (near < config_.car_radius && driven < config_.max_driven) {
             car.physical = true; ++driven;
             vehicles_->place(*region_, info.vehicle, car.position, car.yaw);
-            car.stuck = car.reverse = car.waiting = 0; car.attempts = 0;
+            car.stuck = car.reverse = car.waiting = car.yielding = 0; car.attempts = 0;
         } else {
             // Within sight it keeps to real speeds; far off it runs on the island clock.
             const float speed = near < 450 ? 12.0F : config_.car_speed * config_.time_scale;
@@ -257,11 +257,9 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
     const float want = std::atan2(target.x - runtime.position.x, target.z - runtime.position.z) * RAD2DEG;
     const float error = std::remainder(want - runtime.yaw, 360.0F);
     input.steer = std::clamp(error / 25.0F, -1.0F, 1.0F);
-    float limit = 11;
-    float near_yaw = 0, far_yaw = 0;
-    world::roads::route_point(car.route, car.progress + 4, &near_yaw);
-    world::roads::route_point(car.route, car.progress + 22, &far_yaw);
-    if (std::abs(std::remainder(far_yaw - near_yaw, 360.0F)) > 25) limit = 5;
+    // Bends: slow for each in good time, to the speed its radius allows (a gentle sweep at
+    // nearly full speed, a right-angle turn at walking-to-jogging pace), not a flat 5 m/s.
+    float limit = world::roads::route_speed_limit(car.route, car.progress, 11.0F, 8.0F + speed * speed / 5.0F, 2.6F, 3.0F);
     if (std::abs(error) > 45) limit = std::min(limit, 3.5F);
     if (car.passing > 0) limit = std::min(limit, 6.0F);
     // Pulling out of and into a parking space, gently.
@@ -275,16 +273,51 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
         relative(p, ahead, side);
         return ahead > 1.5F && ahead < reach && std::abs(side - shift) < 1.6F;
     };
-    bool blocked = in_lane(player);
-    for (const auto& actor : npcs.actors()) if (actor.active && actor.state != characters::NpcState::Dead) blocked = blocked || in_lane(actor.position);
+    // People at the edge of the lane (on the kerb, stepping out, crossing towards us): ease off
+    // so a step into the road is a stop, not a hit.
+    const auto beside_lane = [&](Vector3 p) {
+        float ahead = 0, side = 0;
+        relative(p, ahead, side);
+        return ahead > 1.5F && ahead < reach + 8 && std::abs(side - shift) < 3.4F;
+    };
+    bool blocked = in_lane(player), wary = beside_lane(player);
+    for (const auto& actor : npcs.actors())
+        if (actor.active && actor.state != characters::NpcState::Dead) {
+            blocked = blocked || in_lane(actor.position);
+            wary = wary || beside_lane(actor.position);
+        }
+    if (wary) limit = std::min(limit, 5.0F);
     // The car ahead in the lane, and whether the other lane is clear to pass.
     float gap = 1e9F, lead_speed = 0;
     bool lead_standing = false, lead_parked = false, give_way = false, other_lane_clear = true;
+    // Crossing traffic: a car coming across our path (at a junction without lights, or one
+    // running them) that will be where we are going within the next couple of seconds. We give
+    // way to it if it gets there first, or it comes from our right; the other car, seeing us on
+    // its left, carries on, so the two never both wait.
+    bool crossing = false;
+    const float own = std::max(std::abs(speed), 2.0F);
     for (const auto& other : vehicles_->vehicles()) {
         if (other.id == info.vehicle) continue;
         float ahead = 0, side = 0;
         relative(other.position, ahead, side);
         if (side > 1.8F && side < 5.2F && ahead > -8 && ahead < 45) other_lane_clear = false;
+        if (std::abs(other.speed) > 1.5F && ahead > -2 && ahead < 30 && std::abs(side) < 30) {
+            const Vector3 heading{std::sin(other.yaw * DEG2RAD), 0, std::cos(other.yaw * DEG2RAD)};
+            const float across = heading.x * forward.x + heading.z * forward.z;
+            if (std::abs(across) < .6F) {   // roughly at right angles to us
+                for (float t = .4F; t <= 2.4F; t += .4F) {
+                    const Vector3 them = Vector3Add(other.position, Vector3Scale(heading, other.speed * t));
+                    const Vector3 us = world::roads::route_point(car.route, car.progress + 2.5F + own * t);
+                    if (flat(them, us) < 3.2F) {
+                        float a = 0, s2 = 0;
+                        relative(them, a, s2);
+                        // From our right (negative side) or there sooner: theirs.
+                        crossing = side < 0 || std::abs(side) / std::abs(other.speed) < a / own;
+                        break;
+                    }
+                }
+            }
+        }
         if (ahead <= 1.5F || ahead > 40 || std::abs(side - shift) > 1.7F) continue;
         if (ahead < gap) {
             gap = ahead;
@@ -308,10 +341,18 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
     }
     const bool following = gap < 40;
     if (following) {
-        // Two seconds' headway (five metres standing), closing gently on a slower car.
-        const float safe = 5.0F + std::abs(speed) * 1.0F;
+        // A second and a bit of headway (five metres standing), closing gently on a slower car,
+        // and never faster than lets us stop behind it should it brake hard.
+        const float safe = 5.0F + std::abs(speed) * 1.2F;
         limit = std::min(limit, gap < 5.5F ? 0.0F : std::max(0.0F, lead_speed + (gap - safe) * .8F));
+        limit = std::min(limit, std::sqrt(lead_speed * lead_speed + 2 * 3.5F * std::max(0.0F, gap - 5.0F)));
     }
+    // Giving way to crossing traffic, unless we have waited long enough to go anyway (someone has
+    // to, if it never thins out) or we're already in the junction.
+    if (crossing && !at_light && car.yielding < 6) {
+        car.yielding += dt;
+        limit = std::min(limit, .0F);
+    } else if (!crossing) car.yielding = std::max(0.0F, car.yielding - dt);
     // Something standing in our lane: go round it when the way is clear (sooner for a parked car).
     if (car.passing <= 0 && !at_light && following && lead_standing && gap < 16 && !blocked && other_lane_clear && remaining > gap + 15 &&
         car.waiting > (lead_parked ? 2.5F : 10.0F))
@@ -340,9 +381,11 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
         car.stuck = 0; car.reverse = 1.4F;
         if (++car.attempts > 5) {park_car(index, true); leave_car(r, false); return;}
     }
+    // Throttle by how far below the limit we are; braking graded by how far over (a light touch
+    // for a little, the full pedal well over or for a stop), never into reverse.
     input.throttle = std::clamp((limit - speed) * .35F, -1.0F, 1.0F);
-    // Too fast for what is ahead: brake with the pedal; never into reverse.
-    if (limit <= .01F || speed > limit + 1.5F) input.throttle = speed > .5F ? -1.0F : 0.0F;
+    if (speed > limit + .8F) input.throttle = speed > .5F ? -std::clamp((speed - limit) * .35F, .25F, 1.0F) : 0.0F;
+    if (limit <= .01F) input.throttle = speed > .5F ? -1.0F : 0.0F;
     if (limit <= .01F && std::abs(speed) <= .5F) input.parking = true;
     vehicles_->set_autopilot(info.vehicle, input);
 }

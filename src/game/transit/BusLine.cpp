@@ -192,6 +192,7 @@ bool BusLine::board(int bus) {
     auto& b = buses_[static_cast<std::size_t>(bus)];
     if (!b.running || b.dwell <= 0 || b.player || aboard(bus) >= config_.capacity) return false;
     b.player = true;
+    b.player_stop = -1;
     return true;
 }
 
@@ -200,7 +201,46 @@ bool BusLine::alight(int bus) {
     auto& b = buses_[static_cast<std::size_t>(bus)];
     if (!b.player || (b.running && b.dwell <= 0)) return false;
     b.player = false;
+    b.player_stop = -1;
     return true;
+}
+
+void BusLine::set_destination(int bus, int stop) {
+    if (bus < 0 || bus >= static_cast<int>(buses_.size())) return;
+    if (stop >= static_cast<int>(stops_.size())) stop = -1;
+    buses_[static_cast<std::size_t>(bus)].player_stop = stop;
+}
+
+bool BusLine::player_arrived(int bus) const {
+    if (bus < 0 || bus >= static_cast<int>(buses_.size())) return false;
+    const auto& b = buses_[static_cast<std::size_t>(bus)];
+    return b.player && b.running && b.dwell > 0 && b.player_stop >= 0 && b.next_stop == b.player_stop;
+}
+
+int BusLine::nearest_stop(Vector3 p) const {
+    int best = -1;
+    float nearest = 1e9F;
+    for (std::size_t i = 0; i < stops_.size(); ++i)
+        if (const float d = flat(stops_[i].shelter, p); d < nearest) {nearest = d; best = static_cast<int>(i);}
+    return best;
+}
+
+float BusLine::next_bus_in(int stop) const {
+    if (stop < 0 || stop >= static_cast<int>(stops_.size())) return 1e9F;
+    const float at = stops_[static_cast<std::size_t>(stop)].at;
+    float soonest = 1e9F;
+    for (const auto& bus : buses_) {
+        if (!bus.running) continue;
+        if (bus.dwell > 0 && bus.next_stop == stop) return 0;
+        // The way round to it at an average pace (town speed: it is slow round the stops), and a
+        // wait at each stop on the way.
+        const float way = wrap(at - bus.progress);
+        int between = 0;
+        for (const auto& s : stops_) if (wrap(s.at - bus.progress) < way - 1) ++between;
+        soonest = std::min(soonest, way / (config_.town_speed * .85F) + static_cast<float>(between) * (config_.dwell + 8) +
+                                    std::max(0.0F, bus.dwell));
+    }
+    return soonest;
 }
 
 int BusLine::bus_at_stop(Vector3 at, float reach) const {

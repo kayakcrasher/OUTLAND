@@ -139,3 +139,17 @@ shed, a fire pit, lights, a fence, loot and a couple of cars. No bus stop.
 - **Sablovalo** (−909, 1077) on the south-west ring road.
 They have two zombie nests each (towns have four). Runtime vehicles are capped at 144
 (`VehicleSystem::max_vehicles`; the map has 130 markers).
+
+## Clean-up pass (update)
+
+The five big towns (Verda, Porto Luma, Espera, Suda Haveno, Roka) were swept for invisible barriers.
+Every walking-height spot on a 1.5 m grid that blocks a body was checked against the visible bounds
+of the buildings and models there. Nothing in Verda, Suda Haveno or Roka blocked outside something
+visible. The two hits in Espera and Porto Luma were the town hall's own back wall, and the rest
+were the sea edge and the highway bridges' embankment walls, all of them visible.
+
+The sweep did find buildings that looked wrong. The town hall, and the parliament's centre block,
+painted fake windows on walls that also had real window openings, so the openings cut across the
+painted ones. Those walls are now plain render or ashlar. The real openings carry stone sills and
+lintels (`opening_trim` in `tools/generate_city_kit.py`), with glazed windows on the upper storey
+in line with them. The parliament's wings, which have no openings, keep their painted windows.

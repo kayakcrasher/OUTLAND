@@ -105,4 +105,12 @@ std::string feast_morning(int day) {
            ". The churches are full and the gangs keep the peace";
 }
 
+Vector3 pew_seat(int k) {
+    k = ((k % pew_seats) + pew_seats) % pew_seats;
+    const int row = 6 - k / 8, seat = k % 8;
+    const float x = seat < 4 ? -4.05F + static_cast<float>(seat) * .85F : 1.25F + static_cast<float>(seat - 4) * .85F;
+    // The row's seat runs z..z+.45 with its back on the door side (z-.03..z+.07).
+    return {x, pew_height, -6.6F + static_cast<float>(row) * 1.45F + .26F};
+}
+
 } // namespace outland::game::culture

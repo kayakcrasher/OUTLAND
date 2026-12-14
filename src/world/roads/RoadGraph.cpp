@@ -290,4 +290,19 @@ float route_progress(const Route& route, Vector3 p, float hint) {
     }
     return at;
 }
+
+float route_speed_limit(const Route& route, float progress, float cap, float horizon, float lateral, float decel) {
+    constexpr float window = 8;
+    float limit = cap;
+    for (float d = 0; d < horizon && progress + d < route.length; d += 2) {
+        float a = 0, b = 0;
+        route_point(route, progress + d, &a);
+        route_point(route, std::min(route.length, progress + d + window), &b);
+        const float turn = std::abs(std::remainder(b - a, 360.0F)) * DEG2RAD;
+        if (turn < .05F) continue;
+        const float corner = std::sqrt(lateral * window / turn);
+        limit = std::min(limit, std::sqrt(corner * corner + 2 * decel * d));
+    }
+    return limit;
+}
 }

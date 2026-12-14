@@ -2995,12 +2995,14 @@ def baptist_chapel():
     b.ring("bell", 0, (bz0 + bz1) / 2, .5, .25, top + .9, top + 1.9, 10, top_cap=True)
     b.ring("trim", 0, (bz0 + bz1) / 2, bw * 1.25, .05, top + 2.8, top + 8.0, 8)
     cross(b, 0, top + 8.0, (bz0 + bz1) / 2, 1.3, "trim")
-    # Inside: two banks of pews with an aisle, the pulpit on a dais, the baptistry behind.
+    # Inside: two banks of pews with an aisle, the pulpit on a dais, the baptistry behind. The
+    # pews face the pulpit (+Z): each seat's back stands on its door side (game::culture::pew_seat
+    # sits the congregation on them).
     for k in range(7):
         z = -6.6 + k * 1.45
         for x0, x1 in ((-w + .5, -.8), (.8, w - .5)):
             b.solid((x0, slab, z), (x1, .65, z + .45), "pew")
-            b.solid((x0, .65, z + .38), (x1, 1.05, z + .48), "pew")
+            b.solid((x0, .65, z - .03), (x1, 1.05, z + .07), "pew")
     b.solid((-w + t, slab, 4.6), (w - t, .42, d - t), "floor")         # the dais, one low step up
     b.solid((-.6, .42, 4.9), (.6, 1.55, 5.5), "pew")                     # the pulpit
     b.solid((-.45, 1.55, 4.85), (.45, 1.61, 5.35), "trim")               # the open Bible
@@ -3118,11 +3120,18 @@ def parliament():
     # Centre block: front wall with the great doors and two tall windows, back and sides.
     front = [(-1.8, 1.8, floor, floor + 4.2), (-8.5, -6.0, floor + 1.2, floor + 6.5), (6.0, 8.5, floor + 1.2, floor + 6.5)]
     back = [(x, x + 2.4, floor + 1.2, floor + 6.5) for x in (-9.0, -4.0, 1.6, 6.6)]
-    wall_with_openings(b, 'x', -cd, (-cw, cw), ch, t, front, "stone", "plaster", -1)
-    wall_with_openings(b, 'x', cd, (-cw, cw), ch, t, back, "stone", "plaster", +1)
+    # The centre block's windows are real openings: plain ashlar round them, dressed in white
+    # stone (the wings, sealed, keep their painted windows).
+    wall_with_openings(b, 'x', -cd, (-cw, cw), ch, t, front, "ashlar", "plaster", -1)
+    wall_with_openings(b, 'x', cd, (-cw, cw), ch, t, back, "ashlar", "plaster", +1)
+    opening_trim(b, 'x', -cd, -1, front, "white", floor)
+    opening_trim(b, 'x', cd, +1, back, "white", floor)
+    b.material("glass", window_glass(), 1.2, 1.8)
+    for a0, a1, _, _ in back:                    # the gallery level over the back windows
+        window_box(b, 'x', cd, +1, a0, a1, floor + 8.2, floor + 10.2, "glass", "white")
     # Inner side walls open into the wings through wide arches.
     for x, out in ((-cw, -1), (cw, 1)):
-        wall_with_openings(b, 'z', x, (-cd + t, cd - t), ch, t, [(-4, 4, floor, floor + 5)], "stone", "plaster", out)
+        wall_with_openings(b, 'z', x, (-cd + t, cd - t), ch, t, [(-4, 4, floor, floor + 5)], "ashlar", "plaster", out)
     b.box((-cw, ch - .3, -cd), (cw, ch, cd), {'+y': "roof", '-y': "plaster"})
     b.solid((-cw - .3, ch - 1.2, -cd - .3), (cw + .3, ch - .3, cd + .3), "white")     # cornice
     # Wings: lower, sealed beyond the arches (offices), windowed all round.
@@ -3169,7 +3178,8 @@ def town_hall():
     green cupola over the middle (top at 17 m) and a flag on the roof. The raised ground floor
     (0.6 m) is an enterable hall with the clerks' counter and benches for the public."""
     b = Builder()
-    b.material("render", window_tile((232, 222, 196), (176, 160, 128), (70, 92, 104), .28, .84, .46), BAY, FLOOR)
+    # Plain render: the walls' windows are real openings (dressed in stone below), not painted on.
+    b.material("render", flat((232, 222, 196), 5), 3, 3)
     b.material("stone", flat((200, 192, 172), 5), 3, 3)
     b.material("white", flat((240, 238, 230), 3), 3, 3)
     b.material("floor", pavers(), 3, 3)
@@ -3191,6 +3201,20 @@ def town_hall():
     wall_with_openings(b, 'x', d, (-w, w), height, t, back, "render", "plaster", +1)
     wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, sides, "render", "plaster", -1)
     wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, sides, "render", "plaster", +1)
+    opening_trim(b, 'x', -d, -1, front, "stone", floor)
+    opening_trim(b, 'x', d, +1, back, "stone", floor)
+    opening_trim(b, 'z', -w, -1, sides, "stone", floor)
+    opening_trim(b, 'z', w, +1, sides, "stone", floor)
+    # The upper storey (the hall is open to the roof inside): glazed windows over the ones below.
+    b.material("glass", window_glass(), 1.2, 1.8)
+    up0, up1 = floor + 4.3, floor + 6.3
+    for a0, a1, _, _ in front[1:]:
+        window_box(b, 'x', -d, -1, a0, a1, up0, up1, "glass", "stone")
+    for a0, a1, _, _ in back:
+        window_box(b, 'x', d, +1, a0, a1, up0, up1, "glass", "stone")
+    for a0, a1, _, _ in sides:
+        window_box(b, 'z', -w, -1, a0, a1, up0, up1, "glass", "stone")
+        window_box(b, 'z', w, +1, a0, a1, up0, up1, "glass", "stone")
     b.box((-w, height - .25, -d), (w, height, d), {'+y': "roof", '-y': "plaster"})
     b.solid((-w - .25, height - .8, -d - .25), (w + .25, height - .25, d + .25), "white")
     for x in (-w, w - .5):                                   # quoins at the corners
@@ -3328,6 +3352,22 @@ def mural(kind, seed=89):
                         c.px[y * 128 + x] = col if d > (r * .55) ** 2 else (250, 248, 240)
     c.noise(3)
     return c
+
+
+def opening_trim(b, axis, face, outward, openings, trim, floor=0.0):
+    """Stone dressings round real openings cut by wall_with_openings: a sill under each window (not
+    a door, which starts at the floor) and a lintel over every one, standing proud of the outer
+    face. For walls whose openings are real: a painted-window texture there would put fake windows
+    beside and across the real ones."""
+    o = outward
+    for a0, a1, y0, y1 in openings:
+        lo, hi = sorted((face, face + o * .16))
+        spans = [(y1, y1 + .26)] + ([(y0 - .16, y0)] if y0 > floor + .05 else [])
+        for h0, h1 in spans:
+            if axis == 'x':
+                b.solid((a0 - .14, h0, lo), (a1 + .14, h1, hi), trim)
+            else:
+                b.solid((lo, h0, a0 - .14), (hi, h1, a1 + .14), trim)
 
 
 def window_box(b, axis, face, outward, a0, a1, y0, y1, glass="glass", trim="trim"):

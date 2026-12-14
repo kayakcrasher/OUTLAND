@@ -50,7 +50,8 @@ Island day 6, 13, 20... is a Sunday; a feast falls every fourth day (Pasko is da
   18:00. 10 outside on a Sunday, 12 on a feast day (16 at the Orthodox churches for Teofanio),
   14 with candles at the Pasko midnight vigil (0:00-1:30).
 - **Inside during the sermon:** 22 on a Sunday, 30 on a feast day, seated in the Baptist pews
-  (hands in their laps), or standing in rows before the iconostasis in an Orthodox church; the
+  (hands in their laps; `game::culture::pew_seat` puts each on a real seat of the chapel's 7 rows
+  of 2 × 4, facing the pulpit with the backrest behind them), or standing in rows before the iconostasis in an Orthodox church; the
   minister at the pulpit or before the royal doors. Residents whose day says Worship go in at
   the door and join them (they don't wander between the pews).
 - **La Verda Mano at chapel:** at the Baptist chapel on the west boulevard up to four of the

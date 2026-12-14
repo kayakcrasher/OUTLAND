@@ -71,6 +71,13 @@ enum class Service : std::uint8_t {
 };
 struct Gathering { int people{0}; int green_hand{0}; bool candles{false}; Service phase{Service::None}; int inside{0}; };
 Gathering gathering(const Church& church, bool sunday, int day, int minute);
+// A Baptist chapel's pews (civic/church_baptist.glb; tools/generate_city_kit.py baptist_chapel):
+// seven rows, two banks of four either side of the aisle, facing the pulpit (+Z in the chapel's
+// own frame). Seat k (0..pew_seats-1, filled from the front row) is the point on the seat where
+// someone sits - its surface, over the middle of the seat, just in front of the pew's back.
+inline constexpr int pew_seats = 56;
+inline constexpr float pew_height = .65F;   // the seat's surface above the chapel's ground
+Vector3 pew_seat(int k);
 // A feast day is a day of peace: the gangs start no wars on it.
 inline bool day_of_peace(int day) { return feast_on(day) >= 0; }
 // The morning's word on a feast day ("" on other days).

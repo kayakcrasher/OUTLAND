@@ -18,6 +18,9 @@ namespace outland::game::vehicles { class VehicleSystem; }
 // corner; a bus that is wrecked or taken by the player leaves the line.
 namespace outland::game::transit {
 
+// A ride on Linio 1, any distance: five Verdan kronoj, paid on boarding.
+inline constexpr int bus_fare = 5;
+
 struct BusStop {
     std::string asset;   // the shelter
     std::string town;    // the nearest town's name
@@ -49,6 +52,7 @@ struct Bus {
     float yaw{0};
     std::vector<Rider> riders;
     bool player{false};      // the player is aboard (a seat like anyone's)
+    int player_stop{-1};     // the stop the player gets off at (the bell rung, or where they're going); -1 none
     int got_off{0}, got_on{0}; // at the last stop
 };
 
@@ -83,6 +87,14 @@ public:
     // and off it at the stop it stands at (false while it is moving).
     bool board(int bus);
     bool alight(int bus);
+    // Where the player aboard `bus` gets off (-1: not decided; they get off by hand at a stop).
+    void set_destination(int bus, int stop);
+    // The bus stands at the stop the player is getting off at.
+    [[nodiscard]] bool player_arrived(int bus) const;
+    // The stop nearest `p` (-1 with no stops), and roughly how many seconds until the next bus
+    // pulls up at `stop` (0 while one stands there; a large number if none is running).
+    [[nodiscard]] int nearest_stop(Vector3 p) const;
+    [[nodiscard]] float next_bus_in(int stop) const;
     // The bus standing at a stop within `reach` of `at` (-1: none).
     int bus_at_stop(Vector3 at, float reach) const;
     [[nodiscard]] int aboard(int bus) const;   // people on it, the player included

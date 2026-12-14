@@ -1,5 +1,6 @@
 // Verda's churches: the feasts both keep, and what a church's door says.
 #include "outland/game/culture/Faith.hpp"
+#include <cmath>
 #include <iostream>
 #include <string>
 
@@ -12,6 +13,23 @@ void check(bool ok, const std::string& what) {
 } // namespace
 
 int main() {
+    // The pews (civic/church_baptist.glb): every seat on a pew's seat, in the banks either side
+    // of the aisle, in front of its back, none shared; the front row fills first.
+    {
+        bool on_seats = true;
+        for (int k = 0; k < pew_seats; ++k) {
+            const Vector3 p = pew_seat(k);
+            const float row_z = -6.6F + std::round((p.z - .26F + 6.6F) / 1.45F) * 1.45F;
+            on_seats = on_seats && p.y == pew_height && p.z > row_z + .07F && p.z < row_z + .45F &&
+                       ((p.x > -4.5F && p.x < -.8F) || (p.x > .8F && p.x < 4.5F));
+            for (int j = 0; j < k; ++j) {
+                const Vector3 q = pew_seat(j);
+                on_seats = on_seats && (std::abs(p.x - q.x) > .5F || std::abs(p.z - q.z) > .5F);
+            }
+        }
+        check(on_seats, "every pew seat is on a pew, and nobody shares one");
+        check(pew_seat(0).z > pew_seat(8).z && pew_seat(8).z > pew_seat(16).z, "the front row fills first");
+    }
     // A feast every few days, in turn, the same for both churches; round the year again.
     check(feast_on(0) == 0 && feast_on(1) == -1 && feast_on(feast_days) == 1, "a feast every few days, in turn");
     check(feast_on(feast_days * static_cast<int>(feasts.size())) == 0, "round the year again");

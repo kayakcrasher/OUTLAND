@@ -122,3 +122,13 @@ The island clock appears top-centre (`MON 07:30`; the default is 30× real time,
   leave 45 minutes earlier and get home 40 minutes later; the HUD says
   *"working at … (commutes from Espera)"*.
 - Tests: the routines block in `outland_life_simulation_tests`.
+
+## No crowds in the doorway (update)
+
+Residents taking a 20-minute spell outdoors from an indoor place (a smoke outside the office, a
+breather from the shop), and anyone waiting outside a sealed building, used to stand on the
+building's door point, so a doorway soon had a knot of people in it. Each now has a yard spot
+(`yard_spot` in `LifeSimulation.cpp`), fixed per resident and place. It is 2–4 m out from the
+façade and up to 14 m either side along it, never within 1.8 m of the door line, both for bodies
+(`physical_anchor`) and for off-screen positions (`abstract_position`). Bodies still use the door
+itself to go in and out.

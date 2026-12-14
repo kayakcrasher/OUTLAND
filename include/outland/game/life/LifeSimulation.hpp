@@ -44,6 +44,7 @@ struct CarState {
     float park_yaw{0};
     float stuck{0}, reverse{0}, waiting{0};
     float passing{0};               // seconds left going round something standing in the lane
+    float yielding{0};              // seconds spent giving way to crossing traffic
     int attempts{0};
 };
 struct LifeStats { int population{0}, alive{0}, physical{0}, travelling{0}, indoors{0}, sheltering{0}; };

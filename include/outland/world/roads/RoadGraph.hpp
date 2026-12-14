@@ -56,4 +56,9 @@ private:
 Vector3 route_point(const Route& route, float distance, float* yaw_degrees = nullptr, bool keep_lane = true);
 // Distance along the route of the point nearest `p`, searching from `hint` forward (and a little back).
 float route_progress(const Route& route, Vector3 p, float hint);
+// The fastest a car at `progress` may go so it can still take every bend in the next `horizon`
+// metres: each bend's radius (the turn over an 8 m window) gives a cornering speed of
+// sqrt(lateral * radius), and the car must be able to brake down to it at `decel` by the time it
+// gets there. A straight road returns `cap`.
+float route_speed_limit(const Route& route, float progress, float cap, float horizon = 60, float lateral = 3.0F, float decel = 3.5F);
 }

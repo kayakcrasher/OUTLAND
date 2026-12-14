@@ -128,6 +128,27 @@ int main() {
         check(!line.alight(at), "not off while it is moving");
         for (int i = 0; i < 9000 && line.buses()[static_cast<std::size_t>(at)].dwell <= 0; ++i) line.update(.1F, region, vehicles, far_away, nullptr);
         check(line.alight(at) && !line.buses()[static_cast<std::size_t>(at)].player, "off at the next stop");
+        // A ride to a stop two along: the bus lets the player off there and not before.
+        check(game::transit::bus_fare == 5, "the fare is five kronoj");
+        check(line.next_bus_in(line.buses()[static_cast<std::size_t>(at)].next_stop) == 0, "a bus standing at the stop is due now");
+        check(line.board(at), "back on");
+        const int stops = static_cast<int>(line.stops().size());
+        const int goal = (line.buses()[static_cast<std::size_t>(at)].next_stop + 2) % stops;
+        line.set_destination(at, goal);
+        check(!line.player_arrived(at), "not there yet");
+        int calls = 0;
+        bool was_dwelling = true;
+        for (int i = 0; i < 30000 && !line.player_arrived(at); ++i) {
+            line.update(.1F, region, vehicles, far_away, nullptr);
+            const bool dwelling = line.buses()[static_cast<std::size_t>(at)].dwell > 0;
+            calls += dwelling && !was_dwelling;
+            was_dwelling = dwelling;
+        }
+        check(line.player_arrived(at) && line.buses()[static_cast<std::size_t>(at)].next_stop == goal && calls == 2,
+              "let off at the stop chosen, two stops on: " + std::to_string(calls));
+        check(line.alight(at) && line.buses()[static_cast<std::size_t>(at)].player_stop < 0, "and off");
+        const float due = line.next_bus_in((goal + 1) % stops);
+        check(due > 0 && due < 3600, "the next bus at a stop is a while off: " + std::to_string(due));
     }
     check(fastest <= line.config().cruise + .01F, "within the speed limit");
     // The middle of a 12 m bus cuts inside a tight corner by a couple of metres, as real ones do.

@@ -135,6 +135,27 @@ Autopiloted cars near the player now:
   first after 3 s and the other creeps after its own 7–12 s, so jams clear instead of locking.
 People on the road still stop a car outright. Code: `LifeTraffic::drive`.
 
+## Better driving (update)
+
+- **Bends by their radius.** `world::roads::route_speed_limit` looks down the route (further the
+  faster the car goes) and works out each bend's radius from the turn over an 8 m window. A car
+  may take a bend at sqrt(lateral × radius) (2.6 m/s² for a resident) and starts braking for it at
+  3 m/s² in good time. A gentle sweep is taken at nearly full speed, and a right-angle corner at
+  jogging pace. This replaces the old flat 5 m/s for any bend.
+- **Following** also never runs faster than lets the car stop behind the one ahead if it brakes
+  hard: sqrt(lead² + 2 × 3.5 × (gap − 5)). The headway is 5 m plus 1.2 m per m/s.
+- **Giving way to crossing traffic** at junctions without lights (or to a car running them). A
+  car crossing at about right angles that will be where we are going within 2.4 s gets the way if
+  it comes from our right or gets there first. The other car, seeing us on its left, carries on,
+  so they never both wait. After 6 s of waiting a car goes anyway.
+- **People at the kerb**: anyone within 3.4 m of the lane ahead slows the car to 5 m/s, so a
+  step into the road is a stop and not a hit.
+- **Graded braking**: a little over the limit is a light touch on the pedal; the full pedal is for
+  well over, or for a stop.
+- The bots' and emergency services' driving (`game::ai::steer_along`) uses the same bend limit,
+  bolder at 4.5 m/s², and holds a stopping-distance gap behind a car ahead instead of crawling at
+  1 m/s up to its bumper.
+
 ## People at the wheel (update)
 
 Car glass is see-through, and somebody is now visible at the wheel of every moving car: residents

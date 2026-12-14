@@ -19,6 +19,22 @@ std::uint64_t mix(std::uint64_t value) {
     value+=0x9e3779b97f4a7c15ULL;value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
     value=(value^(value>>27))*0x94d049bb133111ebULL;return value^(value>>31);
 }
+// Someone out of doors at a building (a smoke, a chat, yard work, waiting for it to open): their
+// own spot in front of it - spread along the façade, a few metres out, never on the doorstep -
+// so the doorway stays clear instead of everyone milling on one point.
+Vector3 yard_spot(const Place& place,int resident,int place_index) {
+    Vector3 out{place.door.x-place.interior.x,0,place.door.z-place.interior.z};
+    float length=std::sqrt(out.x*out.x+out.z*out.z);
+    if(length<.1F) {const float a=place.building_yaw*DEG2RAD;out={-std::sin(a),0,-std::cos(a)};length=1;}
+    out={out.x/length,0,out.z/length};
+    const Vector3 side{-out.z,0,out.x};
+    const auto h=mix(static_cast<std::uint64_t>(resident)*0x2545F4914F6CDD1DULL+static_cast<std::uint64_t>(place_index)*7919ULL);
+    const float half=std::clamp(place.building_size.x*.45F,3.0F,14.0F);
+    float lateral=(static_cast<float>(h%1000)/1000*2-1)*half;
+    if(std::abs(lateral)<1.8F) lateral=lateral<0 ? -1.8F-std::abs(lateral) : 1.8F+lateral; // off the door's line
+    const float ahead=2.0F+2.2F*static_cast<float>((h>>12)%1000)/1000;   // on the pavement, not the road
+    return {place.door.x+out.x*ahead+side.x*lateral,place.door.y,place.door.z+out.z*ahead+side.z*lateral};
+}
 // Island minutes for a trip: walk locally, drive (or catch a lift) between towns.
 double travel_minutes(float distance) {
     if(distance<2) return 0;
@@ -294,9 +310,9 @@ Vector3 LifeSimulation::abstract_position(const Resident& r) const {
         return Vector3Lerp(r.from,place.door,std::clamp(t,0.0F,1.0F));
     }
     if(place.indoor && !outdoors_now(r)) return place.interior;
+    if(place.indoor) return yard_spot(place,r.id,r.place);
     const float angle=static_cast<float>(mix(static_cast<std::uint64_t>(r.id))%6283)/1000.0F;
-    const float spread=place.indoor ? 1.5F : 5.0F;
-    return {place.door.x+std::sin(angle)*spread,place.door.y,place.door.z+std::cos(angle)*spread};
+    return {place.door.x+std::sin(angle)*5.0F,place.door.y,place.door.z+std::cos(angle)*5.0F};
 }
 
 Vector3 LifeSimulation::position(const Resident& r) const {return r.physical ? r.body : abstract_position(r);}
@@ -384,7 +400,10 @@ LifeSimulation::Anchor LifeSimulation::physical_anchor(const Resident& r,Vector3
         Vector3 spot{target.door.x+std::cos(a)*d,target.door.y,target.door.z+std::sin(a)*d};
         return {spot,1.5F};
     }
-    return {target.door,2.5F};
+    // Going in to a sealed building (an office tower, the service): through the door, where the
+    // body leaves the world. Anyone else out front waits in their own spot in the yard.
+    if(sealed_for(r,target) && !outdoors_now(r)) return {target.door,1.0F};
+    return {yard_spot(target,r.id,r.place),1.2F};
 }
 
 void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
