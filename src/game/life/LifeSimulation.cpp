@@ -6,6 +6,7 @@
 #include "outland/game/sound/SoundBus.hpp"
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
+#include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -462,6 +463,12 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
         auto& r=island_.residents[static_cast<std::size_t>(id)];
         auto start=abstract_position(r);
         start.y=world::terrain::TerrainHeight::sample(start.x,start.z);
+        // On a raised ground floor or porch (a bungalow's is a metre up) the body stands on it,
+        // not on the slab beneath, where it would be shut in under the floor.
+        if(region_) {
+            const float floor=world::physics::WorldCollision::ground_height(start,start.y,*region_,1.5F);
+            if(std::isfinite(floor) && floor>start.y) start.y=floor;
+        }
         const auto anchor=physical_anchor(r,start);
         characters::ResidentSpawn spawn;
         spawn.resident=r.id;spawn.character_id=r.character_id;spawn.position=start;spawn.anchor=anchor.point;

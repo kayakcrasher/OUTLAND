@@ -10,6 +10,7 @@
 #include <vector>
 #include <cmath>
 #include "outland/world/Highways.hpp"
+#include "outland/world/VerdaLayout.hpp"
 
 namespace outland::world::terrain {
 
@@ -81,12 +82,24 @@ void TerrainChunk::build() {
     }
     // Painted ground (the builder's TerrainEdits): vertex colours, the island's green elsewhere.
     constexpr Color natural{112,151,77,255};
+    // Sand along the shore: the beaches above the waterline, wet sand at it, the sea floor below.
+    constexpr Color sand{214,198,152,255}, wet{168,150,112,255};
+    const auto ground=[&](float y) {
+        if(!TerrainHeight::coastal_layout() || y>layout::sea_level+6) return natural;
+        if(y>layout::sea_level+3.5F) return ColorLerp(sand,natural,(y-layout::sea_level-3.5F)/2.5F);
+        if(y>layout::sea_level+.8F) return sand;
+        return ColorLerp(wet,sand,std::clamp((y-layout::sea_level+1.5F)/2.3F,0.0F,1.0F));
+    };
+    bool shore=false;
+    for(int z=0;z<side && !shore;++z) for(int x=0;x<side;++x) if(ground(h(x,z)).g!=natural.g) {shore=true;break;}
     bool painted=false;
-    if(!TerrainEdits::empty()) {
+    if(!TerrainEdits::empty() || shore) {
         std::vector<unsigned char> colours(static_cast<std::size_t>(mesh.vertexCount)*4);
         for(int z=0;z<side;++z) for(int x=0;x<side;++x) {
-            Color c=natural;
-            painted|=TerrainEdits::colour_at(origin_x+x*step,origin_z+z*step,natural,c);
+            const Color base=ground(h(x,z));
+            Color c=base;
+            painted|=base.g!=natural.g;
+            if(!TerrainEdits::empty()) painted|=TerrainEdits::colour_at(origin_x+x*step,origin_z+z*step,base,c);
             const auto v=static_cast<std::size_t>(z*side+x)*4;
             colours[v]=c.r;colours[v+1]=c.g;colours[v+2]=c.b;colours[v+3]=255;
         }

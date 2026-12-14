@@ -126,9 +126,40 @@ inline constexpr float suburb_near = 150, suburb_far = 485, suburb_half = 190;
 // Porto Luma is a city now: its building pad is wider than the other towns'.
 inline constexpr float town_flat_radius = 205, port_flat_radius = 205;  // Espera and Suda Haveno are cities now too
 inline constexpr float shoreline_band = 160;
+// The north coast (Altverdo's shore): the island reaches further north here, and comes down to the
+// sea over a long, gentle slope to a wide sandy beach (TerrainHeight). north_weight is 1 along the
+// whole north side and fades out round to the north-east and north-west.
+inline constexpr float north_reach = 320;           // how much further north the shore runs
+inline constexpr float beach_width = 120;           // dry sand, from the back of the beach to the waterline
+inline constexpr float beach_top = sea_level + 3;   // the back of the beach
+inline float north_weight(float x, float z) {
+    const float off = std::abs(std::atan2(x, -z));   // radians from due north
+    const float t = std::clamp((off - .85F) / .45F, 0.0F, 1.0F);
+    return 1 - t * t * (3 - 2 * t);
+}
 inline float shore_radius(float x, float z) {
     const float angle = std::atan2(z, x);
-    return 2200 + 120 * std::sin(3 * angle) + 80 * std::cos(5 * angle);
+    return 2200 + 120 * std::sin(3 * angle) + 80 * std::cos(5 * angle) + north_reach * north_weight(x, z);
+}
+// The coastal plain behind the north beach: the land at (x, z) is never higher than this, `inland`
+// metres behind the back of the beach. Below Espera it is one even 7% slope from the town's edge to
+// the sand; out to the sides it steepens further in, so Altverdo's hills stand as they were.
+inline float coastal_plain(float inland, float x, float z) {
+    const float d = std::max(inland, 0.0F);
+    const float t = std::clamp((std::abs(std::atan2(x, -z)) - .25F) / .25F, 0.0F, 1.0F);
+    return beach_top + .07F * d + .0004F * t * t * (3 - 2 * t) * d * d;
+}
+// Espera Strando (Espera Beach): the beach town below Espera, on a level terrace behind the north
+// beach. Its promenade runs along the terrace's seaward edge; Strandvojo comes down to it from
+// Espera's north edge street. Settlement id "beach_espera_strando" (built by the world kit).
+inline constexpr Vector3 strando_center{0, 0, -2438};               // the middle of its row of blocks
+inline constexpr float strando_half_x = 214, strando_half_z = 54;    // the terrace
+inline constexpr float strando_level = sea_level + 10;                // its height
+inline constexpr float strando_blend = 40;
+// How far (x, z) is outside the terrace (0 on it).
+inline float strando_outside(float x, float z) {
+    return std::hypot(std::max(std::abs(x - strando_center.x) - strando_half_x, 0.0F),
+                      std::max(std::abs(z - strando_center.z) - strando_half_z, 0.0F));
 }
 inline const Site *find(std::string_view id) {
     for (const auto &site : sites)

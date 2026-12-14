@@ -269,6 +269,7 @@ add_library(
     src/world/Highways.cpp
     src/world/MountainRoad.cpp
     src/world/SovagejoCounty.cpp
+    src/world/Backroads.cpp
     src/world/MotorTrade.cpp
     src/world/terrain/TerrainChunk.cpp
     src/world/terrain/TerrainWorld.cpp
@@ -568,6 +569,7 @@ if(OUTLAND_BUILD_TESTS)
         src/world/Highways.cpp
         src/world/MountainRoad.cpp
         src/world/SovagejoCounty.cpp
+        src/world/Backroads.cpp
         src/engine/audio/EnvironmentAudio.cpp
     )
     target_include_directories(outland_environment_tests PRIVATE
@@ -596,6 +598,7 @@ if(OUTLAND_BUILD_TESTS)
         src/world/Highways.cpp
         src/world/MountainRoad.cpp
         src/world/SovagejoCounty.cpp
+        src/world/Backroads.cpp
     )
     target_include_directories(outland_combat_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_combat_tests PRIVATE -Wall -Wextra -Wpedantic)

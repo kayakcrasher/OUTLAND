@@ -52,5 +52,7 @@ int main(int argc, char** argv) {
     std::cout << report.radio_stations.size() << " radio stations at";
     for (const auto& door : report.radio_stations) std::cout << " (" << static_cast<int>(door.x) << ", " << static_cast<int>(door.z) << ")";
     std::cout << '\n';
+    std::cout << "Espera Strando: " << report.strando_buildings << " buildings, " << report.strando_homes << " homes, " << report.beach_props
+              << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes\n";
     return 0;
 }

@@ -345,5 +345,59 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_intersection_16", .name = "Street Intersection 16 m (crosswalks)", .category = CreatorAssetCategory::Road,
         .model_path = "assets/verda/city/ground/intersection_16.glb", .thumbnail_path = "", .footprint = {16.00F, 16.00F, 0.10F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_umbrella_red", .name = "Beach umbrella (red stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/umbrella_red.glb", .thumbnail_path = "", .footprint = {2.40F, 2.40F, 2.35F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_lounger_red", .name = "Sun lounger (red)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/lounger_red.glb", .thumbnail_path = "", .footprint = {0.70F, 1.95F, 0.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_hut_red", .name = "Beach hut (red stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/hut_red.glb", .thumbnail_path = "", .footprint = {2.60F, 2.80F, 3.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_umbrella_blue", .name = "Beach umbrella (blue stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/umbrella_blue.glb", .thumbnail_path = "", .footprint = {2.40F, 2.40F, 2.35F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_lounger_blue", .name = "Sun lounger (blue)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/lounger_blue.glb", .thumbnail_path = "", .footprint = {0.70F, 1.95F, 0.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_hut_blue", .name = "Beach hut (blue stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/hut_blue.glb", .thumbnail_path = "", .footprint = {2.60F, 2.80F, 3.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_umbrella_yellow", .name = "Beach umbrella (yellow stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/umbrella_yellow.glb", .thumbnail_path = "", .footprint = {2.40F, 2.40F, 2.35F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_lounger_yellow", .name = "Sun lounger (yellow)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/lounger_yellow.glb", .thumbnail_path = "", .footprint = {0.70F, 1.95F, 0.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_hut_yellow", .name = "Beach hut (yellow stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/hut_yellow.glb", .thumbnail_path = "", .footprint = {2.60F, 2.80F, 3.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_umbrella_green", .name = "Beach umbrella (green stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/umbrella_green.glb", .thumbnail_path = "", .footprint = {2.40F, 2.40F, 2.35F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_lounger_green", .name = "Sun lounger (green)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/lounger_green.glb", .thumbnail_path = "", .footprint = {0.70F, 1.95F, 0.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_hut_green", .name = "Beach hut (green stripes)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/hut_green.glb", .thumbnail_path = "", .footprint = {2.60F, 2.80F, 3.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_lifeguard_tower", .name = "Lifeguard tower (hut on stilts, ramp)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/lifeguard_tower.glb", .thumbnail_path = "", .footprint = {3.90F, 7.40F, 5.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_ice_cream_kiosk", .name = "Glaciaĵejo - ice-cream kiosk", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/ice_cream_kiosk.glb", .thumbnail_path = "", .footprint = {4.40F, 4.40F, 4.30F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_volleyball_net", .name = "Beach volleyball net", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/volleyball_net.glb", .thumbnail_path = "", .footprint = {9.60F, 0.10F, 2.55F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_fishing_pier", .name = "Fishing pier (90 m, on piles)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/fishing_pier.glb", .thumbnail_path = "", .footprint = {3.00F, 90.00F, 8.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_coin_viewer", .name = "Coin-operated viewer", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/coin_viewer.glb", .thumbnail_path = "", .footprint = {0.40F, 0.66F, 1.42F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_picnic_table", .name = "Picnic table", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/picnic_table.glb", .thumbnail_path = "", .footprint = {1.80F, 1.60F, 0.78F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
 }
 }  // namespace outland::creator

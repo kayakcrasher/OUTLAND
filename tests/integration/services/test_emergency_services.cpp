@@ -56,6 +56,7 @@ int main() {
                 station |= a.model_path.ends_with("civic/police_station.glb") &&
                            std::hypot(a.position.x - town.center.x, a.position.z - town.center.z) < (town.id.starts_with("hamlet_") ? 150 : 450);
         if (town.id.starts_with("hamlet_")) check(!station, "no police station in the trailer hamlet " + town.name);
+        else if (town.id.starts_with("beach_")) continue; // Espera Strando is policed from Espera
         else check(station, "a police station in " + town.name);
     }
     EmergencyServices services;
@@ -71,7 +72,8 @@ int main() {
     check(services.has_hospital(), "Hospitalo de Verda");
     // A clinic in every town but the capital (it has the hospital), each a place to be treated.
     for (const auto& town : region.settlements()) {
-        if (town.id.starts_with("ranch_") || town.id.starts_with("hamlet_") || town.id == "capital_verda") continue;
+        // (Espera Strando, beach_*, goes to the clinic in Espera.)
+        if (town.id.starts_with("ranch_") || town.id.starts_with("hamlet_") || town.id.starts_with("beach_") || town.id == "capital_verda") continue;
         const auto* site = services.nearest_medical(town.center);
         check(site && !site->hospital && std::hypot(site->door.x - town.center.x, site->door.z - town.center.z) < 300, "a clinic in " + town.name);
     }

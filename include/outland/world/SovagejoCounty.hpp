@@ -64,6 +64,9 @@ const Village& village();
 // (already shaped to the mountain road).
 float graded(float x, float z, float height);
 
+// A smooth path through the points (centripetal Catmull-Rom), resampled every `step` metres.
+std::vector<Vector2> spline(const std::vector<Vector2>& points, float step);
+
 // Within `margin` of a track, a home's pad or the village (the county's own ground).
 bool near(float x, float z, float margin);
 

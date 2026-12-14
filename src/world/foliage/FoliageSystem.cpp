@@ -378,7 +378,7 @@ void FoliageSystem::draw(
                     if(!allowed) break;
                 }
                 const float y=allowed ? terrain::TerrainHeight::sample(world_x,world_z)+.025F : 0;
-                if(region.coastal_layout() && y<=layout::sea_level+.025F && std::hypot(world_x,world_z)>1950) allowed=false;
+                if(region.coastal_layout() && y<=layout::sea_level+4.5F && std::hypot(world_x,world_z)>1700) allowed=false;   // (the sea and the sand)
                 found=cells_.emplace(key,Cell{y,allowed}).first;
             }
             if(!found->second.allowed) continue;

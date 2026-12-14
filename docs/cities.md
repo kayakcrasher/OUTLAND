@@ -153,3 +153,8 @@ painted fake windows on walls that also had real window openings, so the opening
 painted ones. Those walls are now plain render or ashlar. The real openings carry stone sills and
 lintels (`opening_trim` in `tools/generate_city_kit.py`), with glazed windows on the upper storey
 in line with them. The parliament's wings, which have no openings, keep their painted windows.
+
+## Espera Strando
+The beach town on the north coast below Espera: a row of five blocks between a back street and the
+promenade, Strandvojo down from Espera, and the beach below. See [Espera Strando](espera-strando.md).
+The hills west of Espera have their own dirt roads: see [Altverdo's backroads](altverdo-backroads.md).

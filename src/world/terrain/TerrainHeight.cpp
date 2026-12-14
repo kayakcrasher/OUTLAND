@@ -11,6 +11,7 @@
 #include "outland/world/Ballparks.hpp"
 #include "outland/world/MountainRoad.hpp"
 #include "outland/world/SovagejoCounty.hpp"
+#include "outland/world/Backroads.hpp"
 #include "outland/world/NorthQuarter.hpp"
 
 namespace outland::world::terrain {
@@ -252,7 +253,7 @@ float TerrainHeight::pad_weight(
 float TerrainHeight::unpaved(const float world_x, const float world_z) {
     // Then Sovaĝa Monto's road cut and filled into it (world/MountainRoad.hpp).
     // (Sovaĝejo's country tracks and homes on top of the mountain road's shaping: world/SovagejoCounty.hpp.)
-    return coastal_enabled ? county::graded(world_x, world_z, mountain::graded(world_x, world_z, land(world_x, world_z, true))) : land(world_x, world_z, false);
+    return coastal_enabled ? backroads::graded(world_x, world_z, county::graded(world_x, world_z, mountain::graded(world_x, world_z, land(world_x, world_z, true)))) : land(world_x, world_z, false);
 }
 
 float TerrainHeight::ungraded(const float world_x, const float world_z) { return land(world_x, world_z, true); }
@@ -346,6 +347,15 @@ float TerrainHeight::land(
     }
 
     if (coastal) {
+        // The north coast (before the coast range rises on it): the land comes down to the beach over a long, gentle slope (never higher
+        // than layout::coastal_plain behind the back of the beach), so the coast road and Espera
+        // Strando's terrace sit on it and the beach below is wide and easy to walk down to.
+        const float north=layout::north_weight(world_x,world_z);
+        const float shore_line=layout::shore_radius(world_x,world_z);
+        if (north>0) {
+            const float plain=layout::coastal_plain(shore_line-layout::beach_width-distance,world_x,world_z);
+            height+= (std::min(height,plain)-height)*north;
+        }
         // The coast range north of Sovaĝejo, Sovaĝa Monto its summit (world/MountainRoad.hpp).
         height += mountain::massif(world_x, world_z);
         // Flat central building pad (downtown and the suburbs either side), then the original countryside.
@@ -408,9 +418,27 @@ float TerrainHeight::land(
             for (std::size_t i=1;i<layout::sites.size();++i) if (std::string_view(layout::sites[i].id)==park.site) town=&layout::sites[i].center;
             level_pad(park.centre,ballpark::flat_radius,ballpark::flat_blend,town);
         }
-        const float shore=layout::shore_radius(world_x,world_z);
+        const float shore=shore_line;
         const float blend=smooth((distance-(shore-layout::shoreline_band))/(2*layout::shoreline_band));
         if (distance>shore-layout::shoreline_band) height=height*(1-blend)+(layout::sea_level-8.0F)*blend;
+        // The north beach: dry sand from the back of the beach down to the waterline, wet sand a
+        // little way out, then the sea floor shelving away.
+        if (north>0) {
+            const float u=distance-shore;
+            if (u>-layout::beach_width-40) {
+                float profile;
+                if (u<-15) profile=layout::beach_top+(layout::sea_level+.6F-layout::beach_top)*smooth((u+layout::beach_width)/(layout::beach_width-15));
+                else if (u<40) profile=layout::sea_level+.6F-2.4F*(u+15)/55;
+                else profile=layout::sea_level-1.8F-7.2F*smooth((u-40)/200);
+                const float w=smooth((u+layout::beach_width+40)/40)*north;
+                height+= (profile-height)*w;
+            }
+        }
+        // Espera Strando's terrace above the north beach (over the beach's back edge where they meet).
+        if (const float out=layout::strando_outside(world_x,world_z); out<layout::strando_blend) {
+            const float w=1-smooth(out/layout::strando_blend);
+            height+= (layout::strando_level-height)*w;
+        }
         // Porto Luma's quay: the cargo terminal's apron and the fishers' quay south of it, one level
         // quay at the shore; the ramps down from the town to each end; the dredged berth along the
         // cargo end's face (layout::cargo_*, fish_z, quay_*).

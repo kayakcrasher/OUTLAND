@@ -194,8 +194,8 @@ int main() {
             if (std::hypot(p.x - inside.x, p.z - inside.z) < .2F && p.y > asset.position.y + .6F) ++entered;
             else std::cerr << "  could not enter trailer " << model << " at " << asset.position.x << "," << asset.position.z << " (got to " << p.x << "," << p.y << "," << p.z << ")\n";
         }
-        // (And seven more out in Sovaĝejo's country: world::county.)
-        check(trailers == 57, "fifty-seven trailers: " + std::to_string(trailers));
+        // (And seven more out in Sovaĝejo's country: world::county; three on Borda vojo's lots: world::backroads.)
+        check(trailers == 60, "sixty trailers: " + std::to_string(trailers));
         check(report.pullout_trailers == 6 && report.upper_trailers == 6, "the mountain road's trailers");
         check(entered == trailers, "walk into every trailer: " + std::to_string(entered) + "/" + std::to_string(trailers));
     }

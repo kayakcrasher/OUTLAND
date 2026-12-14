@@ -9,6 +9,7 @@
 #include "outland/world/MountainRoad.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #include "outland/world/SovagejoCounty.hpp"
+#include "outland/world/Backroads.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
 #include "outland/world/Ranches.hpp"
@@ -3759,6 +3760,311 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
+// ------------------------------------------------------------------ Espera Strando, the beach town
+// Below Espera on the north coast (layout::strando_*): Strandvojo carries Espera's x = 40 avenue on
+// down the slope to the town's back street; a row of five blocks between it and the promenade along
+// the terrace's seaward edge, cross streets between them. Shops, a beach bar and the hotel face the
+// sea on the promenade; pastel beach cottages face the back street; Placo Strando in the middle
+// block, with the ice-cream kiosk and the bus stop. Below the promenade, the beach: huts along its
+// back, umbrellas and loungers, two lifeguard towers, volleyball nets, and the pier off the plaza.
+// Built last of all, so every older piece keeps its id.
+constexpr std::string_view strando_id = "beach_espera_strando";
+const std::string beach = city + "beach/";
+// A Chicago-quarter model (city/north/), set up exactly as the garden quarter sets them up, facing
+// `yaw` (0: its front to -z). kind: 'B' bungalow, 'T' corner tavern, 'S' walk-up with a shop.
+bool north_piece(Kit& kit, char kind, const std::string& model, Vector3 o, float yaw, world::BuildingPurpose purpose) {
+    const bool bungalow = kind == 'B', tavern = kind == 'T';
+    const float width = bungalow ? 10.2F : tavern ? 12.3F : 16.3F, half_d = bungalow ? 7.5F : tavern ? 8.0F : 9.0F;
+    if (!kit.claim(o, width * .5F, half_d + (bungalow ? 3.0F : 1.0F), yaw)) return false;
+    if (!kit.put(city + "north/" + model + ".glb", o, yaw)) return false;
+    ++kit.report.buildings;
+    dev::KitBuilding inside;
+    inside.origin = o;
+    inside.yaw = yaw;
+    const float base = bungalow ? .9F : 0.0F, slab = .2F, first = tavern ? 4.0F : 3.4F;
+    const float half_w = tavern ? 6.0F : bungalow ? 4.5F : 8.0F, run = std::round(first / .2F) * .28F;
+    inside.width = half_w * 2;
+    inside.depth = (half_d + (bungalow ? 1.8F : 0.0F)) * 2;
+    inside.storeys = tavern ? 2 : bungalow ? 1 : 4;
+    inside.door_x = bungalow ? 1.4F : 0.0F;
+    inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+    inside.stairs_direction = {0, 0, 1};
+    inside.stairs_length = run + 2.2F;
+    inside.ground_floor = base + slab;
+    inside.upper_floor = base + first + slab;
+    inside.upstairs_walk = {-3, 0, 0};
+    kit.report.enterable.push_back(inside);
+    kit.purpose(to_world(o, yaw, inside.door_x, base + slab + .1F, -half_d + 2.6F), yaw, purpose);
+    return true;
+}
+// Where the beach runs at x: the back of the dry sand and the waterline (z, both negative).
+float beach_back_z(float x) {
+    float z = -2300;
+    while (z > -2900 && std::hypot(x, z) < world::layout::shore_radius(x, z) - world::layout::beach_width) z -= 1;
+    return z;
+}
+float waterline_z(float x) {
+    float z = -2300;
+    while (z > -2900 && world::terrain::TerrainHeight::sample(x, z) > world::layout::sea_level) z -= 1;
+    return z;
+}
+void espera_strando(Kit& kit, world::VerdaRegion& region) {
+    namespace L = world::layout;
+    world::Settlement* town = settlement(region, strando_id);
+    if (!town) {
+        world::Settlement fresh;
+        fresh.id = std::string(strando_id);
+        fresh.name = "Espera Strando";
+        fresh.center = {L::strando_center.x, L::strando_level, L::strando_center.z};
+        fresh.state = world::SettlementState::Peaceful;
+        fresh.survivors = 0;
+        region.runtime_settlements().push_back(std::move(fresh));
+        town = &region.runtime_settlements().back();
+    }
+    const float cz = L::strando_center.z, ground = L::strando_level;
+    const float back_z = cz + pitch * .5F, prom_z = cz - pitch * .5F;   // the back street and the promenade
+    const auto at = [&](float x, float z) { return Vector3{x, ground + pad_top, z}; };
+    // The streets: Strandvojo down from Espera, the back street, the promenade, the cross streets.
+    std::vector<world::Road> roads;
+    roads.push_back({{40, 0, -1926}, {40, 0, back_z}, street, world::RoadType::Asphalt});
+    roads.push_back({{-206, 0, back_z}, {206, 0, back_z}, street, world::RoadType::Asphalt});
+    roads.push_back({{-206, 0, prom_z}, {206, 0, prom_z}, street, world::RoadType::Asphalt});
+    for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F}) roads.push_back({{x, 0, back_z}, {x, 0, prom_z}, street, world::RoadType::Asphalt});
+    for (const auto& road : roads) town->roads.push_back(road);
+    kit.add_roads(roads);
+    for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F})
+        for (const float z : {back_z, prom_z}) kit.put(city + "ground/intersection_12.glb", {x, ground, z}, 0, false);
+    // Strandvojo's lamps, down its east side.
+    for (float z = -1950; z > back_z + 10; z -= 40) kit.put(urban + "Traffic lights/street_light.glb", {40 + street * .5F + 1.2F, 0, z}, 270);
+    int homes = 0, parked = 0;
+    static constexpr const char* cottages[]{"sky", "rose", "cream", "sage"};
+    const auto cottage_row = [&](float bx, bool sea_side, std::uint32_t seed) {
+        // Four cottages along the block's edge, fronts to the street (the promenade, or the back street).
+        const float yaw = sea_side ? 0.0F : 180.0F, edge = sea_side ? cz - pad_size * .5F : cz + pad_size * .5F;
+        for (int i = 0; i < 4; ++i) {
+            const float x = bx - 24 + i * 16.0F, z = sea_side ? edge + 13.5F : edge - 13.5F;
+            const std::string model = std::string("bungalow_") + cottages[(seed + static_cast<std::uint32_t>(i)) % 4];
+            if (north_piece(kit, 'B', model, {x, world::terrain::TerrainHeight::sample(x, z), z}, yaw, world::BuildingPurpose::Home)) {
+                ++homes; ++kit.report.strando_buildings;
+            }
+        }
+    };
+    for (const float bx : {-160.0F, -80.0F, 0.0F, 80.0F, 160.0F}) {
+        const bool plaza = bx == 0;
+        kit.put(city + (plaza ? "ground/courthouse_square_68.glb" : "ground/sidewalk_block_68.glb"), {bx, ground, cz}, 0, false);
+        const auto seed = 7100U + static_cast<std::uint32_t>(bx + 300);
+        if (plaza) {
+            // Placo Strando: trees round the square, the kiosk facing the sea, the bus stop on the back street.
+            for (int i = 0; i < 4; ++i) for (const float t : {-22.0F, 22.0F})
+                kit.tree(at(i % 2 ? t : (i < 2 ? -27 : 27), cz + (i % 2 ? (i < 2 ? -27 : 27) : t)));
+            kit.put(beach + "ice_cream_kiosk.glb", at(-12, cz - 26), 0, false);
+            kit.put(urban + "Bus stops/busstop_clean_bench.glb", at(12, cz + 31), 180, false);
+            continue;
+        }
+        if (bx == -160) cottage_row(bx, true, seed);
+        if (bx == -80) {
+            main_street_row(kit, ground, bx, cz, 0, seed);
+            kit.report.strando_buildings += 4;
+        }
+        if (bx == 80) {
+            // The beach bar on the corner, a shop beside it.
+            if (north_piece(kit, 'T', "corner_tavern_2", at(bx - 22, cz - pad_size * .5F + 8), 0, world::BuildingPurpose::Pub)) ++kit.report.strando_buildings;
+            if (north_piece(kit, 'S', "walkup_red_shop", at(bx + 4, cz - pad_size * .5F + 9), 0, world::BuildingPurpose::Shop)) ++kit.report.strando_buildings;
+            kit.tree(at(bx + 22, cz - 20));
+        }
+        if (bx == 160) {
+            // Hotelo Strando, looking out to sea.
+            if (kit.claim(at(bx, cz - 22), 12, 10.5F, 0) && kit.put(city + "towers/brick_midrise.glb", at(bx, cz - 22), 0, false)) ++kit.report.strando_buildings;
+        }
+        cottage_row(bx, false, seed + 3);
+        // Lamps on the block's two street edges.
+        for (const float a : {-31.0F, 31.0F}) {   // (at the corners: clear of the doors)
+            kit.put(urban + "Traffic lights/street_light.glb", at(bx + a, cz - pad_size * .5F + 1.6F), 0, false);
+            kit.put(urban + "Traffic lights/street_light.glb", at(bx + a, cz + pad_size * .5F - 1.6F), 180, false);
+        }
+        // Cars at the kerb of the back street.
+        for (const float a : {-12.0F, 18.0F}) {
+            ++parked;
+            vehicle_marker(*town, std::string("vehicle_spawn_") + everyday_car(parked + 4) + "_strando_" + std::to_string(parked),
+                           {bx + a, 0, back_z - street * .5F + 1.3F}, 90);
+        }
+    }
+    // The promenade's sea side: lamps and benches looking out over the beach.
+    for (float x = -200; x <= 200; x += 25) {
+        const float z = prom_z - street * .5F - 2.4F;
+        if (static_cast<int>(x) % 50 == 0) kit.put(urban + "Traffic lights/street_light.glb", {x, 0, z}, 180);
+        else prop(kit, urban + "Bus stops/busstop_bench.glb", {x, 0, z - 1.2F}, 0, 1.6F);
+    }
+    // The beach.
+    int props = 0;
+    const auto place = [&](const std::string& model, Vector3 p, float yaw) { if (kit.put(beach + model, p, yaw, true, false)) ++props; };
+    static constexpr const char* tones[]{"red", "blue", "yellow", "green"};
+    for (float x = -210; x <= 210; x += 9) {
+        if (std::abs(x) < 120) continue;
+        const auto r = hash(7300U + static_cast<std::uint32_t>(x + 300));
+        place(std::string("hut_") + tones[r % 4] + ".glb", {x, 0, std::min(beach_back_z(x) - 6, L::strando_center.z - L::strando_half_z - 22)}, 0);
+    }
+    for (const float x : {-140.0F, 140.0F}) {
+        const float z = (beach_back_z(x) + waterline_z(x)) * .5F - 8;
+        if (kit.claim({x, 0, z}, 2.5F, 4.5F, 0)) {kit.put(beach + "lifeguard_tower.glb", {x, 0, z}, 0); ++props;}
+    }
+    for (const float x : {-60.0F, 60.0F}) {
+        const float z = (beach_back_z(x) + waterline_z(x)) * .5F;
+        if (kit.claim({x, 0, z}, 5.5F, 4, 0)) {kit.put(beach + "volleyball_net.glb", {x, 0, z}, 0); ++props;}
+    }
+    for (float x = -225; x <= 225; x += 15) {
+        const auto r = hash(7400U + static_cast<std::uint32_t>(x + 300));
+        if (r % 4 == 0) continue;
+        const float back = beach_back_z(x), water = waterline_z(x);
+        const float z = back - 14 - static_cast<float>(r % 7) * ((back - water - 40) / 7.0F) - static_cast<float>((r / 7) % 5);
+        const float jx = x + static_cast<float>((r / 35) % 7) - 3;
+        if (!kit.claim({jx, 0, z}, 2.2F, 2.2F, 0)) continue;
+        place(std::string("umbrella_") + tones[(r / 3) % 4] + ".glb", {jx, 0, z}, 0);
+        place(std::string("lounger_") + tones[(r / 5) % 4] + ".glb", {jx - .9F, 0, z + 1.6F}, static_cast<float>(r % 9) - 4);
+        if (r % 3) place(std::string("lounger_") + tones[(r / 11) % 4] + ".glb", {jx + .9F, 0, z + 1.6F}, static_cast<float>(r % 7) - 3);
+    }
+    // The pier off the plaza: from the upper sand out over the water (its deck 0.6 m over its origin).
+    {
+        float z = beach_back_z(0) - 30;
+        kit.put(beach + "fishing_pier.glb", {0, L::sea_level + 1.0F, z}, 180, false);
+        ++props;
+    }
+    town->survivors += homes * 4 + 6;
+    kit.report.strando_homes += homes;
+    kit.report.beach_props += props;
+}
+
+// ------------------------------------------------------------------ Altverdo's backroads
+// The western hills' dirt tracks (world/Backroads.hpp), and what they lead to: a house on the
+// north-west point, a cabin on the west coast, a house in the dunes, a hunting cabin in the woods,
+// the fishing spot on the beach with its pier, and the overlook on the ridge. The woodland tracks
+// run between trees. The roads belong to Espera.
+namespace back = world::backroads;
+void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
+    world::Settlement* town = settlement(region, "village_espera");
+    if (!town) return;
+    const std::size_t before = town->roads.size();
+    for (const auto& track : back::tracks()) {
+        const auto pieces = thin_line(track.points, .15F, 20);
+        for (std::size_t i = 0; i + 1 < pieces.size(); ++i)
+            town->roads.push_back({pieces[i], pieces[i + 1], back::track_width, world::RoadType::Dirt});
+    }
+    kit.add_roads(std::vector<world::Road>(town->roads.begin() + static_cast<long>(before), town->roads.end()));
+    kit.report.backroad_roads += static_cast<int>(town->roads.size() - before);
+    const auto ground = [](Vector3 p) { return Vector3{p.x, world::terrain::TerrainHeight::sample(p.x, p.z), p.z}; };
+    // The woods: trees close along the woodland tracks, either side.
+    for (std::size_t t = 0; t < back::tracks().size(); ++t) {
+        const auto& track = back::tracks()[t];
+        if (!track.woods) continue;
+        for (float s = 12; s < track.length() - 8; s += 7) {
+            const auto r = hash(7600U + static_cast<std::uint32_t>(t * 1000 + static_cast<std::size_t>(s)));
+            const Vector3 p = track.at(s), h = track.heading(s), side{-h.z, 0, h.x};
+            for (const float sign : {-1.0F, 1.0F}) {
+                const float lateral = 6.5F + static_cast<float>((r >> (sign > 0 ? 0 : 4)) % 9);
+                if ((r >> (sign > 0 ? 8 : 12)) % 5 == 0) continue;
+                if (back::near(p.x + side.x * sign * lateral, p.z + side.z * sign * lateral, 2) &&
+                    lateral < back::bed_half + 4) continue;
+                kit.tree(ground({p.x + side.x * sign * lateral, 0, p.z + side.z * sign * lateral}));
+                if ((r >> 16) % 3 == 0) kit.tree(ground({p.x + side.x * sign * (lateral + 9), 0, p.z + side.z * sign * (lateral + 9) + 3}));
+            }
+        }
+    }
+    const auto facing = [](Vector3 front) { return yaw_toward(front) + 180; };
+    const auto building = [&](const std::string& model, Vector3 at, Vector3 front, float half_x, float half_z) {
+        const float yaw = facing(front);
+        if (!kit.claim(at, half_x, half_z, yaw)) return false;
+        return kit.put(model, at, yaw);
+    };
+    const auto home = [&](Vector3 at, Vector3 front, float wall, float floor) {
+        const float yaw = facing(front);
+        auto inside = to_world(at, yaw, 0, 0, -wall + 1.3F);
+        inside.y = at.y + floor + .1F;
+        kit.purpose(inside, yaw, world::BuildingPurpose::Home);
+    };
+    int cars = 0, homes = 0;
+    const auto car = [&](const char* kind, Vector3 at, float yaw) {
+        vehicle_marker(*town, std::string("vehicle_spawn_") + kind + "_altverdo_" + std::to_string(++cars), at, yaw);
+    };
+    const auto small = [&](const std::string& model, Vector3 at, float yaw) { kit.put(model, at, yaw); };
+    for (std::size_t k = 0; k < back::sites().size(); ++k) {
+        const auto& site = back::sites()[k];
+        const auto at = [&](float right, float forward) { return site.at(right, forward); };
+        const float yaw = yaw_toward(site.front);
+        switch (site.kind) {
+            case back::Spot::CliffHouse:
+                if (building(country + "farmhouse_blue.glb", at(0, -2), site.front, 5.3F, 6.0F)) {home(at(0, -2), site.front, 4, .4F); ++homes;}
+                car("hatchback", at(-8, 3), yaw + 180);
+                small(country + "boat_trailer.glb", at(9, -6), yaw + 180);
+                small(country + "woodpile.glb", at(8, -8), yaw);
+                small(country + "mailbox.glb", at(6.5F, site.flat - 1), yaw + 180);
+                small(beach + "picnic_table.glb", at(-8, -9), yaw);
+                break;
+            case back::Spot::CoastCabin:
+                if (building(country + "log_cabin.glb", at(0, -1), site.front, 4.6F, 4.9F)) {home(at(0, -1), site.front, 3, .3F); ++homes;}
+                car("truck", at(-6.5F, 3), yaw + 180);
+                small(country + "boat_trailer.glb", at(6.5F, 2), yaw + 170);
+                small(country + "woodpile.glb", at(6.2F, -3), yaw + 90);
+                small(country + "outhouse.glb", at(-6, -7), yaw);
+                small(country + "mailbox.glb", at(6.5F, site.flat - 1), yaw + 180);
+                break;
+            case back::Spot::DuneHouse:
+                if (north_piece(kit, 'B', "bungalow_sky", ground(at(0, -1)), facing(site.front), world::BuildingPurpose::Home)) ++homes;
+                car("hatchback", at(-8, 4), yaw + 180);
+                small(beach + "umbrella_blue.glb", at(7, -9), 0);
+                small(beach + "lounger_blue.glb", at(6, -7), yaw + 180);
+                small(country + "mailbox.glb", at(6.5F, site.flat - 1), yaw + 180);
+                break;
+            case back::Spot::WoodsCabin:
+                if (building(country + "log_cabin_dark.glb", at(0, -1), site.front, 4.6F, 4.9F)) {home(at(0, -1), site.front, 3, .3F); ++homes;}
+                car("truck", at(-6.5F, 3), yaw + 180);
+                small(country + "woodpile.glb", at(6.2F, -2), yaw + 90);
+                prop(kit, "assets/verda/survival/runtime/Shelter_tent.glb", at(6, -8), yaw, 1.8F);
+                small(country + "deer_stand.glb", ground(at(-18, -26)), yaw + 30);
+                for (int i = 0; i < 8; ++i) kit.tree(ground(at(-24.0F + static_cast<float>(i % 4) * 14, -18.0F - static_cast<float>(i / 4) * 12)));
+                break;
+            case back::Spot::Fishing: {
+                // The pier out from the pad's sea edge; the fishers' shack, a boat, the fire, a bench.
+                const Vector3 land = at(0, site.flat - 2);
+                kit.put(beach + "fishing_pier.glb", {land.x, world::layout::sea_level + 1.4F, land.z}, yaw, false);
+                kit.put(shacks + "Shack A.glb", at(-8, -4), yaw + 180);
+                small(country + "boat_trailer.glb", at(7, -5), yaw + 160);
+                prop(kit, "assets/verda/survival/runtime/bonfire.glb", at(3, -2), 0, 1.2F);
+                small(beach + "picnic_table.glb", at(-3, 4), yaw + 90);
+                car("truck", at(-6, -10), yaw);
+                ++kit.report.beach_props;
+                break;
+            }
+            case back::Spot::RoadBungalow:
+                // Back from the road on its lot, the car on the drive, a mailbox at the verge.
+                if (north_piece(kit, 'B', k % 2 ? "bungalow_sage" : "bungalow_cream", ground(at(0, -2)), facing(site.front), world::BuildingPurpose::Home)) ++homes;
+                car("hatchback", at(-7.5F, 1), yaw + 180);
+                small(country + "mailbox.glb", at(6, site.flat - 1), yaw + 180);
+                small(beach + "picnic_table.glb", at(7.5F, -6), yaw);
+                kit.tree(ground(at(-9, -9)));
+                break;
+            case back::Spot::RoadTrailer: {
+                // The long side to the road, a pickup beside it, the woodpile and a privy behind.
+                const Vector3 along{-site.front.z, 0, site.front.x};
+                if (mountain_trailer(kit, *town, ground(at(0, -1)), along, 7700U + static_cast<std::uint32_t>(k), std::string("vehicle_spawn_truck_altverdo_lot_") + std::to_string(k), true)) ++homes;
+                small(country + "woodpile.glb", at(6, -7), yaw + 90);
+                small(country + "outhouse.glb", at(-6, -8), yaw);
+                small(country + "mailbox.glb", at(6, site.flat - 1), yaw + 180);
+                break;
+            }
+            case back::Spot::Overlook:
+                // The pull-off with the view (the track ends on its pad): viewers at the edge, picnic tables, a lamp.
+                for (const float r : {-4.0F, 4.0F}) small(beach + "coin_viewer.glb", at(r, site.flat - 2), yaw + 180);
+                for (const float r : {-9.0F, 9.0F}) small(beach + "picnic_table.glb", at(r, 4), yaw);
+                kit.put(urban + "Traffic lights/street_light.glb", at(-12, -8), yaw);
+                for (const float r : {-15.0F, 15.0F}) kit.tree(ground(at(r, -12)));
+                car("hatchback", at(4, -4), yaw + 90);
+                break;
+        }
+    }
+    if (town->survivors > 0) town->survivors += homes * 4;   // (0: the town's homes are all lived in)
+    kit.report.backroad_homes += homes;
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -3830,6 +4136,9 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     garden_quarter(kit, region);
     // After those (new pieces only): the Chicago blocks east of La Levita.
     east_blocks(kit, region);
+    // After those (new pieces only): Espera Strando on the north beach, and Altverdo's backroads.
+    espera_strando(kit, region);
+    altverdo_backroads(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

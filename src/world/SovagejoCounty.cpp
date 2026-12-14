@@ -48,8 +48,10 @@ constexpr std::array<TrackDef, 7> track_defs{{
     {"Suda vojeto", From::Homesteads, -1, 0, {{{-1790, 265}, {-1768, 265}, {-1752, 264}, {-1736, 263}}}, 4, 7},
 }};
 
+} // namespace
+
 // Centripetal Catmull-Rom through the points, resampled every `step` metres.
-std::vector<Vector2> spline(const std::vector<Vector2>& p) {
+std::vector<Vector2> spline(const std::vector<Vector2>& p, float step) {
     const auto len = [](Vector2 a, Vector2 b) { return std::hypot(a.x - b.x, a.y - b.y); };
     std::vector<Vector2> padded;
     padded.push_back({2 * p[0].x - p[1].x, 2 * p[0].y - p[1].y});
@@ -88,6 +90,7 @@ std::vector<Vector2> spline(const std::vector<Vector2>& p) {
     return out;
 }
 
+namespace {
 struct Plan {
     std::vector<Track> tracks;
     std::vector<std::vector<float>> band;   // per track, per sample: the banks' width
@@ -161,7 +164,7 @@ const Plan& plan() {
                     if (dd < best) {best = dd; start_y = q.y; bends[0] = {q.x, q.z};}
                 }
             }
-            const auto pts = spline(bends);
+            const auto pts = spline(bends, step);
             const std::size_t n = pts.size();
             std::vector<float> s(n, 0), nat(n, 0), h(n, 0);
             for (std::size_t i = 0; i < n; ++i) {

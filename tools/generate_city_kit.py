@@ -4836,6 +4836,173 @@ def truck_park():
 
 
 # ---------------------------------------------------------------- the kit
+# ---------------------------------------------------------------- the north beach
+# Espera Strando's beach and Altverdo's backroads (world/Backroads.hpp): umbrellas and loungers,
+# the lifeguard tower, the beach huts, the ice-cream kiosk, a volleyball net, the fishing pier, the
+# overlook's coin viewer and picnic tables.
+def canopy(b, mats, cx, cz, y0, r, rise, sides=12):
+    """A striped umbrella canopy: a shallow cone, both faces, alternating colours."""
+    for k in range(sides):
+        m = mats[k % len(mats)]
+        a0, a1 = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
+        p0 = (cx + r * math.sin(a0), y0, cz + r * math.cos(a0))
+        p1 = (cx + r * math.sin(a1), y0, cz + r * math.cos(a1))
+        top = (cx, y0 + rise, cz)
+        mid = (a0 + a1) / 2
+        n = (math.sin(mid) * rise, r, math.cos(mid) * rise)
+        length = math.sqrt(sum(c * c for c in n))
+        n = tuple(c / length for c in n)
+        b.raw(m, [p0, p1, top, top], n, [(0, 0), (1, 0), (.5, 1), (.5, 1)])
+        b.raw(m, [p1, p0, top, top], tuple(-c for c in n), [(1, 0), (0, 0), (.5, 1), (.5, 1)])
+
+
+def beach_umbrella(colour, seed):
+    """A beach umbrella: a white pole, a striped canopy 2.4 m across."""
+    b = Builder()
+    b.material("pole", flat((236, 236, 230), 3), 1, 1)
+    b.material("a", flat(colour, 4, seed), 1, 1)
+    b.material("b", flat((246, 244, 236), 3, seed + 1), 1, 1)
+    b.solid((-.03, 0, -.03), (.03, 2.35, .03), "pole")
+    canopy(b, ("a", "b"), 0, 0, 1.95, 1.2, .38)
+    return b
+
+
+def lounger(colour, seed):
+    """A sun lounger (along Z, the back raised at +Z)."""
+    b = Builder()
+    b.material("frame", flat((226, 226, 222), 3), 1, 1)
+    b.material("cloth", stripes(colour, (246, 244, 236), width=6, seed=seed), .6, .6)
+    for x in (-.3, .27):
+        for z in (-.9, .85):
+            b.solid((x, 0, z), (x + .03, .3, z + .03), "frame")
+    b.solid((-.32, .3, -.92), (.32, .34, .45), "cloth")
+    b.raw("cloth", [(-.32, .34, .45), (.32, .34, .45), (.32, .8, .95), (-.32, .8, .95)], (0, .74, -.67), [(0, 0), (1, 0), (1, 1), (0, 1)])
+    b.raw("cloth", [(.32, .34, .45), (-.32, .34, .45), (-.32, .8, .95), (.32, .8, .95)], (0, -.74, .67), [(0, 0), (1, 0), (1, 1), (0, 1)])
+    return b
+
+
+def lifeguard_tower(seed=711):
+    """The lifeguard tower (front -Z, toward the sea): a hut on stilts, a ramp up its back, a red
+    and white flag, a rescue buoy on the rail."""
+    b = Builder()
+    b.material("wood", flat((236, 232, 222), 4, seed), 1, 1)
+    b.material("trim", flat((206, 40, 36), 4, seed + 1), 1, 1)
+    b.material("glass", flat((120, 160, 180), 3), 1, 1)
+    b.material("deck", wood(), 1.5, 1.5)
+    b.material("roof", flat((206, 40, 36), 4, seed + 2), 1, 1)
+    for x in (-1.3, 1.15):
+        for z in (-1.3, 1.15):
+            b.solid((x, 0, z), (x + .15, 2.2, z + .15), "wood")
+    b.solid((-1.6, 2.2, -1.9), (1.6, 2.35, 1.5), "deck")
+    b.box((-1.2, 2.35, -.9), (1.2, 4.3, 1.3), {'+x': "wood", '-x': "wood", '+z': "wood"})
+    b.box((-1.2, 3.3, -.92), (1.2, 4.1, -.9), {'-z': "glass"})
+    b.box((-1.2, 2.35, -.92), (1.2, 3.3, -.9), {'-z': "trim"})
+    b.solid((-1.5, 4.3, -1.2), (1.5, 4.45, 1.6), "roof")
+    b.solid((-1.6, 2.35, -1.95), (1.6, 3.3, -1.9), "trim")
+    for k in range(10):
+        b.solid((-.5, .22 * k, 1.5 + (10 - k) * .42), (.5, .22 * k + .08, 1.5 + (11 - k) * .42), "deck")
+    b.solid((1.45, 2.35, -1.85), (1.52, 5.6, -1.78), "wood")
+    b.solid((1.52, 5.0, -1.84), (2.3, 5.5, -1.80), "trim")
+    b.ring("trim", -.9, -1.95, .28, .28, 2.6, 2.75, 10)
+    return b
+
+
+def beach_hut(colour, seed):
+    """A beach hut: a striped wooden cabin under a gable, its door toward -Z (the beach)."""
+    b = Builder()
+    b.material("boards", stripes(colour, (246, 244, 236), width=10, seed=seed), 1.2, 1.2)
+    b.material("roof", flat(shade(colour, -50), 4, seed + 1), 1, 1)
+    b.material("door", flat((246, 244, 236), 3), 1, 1)
+    b.material("deck", wood(), 1.5, 1.5)
+    b.solid((-1.3, 0, -1.6), (1.3, .2, 1.2), "deck")
+    b.solid((-1.1, .2, -1.0), (1.1, 2.3, 1.1), "boards")
+    b.box((-.45, .2, -1.02), (.45, 2.0, -1.0), {'-z': "door"})
+    gable(b, "boards", "roof", -1.12, 1.12, 2.3, .8, -1.02, 1.12, overhang=.18)
+    return b
+
+
+def ice_cream_kiosk(seed=721):
+    """Glaciaĵejo, the ice-cream kiosk: a counter under a striped awning, a cone on the roof."""
+    b = Builder()
+    b.material("body", flat((246, 236, 220), 4, seed), 1, 1)
+    b.material("awning", stripes((232, 92, 140), (246, 244, 236), width=8, seed=seed), .8, .8)
+    b.material("counter", flat((90, 170, 190), 4, seed + 1), 1, 1)
+    b.material("cone", flat((214, 170, 100), 6, seed + 2), 1, 1)
+    b.material("scoop", flat((240, 170, 196), 4, seed + 3), 1, 1)
+    b.material("dark", flat((40, 40, 44), 3), 1, 1)
+    b.solid((-2.0, 0, -1.4), (2.0, 2.8, 1.4), "body")
+    b.box((-1.6, 1.0, -1.42), (1.6, 2.1, -1.4), {'-z': "dark"})
+    b.solid((-1.8, 0, -1.8), (1.8, 1.05, -1.4), "counter")
+    b.raw("awning", [(-2.2, 2.7, -1.4), (2.2, 2.7, -1.4), (2.2, 2.2, -2.4), (-2.2, 2.2, -2.4)], (0, .89, -.45), [(0, 0), (5, 0), (5, 1.3), (0, 1.3)])
+    b.raw("awning", [(2.2, 2.7, -1.4), (-2.2, 2.7, -1.4), (-2.2, 2.2, -2.4), (2.2, 2.2, -2.4)], (0, -.89, .45), [(0, 0), (5, 0), (5, 1.3), (0, 1.3)])
+    b.solid((-2.1, 2.8, -1.5), (2.1, 2.95, 1.5), "counter")
+    b.ring("cone", 0, 0, .05, .35, 2.95, 3.9, 10)
+    b.dome("scoop", 0, 0, .42, 3.9, courses=4, sides=10)
+    return b
+
+
+def volleyball_net():
+    """A beach volleyball net between two posts (across X), 9 m wide."""
+    b = Builder()
+    b.material("post", flat((226, 226, 222), 3), 1, 1)
+    b.material("net", checker((30, 30, 34), (196, 196, 190), cells=8), .4, .4)
+    b.material("tape", flat((246, 244, 236), 2), 1, 1)
+    for x in (-4.8, 4.7):
+        b.solid((x, 0, -.05), (x + .1, 2.55, .05), "post")
+    b.box((-4.7, 1.55, -.01), (4.7, 2.35, .01), {'-z': "net", '+z': "net"})
+    b.solid((-4.7, 2.35, -.02), (4.7, 2.43, .02), "tape")
+    return b
+
+
+def fishing_pier(length=90.0, seed=731):
+    """A wooden fishing pier (from its land end at z 0 out along +Z, across the sand and out over the
+    water): a 3 m deck on piles, rails both sides, benches and a cleat at the far end. The deck stands at y 0.6."""
+    b = Builder()
+    b.material("deck", wood(), 1.5, 1.5)
+    b.material("pile", flat((88, 70, 52), 6, seed), 1, 1)
+    b.material("rail", flat((140, 112, 80), 5, seed + 1), 1, 1)
+    deck = .6
+    b.solid((-1.5, deck - .2, 0), (1.5, deck, length), "deck")
+    z = 3.0
+    while z < length:
+        for x in (-1.4, 1.2):
+            b.solid((x, deck - 8.0, z), (x + .2, deck - .2, z + .2), "pile")
+        z += 5.0
+    for x in (-1.5, 1.42):
+        b.solid((x, deck, 2.0), (x + .08, deck + 1.0, length), "rail")
+    for zz in range(4, int(length) + 1, 4):
+        for x in (-1.5, 1.42):
+            b.solid((x - .02, deck, zz - .06), (x + .1, deck + 1.0, zz + .06), "rail")
+    b.solid((-1.2, deck, length - 3.0), (-.6, deck + .45, length - 1.0), "rail")
+    b.solid((.6, deck, length - 3.0), (1.2, deck + .45, length - 1.0), "rail")
+    return b
+
+
+def coin_viewer(seed=741):
+    """A coin-operated viewer on a post, looking toward -Z."""
+    b = Builder()
+    b.material("metal", flat((54, 110, 86), 4, seed), 1, 1)
+    b.material("dark", flat((30, 32, 34), 3), 1, 1)
+    b.solid((-.2, 0, -.2), (.2, .08, .2), "metal")
+    b.ring("metal", 0, 0, .06, .06, .08, 1.15, 8)
+    b.solid((-.16, 1.15, -.34), (.16, 1.42, .2), "metal")
+    b.solid((-.1, 1.2, -.4), (.1, 1.36, -.34), "dark")
+    b.solid((-.2, 1.24, .2), (.2, 1.36, .26), "dark")
+    return b
+
+
+def picnic_table(seed=751):
+    """A wooden picnic table with its benches (along X)."""
+    b = Builder()
+    b.material("wood", wood(), 1.5, 1.5)
+    b.solid((-.9, .72, -.4), (.9, .78, .4), "wood")
+    for z in (-.72, .58):
+        b.solid((-.9, .42, z), (.9, .47, z + .14), "wood")
+    for x in (-.75, .65):
+        b.solid((x, 0, -.75), (x + .1, .72, .75), "wood")
+    return b
+
+
 def kit():
     pieces = []  # (relative path, builder, id, name, category, footprint w, d, h)
     def add(path, builder, ident, name, category, w, d, h):
@@ -4959,6 +5126,17 @@ def kit():
     add("ground/truck_park.glb", truck_park(), "city_truck_park", "Truck Park - 18 drive-in rig bays (84 x 32 m)", "BuildingPart", 84, 32, .16)
     add("ground/intersection_12.glb", intersection(12), "city_intersection_12", "Street Intersection 12 m (crosswalks)", "Road", 12, 12, .1)
     add("ground/intersection_16.glb", intersection(16), "city_intersection_16", "Street Intersection 16 m (crosswalks)", "Road", 16, 16, .1)
+    # The north beach (Espera Strando) and Altverdo's backroads.
+    for tone, colour, seed in (("red", (214, 54, 48), 701), ("blue", (40, 104, 186), 702), ("yellow", (236, 190, 40), 703), ("green", (46, 150, 96), 704)):
+        add(f"beach/umbrella_{tone}.glb", beach_umbrella(colour, seed), f"city_beach_umbrella_{tone}", f"Beach umbrella ({tone} stripes)", "BuildingPart", 2.4, 2.4, 2.35)
+        add(f"beach/lounger_{tone}.glb", lounger(colour, seed), f"city_beach_lounger_{tone}", f"Sun lounger ({tone})", "BuildingPart", .7, 1.95, .8)
+        add(f"beach/hut_{tone}.glb", beach_hut(colour, seed + 10), f"city_beach_hut_{tone}", f"Beach hut ({tone} stripes)", "BuildingPart", 2.6, 2.8, 3.2)
+    add("beach/lifeguard_tower.glb", lifeguard_tower(), "city_beach_lifeguard_tower", "Lifeguard tower (hut on stilts, ramp)", "BuildingPart", 3.9, 7.4, 5.6)
+    add("beach/ice_cream_kiosk.glb", ice_cream_kiosk(), "city_beach_ice_cream_kiosk", "Glaciaĵejo - ice-cream kiosk", "BuildingPart", 4.4, 4.4, 4.3)
+    add("beach/volleyball_net.glb", volleyball_net(), "city_beach_volleyball_net", "Beach volleyball net", "BuildingPart", 9.6, .1, 2.55)
+    add("beach/fishing_pier.glb", fishing_pier(), "city_beach_fishing_pier", "Fishing pier (90 m, on piles)", "BuildingPart", 3.0, 90.0, 8.6)
+    add("beach/coin_viewer.glb", coin_viewer(), "city_beach_coin_viewer", "Coin-operated viewer", "BuildingPart", .4, .66, 1.42)
+    add("beach/picnic_table.glb", picnic_table(), "city_beach_picnic_table", "Picnic table", "BuildingPart", 1.8, 1.6, .78)
     return pieces
 
 

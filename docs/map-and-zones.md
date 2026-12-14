@@ -13,6 +13,7 @@ Open the map with the **MAP · M** button at the top right, or the **M** key. Cl
 - **You** are the yellow arrow, pointing the way you face. The panel names your current zone and your position.
 - **Battle Royale** also draws the zone (blue) and the next circle (white, with a dashed line to it when you are outside it), and while the helicopters fly, their route across the island (yellow, dashed) with the three of them on it.
 - **It's modal, but the world keeps running**, as in PUBG. Open it somewhere safe.
+- **Extent:** ±2,750 m, so the north coast and its beach fit ([Espera Strando](espera-strando.md)).
 - **Cost:** the map image is baked once (320×320 terrain samples), the first time the map opens.
 
 `game::MapScreen` (`src/game/MapScreen.cpp`) handles the drawing and touch input.
