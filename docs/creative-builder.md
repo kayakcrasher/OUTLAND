@@ -65,6 +65,17 @@ shows the next piece before you click. With levelling on (the default) the land 
 is cut and filled to a straight grade between its ends, easing back into the hills over 5 m
 either side. Each piece is one undo step. LEFT CLICK in BUILD removes a road like anything else.
 
+Your roads are real roads. When a game starts (Explore or the campaign), everything that drives
+builds its road network from the map, yours included: residents drive along them to and from
+their homes and work, and the police, ambulances, pizza drivers and Battle Royale bots route
+over them. A street only gets traffic when it's on somebody's way, so give it something at
+the end. A house built beside it becomes a home with a family whose car parks at its kerb.
+For the bus, put a **Bus Shelter (transit)** within 15 m of the road (search "bus" under E):
+Linio 1 calls at every shelter by a road, in order round the island. The builder itself has no
+traffic, so you see this the next time you play.
+(`tests/integration/creator/test_builder_roads.cpp` draws a street on the real island, puts a
+house and a shelter on it, and sees a bus call there and the house's kerb on the new street.)
+
 ### Build
 
 The ghost goes on the ground, on top of a building or model the crosshair hits, or beside it when

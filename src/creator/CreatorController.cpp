@@ -4,6 +4,7 @@
 
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/terrain/TerrainEdits.hpp"
 
 #include <raymath.h>
 
@@ -554,6 +555,46 @@ bool CreatorController::aim_preview(const world::VerdaRegion& region,Ray ray) {
     target.y+=state_.placement_height;
     preview_.position=target;preview_.rotation_y=state_.placement_yaw;preview_.valid=true;
     check_preview_collision(region);
+    return true;
+}
+
+Vector3 CreatorController::snap_road_point(const world::VerdaRegion& region,Vector3 point,float reach) const {
+    float best=reach;Vector3 snapped=point;
+    for(const auto& town:region.settlements()) for(const auto& road:town.roads) {
+        if(road.type==world::RoadType::Highway) continue;   // a divided highway is joined at its interchanges
+        for(const Vector3 end:{road.start,road.end}) {
+            const float d=std::hypot(end.x-point.x,end.z-point.z);
+            if(d<best*.8F) {best=d/.8F;snapped=end;}
+        }
+        const float dx=road.end.x-road.start.x,dz=road.end.z-road.start.z,l2=dx*dx+dz*dz;
+        if(l2<1e-4F) continue;
+        const float t=std::clamp(((point.x-road.start.x)*dx+(point.z-road.start.z)*dz)/l2,0.0F,1.0F);
+        const Vector3 q{road.start.x+dx*t,0,road.start.z+dz*t};
+        const float d=std::hypot(q.x-point.x,q.z-point.z);
+        if(d<best) {best=d;snapped=q;}
+    }
+    if(best>=reach && state_.grid_step>0) {
+        snapped.x=std::round(snapped.x/state_.grid_step)*state_.grid_step;
+        snapped.z=std::round(snapped.z/state_.grid_step)*state_.grid_step;
+    }
+    return {snapped.x,world::terrain::TerrainHeight::sample(snapped.x,snapped.z),snapped.z};
+}
+
+bool CreatorController::lay_road(world::VerdaRegion& region,Vector3 a,Vector3 b,int kind,float width,bool grade) const {
+    auto& towns=region.editable_settlements();
+    if(towns.empty() || std::hypot(b.x-a.x,b.z-a.z)<2 || !std::isfinite(width) || width<=0) return false;
+    a.y=world::terrain::TerrainHeight::sample(a.x,a.z);b.y=world::terrain::TerrainHeight::sample(b.x,b.z);
+    if(grade) world::terrain::TerrainEdits::grade(a,b,width*.5F+.75F,5);
+    std::size_t near=0;float nearest=std::numeric_limits<float>::max();
+    for(std::size_t t=0;t<towns.size();++t) {
+        const float d=std::hypot(towns[t].center.x-a.x,towns[t].center.z-a.z);
+        if(d<nearest) {nearest=d;near=t;}
+    }
+    world::Road road;
+    road.start={a.x,world::terrain::TerrainHeight::sample(a.x,a.z),a.z};
+    road.end={b.x,world::terrain::TerrainHeight::sample(b.x,b.z),b.z};
+    road.width=width;road.type=static_cast<world::RoadType>(std::clamp(kind,0,2));
+    towns[near].roads.push_back(road);
     return true;
 }
 

@@ -6268,48 +6268,13 @@ void Renderer::run() {
                         if(IsKeyPressed(KEY_LEFT_BRACKET)) state.road_width=std::max(3.0F,state.road_width-1);
                         if(IsKeyPressed(KEY_G)) state.road_grade=!state.road_grade;
                         if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) state.road_open=false;
-                        if(builder_cursor_on) {
-                            // Ends snap onto a road within 6 m: its end first, else its nearest point.
-                            float best=6;Vector3 snapped=builder_cursor;
-                            for(const auto& town:verda_region.settlements()) for(const auto& road:town.roads) {
-                                if(road.type==world::RoadType::Highway) continue;
-                                for(const Vector3 end:{road.start,road.end}) {
-                                    const float d=std::hypot(end.x-builder_cursor.x,end.z-builder_cursor.z);
-                                    if(d<best*.8F) {best=d/.8F;snapped=end;}
-                                }
-                                const float dx=road.end.x-road.start.x,dz=road.end.z-road.start.z,l2=dx*dx+dz*dz;
-                                if(l2<1e-4F) continue;
-                                const float t=std::clamp(((builder_cursor.x-road.start.x)*dx+(builder_cursor.z-road.start.z)*dz)/l2,0.0F,1.0F);
-                                const Vector3 q{road.start.x+dx*t,0,road.start.z+dz*t};
-                                const float d=std::hypot(q.x-builder_cursor.x,q.z-builder_cursor.z);
-                                if(d<best) {best=d;snapped=q;}
-                            }
-                            if(best>=6 && state.grid_step>0) {
-                                snapped.x=std::round(snapped.x/state.grid_step)*state.grid_step;snapped.z=std::round(snapped.z/state.grid_step)*state.grid_step;
-                            }
-                            builder_cursor={snapped.x,world::terrain::TerrainHeight::sample(snapped.x,snapped.z),snapped.z};
-                        }
+                        if(builder_cursor_on) builder_cursor=creator_controller.snap_road_point(verda_region,builder_cursor);
                         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && builder_cursor_on) {
                             if(!state.road_open) {builder_road_from=builder_cursor;state.road_open=true;}
                             else if(std::hypot(builder_cursor.x-builder_road_from.x,builder_cursor.z-builder_road_from.z)<2) {builder_note="Too short - pick a point further on";builder_note_time=2;}
                             else {
                                 const Vector3 a=builder_road_from,b=builder_cursor;
-                                const bool laid=creator_session.edit(verda_region,[&]{
-                                    auto& towns=verda_region.editable_settlements();
-                                    if(towns.empty()) return false;
-                                    if(state.road_grade) world::terrain::TerrainEdits::grade(a,b,state.road_width*.5F+.75F,5);
-                                    std::size_t near=0;float nearest=std::numeric_limits<float>::max();
-                                    for(std::size_t t=0;t<towns.size();++t) {
-                                        const float d=std::hypot(towns[t].center.x-a.x,towns[t].center.z-a.z);
-                                        if(d<nearest) {nearest=d;near=t;}
-                                    }
-                                    world::Road road;
-                                    road.start={a.x,world::terrain::TerrainHeight::sample(a.x,a.z),a.z};
-                                    road.end={b.x,world::terrain::TerrainHeight::sample(b.x,b.z),b.z};
-                                    road.width=state.road_width;road.type=static_cast<world::RoadType>(state.road_kind);
-                                    towns[near].roads.push_back(road);
-                                    return true;
-                                });
+                                const bool laid=creator_session.edit(verda_region,[&]{return creator_controller.lay_road(verda_region,a,b,state.road_kind,state.road_width,state.road_grade);});
                                 if(laid) {
                                     builder_road_from={b.x,world::terrain::TerrainHeight::sample(b.x,b.z),b.z};
                                     foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();

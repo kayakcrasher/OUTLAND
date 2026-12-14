@@ -1066,6 +1066,12 @@ if(OUTLAND_BUILD_TESTS)
         target_compile_options(outland_creator_session_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         add_test(NAME outland_creator_session_tests COMMAND outland_creator_session_tests)
 
+        add_executable(outland_builder_roads_tests tests/integration/creator/test_builder_roads.cpp)
+        target_link_libraries(outland_builder_roads_tests PRIVATE outland_render)
+        target_compile_options(outland_builder_roads_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_builder_roads_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_builder_roads_tests COMMAND outland_builder_roads_tests)
+
         add_executable(outland_creator_touch_tests tests/integration/creator/test_creator_touch_ui.cpp)
         target_link_libraries(outland_creator_touch_tests PRIVATE outland_render)
         target_compile_options(outland_creator_touch_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

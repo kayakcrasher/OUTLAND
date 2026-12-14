@@ -119,6 +119,14 @@ public:
     // PC builder (crosshair): the ghost goes where the ray lands, on the ground, on top of a
     // building or model it hits, or beside it when the ray meets a wall - like stacking blocks.
     bool aim_preview(const world::VerdaRegion& region,Ray ray);
+    // ROAD tool. A point snapped onto a road within `reach` metres (a road's end first, else its
+    // nearest point) so new roads join the network; elsewhere onto the grid when it's on. Its
+    // height is the land's.
+    [[nodiscard]] Vector3 snap_road_point(const world::VerdaRegion& region,Vector3 point,float reach=6.0F) const;
+    // A road from a to b (kind: 0 dirt, 1 gravel, 2 asphalt) in the nearest town, the land under
+    // it graded straight between its ends first when `grade`. False when a and b are under 2 m apart.
+    bool lay_road(world::VerdaRegion& region,Vector3 a,Vector3 b,int kind,float width,bool grade) const;
+
     // The terrain and road tools: no model ghost.
     void hide_preview() {preview_.valid=false;}
 
