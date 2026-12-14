@@ -6268,11 +6268,11 @@ ASSET "creator_city_radio_station_popolko_kit1" 0 "assets/verda/city/civic/radio
 ASSET "creator_city_radio_station_kantrio_kit1" 0 "assets/verda/city/civic/radio_station_kantrio.glb" -1801.7251 13.8896255 233.75 18 28.3500004 13.3999996 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_radio_station_roko_kit1" 0 "assets/verda/city/civic/radio_station_roko.glb" 21.8500004 6 -1665.88501 18 40.3499985 11.1999998 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_radio_station_disko_kit1" 0 "assets/verda/city/civic/radio_station_disko.glb" 1731.84998 6 -265.899994 18 32.3499985 11.1999998 -0 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_gun_shop_kit1" 0 "assets/verda/city/civic/gun_shop.glb" 187.149994 0 18 12.1999998 4.4000001 9.19999981 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_gun_shop_kit2" 0 "assets/verda/city/civic/gun_shop.glb" 12 6 -1934.1499 12.1999998 4.4000001 9.19999981 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_gun_shop_kit3" 0 "assets/verda/city/civic/gun_shop.glb" 1615.8501 6 -412 12.1999998 4.4000001 9.19999981 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_gun_shop_kit4" 0 "assets/verda/city/civic/gun_shop.glb" 165.850006 6 1812 12.1999998 4.4000001 9.19999981 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_gun_shop_kit5" 0 "assets/verda/city/civic/gun_shop.glb" -1615.8501 14.0573664 430 12.1999998 4.4000001 9.19999981 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_gun_shop_kit1" 0 "assets/verda/city/civic/gun_shop.glb" 187.149994 0 18 12.1999998 12.6000004 9.19999981 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_gun_shop_kit2" 0 "assets/verda/city/civic/gun_shop.glb" 12 6 -1934.1499 12.1999998 12.6000004 9.19999981 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_gun_shop_kit3" 0 "assets/verda/city/civic/gun_shop.glb" 1615.8501 6 -412 12.1999998 12.6000004 9.19999981 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_gun_shop_kit4" 0 "assets/verda/city/civic/gun_shop.glb" 165.850006 6 1812 12.1999998 12.6000004 9.19999981 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_gun_shop_kit5" 0 "assets/verda/city/civic/gun_shop.glb" -1615.8501 14.0573664 430 12.1999998 12.6000004 9.19999981 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_white_kit23" 0 "assets/verda/residential/houses/house_white.glb" -20 6 -1660.90002 14.4200001 9.02999973 20.1700001 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_blue_kit21" 0 "assets/verda/residential/houses/house_blue.glb" 1730 6 -539.099976 14.4200001 9.02999973 20.1700001 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_sage_kit15" 0 "assets/verda/residential/houses/house_sage.glb" 320 6 1660.90002 14.4200001 9.02999973 20.1700001 180 255 255 255 255 80 80 80 255 1

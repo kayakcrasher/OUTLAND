@@ -2155,19 +2155,171 @@ def radio_station(style):
     return b
 
 
+def verda_flag(w=128, h=64, seed=211):
+    """The Verdan flag (game::culture::flag_image): five stripes green-white-green-white-green, a
+    white equilateral triangle at the hoist rimmed in green, a green five-pointed star in it."""
+    green, white = (0, 153, 0), (246, 246, 240)
+    c = Canvas(w, h, color=white, seed=seed)
+    band = h / 5
+    for k in (0, 2, 4):
+        c.rect(0, round(k * band), w, round((k + 1) * band), green)
+    tip = h * 3 ** .5 / 2
+    def fill(poly, color):
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        for y in range(max(0, int(min(ys))), min(h, int(max(ys)) + 1)):
+            for x in range(max(0, int(min(xs))), min(w, int(max(xs)) + 1)):
+                px, py, inside = x + .5, y + .5, False
+                for i in range(len(poly)):
+                    (x0, y0), (x1, y1) = poly[i], poly[i - 1]
+                    if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0):
+                        inside = not inside
+                if inside:
+                    c.px[y * w + x] = color
+    fill([(0, -2), (tip + 3, h / 2), (0, h + 2)], green)
+    fill([(0, 1), (tip - 1, h / 2), (0, h - 1)], white)
+    fill(star_points(tip / 3, h / 2, h * .16, h * .065), green)
+    c.noise(2)
+    return c
+
+
+def star_points(cx, cy, outer, inner, points=5, turn=-math.pi / 2):
+    out = []
+    for k in range(points * 2):
+        r = outer if k % 2 == 0 else inner
+        a = turn + k * math.pi / points
+        out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def facing(corners, normal):
+    """Corners in the order that makes them face `normal` (counter-clockwise seen from there)."""
+    a, b, c = corners[0], corners[1], corners[2]
+    u = [b[i] - a[i] for i in range(3)]
+    v = [c[i] - a[i] for i in range(3)]
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    return sum(n[i] * normal[i] for i in range(3)) > 0
+
+
+def panel(b, material, tl, tr, br, bl, normal, both=False):
+    """A picture on a flat quad: the whole texture once, its top edge tl-tr (a flag, a mural)."""
+    corners, uvs = [tl, tr, br, bl], [(0, 0), (1, 0), (1, 1), (0, 1)]
+    if not facing(corners, normal):
+        corners, uvs = corners[::-1], uvs[::-1]
+    b.raw(material, corners, normal, uvs)
+    if both:
+        b.raw(material, corners[::-1], tuple(-n for n in normal), uvs[::-1])
+
+
+def star(b, material, cx, cy, z, outer, inner, outward=-1):
+    """A five-pointed star standing on the wall at z (facing -z for outward -1, +z for +1)."""
+    pts = star_points(cx, cy, outer, inner, turn=math.pi / 2)
+    normal = (0, 0, outward)
+    for k in range(10):
+        p, q = pts[k], pts[(k + 1) % 10]
+        tri = [(cx, cy, z), (p[0], p[1], z), (q[0], q[1], z), (q[0], q[1], z)]
+        if not facing(tri, normal):
+            tri = [tri[0], tri[2], tri[1], tri[1]]
+        b.raw(material, tri, normal, [(.5, .5), (0, 0), (1, 0), (1, 0)])
+
+
+def blob(b, materials, cx, cz, cy, rx, ry, courses=8, sides=12):
+    """An upright ellipsoid in stacked courses (PSX-chunky); materials alternate course by course."""
+    for c in range(courses):
+        t0, t1 = -math.pi / 2 + math.pi * c / courses, -math.pi / 2 + math.pi * (c + 1) / courses
+        b.ring(materials[c % len(materials)], cx, cz, max(.001, rx * math.cos(t0)), max(.001, rx * math.cos(t1)),
+               cy + ry * math.sin(t0), cy + ry * math.sin(t1), sides)
+
+
+def mascot_armadillo(b, cx, cz, y0):
+    """Armo, Armilejo's mascot: a big cute armadillo (about 4.5 m) standing upright and facing -Z,
+    banded shell, pale belly, big shiny eyes, pointy ears and blushing cheeks, a green bandana, a
+    gold star on the chest, an AK at the hip with its muzzle to its right (+X), and a Verdan flag
+    on a pole in its left paw (-X), flying out with the hoist at the pole."""
+    for name, rgb in (("shell", (168, 132, 100)), ("shell_dark", (120, 90, 66)), ("belly", (236, 214, 184)),
+                      ("eye", (250, 250, 250)), ("pupil", (16, 16, 20)), ("nose", (60, 36, 40)),
+                      ("blush", (244, 150, 166)), ("bandana", (0, 140, 30)), ("ak_wood", (140, 70, 30)),
+                      ("ak_metal", (34, 34, 38))):
+        if name not in b.materials:
+            b.material(name, flat(rgb, 2), 1, 1)
+    shell = ["shell", "shell_dark"]
+    # Feet, stubby legs, the tail.
+    for sx in (-1, 1):
+        b.solid((cx + sx * .45 - .3, y0, cz - .75), (cx + sx * .45 + .3, y0 + .28, cz + .25), "shell_dark")
+        b.ring("shell", cx + sx * .45, cz, .3, .3, y0 + .25, y0 + .9, 10)
+    b.solid((cx - .18, y0, cz + .7), (cx + .18, y0 + .5, cz + 1.6), "shell_dark")
+    b.solid((cx - .1, y0, cz + 1.6), (cx + .1, y0 + .3, cz + 2.1), "shell")
+    # The body: a banded shell with the pale belly bulging out of the front.
+    body_y = y0 + 2.0
+    blob(b, shell, cx, cz, body_y, 1.05, 1.25, courses=9)
+    blob(b, ["belly"], cx, cz - .45, body_y - .05, .78, 1.0, courses=8)
+    star(b, "gold", cx, body_y + .72, cz - 1.07, .2, .08)
+    # A green bandana for a neck, then the head.
+    b.ring("bandana", cx, cz, .62, .55, body_y + 1.12, body_y + 1.35, 12)
+    hy, hz = body_y + 1.85, cz - .15
+    blob(b, ["shell", "shell_dark"], cx, hz, hy, .62, .6, courses=6)
+    b.solid((cx - .22, hy - .32, hz - 1.15), (cx + .22, hy + .05, hz - .45), "shell")    # snout
+    b.solid((cx - .15, hy - .15, hz - 1.25), (cx + .15, hy + .08, hz - 1.13), "nose")
+    for sx in (-1, 1):
+        ex = cx + sx * .27
+        b.solid((ex - .13, hy + .02, hz - .68), (ex + .13, hy + .34, hz - .5), "eye")
+        b.solid((ex - .08, hy + .04, hz - .72), (ex + .08, hy + .26, hz - .66), "pupil")
+        b.solid((ex - .05 + sx * -.02, hy + .18, hz - .75), (ex + .0 + sx * -.02, hy + .23, hz - .71), "eye")   # the shine
+        b.solid((cx + sx * .44 - .08, hy - .2, hz - .58), (cx + sx * .44 + .08, hy - .1, hz - .46), "blush")
+        b.solid((cx + sx * .42 - .1, hy + .45, hz - .1), (cx + sx * .42 + .1, hy + 1.1, hz + .06), "shell_dark")  # ears
+        b.solid((cx + sx * .42 - .06, hy + .55, hz - .13), (cx + sx * .42 + .06, hy + 1.0, hz - .1), "blush")
+    # Arms: the right one (+X) down at the hip on the rifle, the left (-X) raised to hold the flag.
+    gy, gz0, gz1 = body_y - .3, cz - 1.45, cz - 1.27     # the rifle's centre height, its depth
+    b.solid((cx + .85, gy + .1, cz - .5), (cx + 1.15, body_y + .7, cz - .2), "shell")      # upper arm
+    b.solid((cx + .55, gy - .1, cz - 1.3), (cx + 1.15, gy + .2, cz - .5), "shell")        # forearm
+    b.solid((cx + .05, gy - .38, gz0 - .06), (cx + .3, gy - .08, gz1 + .1), "belly")       # paw on the grip
+    b.solid((cx - .9, gy - .05, cz - .5), (cx - .6, gy + .25, cz - .2), "shell")          # other paw on the handguard side
+    b.solid((cx - 1.55, body_y + .5, cz - .75), (cx - .9, body_y + .85, cz - .35), "shell")
+    px, pz = cx - 1.45, cz - .55
+    b.solid((px - .14, body_y + .45, pz - .16), (px + .14, body_y + .9, pz + .16), "belly")
+    # The AK, muzzle to +X: wooden stock, black receiver, curved magazine, wood handguard, barrel.
+    b.solid((cx - 1.05, gy - .22, gz0 + .02), (cx - .55, gy + .08, gz1 - .02), "ak_wood")
+    b.solid((cx - .55, gy - .1, gz0 + .03), (cx - .2, gy + .1, gz1 - .03), "ak_wood")
+    b.solid((cx - .2, gy - .12, gz0), (cx + .9, gy + .14, gz1), "ak_metal")
+    b.solid((cx + .05, gy - .4, gz0 + .03), (cx + .22, gy - .12, gz1 - .03), "ak_wood")    # pistol grip
+    for k, (x0, y1) in enumerate(((.35, -.12), (.42, -.36), (.52, -.58))):
+        b.solid((cx + x0, gy + y1 - .26, gz0 + .03), (cx + x0 + .2, gy + y1, gz1 - .03), "ak_metal")   # the curved magazine
+    b.solid((cx + .9, gy - .1, gz0 + .01), (cx + 1.55, gy + .1, gz1 - .01), "ak_wood")    # handguard
+    b.solid((cx + .9, gy + .1, gz0 + .05), (cx + 1.5, gy + .17, gz1 - .05), "ak_metal")   # gas tube
+    b.solid((cx + 1.55, gy - .03, gz0 + .06), (cx + 2.35, gy + .05, gz1 - .06), "ak_metal")
+    b.solid((cx + 2.05, gy + .05, gz0 + .06), (cx + 2.12, gy + .2, gz1 - .06), "ak_metal")   # front sight
+    b.solid((cx + 2.3, gy - .05, gz0 + .04), (cx + 2.42, gy + .07, gz1 - .04), "ak_metal")   # muzzle
+    # The flag: a pole through the raised paw, the flag flying out to -X (hoist at the pole).
+    top = body_y + 2.75
+    b.solid((px - .05, y0 + .3, pz - .05), (px + .05, top, pz + .05), "steel")
+    b.solid((px - .1, top, pz - .1), (px + .1, top + .18, pz + .1), "gold")
+    fw, fh = 2.3, 1.15
+    panel(b, "flag", (px - .05, top - .05, pz), (px - .05 - fw, top - .05, pz), (px - .05 - fw, top - .05 - fh, pz),
+          (px - .05, top - .05 - fh, pz), (0, 0, -1), both=True)
+
+
 def gun_shop():
-    """Armilejo, Verda's gun shop chain (modular, one storey, enterable): olive render over a
-    dark plinth, a brass sign band, a glass door and two barred display windows at the front
-    (-Z); inside, the long counter with its glass case, rifles racked on the back wall, shelves
-    of ammunition along one side and a stand of vests. 12 x 9 m."""
+    """Armilejo, Verda's gun shop chain (modular, one storey, enterable), dressed as loudly
+    patriotic as a shop can be: green-and-white striped walls, a Verdan flag painted the height of
+    each side wall, a deep green front scattered with white stars, flag bunting under the gold sign
+    band, striped banners between the windows, a gold star over the door and gold stars along the
+    parapet; on the roof Armo the armadillo, the mascot, with an AK and a Verdan flag, a tall pole
+    flying a big Verdan flag and two more on the front corners. Inside: the long counter with its glass case, rifles racked on
+    the back wall under a great flag, shelves of ammunition along one side and a stand of vests.
+    12 x 9 m (front -Z), 12.6 m to the top of the flagpole."""
     b = Builder()
-    b.material("render", flat((92, 104, 78), 4), 3, 3)
-    b.material("plinth", flat((40, 42, 38), 4), 3, 1)
-    b.material("brass", flat((196, 160, 70), 3), 3, 1)
-    b.material("plaster", flat((206, 202, 190), 3), 3, 3)
-    b.material("floor", flat((70, 66, 60), 6), 3, 3)
+    b.material("render", horizontal_stripes((0, 140, 30), (244, 244, 236), 211), 3, 2.0)
+    b.material("front", star_field((0, 110, 28), (246, 246, 240), 212), 1.5, 1.5)
+    b.material("flag", verda_flag(), 1, 1)
+    b.material("banner", stripes((0, 140, 30), (244, 244, 236), 8, 213), .7, 1)
+    b.material("plinth", flat((24, 60, 30), 4), 3, 1)
+    b.material("brass", flat((214, 172, 60), 3), 3, 1)
+    b.material("gold", flat((236, 190, 60), 2), 1, 1)
+    b.material("plaster", flat((236, 234, 224), 3), 3, 3)
+    b.material("floor", checker((0, 110, 28), (240, 238, 230), 8, 214), 2, 2)
     b.material("roof", gravel_roof(), 3, 3)
     b.material("steel", flat((60, 62, 66), 3), 2, 2)
+    b.material("white", flat((246, 246, 240), 2), 1, 1)
+    b.material("green", flat((0, 140, 30), 2), 1, 1)
     b.material("glass", flat((70, 100, 120), 2), 1, 1)
     b.material("wood", wood(), 2, 2)
     b.material("gun", flat((30, 30, 32), 2), 1, 1)
@@ -2176,7 +2328,7 @@ def gun_shop():
     b.material("vest", flat((70, 80, 60), 4), 1, 1)
     w, d, height, t, slab = 6.0, 4.5, 4.0, .25, .2
     front = [(-1.0, 1.0, slab, 2.5), (-5.2, -2.0, .9, 2.5), (2.0, 5.2, .9, 2.5)]   # door, two display windows
-    wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "render", "plaster", -1)
+    wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "front", "plaster", -1)
     wall_with_openings(b, 'x', d, (-w, w), height, t, [], "render", "plaster", +1)
     wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, [], "render", "plaster", -1)
     wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, [(-.5, .5, slab, 2.3)], "render", "plaster", +1)   # the back door
@@ -2186,7 +2338,31 @@ def gun_shop():
     b.solid((-w - .1, height - .9, -d - .15), (w + .1, height - .2, -d), "brass")           # the sign band
     for lo, hi in (((-w, height, -d), (w, height + .4, -d + .15)), ((-w, height, d - .15), (w, height + .4, d)),
                    ((-w, height, -d), (-w + .15, height + .4, d)), ((w - .15, height, -d), (w, height + .4, d))):
-        b.solid(lo, hi, "render")
+        b.solid(lo, hi, "white")
+    # A Verdan flag the height of each side wall (the back door's side keeps it clear of the door).
+    for x, out in ((-w - .03, -1), (w + .03, 1)):
+        z0, z1 = (-3.9, 3.9) if out < 0 else (-3.9, -.8)
+        # (The hoist, the triangle, on the left as you look at it.)
+        if out > 0:
+            panel(b, "flag", (x, 3.5, z1), (x, 3.5, z0), (x, 1.9, z0), (x, 1.9, z1), (1, 0, 0))
+            panel(b, "flag", (x, 3.5, 3.9), (x, 3.5, .8), (x, 1.9, .8), (x, 1.9, 3.9), (1, 0, 0))
+        else:
+            panel(b, "flag", (x, 3.6, z0), (x, 3.6, z1), (x, .8, z1), (x, .8, z0), (-1, 0, 0))
+    panel(b, "flag", (-3.8, 3.6, d + .03), (3.8, 3.6, d + .03), (3.8, .8, d + .03), (-3.8, .8, d + .03), (0, 0, 1))   # and on the back
+    # Bunting: green and white pennants along the front, under the sign band.
+    x, k = -w + .1, 0
+    while x + .5 < w:
+        tri = [(x, 3.08, -d - .17), (x + .5, 3.08, -d - .17), (x + .25, 2.68, -d - .17), (x + .25, 2.68, -d - .17)]
+        panel(b, "green" if k % 2 == 0 else "white", tri[0], tri[1], tri[2], tri[3], (0, 0, -1), both=True)
+        x, k = x + .55, k + 1
+    # Striped banners between the windows and at the ends, and a gold star over the door.
+    for x0, x1 in ((-1.85, -1.15), (1.15, 1.85), (-5.85, -5.35), (5.35, 5.85)):
+        panel(b, "banner", (x0, 2.55, -d - .05), (x1, 2.55, -d - .05), (x1, .7, -d - .05), (x0, .7, -d - .05), (0, 0, -1))
+    star(b, "gold", 0, 2.82, -d - .2, .32, .13)
+    # Gold stars along the parapet.
+    for x in (-4.8, -2.4, 2.4, 4.8):
+        star(b, "gold", x, height + .75, -d - .02, .38, .15)
+        b.solid((x - .03, height + .3, -d + .02), (x + .03, height + .45, -d + .1), "gold")
     # Bars over the display windows, and a rifle or two on show behind each.
     for x0, x1 in ((-5.2, -2.0), (2.0, 5.2)):
         x = x0 + .2
@@ -2195,27 +2371,67 @@ def gun_shop():
             x += .35
         b.solid((x0 + .3, 1.3, -d + .35), (x1 - .3, 1.36, -d + .45), "gun")
         b.solid((x0 + .3, 1.27, -d + .35), (x0 + 1.0, 1.4, -d + .45), "stock")
+    # On the roof: Armo, the chain's mascot - a big, cute armadillo standing up at the front of the
+    # roof, an AK at the hip pointing off to one side and a Verdan flag held high in the other paw.
+    mascot_armadillo(b, 0, -1.6, height)
+    # Flags: a tall pole at the back corner flying a big one, and two on the front corners.
+    def flagpole(x, z, base, top, size):
+        b.solid((x - .06, base, z - .06), (x + .06, top, z + .06), "steel")
+        b.solid((x - .12, top, z - .12), (x + .12, top + .2, z + .12), "gold")
+        fw, fh = size * 2, size
+        # Flying toward -X: seen from the street, the pole and the hoist on the left.
+        panel(b, "flag", (x - .06, top - .05, z), (x - .06 - fw, top - .05, z), (x - .06 - fw, top - .05 - fh, z), (x - .06, top - .05 - fh, z), (0, 0, -1), both=True)
+    flagpole(5.5, 3.9, height, 12.4, 1.8)
+    flagpole(5.6, -4.1, height + .4, 7.2, .8)
+    flagpole(-4.0, -4.1, height + .4, 7.2, .8)
     # The counter with its glass case, the till.
     b.solid((-4.5, slab, .3), (3.5, 1.0, 1.0), "wood")
     b.solid((-4.4, 1.0, .35), (3.4, 1.05, .95), "glass")
     b.solid((2.6, 1.05, .5), (3.1, 1.3, .8), "steel")
-    # Rifles racked on the back wall: barrels and stocks in rows.
-    for row, y in enumerate((1.5, 2.0, 2.5)):
+    # Rifles racked on the back wall under a great flag.
+    for row, yy in enumerate((1.5, 2.0, 2.5)):
         for k in range(8):
             x = -4.8 + k * 1.2 + (row % 2) * .3
-            b.solid((x, y, d - t - .12), (x + .9, y + .06, d - t - .05), "gun")
-            b.solid((x, y - .04, d - t - .12), (x + .3, y + .1, d - t - .05), "stock")
+            b.solid((x, yy, d - t - .12), (x + .9, yy + .06, d - t - .05), "gun")
+            b.solid((x, yy - .04, d - t - .12), (x + .3, yy + .1, d - t - .05), "stock")
+    panel(b, "flag", (2.6, 3.75, d - t - .02), (-2.6, 3.75, d - t - .02), (-2.6, 2.75, d - t - .02), (2.6, 2.75, d - t - .02), (0, 0, -1))
     # Ammunition on shelves down the left wall; vests on a stand at the right.
-    for y in (.6, 1.2, 1.8):
-        b.solid((-w + t, y, -2.5), (-w + t + .45, y + .05, 2.5), "wood")
+    for yy in (.6, 1.2, 1.8):
+        b.solid((-w + t, yy, -2.5), (-w + t + .45, yy + .05, 2.5), "wood")
         for k in range(10):
             z = -2.3 + k * .48
-            b.solid((-w + t + .05, y + .05, z), (-w + t + .4, y + .3, z + .3), "ammo")
+            b.solid((-w + t + .05, yy + .05, z), (-w + t + .4, yy + .3, z + .3), "ammo")
     for k in range(3):
         z = -2.0 + k * 1.1
         b.solid((w - t - .5, slab, z), (w - t - .45, 1.7, z + .05), "steel")
         b.solid((w - t - .75, 1.0, z - .25), (w - t - .2, 1.6, z + .3), "vest")
     return b
+
+
+def horizontal_stripes(a, b, seed=215):
+    """Two bands, one over the other (tile it to stripe a wall)."""
+    c = Canvas(color=a, seed=seed)
+    c.rect(0, TEX // 2, TEX, TEX, b, 3)
+    c.noise(2)
+    return c
+
+
+def star_field(ground, star_colour, seed=216):
+    """A ground colour scattered with small five-pointed stars (one tile, two stars)."""
+    c = Canvas(color=ground, seed=seed)
+    for cx, cy in ((16, 16), (48, 48)):
+        pts = star_points(cx, cy, 9, 3.6)
+        for y in range(TEX):
+            for x in range(TEX):
+                px, py, inside = x + .5, y + .5, False
+                for i in range(len(pts)):
+                    (x0, y0), (x1, y1) = pts[i], pts[i - 1]
+                    if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0):
+                        inside = not inside
+                if inside:
+                    c.px[y * TEX + x] = star_colour
+    c.noise(2)
+    return c
 
 
 def pizzeria():
@@ -4599,7 +4815,7 @@ def kit():
             f"Ballpark - La Verda Basballigo, club {team} colours (bleachers, dugouts, locker room)", "Building", 136, 140, 19.6)
     add("civic/parking_garage.glb", parking_garage(), "city_parking_garage", "Parkumejo Centra - multi-storey car park (drive up 4 levels), rooftop mansion for sale", "Building", 38.6, 32.6, 20.2)
     add("civic/truck_depot.glb", truck_depot(), "city_truck_depot", "Verda Transporto - truck depot with office", "Building", 38, 31, 9)
-    add("civic/gun_shop.glb", gun_shop(), "city_gun_shop", "Armilejo - gun shop (modular, enterable)", "Building", 12.2, 9.2, 4.4)
+    add("civic/gun_shop.glb", gun_shop(), "city_gun_shop", "Armilejo - gun shop (modular, enterable, flags and Armo the armadillo mascot on the roof)", "Building", 12.2, 9.2, 12.6)
     add("civic/pizzeria.glb", pizzeria(), "city_pizzeria", "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", "Building", 12.2, 9.2, 8.8)
     for style, name in (("popolko", "Verda Popolko 98.1"), ("kantrio", "Radio Sovaĝejo 102.5"), ("roko", "Espera Roko 105.9"), ("disko", "Luma Disko 94.3")):
         mast = RADIO_STYLES[style]["mast"]

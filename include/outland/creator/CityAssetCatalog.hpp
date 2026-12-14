@@ -117,8 +117,8 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_truck_depot", .name = "Verda Transporto - truck depot with office", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/truck_depot.glb", .thumbnail_path = "", .footprint = {38.00F, 31.00F, 9.00F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
-    (void)registry.add({.id = "city_gun_shop", .name = "Armilejo - gun shop (modular, enterable)", .category = CreatorAssetCategory::Building,
-        .model_path = "assets/verda/city/civic/gun_shop.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 4.40F},
+    (void)registry.add({.id = "city_gun_shop", .name = "Armilejo - gun shop (modular, enterable, flags and Armo the armadillo mascot on the roof)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/gun_shop.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 12.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_pizzeria", .name = "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/pizzeria.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 8.80F},

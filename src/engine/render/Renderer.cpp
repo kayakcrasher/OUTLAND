@@ -884,6 +884,11 @@ void Renderer::run() {
     std::int64_t stats_money=-1;
     Vector3 stats_feet{};bool stats_placed=false;
     struct DepotBoss { Vector3 at{}; float yaw{180}; bool placed{false}; } depot_boss;
+    // Armilejo's clerks: one behind every gun shop's counter, in the chain's green fatigues, and
+    // loud about it. A greeting as you come in (once a visit).
+    struct GunClerk { Vector3 at{}, door{}; float yaw{0}; int bot{0}; double greeted{-1e9}; bool inside{false}; };
+    std::vector<GunClerk> gun_clerks;
+    constexpr int gun_clerk_bot=930100;
     constexpr int depot_boss_bot=930001;
     constexpr const char* depot_boss_name=game::career::depot_boss;
     // A STRIKE at the depot's gate: the player within this of it (in the cab or on the picket
@@ -1223,12 +1228,13 @@ void Renderer::run() {
     // foot soldiers' white shirt with the green hand, the officers' charcoal suit and green tie.
     // Every other gang in its own colours (gang_<n>_soldato/kapo): easy to pick out on the street.
     struct Outfits {
-        Texture2D soldato{}, kapo{}, occupier{};
+        Texture2D soldato{}, kapo{}, occupier{}, clerk{};   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py)
         std::array<Texture2D,5> gang_soldato{},gang_kapo{};
         std::array<Texture2D,5> team{};   // La Verda Basballigo's jerseys (players and fans alike)
         ~Outfits() {
             if(soldato.id) UnloadTexture(soldato);
             if(occupier.id) UnloadTexture(occupier);
+            if(clerk.id) UnloadTexture(clerk);
             for(auto& t:team) if(t.id) UnloadTexture(t);
             if(kapo.id) UnloadTexture(kapo);
             for(auto* set:{&gang_soldato,&gang_kapo}) for(auto& t:*set) if(t.id) UnloadTexture(t);
@@ -1245,6 +1251,7 @@ void Renderer::run() {
         outfits.soldato=load_outfit("assets/verda/characters/outfits/verda_mano_soldato.png");
         outfits.kapo=load_outfit("assets/verda/characters/outfits/verda_mano_kapo.png");
         outfits.occupier=load_outfit("assets/verda/characters/outfits/rusa_soldato.png");   // the occupiers' camouflage
+        outfits.clerk=load_outfit("assets/verda/characters/outfits/armilejo_clerk.png");
         for(int k=0;k<5;++k) outfits.team[static_cast<std::size_t>(k)]=load_outfit(TextFormat("assets/verda/characters/outfits/team_%d_jersey.png",k));
         for(int g=1;g<5;++g) {
             outfits.gang_soldato[static_cast<std::size_t>(g)]=load_outfit(TextFormat("assets/verda/characters/outfits/gang_%d_soldato.png",g));
@@ -2549,7 +2556,7 @@ void Renderer::run() {
                     poker_open=false;poker_buy_in=0;
                 }
                 walking_man.clear();backup.clear();cb_backup.clear();kamionistoj.clear();society={};player_crew.clear();prison_yard.clear();jail_terms.clear();
-                trucking=game::freight::Trucking{};trucking_path.clear();depot_boss={};haul_world={};
+                trucking=game::freight::Trucking{};trucking_path.clear();depot_boss={};haul_world={};gun_clerks.clear();
                 pizza=game::pizza::Delivery{};pizza_path.clear();pizza_world={};
                 career=game::career::Career{};career_path.clear();mafio.set_player_gang(-1);services.assign_player_car({});
                 police_camp=game::career::TrainingCamp{};chief={};lights_car.clear();
@@ -3023,6 +3030,23 @@ void Renderer::run() {
                                 if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+77+k);
                                    d && d->id.find("female")==std::string::npos && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
                             npcs.spawn_bot(depot_boss_bot,body,depot_boss.at,depot_boss.yaw);
+                            // Armilejo's clerks, behind each gun shop's counter, facing the door.
+                            gun_clerks.clear();
+                            for(const auto& town:verda_region.settlements()) for(const auto& asset:town.assets) {
+                                if(!asset.model_path.ends_with("civic/gun_shop.glb")) continue;
+                                const float a=asset.rotation_y*DEG2RAD;
+                                const auto place=[&](float lx,float lz) {
+                                    return Vector3{asset.position.x+lx*std::cos(a)+lz*std::sin(a),0,asset.position.z-lx*std::sin(a)+lz*std::cos(a)};
+                                };
+                                GunClerk clerk;
+                                clerk.at=place(-.6F,1.7F);clerk.door=place(0,-5.6F);
+                                clerk.at.y=world::physics::WorldCollision::ground_height({clerk.at.x,asset.position.y+1.5F,clerk.at.z},asset.position.y+.5F,verda_region);
+                                if(!std::isfinite(clerk.at.y)) clerk.at.y=asset.position.y+.2F;
+                                clerk.yaw=asset.rotation_y+180;
+                                clerk.bot=gun_clerk_bot+static_cast<int>(gun_clerks.size());
+                                if(character_registry.find("character_16")) npcs.spawn_bot(clerk.bot,"character_16",clerk.at,clerk.yaw);
+                                gun_clerks.push_back(clerk);
+                            }
                             TraceLog(LOG_INFO,"OUTLAND Verda Transporto boss %s at %.1f %.1f",body.c_str(),depot_boss.at.x,depot_boss.at.z);
                         }
                     }
@@ -7580,6 +7604,28 @@ void Renderer::run() {
                     // Verda Transporto: the boss at his door; the load in hand (cattle called, loaded, shipped).
                     if(depot_boss.placed) {
                         npcs.set_bot(depot_boss_bot,depot_boss.at,depot_boss.yaw,100,characters::NpcState::Idle);
+                        // Armilejo's clerks stand their ground, and greet you on the way in.
+                        for(auto& clerk:gun_clerks) {
+                            npcs.set_bot(clerk.bot,clerk.at,clerk.yaw,100,characters::NpcState::Idle);
+                            const bool inside=!vehicles.driver() && Vector3Distance(feet,clerk.at)<7.5F;
+                            if(inside && !clerk.inside && match_time-clerk.greeted>90) {
+                                static constexpr const char* hello[]{
+                                    "Bonvenon, patrioto! Every gun in here is Verdan-made, Verdan-tested and Verdan-proud!",
+                                    "Freedom isn't free, friend - but today it's on special!",
+                                    "That flag out front? My grandmother stitched it. She could out-shoot the whole Policio, too.",
+                                    "Protect your family, your island and your kronoj. Mostly your kronoj!",
+                                    "Somebody across the sea is watching Verda. Let's give them something to look at!",
+                                    "Ammo's on the shelves, pride's on the house!",
+                                    "If it isn't Verdan steel, it isn't real steel!",
+                                    "Por Dio, Patrujo kaj Kalibro! What can I put in your hands today?",
+                                    "Green, white and loaded - just like the flag intended!",
+                                    "A Verdan without a rifle is just a fellow with opinions. Let's fix that!"};
+                                const auto k=static_cast<std::size_t>(std::hash<double>{}(match_time)%std::size(hello));
+                                chief_line=std::string("Armilejo: \"")+hello[k]+"\"";chief_line_time=6;
+                                clerk.greeted=match_time;
+                            }
+                            clerk.inside=inside;
+                        }
                         game::freight::TruckFrame haul;
                         haul.dt=dt;haul.now=match_time;haul.player=feet;
                         if(const auto* car=vehicles.driver()) {
@@ -9392,6 +9438,8 @@ void Renderer::run() {
         }
         character_renderer.draw_npcs(npcs, camera.position, &view,
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
+                // Armilejo's clerks in the chain's fatigues.
+                if(actor.bot>=gun_clerk_bot && actor.bot<gun_clerk_bot+64 && outfits.clerk.id) body.outfit=outfits.clerk.id;
                 // The Verdans in their own clothes.
                 if(actor.resident>=0 && actor.bot<0 && !island_life.empty()) {
                     const auto& people=island_life.island().residents;

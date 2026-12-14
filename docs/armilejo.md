@@ -6,12 +6,29 @@ compass as ARMILEJO.
 
 ## The shops
 
-Each shop is a one-storey building from the city kit (`civic/gun_shop.glb`):
+Every Armilejo is built to the same loud, flag-waving design, so you know the chain on sight
+in any city. Each shop is a one-storey building from the city kit (`civic/gun_shop.glb`):
 
-- Olive walls, a brass sign band (ARMILEJO · PAFILOJ · MUNICIO · KIRASOJ), and a glass door with
-  two barred display windows.
-- Inside: a long counter with a glass case, rifles racked on the back wall, shelves of
-  ammunition, and a stand of vests.
+- Green and white striped walls and a deep green front scattered with white stars.
+- A Verdan flag painted the height of each side wall, and another across the back.
+- Green and white bunting under the gold sign band, striped banners between the windows, a gold
+  star over the door, and gold stars along the parapet.
+- The sign reads **ARMILEJO** with the chain's slogan, *POR DIO, PATRUJO KAJ KALIBRO!* ("for
+  God, fatherland and calibre!").
+- Three flagpoles on the roof, one of them 12.6 m tall, each flying a Verdan flag.
+- **Armo**, the chain's mascot, stands on the roof. He is a cute armadillo about 4.5 m tall, with
+  big shiny eyes, pink cheeks, a green bandana and a gold star on his chest. He holds an AK at
+  the hip and a Verdan flag high in his other paw.
+- Inside: a long counter with a glass case, rifles racked on the back wall under a great flag,
+  shelves of ammunition, and a stand of vests.
+
+### The clerk
+
+Every shop has a clerk behind the counter, a PSX-style character in the chain's green uniform
+(`assets/verda/characters/outfits/armilejo_clerk.png`, made by
+`tools/generate_verdan_outfits.py`). Come close on foot and they greet you with one of ten
+patriotic lines, such as *"Bonvenon, patrioto! Every gun in here is Verdan-made, Verdan-tested and Verdan-proud!"* A clerk greets you again
+at most every 90 seconds.
 
 The world kit (`gun_shops` in `src/dev/VerdaWorldKit.cpp`) places the shops by a paved street
 near each city's centre.

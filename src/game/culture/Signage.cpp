@@ -162,7 +162,7 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
             if (place.kind == PlaceKind::Church) text = {"PREĜEJO DE LA MONTO", "DIMANĈE JE LA 10A · ĈIUJ BONVENAS"};
         } else if (place.kind == PlaceKind::Garage && near_model("country/workshop_shed.glb")) text = {"METIEJO", "LIGNO · METALO · MOTOROJ"};
         // Armilejo, the gun shop chain.
-        if (place.kind == PlaceKind::Shop && near_model("civic/gun_shop.glb")) text = {"ARMILEJO", "PAFILOJ · MUNICIO · KIRASOJ"};
+        if (place.kind == PlaceKind::Shop && near_model("civic/gun_shop.glb")) text = {"ARMILEJO", "POR DIO, PATRUJO KAJ KALIBRO!"};
         // The motor trade: Marnafto's kiosks, the workshops' offices, the car lot's sales office.
         if (place.kind == PlaceKind::Shop && near_model("civic/gas_station.glb")) text = {"MARNAFTO", "BENZINO · DIZELO · MANĜAĴOJ"};
         if (place.kind == PlaceKind::Garage && near_model("civic/mechanic_shop.glb")) text = {"MEĤANIKEJO", "RIPAROJ · MOTOROJ · PNEŬOJ · FARBO"};

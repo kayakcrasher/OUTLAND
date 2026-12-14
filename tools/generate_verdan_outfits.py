@@ -25,6 +25,11 @@ MANIFEST = ROOT / "assets/verda/characters/character_manifest.tsv"
 OUT = ROOT / "assets/verda/characters/outfits"
 
 
+# Uniforms: (texture name, body, tint). Armilejo's clerks wear the chain's fatigues in Verdan
+# green, the flag's #009900 a shade deeper so it reads as cloth.
+UNIFORMS = [("armilejo_clerk", "character_16", (0, 128, 32))]
+
+
 def is_skin(r, g, b):
     """Skin (and the warm browns of hair and lips): red over green over blue, warm hue."""
     if not (r > g > b) or r < 70:
@@ -69,6 +74,9 @@ def textures():
             if not source:
                 raise SystemExit(f"{row['id']}: unknown body {row['body']}")
             out[f"verdan_{row['id']}.png"] = recolour(Image.open(ROOT / source), tint)
+    # Uniforms (not Verdans): the same recolouring for a job's clothes.
+    for name, body, tint in UNIFORMS:
+        out[f"{name}.png"] = recolour(Image.open(ROOT / bodies[body]), tint)
     return out
 
 
