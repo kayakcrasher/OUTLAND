@@ -33,6 +33,7 @@
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
+#include "outland/game/campaign/Life.hpp"
 #include "outland/game/royale/Medals.hpp"
 #include "outland/game/royale/Progression.hpp"
 #include "outland/game/royale/SupplyDrops.hpp"
@@ -964,6 +965,9 @@ void Renderer::run() {
     bool chapter_full=false;   // P asked for the whole chapter; otherwise only its next goal, in one line
     int chapter_banner_number=0;bool chapter_banner_last=false;
     std::string goal_toast;
+    // The life ledger (game::campaign::Life): the pillars of the player's life, the careers'
+    // milestones (each paid once) and payday every island morning. Saved with the chapters' goals.
+    game::campaign::Life life_ledger;
     constexpr float autosave_every=120;
     // The cargo terminal's quay, where the player comes off the ship and Uncle Ron waits by his truck.
     // (world::harbour: off the ship's brow, through the arrival hall, over the zebra to the waiting area.)
@@ -1773,6 +1777,7 @@ void Renderer::run() {
         if(campaign_path.empty()) return true;
         campaign.stage=story.stage();
         campaign.goals=chapters.done();
+        campaign.goals.insert(campaign.goals.end(),life_ledger.done().begin(),life_ledger.done().end());
         campaign.street=street.done();
         if(story.stage()==game::campaign::Stage::Free && player_health.alive()) {
             const auto* car=vehicles.driver();
@@ -1853,6 +1858,23 @@ void Renderer::run() {
         return Color{176,128,74,255};   // the ranching families: saddle brown
     };
     const auto player_gang=[&]{return career.state().side==game::career::Side::Gang ? career.state().gang : -1;};
+    // What each home the player bought cost (not Uncle Ron's, not Dario's flat, not the stash).
+    const auto home_prices=[&] {
+        std::vector<std::int64_t> prices;
+        const auto& wallet=loot_session.economy();
+        for(const auto& id:wallet.properties) {
+            if(id==game::economy::Stash::property_id) continue;
+            if(id==game::economy::Penthouse::property_id) {prices.push_back(game::economy::Penthouse::price);continue;}
+            if(id==game::economy::SkyMansion::property_id) {prices.push_back(game::economy::SkyMansion::price);continue;}
+            if(id==game::economy::SkyPenthouse::property_id) {prices.push_back(game::economy::SkyPenthouse::price);continue;}
+            for(std::size_t i=0;i<homes_for_sale.size();++i) {
+                if(homes_for_sale[i].id!=id) continue;
+                if(static_cast<int>(i)!=ron_home && static_cast<int>(i)!=dario_flat) prices.push_back(homes_for_sale[i].price);
+                break;
+            }
+        }
+        return prices;
+    };
     // Where the player stands, as the chapters read it.
     const auto chapter_progress=[&] {
         game::campaign::Progress p;
@@ -1875,6 +1897,15 @@ void Renderer::run() {
         p.task_force=career.state().task_force;p.outposts=career.state().outposts_built;p.rig=career.state().rig_issued;
         if(const int gang=player_gang();gang>=0) {p.towns=territory.towns_of(gang);p.rules_island=territory.rules_island(gang);}
         p.liberated=endgame.phase()==game::mafia::EndPhase::Free;
+        // The rest, for the life ledger.
+        p.pizza_grade=pizza.grade();p.pizza_streak=pizza.best_streak();p.pizza_parties=pizza.parties();
+        p.truck_grade=game::freight::truck_grade(p.loads);
+        p.brotherhood=side==game::career::Side::Trucker || career.state().rig_issued || career.state().union_raise>0;
+        p.union_raise=career.state().union_raise;
+        p.respect=career.state().respect;p.authority=career.state().authority;p.notoriety=career.state().notoriety;
+        p.bones=career.state().bones;p.scores=career.state().scores;
+        p.arrests=stats.arrests();p.km_walked=stats.km_walked();p.hours=stats.hours_played();
+        for(const auto price:home_prices()) p.property_value+=price;
         return p;
     };
     // What reaches the news line on the screen (SETTINGS > Messages): the player's own business
@@ -3396,7 +3427,13 @@ void Renderer::run() {
                     ship_held=story.stage()==game::campaign::Stage::Arrival;
                     ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
-                    chapters=game::campaign::Chapters{};chapters.restore(campaign.goals);street.set_done(campaign.street);
+                    {
+                        std::vector<std::string> chapter_goals;
+                        for(const auto& id:campaign.goals) if(!game::campaign::Life::is_life_id(id)) chapter_goals.push_back(id);
+                        chapters=game::campaign::Chapters{};chapters.restore(chapter_goals);
+                        life_ledger=game::campaign::Life{};life_ledger.restore(campaign.goals);
+                    }
+                    street.set_done(campaign.street);
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_CHAPTERS=N: chapters before N closed; N+ : and N's goals met (it closes at once).
                     if(const char* want=std::getenv("OUTLAND_DEV_CHAPTERS");want && *want) {
@@ -7638,6 +7675,36 @@ void Renderer::run() {
                                 haptics.hit_given(true);
                             }
                             if(!news.goals_done.empty() || news.chapter_done>0) save_campaign(news.chapter_done>0);
+                            // The life ledger: a career milestone met pays out (once); a new stage of
+                            // life gets a word from Uncle Ron.
+                            const auto progress=chapter_progress();
+                            const auto life_news=life_ledger.update(progress);
+                            if(!life_news.reached.empty()) {
+                                const auto& m=life_news.reached.back();
+                                goal_toast=std::string(game::campaign::path_name(m.path))+": "+m.text+
+                                           (life_news.reward>0 ? TextFormat("  +%lld kr",static_cast<long long>(life_news.reward)) : "");
+                                if(life_news.reached.size()>1) goal_toast+=TextFormat("  (and %d more)",static_cast<int>(life_news.reached.size())-1);
+                                goal_toast_time=5;
+                                loot_session.economy().money+=life_news.reward;loot_session.changed();
+                                gun_audio.kill_confirm();
+                            }
+                            if(life_news.stage_up>0) {
+                                chief_line=std::string("Uncle Ron: \"")+life_news.word+"\"  - LIFE: "+game::campaign::life_stages[life_news.stage_up].name;
+                                chief_line_time=10;
+                                if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
+                            }
+                            // Payday, each island morning: wages, the cut, the retainer, the rent.
+                            if(!island_life.empty() && life_ledger.payday_due(island_life.clock().day(),island_life.clock().hour())) {
+                                const auto pay=game::campaign::Life::payday(progress,home_prices());
+                                if(pay.total>0) {
+                                    loot_session.economy().money+=pay.total;loot_session.changed();
+                                    std::string line=TextFormat("PAYDAY  +%lld kr  -",static_cast<long long>(pay.total));
+                                    for(std::size_t k=0;k<pay.lines.size();++k)
+                                        line+=(k ? ",  " : "  ")+pay.lines[k].what+TextFormat(" %lld",static_cast<long long>(pay.lines[k].amount));
+                                    interaction_message=line;interaction_remaining=7;
+                                }
+                            }
+                            if(!life_news.reached.empty() || life_news.stage_up>0) save_campaign(false);
                         }
                     }
                     // Verda Transporto: the boss at his door; the load in hand (cattle called, loaded, shipped).
@@ -10198,6 +10265,41 @@ void Renderer::run() {
                 quests.push_back({pizza.title(),pizza.detail(),TextFormat("%d kr + tip  ·  %.0f m%s",pizza.order().pay,metres(pizza.target()),
                                   pizza.order().stage==game::pizza::Stage::Deliver ? (hot>=0 ? TextFormat("  ·  hot for %d s",static_cast<int>(hot)) : "  ·  going cold") : ""),
                                   Color{255,150,40,255}});
+            }
+            // The life the player has built (campaign free play): the stage, the five pillars, and
+            // every career they've started with its next milestone.
+            if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free) {
+                const auto progress=chapter_progress();
+                const auto life=game::campaign::summarise(progress);
+                const Color life_tint{150,225,170,255};
+                game::inventory::QuestNote note{TextFormat("YOUR LIFE  ·  %s  ·  %d / 100",game::campaign::life_stages[life.stage].name,life.score),
+                    life.stage+1<game::campaign::life_stage_count ?
+                        std::string(TextFormat("%d more to \"%s\". ",game::campaign::life_stages[life.stage+1].score-life.score,game::campaign::life_stages[life.stage+1].name)) +
+                        "Work, a home, wheels, savings and a name: build them all." :
+                        std::string("You've built a life on Verda. The island goes on - so can you."),
+                    "",life_tint,{}};
+                for(int k=0;k<game::campaign::pillar_count;++k) {
+                    const auto pillar=static_cast<game::campaign::Pillar>(k);
+                    note.table.emplace_back(game::campaign::pillar_name(pillar),std::to_string(life.pillars[static_cast<std::size_t>(k)]));
+                }
+                std::string makeup;
+                for(int k=0;k<game::campaign::pillar_count;++k)
+                    makeup+=(k ? "  ·  " : "")+life.notes[static_cast<std::size_t>(k)];
+                note.status=makeup;
+                quests.push_back(std::move(note));
+                const auto payday=game::campaign::Life::payday(progress,home_prices());
+                std::string others;
+                for(const auto& c:life_ledger.careers(progress)) {
+                    if(!c.started) {others+=(others.empty() ? "" : "; ")+std::string(game::campaign::path_name(c.path))+": "+c.standing;continue;}
+                    quests.push_back({TextFormat("%s  ·  %s  ·  %d/%d",game::campaign::path_name(c.path),c.standing.c_str(),c.milestones_met,c.milestones),
+                                      c.next.empty() ? std::string("Every milestone met.") : "Next: "+c.next,"",life_tint});
+                }
+                if(payday.total>0) {
+                    std::string lines;
+                    for(const auto& l:payday.lines) lines+=(lines.empty() ? "" : ", ")+l.what+TextFormat(" %lld kr",static_cast<long long>(l.amount));
+                    quests.push_back({TextFormat("PAYDAY  ·  %lld kr every morning",static_cast<long long>(payday.total)),lines+".","",life_tint});
+                }
+                if(!others.empty()) quests.push_back({"OTHER ROADS",others+".","",Color{150,170,160,255}});
             }
             // The player's record, last (read it any time in the bag).
             if(!stats_path.empty()) {

@@ -16,6 +16,10 @@ by), a brother La Ringo, the brotherhood's home. Gangsters' colours over their h
 the underworld, or when that gang is coming for you. A gang's door still tells anyone standing at
 it whose it is and how to join.
 
+**The life you build:** every career has milestones that pay a bonus once, and officers, gang
+members and brothers are paid every island morning (a wage, the cut of the gang's towns, the
+retainer). See [life](life.md).
+
 ## Joining
 
 - **A gang:**

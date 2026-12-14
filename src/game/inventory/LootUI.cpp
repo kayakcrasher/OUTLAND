@@ -93,6 +93,26 @@ InventoryActions LootUI::update(const Inventory &bag, int width, int height, boo
     }
     if (focused && !warm_ && buffered.empty() && touches == 0 && !had_touch_ && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         activate(GetMousePosition());
+    // The QUESTS panel: scrolled by the wheel, Page Up / Page Down, or a finger dragged on it.
+    if (focused && (wide(width, height) || quests_view_)) {
+        const float sc = scale(height), logical_width = static_cast<float>(width) / sc;
+        const bool beside = wide(width, height);
+        const float qx = beside ? logical_width * .58F + 10 : 20, qw = beside ? logical_width * .42F - 30 : logical_width - 40;
+        const Rectangle panel{qx * sc, 140 * sc, qw * sc, (beside ? 380.0F : 390.0F) * sc};
+        const Vector2 mouse = GetMousePosition();
+        if (CheckCollisionPointRec(mouse, panel)) quest_scroll_ -= GetMouseWheelMove() * 40;
+        if (IsKeyPressed(KEY_PAGE_DOWN)) quest_scroll_ += 200;
+        if (IsKeyPressed(KEY_PAGE_UP)) quest_scroll_ -= 200;
+        bool held = false;
+        for (int i = 0; i < touches; ++i) {
+            const int id = GetTouchPointId(i);
+            const Vector2 at = GetTouchPosition(i);
+            if (id == drag_id_) { quest_scroll_ -= (at.y - drag_y_) / sc; drag_y_ = at.y; held = true; }
+            else if (drag_id_ < 0 && !previous_.contains(id) && CheckCollisionPointRec(at, panel)) { drag_id_ = id; drag_y_ = at.y; held = true; }
+        }
+        if (!held) drag_id_ = -1;
+        quest_scroll_ = std::clamp(quest_scroll_, 0.0F, quest_overflow_);
+    }
     if (focused && !warm_) {
         if (IsKeyPressed(KEY_DOWN) && size > 0) {
             selected_ = std::min(selected_ + 1, size - 1);
@@ -137,10 +157,12 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
         const float qh = beside ? 380.0F : 390.0F;
         DrawRectangle(static_cast<int>(qx), 140, static_cast<int>(qw), static_cast<int>(qh), Fade(Color{24, 30, 24, 255}, .95F));
         DrawText("QUESTS", static_cast<int>(qx) + 12, 148, 20, Color{185, 202, 139, 255});
-        float y = 176;
+        const float top = 174, bottom = 140 + qh - 8;
+        float y = top + 2 - quest_scroll_;
         if (quests_.empty()) DrawText("Nothing in hand. Talk to people: a boss, the Policio, Verda Transporto.", static_cast<int>(qx) + 12, static_cast<int>(y), 14, GRAY);
+        // Clipped to the panel: what doesn't fit is a scroll away.
+        BeginScissorMode(static_cast<int>(qx * s), static_cast<int>(top * s), static_cast<int>(qw * s), static_cast<int>((bottom - top) * s));
         for (const auto& quest : quests_) {
-            if (y > 140 + qh - 40) break;
             DrawRectangle(static_cast<int>(qx) + 8, static_cast<int>(y), 4, 18, quest.colour);
             DrawText(quest.title.c_str(), static_cast<int>(qx) + 18, static_cast<int>(y), 17, quest.colour);
             y += 22;
@@ -166,6 +188,16 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
             }
             if (!quest.status.empty()) { DrawText(quest.status.c_str(), static_cast<int>(qx) + 18, static_cast<int>(y), 14, GRAY); y += 18; }
             y += 12;
+        }
+        EndScissorMode();
+        quest_overflow_ = std::max(0.0F, y + quest_scroll_ - bottom);
+        if (quest_overflow_ > 0) {
+            const char* more = quest_scroll_ < quest_overflow_ - 1 ? "more below - scroll" : "top - scroll up";
+            DrawText(more, static_cast<int>(qx + qw) - MeasureText(more, 13) - 12, 152, 13, GRAY);
+            // The scroll bar.
+            const float track = bottom - top, thumb = std::max(24.0F, track * track / (track + quest_overflow_));
+            DrawRectangle(static_cast<int>(qx + qw) - 5, static_cast<int>(top + (track - thumb) * quest_scroll_ / quest_overflow_), 3, static_cast<int>(thumb),
+                          Fade(Color{185, 202, 139, 255}, .7F));
         }
     }
     if (!beside) {

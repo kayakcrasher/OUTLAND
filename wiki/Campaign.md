@@ -36,6 +36,25 @@ The player can build a life through several paths, including:
 - exploration
 - ordinary civilian life
 
+## Building a Life
+
+Beside the chapters, the game keeps a ledger
+of the life the player builds:
+
+- five pillars: work, home, wheels,
+  savings and name;
+- a stage of life, from *Just off the boat*
+  to *A pillar of Verda*;
+- milestones on every career (Picolando,
+  Verda Transporto, the brotherhood, the
+  Policio, the gangs, the street), each paid once;
+- a payday every island morning: wages,
+  a gang's cut, the brotherhood's retainer
+  and rent from homes let out.
+
+Status: implemented and unit-tested
+(`outland_life_ledger_tests`).
+
 ## Uncle Ron
 
 Uncle Ron is one of the player's closest family connections.

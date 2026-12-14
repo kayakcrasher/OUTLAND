@@ -42,12 +42,23 @@ struct PizzaWorld {
 PizzaWorld make_world(const std::vector<world::picolando::Pizzeria>& pizzerias, std::vector<Customer> households);
 
 enum class Stage : std::uint8_t { None, Pickup, Deliver };
+
+// Picolando's ladder: a driver moves up by deliveries made, and every grade pays a share more on
+// each delivery. From Rapidulo the counter trusts them with PARTY ORDERS (a stack of boxes for a
+// do: more pay, a bigger tip, less time); a run of hot deliveries in a row (the HOT STREAK) grows
+// every tip on it.
+struct PizzaGrade { const char* name; int deliveries; float rate; };
+inline constexpr PizzaGrade pizza_grades[]{
+    {"Novulo", 0, 1.00F}, {"Liveranto", 10, 1.10F}, {"Rapidulo", 25, 1.20F}, {"Ĉefliveranto", 50, 1.35F}, {"Stelo de Picolando", 100, 1.50F}};
+inline constexpr int pizza_grade_count = static_cast<int>(sizeof(pizza_grades) / sizeof(pizza_grades[0]));
+[[nodiscard]] int pizza_grade(int deliveries);
 struct Order {
     Stage stage{Stage::None};
     int shop{-1}, customer{-1};
     std::string shop_name, customer_name, pizzas;
     Vector3 from{}, to{};
-    int pay{0};           // for the delivery (before the tip)
+    int pay{0};           // for the delivery (before the tip; the grade's rate included)
+    bool party{false};    // a PARTY ORDER: a stack of boxes (more pay, a bigger tip, less time)
     float allowed{0};     // seconds from pick-up for it to arrive hot
     double picked{-1};    // when the boxes came out (-1 not yet)
     float work{0};        // seconds of handing over done
@@ -75,6 +86,12 @@ public:
     static constexpr float late_share = .75F;        // a cold pizza is paid this share, no tip
     static constexpr float grace = 45, allowed_speed = 8.5F;   // seconds to box it and set off; m/s on the way
     static constexpr double confirm_seconds = 5;
+    // Party orders (from party_grade): this share of orders, this much more pay, this share of the time, the tip times this.
+    static constexpr int party_grade = 2;
+    static constexpr float party_chance = .25F, party_rate = 1.6F, party_time = .85F, party_tip = 2.0F;
+    // The hot streak: each hot delivery in a row after the first adds this to the tip, up to streak_most steps.
+    static constexpr float streak_step = .10F;
+    static constexpr int streak_most = 5;
 
     // The pizzeria whose door `player` is at (-1 none).
     [[nodiscard]] int at_counter(Vector3 player, const PizzaWorld& world) const;
@@ -92,6 +109,14 @@ public:
     [[nodiscard]] float hot_left(double now) const;
     [[nodiscard]] int deliveries() const { return deliveries_; }
     [[nodiscard]] std::int64_t earned() const { return earned_; }
+    [[nodiscard]] int grade() const { return pizza_grade(deliveries_); }
+    [[nodiscard]] const char* grade_name() const { return pizza_grades[grade()].name; }
+    // Hot deliveries in a row (a cold one ends it), and the best run ever.
+    [[nodiscard]] int streak() const { return streak_; }
+    [[nodiscard]] int best_streak() const { return best_streak_; }
+    [[nodiscard]] int parties() const { return parties_; }
+    // "Liveranto, 14 deliveries - 11 more to Rapidulo"
+    [[nodiscard]] std::string standing() const;
     int take_pay() { const int p = pay_; pay_ = 0; return p; }
     [[nodiscard]] const std::string& message() const { return message_; }
     [[nodiscard]] float message_time() const { return message_time_; }
@@ -110,6 +135,7 @@ private:
 
     bool hired_{false};
     int deliveries_{0};
+    int streak_{0}, best_streak_{0}, parties_{0};
     std::int64_t earned_{0};
     Order order_;
     int pay_{0};

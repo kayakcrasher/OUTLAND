@@ -49,5 +49,11 @@ class LootUI {
     std::size_t selected_{0}, page_{0};
     bool warm_{true}, had_touch_{false}, quests_view_{false};
     std::vector<QuestNote> quests_;
+    // The QUESTS panel scrolls (mouse wheel, Page Up / Page Down, a finger dragged on it) when
+    // there is more than fits: how far down, and how tall the notes were when last drawn.
+    float quest_scroll_{0};
+    mutable float quest_overflow_{0};
+    int drag_id_{-1};
+    float drag_y_{0};
 };
 } // namespace outland::game::inventory

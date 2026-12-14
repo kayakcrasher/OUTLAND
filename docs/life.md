@@ -1,0 +1,90 @@
+# Via vivo: the life you build
+
+The campaign is about coming home and building a life on Verda. The chapters give the story its
+shape. The **life ledger** shows what the player has made of it: the pillars of their life, how
+far they've gone on every career, and the pay that comes in each morning.
+
+Code: `game::campaign::Life` (`include/outland/game/campaign/Life.hpp`,
+`src/game/campaign/Life.cpp`). It reads the same snapshot as the chapters (`campaign::Progress`,
+filled by `chapter_progress` in `Renderer.cpp`), so nothing is counted twice. Test:
+`outland_life_ledger_tests`.
+
+Status: implemented and unit-tested. The in-game panels and payday have been built but not
+played through on screen.
+
+## The five pillars
+
+Each pillar runs from 0 to 100. The bag's QUESTS shows them under **YOUR LIFE**, with what each is
+made of.
+
+| Pillar | Made of |
+|---|---|
+| **WORK** (Laboro) | The best ladder you stand on: a gang, the Policio, the brotherhood, Picolando or Verda Transporto. Starting a ladder is worth 20, and every grade up adds 20 (Verda Transporto's four grades top out at 80). |
+| **HOME** (Hejmo) | Uncle Ron's roof is 10. A home of your own is 40, and every other one adds 15, up to 70. On top of that comes what they cost, up to 30 more. |
+| **WHEELS** (Radoj) | With no car, the km driven (up to 20). A car of your own is 40, and every other one adds 15, up to 80. The miles add up to 20 more. |
+| **SAVINGS** (Ŝparaĵoj) | Kronoj in hand: a quarter of the way for every tenfold. 100 kr is 0, 1,000 kr is 25, 100,000 kr is 75 and a million is 100. |
+| **NAME** (Nomo) | Street races won (6 each, up to 30) and good turns on the street (5 each, up to 30). On top comes the respect on your road, or your notoriety if that is higher (up to 40). |
+
+## Life stages
+
+The average of the five pillars is the life score. It sets the stage of life:
+
+| Stage | Score |
+|---|---|
+| Just off the boat | 0 |
+| Finding your feet | 10 |
+| Making a living | 25 |
+| Settled | 40 |
+| Somebody on Verda | 60 |
+| A pillar of Verda | 80 |
+
+The first time you reach a stage, the phone rings and Uncle Ron has a word. The best stage you
+have reached is saved, so spending your savings doesn't make him say it again.
+
+## Career milestones
+
+Every career has milestones. Each one pays a bonus once, from whoever is pleased with you. The
+toast at the top shows it (**PICOLANDO: Make Rapidulo +500 kr**). In the bag, each career you've
+started has a line with your standing, the milestones met and the next one. Careers you haven't
+started are listed under **OTHER ROADS**, with where to begin.
+
+| Career | Milestones (bonus, kr) |
+|---|---|
+| **Picolando** | first delivery (100); Liveranto (250), Rapidulo (500), Ĉefliveranto (1,000), Stelo de Picolando (2,000); 10 hot in a row (750); 10 party orders (1,000) |
+| **Verda Transporto** | first load (150); Ŝoforo (400), Sperta ŝoforo (1,600), Ĉefŝoforo (3,600); 100 loads (5,000) |
+| **La Frateco** | join (500); a rig of your own (500); a raise won on strike (750); Ŝosea Lupo (2,500); every raise the union can win (2,000) |
+| **Policio de Verda** | join (300); Patrolano (750); the Gang Task Force (1,500); 25 prisoners booked (2,500); a Ŝosea Patrolo outpost (2,000); Komisaro (6,000) |
+| **La Mafio** | join a gang (300); earn your bones (500); Kapo (1,500); hold a town (2,000); Estro (6,000); rule Verda (10,000) |
+| **The street** | a street race won (500); 10 races won (3,000); 10 good turns on the street (1,500) |
+
+A milestone, once met, stays met. Rank milestones count only on the road you're on when you reach
+them.
+
+## Payday
+
+Every island morning at 07:00, the day's pay goes into your wallet. If you sleep through to
+morning, you wake up to it. The screen shows **PAYDAY +… kr** and what it was for. The bag shows
+what tomorrow's will be.
+
+| From | Pay a day |
+|---|---|
+| **The Policio** | a wage by rank: 300 / 450 / 650 / 900 / 1,200 kr. A Gang Task Force officer gets 150 kr more. |
+| **A gang** | the family's cut: 140 kr for every town the gang holds, +25% a rank. No turf, no cut. |
+| **La Frateco** | the brotherhood's retainer by rank: 100 / 175 / 250 / 350 / 500 kr |
+| **Rent** | Every home you bought, except the dearest (the one you live in), is let out. Each pays 2% of what it cost every day. |
+
+Picolando and Verda Transporto pay by the job, so they add nothing to payday. Loading a save
+doesn't pay out: the first morning after you load does.
+
+## The QUESTS panel scrolls
+
+The bag's QUESTS panel now clips what doesn't fit instead of dropping it. When there's more, the
+panel says *more below - scroll* and shows a scroll bar. Scroll with the mouse wheel or **Page Up**
+/ **Page Down**, or drag a finger on the panel (`game::inventory::LootUI`).
+
+## Saving
+
+The life ledger saves with the chapters' goals in the slot (`goals=`), as `life_…` ids: the
+milestones met, and `life_stage1` to `life_stage5` for the stages reached. Older slots load as
+before, and their milestones are met and paid on the first check, from where the player already
+stands.

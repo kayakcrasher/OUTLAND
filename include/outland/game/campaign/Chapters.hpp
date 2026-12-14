@@ -38,6 +38,23 @@ struct Progress {
     int towns{0};                 // towns the player's gang holds
     bool rules_island{false};     // the player's gang rules Verda
     bool liberated{false};        // the endgame won: the occupiers driven out
+    // Read by the life ledger (game::campaign::Life) as well: each career's own ladder, and the
+    // rest of the player's record (game::player::PlayerStats).
+    int pizza_grade{0};           // Picolando's ladder (game::pizza::pizza_grade)
+    int pizza_streak{0};          // the best run of hot deliveries
+    int pizza_parties{0};         // party orders delivered
+    int truck_grade{0};           // Verda Transporto's ladder (game::freight::truck_grade)
+    bool brotherhood{false};      // ever a brother (La Frateco de Kamionistoj)
+    float union_raise{0};         // raises won on strike
+    float respect{0};             // on the road the player is on (0-100)
+    float authority{0};           // a cop's authority
+    float notoriety{0};           // a gangster's (or anyone's) notoriety
+    bool bones{false};            // a gangster's first kill for the gang
+    int scores{0};                // stores robbed on the gang member's own account
+    int arrests{0};               // prisoners booked at the state prison
+    double km_walked{0};
+    double hours{0};              // time played
+    std::int64_t property_value{0};   // what the homes the player bought cost, all together
 };
 
 struct Goal {
