@@ -80,8 +80,14 @@ jobs:
         run: |
           cp artifacts/OUTLAND-android-arm64-local-signed/OUTLAND.apk "OUTLAND-$TAG-android.apk"
           cp artifacts/OUTLAND-windows-x64/OUTLAND-windows-x64.zip "OUTLAND-$TAG-windows-x64.zip"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "OUTLAND $TAG" --generate-notes --prerelease \
-            "OUTLAND-$TAG-android.apk" "OUTLAND-$TAG-windows-x64.zip"
+          files=("OUTLAND-$TAG-android.apk" "OUTLAND-$TAG-windows-x64.zip")
+          # A release drafted on GitHub's Releases page (which made the tag) gets the files added;
+          # a tag pushed from git gets a new pre-release.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "OUTLAND $TAG" --generate-notes --prerelease "${files[@]}"
+          fi
   web:
     runs-on: ubuntu-24.04
     steps:
