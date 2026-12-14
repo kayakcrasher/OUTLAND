@@ -1,0 +1,86 @@
+# History of Verda
+
+## National origins
+
+Verda was founded in 1946 as a joint
+American-Soviet experimental settlement
+following the Second World War.
+
+The project emerged from the brief
+period of cooperation between the
+United States and the Soviet Union.
+
+Esperanto was adopted as a common
+language, providing a neutral linguistic
+foundation for settlers from different
+national and cultural backgrounds.
+
+## The founding population
+
+The original population consisted
+primarily of people of Anglo and
+Slavic backgrounds.
+
+These communities formed the cultural
+foundation of modern Verda.
+
+Their heritage remains visible in
+Verdan surnames, architecture,
+religious traditions and institutions.
+
+## The forgotten experiment
+
+As relations between the United States
+and the Soviet Union deteriorated,
+the political circumstances that made
+the experiment possible disappeared.
+
+Verda was gradually abandoned by
+its founding powers.
+
+Its inhabitants remained on the island
+and developed their own society,
+institutions and national identity.
+
+## The emergence of a nation
+
+Over successive generations, the
+descendants of the original settlers
+came to identify as Verdans.
+
+Esperanto developed from a shared
+language into the native language
+of a distinct national community.
+
+Verda's isolation encouraged local
+industry, practical self-reliance
+and strong community relationships.
+
+## Cultural legacy
+
+The country's Anglo-Slavic heritage
+remains particularly visible in:
+
+- Esperanto personal names
+- Anglo and Slavic family names
+- Baptist and Orthodox traditions
+- Industrial architecture
+- Rural self-reliance
+- National attachment to sovereignty
+
+## Modern Verda
+
+Modern Verda is an independent nation
+with its own national identity,
+government, economy and culture.
+
+Its history of abandonment remains
+central to its determination to
+preserve national sovereignty.
+
+## Related articles
+
+- [[Republic of Verda|Verda]]
+- [[Verdan Culture|Verdan-Culture]]
+- [[Regions of Verda|Regions-of-Verda]]
+- [[Sovaĝejo|Sovagejo]]
