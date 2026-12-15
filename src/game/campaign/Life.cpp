@@ -257,6 +257,7 @@ std::vector<CareerLine> Life::careers(const Progress& p) const {
 
 LifeNews Life::update(const Progress& progress) {
     LifeNews news;
+    if (!day_started_) { day_start_ = tally_of(progress); day_started_ = true; }
     const bool quiet = catch_up_;
     if (catch_up_) {
         catch_up_ = false;
@@ -317,6 +318,61 @@ bool Life::payday_due(int day, float hour) {
     if (due <= paid_day_) return false;
     paid_day_ = due;
     return true;
+}
+
+std::string Life::day_review(const Progress& p) {
+    const Tally now = tally_of(p), was = day_start_;
+    const bool had = day_started_;
+    day_start_ = now;
+    day_started_ = true;
+    if (!had) return {};
+    std::vector<std::string> parts;
+    const auto count = [&](int n, const char* one, const char* many) {
+        if (n > 0) parts.push_back(std::to_string(n) + " " + (n == 1 ? one : many));
+    };
+    count(now.pizzas - was.pizzas, "delivery", "deliveries");
+    count(now.loads - was.loads, "load hauled", "loads hauled");
+    count(now.jobs - was.jobs, "job done", "jobs done");
+    count(now.arrests - was.arrests, "prisoner booked", "prisoners booked");
+    count(now.race_wins - was.race_wins, "race won", "races won");
+    count(now.street - was.street, "good turn", "good turns");
+    if (now.earned > was.earned) parts.push_back(grouped(now.earned - was.earned) + " kr earned");
+    if (now.km - was.km >= 1) parts.push_back(std::to_string(static_cast<int>(now.km - was.km)) + " km driven");
+    if (parts.empty()) return {};
+    std::string out = "Yesterday: ";
+    for (std::size_t i = 0; i < parts.size(); ++i) out += (i == 0 ? "" : i + 1 == parts.size() ? " and " : ", ") + parts[i];
+    return out + ".";
+}
+
+std::string remark(const Progress& p, std::uint32_t seed) {
+    std::vector<std::string> said;
+    const int rank = std::clamp(p.rank, 0, 4);
+    if (p.road == Road::Cop) {
+        said.push_back(rank >= 3 ? std::string("Good day, ") + police_ranks[rank] + ". My boy wants to join the Policio, because of you."
+                                 : "Officer. Thank you for keeping the streets quiet - mostly.");
+        if (p.task_force) said.push_back("You're on the Gang Task Force? Be careful. Those boys don't play by any rules.");
+    }
+    if (p.notoriety >= 40) said.push_back("I know who you are. I don't want any trouble. Truly.");
+    else if (p.road == Road::Gang) {
+        said.push_back(rank >= 3 ? "The whole street knows whose word you carry. We keep our heads down and our doors shut."
+                                 : "Those colours... my nephew runs with a crew too. If you see him, tell him to call his mother.");
+        if (p.towns > 0) said.push_back("Your people run this town now? Then keep the peace. That's all we ask.");
+    }
+    if (p.pizza_grade >= 3) said.push_back(std::string("The ") + pizza::pizza_grades[std::clamp(p.pizza_grade, 0, pizza::pizza_grade_count - 1)].name +
+                                           " himself! The Diabla you brought last week was still too hot to touch.");
+    else if (p.pizzas >= 5) said.push_back("Aren't you the Picolando driver? Hot pizza, quick feet. The kids love you.");
+    if (p.road == Road::Trucker) said.push_back("The brotherhood's holding out for fair pay. Good. Loyalty goes both ways - somebody has to remind the bosses.");
+    else if (p.loads >= 12) said.push_back("Saw your rig on the highway. You drive it like it's your own.");
+    if (p.race_wins >= 3) said.push_back("You're the one who wins on the ring road at night! My boy watches from the bridge. Don't tell his mother.");
+    if (p.street >= 3) said.push_back("You helped my neighbour when her car broke down. Dankon - not everyone stops.");
+    if (p.homes >= 2) said.push_back("They say you own half a street now. Be a fair landlord - fix things when they break.");
+    if (p.money >= 100000) said.push_back("All that money, and you still stop to talk to us. That's a good Verdan.");
+    if (p.cars >= 2) said.push_back("How many cars does one person need? ...Can I sit in the red one?");
+    const int stage = stage_of(summarise(p).score);
+    if (stage == 0 && p.hours < 2) said.push_back("You're Ron's nephew, back from abroad? Bonvenon hejmen. Welcome home.");
+    if (stage >= 4) said.push_back("They say you're somebody on Verda now. Niaj geavoj venis de ĉie - and look what you made here.");
+    if (said.empty()) return {};
+    return said[seed % said.size()];
 }
 
 } // namespace outland::game::campaign

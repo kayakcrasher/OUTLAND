@@ -121,6 +121,42 @@ int main() {
     check(!clock.payday_due(4, 9), "once a morning");
     check(clock.payday_due(6, 8), "slept through: paid once");
 
+    // The day in review: what happened since the last payday.
+    Life days;
+    Progress d;
+    d.earned = 1000; d.pizzas = 4; d.km_driven = 10;
+    days.update(d);   // the first update starts the count
+    check(days.day_review(d).empty(), "nothing done: nothing said");
+    d.earned = 2840; d.pizzas = 10; d.loads = 2; d.km_driven = 24.5;
+    const auto review = days.day_review(d);
+    check(review == "Yesterday: 6 deliveries, 2 loads hauled, 1,840 kr earned and 14 km driven.", "the day: " + review);
+    check(days.day_review(d).empty(), "and the next day starts from there");
+    check(Life{}.day_review(d).empty(), "no count started: nothing said");
+
+    // What people say about you: a stranger with nothing yet gets nothing; the life shows.
+    Progress stranger;
+    stranger.hours = 5;
+    check(remark(stranger, 3).empty(), "nothing to say about a stranger");
+    stranger.hours = 0;
+    check(remark(stranger, 3).find("Ron's nephew") != std::string::npos, "a newcomer is Ron's nephew");
+    Progress known;
+    known.road = Road::Cop;
+    known.rank = 3;
+    known.pizzas = 60;
+    known.pizza_grade = 3;
+    bool badge = false, pizza = false;
+    for (std::uint32_t s = 0; s < 12; ++s) {
+        const auto said = remark(known, s);
+        badge = badge || said.find("Leŭtenanto") != std::string::npos;
+        pizza = pizza || said.find("Ĉefliveranto") != std::string::npos;
+        check(!said.empty(), "something to say about someone known");
+    }
+    check(badge && pizza, "the badge and the pizzas both come up");
+    Progress feared;
+    feared.road = Road::Gang;
+    feared.notoriety = 60;
+    check(remark(feared, 0).find("don't want any trouble") != std::string::npos, "the notorious are feared");
+
     if (failures == 0) std::cout << "life ledger: GREEN\n";
     return failures == 0 ? 0 : 1;
 }

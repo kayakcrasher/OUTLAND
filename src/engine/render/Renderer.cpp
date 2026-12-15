@@ -4534,6 +4534,8 @@ void Renderer::run() {
                 pc.green_hand=player_gang()==0;
                 pc.owns_car=!owned_cars.empty();
                 pc.races=campaign.races;pc.race_wins=campaign.race_wins;
+                pc.pizza_grade=pizza.grade();pc.truck_grade=game::freight::truck_grade(std::max(stats.loads(),trucking.trips()));
+                pc.homes=static_cast<int>(home_prices().size());pc.trucker=career.trucker();pc.task_force=career.task_force();
                 for(const auto& r:gossip.rumours())
                     if(r.about_you && clock.minutes-r.at<24*60) pc.rumour="People are saying "+r.text+".";
                 pc.feast_tomorrow=game::culture::feast_on(day+1);
@@ -5679,6 +5681,8 @@ void Renderer::run() {
                     game::life::TalkContext talk;
                     talk.met=acquaintances.met(verdan->id);talk.night=island_life.clock().night();
                     talk.frightened=resident->fear>30;talk.activity=resident->activity;
+                    if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free)
+                        talk.remark=game::campaign::remark(chapter_progress(),static_cast<std::uint32_t>(std::hash<std::string>{}(verdan->id)+island_life.clock().day()));
                     chief_line=game::life::verdan_says(*verdan,talk);chief_line_time=9;
                     if(!talk.frightened && acquaintances.talked(verdan->id)) {
                         interaction_message=verdan->first_name+" calls you a friend now";
@@ -5705,6 +5709,9 @@ void Renderer::run() {
                         }
                         default: small="Quiet, thank God. Long may it last.";break;
                     }
+                    // Half the time, in free play: what they know you for (the life you're building).
+                    if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free && (resident->id+day)%2==0)
+                        if(auto known=game::campaign::remark(chapter_progress(),static_cast<std::uint32_t>(resident->id*7+day));!known.empty()) small=std::move(known);
                     const std::string town=resident->settlement>=0 && resident->settlement<static_cast<int>(verda_region.settlements().size()) ?
                         verda_region.settlements()[static_cast<std::size_t>(resident->settlement)].id : std::string();
                     chief_line=resident->first_name+" "+resident->family_name+": \""+gossip.tell(clock.minutes,town,static_cast<std::uint32_t>(resident->id*31+day),small)+"\"";
@@ -7700,13 +7707,19 @@ void Renderer::run() {
                             // Payday, each island morning: wages, the cut, the retainer, the rent.
                             if(!island_life.empty() && life_ledger.payday_due(island_life.clock().day(),island_life.clock().hour())) {
                                 const auto pay=game::campaign::Life::payday(progress,home_prices());
+                                const std::string review=life_ledger.day_review(progress);
+                                std::string line;
                                 if(pay.total>0) {
                                     loot_session.economy().money+=pay.total;loot_session.changed();
-                                    std::string line=TextFormat("PAYDAY  +%lld kr  -",static_cast<long long>(pay.total));
+                                    line=TextFormat("PAYDAY  +%lld kr  -",static_cast<long long>(pay.total));
                                     for(std::size_t k=0;k<pay.lines.size();++k)
                                         line+=(k ? ",  " : "  ")+pay.lines[k].what+TextFormat(" %lld",static_cast<long long>(pay.lines[k].amount));
-                                    interaction_message=line;interaction_remaining=7;
                                 }
+                                if(!review.empty()) line+=(line.empty() ? "" : "   ")+review;
+                                // Sunday: the island rests (Verdan custom).
+                                if(island_life.clock().weekday()==game::life::Weekday::Sunday)
+                                    line+=(line.empty() ? "" : "   ")+std::string("Sunday - if it can wait until Monday, it will wait until Monday.");
+                                if(!line.empty()) {interaction_message=line;interaction_remaining=pay.total>0 && !review.empty() ? 10.0F : 7.0F;}
                             }
                             if(!life_news.reached.empty() || life_news.stage_up>0 || life_news.caught_up>0) save_campaign(false);
                         }
@@ -10728,6 +10741,9 @@ void Renderer::run() {
                                 if(hot<20) tone=Color{255,120,80,255};}
                     else {timer=TextFormat("GOING COLD   ·   %.0f m",std::hypot(o.to.x-player.position.x,o.to.z-player.position.z));tone=Color{150,190,255,255};}
                 } else timer=TextFormat("%.0f m",std::hypot(o.from.x-player.position.x,o.from.z-player.position.z));
+                // Who's driving it: the grade, and the hot streak while it runs.
+                timer+=std::string("   ·   ")+pizza.grade_name()+(pizza.streak()>=2 ? TextFormat("   ·   STREAK x%d",pizza.streak()) : "");
+                if(o.party && o.stage==game::pizza::Stage::Pickup) sub="PARTY ORDER - "+sub;
                 const float max_w=std::min(420.0F,screen_width*.4F);
                 float w=std::max({MeasureTextEx(font,title.c_str(),17,1).x,MeasureTextEx(font,sub.c_str(),14,1).x,MeasureTextEx(font,timer.c_str(),15,1).x});
                 w=std::min(w+24,max_w);

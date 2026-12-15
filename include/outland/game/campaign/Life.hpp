@@ -85,6 +85,11 @@ struct LifeNews {
     int caught_up{0};                 // a slot from before the ledger: milestones already behind the player, marked unpaid
 };
 
+// What the island says about the player when they stop to talk: one remark picked by `seed` from
+// what they're known for (their badge or their colours, the pizzas, the rig, the races, the
+// houses, the money, how far they've come). "" for a stranger with nothing to say about.
+[[nodiscard]] std::string remark(const Progress& progress, std::uint32_t seed);
+
 class Life {
 public:
     // Police wages by rank; the gang's cut a town (grown by rank); the brotherhood's retainer by rank.
@@ -121,7 +126,16 @@ public:
     // first call only starts the count, so loading a save pays nothing).
     bool payday_due(int day, float hour);
 
+    // The day in review, said at payday: what the player did since the last one ("6 deliveries,
+    // 2 loads, 1,840 kr earned, 14 km driven"; "" when nothing much happened). Starts the next day's
+    // count. The first update starts the first count.
+    std::string day_review(const Progress& progress);
+
 private:
+    struct Tally { std::int64_t earned{0}; int pizzas{0}, loads{0}, jobs{0}, race_wins{0}, street{0}, arrests{0}; double km{0}; };
+    static Tally tally_of(const Progress& p) { return {p.earned, p.pizzas, p.loads, p.jobs, p.race_wins, p.street, p.arrests, p.km_driven}; }
+    Tally day_start_{};
+    bool day_started_{false};
     [[nodiscard]] bool met(const std::string& id) const;
     std::vector<std::string> done_;
     int paid_day_{-1};

@@ -9,9 +9,9 @@ Code: `game::campaign::Life` (`include/outland/game/campaign/Life.hpp`,
 filled by `chapter_progress` in `Renderer.cpp`), so nothing is counted twice. Test:
 `outland_life_ledger_tests`.
 
-Status: implemented and unit-tested (`outland_life_ledger_tests`). The bag's panels have been
-checked in the running game; payday has not yet been seen on screen (it needs an island morning
-to come round).
+Status: implemented and unit-tested (`outland_life_ledger_tests`, `outland_phone_tests`). The
+bag's panels and payday (with the Sunday line) have been checked in the running game. What
+residents say about you is covered by the unit tests only.
 
 ## The five pillars
 
@@ -74,8 +74,34 @@ what tomorrow's will be.
 | **La Frateco** | the brotherhood's retainer by rank: 100 / 175 / 250 / 350 / 500 kr |
 | **Rent** | Every home you bought, except the dearest (the one you live in), is let out. Each pays 2% of what it cost every day. |
 
-Picolando and Verda Transporto pay by the job, so they add nothing to payday. Loading a save
+Picolando and Verda Transporto pay by the job, so they add nothing to payday.
+
+**The day in review.** Payday also says what you did since the last one: *Yesterday: 6
+deliveries, 2 loads hauled, 1,840 kr earned and 14 km driven.* It's shown even on a day with no
+pay. On Sunday mornings the line ends with the island's saying: *if it can wait until Monday, it
+will wait until Monday.* Loading a save
 doesn't pay out: the first morning after you load does.
+
+## The island knows you
+
+People talk about the life you're building (`campaign::remark`).
+- **Residents you stop to talk to** say something about what you're known for about half the
+  time. This includes the badge or your gang's colours (and, if you're notorious, fear), the
+  Picolando driver, a rig on the highway, the brotherhood, the ring-road races and your good turns
+  on the street. It also covers the houses you own, the money, the cars, and how far you've come
+  (a newcomer is "Ron's nephew, back from abroad").
+- **The named Verdans** fit it in every third talk, after their usual greeting.
+- **Uncle Ron phones** about the work, once each:
+  - when you make Rapidulo at Picolando;
+  - when Tomaso Rado at the depot puts in a good word (Sperta ŝoforo, unless you're a brother);
+  - when you join the brotherhood;
+  - when you join the Gang Task Force;
+  - when you own two homes.
+
+## Picolando on the HUD
+
+The order panel at the top right shows your grade, and **STREAK xN** while a hot streak runs. A
+party order is marked at the pick-up.
 
 ## The QUESTS panel scrolls
 
