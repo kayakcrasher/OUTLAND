@@ -10,6 +10,7 @@
 
 - [[Republic of Verda|Verda]]
 - [[Regions of Verda|Regions-of-Verda]]
+- [[Marĉfluo|Marcfluo]]
 
 **Cities and Settlements**
 
@@ -33,12 +34,15 @@
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[The Five Brotherhoods|Five-Brotherhoods]]
 - [[La Verda Mano|La-Verda-Mano]]
+- [[Marĉaj Ranoj|Marcaj-Ranoj]]
 - [[Uncle Dario|Uncle-Dario]]
 - [[Ĉefo Marko Forta|Marko-Forta]]
 
 **Society and Culture**
 
 - [[Verdan Culture|Verdan-Culture]]
+- [[La Lumturistoj|La-Lumturistoj]]
+- [[Verdan Architecture|Verdan-Architecture]]
 - [[Armo]]
 
 ---

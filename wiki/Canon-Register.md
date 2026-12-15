@@ -63,6 +63,21 @@ campaign outcome rather than fixed history.
   Armilejo, Verda's national gun shop
   chain. See [[Armo]].
 
+## Established Southern History
+
+- Suda Haveno developed as a fishing settlement
+  during Verda's founding era.
+- Southern fishing communities helped sustain
+  Verda during the Hard Years.
+- Marĉaj Ranoj originated in associations of
+  fishing families and southern communities.
+- Lighthouse construction and maintenance
+  developed from practical maritime needs.
+- Local lighthouse families received government
+  pay for their services.
+- Lighthouse keeping often passed between
+  generations.
+
 ## Unresolved History
 
 The following details remain undefined:
