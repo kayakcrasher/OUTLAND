@@ -4,6 +4,8 @@
 #include "outland/world/Highways.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/MountainRoad.hpp"
+#include "outland/world/Backroads.hpp"
+#include "outland/world/SovagejoCounty.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -39,6 +41,15 @@ int TerrainWorld::resolution_for(int chunk_x, int chunk_z, int ring) {
         // Sovaĝa Monto's road, its pullouts and Supra Sovaĝejo: the cuttings and banks beside them.
         for (const auto& p : mountain::road().points) mark(p.x, p.z, mountain::bed_half + mountain::pullout_bench + 30);
         mark(mountain::hamlet().centre.x, mountain::hamlet().centre.z, mountain::hamlet_flat + mountain::hamlet_blend);
+        // Altverdo's backroads and Sovaĝejo's country tracks: cut and filled to a level bed too (and their homes' pads), so
+        // on the coarser grid the banks beside them reached in over the track.
+        for (const auto& track : backroads::tracks())
+            for (std::size_t i = 0; i < track.points.size(); i += 4) mark(track.points[i].x, track.points[i].z, backroads::bed_half + 20);
+        for (const auto& track : county::tracks())
+            for (std::size_t i = 0; i < track.points.size(); i += 4) mark(track.points[i].x, track.points[i].z, county::bed_half + 20);
+        for (const auto& site : backroads::sites()) mark(site.centre.x, site.centre.z, site.flat + site.blend);
+        for (const auto& site : county::sites()) mark(site.centre.x, site.centre.z, site.flat + site.blend);
+        mark(county::village().centre.x, county::village().centre.z, county::village().flat + county::village().blend + 40);
         return out;
     }();
     return roads.contains((static_cast<long long>(chunk_x) << 32) ^ static_cast<unsigned>(chunk_z)) ? kRoadResolution : kResolution;
@@ -46,6 +57,7 @@ int TerrainWorld::resolution_for(int chunk_x, int chunk_z, int ring) {
 void TerrainWorld::build_initial_region() {
     chunks_.clear();
     coastal_layout_ = TerrainHeight::coastal_layout();
+    paving_ = TerrainChunk::paving_revision();
     // Startup and teleports use the same bounded nearest-first streaming queue.
     update({0,0,0});
 }
@@ -58,13 +70,14 @@ void TerrainWorld::update(Vector3 position) {
     if (std::abs(cx) > limit || std::abs(cz) > limit)
         return;
     const int x = static_cast<int>(cx), z = static_cast<int>(cz);
-    const bool geography_changed = coastal_layout_ != TerrainHeight::coastal_layout();
+    const bool geography_changed = coastal_layout_ != TerrainHeight::coastal_layout() || paving_ != TerrainChunk::paving_revision();
     const std::size_t wanted = static_cast<std::size_t>((2 * radius_ + 1) * (2 * radius_ + 1));
     if (x == center_x_ && z == center_z_ && !geography_changed && chunks_.size() == wanted)
         return;
     if (geography_changed) {
         chunks_.clear();
         coastal_layout_ = TerrainHeight::coastal_layout();
+        paving_ = TerrainChunk::paving_revision();
     }
     center_x_ = x;
     center_z_ = z;

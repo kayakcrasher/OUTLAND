@@ -8,8 +8,10 @@
 #include <raymath.h>
 #include <algorithm>
 #include <vector>
+#include <unordered_map>
 #include <cmath>
 #include "outland/world/Highways.hpp"
+#include "outland/world/VerdaRegion.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/MountainRoad.hpp"
 
@@ -34,6 +36,97 @@ TerrainChunk::~TerrainChunk() {
     }
 }
 
+namespace {
+// The paved strips, bucketed by 32 m cells of the map.
+struct Paving {
+    std::vector<TerrainChunk::Paved> strips;
+    std::unordered_map<long long,std::vector<std::size_t>> cells;
+    std::uint64_t revision=0;
+};
+Paving& paving() { static Paving value; return value; }
+constexpr float paving_cell=32;
+long long paving_key(int x,int z) { return (static_cast<long long>(x)<<32)^static_cast<unsigned>(z); }
+}
+
+void TerrainChunk::pave(std::vector<Paved> strips) {
+    auto& p=paving();
+    p.strips=std::move(strips);
+    p.cells.clear();
+    for(std::size_t i=0;i<p.strips.size();++i) {
+        const auto& s=p.strips[i];
+        const float reach=s.half+paving_fade;
+        const int x0=static_cast<int>(std::floor((std::min(s.a.x,s.b.x)-reach)/paving_cell)),x1=static_cast<int>(std::floor((std::max(s.a.x,s.b.x)+reach)/paving_cell));
+        const int z0=static_cast<int>(std::floor((std::min(s.a.y,s.b.y)-reach)/paving_cell)),z1=static_cast<int>(std::floor((std::max(s.a.y,s.b.y)+reach)/paving_cell));
+        for(int x=x0;x<=x1;++x) for(int z=z0;z<=z1;++z) p.cells[paving_key(x,z)].push_back(i);
+    }
+    ++p.revision;
+}
+void TerrainChunk::pave(const VerdaRegion& region) {
+    std::vector<Paved> strips;
+    for(const auto& town:region.settlements())
+        for(const auto& road:town.roads) {
+            if(road.type==RoadType::Highway || road.type==RoadType::Ramp || road.type==RoadType::Roundabout) continue;
+            if(road.width<=0 || std::hypot(road.end.x-road.start.x,road.end.z-road.start.z)<.001F) continue;
+            strips.push_back({{road.start.x,road.start.z},{road.end.x,road.end.z},road.width*.5F});
+        }
+    pave(std::move(strips));
+}
+std::uint64_t TerrainChunk::paving_revision() { return paving().revision; }
+
+// How much lower than the land the grid point (x, z) is drawn. Only drawn: the ground everything
+// stands and drives on is unchanged.
+// - Under the road ribbons (pave), paving_sink, fading out over paving_fade beyond their edges: the
+//   grid's triangles span several metres, and where the land between its points bends, a triangle
+//   could stand a few centimetres proud of the ribbon (6 cm over the land) and grass showed through.
+// - Under La Ringo's paving (its car park and truck park, laid 2 cm proud of the land), so the land
+//   never flickers through the slab from afar.
+float TerrainChunk::sink(float x, float z) {
+    float paved=0;
+    if(const auto& p=paving();!p.strips.empty()) {
+        const auto found=p.cells.find(paving_key(static_cast<int>(std::floor(x/paving_cell)),static_cast<int>(std::floor(z/paving_cell))));
+        if(found!=p.cells.end())
+            for(const auto i:found->second) {
+                const auto& s=p.strips[i];
+                const float dx=s.b.x-s.a.x,dz=s.b.y-s.a.y,length2=dx*dx+dz*dz;
+                const float t=length2>0 ? std::clamp(((x-s.a.x)*dx+(z-s.a.y)*dz)/length2,0.0F,1.0F) : 0;
+                const float edge=std::hypot(x-s.a.x-dx*t,z-s.a.y-dz*t)-s.half;
+                paved=std::max(paved,paving_sink*std::clamp(1-edge/paving_fade,0.0F,1.0F));
+                if(paved>=paving_sink) break;
+            }
+    }
+    if(!TerrainHeight::coastal_layout()) return paved;
+    struct Slab { Vector3 centre; float yaw, half_x, half_z; };
+    static const std::vector<Slab> slabs=[] {
+        std::vector<Slab> out;
+        for(const auto& rest:highways::rest_areas()) {
+            out.push_back({rest.lot,rest.lot_yaw,33,33});
+            out.push_back({rest.truck_park,rest.truck_park_yaw,41,15});
+        }
+        return out;
+    }();
+    for(const auto& slab:slabs) {
+        const float a=slab.yaw*DEG2RAD,dx=x-slab.centre.x,dz=z-slab.centre.z;
+        const float lx=dx*std::cos(a)-dz*std::sin(a),lz=dx*std::sin(a)+dz*std::cos(a);
+        if(std::abs(lx)<slab.half_x && std::abs(lz)<slab.half_z) return std::max(paved,.12F);
+    }
+    return paved;
+}
+
+// The land as the chunk (chunk_x, chunk_z) at `cells` draws it over (x, z): the grid's triangles,
+// each cell split from (x+1, z) to (x, z+1) as build() lays its indices.
+float TerrainChunk::drawn_height(int chunk_x, int chunk_z, float size, int cells, float x, float z) {
+    const float step=size/static_cast<float>(cells);
+    const float fx=(x-static_cast<float>(chunk_x)*size)/step,fz=(z-static_cast<float>(chunk_z)*size)/step;
+    const int ix=std::clamp(static_cast<int>(std::floor(fx)),0,cells-1),iz=std::clamp(static_cast<int>(std::floor(fz)),0,cells-1);
+    const float a=fx-static_cast<float>(ix),b=fz-static_cast<float>(iz);
+    const auto h=[&](int gx,int gz) {
+        const float px=static_cast<float>(chunk_x)*size+static_cast<float>(gx)*step,pz=static_cast<float>(chunk_z)*size+static_cast<float>(gz)*step;
+        return TerrainHeight::sample(px,pz)-sink(px,pz);
+    };
+    const float h00=h(ix,iz),h10=h(ix+1,iz),h01=h(ix,iz+1),h11=h(ix+1,iz+1);
+    return a+b<=1 ? h00+(h10-h00)*a+(h01-h00)*b : h11+(h01-h11)*(1-a)+(h10-h11)*(1-b);
+}
+
 void TerrainChunk::build() {
     // Shared grid vertices: sample each terrain point once, not six times per cell.
     resolution_=std::clamp(resolution_,1,254); // unsigned-short index limit
@@ -53,25 +146,9 @@ void TerrainChunk::build() {
     std::vector<float> height(static_cast<std::size_t>(ring*ring));
     for(int z=-1;z<=side;++z) for(int x=-1;x<=side;++x)
         height[static_cast<std::size_t>((z+1)*ring+x+1)]=TerrainHeight::sample(origin_x+x*step,origin_z+z*step);
-    // Under La Ringo's paving (its car park and truck park, laid 2 cm proud of the land) the land
-    // is drawn a little lower, so it never flickers through the slab from afar. (Only drawn: the
-    // ground everything stands and drives on is unchanged.)
-    if(TerrainHeight::coastal_layout()) {
-        struct Slab { Vector3 centre; float yaw, half_x, half_z; };
-        std::vector<Slab> slabs;
-        for(const auto& rest:highways::rest_areas()) {
-            slabs.push_back({rest.lot,rest.lot_yaw,33,33});
-            slabs.push_back({rest.truck_park,rest.truck_park_yaw,41,15});
-        }
-        for(int z=-1;z<=side;++z) for(int x=-1;x<=side;++x) {
-            const float px=origin_x+x*step,pz=origin_z+z*step;
-            for(const auto& slab:slabs) {
-                const float a=slab.yaw*DEG2RAD,dx=px-slab.centre.x,dz=pz-slab.centre.z;
-                const float lx=dx*std::cos(a)-dz*std::sin(a),lz=dx*std::sin(a)+dz*std::cos(a);
-                if(std::abs(lx)<slab.half_x && std::abs(lz)<slab.half_z) {height[static_cast<std::size_t>((z+1)*ring+x+1)]-=.12F;break;}
-            }
-        }
-    }
+    // (Then drawn a little lower where something is laid over it: see sink.)
+    for(int z=-1;z<=side;++z) for(int x=-1;x<=side;++x)
+        height[static_cast<std::size_t>((z+1)*ring+x+1)]-=sink(origin_x+x*step,origin_z+z*step);
     const auto h=[&](int x,int z){return height[static_cast<std::size_t>((z+1)*ring+x+1)];};
     for(int z=0;z<side;++z) for(int x=0;x<side;++x) {
         const int v=z*side+x;

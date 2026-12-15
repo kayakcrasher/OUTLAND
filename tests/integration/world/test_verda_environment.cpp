@@ -93,7 +93,7 @@ int main() {
         for(const auto p : {t.a,t.b,t.c})
             assert(std::abs(p.y-terrain::TerrainHeight::sample(p.x,p.z)-.06F)<.00001F);
     }
-    assert(road_triangles==190);
+    assert(road_triangles==570);   // (three strips across each lane now, a vertex every 2 m across: 190 when only the edges)
     const int near_cost=cubes+sphere_triangles;
     cubes=0;sphere_triangles=0;
     region.draw({0,1,110});

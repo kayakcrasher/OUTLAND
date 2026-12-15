@@ -649,6 +649,8 @@ void Renderer::run() {
         world::physics::WorldCollision::invalidate_index();
         TraceLog(LOG_INFO,"OUTLAND ballparks: %d trees planted round the outfields",planted);
     }
+    // The land is drawn a little lower under the roads, so it never shows through them.
+    world::terrain::TerrainChunk::pave(verda_region);
 #ifdef OUTLAND_DEV_TOOLS
     creator::CreatorSession creator_session(map_path);
     {
@@ -8659,6 +8661,12 @@ void Renderer::run() {
             if(scene_target.id!=0) UnloadRenderTexture(scene_target);
             scene_target=LoadRenderTexture(scene_width,scene_height);
             SetTextureFilter(scene_target.texture,TEXTURE_FILTER_BILINEAR);
+            // (At 24 bits: an unsized depth buffer is 16 on some drivers, and the land beat the roads.)
+            if(IsRenderTextureValid(scene_target)) {
+                static int reported=-1;
+                const int depth=render::deepen_depth(scene_target);
+                if(depth!=reported) {reported=depth;TraceLog(LOG_INFO,"RENDER: scene depth buffer %d bits",depth);}
+            }
             if(!IsRenderTextureValid(scene_target) || !rlFramebufferComplete(scene_target.id)) {
                 TraceLog(LOG_WARNING,"RENDER: the scene buffer is incomplete on this driver - drawing the world directly");
                 UnloadRenderTexture(scene_target);

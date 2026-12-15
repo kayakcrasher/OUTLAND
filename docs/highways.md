@@ -95,6 +95,8 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   depth bias that grows with distance, as the depth buffer's precision does
   (`render::shading_surface_begin`), so the land never flickers through the asphalt on a distant
   road or an interchange seen from above - on phones too, whose depth buffers are coarser.
+  The scene's depth buffer is 24 bits on desktop too; see [roads over the land](road-surfaces.md)
+  for how the land is kept under every road, the towns' streets and the tracks included.
 - **Guardrails.** Wherever the land falls away more than 1.4 m beside a highway or a slip road
   (the embankments up to the ring's bridges, a slip road built up over a dip), a steel guardrail
   on wooden posts stands out on the verge (`Network::rails`; drawn with the road, and solid for
