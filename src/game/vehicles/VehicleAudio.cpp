@@ -264,9 +264,11 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         const bool fresh = tune(passing, *near_asset);
         const auto *input = system.autopilot(near->id);
         const float gas = input ? std::clamp(input->throttle, 0.0F, 1.0F) : .3F;
+        // (Its top speed with its own engine fitted, as the player's: tuned, it revs lower at the same speed.)
+        const float share = std::abs(near->speed) / std::max(1.0F, nd->top_speed * near_asset->vehicle.top);
         if (fresh)
-            passing.box.match(std::abs(near->speed) / std::max(1.0F, nd->top_speed), gas, passing.synth.profile());
-        const float rpm = passing.box.update(dt, std::abs(near->speed) / std::max(1.0F, nd->top_speed), gas, passing.synth.profile());
+            passing.box.match(share, gas, passing.synth.profile());
+        const float rpm = passing.box.update(dt, share, gas, passing.synth.profile());
         EngineSynth::Params p;
         p.running = true;
         p.rpm = rpm;

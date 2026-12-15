@@ -205,6 +205,18 @@ void EngineSynth::set_loops(const std::vector<const EngineLoop*>& loops) {
     for (const auto* loop : loops)
         if (loop && loop->pcm.size() > 4 && loop->hz > 0 && loops_.size() < read_.size()) loops_.push_back(loop);
     read_.fill(0);
+    for (std::size_t i = 0; i < loops_.size(); ++i) {
+        // (tools/make_engine_loops.py trims each loop to a whole number of firings.)
+        const double size = static_cast<double>(loops_[i]->pcm.size());
+        const double firings = std::max(1.0, std::round(size * loops_[i]->hz / rate_));
+        period_[i] = static_cast<float>(size / firings);
+        double power = 0;
+        for (const float v : loops_[i]->pcm) power += static_cast<double>(v) * v;
+        loop_rms_[i] = static_cast<float>(std::sqrt(power / size));
+        grain_power_[i] = loop_rms_[i] * loop_rms_[i];
+    }
+    for (auto& loop : grains_) for (auto& grain : loop) grain.on = false;
+    grain_clock_ = 1;
     lead_ = -1;
     fade_in_ = 0;   // a new engine comes in over a few milliseconds, not with a click
     carry_ = last_out_;
@@ -380,11 +392,12 @@ void EngineSynth::render_block(float* out, int frames) {
     // Two recordings held together at the same pitch drift in and out of step with each other
     // (their lengths differ), and the sum swells and hollows several times a second: choppy.
     std::array<float, 4> weight{}, speed_of{}, soft{};
-    float tone_cut = 0;
+    float tone_cut = 0, hz = 0;
     if (!loops_.empty()) {
         const float idle = std::max(1.0F, p.idle);
+        // In step with the revs (the firing rate), from an idle held near the lowest loop's own rate.
         const float q0 = std::clamp(idle / 120 * static_cast<float>(n) / loops_[0]->hz, .7F, 1.3F);
-        const float hz = loops_[0]->hz * q0 * std::pow(std::max(rpm, idle * .5F) / idle, .75F);
+        hz = loops_[0]->hz * q0 * std::max(rpm, idle * .5F) / idle;
         const auto last = loops_.size() - 1;
         // Where the pitch sits among the recordings' own rates (2.5: half way from the third to the fourth).
         float along = hz >= loops_[last]->hz ? static_cast<float>(last) : 0.0F;
@@ -407,14 +420,20 @@ void EngineSynth::render_block(float* out, int frames) {
             weight[i] = std::sin(hold_[i] * std::numbers::pi_v<float> / 2);
         }
         for (std::size_t i = 0; i < loops_.size(); ++i) {
-            speed_of[i] = hz / loops_[i]->hz;
+            // Slower than recorded: played slower. Faster: the firings come quicker, each read a
+            // little faster too (a touch brighter as the revs climb, as an engine gets), the rest
+            // made up by starting them sooner.
+            const float ratio = hz / loops_[i]->hz;
+            speed_of[i] = ratio <= 1 ? ratio : std::pow(ratio, .3F);
             soft[i] = std::clamp((speed_of[i] - 1.15F) / 1.1F, 0.0F, 1.0F);
         }
         // Off the throttle it's dull; on it, it opens up (more again through a sport exhaust).
         tone_cut = 1 - std::exp(-2 * std::numbers::pi_v<float> * std::min(rate_ * .45F, 650 * (1 + 2.2F * load) * (1 + rev)) / rate_);
     }
     const float bright = std::min(1.0F, .4F + .6F * load + through);
-    const float level = (.42F + .58F * load) * (1 - .4F * overrun_);
+    // Louder as it revs, the more so pulling (the recordings are levelled flat: as they were, the
+    // engine was as loud idling as at the redline).
+    const float level = (.42F + .58F * load) * (1 - .4F * overrun_) * (1 + 1.5F * rev * rev * (.35F + .65F * load));
     const bool chop = params_.limiter && (firings_ / static_cast<std::uint64_t>(n)) % 3 == 0;
     for (int s = 0; s < frames; ++s) {
         if (retune_-- <= 0) {
@@ -508,15 +527,53 @@ void EngineSynth::render_block(float* out, int frames) {
             engine = (dc_out_ * 1.1F + body * .5F + intake_ * .6F + rasp * .6F + clat * .7F) * gain_ * p.gain + (turbo + whine) * gain_;
         } else {
             float recorded = 0;
+            // The firing clock: when it comes round, each loop above its own rate starts a firing.
+            const float power_glide = 1 / (rate_ * .12F);
+            grain_clock_ += static_cast<double>(hz) / rate_;
+            const bool fire = grain_clock_ >= 1;
+            if (fire) grain_clock_ -= std::floor(grain_clock_);
             for (std::size_t i = 0; i < loops_.size(); ++i) {
                 const auto& pcm = loops_[i]->pcm;
-                if (weight[i] > 0) {
-                    float x = loop_at(pcm, read_[i]);
-                    if (soft[i] > 0 && loops_[i]->soft.size() == pcm.size()) x += (loop_at(loops_[i]->soft, read_[i]) - x) * soft[i];
-                    recorded += weight[i] * x;
+                const bool has_soft = soft[i] > 0 && loops_[i]->soft.size() == pcm.size();
+                const auto sample = [&](double at) {
+                    float x = loop_at(pcm, at);
+                    if (has_soft) x += (loop_at(loops_[i]->soft, at) - x) * soft[i];
+                    return x;
+                };
+                const double size = static_cast<double>(pcm.size());
+                const float ratio = hz / loops_[i]->hz;
+                auto& grains = grains_[i];
+                if (weight[i] > 0 && ratio > 1) {
+                    // A new firing: the recorded one nearest where the loop has got to, in a smooth
+                    // window two firings wide (as read), its level shared with the others it overlaps.
+                    if (fire) {
+                        const double period = period_[i];
+                        for (auto& grain : grains)
+                            if (!grain.on) {
+                                grain = {std::round(read_[i] / period) * period, 0, period_[i] / speed_of[i], true};
+                                break;
+                            }
+                    }
+                    float sum = 0;
+                    for (auto& grain : grains) {
+                        if (!grain.on) continue;
+                        const float u = grain.at / grain.half - 1;   // -1 .. 1 across the window
+                        const float window = .5F + .5F * std::cos(std::numbers::pi_v<float> * u);
+                        double at = grain.centre + static_cast<double>((grain.at - grain.half) * speed_of[i]);
+                        at -= std::floor(at / size) * size;
+                        sum += window * sample(at);
+                        if (++grain.at >= 2 * grain.half) grain.on = false;
+                    }
+                    // Held at the recording's own level: how much the overlapping firings add up to
+                    // (or cancel, the recording's low drone between them) changes with the revs.
+                    grain_power_[i] += (sum * sum - grain_power_[i]) * power_glide;
+                    recorded += weight[i] * sum * std::clamp(loop_rms_[i] / std::sqrt(std::max(grain_power_[i], 1e-10F)), .25F, 8.0F);
+                } else {
+                    for (auto& grain : grains) grain.on = false;
+                    if (weight[i] > 0) recorded += weight[i] * sample(read_[i]);
                 }
                 read_[i] += speed_of[i];
-                if (read_[i] >= static_cast<double>(pcm.size())) read_[i] -= static_cast<double>(pcm.size());
+                if (read_[i] >= size) read_[i] -= size;
             }
             tone_ += (recorded - tone_) * tone_cut;
             gate_ += ((chop ? .2F : 1.0F) - gate_) * gain_rate;
