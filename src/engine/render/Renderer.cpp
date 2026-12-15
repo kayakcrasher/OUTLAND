@@ -5221,11 +5221,13 @@ void Renderer::run() {
                 autos::OwnedCar c;
                 c.definition=sale.definition;
                 c.yaw=lot.yaw+180;
-                // (At the exit, or along the lot's street front if a car already waits there.)
+                // (At the exit, or the next clear spot beside it - never on a car already waiting
+                // there or among the cars on show.)
                 bool placed=false;
-                for(const float along:{0.0F,-5.5F,-11.0F,-16.5F}) {
-                    c.at=lot.to_world({world::motor::car_lot_delivery.x+along,0,world::motor::car_lot_delivery.z});
+                for(const auto& spot:world::motor::car_lot_deliveries) {
+                    c.at=lot.to_world(spot);
                     c.at.y=world::terrain::TerrainHeight::sample(c.at.x,c.at.z);
+                    if(!vehicles.fits(verda_region,c.at,c.yaw,c.definition)) continue;
                     if((placed=spawn_owned(c))) break;
                 }
                 if(!placed) return "Come back in a minute - the lot's exit is blocked";

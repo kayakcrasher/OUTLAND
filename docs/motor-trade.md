@@ -60,7 +60,11 @@ The car lot is in Verda City, west of downtown: a paved lot with bunting, two ro
 and a glass sales office. One of each car it sells is on show, with its price over it (nobody can
 drive those off). To buy, walk up to the salesman's desk and press USE for the list, or walk up to
 a car on show and press USE to buy that one ("E - Buy the Verda Fulmo (7500 kr)"). The new car
-waits at the lot's exit (along the street front if one is already waiting there).
+waits at the lot's exit; if a car is already waiting there, at the next clear spot down the
+lot's side or along its street front (`world::motor::car_lot_deliveries`, all clear of the two
+display rows). A spot counts as clear only if no other vehicle stands on it
+(`VehicleSystem::fits`, which adds a car-against-car footprint test to the world's colliders).
+With every spot taken the salesman says to come back in a minute, and nothing is charged.
 
 In **Battle Royale** there is no salesman: the cars on show are anyone's, and USE gets in like any
 other car.
@@ -96,3 +100,9 @@ can be any of them.
 The car waits at the lot's exit, nose to the street. It is yours: it comes back where you left
 it next time you play, with whatever the mechanic fitted and the fuel in its tank. You can own
 up to 12 cars.
+
+A bought car is marked `owned_<id>` so island life leaves it alone. Marker reconciliation
+(`VehicleSystem::reconcile`) only removes cars that a map marker placed (`vehicle_marker_...`)
+once their marker is gone from the map; cars spawned at runtime (bought cars, the trucker's own
+rig, scene getaway cars) keep their runtime markers. (Before this, reconciliation deleted every
+bought car within half a second of delivery.)

@@ -321,8 +321,12 @@ bool VehicleSystem::reconcile(world::VerdaRegion &region) {
                 }
             }
         const auto before = s.assets.size();
+        // (Only cars a map marker put there go with their marker. A car spawned at runtime also
+        // carries a marker - "owned_..." for one the player bought, "getaway_..." / "routine_..." /
+        // "street_..." for a scene's - which names no map marker and must not take it away.)
         std::erase_if(s.assets, [&](const auto &a) {
-            return !a.vehicle.marker.empty() && !markers.contains(a.vehicle.marker);
+            return a.id.starts_with("vehicle_marker_") && !a.vehicle.marker.empty() &&
+                   !markers.contains(a.vehicle.marker);
         });
         changed |= before != s.assets.size();
     }
@@ -469,6 +473,50 @@ bool VehicleSystem::blocked(const world::VerdaRegion &r, Vector3 p, float yaw,
     const float pitch = (front - rear) / (d.length * scale),
                 roll = (heights[2][1] - heights[0][1]) / (d.width * scale);
     return std::atan(std::hypot(pitch, roll)) * RAD2DEG > d.max_slope;
+}
+bool VehicleSystem::fits(const world::VerdaRegion &r, Vector3 p, float yaw,
+                         std::string_view id) const {
+    const auto *d = registry_.find(id);
+    if (!d || !finite(p) || !std::isfinite(yaw)) return false;
+    p.y = ground(p, p.y);
+    if (blocked(r, p, yaw, *d, d->world_scale())) return false;
+    // The world's colliders leave vehicles out (they meet each other as bodies), so another
+    // car standing there is checked here: two rectangles on the ground, with a hand's gap.
+    const auto corners = [](Vector3 c, float a, float hw, float hl) {
+        const float s = std::sin(a * DEG2RAD), k = std::cos(a * DEG2RAD);
+        std::array<Vector2, 4> out{};
+        int i = 0;
+        for (float x : {-hw, hw})
+            for (float z : {-hl, hl}) out[static_cast<std::size_t>(i++)] = {c.x + x * k + z * s, c.z - x * s + z * k};
+        return out;
+    };
+    const float gap = .3F;
+    const auto mine = corners(p, yaw, d->width * .5F * d->world_scale() + gap, d->length * .5F * d->world_scale() + gap);
+    for (const auto &v : vehicles_) {
+        const auto *a = asset(r, v.id);
+        const auto *o = a ? registry_.find(a->vehicle.definition) : nullptr;
+        if (!o || std::hypot(v.position.x - p.x, v.position.z - p.z) > (d->length + o->length) * 2) continue;
+        const auto theirs = corners(v.position, a->rotation_y, o->width * .5F * o->world_scale(), o->length * .5F * o->world_scale());
+        bool apart = false;
+        for (const auto *box : {&mine, &theirs})
+            for (int e = 0; e < 2 && !apart; ++e) {
+                const Vector2 from = (*box)[0], to = (*box)[e == 0 ? 1 : 2];
+                const Vector2 axis{-(to.y - from.y), to.x - from.x};
+                float lo[2]{1e9F, 1e9F}, hi[2]{-1e9F, -1e9F};
+                int which = 0;
+                for (const auto *set : {&mine, &theirs}) {
+                    for (const auto &q : *set) {
+                        const float t = q.x * axis.x + q.y * axis.y;
+                        lo[which] = std::min(lo[which], t);
+                        hi[which] = std::max(hi[which], t);
+                    }
+                    ++which;
+                }
+                apart = hi[0] < lo[1] || hi[1] < lo[0];
+            }
+        if (!apart) return false;
+    }
+    return true;
 }
 float VehicleSystem::offroad_pace(const VehicleDefinition &d, float wheel) {
     // What it was built to climb says what it was built for: a side-by-side (38 deg) loses

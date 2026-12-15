@@ -71,6 +71,8 @@ class VehicleSystem {
     bool blocked(const world::VerdaRegion &region, Vector3 position, float yaw,
                  const VehicleDefinition &definition, float scale,
                  std::string_view ignore = {}) const;
+    // Room for a vehicle of type `id` standing exactly there (nothing in the way, ground level enough).
+    bool fits(const world::VerdaRegion &region, Vector3 position, float yaw, std::string_view id) const;
     // Only something solid in the footprint. A moving vehicle meets slopes as gravity and grip
     // (it slows uphill, and slides back down what is too steep for it), not as a wall; only a
     // sheer step (a kerb wall, a quay edge) stops it like one.

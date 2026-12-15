@@ -26,6 +26,11 @@ inline constexpr std::array<float, 2> car_lot_rows{-6.0F, 3.0F};
 inline constexpr std::array<float, 5> car_lot_spots{-14.0F, -8.0F, -2.0F, 4.0F, 10.0F};
 inline constexpr Vector3 car_lot_desk{13.6F, 0, 7.6F};              // stand here to buy (in front of the desk)
 inline constexpr Vector3 car_lot_delivery{15.6F, 0, -4.0F};         // a bought car waits here, nose to the street
+// Where the next bought car waits when the exit is taken: down the clear +X side and along the
+// front strip between the bunting poles - all clear of the two display rows.
+inline constexpr std::array<Vector3, 6> car_lot_deliveries{
+    car_lot_delivery, Vector3{15.6F, 0, 1.4F}, Vector3{15.6F, 0, -9.8F},
+    Vector3{12.0F, 0, -10.9F}, Vector3{0.0F, 0, -10.9F}, Vector3{-11.0F, 0, -10.9F}};
 inline constexpr std::array<float, 2> depot_bays{-12.0F, 12.0F};    // the depot's service bays' x (behind its two doorways)
 inline constexpr float depot_bay_half = 3.6F, depot_bay_z0 = -10.6F, depot_bay_z1 = 10.6F;
 
