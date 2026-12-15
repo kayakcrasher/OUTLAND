@@ -63,9 +63,7 @@ def recolour(image, tint):
 
 def textures():
     with MANIFEST.open(newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f, delimiter="\t"))
-    bodies = {row["id"]: row["texture"] for row in rows}
-    painted = {row["id"] for row in rows if row["source"] == "verdan_bodies"}
+        bodies = {row["id"]: row["texture"] for row in csv.DictReader(f, delimiter="\t")}
     out = {}
     with ROSTER.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f, delimiter="\t"):
@@ -75,10 +73,7 @@ def textures():
             source = bodies.get(row["body"])
             if not source:
                 raise SystemExit(f"{row['id']}: unknown body {row['body']}")
-            # The Verdans' own bodies (tools/generate_verdan_bodies.py) are painted for them:
-            # their clothes are worn as painted.
-            image = Image.open(ROOT / source)
-            out[f"verdan_{row['id']}.png"] = image.convert("RGBA") if row["body"] in painted else recolour(image, tint)
+            out[f"verdan_{row['id']}.png"] = recolour(Image.open(ROOT / source), tint)
     # Uniforms (not Verdans): the same recolouring for a job's clothes.
     for name, body, tint in UNIFORMS:
         out[f"{name}.png"] = recolour(Image.open(ROOT / bodies[body]), tint)

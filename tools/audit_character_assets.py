@@ -44,7 +44,7 @@ for row in rows:
         assert not texture or not texture.exists(), f'Texture lost during conversion: {row["id"]}'
         warnings.append(f"{row['id']}: supplied material colors, no image")
     if row['role']=='npc':
-        height=high[2]-low[2] if row['source'] in ('elbolilloduro_characters_psx','verdan_bodies') else high[1]-low[1]
+        height=high[2]-low[2] if row['source']=='elbolilloduro_characters_psx' else high[1]-low[1]
         assert height>.00001, f'Invalid body height: {row["id"]}'
     images+=len(document.get('images',[])); clips+=len(document.get('animations',[]))
 print(f'Character assets: {len(rows)} manifest IDs, {images} embedded images, {clips} preserved clips; hashes, rigs and embedded dependencies verified.')

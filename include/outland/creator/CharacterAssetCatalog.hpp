@@ -592,55 +592,6 @@ inline void register_character_assets(CreatorAssetRegistry& registry) {
         .footprint = {1.127794F, 0.323871F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
         .tags = {"character", "hostile", "npc"}
     });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_01", .name = "Verdan_01",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_01.glb", .thumbnail_path = "",
-        .footprint = {0.674139F, 0.515871F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_02", .name = "Verdan_02",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_02.glb", .thumbnail_path = "",
-        .footprint = {0.651351F, 0.373798F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_03", .name = "Verdan_03",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_03.glb", .thumbnail_path = "",
-        .footprint = {0.652109F, 0.472778F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_04", .name = "Verdan_04",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_04.glb", .thumbnail_path = "",
-        .footprint = {0.648921F, 0.393419F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_female_01", .name = "Verdan_Female_01",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_female_01.glb", .thumbnail_path = "",
-        .footprint = {1.059475F, 0.551737F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_female_02", .name = "Verdan_Female_02",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_female_02.glb", .thumbnail_path = "",
-        .footprint = {0.933838F, 0.466756F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
-    (void)registry.add({
-        .id = "character_asset_verdan_verdan_female_03", .name = "Verdan_Female_03",
-        .category = CreatorAssetCategory::Prop,
-        .model_path = "assets/verda/characters/verdan/verdan_female_03.glb", .thumbnail_path = "",
-        .footprint = {0.936465F, 0.440288F, 1.850000F}, .placement = {}, .default_scale = 1.0F,
-        .tags = {"character", "civilian", "npc"}
-    });
 }
 } // namespace outland::creator
 #endif

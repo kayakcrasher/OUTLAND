@@ -16,8 +16,7 @@
       "arms_arms_rig"
     ],
     "1ea890c922a6b48b2f467853": [
-      "character_07",
-      "verdan_01"
+      "character_07"
     ],
     "227521e0229e03ff9c10e610": [
       "character_female_02"
@@ -32,12 +31,10 @@
       "character_female_10"
     ],
     "294005cfaa4fb91eba9fee42": [
-      "character_05",
-      "verdan_03"
+      "character_05"
     ],
     "2b4d4c5ab4e27534487e482f": [
-      "character_female_07",
-      "verdan_female_03"
+      "character_female_07"
     ],
     "2d9b028107bfe149062493fe": [
       "character_26_female_police"
@@ -55,8 +52,7 @@
       "character_female_13"
     ],
     "49131c0082eb1a6ae5fed394": [
-      "character_03",
-      "verdan_04"
+      "character_03"
     ],
     "4aa0d19dc38d9b8fb62c09d4": [
       "character_32"
@@ -212,12 +208,10 @@
       "character_22_police"
     ],
     "e7c8da508c5e6c66bd457e8d": [
-      "character_04",
-      "verdan_02"
+      "character_04"
     ],
     "e7d7d7c721addedcee31598e": [
-      "character_female_06",
-      "verdan_female_01"
+      "character_female_06"
     ],
     "e998ec606d6f5c71b0d2fd21": [
       "character_killer_04"
@@ -253,8 +247,7 @@
       "radiation_worker_heavy"
     ],
     "ff196ae30c790c0917a68770": [
-      "character_female_11",
-      "verdan_female_02"
+      "character_female_11"
     ],
     "ff34e9ac96119dcc42151185": [
       "character_23_firefighter"
@@ -2921,202 +2914,6 @@
           "topology": "eeb003a825b03c9b9a647450"
         }
       ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_01",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_01.glb",
-      "skins": [
-        {
-          "exact_rig": "1ea890c922a6b48b2f467853",
-          "joints": 33,
-          "topology": "a43b6fc95c0361f347a0e6d6"
-        }
-      ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_02",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_02.glb",
-      "skins": [
-        {
-          "exact_rig": "e7c8da508c5e6c66bd457e8d",
-          "joints": 33,
-          "topology": "a43b6fc95c0361f347a0e6d6"
-        }
-      ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_03",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_03.glb",
-      "skins": [
-        {
-          "exact_rig": "294005cfaa4fb91eba9fee42",
-          "joints": 33,
-          "topology": "a43b6fc95c0361f347a0e6d6"
-        }
-      ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_04",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_04.glb",
-      "skins": [
-        {
-          "exact_rig": "49131c0082eb1a6ae5fed394",
-          "joints": 33,
-          "topology": "a43b6fc95c0361f347a0e6d6"
-        }
-      ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_female_01",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_female_01.glb",
-      "skins": [
-        {
-          "exact_rig": "e7d7d7c721addedcee31598e",
-          "joints": 41,
-          "topology": "14863c2f624ee21ff599adb1"
-        }
-      ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_female_02",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_female_02.glb",
-      "skins": [
-        {
-          "exact_rig": "ff196ae30c790c0917a68770",
-          "joints": 33,
-          "topology": "a43b6fc95c0361f347a0e6d6"
-        }
-      ]
-    },
-    {
-      "category": "civilian",
-      "clips": [
-        {
-          "action": "unmapped",
-          "animated_values_change": false,
-          "channels": [
-            "rotation",
-            "scale",
-            "translation"
-          ],
-          "duration_seconds": 0.066667,
-          "index": 0,
-          "keyframes": 2,
-          "name": "Armature|mixamo.com|Layer0"
-        }
-      ],
-      "id": "verdan_female_03",
-      "role": "npc",
-      "runtime_model": "assets/verda/characters/verdan/verdan_female_03.glb",
-      "skins": [
-        {
-          "exact_rig": "2b4d4c5ab4e27534487e482f",
-          "joints": 33,
-          "topology": "a43b6fc95c0361f347a0e6d6"
-        }
-      ]
     }
   ],
   "policy": "Only own-model clips are loaded. Topology matches are candidates, not permission to retarget; exact signatures include bind transforms and node transforms. Unmapped clips are never guessed.",
@@ -3135,8 +2932,7 @@
       "character_female_10",
       "character_female_12",
       "character_female_16",
-      "character_monster_01",
-      "verdan_female_01"
+      "character_monster_01"
     ],
     "24708df83c5bf040a022c304": [
       "radiation_worker_heavy"
@@ -3214,13 +3010,7 @@
       "character_killer_07",
       "character_monster_02",
       "character_monster_03",
-      "character_monster_05",
-      "verdan_01",
-      "verdan_02",
-      "verdan_03",
-      "verdan_04",
-      "verdan_female_02",
-      "verdan_female_03"
+      "character_monster_05"
     ],
     "eeb003a825b03c9b9a647450": [
       "rebel_modern_rebel_soldier_character"

@@ -62,8 +62,7 @@ bool CharacterRegistry::load(const std::string& path, std::string& error) {
         if ((category!=CharacterPool::Arms && fields[3]!="npc") ||
             (category==CharacterPool::Arms && fields[3]!="first_person" && fields[3]!="legacy_first_person")) return fail("incompatible role/category");
         CharacterDefinition asset{fields[0],fields[1],fields[2],fields[3],fields[4],runtime_path(fields[4]),fields[5],fields[6],category};
-        // (the Verdans' own bodies keep the pack's rig: tools/generate_verdan_bodies.py)
-        asset.z_up=asset.source=="elbolilloduro_characters_psx" || asset.source=="verdan_bodies";
+        asset.z_up=asset.source=="elbolilloduro_characters_psx";
         asset.facing_degrees=asset.z_up ? -90.0F : 0.0F;
         auto duplicate=std::find_if(parsed.begin(),parsed.end(),[&](const auto& existing){return existing.id==asset.id;});
         if (duplicate!=parsed.end()) {
