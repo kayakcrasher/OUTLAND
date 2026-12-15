@@ -7037,7 +7037,6 @@ ASSET "creator_urban_traffic_lights_street_light_kit711" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit712" 9 "assets/verda/urban/Traffic lights/street_light.glb" 427.299988 6 1780 2.06061006 6.6078372 0.706260979 -180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit713" 9 "assets/verda/urban/Traffic lights/street_light.glb" 427.299988 6 1864 2.06061006 6.6078372 0.706260979 -180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit714" 9 "assets/verda/urban/Traffic lights/street_light.glb" 427.299988 6 1892 2.06061006 6.6078372 0.706260979 -180 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit715" 9 "assets/verda/urban/Traffic lights/street_light.glb" 210 6 1927.30005 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit716" 9 "assets/verda/urban/Traffic lights/street_light.glb" 238 6 1927.30005 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit717" 9 "assets/verda/urban/Traffic lights/street_light.glb" 294 6 1927.30005 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit718" 9 "assets/verda/urban/Traffic lights/street_light.glb" 322 6 1927.30005 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
@@ -15723,6 +15722,30 @@ ASSET "creator_city_north_castle_house_kit1" 0 "assets/verda/city/north/castle_h
 ASSET "creator_city_north_castle_house_kit2" 0 "assets/verda/city/north/castle_house.glb" 191.5 0 -38 13.1499996 11.9499998 16.0799999 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_castle_house_kit3" 0 "assets/verda/city/north/castle_house.glb" -257.173981 0 -20.4999981 13.1499996 11.9499998 16.0799999 -180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_domaro_kit1" 0 "assets/verda/city/north/domaro.glb" -370.534454 0 22.9999981 37.2000008 18.5499992 19.1900005 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_fishing_quay_kit1" 4 "assets/verda/city/suda/fishing_quay.glb" 180 -40.9799995 2115.20996 240 14.4200001 46.4199982 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_harbour_row_a_kit1" 0 "assets/verda/city/suda/harbour_row_a.glb" 120 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_harbour_row_b_kit1" 0 "assets/verda/city/suda/harbour_row_b.glb" 146 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_harbour_row_c_kit1" 0 "assets/verda/city/suda/harbour_row_c.glb" 172 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_harbour_row_a_kit2" 0 "assets/verda/city/suda/harbour_row_a.glb" 198 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_harbour_row_b_kit2" 0 "assets/verda/city/suda/harbour_row_b.glb" 224 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_harbour_row_c_kit2" 0 "assets/verda/city/suda/harbour_row_c.glb" 250 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_fish_market_kit1" 0 "assets/verda/city/suda/fish_market.glb" 175 -29 2126 24.7999992 8.25 12 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit42" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 80 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit43" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 108 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit44" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 136 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit45" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 192 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit46" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 220 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit47" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 248 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit48" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 276 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_trawler_blue_kit1" 4 "assets/verda/city/suda/trawler_blue.glb" 118.599998 -32.9000015 2140.80005 4.4000001 9.69999981 14.1999998 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_trawler_green_kit1" 4 "assets/verda/city/suda/trawler_green.glb" 140.600006 -32.9000015 2140.80005 4.4000001 9.69999981 14.1999998 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_trawler_yellow_kit1" 4 "assets/verda/city/suda/trawler_yellow.glb" 212.600006 -32.9000015 2140.80005 4.4000001 9.69999981 14.1999998 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_trawler_blue_kit2" 4 "assets/verda/city/suda/trawler_blue.glb" 236.600006 -32.9000015 2140.80005 4.4000001 9.69999981 14.1999998 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_trawler_green_kit2" 4 "assets/verda/city/suda/trawler_green.glb" 262.600006 -32.9000015 2140.80005 4.4000001 9.69999981 14.1999998 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_rowing_boats_kit1" 4 "assets/verda/city/suda/rowing_boats.glb" 92.1999969 -32.25 2140.25 3.70000005 0.949999988 5 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_rowing_boats_kit2" 4 "assets/verda/city/suda/rowing_boats.glb" 72.4499969 -32.25 2172.19995 3.70000005 0.949999988 5 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_suda_breakwater_kit1" 4 "assets/verda/city/suda/breakwater.glb" 91.8292847 -43 2189.61499 76.3300018 20.2000008 103.230003 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_suda_lighthouse_kit1" 0 "assets/verda/city/suda/lighthouse.glb" 119 -29 2229 9.80000019 31.2000008 9.80000019 0 255 255 255 255 80 80 80 255 1
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1
@@ -16228,6 +16251,32 @@ MARKER "creator_marker_building_purpose_kit_382" 4 -49 0.75 -185.600006 1.200000
 MARKER "creator_marker_building_purpose_kit_383" 4 188.600006 0.75 -38 1.20000005 2.20000005 1.20000005 90 1
 MARKER "creator_marker_building_purpose_kit_384" 4 -257.173981 0.75 -17.5999985 1.20000005 2.20000005 1.20000005 -180 1
 MARKER "creator_marker_building_purpose_kit_385" 4 -374.534454 0.900000036 19.5999985 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_386" 4 127.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_387" 4 121.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_388" 4 115.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_389" 4 109.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_390" 4 153.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_391" 4 147.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_392" 4 141.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_393" 4 135.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_394" 4 179.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_395" 4 173.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_396" 4 167.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_397" 4 161.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_398" 4 205.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_399" 4 199.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_400" 4 193.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_401" 4 187.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_402" 4 231.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_403" 4 225.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_404" 4 219.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_405" 4 213.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_406" 4 257.200012 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_407" 4 251.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_408" 4 245.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_409" 4 239.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_410" 4 175 -28.6499996 2126 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_411" 4 140 -28.7999992 2135 1.20000005 2.20000005 1.20000005 0 1
 PURPOSE "creator_marker_building_purpose_kit_1" 1
 PURPOSE "creator_marker_building_purpose_kit_2" 1
 PURPOSE "creator_marker_building_purpose_kit_3" 1
@@ -16621,6 +16670,32 @@ PURPOSE "creator_marker_building_purpose_kit_382" 1
 PURPOSE "creator_marker_building_purpose_kit_383" 1
 PURPOSE "creator_marker_building_purpose_kit_384" 1
 PURPOSE "creator_marker_building_purpose_kit_385" 1
+PURPOSE "creator_marker_building_purpose_kit_386" 2
+PURPOSE "creator_marker_building_purpose_kit_387" 1
+PURPOSE "creator_marker_building_purpose_kit_388" 2
+PURPOSE "creator_marker_building_purpose_kit_389" 1
+PURPOSE "creator_marker_building_purpose_kit_390" 2
+PURPOSE "creator_marker_building_purpose_kit_391" 1
+PURPOSE "creator_marker_building_purpose_kit_392" 3
+PURPOSE "creator_marker_building_purpose_kit_393" 1
+PURPOSE "creator_marker_building_purpose_kit_394" 2
+PURPOSE "creator_marker_building_purpose_kit_395" 1
+PURPOSE "creator_marker_building_purpose_kit_396" 2
+PURPOSE "creator_marker_building_purpose_kit_397" 1
+PURPOSE "creator_marker_building_purpose_kit_398" 2
+PURPOSE "creator_marker_building_purpose_kit_399" 1
+PURPOSE "creator_marker_building_purpose_kit_400" 2
+PURPOSE "creator_marker_building_purpose_kit_401" 1
+PURPOSE "creator_marker_building_purpose_kit_402" 2
+PURPOSE "creator_marker_building_purpose_kit_403" 1
+PURPOSE "creator_marker_building_purpose_kit_404" 3
+PURPOSE "creator_marker_building_purpose_kit_405" 1
+PURPOSE "creator_marker_building_purpose_kit_406" 2
+PURPOSE "creator_marker_building_purpose_kit_407" 1
+PURPOSE "creator_marker_building_purpose_kit_408" 2
+PURPOSE "creator_marker_building_purpose_kit_409" 1
+PURPOSE "creator_marker_building_purpose_kit_410" 2
+PURPOSE "creator_marker_building_purpose_kit_411" 10
 SETTLEMENT "capital_verda" "Verda" 0 0 0 0 554 0 0
 ROAD 0 0 -1680 0 0 -1621.12915 18.7999992 3
 ROAD 0 0 -1621.12915 0 0 -1562.2583 18.7999992 3
@@ -18417,6 +18492,8 @@ ROAD 246 0 1733 242.192383 0 1742.19238 7.25 2
 ROAD 242.192383 0 1742.19238 233 0 1746 7.25 2
 ROAD 1060.66016 0 1060.66016 1265.95837 0 1265.95837 7 2
 ROAD 340 0 1926 340 0 2152 6 0
+ROAD 220 0 1920 70 0 2110 9 2
+ROAD 70 0 2110 292 0 2110 8 2
 ROAD 124.500931 0 1670.02039 174 0 1680 8 2
 MARKER "vehicle_spawn_hatchback_suda_lot_1" 3 214 6 1708 2 1.60000002 4.4000001 0 1
 MARKER "vehicle_spawn_hatchback_suda_lot_2" 3 228 6 1732 2 1.60000002 4.4000001 0 1

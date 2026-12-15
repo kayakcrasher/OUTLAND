@@ -365,7 +365,7 @@ void FoliageSystem::draw(
                 ++evaluations_;
                 bool allowed=!physics::WorldCollision::blocked({world_x,0,world_z},region,.35F);
                 if(allowed && (highways::paved_ground(world_x,world_z) || highways::network(region).on_apron(world_x,world_z))) allowed=false;   // a gore, a roundabout, a drive-in's apron
-                if(allowed && region.coastal_layout() && layout::on_quay(world_x,world_z)) allowed=false;   // Porto Luma's concrete quay
+                if(allowed && region.coastal_layout() && (layout::on_quay(world_x,world_z) || layout::on_suda_quay(world_x,world_z))) allowed=false;   // the quays' stone and concrete
                 if(allowed && !terrain::TerrainEdits::grassy(world_x,world_z)) allowed=false;   // painted bare in the builder
                 if(allowed && terrain::TerrainHeight::coastal_layout())   // a ballpark's mown field and its car park
                     for(const auto& park:ballpark::parks) if(ballpark::footprint_distance(park,world_x,world_z)<1) {allowed=false;break;}

@@ -142,7 +142,14 @@ int main() {
             drove[static_cast<std::size_t>(r.id)] = true;
             const auto& car = life.cars()[static_cast<std::size_t>(r.car)];
             const float ends = std::min(car.progress, car.route.length - car.progress);
-            if (ends > 25 && to_road(region, car.position) > worst_off_road) {
+            // (The driveways are off the road: out of the space and across to where the route
+            // joins the road, and back in at the other end - a farm's can be longer than 25 m.)
+            const auto& pts = car.route.points;
+            const std::size_t n = pts.size();
+            const float drive_out = n > 2 ? flat(pts[0], pts[1]) + flat(pts[1], pts[2]) : 0;
+            const float drive_in = n > 2 ? flat(pts[n - 1], pts[n - 2]) + flat(pts[n - 2], pts[n - 3]) : 0;
+            const bool driveway = car.progress < drive_out + 5 || car.route.length - car.progress < drive_in + 5;
+            if (ends > 25 && !driveway && to_road(region, car.position) > worst_off_road) {
                 worst_off_road = to_road(region, car.position);
                 if (std::getenv("OUTLAND_TRAFFIC_DEBUG") && worst_off_road > 1) {
                     std::cout << "  off road " << worst_off_road << " at " << car.position.x << "," << car.position.z << " progress " << car.progress << "/" << car.route.length << " route:";

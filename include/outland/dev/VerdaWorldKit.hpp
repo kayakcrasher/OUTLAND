@@ -64,6 +64,7 @@ struct WorldKitReport {
     int island_pines{0}, island_oaks{0}, island_broadleaves{0};   // the rest of the island's woods
     std::vector<Vector3> castle_houses;   // Kastelaj Domoj in Verda (design origins)
     bool domaro_built{false}; Vector3 domaro{};   // Verda's housing project (its design origin)
+    bool suda_harbour{false};                     // Suda Haveno's harbour: quay, Kajstrato, the lighthouse
     std::vector<KitBuilding> enterable;
     std::vector<Vector3> skipped;     // centres of lots left empty because something was there
     std::vector<std::string> missing; // catalog models that could not be placed

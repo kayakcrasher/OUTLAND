@@ -463,6 +463,30 @@ float TerrainHeight::land(
                     height=height+(ramp-height)*w;
                 }
         }
+        // Suda Haveno's harbour (layout::suda_*): the level quay at the shore, the boats' berth dredged
+        // along its face, and the ramp down to it from the town's south street (the ramp last: its
+        // grade stays even right down onto the quay).
+        if (world_x>layout::suda_quay_x0-60 && world_x<layout::suda_quay_x1+60 && world_z>layout::suda_ramp_top.z-40 && world_z<layout::suda_quay_z1+80) {
+            namespace L=layout;
+            const float qd=std::hypot(std::max({L::suda_quay_x0-world_x,world_x-L::suda_quay_x1,0.0F}),
+                                      std::max({L::suda_quay_z0-world_z,world_z-L::suda_quay_z1,0.0F}));
+            if (qd<20) height+= (L::suda_quay_height-height)*(1-smooth(qd/20));
+            if (world_z>L::suda_quay_z1) {
+                const float w=(1-smooth((world_z-L::suda_quay_z1-30)/25))*(1-smooth(std::max({L::suda_quay_x0-world_x,world_x-L::suda_quay_x1,0.0F})/12));
+                height=std::min(height,height+(L::suda_berth_depth-height)*w);
+            }
+            Vector3 haven{};
+            for (const auto& site:L::sites) if (site.id=="south_haven") haven=site.center;
+            const float top=std::max(6.0F,large_hills(haven.x,haven.z)+rolling_ground(haven.x,haven.z)+small_variation(haven.x,haven.z));
+            const float ax=L::suda_ramp_top.x, az=L::suda_ramp_top.z, dx=L::suda_ramp_foot.x-ax, dz=L::suda_ramp_foot.z-az;
+            const float t=std::clamp(((world_x-ax)*dx+(world_z-az)*dz)/(dx*dx+dz*dz),0.0F,1.0F);
+            const float d=std::hypot(world_x-ax-dx*t,world_z-az-dz*t);
+            if (d<L::suda_ramp_half+22) {
+                const float ramp=top+(L::suda_quay_height-top)*t;
+                const float w=1-smooth((d-L::suda_ramp_half)/22.0F);
+                height+= (ramp-height)*w;
+            }
+        }
     }
     return height;
 }

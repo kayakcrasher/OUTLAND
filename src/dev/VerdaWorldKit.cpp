@@ -4467,6 +4467,72 @@ void housing_project(Kit& kit, world::VerdaRegion& region) {
     kit.report.domaro_built = true;
 }
 
+// ------------------------------------------------------------------ Haveno de Suda
+// Suda Haveno's fishing harbour (layout::suda_*), down at the shore below the town: the ramp road
+// from the south street down the slope to the stone quay, the lane along the quay; Kajstrato, the
+// terraces of shops and flats along the back of the quay looking out to sea (one house the harbour
+// pub); the fish market on the quay's front; trawlers and rowing boats along the quay face; the
+// breakwater off the quay's west end, and Suda Lumturo, the lighthouse, at its head.
+void suda_harbour(Kit& kit, world::VerdaRegion& region) {
+    namespace L = world::layout;
+    auto* town = settlement(region, "south_haven");
+    if (!town) return;
+    const float quay = L::suda_quay_height;
+    const Vector3 top = L::suda_ramp_top, foot = L::suda_ramp_foot;
+    const float rx = foot.x - top.x, rz = foot.z - top.z, rl2 = rx * rx + rz * rz;
+    // Nothing left standing on the ramp, the quay or the water off it (the slope's trees, props).
+    for (auto& owner : region.runtime_settlements())
+        kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
+            if (!a.vehicle.definition.empty()) return false;
+            const float x = a.position.x, z = a.position.z;
+            if (x > L::suda_quay_x0 - 20 && x < L::suda_quay_x1 + 2 && z > L::suda_quay_z0 - 6 && z < L::suda_quay_z1 + 110) return true;
+            const float t = ((x - top.x) * rx + (z - top.z) * rz) / rl2;
+            const float d = std::hypot(x - top.x - rx * std::clamp(t, 0.0F, 1.0F), z - top.z - rz * std::clamp(t, 0.0F, 1.0F));
+            return t > 0 && d < L::suda_ramp_half + 8;
+        }));
+    town->roads.push_back({top, foot, L::suda_ramp_half * 1.5F, world::RoadType::Asphalt});
+    town->roads.push_back({foot, {L::suda_quay_x1 - 8, 0, L::suda_lane_z}, 8, world::RoadType::Asphalt});
+    kit.add_roads({town->roads.end() - 2, town->roads.end()});
+    const std::string suda = city + "suda/";
+    if (!kit.put(suda + "fishing_quay.glb", {(L::suda_quay_x0 + L::suda_quay_x1) * .5F, quay + .02F, (L::suda_quay_z0 + L::suda_quay_z1) * .5F}, 0, false, false)) return;
+    // Kajstrato: six terraces of four, their fronts to the sea over the lane (turned round: a
+    // terrace's front is its -Z), the back walls against the slope. Each house a shop below and a
+    // flat above - the second terrace's third house is the pub.
+    const float row_z = L::suda_quay_z0 + 5.5F;
+    for (int k = 0; k < 6; ++k) {
+        const float cx = 120 + 26.0F * static_cast<float>(k);   // (the first clear of the ramp's shoulder)
+        if (!kit.put(suda + "harbour_row_" + std::string(1, static_cast<char>('a' + k % 3)) + ".glb", {cx, quay, row_z}, 180, false)) continue;
+        ++kit.report.buildings;
+        for (int j = 0; j < 4; ++j) {
+            const float door = -12 + 6.0F * static_cast<float>(j) + 4.8F;   // (the terrace's local x)
+            const auto purpose = j % 2 ? world::BuildingPurpose::Home : (k % 3 == 1 && j == 2) ? world::BuildingPurpose::Pub : world::BuildingPurpose::Shop;
+            kit.purpose({cx - door, quay + .2F, row_z + 5.3F}, 180, purpose);
+        }
+    }
+    // The fish market on the quay's front, its long side to the lane.
+    if (kit.put(suda + "fish_market.glb", {175, quay, 2126}, 0, false)) {
+        ++kit.report.buildings;
+        kit.purpose({175, quay + .35F, 2126}, 0, world::BuildingPurpose::Shop);
+    }
+    kit.purpose({140, quay + .2F, L::suda_quay_z1 - 3}, 0, world::BuildingPurpose::Dock);   // (where the boats tie up)
+    // Lamps along the quay's edge (clear of the market).
+    for (float x = 80; x < L::suda_quay_x1 - 5; x += 28)
+        if (std::abs(x - 175) > 16) kit.put(urban + "Traffic lights/street_light_clean.glb", {x, quay, L::suda_quay_z1 - 3.5F}, 180, false);
+    // The boats: trawlers along the quay face (bow to the east), rowing boats at the west end and
+    // under the breakwater. Their waterline is their origin.
+    const char* hulls[] = {"blue", "green", "yellow"};
+    int n = 0;
+    for (const float x : {118.0F, 140.0F, 212.0F, 236.0F, 262.0F})
+        kit.put(suda + "trawler_" + hulls[n++ % 3] + ".glb", {x, L::sea_level, L::suda_quay_z1 + 2.8F}, 90, false, false);
+    kit.put(suda + "rowing_boats.glb", {92, L::sea_level, L::suda_quay_z1 + 2.2F}, 90, false, false);
+    kit.put(suda + "rowing_boats.glb", {72.5F, L::sea_level, L::suda_quay_z1 + 34}, 0, false, false);
+    // The breakwater from the quay's west end, the lighthouse on its head.
+    const Vector3 mole{L::suda_quay_x0 + 4, quay, L::suda_quay_z1};
+    if (kit.put(suda + "breakwater.glb", mole, 0, false))
+        kit.put(suda + "lighthouse.glb", {mole.x + 55, quay, mole.z + 91}, 0, false);
+    kit.report.suda_harbour = true;
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4549,6 +4615,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     island_wilds(kit, region);
     castle_houses(kit, region);
     housing_project(kit, region);
+    suda_harbour(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

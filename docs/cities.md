@@ -110,6 +110,12 @@ and trees go, and the old village loot moves to the square.
 Every home in both towns is lived in. The police station and town hall find lots just outside
 the grid.
 
+**Haveno de Suda.** Suda Haveno now has a real harbour at the bottom of the slope below the town. A
+ramp road runs down from the south street to a stone quay. Along the quay are Kajstrato (terraces
+of shops and flats facing the sea, with the harbour pub), a fish market, moored trawlers, and a
+breakwater with Suda Lumturo, the lighthouse, at its tip. See [Haveno de Suda](haveno-de-suda.md).
+*Status: built (Dec 2026); the names await sign-off.*
+
 ## Terrain
 `TerrainHeight` levels both suburbs (|x| 150–485, |z| ≤ 190) with downtown. Porto Luma's,
 Espera's and Suda Haveno's building pads are 205 m in radius (up from 85 m).
