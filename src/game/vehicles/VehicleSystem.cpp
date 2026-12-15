@@ -652,7 +652,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         if (a->vehicle.fuel <= 0)
             acceleration = 0;
         if (opposing)
-            acceleration = throttle * d->brake;
+            acceleration = throttle * d->brake * a->vehicle.brakes;   // (better brakes bite harder)
         // The grade under the wheels. Past what the vehicle can climb (bigger tyres climb more) the
         // driven wheels spin and it slides back; gravity slows it uphill and runs it on downhill.
         // Stopped (or crawling) with no throttle on ground it can stand on, the brakes hold it.
@@ -669,7 +669,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         }
         v.speed += acceleration * dt;
         const float resistance = d->drag + v.speed * v.speed * .0011F + std::abs(v.speed) * .01F +
-                                 (controls.brake ? d->brake * .6F : 0) +
+                                 (controls.brake ? d->brake * .6F * a->vehicle.brakes : 0) +
                                  (controls.parking ? d->brake * 1.8F : 0);
         v.speed = std::copysign(std::max(0.0F, std::abs(v.speed) - resistance * dt), v.speed);
         v.speed = std::clamp(v.speed, -d->reverse * performance, top);

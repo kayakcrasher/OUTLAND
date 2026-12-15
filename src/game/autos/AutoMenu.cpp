@@ -98,7 +98,10 @@ void AutoMenu::draw(long long money, int w, int h) const {
     DrawRectangleRec(head, accent);
     write(title_.c_str(), head.x + 14 * s, head.y + 10 * s, 26 * s, WHITE);
     const Rectangle sub = at(14, 66, 1, 18, w, h);
-    write(subtitle_.c_str(), sub.x, sub.y, std::max(10.0F, 16 * s), LIGHTGRAY);
+    // (A long line - the workshop's figures - shrinks to fit the panel.)
+    float sub_size = std::max(10.0F, 16 * s);
+    while (sub_size > 9 && measure(subtitle_.c_str(), sub_size) > p.width - 28 * s) sub_size -= .5F;
+    write(subtitle_.c_str(), sub.x, sub.y, sub_size, LIGHTGRAY);
     const char* cash = TextFormat("%lld kr", money);
     write(cash, p.x + p.width - 14 * s - measure(cash, 20 * s), sub.y + 20 * s, 20 * s, GOLD);
     const int n = static_cast<int>(rows_.size());

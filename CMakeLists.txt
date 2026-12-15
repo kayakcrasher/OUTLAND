@@ -699,7 +699,7 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_definitions(outland_vehicle_audio_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     target_link_options(outland_vehicle_audio_tests PRIVATE
         -Wl,--wrap=IsAudioDeviceReady -Wl,--wrap=FileExists -Wl,--wrap=GetApplicationDirectory
-        -Wl,--wrap=LoadSound -Wl,--wrap=UnloadSound -Wl,--wrap=SetSoundVolume
+        -Wl,--wrap=LoadSound -Wl,--wrap=LoadSoundFromWave -Wl,--wrap=UnloadSound -Wl,--wrap=SetSoundVolume
         -Wl,--wrap=IsSoundPlaying -Wl,--wrap=PlaySound -Wl,--wrap=StopSound
         -Wl,--wrap=SetAudioStreamBufferSizeDefault -Wl,--wrap=LoadAudioStream -Wl,--wrap=UnloadAudioStream
         -Wl,--wrap=SetAudioStreamCallback -Wl,--wrap=PlayAudioStream

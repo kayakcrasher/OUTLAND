@@ -1025,10 +1025,12 @@ void Renderer::run() {
     std::string store_status,store_prompt;
     // The motor trade (game::autos): Marnafto's pumps, the Meĥanikejo bays, the car lot's desk.
     game::autos::AutoMenu motor_menu;
-    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow};
+    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
+                           Livery,Suspension,Brakes,Horn};
     // The workshop's rows in order (then Repair).
-    static constexpr std::array<MotorScreen,9> workshop_rows{MotorScreen::Paint,MotorScreen::Engine,MotorScreen::Tires,MotorScreen::Bumper,
-        MotorScreen::Exhaust,MotorScreen::Spoiler,MotorScreen::Tint,MotorScreen::Rims,MotorScreen::Glow};
+    static constexpr std::array<MotorScreen,13> workshop_rows{MotorScreen::Paint,MotorScreen::Livery,MotorScreen::Engine,MotorScreen::Tires,
+        MotorScreen::Suspension,MotorScreen::Brakes,MotorScreen::Bumper,MotorScreen::Exhaust,MotorScreen::Spoiler,MotorScreen::Tint,
+        MotorScreen::Rims,MotorScreen::Glow,MotorScreen::Horn};
     MotorScreen motor_screen=MotorScreen::None;
     std::vector<world::motor::Site> motor_sites;
     // The churches (game::culture::Faith): a word about each the first time the player walks up.
@@ -5045,7 +5047,7 @@ void Renderer::run() {
                         vehicles.place(verda_region,id,feet,player.yaw*RAD2DEG);
                         const int index=vehicles.find(id);
                         if(index>=0) vehicles.enter(verda_region,index,feet);
-                        // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow": fitted.
+                        // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow livery suspension brakes horn": fitted.
                         autos::Mods m;
                         if(const char* fit=std::getenv("OUTLAND_DEV_MODS"); fit && autos::parse(fit,m))
                             if(auto* car=vehicles.asset(verda_region,id)) autos::apply(m,car->vehicle);
@@ -5080,6 +5082,14 @@ void Renderer::run() {
                 store_owned();
             }
             const auto served=[&]()->world::WorldAsset*{return motor_car.empty() ? nullptr : vehicles.asset(verda_region,motor_car);};
+            // The car's figures, out of ten, for the workshop's heading (autos::stats).
+            const auto car_figures=[&](const world::WorldAsset* car,const autos::Mods& m)->std::string {
+                const auto* d=car ? vehicles.definition(*car) : nullptr;
+                if(!d) return "What can we do for you?";
+                const auto f=autos::stats(d->acceleration,d->top_speed,d->steer,d->brake,d->health,m);
+                return TextFormat("Pull %.1f · Speed %.1f · Grip %.1f · Stops %.1f · Tough %.1f  (of 10)",
+                                  f.acceleration,f.speed,f.handling,f.braking,f.toughness);
+            };
             const auto open_motor=[&](MotorScreen screen,int selected) {
                 std::vector<MenuRow> rows;
                 std::string title,subtitle,back="BACK";
@@ -5115,17 +5125,21 @@ void Renderer::run() {
                 case MotorScreen::Gun: title="TEGMENTA PAFILO";subtitle="A gun on the roof - gangs think twice";part_rows(autos::guns,mods.gun);break;
                 case MotorScreen::Tanks: title="BENZINUJOJ";subtitle="More road between the diesel lanes";part_rows(autos::tanks,mods.tank);break;
                 case MotorScreen::Workshop: {
-                    title="MEĤANIKEJO";subtitle="What can we do for you?";back="LEAVE";
+                    title="MEĤANIKEJO";subtitle=car_figures(car,mods);back="LEAVE";
                     const int repair=car ? autos::repair_cost(car->vehicle) : 0;
                     rows.push_back({"Paint",mods.paint>=0 ? autos::paints[static_cast<std::size_t>(mods.paint)].name : "Factory colour",""});
+                    rows.push_back({"Livery",autos::liveries[static_cast<std::size_t>(mods.livery)].name,""});
                     rows.push_back({"Engine",autos::engines[static_cast<std::size_t>(mods.engine)].name,""});
                     rows.push_back({"Tyres",autos::tires[static_cast<std::size_t>(mods.tires)].name,""});
+                    rows.push_back({"Suspension",autos::suspensions[static_cast<std::size_t>(mods.suspension)].name,""});
+                    rows.push_back({"Brakes",autos::brake_kits[static_cast<std::size_t>(mods.brakes)].name,""});
                     rows.push_back({"Front bumper",autos::bumpers[static_cast<std::size_t>(mods.bumper)].name,""});
                     rows.push_back({"Exhaust",autos::exhausts[static_cast<std::size_t>(mods.exhaust)].name,""});
                     rows.push_back({"Spoiler",autos::spoilers[static_cast<std::size_t>(mods.spoiler)].name,""});
                     rows.push_back({"Window tint",autos::tints[static_cast<std::size_t>(mods.tint)].name,""});
                     rows.push_back({"Rims",autos::rims[static_cast<std::size_t>(mods.rims)].name,""});
                     rows.push_back({"Underglow",autos::glows[static_cast<std::size_t>(mods.glow)].name,""});
+                    rows.push_back({"Horn",autos::horns[static_cast<std::size_t>(mods.horn)].name,""});
                     rows.push_back({"Repair",repair>0 ? "body, engine and tyres" : "nothing to fix",repair>0 ? kr(repair) : "",repair>0});
                     break;
                 }
@@ -5155,6 +5169,10 @@ void Renderer::run() {
                 case MotorScreen::Tint: title="FENESTROJ";subtitle="Darker glass";part_rows(autos::tints,mods.tint);break;
                 case MotorScreen::Rims: title="RADRINGOJ";subtitle="New wheels";part_rows(autos::rims,mods.rims);break;
                 case MotorScreen::Glow: title="SUBLUMO";subtitle="Lights under the car";part_rows(autos::glows,mods.glow);break;
+                case MotorScreen::Livery: title="LIVREO";subtitle="Painted on over the colour";part_rows(autos::liveries,mods.livery);break;
+                case MotorScreen::Suspension: title="SUSPENDO";subtitle="Down low for the road, up high for the hills";part_rows(autos::suspensions,mods.suspension);break;
+                case MotorScreen::Brakes: title="BREMSOJ";subtitle="Stop shorter";part_rows(autos::brake_kits,mods.brakes);break;
+                case MotorScreen::Horn: title="KORNO";subtitle="Try it out on the street - H";part_rows(autos::horns,mods.horn);break;
                 case MotorScreen::Dealer:
                     title="AŬTOVENDEJO VERDA";subtitle="Drive it home today";back="LEAVE";
                     for(const auto& sale:autos::dealer) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
@@ -5327,6 +5345,11 @@ void Renderer::run() {
                     case MotorScreen::Tint: {auto m=mods;m.tint=chosen;fit(m,autos::tints[static_cast<std::size_t>(chosen)].price,chosen ? "Tinted" : "Clear glass again");open_motor(MotorScreen::Tint,chosen);break;}
                     case MotorScreen::Rims: {auto m=mods;m.rims=chosen;fit(m,autos::rims[static_cast<std::size_t>(chosen)].price,"New rims on");open_motor(MotorScreen::Rims,chosen);break;}
                     case MotorScreen::Glow: {auto m=mods;m.glow=chosen;fit(m,autos::glows[static_cast<std::size_t>(chosen)].price,chosen ? "Lit up underneath" : "The lights come off");open_motor(MotorScreen::Glow,chosen);break;}
+                    case MotorScreen::Livery: {auto m=mods;m.livery=chosen;fit(m,autos::liveries[static_cast<std::size_t>(chosen)].price,chosen ? "Painted on - looks the part" : "Back to plain paint");open_motor(MotorScreen::Livery,chosen);break;}
+                    case MotorScreen::Suspension: {auto m=mods;m.suspension=chosen;fit(m,autos::suspensions[static_cast<std::size_t>(chosen)].price,
+                        chosen==3 ? "Lifted - mind your head getting in" : chosen ? "Down low - mind the kerbs" : "Back to the factory springs");open_motor(MotorScreen::Suspension,chosen);break;}
+                    case MotorScreen::Brakes: {auto m=mods;m.brakes=chosen;fit(m,autos::brake_kits[static_cast<std::size_t>(chosen)].price,chosen ? "New brakes in - go easy the first few stops" : "Factory brakes again");open_motor(MotorScreen::Brakes,chosen);break;}
+                    case MotorScreen::Horn: {auto m=mods;m.horn=chosen;fit(m,autos::horns[static_cast<std::size_t>(chosen)].price,"Wired in - give it a toot (H)");open_motor(MotorScreen::Horn,chosen);break;}
                     case MotorScreen::Dealer: {
                         if(const char* why=sell(chosen,motor_site)) {motor_menu.set_status(why);break;}
                         leave_motor();
