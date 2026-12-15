@@ -130,6 +130,10 @@ saved in the campaign's goal list
 with a `life_` prefix. Chapter
 restoration ignores those ids.
 
+Slots saved before the ledger existed
+catch up quietly: milestones already
+met are recorded without payment.
+
 See docs/life.md.
 
 ## Test Inventory

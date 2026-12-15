@@ -7688,6 +7688,10 @@ void Renderer::run() {
                                 loot_session.economy().money+=life_news.reward;loot_session.changed();
                                 gun_audio.kill_confirm();
                             }
+                            if(life_news.caught_up>0) {
+                                goal_toast=TextFormat("YOUR LIFE: %d milestones already behind you - see the bag",life_news.caught_up);
+                                goal_toast_time=5;
+                            }
                             if(life_news.stage_up>0) {
                                 chief_line=std::string("Uncle Ron: \"")+life_news.word+"\"  - LIFE: "+game::campaign::life_stages[life_news.stage_up].name;
                                 chief_line_time=10;
@@ -7704,7 +7708,7 @@ void Renderer::run() {
                                     interaction_message=line;interaction_remaining=7;
                                 }
                             }
-                            if(!life_news.reached.empty() || life_news.stage_up>0) save_campaign(false);
+                            if(!life_news.reached.empty() || life_news.stage_up>0 || life_news.caught_up>0) save_campaign(false);
                         }
                     }
                     // Verda Transporto: the boss at his door; the load in hand (cattle called, loaded, shipped).
@@ -10307,6 +10311,7 @@ void Renderer::run() {
                 for(const auto& line:stats.lines()) record.table.emplace_back(line.label,line.value);
                 quests.push_back(std::move(record));
             }
+            loot_ui.set_font(&sign_renderer.font());
             loot_ui.set_quests(std::move(quests));
             loot_ui.draw_inventory(item_registry,loot_session,weapons,screen_width,screen_height);
         }

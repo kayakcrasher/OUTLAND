@@ -82,6 +82,7 @@ struct LifeNews {
     std::int64_t reward{0};           // what they pay, all together
     int stage_up{-1};                 // a life stage reached for the first time (-1: none)
     std::string word;                 // ...and what the family says
+    int caught_up{0};                 // a slot from before the ledger: milestones already behind the player, marked unpaid
 };
 
 class Life {
@@ -107,7 +108,11 @@ public:
 
     // Read where the player stands: milestones met are marked for good and paid; a new life stage is
     // told once.
+    // A slot saved before the ledger existed (no `ledger_id` in it): its first update marks what the
+    // player has already done as met, without paying or phoning (caught_up says how many), so an old
+    // save doesn't land a lump sum. A new slot starts the same way, with nothing yet to mark.
     LifeNews update(const Progress& progress);
+    static constexpr const char* ledger_id = "life_ledger";
 
     // The morning's pay, as it would be with this progress. `homes`: what each home the player
     // bought cost.
@@ -120,6 +125,7 @@ private:
     [[nodiscard]] bool met(const std::string& id) const;
     std::vector<std::string> done_;
     int paid_day_{-1};
+    bool catch_up_{true};
 };
 
 } // namespace outland::game::campaign

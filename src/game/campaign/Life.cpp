@@ -148,6 +148,7 @@ LifeSummary summarise(const Progress& p) {
 void Life::restore(const std::vector<std::string>& ids) {
     done_.clear();
     for (const auto& id : ids) if (is_life_id(id) && !met(id)) done_.push_back(id);
+    catch_up_ = !met(ledger_id);
 }
 
 bool Life::met(const std::string& id) const { return std::find(done_.begin(), done_.end(), id) != done_.end(); }
@@ -256,13 +257,23 @@ std::vector<CareerLine> Life::careers(const Progress& p) const {
 
 LifeNews Life::update(const Progress& progress) {
     LifeNews news;
+    const bool quiet = catch_up_;
+    if (catch_up_) {
+        catch_up_ = false;
+        if (!met(ledger_id)) done_.push_back(ledger_id);
+    }
     for (auto& m : milestones(progress)) {
         if (!m.done || met(m.id)) continue;
         done_.push_back(m.id);
+        if (quiet) { ++news.caught_up; continue; }
         news.reward += m.reward;
         news.reached.push_back(std::move(m));
     }
     const int stage = summarise(progress).stage;
+    if (quiet) {
+        for (int s = best_stage() + 1; s <= stage; ++s) done_.push_back("life_stage" + std::to_string(s));
+        return news;
+    }
     if (stage > best_stage()) {
         for (int s = best_stage() + 1; s <= stage; ++s) done_.push_back("life_stage" + std::to_string(s));
         news.stage_up = stage;

@@ -37,6 +37,7 @@ int main() {
 
     // Milestones: met once, paid once, kept.
     Life life;
+    life.restore({Life::ledger_id});   // a slot the ledger has already run on
     auto news = life.update(p);
     check(news.reached.size() == 3 && news.reward == 100 + 250 + 500, "first pizza, Liveranto, Rapidulo: " + std::to_string(news.reward));
     check(life.update(p).reached.empty(), "and paid only once");
@@ -73,10 +74,25 @@ int main() {
     rich.race_wins = 6;
     rich.street = 6;
     Life rising;
+    check(rising.update(Progress{}).caught_up == 0, "a new slot: nothing behind it yet");
     news = rising.update(rich);
     check(news.stage_up == life_stage_count - 1 && !news.word.empty(), "a pillar of Verda: " + std::to_string(summarise(rich).score));
     check(rising.update(rich).stage_up < 0, "told once");
     check(rising.best_stage() == life_stage_count - 1, "the best stage is kept");
+
+    // A slot from before the ledger: what's already done is marked, quietly - no lump sum, no call.
+    Life veteran;
+    veteran.restore({"ch1_work", "ch1"});
+    news = veteran.update(rich);
+    check(news.caught_up == 4 && news.reward == 0 && news.reached.empty() && news.stage_up < 0,
+          "an old slot catches up unpaid: " + std::to_string(news.caught_up));
+    check(veteran.best_stage() == life_stage_count - 1, "and its stage is recorded");
+    rich.race_wins = 10;
+    news = veteran.update(rich);
+    check(news.reached.size() == 1 && news.reward == 3000, "after that, new milestones pay");
+    Life reloaded;
+    reloaded.restore(veteran.done());
+    check(reloaded.update(rich).reached.empty() && reloaded.update(rich).caught_up == 0, "saved: no second catch-up");
 
     // Payday: the wage by rank, the gang's cut, the brotherhood's retainer, rent from every home but yours.
     Progress cop;

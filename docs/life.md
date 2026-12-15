@@ -9,8 +9,9 @@ Code: `game::campaign::Life` (`include/outland/game/campaign/Life.hpp`,
 filled by `chapter_progress` in `Renderer.cpp`), so nothing is counted twice. Test:
 `outland_life_ledger_tests`.
 
-Status: implemented and unit-tested. The in-game panels and payday have been built but not
-played through on screen.
+Status: implemented and unit-tested (`outland_life_ledger_tests`). The bag's panels have been
+checked in the running game; payday has not yet been seen on screen (it needs an island morning
+to come round).
 
 ## The five pillars
 
@@ -82,9 +83,20 @@ The bag's QUESTS panel now clips what doesn't fit instead of dropping it. When t
 panel says *more below - scroll* and shows a scroll bar. Scroll with the mouse wheel or **Page Up**
 / **Page Down**, or drag a finger on the panel (`game::inventory::LootUI`).
 
+Other fixes to the panel:
+- Status lines wrap like the rest of the note, instead of running off the edge.
+- On a wide screen, the panel stops above the bag's PREV / NEXT buttons, so NEXT no longer
+  covers it.
+- It's written in the signs' font (`SignRenderer::font`), so Esperanto letters (Ĉefliveranto,
+  Ŝosea Lupo, Vestaĵejo) show properly. raylib's default font printed them as `?`.
+
 ## Saving
 
 The life ledger saves with the chapters' goals in the slot (`goals=`), as `life_…` ids: the
-milestones met, and `life_stage1` to `life_stage5` for the stages reached. Older slots load as
-before, and their milestones are met and paid on the first check, from where the player already
-stands.
+milestones met, `life_stage1` to `life_stage5` for the stages reached, and `life_ledger` once the
+ledger has run on the slot.
+
+**Older slots** (no `life_ledger`) catch up quietly. On the first check, everything the player has
+already done is marked as met, without paying a bonus or phoning, so an old save doesn't land a
+lump sum. The toast says *YOUR LIFE: N milestones already behind you - see the bag*. From then on,
+new milestones pay as usual.

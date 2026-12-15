@@ -98,7 +98,7 @@ InventoryActions LootUI::update(const Inventory &bag, int width, int height, boo
         const float sc = scale(height), logical_width = static_cast<float>(width) / sc;
         const bool beside = wide(width, height);
         const float qx = beside ? logical_width * .58F + 10 : 20, qw = beside ? logical_width * .42F - 30 : logical_width - 40;
-        const Rectangle panel{qx * sc, 140 * sc, qw * sc, (beside ? 380.0F : 390.0F) * sc};
+        const Rectangle panel{qx * sc, 140 * sc, qw * sc, (beside ? 330.0F : 390.0F) * sc};
         const Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, panel)) quest_scroll_ -= GetMouseWheelMove() * 40;
         if (IsKeyPressed(KEY_PAGE_DOWN)) quest_scroll_ += 200;
@@ -152,48 +152,60 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
              20, 120, 15, GRAY);
     // QUESTS: beside the bag on a wide screen; on a narrow one, instead of it (the QUESTS button).
     const bool beside = wide(width, height);
+    // Written in the Esperanto font when there is one.
+    const auto measure = [&](const std::string& text, int size) {
+        return font_ && font_->baseSize > 0 ? static_cast<int>(MeasureTextEx(*font_, text.c_str(), static_cast<float>(size), static_cast<float>(size) / 10).x)
+                                            : MeasureText(text.c_str(), size);
+    };
+    const auto write = [&](const std::string& text, int x, int y, int size, Color colour) {
+        if (font_ && font_->baseSize > 0) DrawTextEx(*font_, text.c_str(), {static_cast<float>(x), static_cast<float>(y)}, static_cast<float>(size), static_cast<float>(size) / 10, colour);
+        else DrawText(text.c_str(), x, y, size, colour);
+    };
     if (beside || quests_view_) {
         const float qx = beside ? logical_width * .58F + 10 : 20, qw = beside ? logical_width * .42F - 30 : logical_width - 40;
-        const float qh = beside ? 380.0F : 390.0F;
+        const float qh = beside ? 330.0F : 390.0F;   // (beside: clear of PREV / NEXT at y 478)
         DrawRectangle(static_cast<int>(qx), 140, static_cast<int>(qw), static_cast<int>(qh), Fade(Color{24, 30, 24, 255}, .95F));
-        DrawText("QUESTS", static_cast<int>(qx) + 12, 148, 20, Color{185, 202, 139, 255});
+        write("QUESTS", static_cast<int>(qx) + 12, 148, 20, Color{185, 202, 139, 255});
         const float top = 174, bottom = 140 + qh - 8;
         float y = top + 2 - quest_scroll_;
-        if (quests_.empty()) DrawText("Nothing in hand. Talk to people: a boss, the Policio, Verda Transporto.", static_cast<int>(qx) + 12, static_cast<int>(y), 14, GRAY);
+        if (quests_.empty()) write("Nothing in hand. Talk to people: a boss, the Policio, Verda Transporto.", static_cast<int>(qx) + 12, static_cast<int>(y), 14, GRAY);
         // Clipped to the panel: what doesn't fit is a scroll away.
         BeginScissorMode(static_cast<int>(qx * s), static_cast<int>(top * s), static_cast<int>(qw * s), static_cast<int>((bottom - top) * s));
         for (const auto& quest : quests_) {
             DrawRectangle(static_cast<int>(qx) + 8, static_cast<int>(y), 4, 18, quest.colour);
-            DrawText(quest.title.c_str(), static_cast<int>(qx) + 18, static_cast<int>(y), 17, quest.colour);
+            write(quest.title, static_cast<int>(qx) + 18, static_cast<int>(y), 17, quest.colour);
             y += 22;
-            // The brief, wrapped to the panel.
-            std::string line, word;
-            const auto flush = [&] { if (!line.empty()) { DrawText(line.c_str(), static_cast<int>(qx) + 18, static_cast<int>(y), 15, RAYWHITE); y += 18; line.clear(); } };
-            for (std::size_t i = 0; i <= quest.detail.size(); ++i) {
-                const char c = i < quest.detail.size() ? quest.detail[i] : ' ';
-                if (c != ' ') { word += c; continue; }
-                const std::string trial = line.empty() ? word : line + " " + word;
-                if (MeasureText(trial.c_str(), 15) > qw - 36 && !line.empty()) { flush(); line = word; }
-                else line = trial;
-                word.clear();
-            }
-            flush();
+            // The brief (and the status line), wrapped to the panel.
+            const auto wrapped = [&](const std::string& text, int size, Color colour) {
+                std::string line, word;
+                const auto flush = [&] { if (!line.empty()) { write(line, static_cast<int>(qx) + 18, static_cast<int>(y), size, colour); y += static_cast<float>(size) + 3; line.clear(); } };
+                for (std::size_t i = 0; i <= text.size(); ++i) {
+                    const char c = i < text.size() ? text[i] : ' ';
+                    if (c != ' ') { word += c; continue; }
+                    const std::string trial = line.empty() ? word : line + " " + word;
+                    if (measure(trial, size) > qw - 36 && !line.empty()) { flush(); line = word; }
+                    else line = trial;
+                    word.clear();
+                }
+                flush();
+            };
+            wrapped(quest.detail, 15, RAYWHITE);
             // A record (the player's stats): label and value, two columns.
             for (std::size_t k = 0; k < quest.table.size(); ++k) {
                 const float cx = qx + 18 + static_cast<float>(k % 2) * (qw - 36) / 2, col = (qw - 36) / 2 - 12;
                 const auto& [label, value] = quest.table[k];
-                DrawText(label.c_str(), static_cast<int>(cx), static_cast<int>(y), 14, GRAY);
-                DrawText(value.c_str(), static_cast<int>(cx + col - static_cast<float>(MeasureText(value.c_str(), 15))), static_cast<int>(y), 15, RAYWHITE);
+                write(label, static_cast<int>(cx), static_cast<int>(y), 14, GRAY);
+                write(value, static_cast<int>(cx + col - static_cast<float>(measure(value, 15))), static_cast<int>(y), 15, RAYWHITE);
                 if (k % 2 == 1 || k + 1 == quest.table.size()) y += 18;
             }
-            if (!quest.status.empty()) { DrawText(quest.status.c_str(), static_cast<int>(qx) + 18, static_cast<int>(y), 14, GRAY); y += 18; }
+            if (!quest.status.empty()) wrapped(quest.status, 14, GRAY);
             y += 12;
         }
         EndScissorMode();
         quest_overflow_ = std::max(0.0F, y + quest_scroll_ - bottom);
         if (quest_overflow_ > 0) {
             const char* more = quest_scroll_ < quest_overflow_ - 1 ? "more below - scroll" : "top - scroll up";
-            DrawText(more, static_cast<int>(qx + qw) - MeasureText(more, 13) - 12, 152, 13, GRAY);
+            write(more, static_cast<int>(qx + qw) - measure(more, 13) - 12, 152, 13, GRAY);
             // The scroll bar.
             const float track = bottom - top, thumb = std::max(24.0F, track * track / (track + quest_overflow_));
             DrawRectangle(static_cast<int>(qx + qw) - 5, static_cast<int>(top + (track - thumb) * quest_scroll_ / quest_overflow_), 3, static_cast<int>(thumb),
