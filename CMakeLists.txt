@@ -281,6 +281,7 @@ add_library(
     src/input/TouchCustom.cpp
     src/input/Bindings.cpp
         src/input/PointerEvents.cpp
+    src/input/NativeTouch.cpp
     src/input/TouchHUD.cpp
 )
 
@@ -631,7 +632,7 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_gun_audio_tests PRIVATE outland_render)
     target_compile_options(outland_gun_audio_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_gun_audio_tests COMMAND outland_gun_audio_tests)
-    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp)
+    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp src/input/NativeTouch.cpp)
     target_include_directories(outland_combat_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_combat_input_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_combat_input_tests COMMAND outland_combat_input_tests)
@@ -962,6 +963,11 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_highway_patrol_tests PRIVATE outland_render)
     target_compile_options(outland_highway_patrol_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_highway_patrol_tests COMMAND outland_highway_patrol_tests)
+    add_executable(outland_vehicle_jump_tests tests/integration/vehicles/test_vehicle_jump.cpp)
+    target_link_libraries(outland_vehicle_jump_tests PRIVATE outland_render)
+    target_compile_options(outland_vehicle_jump_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_vehicle_jump_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_vehicle_jump_tests COMMAND outland_vehicle_jump_tests)
     add_executable(outland_city_driving_tests tests/integration/vehicles/test_city_driving.cpp)
     target_link_libraries(outland_city_driving_tests PRIVATE outland_render)
     target_compile_options(outland_city_driving_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

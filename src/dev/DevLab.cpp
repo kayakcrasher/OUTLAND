@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/dev/DevLab.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include "outland/input/TouchLayout.hpp"
@@ -62,8 +63,8 @@ void DevLab::update(int width,int height,bool travel_shortcuts) {
                 tools_open_=false;break;
             }
         };
-        std::vector<int> contacts;const int count=GetTouchPointCount();
-        for(int i=0;i<count;++i){const int id=GetTouchPointId(i);contacts.push_back(id);if(std::find(touch_ids_.begin(),touch_ids_.end(),id)==touch_ids_.end() && IsWindowFocused())press(GetTouchPosition(i));}
+        std::vector<int> contacts;const int count=outland::input::touch_count();
+        for(int i=0;i<count;++i){const int id=outland::input::touch_id(i);contacts.push_back(id);if(std::find(touch_ids_.begin(),touch_ids_.end(),id)==touch_ids_.end() && IsWindowFocused())press(outland::input::touch_position(i));}
         if(count==0&&!had_touch_&&IsWindowFocused()) {
             const auto buffered=input::PointerEvents::presses();
             if(!buffered.empty())press(buffered.front());

@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/inventory/LootUI.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
 #include <raymath.h>
@@ -83,13 +84,13 @@ InventoryActions LootUI::update(const Inventory &bag, int width, int height, boo
     const auto buffered=input::PointerEvents::presses();
     if(focused && !warm_) for(const auto& point:buffered) activate(point);
     std::unordered_set<int> current;
-    const int touches = std::max(0, GetTouchPointCount());
+    const int touches = std::max(0, outland::input::touch_count());
     for (int i = 0; i < touches; ++i) {
-        const int id = GetTouchPointId(i);
+        const int id = outland::input::touch_id(i);
         if (id < 0 || !current.insert(id).second)
             continue;
         if (focused && !warm_ && buffered.empty() && !previous_.contains(id))
-            activate(GetTouchPosition(i));
+            activate(outland::input::touch_position(i));
     }
     if (focused && !warm_ && buffered.empty() && touches == 0 && !had_touch_ && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         activate(GetMousePosition());
@@ -105,8 +106,8 @@ InventoryActions LootUI::update(const Inventory &bag, int width, int height, boo
         if (IsKeyPressed(KEY_PAGE_UP)) quest_scroll_ -= 200;
         bool held = false;
         for (int i = 0; i < touches; ++i) {
-            const int id = GetTouchPointId(i);
-            const Vector2 at = GetTouchPosition(i);
+            const int id = outland::input::touch_id(i);
+            const Vector2 at = outland::input::touch_position(i);
             if (id == drag_id_) { quest_scroll_ -= (at.y - drag_y_) / sc; drag_y_ = at.y; held = true; }
             else if (drag_id_ < 0 && !previous_.contains(id) && CheckCollisionPointRec(at, panel)) { drag_id_ = id; drag_y_ = at.y; held = true; }
         }

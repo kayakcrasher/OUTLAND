@@ -53,3 +53,20 @@ sample is more than 8 cm over the road.
 
 The highways were checked the same way: the 2 m grid under them follows their roadbed to within
 9 cm everywhere except under the interchanges' bridge decks, where the road is the deck above.
+
+## Joins, and the land that must always be there
+- **Every join is filled.** Where one plain road's end meets another's, a joint disc fills the
+  wedge the bend leaves open. Before, a join that bent by less than 3.6° was left alone, and on
+  Sovaĝejo's tracks (many short pieces) each one left a hairline of grass across the dirt. Now only
+  a join that runs exactly straight on is skipped (`road_joints` in `StaticWorld.cpp`).
+- **Chunks culled by their real height.** A chunk is kept in view by a sphere round the land it
+  actually holds (`TerrainChunk::min_height` / `max_height`), not one at sea level.
+- **A chunk the driver refuses is built again.** If its mesh does not reach the GPU, the chunk
+  logs `OUTLAND terrain: chunk (x, z) at n cells did not upload` to outland.log, stays out of the
+  scene, and is built again a few seconds later (`TerrainWorld::update`). A land height that could
+  not be worked out lies at sea level instead of taking the chunk's triangles with it.
+
+**Open:** a player reported (Windows, Dec 2026) the land missing in whole 128 m squares near
+Sovaĝejo's tracks, showing the pale sky colour with the roads floating over it. It does not
+happen on the Linux build. The changes above guard against the causes found; outland.log will say
+if a chunk failed to upload.

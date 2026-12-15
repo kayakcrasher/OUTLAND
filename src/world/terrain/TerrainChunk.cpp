@@ -150,6 +150,10 @@ void TerrainChunk::build() {
     for(int z=-1;z<=side;++z) for(int x=-1;x<=side;++x)
         height[static_cast<std::size_t>((z+1)*ring+x+1)]-=sink(origin_x+x*step,origin_z+z*step);
     const auto h=[&](int x,int z){return height[static_cast<std::size_t>((z+1)*ring+x+1)];};
+    // Land that could not be worked out (never expected) lies at the sea, not off to infinity:
+    // one bad point must not take the chunk's triangles with it.
+    for(auto& value:height) if(!std::isfinite(value)) value=layout::sea_level;
+    min_y_=*std::min_element(height.begin(),height.end());max_y_=*std::max_element(height.begin(),height.end());
     for(int z=0;z<side;++z) for(int x=0;x<side;++x) {
         const int v=z*side+x;
         mesh.vertices[v*3]=origin_x+x*step;mesh.vertices[v*3+1]=h(x,z);mesh.vertices[v*3+2]=origin_z+z*step;
@@ -203,6 +207,12 @@ void TerrainChunk::build() {
         mesh.indices[i+3]=v+1;mesh.indices[i+4]=v+side;mesh.indices[i+5]=v+side+1;
     }
     UploadMesh(&mesh,false);
+    if(IsWindowReady() && mesh.vaoId==0 && (mesh.vboId==nullptr || mesh.vboId[0]==0)) {
+        // The driver refused it: the chunk stays out of the scene and is built again later.
+        TraceLog(LOG_WARNING,"OUTLAND terrain: chunk (%d, %d) at %d cells did not upload",chunk_x_,chunk_z_,resolution_);
+        UnloadMesh(mesh);
+        return;
+    }
     model_=LoadModelFromMesh(mesh);
     model_.materials[0].maps[MATERIAL_MAP_DIFFUSE].color=painted ? WHITE : natural;
     engine::render::shade_model(model_);

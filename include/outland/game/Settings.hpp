@@ -26,6 +26,7 @@ struct GameSettings {
     float aim_sensitivity{.8F};     // extra factor while aiming down sights (on top of the zoom)
     float pad_sensitivity{1.0F};    // controller: the right stick's turn rate (input::gamepad)
     bool invert_y{false};
+    bool space_fires{false};        // laptops: Space shoots on foot (Left Alt jumps); at the wheel it is still the handbrake
     bool aim_toggle{false};         // mouse: a click on AIM toggles the sights instead of holding
     bool aim_assist{true};          // touch only: the look slows and drifts onto enemies
     bool vibration{true};           // phones: shots, hits, crashes, blasts

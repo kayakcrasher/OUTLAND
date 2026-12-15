@@ -288,7 +288,9 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         p.surface = v->rough;
         feed(mine, p, .65F * volume_);
         if (system.events().horn) {
-            const int horn = a->vehicle.mods[15];
+            // An ambulance (and a rig) left with the factory horn sounds its air horn.
+            int horn = a->vehicle.mods[15];
+            if (horn == 0 && (a->vehicle.definition == "ambulance" || a->vehicle.definition == "semi")) horn = 2;
             play(horn >= 1 && horn <= 4 && sounds_[static_cast<std::size_t>(5 + horn)].stream.buffer ? static_cast<std::size_t>(5 + horn) : 2);
         }
         if (system.events().parking && !parking_)

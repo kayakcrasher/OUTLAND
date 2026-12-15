@@ -247,3 +247,12 @@ A brother's union rate goes on top of all this.
 Signing on, the trips, the total earned, the streak and **the load in hand**, with its clock and
 condition, are saved beside the career (`<profile>.career.trucking`). A reload picks up where you
 were. Cattle not yet loaded are called to the corral again.
+
+## Verda Transporto's way in
+- **The gantry.** Where the yard road reaches the depot (x -487) it passes under a gantry (the
+  harbour gate's model) that reads VERDA TRANSPORTO / DEPOTO · KAMIONOJ · DIESELO to a driver
+  coming in, and BONAN VOJON, KAMIONISTO to one leaving. Its posts stand just off the 14 m road
+  and are not solid.
+- **The turning bay.** The yard road used to dead-end at x -638, and a rig had no room to turn.
+  It now ends in a 44 m-wide asphalt bay (x -650 to -626), where a rig and trailer can turn round
+  and head back out.

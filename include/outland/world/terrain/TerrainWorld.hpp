@@ -45,7 +45,8 @@ private:
     int radius_{ground_radius};
     int center_x_{0}, center_z_{0};
     bool coastal_layout_{false};
-    std::uint64_t paving_{0};   // TerrainChunk::paving_revision() the chunks were built under
+    std::uint64_t paving_{0};
+    unsigned updates_{0};   // TerrainChunk::paving_revision() the chunks were built under
     static constexpr float kChunkSize = 128.0F;
     static constexpr int kResolution = 24;
     // Near the highways, their slip roads, roundabouts and La Ringo: a 2 m grid, the roads' own

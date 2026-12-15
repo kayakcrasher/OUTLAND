@@ -40,7 +40,7 @@ pointer, and that opens the pause menu.
 | Aim down sights | right mouse button (hold, or toggle in SETTINGS) |
 | Reload | R |
 | Use / enter or leave a vehicle | E or F |
-| Jump (handbrake when driving) | SPACE |
+| Jump (handbrake when driving; see the Space bar setting) | SPACE |
 | Sprint (boost when driving) | LEFT SHIFT |
 | Crouch | C or LEFT CTRL |
 | Switch weapon | Q or the mouse wheel: through the guns you carry, then to empty hands (UNARMED), then back to the first gun |
@@ -121,6 +121,14 @@ the keyboard and mouse.) The code is in `input::gamepad`
 
 The on-screen controls appear when the game runs on a phone or tablet: Android, or a browser whose main pointer is a finger. They also appear as soon as a touch screen is used. SETTINGS can turn them on or off for good.
 
+**Touchscreen PCs (Windows).** raylib's desktop window sees a finger only as a mouse, one at a
+time. On Windows the game registers its window for touch (`input::install_native_touch`,
+`src/input/NativeTouch.cpp`: `RegisterTouchWindow` and `WM_TOUCH`), so every finger is its own
+touch point, as on a phone: the stick and look at once, FIRE while steering. The first touch brings
+up the on-screen controls (AUTO); pressing W, A, S, D or an arrow key puts them away again, so a
+laptop with a touch screen switches back and forth as you go. Elsewhere `input::touch_count`,
+`touch_id` and `touch_position` are raylib's own.
+
 ## Aiming down sights
 Aim (right mouse, or the touch AIM button) brings the gun up to your eye in either camera, as in
 PUBG: you look through its sights - iron sights, a red dot or a scope. On iron sights the
@@ -162,6 +170,7 @@ ESC goes back a page, and from the first page resumes.
 | Aiming sensitivity | 0.30–1.50, on top of the zoom's own slow-down while aiming | 0.80 |
 | Invert look up/down | on / off | off |
 | Aim (right mouse) | HOLD / TOGGLE | HOLD |
+| Space bar | JUMP / FIRE. FIRE: on foot Space shoots too (for laptops and touchpads, where a held left button is awkward), and jump moves to Left Alt (or any other key bound to Jump). At the wheel Space is still the handbrake | JUMP |
 | Aim assist | on / off: near an enemy the look slows, and while aiming or firing it drifts onto them (touch and controller only; never the mouse) | on |
 | On-screen controls | AUTO / ON / OFF | AUTO |
 | Touch button size | 70–140% | 100% |
@@ -218,3 +227,10 @@ The view takes 65% of each shot's kick, so a spray is easier to hold on target. 
   - `outland_combat_input_tests`: swipe, fire-drag, floating stick, mouse look, held buttons after a menu, aim toggle, rebinding.
   - `outland_pause_menu_tests`: the layout at PC and phone sizes, and default keys with no key bound twice.
   - `outland_zones_map_tests`: settings and key bindings survive a save; bad values are clamped.
+
+## Jumps
+Take a crest fast enough (over about 40 km/h) and your car leaves the ground. It carries the
+speed it was climbing at, and if the land falls away quicker than gravity can bring it down, it
+flies until it meets the ground again (`VehicleSystem`: `climb`, `airborne`; `jump_gravity` 14 m/s²).
+A landing over 13 m/s jars the car (and, harder, the driver). Rigs and buses keep to the road, and
+so does the island's traffic. Checked by `outland_vehicle_jump_tests`.

@@ -2724,6 +2724,13 @@ void freight_depot(Kit& kit, world::VerdaRegion& region) {
                    a.position.z > L::freight_z0 && a.position.z < L::freight_z1; }));
     capital->roads.push_back({{suburb_west_x, 0, road_z}, {L::freight_x0 + 14, 0, road_z}, truck_road, world::RoadType::Asphalt});
     kit.add_roads({capital->roads.back()});
+    // A turning bay at the yard road's dead end, 44 m across: a rig and trailer turn round in it.
+    capital->roads.push_back({{L::freight_x0 + 26, 0, road_z}, {L::freight_x0 + 2, 0, road_z}, 44, world::RoadType::Asphalt});
+    kit.add_roads({capital->roads.back()});
+    // The way in: a gantry over the yard road where the depot starts, VERDA TRANSPORTO both ways
+    // (game::culture's signage), clear of the truck park's corner. Its posts stand just off the
+    // 14 m road (not solid: a rig's mirror never catches one).
+    kit.put(city + "civic/port_gantry.glb", {-487, world::terrain::TerrainHeight::sample(-487, road_z), road_z}, 90, false, false);
     const float ground = world::terrain::TerrainHeight::sample(-560, -54);
     if (!kit.put(city + "civic/truck_depot.glb", {-560, ground, -52}, 0, false)) return;
     kit.purpose({-560, ground, -52 - 11 - 3.5F}, 0, world::BuildingPurpose::Office);   // the office, inside its door
@@ -4362,12 +4369,13 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
             if (world::mountain::massif(px, pz) >= 3) continue;        // (mountain_wilds' ground)
             if (!open_country(px, pz)) continue;
             const float dense = field(px, pz, 120, 9001) * .75F + field(px, pz, 45, 313) * .25F;
-            float chance = dense > .6F ? .72F : dense > .5F ? .34F : dense > .4F ? .1F : .025F;
+            // (Thinned by about two fifths: open country to drive across, groves kept.)
+            float chance = dense > .6F ? .45F : dense > .5F ? .2F : dense > .4F ? .06F : .015F;
             if (h < world::layout::sea_level + 22) chance *= .5F;      // the shore's wind
             const float steep = steepness(px, pz);
             if (steep > 1.2F) continue;
             if (unit(r >> 11) > chance) continue;
-            if (!clear(px, pz, 4.0F)) continue;
+            if (!clear(px, pz, 4.0F) || !clear(px, pz, 9.0F) && unit(r >> 21) < .8F) continue;   // (and mostly back from the roads)
             // Oaks in the lowlands, pines as the hills rise, an ordinary broadleaf here and there.
             const float pine_share = std::clamp((h - 4) / 70, .14F, .75F);
             const float pick = unit(r >> 15);

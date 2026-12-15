@@ -72,6 +72,9 @@ void TerrainWorld::update(Vector3 position) {
     const int x = static_cast<int>(cx), z = static_cast<int>(cz);
     const bool geography_changed = coastal_layout_ != TerrainHeight::coastal_layout() || paving_ != TerrainChunk::paving_revision();
     const std::size_t wanted = static_cast<std::size_t>((2 * radius_ + 1) * (2 * radius_ + 1));
+    // A chunk the driver would not take is tried again now and then (not every frame: a driver
+    // that keeps refusing must not cost a rebuild a frame).
+    if (++updates_ % 90 == 0) std::erase_if(chunks_, [](const auto& c) { return !c->loaded(); });
     if (x == center_x_ && z == center_z_ && !geography_changed && chunks_.size() == wanted)
         return;
     if (geography_changed) {
@@ -99,8 +102,13 @@ void TerrainWorld::update(Vector3 position) {
         }
 }
 void TerrainWorld::draw(const engine::ViewFrustum* view) const {
-    for (const auto &c : chunks_)
-        if(!view || view->sphere({(c->chunk_x()+.5F)*kChunkSize,0,(c->chunk_z()+.5F)*kChunkSize},140)) c->draw();
+    // Culled by the land each chunk really holds (its lowest to highest point), not a sphere at
+    // sea level: a chunk up on high ground next to the camera stays in view.
+    for (const auto &c : chunks_) {
+        const float half = (c->max_height() - c->min_height()) * .5F;
+        const Vector3 centre{(c->chunk_x() + .5F) * kChunkSize, c->min_height() + half, (c->chunk_z() + .5F) * kChunkSize};
+        if (!view || view->sphere(centre, std::sqrt(2 * (kChunkSize * .5F) * (kChunkSize * .5F) + half * half) + 2)) c->draw();
+    }
     if (TerrainHeight::coastal_layout()) {
         // Opaque ocean tiles only near the shore; use the same streamed footprint.
         for (const auto &c : chunks_) {

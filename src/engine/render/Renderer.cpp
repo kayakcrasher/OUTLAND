@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/platform/Runtime.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/engine/render/Renderer.hpp"
@@ -339,6 +340,21 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
     });
 }
 
+// The island's model-backed pieces, bucketed by 64 m cell (built once per change of the world, not
+// walked whole every frame): a frame only looks at the cells round the camera, and each piece's
+// facing is resolved once per model path.
+struct WorldDrawCache {
+    struct Item { Vector3 position; float centre_y, radius, reach_sq, yaw; int model; };
+    struct Path { std::string path; float facing{0}; };   // (models are not held: the cache evicts and loads a few a frame)
+    static constexpr float cell = 64;
+    std::unordered_map<std::uint64_t, std::vector<Item>> cells;
+    std::vector<Path> paths;
+    std::size_t signature{static_cast<std::size_t>(-1)};
+    double built{-1e9};
+    static std::uint64_t key(int x, int z) { return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x)) << 32) | static_cast<std::uint32_t>(z); }
+};
+WorldDrawCache& world_draw_cache() { static WorldDrawCache cache; return cache; }
+
 void draw_model_backed_world_assets(
     const world::VerdaRegion& region,
     const Vector3& camera_position,
@@ -348,69 +364,60 @@ void draw_model_backed_world_assets(
 ) {
     // `reach` stretches the distance for buildings (high above the island in the drop).
     const float max_distance = 320.0F * std::clamp(reach, 1.0F, 3.0F);
-    const float max_distance_sq =
-        max_distance * max_distance;
-
-    for (
-        const world::Settlement& settlement :
-        region.settlements()
-    ) {
-        for (
-            const world::WorldAsset& asset :
-            settlement.assets
-        ) {
-            if (!asset.vehicle.definition.empty() || asset.model_path.empty()) {
-                continue;
+    const float max_distance_sq = max_distance * max_distance;
+    auto& cache = world_draw_cache();
+    // Rebuilt when pieces come or go, and every few seconds anyway (an edit that moves one).
+    std::size_t signature = 0;
+    for (const auto& settlement : region.settlements()) signature = signature * 31 + settlement.assets.size();
+    if (signature != cache.signature || GetTime() - cache.built > 3) {
+        cache.signature = signature;
+        cache.built = GetTime();
+        cache.cells.clear();
+        std::unordered_map<std::string, int> index;
+        for (auto& path : cache.paths) index.emplace(path.path, static_cast<int>(&path - cache.paths.data()));
+        for (const world::Settlement& settlement : region.settlements())
+            for (const world::WorldAsset& asset : settlement.assets) {
+                if (!asset.vehicle.definition.empty() || asset.model_path.empty()) continue;
+                // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
+                if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
+                    asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
+                auto [found, added] = index.emplace(asset.model_path, static_cast<int>(cache.paths.size()));
+                if (added) {
+                    const auto* character = registry.find_model(asset.model_path);
+                    cache.paths.push_back({asset.model_path, character ? character->facing_degrees : 0.0F});
+                }
+                // Small props fade out early (a phone cannot afford a draw call per distant bollard);
+                // building pieces keep long range so a modular building never comes apart at a distance.
+                const float extent = std::max({asset.size.x, asset.size.y, asset.size.z});
+                const float own = asset.type == world::AssetType::Wall || extent > 8.0F ? 1e9F : 55.0F + extent * 12.0F;
+                WorldDrawCache::Item item{asset.position, asset.position.y + asset.size.y * .5F, std::max(2.0F, Vector3Length(asset.size)),
+                                          own * own, asset.rotation_y, found->second};
+                const int cx = static_cast<int>(std::floor(asset.position.x / WorldDrawCache::cell));
+                const int cz = static_cast<int>(std::floor(asset.position.z / WorldDrawCache::cell));
+                cache.cells[WorldDrawCache::key(cx, cz)].push_back(item);
             }
-            // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
-            if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
-                asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
-
-            const float dx =
-                asset.position.x - camera_position.x;
-
-            const float dy =
-                asset.position.y - camera_position.y;
-
-            const float dz =
-                asset.position.z - camera_position.z;
-
-            const float distance_sq =
-                dx * dx +
-                dy * dy +
-                dz * dz;
-
-            // Small props fade out early (a phone cannot afford a draw call per distant bollard);
-            // building pieces keep long range so a modular building never comes apart at a distance.
-            const float extent = std::max({asset.size.x, asset.size.y, asset.size.z});
-            const float reach = asset.type == world::AssetType::Wall || extent > 8.0F ? max_distance :
-                std::clamp(55.0F + extent * 12.0F, 55.0F, max_distance);
-            if (distance_sq > max_distance_sq || distance_sq > reach * reach) {
-                continue;
-            }
-
-            if(!view.sphere({asset.position.x,asset.position.y+asset.size.y*.5F,asset.position.z},
-                std::max(2.0F,Vector3Length(asset.size)))) continue;
-            Model* model =
-                get_world_asset_model(
-                    asset.model_path, registry
-                );
-
-            if (model == nullptr) {
-                continue;
-            }
-
-            ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
-            DrawModelEx(
-                *model,
-                asset.position,
-                {0.0F, 1.0F, 0.0F},
-                asset.rotation_y + (registry.find_model(asset.model_path) ? registry.find_model(asset.model_path)->facing_degrees : 0.0F),
-                {1.0F, 1.0F, 1.0F},
-                WHITE
-            );
-        }
     }
+    const int x0 = static_cast<int>(std::floor((camera_position.x - max_distance) / WorldDrawCache::cell));
+    const int x1 = static_cast<int>(std::floor((camera_position.x + max_distance) / WorldDrawCache::cell));
+    const int z0 = static_cast<int>(std::floor((camera_position.z - max_distance) / WorldDrawCache::cell));
+    const int z1 = static_cast<int>(std::floor((camera_position.z + max_distance) / WorldDrawCache::cell));
+    const float min_reach_sq = 55.0F * 55.0F;
+    for (int cx = x0; cx <= x1; ++cx)
+        for (int cz = z0; cz <= z1; ++cz) {
+            const auto found = cache.cells.find(WorldDrawCache::key(cx, cz));
+            if (found == cache.cells.end()) continue;
+            for (const auto& item : found->second) {
+                const float dx = item.position.x - camera_position.x, dy = item.position.y - camera_position.y, dz = item.position.z - camera_position.z;
+                const float distance_sq = dx * dx + dy * dy + dz * dz;
+                if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
+                if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
+                const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
+                Model* model = get_world_asset_model(path.path, registry);
+                if (model == nullptr) continue;
+                ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
+                DrawModelEx(*model, item.position, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+            }
+        }
 }
 
 #ifdef OUTLAND_DEV_TOOLS
@@ -574,6 +581,7 @@ void Renderer::run() {
     float npc_reconcile_timer=.5F;
 
     input::PointerEvents pointer_events;
+    input::install_native_touch();   // a Windows touch screen: every finger, not one as a mouse
     TraceLog(LOG_INFO,pointer_events.installed() ? "Click capture enabled":"Click capture unavailable - using raylib input polling");
     input::InputSystem input_system;
     input::TouchHUD touch_hud;
@@ -1608,7 +1616,7 @@ void Renderer::run() {
     car_radio.set_station(settings.radio_station);
     double radio_clock=static_cast<double>(std::time(nullptr)%86400);
     const auto apply_settings=[&]() {
-        input_system.set_look({settings.look_sensitivity,settings.mouse_sensitivity,settings.invert_y,settings.aim_toggle,settings.pad_sensitivity});
+        input_system.set_look({settings.look_sensitivity,settings.mouse_sensitivity,settings.invert_y,settings.aim_toggle,settings.pad_sensitivity,settings.space_fires});
         input_system.set_bindings(settings.bindings);
         input_system.set_button_size(settings.button_size);
         input_system.layout()=input::customised(settings.touch_layout);   // the player's own button layout
@@ -2327,7 +2335,13 @@ void Renderer::run() {
                 GetFrameTime(),
                 0.05F
             );
-        if(GetTouchPointCount()>0) touch_seen=true;
+        if(outland::input::touch_count()>0) touch_seen=true;
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+        // A touch screen PC has a keyboard too: a finger brings the on-screen controls (AUTO), and
+        // walking off on the keys puts them away again - whichever the player is using.
+        else if(touch_seen && (IsKeyDown(KEY_W) || IsKeyDown(KEY_A) || IsKeyDown(KEY_S) || IsKeyDown(KEY_D) ||
+                               IsKeyDown(KEY_UP) || IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_RIGHT))) touch_seen=false;
+#endif
         const bool touch_ui=settings.touch_controls==game::GameSettings::TouchControls::On ||
             (settings.touch_controls==game::GameSettings::TouchControls::Auto && (touch_screen || touch_seen));
         settings.mouse_look=!touch_ui;
@@ -3799,7 +3813,8 @@ void Renderer::run() {
                 // At the wheel of a police car (any patrol car, or the Interceptor): LIGHTS.
                 const auto* car=vehicles.driver();
                 const auto* asset=car ? vehicles.asset(verda_region,car->id) : nullptr;
-                const bool police_car=asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor");
+                // (And an ambulance: its lights and two-tone are on the same button.)
+                const bool police_car=asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor" || asset->vehicle.definition=="ambulance");
                 input_system.set_police_car(police_car);touch_hud.set_police_car(police_car,police_car && lights_car==car->id);
                 const bool tagger=!car && player_gang()>=0;
                 input_system.set_tagger(tagger);touch_hud.set_tagger(tagger);
@@ -5480,9 +5495,10 @@ void Renderer::run() {
         if(controls.lights && driving) {
             const auto* car=vehicles.driver();
             if(const auto* asset=vehicles.asset(verda_region,car->id);
-               asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor")) {
+               asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor" || asset->vehicle.definition=="ambulance")) {
                 lights_car=lights_car==car->id ? std::string() : car->id;
-                interaction_message=lights_car.empty() ? "Emergency lights off" : "Emergency lights ON - traffic, make way";
+                interaction_message=lights_car.empty() ? "Emergency lights off" :
+                    asset->vehicle.definition=="ambulance" ? "Lights and two-tone ON - traffic, make way" : "Emergency lights ON - traffic, make way";
                 interaction_remaining=2;
             }
         }
@@ -5496,10 +5512,10 @@ void Renderer::run() {
             if(asset && asset->vehicle.definition=="semi" && touch_ui) {
                 std::vector<int> now;
                 const Vector2 spot{screen_width*.42F-150,screen_height-92.0F};
-                for(int i=0;i<GetTouchPointCount();++i) {
-                    now.push_back(GetTouchPointId(i));
-                    if(std::find(hitch_touches.begin(),hitch_touches.end(),GetTouchPointId(i))==hitch_touches.end() &&
-                       Vector2Distance(GetTouchPosition(i),spot)<46) hitch=true;
+                for(int i=0;i<outland::input::touch_count();++i) {
+                    now.push_back(outland::input::touch_id(i));
+                    if(std::find(hitch_touches.begin(),hitch_touches.end(),outland::input::touch_id(i))==hitch_touches.end() &&
+                       Vector2Distance(outland::input::touch_position(i),spot)<46) hitch=true;
                 }
                 hitch_touches=now;
             }
@@ -5903,11 +5919,11 @@ void Renderer::run() {
             static std::vector<int> touches_before;
             std::vector<int> touches_now;
             const Vector2 dial{screen_width*.42F,screen_height-92.0F};
-            for(int i=0;i<GetTouchPointCount();++i) {
-                const int id=GetTouchPointId(i);
+            for(int i=0;i<outland::input::touch_count();++i) {
+                const int id=outland::input::touch_id(i);
                 touches_now.push_back(id);
                 if(std::find(touches_before.begin(),touches_before.end(),id)==touches_before.end() &&
-                   Vector2Distance(GetTouchPosition(i),dial)<70) vehicle_renderer.set_cab(!vehicle_renderer.cab());
+                   Vector2Distance(outland::input::touch_position(i),dial)<70) vehicle_renderer.set_cab(!vehicle_renderer.cab());
             }
             touches_before=std::move(touches_now);
         }
@@ -8624,22 +8640,25 @@ void Renderer::run() {
             haptics.update(dt);
             // The nearest siren on the island, placed like a shot.
             {
-                float loudest=0,pan=0;
+                // The police wail and the ambulances' two-tone, each from its nearest.
+                float loudest[2]{},pan[2]{};
+                const auto hear=[&](Vector3 at,int kind) {
+                    const auto mix=audio::mix_shot(at,camera.position,Vector3Subtract(camera.target,camera.position),520,1.8F);
+                    if(mix.audible && mix.volume>loudest[kind]) {loudest[kind]=mix.volume;pan[kind]=mix.pan;}
+                };
                 if(!vehicle_paused) for(const auto& unit:services.units()) {
                     if(!unit.siren) continue;
                     const int v=vehicles.find(unit.vehicle);
                     if(v<0) continue;
-                    const auto mix=audio::mix_shot(vehicles.vehicles()[static_cast<std::size_t>(v)].position,camera.position,
-                        Vector3Subtract(camera.target,camera.position),520,1.8F);
-                    if(mix.audible && mix.volume>loudest) {loudest=mix.volume;pan=mix.pan;}
+                    hear(vehicles.vehicles()[static_cast<std::size_t>(v)].position,unit.kind==game::services::UnitKind::Ambulance ? 1 : 0);
                 }
                 // The player's own car, lights on: its siren too (loudest at the wheel).
                 if(const int lit=lights_car.empty() || vehicle_paused ? -1 : vehicles.find(lights_car);lit>=0) {
-                    const auto mix=audio::mix_shot(vehicles.vehicles()[static_cast<std::size_t>(lit)].position,camera.position,
-                        Vector3Subtract(camera.target,camera.position),520,1.8F);
-                    if(mix.audible && mix.volume>loudest) {loudest=mix.volume;pan=mix.pan;}
+                    const auto* a=vehicles.asset(verda_region,lights_car);
+                    hear(vehicles.vehicles()[static_cast<std::size_t>(lit)].position,a && a->vehicle.definition=="ambulance" ? 1 : 0);
                 }
-                gun_audio.siren(loudest*.8F,pan);
+                gun_audio.siren(loudest[0]*.8F,pan[0]);
+                gun_audio.two_tone(loudest[1]*.8F,pan[1]);
             }
             // The drop: rotor thump near the helicopters (loud aboard), wind rising with the fall.
             {
@@ -9917,7 +9936,8 @@ void Renderer::run() {
             const auto& car=vehicles.vehicles()[static_cast<std::size_t>(lit)];
             const auto* asset=vehicles.asset(verda_region,car.id);
             const bool interceptor=asset && asset->vehicle.definition=="interceptor";
-            game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
+            if(asset && asset->vehicle.definition=="ambulance") game::services::draw_ambulance_lights(car.position,car.yaw,lit,camera.position,static_cast<float>(GetTime()));
+            else game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         // The drop: the helicopters on their routes, and the bots on their way down.
@@ -9962,7 +9982,8 @@ void Renderer::run() {
             const auto& car=vehicles.vehicles()[static_cast<std::size_t>(lit)];
             const auto* asset=vehicles.asset(verda_region,car.id);
             const bool interceptor=asset && asset->vehicle.definition=="interceptor";
-            game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
+            if(asset && asset->vehicle.definition=="ambulance") game::services::draw_ambulance_lights(car.position,car.yaw,lit,camera.position,static_cast<float>(GetTime()));
+            else game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         if(bus_line.running()) for(const auto& bus:bus_line.buses())

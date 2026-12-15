@@ -629,8 +629,9 @@ void backcountry(const world::VerdaRegion& region, Signage& out) {
         const Vector3 mid = Vector3Lerp(road.start, road.end, .5F);
         if (world::zones::zone_at(road.start) != world::zones::ZoneId::Ferarbaro ||
             world::zones::zone_at(road.end) != world::zones::ZoneId::Ferarbaro) continue;
-        // Highways get a board now and then; the gravel and dirt roads, more of them.
-        const float spacing = road.type == world::RoadType::Asphalt || road.type == world::RoadType::Highway ? 170 : 55;
+        // Highways get a board now and then; the gravel and dirt roads a few more, but never a crowd
+        // (the county's tracks are many short pieces, and a board each piece read as clutter).
+        const float spacing = road.type == world::RoadType::Asphalt || road.type == world::RoadType::Highway ? 220 : 150;
         const float length = flat(road.start, road.end);
         const Vector3 d = flat_dir(road.start, road.end), side{d.z, 0, -d.x};
         // A road shorter than the spacing (a piece of a highway's curve) gets one by chance.
@@ -642,7 +643,7 @@ void backcountry(const world::VerdaRegion& region, Signage& out) {
             const auto h = static_cast<std::uint32_t>(std::abs(mid.x * 13 + mid.z * 7 + t * 31)) * 2654435761U;
             const float flip = (h >> 3) % 2 ? 1.0F : -1.0F;
             Vector3 p = Vector3Add(Vector3Lerp(road.start, road.end, t / length), Vector3Scale(side, flip * (road.width * .5F + 2.2F)));
-            if (std::any_of(placed.begin(), placed.end(), [&](Vector3 q) {return flat(p, q) < 25;})) continue;
+            if (std::any_of(placed.begin(), placed.end(), [&](Vector3 q) {return flat(p, q) < 110;})) continue;
             int k = 0;
             for (int pick = static_cast<int>((h >> 7) % static_cast<std::uint32_t>(total)); pick >= words[static_cast<std::size_t>(k)].weight; ++k)
                 pick -= words[static_cast<std::size_t>(k)].weight;
@@ -843,6 +844,15 @@ void harbour_signs(const world::VerdaRegion& region, Signage& out) {
             out.signs.push_back(std::move(sign));
         };
         const Color green{0, 106, 62, 255};
+        // Verda Transporto's gantry over its yard road (west of Verda City, not at the harbour).
+        if (gate && a.position.x < 0) {
+            const float y = a.position.y + 7.1F;
+            for (const float side : {-1.0F, 1.0F})
+                add({a.position.x + side * .45F, y, a.position.z}, side < 0 ? 270.0F : 90.0F,
+                    {{"VERDA TRANSPORTO", .62F}, {side > 0 ? "DEPOTO · KAMIONOJ · DIESELO" : "BONAN VOJON, KAMIONISTO", .3F}}, 15,
+                    Color{18, 44, 96, 255}, WHITE, a.id + (side < 0 ? ":w" : ":e"));
+            continue;
+        }
         if (gate) {
             // (The gantry spans the road at 6.6-7.6 m, its posts 9 m either side of the centre line.)
             const float y = a.position.y + 7.1F;

@@ -635,6 +635,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         const float performance =
             std::clamp(a->vehicle.engine / 100, .0F, 1.0F) * (.45F + .55F * tire);
         const float old_speed = v.speed;
+        const float old_y = a->position.y;   // (where it was, in the air or not: see airborne below)
         const float throttle = std::clamp(controls.throttle, -1.0F, 1.0F);
         const bool opposing = v.speed * throttle < -.2F;
         // Battle-royale handling: strong pull off the line that tapers toward top speed, a boost,
@@ -799,6 +800,39 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             a->rotation_y = yaw;
             changed |= std::abs(v.speed) > .001F;
         }
+        // Jumps: the player's car carries the speed it was climbing at. Over a crest taken fast the
+        // land falls away quicker than gravity can bring the car down after it, and it flies until
+        // it meets the ground again (a hard landing jars the car and the driver).
+        // (Not a rig or a bus: a trailer behind, and forty tonnes, stay on the road.)
+        if (driving && d->length * scale < 8) {
+            const float ground_y = a->position.y;   // the moves above laid it on the ground
+            const float flying_y = old_y + v.climb * dt - .5F * jump_gravity * dt * dt;
+            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : .1F) &&
+                (v.airborne || std::abs(v.speed) > jump_speed) && flying_y - ground_y < 60) {
+                a->position.y = flying_y;
+                v.climb -= jump_gravity * dt;
+                v.airborne = true;
+                changed = true;
+            } else {
+                if (v.airborne) {
+                    const float impact = std::max(0.0F, -v.climb);
+                    events_.landed = std::max(events_.landed, impact);
+                    if (impact > 6) events_.crash = std::max(events_.crash, impact * .8F);
+                    if (impact > hard_landing) {
+                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 3) * a->vehicle.armour);
+                        if (occupant_damage_ && impact > hard_landing + 6) occupant_damage_((impact - hard_landing - 6) * 3);
+                    }
+                    v.airborne = false;
+                }
+                // The ground's own rise and fall under the wheels, smoothed (the land is drawn in
+                // flat triangles: every edge would otherwise be a little ramp).
+                const float follow = std::clamp((ground_y - old_y) / std::max(dt, 1e-3F), -25.0F, 25.0F);
+                v.climb += (follow - v.climb) * std::min(1.0F, dt * 30);
+            }
+        } else {
+            v.climb = 0;
+            v.airborne = false;
+        }
         v.position = a->position;
         v.yaw = a->rotation_y;
         v.wheel_angle = std::remainder(
@@ -808,7 +842,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         const auto left = world_point({-d->track * .5F, 0, 0}, a->position, v.yaw, scale),
                    right = world_point({d->track * .5F, 0, 0}, a->position, v.yaw, scale);
         const auto height = [&](Vector3 p) { return ground(p, a->position.y); };
-        v.pitch =
+        v.pitch = v.airborne ?
+            // In the air: nose along its flight, dipping as it falls.
+            std::clamp(std::atan2(v.climb, std::max(1.0F, std::abs(v.speed))) * RAD2DEG * (v.speed >= 0 ? 1.0F : -1.0F), -25.0F, 20.0F) :
             std::atan2(height(front) - height(rear), (d->front_z - d->rear_z) * scale) * RAD2DEG +
             std::clamp((v.speed - old_speed) / dt * .15F, -3.0F, 3.0F);
         v.roll = d->two_wheeled() ? 0.0F :
