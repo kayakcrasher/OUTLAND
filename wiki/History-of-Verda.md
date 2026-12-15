@@ -68,6 +68,33 @@ remains particularly visible in:
 - Rural self-reliance
 - National attachment to sovereignty
 
+## The Hard Years
+
+Following its abandonment, Verda endured
+a period of scarcity and economic hardship
+known as La Malfacilaj Jaroj.
+
+Regional brotherhoods emerged from civic,
+community and workers' organizations.
+
+Over time, hardship contributed to their
+involvement in criminal activity.
+
+See [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]].
+
+## The Years of Lead
+
+La Plumbaj Jaroj saw escalating conflict
+between Verda's five brotherhoods.
+
+The violence shaped an entire generation,
+including Uncle Dario and Marko Forta.
+
+OUTLAND takes place during the closing
+years of this historical period.
+
+See [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]].
+
 ## Modern Verda
 
 Modern Verda is an independent nation

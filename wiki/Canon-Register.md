@@ -19,6 +19,43 @@ of the Republic of Verda.
 - Its inhabitants developed a distinct
   national identity and independent society.
 
+## Established Brotherhood History
+
+- The Hard Years followed Verda's abandonment.
+- The five brotherhoods originated in regional
+  civic, community and workers' organizations.
+- Scarcity contributed to their transformation
+  into criminal organizations.
+- La Verda Mano has ancestral connections
+  to the early international Esperanto movement.
+- Its founding loyalties included the national
+  mission, language, people, city and homeland.
+- A bloody gang war claimed a Mano leader
+  and accelerated its criminal transformation.
+- The Years of Lead saw escalating gang conflict.
+- Dario and Marko Forta were born during this era.
+- Marko's father was a Mano.
+- Marko was ten when his father was murdered
+  and his mother nearly killed.
+- Marko vowed to crush the gangs.
+- OUTLAND begins near the end of the Years of Lead.
+
+## Campaign Outcomes
+
+Reconciliation between Dario and Marko,
+including the transformation of La Verda
+Mano into a cultural society, is a possible
+campaign outcome rather than fixed history.
+
+## Unresolved Brotherhood History
+
+- Exact historical dates.
+- Individual brotherhood founding histories.
+- Identity of the fallen Mano leader.
+- La Mano's sworn enemy.
+- Identity of Marko's father's killers.
+- Detailed character genealogies.
+
 ## Established Culture
 
 - **Armo**, a cute armadillo carrying an
