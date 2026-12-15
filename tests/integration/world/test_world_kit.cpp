@@ -9,6 +9,7 @@
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/Ballparks.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/MountainRoad.hpp"
@@ -386,6 +387,19 @@ int main() {
         for (const auto& town : region.settlements())
             for (const auto& a : town.assets) models += a.model_path.ends_with("civic/gun_shop.glb");
         check(models == 5, "five gun shop buildings");
+    }
+
+    // Freŝa: a supermarket in each of the three biggest cities (Verda, Roka, Porto Luma), a Shop
+    // place at its door, and a loading bay that the trucks can find.
+    {
+        check(report.supermarkets.size() == 3, "three Freŝa supermarkets: " + std::to_string(report.supermarkets.size()));
+        const auto stores = world::supermarkets::find(region);
+        check(stores.size() == 3, "...found again from the map: " + std::to_string(stores.size()));
+        for (std::size_t i = 0; i < stores.size(); ++i) {
+            check(stores[i].index == static_cast<int>(i) && stores[i].name == world::supermarkets::names[i], "store " + std::to_string(i) + " is " + stores[i].name);
+            const auto door = stores[i].door_point(), bay = stores[i].unload_point();
+            check(std::hypot(door.x - bay.x, door.z - bay.z) > 15 && std::hypot(door.x - bay.x, door.z - bay.z) < 40, "the bay is round the side from the door");
+        }
     }
 
     // The radio stations: Verda Popolko in Verda City, Radio Sovaĝejo, Espera Roko, Luma Disko in Porto Luma - each studio

@@ -22,6 +22,8 @@ pub_canned_food	pub	canned_food	10	4	24
 pub_cup	pub	cup	5	2	12
 general_water	general	water	8	3	30
 general_canned_food	general	canned_food	12	5	24
+general_milk	general	milk	9	3	12
+general_ready_meal	general	ready_meal	22	8	10
 general_soda	general	soda	6	2	24
 general_bandage	general	bandage	15	6	12
 general_pistol_ammo	general	pistol_ammo	2	1	180
@@ -189,3 +191,13 @@ guns_vest_light	guns	vest_light	300	120	4
 guns_vest_heavy	guns	vest_heavy	750	300	2
 guns_armo_plush	guns	armo_plush	45	15	10
 guns_armo_shirt	guns	armo_shirt	150	0	6
+grocery_water	grocery	water	6	2	60
+grocery_milk	grocery	milk	7	3	40
+grocery_soda	grocery	soda	5	2	60
+grocery_canned_food	grocery	canned_food	10	4	60
+grocery_ready_meal	grocery	ready_meal	18	7	30
+grocery_bandage	grocery	bandage	14	6	20
+grocery_battery	grocery	battery	9	4	30
+grocery_lantern	grocery	lantern	38	15	8
+grocery_cup	grocery	cup	4	2	20
+grocery_casserole	grocery	casserole	25	10	8

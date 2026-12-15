@@ -182,6 +182,7 @@ both welcome. He gives out **one load at a time**:
 | EXPORT | goods at the depot | the cargo terminal, for the ship |
 | DELIVERY | goods at the depot | a town |
 | CATTLE HAUL | a ranch's cattle at its chute | the cattle quay, to be shipped |
+| SUPERMARKET | groceries at the depot, or a container of fruit, coffee or bananas off the ship | a [Freŝa supermarket](supermarkets.md)'s loading bay (Verda City, Roka, Porto Luma); its shelves are restocked |
 
 1. Take a rig: a **box-trailer rig**, or the **stock-trailer rig** for cattle. The ones for hire
    stand in the truck park, but any of the island's big rigs will do, since they all wear the

@@ -129,6 +129,7 @@
 #include "outland/game/autos/Autos.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
 #include "outland/world/MotorTrade.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/lan/LanPlay.hpp"
@@ -899,6 +900,7 @@ void Renderer::run() {
     game::pizza::Delivery pizza;std::string pizza_path,pizza_saved;
     game::pizza::PizzaWorld pizza_world;game::pizza::Fleet pizza_fleet;
     game::freight::HaulWorld haul_world;
+    std::vector<world::supermarkets::Store> fresa_stores;   // Freŝa's (their loading bays take the trucking loads)
     std::string trucking_path,trucking_saved;
     // The player's record (game::player::PlayerStats): kept beside the career, shown in the bag.
     game::player::PlayerStats stats;
@@ -3083,6 +3085,10 @@ void Renderer::run() {
                                     if(m.id=="freight_yard_"+town.id) at=m.position;
                                 haul_world.towns.push_back({town.name,graph.nearest(at).point,-1});
                             }
+                            // Freŝa's supermarkets: the drop is on the street at the loading bay.
+                            fresa_stores=world::supermarkets::find(verda_region);
+                            for(const auto& store:fresa_stores)
+                                haul_world.supermarkets.push_back({store.name,graph.nearest(store.unload_point()).point,-1,store.index});
                             for(std::size_t i=0;i<ranches.ranches().size();++i) {
                                 const auto& r=ranches.ranches()[i];
                                 haul_world.ranches.push_back({std::string(r.spec->name),graph.nearest(world::ranches::load_frame(r.frame).at(world::ranches::chute.x,-3)).point,static_cast<int>(i)});
@@ -7791,6 +7797,16 @@ void Renderer::run() {
                             case game::freight::TruckEvent::Loaded: case game::freight::TruckEvent::Delivered: gun_audio.kill_confirm();break;
                             default: break;
                         }
+                        // A supermarket load in: that store's shelves are full again (its ledger starts afresh).
+                        if(const int stocked=trucking.take_stocked();stocked>=0)
+                            for(const auto& store:fresa_stores) {
+                                if(store.index!=stocked) continue;
+                                auto& ledger=loot_session.economy().stock;
+                                for(const auto& shop:economy.shops())
+                                    if(shop.kind=="grocery" && std::hypot(shop.door.x-store.door_point().x,shop.door.z-store.door_point().z)<25)
+                                        std::erase_if(ledger,[&](const auto& line){return line.shop==shop.id;});
+                                loot_session.changed();
+                            }
                         if(const int pay=trucking.take_pay();pay>0) {
                             // A brother drives for the union rate.
                             const int paid=static_cast<int>(std::lround(static_cast<float>(pay)*career.haul_rate()));
@@ -11773,6 +11789,11 @@ void Renderer::run() {
                     if(const auto* v=vehicles.driver())
                         if(const auto* a=vehicles.asset(verda_region,v->id);a && a->model_path.find("semi_body")!=std::string::npos)
                             nearest(Glyph::Shop,Color{238,122,26,255},"DIZELO",a->vehicle.fuel<.35F ? 1e9F : 900.0F,diesel_lanes);
+                }
+                {   // Freŝa: the nearest supermarket, from further off.
+                    std::vector<Vector3> doors;
+                    for(const auto& shop:economy.shops()) if(shop.kind=="grocery") doors.push_back(shop.door);
+                    nearest(Glyph::Shop,Color{60,170,80,255},"FREŜA",700.0F,doors);
                 }
                 {   // Armilejo: the nearest gun shop, from further off.
                     std::vector<Vector3> doors;

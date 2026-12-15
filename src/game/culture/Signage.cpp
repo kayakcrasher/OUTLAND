@@ -182,6 +182,8 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         if (place.kind == PlaceKind::Pub)
             for (const auto& rest : world::highways::rest_areas())
                 if (flat(place.door, rest.building) < 20) text = {"LA RINGO", rest.brotherhood ? "TRINKEJO · KRADROSTEJO · LA FRATECO" : "TRINKEJO · KRADROSTEJO"};
+        // Freŝa, the supermarket chain.
+        if (place.kind == PlaceKind::Shop && near_model("civic/supermarket.glb")) text = {"FREŜA", "SUPERBAZARO · FRUKTOJ · PANO · LAKTAĴOJ"};
         // Picolando, the pizza chain.
         if (place.kind == PlaceKind::Pub && near_model("civic/pizzeria.glb")) text = {"PICOLANDO", "PICOJ · LIVERADO · VARMEGE AL VIA PORDO"};
         // The radio stations' studios.

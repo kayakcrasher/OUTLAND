@@ -13,6 +13,7 @@
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/world/Ranches.hpp"
 #include "outland/world/Zones.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -3763,6 +3764,29 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
+// ------------------------------------------------------------------ Freŝa
+// The supermarket chain (world/Supermarkets.hpp): one in each of the three biggest cities - Verda
+// City, Roka, Porto Luma - facing a paved street near the middle of town on level ground (city
+// kit civic/supermarket.glb: the shop, its forecourt in front, the loading bay on the front
+// right), a Shop place. The lot must leave the forecourt's mouth clear of parked cars, so a
+// truck can stand on the street at the loading bay. Built after everything but the woods, so
+// every older piece keeps its id.
+void supermarkets(Kit& kit, world::VerdaRegion& region) {
+    namespace sm = world::supermarkets;
+    for (std::size_t i = 0; i < sm::town_ids.size(); ++i) {
+        auto* town = settlement(region, sm::town_ids[i]);
+        if (!town) continue;
+        const bool capital = i == 0;
+        CivicSpot spot;
+        if (!civic_lot(kit, region, town->center, capital ? 60 : 20, capital ? 650 : 320, 0, sm::lot_z, sm::lot_half_x, sm::lot_half_z,
+                       sm::front, sm::apron, spot))
+            continue;
+        if (!kit.put(sm::model, spot.origin, spot.yaw)) continue;
+        kit.purpose(to_world(spot.origin, spot.yaw, sm::door.x, .3F, sm::door.y), spot.yaw, world::BuildingPurpose::Shop);
+        kit.report.supermarkets.push_back(spot.origin);
+    }
+}
+
 // ------------------------------------------------------------------ Espera Strando, the beach town
 // Below Espera on the north coast (layout::strando_*): Strandvojo carries Espera's x = 40 avenue on
 // down the slope to the town's back street; a row of five blocks between it and the promenade along
@@ -4437,6 +4461,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     // After those (new pieces only): Espera Strando on the north beach, and Altverdo's backroads.
     espera_strando(kit, region);
     altverdo_backroads(kit, region);
+    // After those (new pieces only): Freŝa's supermarkets.
+    supermarkets(kit, region);
     // After everything built: Sovaĝa Monto's forest, rock faces and boulders, in the room left.
     mountain_wilds(kit, region);
     // After them: the rest of the island's woods, in the room left everywhere else.

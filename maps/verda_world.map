@@ -8176,6 +8176,9 @@ ASSET "creator_city_north_bungalow_sage_kit8" 0 "assets/verda/city/north/bungalo
 ASSET "creator_city_country_mailbox_kit17" 4 "assets/verda/city/country/mailbox.glb" -1872.35352 10.1807604 -948.341614 0.300000012 1.39999998 0.5 258.690063 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_beach_picnic_table_kit7" 4 "assets/verda/city/beach/picnic_table.glb" -1887.35425 10.1832151 -949.822327 1.79999995 0.779999971 1.60000002 78.6900635 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_1164" 6 "" -1887.06018 9.36043453 -966.59021 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_supermarket_kit1" 0 "assets/verda/city/civic/supermarket.glb" -194.149994 0 122 30.7999992 11.8000002 30.6000004 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_supermarket_kit2" 0 "assets/verda/city/civic/supermarket.glb" -1682 14.0573664 308.850006 30.7999992 11.8000002 30.6000004 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_supermarket_kit3" 0 "assets/verda/city/civic/supermarket.glb" 1608.84998 6 -468 30.7999992 11.8000002 30.6000004 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_nature_cliff_ledge_kit1" 6 "assets/verda/city/nature/cliff_ledge.glb" -935.963196 42.4653587 -1756.26355 12 10 9 15.8693085 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_nature_cliff_face_b_kit1" 6 "assets/verda/city/nature/cliff_face_b.glb" -977.711182 76.3610306 -1680.38684 22 22 11 28.6510773 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_nature_cliff_ledge_kit2" 6 "assets/verda/city/nature/cliff_ledge.glb" -1116.98669 61.5778542 -1648.68079 12 10 9 33.0262756 255 255 255 255 80 80 80 255 1
@@ -21073,6 +21076,9 @@ MARKER "creator_marker_building_purpose_kit_377" 4 -1851.87952 1.00535452 -1073.
 MARKER "vehicle_spawn_truck_altverdo_lot_10" 3 -1846.71753 0.155374289 -1068.59973 2 1.60000002 4.4000001 -15.9314175 1
 MARKER "creator_marker_building_purpose_kit_378" 4 -1877.43091 11.3832264 -954.058411 1.20000005 2.20000005 1.20000005 258.690063 1
 MARKER "vehicle_spawn_hatchback_altverdo_9" 3 -1877.54858 10.1832237 -963.158264 2 1.60000002 4.4000001 258.690063 1
+MARKER "creator_marker_building_purpose_kit_379" 4 -188.600006 0.300000012 110 1.20000005 2.20000005 1.20000005 -90 1
+MARKER "creator_marker_building_purpose_kit_380" 4 -1670 14.3573666 314.399994 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_381" 4 1614.40002 6.30000019 -480 1.20000005 2.20000005 1.20000005 -90 1
 PURPOSE "creator_marker_building_purpose_kit_1" 1
 PURPOSE "creator_marker_building_purpose_kit_2" 1
 PURPOSE "creator_marker_building_purpose_kit_3" 1
@@ -21459,6 +21465,9 @@ PURPOSE "creator_marker_building_purpose_kit_375" 1
 PURPOSE "creator_marker_building_purpose_kit_376" 1
 PURPOSE "creator_marker_building_purpose_kit_377" 1
 PURPOSE "creator_marker_building_purpose_kit_378" 1
+PURPOSE "creator_marker_building_purpose_kit_379" 2
+PURPOSE "creator_marker_building_purpose_kit_380" 2
+PURPOSE "creator_marker_building_purpose_kit_381" 2
 SETTLEMENT "capital_verda" "Verda" 0 0 0 0 554 0 0
 ROAD 0 0 -1680 0 0 -1621.12915 18.7999992 3
 ROAD 0 0 -1621.12915 0 0 -1562.2583 18.7999992 3

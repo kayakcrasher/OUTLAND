@@ -2596,6 +2596,189 @@ def pizzeria():
 
 
 
+def supermarket():
+    """Freŝa, the island's supermarket chain (modular, one tall storey, enterable; front -Z):
+    white cladding over a green plinth, a green fascia with an orange stripe, a tall glass
+    shopfront with sliding doors on the left, and on the right the loading bay - a roller shutter
+    over a raised concrete dock with rubber bumpers and yellow-and-black edges, where the trucks
+    unload. On the roof the chain's mark, a big green apple with a leaf, facing the street. Out
+    front a forecourt with parking bays and a trolley shelter. Inside: produce crates by the
+    door, a bakery counter, four double-sided aisles of shelves, a wall of fridges at the back,
+    three checkouts with belts and tills; behind a wall on the right, the stockroom off the
+    loading bay (pallets of boxes, roll cages). 30 x 22 m, the forecourt 8 m more."""
+    b = Builder()
+    b.material("cladding", flat((236, 238, 234), 3), 3, 3)
+    b.material("plaster", flat((244, 244, 240), 2), 3, 3)
+    b.material("plinth", flat((24, 120, 62), 4), 3, 1)
+    b.material("green", flat((30, 150, 74), 3), 2, 1)
+    b.material("orange", flat((246, 146, 30), 3), 1, 1)
+    b.material("glass", flat((96, 140, 160), 2), 1, 1)
+    b.material("floor", checker((228, 228, 222), (206, 208, 204), 6, 711), 2, 2)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("steel", flat((150, 154, 160), 3), 2, 2)
+    b.material("dark", flat((40, 42, 46), 3), 1, 1)
+    b.material("concrete", flat((176, 174, 168), 6), 2, 2)
+    b.material("hazard", stripes((232, 196, 30), (30, 30, 30), 8, 712), .8, .8)
+    b.material("shutter", stripes((170, 174, 176), (140, 144, 148), 24, 713), 1, 1)
+    b.material("asphalt", flat((64, 66, 68), 5), 3, 3)
+    b.material("line", flat((236, 236, 230), 2), 1, 1)
+    b.material("light", flat((255, 252, 236), 1), 1, 1)
+    b.material("fridge", flat((200, 226, 236), 2), 1, 1)
+    b.material("wood", wood(), 2, 2)
+    b.material("card", flat((186, 150, 102), 6), 1, 1)
+    b.material("bread", flat((200, 140, 64), 6), 1, 1)
+    b.material("red", flat((206, 40, 36), 4), 1, 1)
+    b.material("yellow", flat((240, 200, 40), 4), 1, 1)
+    b.material("blue", flat((40, 96, 190), 4), 1, 1)
+    b.material("leaf", flat((80, 170, 50), 4), 1, 1)
+    b.material("purple", flat((120, 60, 140), 4), 1, 1)
+    b.material("white", flat((246, 246, 244), 2), 1, 1)
+    goods = ["red", "yellow", "blue", "leaf", "orange", "purple", "white", "card"]
+    w, d, height, t, slab = 15.0, 11.0, 6.0, .25, .15
+    store_x = 7.5                      # the stockroom wall: shop floor to its left, stockroom right
+    # The walls: the shopfront (sliding doors, two tall windows), the loading bay's shutter, a
+    # fire door at the back of the shop and one out of the stockroom.
+    front = [(-13.6, -10.4, slab, 2.7),          # the sliding doors
+             (-14.6, -13.8, .5, 4.4), (-10.2, 6.8, .5, 4.4),   # the glass
+             (9.0, 13.6, 1.2, 5.0)]               # the loading bay (its shutter, over the dock)
+    wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "cladding", "plaster", -1)
+    wall_with_openings(b, 'x', d, (-w, w), height, t, [(-6.0, -4.8, slab, 2.3), (10.0, 11.2, slab, 2.3)], "cladding", "plaster", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, [], "cladding", "plaster", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, [], "cladding", "plaster", +1)
+    for x0, x1 in ((-14.6, -13.8), (-10.2, 6.8)):
+        b.solid((x0, .5, -d + .08), (x1, 4.4, -d + .12), "glass")
+    for x in range(-9, 7, 2):                                                    # mullions
+        b.solid((x - .05, .5, -d - .02), (x + .05, 4.4, -d + .02), "dark")
+    b.solid((9.0, 1.2, -d + .1), (13.6, 5.0, -d + .16), "shutter")                # the shutter, down
+    # The stockroom wall, a doorway through it at the back.
+    wall_with_openings(b, 'z', store_x, (-d + t, d - t), height, .2, [(6.4, 8.2, slab, 2.4)], "plaster", "plaster", +1)
+    b.box((-w + t, 0, -d + t), (w - t, slab, d - t), {'+y': "floor", '-y': "plaster"})
+    b.box((-w - .3, height - .25, -d - .3), (w + .3, height, d + .3), {'+y': "roof", '-y': "plaster", '+x': "green", '-x': "green", '+z': "green", '-z': "green"})
+    plinth_skirt(b, w, d, .45, "plinth", front_doors=[(-13.6, -10.4)], back_doors=[(-6.0, -4.8), (10.0, 11.2)])
+    # The fascia: green, an orange stripe along its foot, a parapet over it.
+    b.solid((-w - .35, height - 1.3, -d - .35), (w + .35, height - .25, -d - .3), "green")
+    b.solid((-w - .4, height - 1.45, -d - .42), (w + .4, height - 1.3, -d - .3), "orange")
+    for lo, hi in (((-w, height, -d), (w, height + .6, -d + .2)), ((-w, height, d - .2), (w, height + .6, d)),
+                   ((-w, height, -d), (-w + .2, height + .6, d)), ((w - .2, height, -d), (w, height + .6, d))):
+        b.solid(lo, hi, "cladding")
+    # A canopy over the doors.
+    b.solid((-14.4, 3.0, -d - 2.2), (-9.6, 3.2, -d), "green")
+    b.solid((-14.4, 2.9, -d - 2.25), (-9.6, 3.0, -d - 2.15), "orange")
+    # The mark on the roof: a big green apple (horizontal strips of a disc, dimpled on top), a
+    # stalk and a leaf, on two steel posts, facing the street.
+    cy, cz, r = height + 3.0, -d + 1.4, 2.3
+    for x in (-1.2, 1.2):
+        b.solid((x - .09, height, cz + .1), (x + .09, cy, cz + .3), "steel")
+    strips = 18
+    for k in range(strips):
+        y0 = -r + 2 * r * k / strips
+        y1 = y0 + 2 * r / strips
+        ym = (y0 + y1) / 2
+        half = math.sqrt(max(0.0, r * r - ym * ym)) * (1.08 if ym > 0 else 1.0)
+        if ym > r * .78:
+            b.solid((-half, cy + y0, cz), (-.25, cy + y1, cz + .14), "green")
+            b.solid((.25, cy + y0, cz), (half, cy + y1, cz + .14), "green")
+        else:
+            b.solid((-half, cy + y0, cz), (half, cy + y1, cz + .14), "green")
+    b.solid((-.07, cy + r * .78, cz - .02), (.07, cy + r + .5, cz + .1), "card")      # the stalk
+    b.solid((.1, cy + r + .2, cz - .02), (1.1, cy + r + .55, cz + .1), "leaf")       # the leaf
+    b.solid((-1.3, cy + .6, cz - .03), (-.6, cy + 1.2, cz), "white")                 # the shine
+    # The loading bay: a concrete dock under the shutter, bumpers, hazard edges, a lamp over it.
+    dz0 = -d - 2.4
+    b.box((8.6, 0, dz0), (14.0, 1.2, -d), {'+y': "concrete", '-z': "hazard", '+x': "concrete", '-x': "concrete", '+z': "concrete", '-y': "concrete"})
+    for x in (9.4, 13.2):
+        b.solid((x - .25, .3, dz0 - .2), (x + .25, 1.0, dz0), "dark")
+    b.solid((8.75, 1.2, -d - .02), (9.0, 5.0, -d + .02), "hazard")
+    b.solid((13.6, 1.2, -d - .02), (13.85, 5.0, -d + .02), "hazard")
+    b.solid((10.9, 5.2, -d - .5), (11.7, 5.4, -d), "light")
+    for k in range(4):                                                            # steps up onto the dock
+        b.solid((14.0, 0, dz0 + .2 + k * .0), (14.9, .3 * (k + 1), -d - .2 - k * .45), "concrete")
+    # The forecourt: asphalt, parking bays nose to the shop, a walk along the front.
+    fz = -d - 8.0
+    b.solid((-w, 0, fz), (w, .05, -d), "asphalt")
+    b.solid((-w, .05, -d - 1.6), (8.4, .2, -d), "concrete")
+    for x in [-14.6 + 2.6 * k for k in range(9)]:
+        b.solid((x - .06, .05, fz + .4), (x + .06, .06, -d - 2.2), "line")
+    b.solid((-14.6, .05, fz + .4), (6.2, .06, fz + .52), "line")
+    # Its trolley shelter: a roof on posts, a row of trolleys.
+    for x in (-14.6, -10.8):
+        for z in (fz + .6, fz + 2.6):
+            b.solid((x - .05, .05, z - .05), (x + .05, 2.3, z + .05), "steel")
+    b.solid((-14.8, 2.3, fz + .4), (-10.6, 2.4, fz + 2.8), "green")
+    def trolley(x, z):
+        b.solid((x - .3, .25, z - .45), (x + .3, .32, z + .45), "steel")
+        b.solid((x - .3, .32, z - .45), (x - .26, .95, z + .45), "steel")
+        b.solid((x + .26, .32, z - .45), (x + .3, .95, z + .45), "steel")
+        b.solid((x - .3, .32, z + .41), (x + .3, .95, z + .45), "steel")
+        b.solid((x - .3, .95, z - .55), (x + .3, 1.0, z - .5), "red")           # the handle
+        for dx in (-.24, .24):
+            for dz in (-.38, .38):
+                b.solid((x + dx - .04, .05, z + dz - .04), (x + dx + .04, .25, z + dz + .04), "dark")
+    for k in range(5):
+        trolley(-14.0 + k * .7, fz + 1.6)
+    # Inside, along the ceiling: rows of strip lights.
+    for x in (-12.0, -7.0, -2.0, 3.0):
+        b.solid((x - .12, height - .55, -d + 1.0), (x + .12, height - .45, d - 1.0), "light")
+    # Produce by the door: sloping crates of fruit and veg on wooden stands.
+    for k, (z, fruit) in enumerate(((-3.5, "red"), (-1.3, "leaf"), (.9, "orange"), (3.1, "yellow"))):
+        b.solid((-14.7, slab, z - 1.0), (-13.0, .8, z + 1.0), "wood")
+        for j in range(3):
+            y = .8 + j * .18
+            x0 = -14.7 + j * .45
+            b.solid((x0, y, z - .95), (x0 + .5, y + .16, z + .95), fruit)
+    # The bakery counter at the back on the left: a glass case of loaves.
+    b.solid((-14.7, slab, 5.0), (-13.2, 1.0, 9.8), "wood")
+    b.solid((-14.6, 1.0, 5.1), (-13.3, 1.5, 9.7), "fridge")
+    for z in (5.5, 6.5, 7.5, 8.5, 9.3):
+        b.solid((-14.4, 1.0, z - .3), (-13.6, 1.25, z + .3), "bread")
+    # Four double-sided aisles (gondolas) of shelves stocked in bands of colour.
+    for gi, gx in enumerate((-9.6, -6.0, -2.4, 1.2)):
+        z0, z1 = -2.6, 6.4
+        b.solid((gx - .1, slab, z0), (gx + .1, 2.1, z1), "steel")                # the spine
+        for level in range(4):
+            y = .3 + level * .5
+            for side in (-1, 1):
+                b.solid((gx + side * .1 if side > 0 else gx - .55, y, z0), (gx + .55 if side > 0 else gx - .1, y + .04, z1), "steel")
+                n = 6
+                for k in range(n):
+                    za = z0 + (z1 - z0) * k / n + .05
+                    zb = z0 + (z1 - z0) * (k + 1) / n - .05
+                    g = goods[(gi * 7 + level * 3 + k * 5 + (side > 0)) % len(goods)]
+                    tall = .22 + ((gi + level + k) % 3) * .06
+                    xa, xb = (gx + .14, gx + .5) if side > 0 else (gx - .5, gx - .14)
+                    b.solid((xa, y + .04, za), (xb, y + .04 + tall, zb), g)
+        b.solid((gx - .6, 2.1, z0 - .02), (gx + .6, 2.45, z0 + .02), "green")    # the aisle sign
+    # The fridges along the back wall: glass fronts, lit, shelves of drinks and dairy.
+    for k in range(7):
+        x0 = -12.6 + k * 2.75
+        x1 = x0 + 2.65
+        b.solid((x0, slab, d - t - .9), (x1, 2.3, d - t), "white")
+        b.solid((x0 + .08, .35, d - t - .92), (x1 - .08, 2.15, d - t - .88), "fridge")
+        for level in range(3):
+            y = .5 + level * .55
+            b.solid((x0 + .15, y, d - t - .8), (x1 - .15, y + .3, d - t - .2), goods[(k + level * 2) % len(goods)])
+        b.solid((x0, 2.3, d - t - .95), (x1, 2.6, d - t), "green")
+    # Three checkouts in front of the aisles: a counter with a belt, a till, a bag shelf.
+    for cx in (-8.4, -4.8, -1.2):
+        b.solid((cx - .45, slab, -8.4), (cx + .45, .9, -5.4), "cladding")
+        b.solid((cx - .4, .9, -7.0), (cx + .4, .95, -5.5), "dark")                 # the belt
+        b.solid((cx - .2, .95, -8.2), (cx + .2, 1.35, -7.8), "dark")               # the till
+        b.solid((cx - .05, .95, -8.0), (cx + .05, 1.6, -7.9), "steel")
+        b.solid((cx - .2, 1.6, -8.05), (cx + .2, 1.75, -7.85), "orange")           # its lane light
+        b.solid((cx - .45, .9, -8.4), (cx + .45, .95, -7.4), "steel")
+    # The stockroom: pallets stacked with boxes, roll cages, a desk.
+    for px, pz in ((9.4, -6.5), (12.2, -6.5), (9.4, -2.5), (12.2, -2.5), (12.6, 3.0)):
+        b.solid((px - .6, slab, pz - .5), (px + .6, slab + .14, pz + .5), "wood")
+        for layer in range(3):
+            y = slab + .14 + layer * .4
+            b.solid((px - .55, y, pz - .45), (px + .55, y + .38, pz + .45), "card")
+    for cx2 in (9.0, 10.0):
+        b.solid((cx2 - .35, slab + .1, 3.6), (cx2 + .35, 1.8, 4.4), "steel")
+        b.solid((cx2 - .3, .5, 3.7), (cx2 + .3, 1.4, 4.3), goods[int(cx2) % len(goods)])
+    b.solid((12.6, slab, 7.6), (14.4, .8, 8.6), "wood")
+    return b
+
+
 # ---------------------------------------------------------------- Ĝardenkvartalo
 # The garden quarter (the world kit's garden_quarter()): Chicago's own small house, the brick
 # bungalow, in Verda's pastel render; a round garden plaza with a fountain at the end of the
@@ -5247,6 +5430,7 @@ def kit():
     add("props/armo_plush.glb", armo_plush(), "city_armo_plush", "Armo plush - the Armilejo armadillo as a soft toy", "BuildingPart", 6.22, 3.61, 4.95)
     add("props/armo_shirt.glb", armo_shirt_folded(), "city_armo_shirt", "Armo shirt, folded", "BuildingPart", .32, .24, .06)
     add("civic/pizzeria.glb", pizzeria(), "city_pizzeria", "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", "Building", 12.2, 9.2, 8.8)
+    add("civic/supermarket.glb", supermarket(), "city_supermarket", "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", "Building", 30.8, 30.6, 11.8)
     for style, name in (("popolko", "Verda Popolko 98.1"), ("kantrio", "Radio Sovaĝejo 102.5"), ("roko", "Espera Roko 105.9"), ("disko", "Luma Disko 94.3")):
         mast = RADIO_STYLES[style]["mast"]
         add(f"civic/radio_station_{style}.glb", radio_station(style), f"city_radio_station_{style}",

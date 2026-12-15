@@ -8,8 +8,12 @@ namespace {
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
 constexpr const char* goods[]{"machine parts", "coffee", "timber", "fertiliser", "furniture", "olive oil", "tinned fish",
                               "building supplies", "electronics", "tyres", "paper", "wine"};
+// What Freŝa's supermarkets take in: the first few can come off the ship.
+constexpr const char* groceries[]{"fresh fruit and veg", "coffee and tea", "bananas", "chilled dairy", "frozen food", "bread and cakes",
+                                  "bottled drinks", "tinned goods", "eggs", "household goods"};
+constexpr std::size_t imported_groceries = 3;
 bool breakable(const std::string& cargo) {
-    for (const char* f : {"furniture", "olive oil", "electronics", "wine"}) if (cargo.find(f) != std::string::npos) return true;
+    for (const char* f : {"furniture", "olive oil", "electronics", "wine", "eggs", "bottled drinks"}) if (cargo.find(f) != std::string::npos) return true;
     return false;
 }
 std::string clock(float seconds) {
@@ -42,6 +46,7 @@ const char* haul_name(HaulKind kind) {
         case HaulKind::Export: return "EXPORT";
         case HaulKind::Delivery: return "DELIVERY";
         case HaulKind::Cattle: return "CATTLE HAUL";
+        case HaulKind::Supermarket: return "SUPERMARKET";
         default: return "";
     }
 }
@@ -56,6 +61,7 @@ Haul Trucking::next_job(const HaulWorld& world, Vector3 start) {
     if (!world.towns.empty()) kinds.push_back(HaulKind::Delivery);
     if (world.terminal && !world.towns.empty()) kinds.insert(kinds.end(), {HaulKind::Import, HaulKind::Import, HaulKind::Export});
     if (world.terminal && !world.ranches.empty()) kinds.insert(kinds.end(), {HaulKind::Cattle, HaulKind::Cattle});
+    if (!world.supermarkets.empty()) kinds.insert(kinds.end(), {HaulKind::Supermarket, HaulKind::Supermarket, HaulKind::Supermarket});
     Haul job;
     if (kinds.empty()) return job;
     const auto pick = [&](std::size_t n) { return std::min(n - 1, static_cast<std::size_t>(random() * static_cast<float>(n))); };
@@ -79,6 +85,17 @@ Haul Trucking::next_job(const HaulWorld& world, Vector3 start) {
             const auto to = town();
             job.from_name = "the depot"; job.from = world.depot;
             job.to_name = to.name; job.to = to.point;
+            break;
+        }
+        case HaulKind::Supermarket: {
+            // Groceries for one of Freŝa's: from the depot, or now and then fruit, coffee or
+            // bananas straight off the ship at the cargo terminal.
+            const auto& store = world.supermarkets[pick(world.supermarkets.size())];
+            const bool ship = world.terminal && random() < .35F;
+            job.cargo = groceries[ship ? pick(imported_groceries) : pick(std::size(groceries))];
+            if (ship) { job.from_name = "the cargo terminal at Porto Luma"; job.from = world.cargo_quay; job.cargo = "a container of " + job.cargo; }
+            else { job.from_name = "the depot"; job.from = world.depot; }
+            job.to_name = store.name + "'s loading bay"; job.to = store.point; job.store = store.store;
             break;
         }
         case HaulKind::Cattle: {
@@ -122,7 +139,7 @@ std::string Trucking::talk(bool cop, double now, const HaulWorld& world) {
         }
         offer_until_ = now + confirm_seconds;
         offer_quit_ = false;
-        return "Boss: \"Looking for work? We haul for the ship at Porto Luma, the towns and the ranches, and pay by the trip. USE again to sign on.\"";
+        return "Boss: \"Looking for work? We haul for the ship at Porto Luma, the towns, Freŝa's supermarkets and the ranches, and pay by the trip. USE again to sign on.\"";
     }
     switch (job_.stage) {
         case HaulStage::Report: {   // (a load delivered before dispatch paid on the spot)
@@ -204,7 +221,7 @@ TruckEvent Trucking::update(const TruckFrame& frame) {
     job_.work += frame.dt;
     if (job_.work < work_seconds) {
         say(pickup ? (job_.kind == HaulKind::Cattle ? "Loading cattle up the chute..." : job_.kind == HaulKind::Import ? "The crane is loading a container..." : "Loading...")
-                   : (job_.kind == HaulKind::Cattle ? "Unloading the cattle..." : "Unloading..."), .4F);
+                   : (job_.kind == HaulKind::Cattle ? "Unloading the cattle..." : job_.kind == HaulKind::Supermarket ? "Unloading at the dock - the shelf-stackers are waiting..." : "Unloading..."), .4F);
         return TruckEvent::None;
     }
     job_.work = 0;
@@ -218,6 +235,7 @@ TruckEvent Trucking::update(const TruckFrame& frame) {
     }
     const bool cattle = job_.kind == HaulKind::Cattle;
     if (cattle) job_.pay += job_.head * head_pay;
+    if (job_.kind == HaulKind::Supermarket) stocked_ = job_.store;
     settle(frame.player);
     return cattle ? TruckEvent::ShipCattle : TruckEvent::Delivered;
 }
@@ -289,7 +307,7 @@ std::string Trucking::serialise() const {
     if (job_.kind != HaulKind::None && (job_.stage == HaulStage::Pickup || job_.stage == HaulStage::Deliver)) {
         out << "job=" << static_cast<int>(job_.kind) << "\nstage=" << static_cast<int>(job_.stage) << "\ncargo=" << job_.cargo
             << "\nfrom_name=" << job_.from_name << "\nto_name=" << job_.to_name << "\nfrom=" << point(job_.from) << "\nto=" << point(job_.to)
-            << "\nranch=" << job_.ranch << "\nhead=" << job_.head << "\npay=" << job_.pay << "\nallow=" << job_.allow
+            << "\nranch=" << job_.ranch << "\nstore=" << job_.store << "\nhead=" << job_.head << "\npay=" << job_.pay << "\nallow=" << job_.allow
             << "\nelapsed=" << job_.elapsed << "\ndamage=" << job_.damage << "\nfragile=" << job_.fragile << "\nrush=" << job_.rush << "\n";
     }
     return out.str();
@@ -309,7 +327,7 @@ bool Trucking::parse(const std::string& text) {
             else if (key == "trips") trips_ = std::max(0, std::stoi(value));
             else if (key == "earned") earned_ = std::max<std::int64_t>(0, std::stoll(value));
             else if (key == "streak") streak_ = std::max(0, std::stoi(value));
-            else if (key == "job") job.kind = static_cast<HaulKind>(std::clamp(std::stoi(value), 0, 4));
+            else if (key == "job") job.kind = static_cast<HaulKind>(std::clamp(std::stoi(value), 0, static_cast<int>(HaulKind::Supermarket)));
             else if (key == "stage") job.stage = static_cast<HaulStage>(std::clamp(std::stoi(value), 0, 3));
             else if (key == "cargo") job.cargo = value;
             else if (key == "from_name") job.from_name = value;
@@ -317,6 +335,7 @@ bool Trucking::parse(const std::string& text) {
             else if (key == "from") job.from = read_point(value);
             else if (key == "to") job.to = read_point(value);
             else if (key == "ranch") job.ranch = std::stoi(value);
+            else if (key == "store") job.store = std::stoi(value);
             else if (key == "head") job.head = std::max(0, std::stoi(value));
             else if (key == "pay") job.pay = std::max(0, std::stoi(value));
             else if (key == "allow") job.allow = std::stof(value);

@@ -32,7 +32,7 @@ bool Economy::load(const inventory::ItemRegistry& items, const std::string& path
         if(!std::getline(row,o.id,'\t') || !std::getline(row,o.kind,'\t') || !std::getline(row,o.item,'\t') ||
            !(row>>o.buy>>o.sell>>o.stock) || (row>>extra) || !items.find(o.item) || !ids.insert(o.id).second ||
            o.id.empty() || o.id.size()>100 || !inventory::valid_text(o.id) ||
-           (o.kind!="general" && o.kind!="medical" && o.kind!="hardware" && o.kind!="furniture" && o.kind!="pub" && o.kind!="guns") ||
+           (o.kind!="general" && o.kind!="medical" && o.kind!="hardware" && o.kind!="furniture" && o.kind!="pub" && o.kind!="guns" && o.kind!="grocery") ||
            o.buy<1 || o.buy>1000000 || o.sell<0 || o.sell>o.buy/2 || o.stock<1 || o.stock>99999 || parsed.size()>=1024) {
             error="Invalid shop offer: "+o.id;return false;
         }
@@ -52,7 +52,7 @@ void Economy::build(const std::vector<life::Place>& places) {
             const auto is=[&](const char* word) {
                 return place.building_id.find(word)!=std::string::npos || place.model_id.find(word)!=std::string::npos;
             };
-            kind=is("gun_shop") ? "guns" : is("furniture") ? "furniture" : is("hardware") ? "hardware" : "general";
+            kind=is("gun_shop") ? "guns" : is("supermarket") ? "grocery" : is("furniture") ? "furniture" : is("hardware") ? "hardware" : "general";
         }
             break;
         case life::PlaceKind::Clinic: kind="medical";break;
@@ -61,7 +61,7 @@ void Economy::build(const std::vector<life::Place>& places) {
         default:continue;
         }
         if(shops_.size()>=256) break;
-        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="pub" ? std::string("Pub") : kind+" store";
+        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string("Pub") : kind+" store";
         name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
         shops_.push_back({place.id,name,kind,place.door});
     }

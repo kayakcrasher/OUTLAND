@@ -12,7 +12,10 @@
 //   EXPORT       goods from the depot to the cargo terminal, for the ship;
 //   DELIVERY     goods from the depot to a town;
 //   CATTLE HAUL  a ranch's cattle (the family brings them to the corral) to the cattle quay at the
-//                cargo terminal, where they are shipped and the ranch is paid.
+//                cargo terminal, where they are shipped and the ranch is paid;
+//   SUPERMARKET  groceries from the depot (or imported, off the ship) to one of Freŝa's
+//                supermarkets (world::supermarkets), unloaded at its loading bay: its shelves
+//                are full again.
 // Take one of the company's rigs from the yard (a box-trailer rig, or the stock-trailer rig for
 // cattle), pull up at the pickup and stop: loading takes a few seconds; then the drop; then back to
 // the boss, who pays for the trip and has the next load ready.
@@ -21,11 +24,11 @@
 // does what the events ask (call cattle to the corral, load them, ship them).
 namespace outland::game::freight {
 
-enum class HaulKind : std::uint8_t { None, Import, Export, Delivery, Cattle };
+enum class HaulKind : std::uint8_t { None, Import, Export, Delivery, Cattle, Supermarket };
 enum class HaulStage : std::uint8_t { None, Pickup, Deliver, Report };
 const char* haul_name(HaulKind kind);
 
-struct HaulPlace { std::string name; Vector3 point{}; int ranch{-1}; };
+struct HaulPlace { std::string name; Vector3 point{}; int ranch{-1}; int store{-1}; };
 
 // Where loads come from and go (on the road, where a rig pulls up).
 struct HaulWorld {
@@ -35,6 +38,7 @@ struct HaulWorld {
     bool terminal{false};             // the cargo terminal is there
     std::vector<HaulPlace> towns;     // drops
     std::vector<HaulPlace> ranches;   // cattle pickups (their chutes), ranch = index
+    std::vector<HaulPlace> supermarkets;   // Freŝa's loading bays (on the street), store = index
 };
 
 struct Haul {
@@ -44,6 +48,7 @@ struct Haul {
     std::string from_name, to_name;
     Vector3 from{}, to{};
     int ranch{-1};                    // a cattle haul's ranch
+    int store{-1};                    // a supermarket load's store (world::supermarkets index)
     int head{0};                      // cattle aboard
     int pay{0};                       // the rate for the trip (the grade's rate included), before bonuses
     float work{0};                    // seconds of loading / unloading done
@@ -158,6 +163,8 @@ public:
     [[nodiscard]] const std::string& message() const { return message_; }
     [[nodiscard]] float message_time() const { return message_time_; }
     void quit() { hired_ = false; job_ = {}; }
+    // The supermarket a load was just delivered to (its shelves to fill), once; -1 for none.
+    int take_stocked() { const int s = stocked_; stocked_ = -1; return s; }
 
     void seed(std::uint64_t value) { rng_ = (value ^ 0x51ed270b2a1f7c3dULL) | 1; }
     [[nodiscard]] std::string serialise() const;
@@ -188,6 +195,7 @@ private:
     HaulWorld world_;
     int streak_{0};
     HaulReceipt receipt_;
+    int stocked_{-1};
 };
 
 } // namespace outland::game::freight
