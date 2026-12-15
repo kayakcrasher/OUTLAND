@@ -61,5 +61,8 @@ int main(int argc, char** argv) {
               << " rock faces, " << report.boulders << " boulders\n";
     std::cout << "The island's woods: " << report.island_oaks << " oaks, " << report.island_pines << " pines, "
               << report.island_broadleaves << " broadleaves\n";
+    std::cout << report.castle_houses.size() << " castle houses in Verda at";
+    for (const auto& at : report.castle_houses) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
+    std::cout << '\n';
     return 0;
 }

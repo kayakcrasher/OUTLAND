@@ -15719,6 +15719,9 @@ ASSET "creator_kit_tree_13432" 6 "" 270.983307 -5.5934 1310.65198 5 11.4399996 5
 ASSET "creator_kit_tree_13433" 6 "" 1616.40686 -3.150738 1302.33459 2 10.2231998 2 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_13434" 6 "" 1646.10315 -2.73243546 1341.22327 1 8.12125015 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_13435" 6 "" -240.787903 -1.72622299 1819.81018 5 12.5532503 5 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_north_castle_house_kit1" 0 "assets/verda/city/north/castle_house.glb" -49 0 -188.5 13.1499996 11.9499998 16.0799999 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_north_castle_house_kit2" 0 "assets/verda/city/north/castle_house.glb" 191.5 0 -38 13.1499996 11.9499998 16.0799999 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_north_castle_house_kit3" 0 "assets/verda/city/north/castle_house.glb" -257.173981 0 -20.4999981 13.1499996 11.9499998 16.0799999 -180 255 255 255 255 80 80 80 255 1
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1
@@ -16220,6 +16223,9 @@ MARKER "vehicle_spawn_hatchback_altverdo_9" 3 -1877.54858 10.1832237 -963.158264
 MARKER "creator_marker_building_purpose_kit_379" 4 -188.600006 0.300000012 110 1.20000005 2.20000005 1.20000005 -90 1
 MARKER "creator_marker_building_purpose_kit_380" 4 -1670 14.3573666 314.399994 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_381" 4 1614.40002 6.30000019 -480 1.20000005 2.20000005 1.20000005 -90 1
+MARKER "creator_marker_building_purpose_kit_382" 4 -49 0.75 -185.600006 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_383" 4 188.600006 0.75 -38 1.20000005 2.20000005 1.20000005 90 1
+MARKER "creator_marker_building_purpose_kit_384" 4 -257.173981 0.75 -17.5999985 1.20000005 2.20000005 1.20000005 -180 1
 PURPOSE "creator_marker_building_purpose_kit_1" 1
 PURPOSE "creator_marker_building_purpose_kit_2" 1
 PURPOSE "creator_marker_building_purpose_kit_3" 1
@@ -16609,6 +16615,9 @@ PURPOSE "creator_marker_building_purpose_kit_378" 1
 PURPOSE "creator_marker_building_purpose_kit_379" 2
 PURPOSE "creator_marker_building_purpose_kit_380" 2
 PURPOSE "creator_marker_building_purpose_kit_381" 2
+PURPOSE "creator_marker_building_purpose_kit_382" 1
+PURPOSE "creator_marker_building_purpose_kit_383" 1
+PURPOSE "creator_marker_building_purpose_kit_384" 1
 SETTLEMENT "capital_verda" "Verda" 0 0 0 0 554 0 0
 ROAD 0 0 -1680 0 0 -1621.12915 18.7999992 3
 ROAD 0 0 -1621.12915 0 0 -1562.2583 18.7999992 3

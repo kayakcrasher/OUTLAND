@@ -4395,6 +4395,45 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
         }
 }
 
+// ------------------------------------------------------------------ Kastelaj Domoj
+// Three little stone castles of houses (city/north/castle_house.glb: a turret, a tower, a balcony
+// over the door, a flagged terrace in front) on empty lots along Verda's streets, well apart, each
+// a home. Model bounds: x -7.0..6.15, z -10.4 (the terrace steps)..5.7; front to -z, facing the
+// street. Built after everything else, so every older piece keeps its id.
+const std::string castle_model = "assets/verda/city/north/castle_house.glb";
+void castle_houses(Kit& kit, world::VerdaRegion& region) {
+    const auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    std::vector<Vector3> built;
+    const auto apart = [&](const CivicSpot& spot) {
+        for (const auto& other : built) if (std::hypot(spot.origin.x - other.x, spot.origin.z - other.z) < 180) return false;
+        return true;
+    };
+    for (const float from : {90.0F, 160.0F, 240.0F}) {
+        CivicSpot spot;
+        if (!civic_lot(kit, region, capital->center, from, 480, -.4F, -2.4F, 7.0F, 8.4F, 11.0F, 1.5F, spot, apart, false, 1.0F)) continue;
+        if (!kit.put(castle_model, spot.origin, spot.yaw)) continue;
+        ++kit.report.buildings;
+        dev::KitBuilding inside;
+        inside.origin = spot.origin;
+        inside.yaw = spot.yaw;
+        inside.width = 10;
+        inside.depth = 11;
+        inside.storeys = 2;
+        inside.door_x = 0;
+        inside.stairs_start = {2.8F, .65F, -5.5F + 1.5F};
+        inside.stairs_direction = {0, 0, 1};
+        inside.stairs_length = 17 * .28F + 2.2F;
+        inside.ground_floor = .65F;
+        inside.upper_floor = 3.95F;
+        inside.upstairs_walk = {-3, 0, 0};
+        kit.report.enterable.push_back(inside);
+        kit.purpose(to_world(spot.origin, spot.yaw, 0, .75F, -5.5F + 2.6F), spot.yaw, world::BuildingPurpose::Home);
+        kit.report.castle_houses.push_back(spot.origin);
+        built.push_back(spot.origin);
+    }
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4475,6 +4514,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     mountain_wilds(kit, region);
     // After them: the rest of the island's woods, in the room left everywhere else.
     island_wilds(kit, region);
+    castle_houses(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

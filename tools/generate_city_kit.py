@@ -2859,6 +2859,247 @@ def bungalow(colour, seed):
     return b
 
 
+def ashlar(seed=741):
+    """Grey dressed stone in courses: blocks of uneven length, pale mortar, a few warm and cool stones."""
+    c = Canvas(color=(184, 180, 170), seed=seed)
+    for y in range(0, TEX, 8):
+        x = -c.rng.randint(0, 14)
+        while x < TEX:
+            w = c.rng.randint(11, 24)
+            tone = c.rng.choice(((146, 144, 138), (136, 134, 130), (158, 154, 144), (128, 128, 126), (150, 140, 124)))
+            c.rect(x + 1, y + 1, x + w, y + 8, shade(tone, c.rng.randint(-10, 10)), 5)
+            c.rect(x + 1, y + 7, x + w, y + 8, shade(tone, -26), 3)   # (the shadow under each stone)
+            x += w
+    return c
+
+
+def leaded_arch(frame, inside, mullions, seed=743):
+    """An arched opening as one picture: stone round the arch's shoulders, a dressed surround, then
+    `inside` (leaded diamonds, or a door's glazed leaves) below a round head."""
+    c = Canvas(color=(146, 144, 138), seed=seed)
+    c.noise(6)
+    head = 18
+    for y in range(TEX):
+        for x in range(TEX):
+            dx = (x + .5 - TEX / 2) / (TEX / 2)
+            dy = (head - y - .5) / head if y < head else -1
+            r = math.hypot(dx, max(0, dy))
+            if r < .86:
+                p = inside
+                if mullions == "diamond":
+                    if (x + y) % 10 == 0 or (x - y) % 10 == 0:
+                        p = (104, 104, 98)
+                elif mullions == "leaves":
+                    if abs(x - TEX // 2) < 2 or (y - head) % 12 < 2 or abs(x - 8) < 2 or abs(x - TEX + 9) < 2:
+                        p = frame
+                c.px[y * TEX + x] = shade(p, c.rng.randint(-4, 4))
+            elif r < 1.0:
+                c.px[y * TEX + x] = shade((176, 172, 162), c.rng.randint(-6, 6))
+    return c
+
+
+def plank_door(seed=745):
+    """Oak boards under two black iron strap hinges with round ends and studs."""
+    c = Canvas(color=(118, 76, 44), seed=seed)
+    for x in range(0, TEX, 8):
+        c.rect(x, 0, x + 8, TEX, shade((118, 76, 44), c.rng.randint(-14, 14)), 6)
+        c.rect(x + 7, 0, x + 8, TEX, (70, 44, 26))
+    for y in (12, 46):
+        c.rect(4, y, TEX - 10, y + 4, (34, 32, 30), 3)
+        c.rect(TEX - 14, y - 2, TEX - 8, y + 6, (34, 32, 30), 3)
+        for x in range(8, TEX - 14, 10):
+            c.rect(x, y + 1, x + 2, y + 3, (90, 88, 84))
+    c.rect(10, 30, 14, 34, (30, 28, 26))   # (the ring pull)
+    return c
+
+
+def arch_panel(b, material, cx, cz, normal, half, y0, y1, out=.05):
+    """A picture of an arched window or door on a wall or round a tower: one quad facing `normal`
+    (horizontal, unit), centred on (cx, cz), `out` proud of the face."""
+    nx, nz = normal
+    rx, rz = nz, -nx   # its right-hand side, seen from outside
+    x, z = cx + nx * out, cz + nz * out
+    corners = [(x - rx * half, y0, z - rz * half), (x + rx * half, y0, z + rz * half),
+               (x + rx * half, y1, z + rz * half), (x - rx * half, y1, z - rz * half)]
+    b.raw(material, corners, (nx, 0, nz), [(0, 1), (1, 1), (1, 0), (0, 0)])
+
+
+def castle_house():
+    """Kastela Domo: a little two-storey castle of a house in grey ashlar (front -Z, enterable).
+    A crenellated parapet round a hipped slate roof; at the -X front corner a round turret with
+    two rows of arched leaded windows under a slate witch's hat; at the +X front corner a square
+    tower with merlons (from the street: the tower on the left, the turret on the right); a second
+    crenellated chimney behind. The arched oak door with iron straps between
+    two lanterns, French doors over it onto an iron balcony on stone corbels, tall arched windows,
+    and in front a flagged terrace up two steps behind low stone walls with clipped shrubs."""
+    b = Builder()
+    b.material("ashlar", ashlar(), 2.4, 2.4)
+    b.material("dressed", limestone((176, 172, 162), 747), 1.2, 1.2)
+    b.material("slate", shingles((70, 76, 86), 749), 1.5, 1.5)
+    b.material("roof", shingles((70, 76, 86), 749), 1.5, 1.5)
+    b.material("plaster", flat((226, 218, 200), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("flags", pavers(), 2, 2)
+    b.material("leaded", leaded_arch((60, 44, 32), (44, 58, 70), "diamond"), 1, 1)
+    b.material("french", leaded_arch((70, 50, 36), (52, 66, 78), "leaves", 751), 1, 1)
+    b.material("oak", plank_door(), 1.3, 2.4)
+    b.material("iron", flat((30, 30, 32), 3), 1, 1)
+    b.material("lamp", flat((255, 226, 150), 2), 1, 1)
+    b.material("leaf", flat((52, 104, 50), 10), 1, 1)
+    b.material("leaf_dark", flat((38, 82, 42), 10), 1, 1)
+    w, d, base = 5.0, 5.5, .45
+    heights = (3.3, 3.1)
+    top = base + sum(heights)
+    slab = NORTH_SLAB
+    upper = base + heights[0] + slab
+    walk_in(b, w, d, list(heights), base, ("ashlar",) * 4, "plaster", "floor", (-.65, .65), (-.55, .55), t=.3)
+    # The arch over the front door: stone stepped in to a round head, the leaf standing open inside,
+    # a dressed-stone surround and a lantern either side.
+    door_top = base + slab + 2.4
+    for k in range(6):
+        y = door_top - .6 + k * .1
+        rise = (y + .05 - (door_top - .6)) / .6
+        inset = .65 * (1 - math.sqrt(max(0, 1 - rise * rise)))
+        if inset > .01:
+            for sx in (-1, 1):
+                x0, x1 = sorted((sx * .65, sx * (.65 - inset)))
+                b.solid((x0, y, -d), (x1, y + .1, -d + .3), "ashlar")
+    for k in range(9):
+        a = math.pi * k / 8
+        x, y = -math.cos(a) * .82, door_top - .6 + math.sin(a) * .74
+        b.solid((x - .14, y - .1, -d - .06), (x + .14, y + .1, -d), "dressed")
+    for sx in (-1, 1):
+        b.solid((sx * .82 - .12, base + slab, -d - .06), (sx * .82 + .12, door_top - .6, -d), "dressed")
+    b.box((-.65, base + slab, -d + .3), (-.57, door_top - .05, -d + 1.6), {'+x': "oak", '-x': "oak", '-z': "iron", '+z': "iron"})
+    for sx in (-1, 1):
+        x = sx * 1.3
+        b.solid((x - .04, base + 2.3, -d - .3), (x + .04, base + 2.36, -d), "iron")
+        b.solid((x - .12, base + 1.95, -d - .38), (x + .12, base + 2.3, -d - .14), "lamp")
+        b.solid((x - .15, base + 2.3, -d - .41), (x + .15, base + 2.38, -d - .11), "iron")
+    # The French doors upstairs and the balcony on three stepped corbels.
+    arch_panel(b, "french", 0, -d, (0, -1), .75, upper, upper + 2.35)
+    b.solid((-1.5, upper - .2, -d - 1.05), (1.5, upper, -d), "dressed")
+    for x in (-1.15, 0, 1.15):
+        b.solid((x - .14, upper - .45, -d - .9), (x + .14, upper - .2, -d), "dressed")
+        b.solid((x - .12, upper - .7, -d - .55), (x + .12, upper - .45, -d), "dressed")
+        b.solid((x - .1, upper - .9, -d - .25), (x + .1, upper - .7, -d), "dressed")
+    rail = upper + .95
+    b.solid((-1.45, rail, -d - 1.0), (1.45, rail + .05, -d - .92), "iron")
+    for sx in (-1, 1):
+        b.solid((sx * 1.45 - .04, rail, -d - 1.0), (sx * 1.45 + .04, rail + .05, -d), "iron")
+    for k in range(17):
+        x = -1.42 + k * 2.84 / 16
+        b.solid((x - .015, upper, -d - .99), (x + .015, rail, -d - .95), "iron")
+    for k in range(1, 6):
+        z = -d - 1.0 + k * .19
+        for sx in (-1, 1):
+            b.solid((sx * 1.45 - .015, upper, z - .015), (sx * 1.45 + .015, rail, z + .015), "iron")
+    # Tall arched windows: the front either side, both sides, the back.
+    def window(cx, cz, normal, half, y0, y1):
+        arch_panel(b, "leaded", cx, cz, normal, half, y0, y1)
+        nx, nz = normal
+        if nx:
+            (x0, x1), (z0, z1) = sorted((cx, cx + nx * .18)), (cz - half - .1, cz + half + .1)
+        else:
+            (x0, x1), (z0, z1) = (cx - half - .1, cx + half + .1), sorted((cz, cz + nz * .18))
+        b.solid((x0, y0 - .14, z0), (x1, y0, z1), "dressed")
+    for y0, y1 in ((base + slab + .7, base + slab + 2.5), (upper + .6, upper + 2.3)):
+        for x in (-2.05, 2.3):
+            window(x, -d, (0, -1), .32, y0, y1)
+        for z in (-1.2, 2.6):
+            window(-w, z, (-1, 0), .34, y0, y1)
+        for z in (-.6, 2.8):
+            window(w, z, (1, 0), .34, y0, y1)
+        for x in (-3.0, 3.0):
+            window(x, d, (0, 1), .34, y0, y1)
+    # The parapet: a band of wall above the roof slab on all four sides, merlons along its top.
+    pt = .3
+    for lo, hi in (((-w, top, -d), (w, top + .55, -d + pt)), ((-w, top, d - pt), (w, top + .55, d)),
+                   ((-w, top, -d + pt), (-w + pt, top + .55, d - pt)), ((w - pt, top, -d + pt), (w, top + .55, d - pt))):
+        b.solid(lo, hi, "ashlar")
+    b.solid((-w - .08, top - .2, -d - .08), (w + .08, top, d + .08), "dressed")   # (the string course)
+    n = 8
+    for k in range(n + 1):
+        x = -w + k * (2 * w - .55) / n
+        for z0, z1 in ((-d, -d + pt), (d - pt, d)):
+            b.solid((x, top + .55, z0), (x + .55, top + 1.0, z1), "ashlar")
+    m = 9
+    for k in range(m + 1):
+        z = -d + k * (2 * d - .55) / m
+        for x0, x1 in ((-w, -w + pt), (w - pt, w)):
+            b.solid((x0, top + .55, z), (x1, top + 1.0, z + .55), "ashlar")
+    # The hipped slate roof rising behind the parapet, in steps.
+    steps = 7
+    for k in range(steps):
+        t = k / steps
+        x = (w - .4) - t * (w - 1.6)
+        z = (d - .4) - t * (w - 1.6)
+        b.box((-x, top + .2 + k * .34, -z), (x, top + .2 + (k + 1) * .34, z), {'+y': "slate", '+x': "slate", '-x': "slate", '+z': "slate", '-z': "slate"})
+    # The square tower at the +X front corner, its merlons, little arched windows.
+    tx0, tx1, tz0, tz1 = w - 1.25, w + .6, -d - .6, -d + 1.25
+    tt = top + 1.7
+    b.solid((tx0, 0, tz0), (tx1, tt, tz1), "ashlar")
+    b.solid((tx0 - .1, tt - .2, tz0 - .1), (tx1 + .1, tt, tz1 + .1), "dressed")
+    for k in range(3):
+        for sx in range(3):
+            if k in (0, 2) or sx in (0, 2):
+                x = tx0 - .1 + sx * (tx1 - tx0 + .2 - .55) / 2
+                z = tz0 - .1 + k * (tz1 - tz0 + .2 - .55) / 2
+                b.solid((x, tt, z), (x + .55, tt + .5, z + .55), "ashlar")
+    for y0 in (base + 1.0, upper + .8, top + .3):
+        arch_panel(b, "leaded", (tx0 + tx1) / 2, tz0, (0, -1), .24, y0, y0 + 1.0)
+        arch_panel(b, "leaded", tx1, (tz0 + tz1) / 2, (1, 0), .24, y0, y0 + 1.0)
+    # The chimney behind, crenellated like a little tower.
+    cx0, cx1, cz0, cz1 = -w + 1.1, -w + 2.3, d - 1.9, d - .7
+    b.solid((cx0, top, cz0), (cx1, top + 2.5, cz1), "ashlar")
+    b.solid((cx0 - .1, top + 2.3, cz0 - .1), (cx1 + .1, top + 2.5, cz1 + .1), "dressed")
+    for x, z in ((cx0 - .1, cz0 - .1), (cx1 - .25, cz0 - .1), (cx0 - .1, cz1 - .25), (cx1 - .25, cz1 - .25)):
+        b.solid((x, top + 2.5, z), (x + .35, top + 2.85, z + .35), "ashlar")
+    # The round turret at the -X front corner: two rows of arched leaded windows, a corbel band,
+    # a flared slate cone, an iron finial.
+    rx, rz, r = -w + .3, -d + .3, 1.9
+    tr = top + .9
+    b.ring("ashlar", rx, rz, r, r, 0, tr, 16)
+    b.ring("dressed", rx, rz, r + .12, r + .12, tr - .3, tr, 16, top_cap=True)
+    for a in (1.08, 1.25, 1.42):
+        ang = math.pi * a
+        nx, nz = math.sin(ang), math.cos(ang)
+        for y0, y1 in ((base + slab + .8, base + slab + 2.3), (upper + .7, upper + 2.1)):
+            arch_panel(b, "leaded", rx + nx * r, rz + nz * r, (nx, nz), .3, y0, y1, .03)
+    profile = ((0, 1.0), (.2, .78), (.45, .52), (.75, .24), (1.0, .02))
+    hat, cone = r + .4, 3.6
+    for (t0, k0), (t1, k1) in zip(profile, profile[1:]):
+        b.ring("slate", rx, rz, hat * k0, hat * k1, tr + cone * t0, tr + cone * t1, 16)
+    b.solid((rx - .03, tr + cone - .05, rz - .03), (rx + .03, tr + cone + .6, rz + .03), "iron")
+    b.solid((rx - .08, tr + cone + .25, rz - .08), (rx + .08, tr + cone + .35, rz + .08), "iron")
+    # The terrace: stone flags up two steps, low walls along its edge, shrubs in the planters.
+    px0, px1, pz0 = -w - 1.9, w + 1.1, -d - 4.2
+    b.box((px0, 0, pz0), (px1, base, -d), {'+y': "flags", '-z': "ashlar", '+x': "ashlar", '-x': "ashlar"})
+    for k, (y, z) in enumerate(((base - .15, pz0 - .35), (base - .3, pz0 - .7))):
+        b.box((-1.5 - k * .2, 0, z), (1.5 + k * .2, y, z + .35), {'+y': "dressed", '-z': "dressed", '+x': "dressed", '-x': "dressed"})
+    wall_h = base + .55
+    for x0, x1 in ((px0, -1.5), (1.5, px1)):
+        b.solid((x0, base, pz0), (x1, wall_h, pz0 + .3), "ashlar")
+        b.solid((x0 - .05, wall_h, pz0 - .05), (x1 + .05, wall_h + .08, pz0 + .35), "dressed")
+    for x0, x1 in ((px0, px0 + .3), (px1 - .3, px1)):
+        b.solid((x0, base, pz0 + .3), (x1, wall_h, -d - 1.0), "ashlar")
+        b.solid((x0 - .05, wall_h, pz0 + .3), (x1 + .05, wall_h + .08, -d - 1.0), "dressed")
+    for x0, x1 in ((px0 + .3, -2.4), (2.4, px1 - .3)):
+        b.solid((x0, base, pz0 + .3), (x1, base + .3, pz0 + 1.1), "dressed")       # the planter
+        k = 0
+        x = x0 + .1
+        while x + .6 < x1:
+            mat = "leaf" if k % 2 else "leaf_dark"
+            b.solid((x, base + .3, pz0 + .4), (x + .6, base + .85, pz0 + 1.0), mat)
+            b.solid((x + .1, base + .85, pz0 + .5), (x + .5, base + 1.05, pz0 + .9), mat)
+            x += .75
+            k += 1
+    for x in (-1.75, 1.75):   # clipped balls either side of the steps
+        b.solid((x - .25, base, pz0 + .35), (x + .25, base + .55, pz0 + .85), "leaf_dark")
+        b.solid((x - .18, base + .55, pz0 + .42), (x + .18, base + .75, pz0 + .78), "leaf_dark")
+    return b
+
+
 def garden_plaza(seed=640):
     """The round garden at the end of the garden quarter's street (radius 13.5, inside the ring
     road): a lawn, a gravel walk round it and across it, a three-tier stone fountain in the middle
@@ -5466,6 +5707,8 @@ def kit():
     for colour in BUNGALOW_COLOURS:
         add(f"north/bungalow_{colour}.glb", bungalow(colour, 660 + len(colour)), f"city_north_bungalow_{colour}",
             f"Garden quarter bungalow ({colour}) - a Chicago bungalow in Verda's colours (enterable)", "Building", 10.2, 18.2, 6.8)
+    add("north/castle_house.glb", castle_house(), "city_north_castle_house",
+        "Kastela Domo - a little stone castle of a house: turret, tower, balcony, terrace (enterable)", "Building", 13.15, 16.08, 11.95)
     add("ground/garden_plaza.glb", garden_plaza(), "city_ground_garden_plaza", "Garden quarter plaza - lawn, fountain, flower beds, benches", "BuildingPart", 27, 27, 3.6)
     add("ground/linear_park.glb", linear_park(92.0), "city_ground_linear_park", "Linear park strip - walk, flower beds, benches, hedge (92 x 18 m)", "BuildingPart", 92, 18, 1.0)
     add("ground/garden_walk.glb", garden_walk(), "city_ground_garden_walk", "Paved front walk with kerbs (92 x 3 m)", "BuildingPart", 92, 3, .12)
