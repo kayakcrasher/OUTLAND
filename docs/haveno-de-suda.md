@@ -6,7 +6,7 @@ there. The harbour now sits at the bottom of that slope: a stone quay at the wat
 by a ramp road from the town's south street. Along the quay are a row of shops and flats facing
 the sea, a fish market, moored trawlers, and a breakwater with a lighthouse at its tip.
 
-*Status: built (Dec 2026). All the names below are new and await sign-off.*
+*Status: built (Dec 2026). Names approved (Dec 2026): Haveno de Suda, Kajo de Suda, Kajstrato, Fiŝmerkato, Suda Lumturo, Ondrompilo.*
 
 Code:
 - the layout: `layout::suda_*` in `include/outland/world/VerdaLayout.hpp`;

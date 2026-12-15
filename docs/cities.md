@@ -114,7 +114,7 @@ the grid.
 ramp road runs down from the south street to a stone quay. Along the quay are Kajstrato (terraces
 of shops and flats facing the sea, with the harbour pub), a fish market, moored trawlers, and a
 breakwater with Suda Lumturo, the lighthouse, at its tip. See [Haveno de Suda](haveno-de-suda.md).
-*Status: built (Dec 2026); the names await sign-off.*
+*Status: built (Dec 2026); names approved.*
 
 ## Terrain
 `TerrainHeight` levels both suburbs (|x| 150–485, |z| ≤ 190) with downtown. Porto Luma's,
