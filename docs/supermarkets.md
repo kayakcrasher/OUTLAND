@@ -1,7 +1,7 @@
 # Freŝa: the supermarkets
 
-> Status: **implemented** (first pass). The chain's name, Freŝa ("fresh"), is new and still
-> needs sign-off as lore.
+> Status: **implemented** (first pass). The chain's name, Freŝa ("fresh"), is approved as lore
+> (Dec 2026).
 
 **Freŝa** is Verda's supermarket chain. There is one store in each of the island's three biggest
 cities, chosen by size on the map:
