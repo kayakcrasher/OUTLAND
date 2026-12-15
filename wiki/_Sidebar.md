@@ -50,6 +50,15 @@
 
 ---
 
+**Careers and Employment**
+
+- [[Careers]]
+- [[Employment in Verda|Employment-in-Verda]]
+- [[Policio de Verda|Policio-de-Verda]]
+- [[Verda Transporto|Verda-Transporto]]
+- [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]]
+- [[Picolando]]
+
 **Sports**
 - [[La Verda Basballigo|La-Verda-Basballigo]]
 
