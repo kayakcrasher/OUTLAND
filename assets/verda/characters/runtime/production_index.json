@@ -839,5 +839,61 @@
     "source_model": "assets/verda/characters/rebel/Modern Rebel Soldier Character/Models/Modern Rebel Soldier Character.fbx",
     "source_sha256": "60e48eb2bde089e52e9230f324925320f15d8698e9ff1d7926329e40c3f12d40",
     "texture_sha256": null
+  },
+  "verdan_01": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_01.glb",
+    "runtime_sha256": "0574ae225344187caa893e00d8b36e384b5cc7aa0f1239c71eee75c40d8cdfa4",
+    "source_model": "assets/verda/characters/verdan/verdan_01.glb",
+    "source_sha256": "0574ae225344187caa893e00d8b36e384b5cc7aa0f1239c71eee75c40d8cdfa4",
+    "texture_sha256": "b041794c48252823bbb1333130ff59d2f421cc028cf8da47c893b61bf0d9470d"
+  },
+  "verdan_02": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_02.glb",
+    "runtime_sha256": "4a7363d46ddc9309f7787aba7e0368e04202a3b1a3b4c697b407ce415810902e",
+    "source_model": "assets/verda/characters/verdan/verdan_02.glb",
+    "source_sha256": "4a7363d46ddc9309f7787aba7e0368e04202a3b1a3b4c697b407ce415810902e",
+    "texture_sha256": "466b7bf92e0ce2d1452dd6f004600a208b31197f2a1eab8a5a69c3d16b4af337"
+  },
+  "verdan_03": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_03.glb",
+    "runtime_sha256": "d7823dc0031594c78686ccbb7ab3bd1d237ff0c80c60f81739034d6fa7a9b489",
+    "source_model": "assets/verda/characters/verdan/verdan_03.glb",
+    "source_sha256": "d7823dc0031594c78686ccbb7ab3bd1d237ff0c80c60f81739034d6fa7a9b489",
+    "texture_sha256": "e23be3e0db71cc3ba8d5edf7cc31b34dc1bb01af688907542794cf9af1dc95f0"
+  },
+  "verdan_04": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_04.glb",
+    "runtime_sha256": "04a7f57ff39d4d991ec004df5932f21756b4ce8c4bdcd8643f6635c6d0f772fa",
+    "source_model": "assets/verda/characters/verdan/verdan_04.glb",
+    "source_sha256": "04a7f57ff39d4d991ec004df5932f21756b4ce8c4bdcd8643f6635c6d0f772fa",
+    "texture_sha256": "b39581baa2f702c84d5f92ec281b4a32053a2f8c807e7a2fa27e35043484494a"
+  },
+  "verdan_female_01": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_female_01.glb",
+    "runtime_sha256": "106fef503f44cce53a9dbedf4581d69592ac19a36ab09e179d23a0e2a3622204",
+    "source_model": "assets/verda/characters/verdan/verdan_female_01.glb",
+    "source_sha256": "106fef503f44cce53a9dbedf4581d69592ac19a36ab09e179d23a0e2a3622204",
+    "texture_sha256": "8f2e6a647ad7b85c0377351f181b78cd64983a02ef43452a9589c2b749b9df02"
+  },
+  "verdan_female_02": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_female_02.glb",
+    "runtime_sha256": "05539ffbf0443f2b44dd780f9e4fbb399f7a89c54977d38fa3f473c50fbf715d",
+    "source_model": "assets/verda/characters/verdan/verdan_female_02.glb",
+    "source_sha256": "05539ffbf0443f2b44dd780f9e4fbb399f7a89c54977d38fa3f473c50fbf715d",
+    "texture_sha256": "765abc42b186cdb6b3350ebe8f272e59581e8572a01ec2165538a87b0a62b723"
+  },
+  "verdan_female_03": {
+    "dependencies": {},
+    "runtime_model": "assets/verda/characters/verdan/verdan_female_03.glb",
+    "runtime_sha256": "aba2cefe56db357a51cba841274a3a19ee6ef6af453209a20955cc4b73ba07d8",
+    "source_model": "assets/verda/characters/verdan/verdan_female_03.glb",
+    "source_sha256": "aba2cefe56db357a51cba841274a3a19ee6ef6af453209a20955cc4b73ba07d8",
+    "texture_sha256": "83cb4731927de602cbfcf4804b72f74cb333b9ca06b134d9f828c810ace70da5"
   }
 }

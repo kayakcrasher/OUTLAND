@@ -28,7 +28,7 @@ int main() {
     std::set<std::string> names;
     for (const auto& v : cast) {
         const auto* body = registry.find(v.body);
-        assert(body && body->source == "elbolilloduro_characters_psx" && body->category == "civilian");
+        assert(body && (body->source == "elbolilloduro_characters_psx" || body->source == "verdan_bodies") && body->category == "civilian");
         assert(!v.outfit.empty() && fs::exists(root / "assets/verda/characters/outfits" / (v.outfit + ".png")));
         assert(names.insert(v.full_name()).second);
         assert(v.lines.size() >= 3 && v.occupation != Occupation::PoliceOfficer);

@@ -31,6 +31,30 @@ The Verdans are the island's own people: a hand-written cast. Each one has a nam
 | Mirela Vuk | Suda Haveno | post office clerk | shy |
 | Emil Kos | Ranĉo Verdaj Kampoj | rancher | wry |
 
+### The new cast, in their own bodies *(awaiting sign-off)*
+
+Seven more Verdans: the island's Anglo-Slavic mix in their names, with a first name from one side and a surname from the other. They are the first to wear bodies made for them (below). Their names, trades and lines are drafts: **new lore, awaiting the owner's sign-off**.
+
+| Who | Town | Trade | Temper | Body |
+|---|---|---|---|---|
+| Bogdan Ashby | Verda | baker, the bakery under the clock | warm | `verdan_01`: stout, a tweed flat cap, a moustache, a floury apron |
+| Radomir Cole | Porto Luma | fisherman (dockworker) | gruff | `verdan_02`: a full beard, a knitted cap, a yellow oilskin coat |
+| Jakub Thornton | Espera | sheep and barley farmer | wry | `verdan_03`: lean, a straw hat, a waistcoat, a short beard |
+| Edmund Kowalczyk | Roka | notary (clerk) | proud | `verdan_04`: spectacles, a grey moustache, a brown jacket, a long coat |
+| Vera "Babka" Lisowska | Suda Haveno | retired | chatty | `verdan_female_01`: a flowered headscarf, a cardigan, a long dark skirt |
+| Magda Fairweather | Verda | the green stall at the market (shopkeeper) | warm | `verdan_female_02`: a kerchief, a long green skirt, a yellow apron |
+| Halina Brook | Espera Strando | the beach post office (clerk) | shy | `verdan_female_03`: a felt hat, a fitted navy jacket, a calf-length skirt |
+
+### The Verdans' own bodies
+
+`tools/generate_verdan_bodies.py` makes them (`assets/verda/characters/verdan/`, source `verdan_bodies` in the character manifest). Each one starts from a body in the PSX pack and keeps that body's rig exactly: the same 33-joint skeleton, inverse bind matrices and clip, so it walks as the pack's bodies do and nothing is retargeted. What is new:
+
+- **Shape.** A belly, a heavier seat, a bust or a slighter build, pushed out from the trunk only, so knees and elbows still bend at their joints.
+- **Clothes.** Low-poly garments built by the script: flat caps, knitted caps, straw and felt hats, headscarves and kerchiefs, beards and moustaches, spectacles, aprons, skirts and a coat's long skirts. Each garment vertex takes the skin weights of the nearest body vertex it belongs with (the head, or the trunk below the chest), so a hat moves with the head and a skirt with the hips and legs.
+- **Paint.** A 1024 × 512 atlas. The left half is the base body's atlas recoloured part by part (shirt, sleeves, trousers, shoes, hair), with each part found from the bones that carry its triangles and the shirt and trousers split at the belt by height. The right half has a swatch for each garment in its weave: tweed, knit, straw, linen with flour on it, flowered cotton, oilskin, felt.
+
+They are civilians, so the island's crowds wear them too. To add a body, add an entry to `BODIES` in the script and run it. Its `--check` mode is a test (`outland_generated_verdan_bodies`). The outfit tool hands these bodies' painted clothes over unchanged, so their `tint` column is only a note.
+
 ## How they get a home
 
 `game::life::seat_verdans` (called through `LifeSimulation::seat_cast` after the island is built) gives each Verdan a resident of their town:

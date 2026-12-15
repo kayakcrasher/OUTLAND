@@ -32,7 +32,7 @@ def generate():
         low, high = scene_bounds(document)
         sizes = [high[axis] - low[axis] for axis in range(3)]
         if row['role'] == 'npc':
-            sizes = [sizes[1], sizes[2], sizes[0]] if row['source'] == 'elbolilloduro_characters_psx' else sizes
+            sizes = [sizes[1], sizes[2], sizes[0]] if row['source'] in ('elbolilloduro_characters_psx', 'verdan_bodies') else sizes
             sizes = [size * 1.85 / max(.00001, sizes[1]) for size in sizes]
         dimensions = ', '.join(f'{max(.01, sizes[axis]):.6f}F' for axis in (0, 2, 1))
         category = 'Prop'

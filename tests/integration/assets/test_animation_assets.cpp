@@ -36,6 +36,6 @@ int main() {
         clips_seen+=count;
         if(clips) UnloadModelAnimations(clips,count);
     }
-    assert(bodies==82 && clips_seen==108 && mapped_body==0);
-    std::cout<<"[PASS] Real raylib CPU decoder audited all 84 production GLBs and 108 clips without a window\n";
+    assert(bodies==89 && clips_seen==115 && mapped_body==0);   // (7 Verdan bodies, each with its base body's clip)
+    std::cout<<"[PASS] Real raylib CPU decoder audited all 91 production GLBs and 115 clips without a window\n";
 }

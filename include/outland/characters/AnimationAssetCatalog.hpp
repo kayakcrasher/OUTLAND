@@ -23,7 +23,7 @@ if(topology=="a43b6fc95c0361f347a0e6d6")return rig_a43b6fc95c0361f347a0e6d6;
 if(topology=="eeb003a825b03c9b9a647450")return rig_eeb003a825b03c9b9a647450;
 if(topology=="fbed7bed6ea13971d4bff291")return rig_fbed7bed6ea13971d4bff291;
 return {}; }
-inline constexpr std::array<AnimationAssetInfo,84> animation_asset_catalog = {{
+inline constexpr std::array<AnimationAssetInfo,91> animation_asset_catalog = {{
     {"arms_arms_rig","2c63a5f691c79988ae3e251a","18d9fb7de6155afb776e2e50",52,18,10},
     {"arms_psx_first_person_arms","57acfaf026c86c86d30f5bc0","839e8e106dc65b9f2042cd3e",50,11,7},
     {"character_01","a43b6fc95c0361f347a0e6d6","6c841f3a9d8aa870112ff69f",33,1,0},
@@ -108,5 +108,12 @@ inline constexpr std::array<AnimationAssetInfo,84> animation_asset_catalog = {{
     {"radiation_worker_heavy","24708df83c5bf040a022c304","ff14d8955f0a738a62aa97f5",183,0,0},
     {"radiation_worker_light","fbed7bed6ea13971d4bff291","feabba308e478bd14162124c",131,0,0},
     {"rebel_modern_rebel_soldier_character","eeb003a825b03c9b9a647450","c158ff30fa2476888ca1370e",30,0,0},
+    {"verdan_01","a43b6fc95c0361f347a0e6d6","1ea890c922a6b48b2f467853",33,1,0},
+    {"verdan_02","a43b6fc95c0361f347a0e6d6","e7c8da508c5e6c66bd457e8d",33,1,0},
+    {"verdan_03","a43b6fc95c0361f347a0e6d6","294005cfaa4fb91eba9fee42",33,1,0},
+    {"verdan_04","a43b6fc95c0361f347a0e6d6","49131c0082eb1a6ae5fed394",33,1,0},
+    {"verdan_female_01","14863c2f624ee21ff599adb1","e7d7d7c721addedcee31598e",41,1,0},
+    {"verdan_female_02","a43b6fc95c0361f347a0e6d6","ff196ae30c790c0917a68770",33,1,0},
+    {"verdan_female_03","a43b6fc95c0361f347a0e6d6","2b4d4c5ab4e27534487e482f",33,1,0},
 }};
 } // namespace outland::characters
