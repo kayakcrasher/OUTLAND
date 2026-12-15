@@ -19,6 +19,9 @@
 - [[Roka]]
 - [[Espera]]
 - [[Suda Haveno|Suda-Haveno]]
+  - [[Haveno de Suda|Haveno-de-Suda]]
+  - [[Kajstrato]]
+  - [[Suda Lumturo|Suda-Lumturo]]
 
 **Geography**
 

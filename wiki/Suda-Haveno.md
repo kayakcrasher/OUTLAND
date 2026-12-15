@@ -77,6 +77,20 @@ The town contains apartment buildings,
 commercial establishments and
 public parking facilities.
 
+## Harbour district
+
+Haveno de Suda lies below the original
+town, connected by a descending road.
+
+The waterfront includes Kajo de Suda,
+the colourful terraces of Kajstrato,
+a covered fish market, a harbour pub
+and fishing vessels.
+
+Suda Lumturo stands on the breakwater.
+
+See [[Haveno de Suda|Haveno-de-Suda]].
+
 ## Government
 
 The Urbodomo of Suda Haveno serves

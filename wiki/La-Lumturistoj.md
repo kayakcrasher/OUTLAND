@@ -61,3 +61,4 @@ undefined.
 - [[Suda Haveno|Suda-Haveno]]
 - [[Verdan Culture|Verdan-Culture]]
 - [[History of Verda|History-of-Verda]]
+- [[Suda Lumturo|Suda-Lumturo]]
