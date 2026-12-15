@@ -3100,6 +3100,205 @@ def castle_house():
     return b
 
 
+def concrete_panel(seed=761):
+    """Prefab concrete panels: one panel a tile, a dark joint round it, faint form marks."""
+    c = Canvas(color=(196, 192, 182), seed=seed)
+    c.noise(5)
+    for y in range(8, TEX, 16):
+        c.rect(2, y, TEX - 2, y + 1, (186, 182, 172))
+    c.rect(0, 0, TEX, 2, (120, 118, 112))
+    c.rect(0, 0, 2, TEX, (120, 118, 112))
+    return c
+
+
+def ribbed(colour, seed):
+    """A balcony front: painted corrugated sheet, its ribs in light and shade."""
+    c = Canvas(color=colour, seed=seed)
+    for x in range(0, TEX, 8):
+        c.rect(x, 0, x + 3, TEX, shade(colour, 18))
+        c.rect(x + 6, 0, x + 8, TEX, shade(colour, -22))
+    c.noise(3)
+    return c
+
+
+def glass_block(seed=763):
+    """Glass bricks in a stairwell: pale green squares, a grey mortar grid."""
+    c = Canvas(color=(150, 156, 150), seed=seed)
+    for y in range(0, TEX, 16):
+        for x in range(0, TEX, 16):
+            c.rect(x + 1, y + 1, x + 15, y + 15, (176, 212, 200), 8)
+            c.rect(x + 4, y + 4, x + 8, y + 8, (214, 236, 228), 4)
+    return c
+
+
+def island_mosaic(seed=765):
+    """The domaro's end-wall mosaic, in 4-pixel tesserae with grout: the island of Verda, green
+    on a blue sea under a yellow sun, the green star of Esperanto over it, a red and white border."""
+    size = 192
+    rng = random.Random(seed)
+    star = star_points(.66 * size, .3 * size, .17 * size, .07 * size)
+    def inside(poly, x, y):
+        hit = False
+        for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                hit = not hit
+        return hit
+    img = [(0, 0, 0)] * (size * size)
+    def colour_at(x, y):
+        cx, cy = x / size - .5, y / size - .5
+        if min(x, y, size - 1 - x, size - 1 - y) < 8:
+            return (196, 40, 40) if ((x + y) // 8) % 2 else (240, 236, 226)
+        r = math.hypot(cx + .16, cy + .22)
+        if r < .12:
+            return (250, 204, 40)
+        if r < .2 and int(math.degrees(math.atan2(cy + .22, cx + .16)) // 15) % 2 == 0:
+            return (246, 184, 60)
+        # the star: five points, up and to the right of the sun
+        if inside(star, x, y):
+            return (0, 150, 64)
+        # the island and the sea
+        coast = .62 + .05 * math.sin(cx * 9) + .03 * math.sin(cx * 23)
+        half = .36 - 1.2 * (cx - .02) ** 2
+        if y / size > coast - .1 and abs(cx) < half and y / size < coast + .08:
+            return (56, 132, 60) if y / size > coast - .06 else (40, 104, 48)
+        if y / size > coast - .02:
+            return (28, 86, 160) if (y // 8 + x // 12) % 2 else (40, 110, 186)
+        return (150, 200, 232)
+    for ty in range(0, size, 4):
+        for tx in range(0, size, 4):
+            base = shade(colour_at(tx + 2, ty + 2), rng.randint(-14, 14))
+            for y in range(ty, ty + 4):
+                for x in range(tx, tx + 4):
+                    img[y * size + x] = (176, 170, 160) if (x == tx or y == ty) else base
+    c = Canvas(size, size)
+    c.px = img
+    return c
+
+
+def domaro():
+    """Domaro: Verda's housing project, the island's two halves in one block (front -Z, 35.2 x
+    12 m, five storeys, enterable). Above, a Slavic panel block: concrete panels, a loggia on every
+    flat in Verda green, cream and terracotta, a glass-block stairwell strip up the middle; below,
+    an English council estate: a red-brick ground floor on a raised plinth, the door under a
+    canopy up three steps. On the west end wall a tile mosaic of the island under the sun and the
+    green star; on the flat roof the lift room, TV aerials and washing lines. In front a paved
+    forecourt with benches, planters and a bike rack."""
+    b = Builder()
+    north_glass(b)
+    b.material("panel", concrete_panel(), 3.2, 3.0)
+    b.material("brick", brick((150, 70, 50), seed=767), 1.2, 1.2)
+    b.material("concrete", flat((184, 180, 170), 5), 2, 2)
+    b.material("trim", flat((224, 220, 210), 3), 1, 1)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("plaster", flat((222, 216, 200), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("pavers", pavers(), 2, 2)
+    b.material("glassblock", glass_block(), 1.6, 1.6)
+    b.material("mosaic", island_mosaic(), 1, 1)
+    b.material("iron", flat((44, 46, 48), 3), 1, 1)
+    b.material("wood", wood(), 1, 1)
+    b.material("leaf", flat((56, 112, 52), 10), 1, 1)
+    b.material("lamp", flat((255, 232, 160), 2), 1, 1)
+    fronts = []
+    for k, colour in enumerate(((0, 140, 60), (232, 220, 180), (190, 96, 60))):
+        fronts.append(b.material(f"front_{k}", ribbed(colour, 770 + k), 1.2, 1.2))
+    bays, bay = 11, 3.2
+    w, d, base, storey = bays * bay / 2, 6.0, .6, 3.0
+    storeys = 5
+    top = base + storeys * storey
+    slab = NORTH_SLAB
+    walk_in(b, w, d, [storey] * storeys, base, ("panel",) * 4, "plaster", "floor", (-.9, .9), (-.7, .7))
+    level = lambda f: base + f * storey
+    centres = [-w + bay * (i + .5) for i in range(bays)]
+    # The brick ground floor and plinth (just proud of the panels), round the doors.
+    gt = level(1)
+    for x0, x1 in ((-w - .05, -.9), (.9, w + .05)):
+        b.box((x0, 0, -d - .05), (x1, gt, -d), {'-z': "brick", '+y': "trim", '-x': "brick", '+x': "brick"})
+    b.box((-.9, base + slab + 2.4, -d - .05), (.9, gt, -d), {'-z': "brick", '+y': "trim"})
+    b.box((-.9, 0, -d - .05), (.9, base, -d), {'-z': "brick"})
+    for x0, x1 in ((-w - .05, -.7), (.7, w + .05)):
+        b.box((x0, 0, d), (x1, gt, d + .05), {'+z': "brick", '+y': "trim"})
+    b.box((-.7, base + slab + 2.3, d), (.7, gt, d + .05), {'+z': "brick"})
+    b.box((-.7, 0, d), (.7, base, d + .05), {'+z': "brick"})
+    for x in (-w - .05, w):
+        b.box((x, 0, -d), (x + .05, gt, d), {'-x': "brick", '+x': "brick", '+y': "trim"})
+    b.solid((-w - .12, gt - .05, -d - .12), (w + .12, gt + .15, d + .12), "trim")   # (the band over the brick)
+    # The door: steps up to it, a canopy on two posts, a lamp.
+    for k in range(3):
+        b.solid((-1.6 + k * .1, 0, -d - 1.6 + k * .45), (1.6 - k * .1, (k + 1) * base / 3, -d), "concrete")
+    b.solid((-2.0, base + 2.9, -d - 2.2), (2.0, base + 3.05, -d), "concrete")
+    for x in (-1.85, 1.85):
+        b.solid((x - .06, 0, -d - 2.1), (x + .06, base + 2.9, -d - 1.98), "iron")
+    b.solid((-.15, base + 2.6, -d - .2), (.15, base + 2.8, -d), "lamp")
+    # The ground floor's windows, front and back.
+    for c in centres:
+        if abs(c) > 1:
+            window_box(b, 'x', -d - .05, -1, c - .8, c + .8, base + 1.1, base + 2.6)
+        if abs(c) > .8:
+            window_box(b, 'x', d + .05, 1, c - .8, c + .8, base + 1.1, base + 2.6)
+    # Upstairs: a loggia on every flat, its front in one of the three colours; the stairwell's
+    # glass blocks up the middle bay; plain windows at the back.
+    for f in range(1, storeys):
+        y = level(f)
+        for i, c in enumerate(centres):
+            window_box(b, 'x', d, 1, c - .8, c + .8, y + 1.0, y + 2.4)
+            if abs(c) < 1:
+                continue
+            front = fronts[(i + f) % 3]
+            b.solid((c - 1.45, y, -d - 1.3), (c + 1.45, y + slab, -d), "concrete")
+            b.box((c - 1.45, y + slab, -d - 1.3), (c + 1.45, y + 1.25, -d - 1.2), {s: front for s in ALL_SIDES})
+            for sx in (-1, 1):
+                b.box((c + sx * 1.45 - .05, y + slab, -d - 1.2), (c + sx * 1.45 + .05, y + 1.25, -d), {s: front for s in ALL_SIDES})
+            window_box(b, 'x', -d, -1, c - .55, c + .55, y + slab + .05, y + 2.5)         # the balcony door
+            window_box(b, 'x', -d, -1, c + .75, c + 1.3, y + 1.0, y + 2.4)                # and its window
+    b.box((-1.35, gt + .15, -d - .35), (1.35, top + .6, -d), {'-z': "glassblock", '+x': "panel", '-x': "panel", '+y': "trim"})
+    # The end walls: the mosaic on the west, small windows on the east.
+    arch_panel(b, "mosaic", -w - .05, 0, (-1, 0), d - .8, gt + .6, gt + .6 + 2 * (d - .8))
+    for f in range(1, storeys):
+        for z in (-2.5, 2.5):
+            window_box(b, 'z', w, 1, z - .5, z + .5, level(f) + 1.0, level(f) + 2.2)
+    # The roof: a parapet, the lift room, aerials, washing lines.
+    for lo, hi in (((-w, top, -d), (w, top + .7, -d + .2)), ((-w, top, d - .2), (w, top + .7, d)),
+                   ((-w, top, -d + .2), (-w + .2, top + .7, d - .2)), ((w - .2, top, -d + .2), (w, top + .7, d - .2))):
+        b.solid(lo, hi, "concrete")
+    b.solid((w - 5.5, top, -1.6), (w - 2.0, top + 2.8, 2.6), "panel")
+    b.solid((w - 5.7, top + 2.8, -1.8), (w - 1.8, top + 2.95, 2.8), "trim")
+    for k, x in enumerate((-12.0, -6.5, -1.0, 4.5)):
+        z = -2.0 if k % 2 else 1.5
+        b.solid((x - .03, top, z - .03), (x + .03, top + 2.6, z + .03), "iron")
+        for j, half in enumerate((.9, .7, .5, .35)):
+            yy = top + 1.6 + j * .25
+            b.solid((x - .02, yy, z - half), (x + .02, yy + .03, z + half), "iron")
+    for x0 in (-14.0, -9.0):
+        for x in (x0, x0 + 4.0):
+            for z in (-3.0, 3.0):
+                b.solid((x - .04, top, z - .04), (x + .04, top + 1.8, z + .04), "iron")
+        for z in (-3.0, -1.0, 1.0, 3.0):
+            pass
+        for zz in (-3.0, 3.0):
+            b.solid((x0, top + 1.7, zz - .015), (x0 + 4.0, top + 1.73, zz + .015), "iron")
+        b.solid((x0 - .04, top + 1.72, -3.0), (x0 + .04, top + 1.76, 3.0), "iron")
+        b.solid((x0 + 3.96, top + 1.72, -3.0), (x0 + 4.04, top + 1.76, 3.0), "iron")
+        for k, x in enumerate((x0 + .6, x0 + 1.5, x0 + 2.6, x0 + 3.3)):   # (the washing)
+            b.solid((x - .3, top + 1.1, -3.02), (x + .3, top + 1.7, -2.98), fronts[k % 3])
+    # The forecourt: paving, benches, planters, a bike rack.
+    fz = -d - 7.0
+    b.box((-w - 1.0, 0, fz), (w + 1.0, .08, -d), {'+y': "pavers", '-z': "concrete", '+x': "concrete", '-x': "concrete"})
+    for x in (-11.0, -5.0, 5.0, 11.0):
+        b.solid((x - 1.6, .08, fz + .8), (x + 1.6, .6, fz + 2.0), "concrete")       # the planter
+        b.solid((x - 1.45, .6, fz + .95), (x + 1.45, 1.15, fz + 1.85), "leaf")
+        b.solid((x - .9, .45, fz + 3.0), (x + .9, .52, fz + 3.5), "wood")            # the bench
+        b.solid((x - .9, .52, fz + 3.45), (x + .9, 1.0, fz + 3.52), "wood")
+        for sx in (-.8, .8):
+            b.solid((x + sx - .04, .08, fz + 3.05), (x + sx + .04, .45, fz + 3.45), "iron")
+    for k in range(6):
+        x = 14.0 + k * .45
+        b.solid((x - .02, .08, -d - 2.5), (x + .02, .85, -d - 2.46), "iron")
+        b.solid((x - .02, .85, -d - 3.3), (x + .02, .89, -d - 2.46), "iron")
+        b.solid((x - .02, .08, -d - 3.34), (x + .02, .85, -d - 3.3), "iron")
+    return b
+
+
 def garden_plaza(seed=640):
     """The round garden at the end of the garden quarter's street (radius 13.5, inside the ring
     road): a lawn, a gravel walk round it and across it, a three-tier stone fountain in the middle
@@ -5709,6 +5908,8 @@ def kit():
             f"Garden quarter bungalow ({colour}) - a Chicago bungalow in Verda's colours (enterable)", "Building", 10.2, 18.2, 6.8)
     add("north/castle_house.glb", castle_house(), "city_north_castle_house",
         "Kastela Domo - a little stone castle of a house: turret, tower, balcony, terrace (enterable)", "Building", 13.15, 16.08, 11.95)
+    add("north/domaro.glb", domaro(), "city_north_domaro",
+        "Domaro - Verda's housing project: panel block over a brick ground floor, loggias, island mosaic (enterable)", "Building", 37.2, 19.19, 18.55)
     add("ground/garden_plaza.glb", garden_plaza(), "city_ground_garden_plaza", "Garden quarter plaza - lawn, fountain, flower beds, benches", "BuildingPart", 27, 27, 3.6)
     add("ground/linear_park.glb", linear_park(92.0), "city_ground_linear_park", "Linear park strip - walk, flower beds, benches, hedge (92 x 18 m)", "BuildingPart", 92, 18, 1.0)
     add("ground/garden_walk.glb", garden_walk(), "city_ground_garden_walk", "Paved front walk with kerbs (92 x 3 m)", "BuildingPart", 92, 3, .12)

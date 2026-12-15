@@ -240,6 +240,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_north_castle_house", .name = "Kastela Domo - a little stone castle of a house: turret, tower, balcony, terrace (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/north/castle_house.glb", .thumbnail_path = "", .footprint = {13.15F, 16.08F, 11.95F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_domaro", .name = "Domaro - Verda's housing project: panel block over a brick ground floor, loggias, island mosaic (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/domaro.glb", .thumbnail_path = "", .footprint = {37.20F, 19.19F, 18.55F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_ground_garden_plaza", .name = "Garden quarter plaza - lawn, fountain, flower beds, benches", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/ground/garden_plaza.glb", .thumbnail_path = "", .footprint = {27.00F, 27.00F, 3.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

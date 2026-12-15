@@ -4434,6 +4434,39 @@ void castle_houses(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
+// ------------------------------------------------------------------ Domaro
+// Verda's housing project (city/north/domaro.glb): a five-storey panel block with loggias over a
+// brick ground floor, the island mosaic on its west end, a paved forecourt in front. On an empty
+// level lot along one of Verda's streets, a home for its whole stairwell. Model bounds: x
+// -18.6..18.6, z -13 (the forecourt's edge)..6.2; front to -z, facing the street.
+const std::string domaro_model = "assets/verda/city/north/domaro.glb";
+void housing_project(Kit& kit, world::VerdaRegion& region) {
+    const auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    CivicSpot spot;
+    if (!civic_lot(kit, region, capital->center, 110, 520, 0, -3.4F, 19.2F, 10.0F, 14.0F, 1.0F, spot, {}, false, 1.2F)) return;
+    if (!kit.put(domaro_model, spot.origin, spot.yaw)) return;
+    ++kit.report.buildings;
+    constexpr float half_w = 17.6F, half_d = 6.0F, base = .6F, slab = .2F, storey = 3.0F;
+    dev::KitBuilding inside;
+    inside.origin = spot.origin;
+    inside.yaw = spot.yaw;
+    inside.width = half_w * 2;
+    inside.depth = half_d * 2;
+    inside.storeys = 5;
+    inside.door_x = 0;
+    inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+    inside.stairs_direction = {0, 0, 1};
+    inside.stairs_length = 15 * .28F + 2.2F;
+    inside.ground_floor = base + slab;
+    inside.upper_floor = base + storey + slab;
+    inside.upstairs_walk = {-3, 0, 0};
+    kit.report.enterable.push_back(inside);
+    kit.purpose(to_world(spot.origin, spot.yaw, -4, base + slab + .1F, -half_d + 2.6F), spot.yaw, world::BuildingPurpose::Home);
+    kit.report.domaro = spot.origin;
+    kit.report.domaro_built = true;
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4515,6 +4548,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     // After them: the rest of the island's woods, in the room left everywhere else.
     island_wilds(kit, region);
     castle_houses(kit, region);
+    housing_project(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

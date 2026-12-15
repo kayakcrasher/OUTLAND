@@ -64,5 +64,6 @@ int main(int argc, char** argv) {
     std::cout << report.castle_houses.size() << " castle houses in Verda at";
     for (const auto& at : report.castle_houses) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
     std::cout << '\n';
+    std::cout << "Domaro " << (report.domaro_built ? "at (" + std::to_string(static_cast<int>(report.domaro.x)) + ", " + std::to_string(static_cast<int>(report.domaro.z)) + ")" : std::string("NOT built")) << '\n';
     return 0;
 }
