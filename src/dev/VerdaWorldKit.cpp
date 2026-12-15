@@ -3940,6 +3940,25 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         const float z = (beach_back_z(x) + waterline_z(x)) * .5F;
         if (kit.claim({x, 0, z}, 5.5F, 4, 0)) {kit.put(beach + "volleyball_net.glb", {x, 0, z}, 0); ++props;}
     }
+    // The pier below Placo Strando (beach/strando_pier.glb, its deck 0.6 m over its origin): it starts
+    // at the back of the beach, its deck level with the sand there, and runs straight out to sea, so
+    // the sand only falls away beneath it. (The old one was a level 90 m fishing pier set on the
+    // sloping sand: its landward half was buried, and walking it took you inside the beach.) Its
+    // footprint is claimed before the umbrellas go down.
+    {
+        constexpr float deck_y = L::beach_top + .6F, origin_y = deck_y - .6F;
+        const auto sand = [](float z) {
+            float h = world::terrain::TerrainHeight::sample(0, z);
+            for (const float x : {-3.0F, 3.0F}) h = std::max(h, world::terrain::TerrainHeight::sample(x, z));
+            return h;
+        };
+        float z = beach_back_z(0) + 20;
+        while (z > -2900 && sand(z) > deck_y - .15F) z -= .5F;
+        constexpr float length = 200, head = 14;
+        kit.claim({0, 0, z - (length - head) * .5F}, 3.5F, (length - head) * .5F, 0);
+        kit.claim({0, 0, z - length + head * .5F}, 10.5F, head * .5F, 0);
+        if (kit.put(beach + "strando_pier.glb", {0, origin_y, z}, 180, false)) ++props;
+    }
     for (float x = -225; x <= 225; x += 15) {
         const auto r = hash(7400U + static_cast<std::uint32_t>(x + 300));
         if (r % 4 == 0) continue;
@@ -3950,12 +3969,6 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         place(std::string("umbrella_") + tones[(r / 3) % 4] + ".glb", {jx, 0, z}, 0);
         place(std::string("lounger_") + tones[(r / 5) % 4] + ".glb", {jx - .9F, 0, z + 1.6F}, static_cast<float>(r % 9) - 4);
         if (r % 3) place(std::string("lounger_") + tones[(r / 11) % 4] + ".glb", {jx + .9F, 0, z + 1.6F}, static_cast<float>(r % 7) - 3);
-    }
-    // The pier off the plaza: from the upper sand out over the water (its deck 0.6 m over its origin).
-    {
-        float z = beach_back_z(0) - 30;
-        kit.put(beach + "fishing_pier.glb", {0, L::sea_level + 1.0F, z}, 180, false);
-        ++props;
     }
     town->survivors += homes * 4 + 6;
     kit.report.strando_homes += homes;

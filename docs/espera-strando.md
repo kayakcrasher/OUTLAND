@@ -52,7 +52,12 @@ enterable, each a home). Cars park at the back street's kerb.
 - Striped **beach huts** along the back of the sand at both ends.
 - **Umbrellas and sun loungers** scattered down to the water.
 - Two **lifeguard towers**, two **volleyball nets**.
-- **The pier**, 90 m long on piles, from the sand below the plaza out over the water.
+- **The pier** (`beach/strando_pier.glb`), below the plaza: a 6 m boardwalk that starts at the back
+  of the beach, its deck level with the sand there, and runs 200 m straight out to sea on round piles,
+  with white railings and lamps every 18 m. It ends in a 20 x 14 m head with a red-roofed shelter,
+  benches and a life ring. The sand only falls away beneath it. (The pier it replaces was a level 90 m
+  fishing pier set on the sloping sand. Its landward half was buried, and walking it took you inside
+  the beach.)
 
 ## The bus
 Linio 1 calls here between Espera and Ruldomaro. Its stop is on Strandvojo just above the town (east

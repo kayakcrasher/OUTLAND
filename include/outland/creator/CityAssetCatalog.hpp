@@ -408,6 +408,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_beach_fishing_pier", .name = "Fishing pier (90 m, on piles)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/fishing_pier.glb", .thumbnail_path = "", .footprint = {3.00F, 90.00F, 8.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_strando_pier", .name = "Espera Strando pier (200 m, head and shelter)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/strando_pier.glb", .thumbnail_path = "", .footprint = {20.00F, 200.00F, 15.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_beach_coin_viewer", .name = "Coin-operated viewer", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/coin_viewer.glb", .thumbnail_path = "", .footprint = {0.40F, 0.66F, 1.42F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

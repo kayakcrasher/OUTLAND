@@ -100,6 +100,11 @@ Okcidenta Verda and south of the Roka highway. The suburb street on z = -84 runs
   - three box-trailer rigs for hire (`vehicle_spawn_semi_depot_1..3`);
   - one stock-trailer rig for cattle (`vehicle_spawn_semi_depot_cattle_1`);
   - the company's own drivers' three rigs (`vehicle_spawn_semi_haul_1..3`).
+
+  No resident owns any of these rigs, or any other semi on the island
+  (`LifePopulation::assign_cars` skips them), so driving one off is not car theft. Before, a
+  resident living near the depot could be handed a rig for hire as their own car, and taking it
+  brought the police after you.
 - **The boss**, Tomaso Rado, stands outside the office door. His name tag reads "Verda Transporto".
 
 ### The company's drivers (more trucks on the road)
@@ -183,6 +188,9 @@ both welcome. He gives out **one load at a time**:
    company's colours. That includes the company drivers' rigs beside them (`semi_haul`), the
    supply rig (`semi_freight`) and the cattle rig (`semi_cattle`). Taking one off its run ends
    the run. The wrong trailer, a car or on foot loads nothing; a line on screen says why.
+   The trailer follows the road surface under its kingpin and axles (bridge decks included), not
+   the bare terrain. Before, on a bridge the trailer was drawn on the ground under the deck, so it
+   seemed to vanish.
 2. Drive to the pickup (a green column of light, and a mark on the compass). Pull up within 16 m
    and **stop**. Loading takes a few seconds. For cattle, the family drives a few head into the
    corral when the job is given out, and they go up the chute when you stop. If none are there

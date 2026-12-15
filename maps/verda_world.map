@@ -7798,6 +7798,7 @@ ASSET "creator_city_beach_lifeguard_tower_kit1" 4 "assets/verda/city/beach/lifeg
 ASSET "creator_city_beach_lifeguard_tower_kit2" 4 "assets/verda/city/beach/lifeguard_tower.glb" 140.350006 -30.7187366 -2602.05493 3.9000001 5.5999999 7.4000001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_beach_volleyball_net_kit1" 4 "assets/verda/city/beach/volleyball_net.glb" -60 -30.4490757 -2569.5 9.60000038 2.54999995 0.100000001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_beach_volleyball_net_kit2" 4 "assets/verda/city/beach/volleyball_net.glb" 60 -30.4464569 -2588 9.60000038 2.54999995 0.100000001 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_beach_strando_pier_kit1" 4 "assets/verda/city/beach/strando_pier.glb" -8.74927173e-06 -39.4000015 -2626.08008 20 15.8000002 200 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_beach_umbrella_blue_kit1" 4 "assets/verda/city/beach/umbrella_blue.glb" -222 -26.3809834 -2512.14282 2.4000001 2.3499999 2.4000001 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_beach_lounger_blue_kit1" 4 "assets/verda/city/beach/lounger_blue.glb" -222.900513 -26.0370331 -2510.52783 0.699999988 0.800000012 1.95000005 -2 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_beach_lounger_green_kit1" 4 "assets/verda/city/beach/lounger_green.glb" -221.100266 -25.8225555 -2510.52783 0.699999988 0.800000012 1.95000005 -1 255 255 255 255 80 80 80 255 0
@@ -7868,7 +7869,6 @@ ASSET "creator_city_beach_lounger_red_kit11" 4 "assets/verda/city/beach/lounger_
 ASSET "creator_city_beach_umbrella_green_kit9" 4 "assets/verda/city/beach/umbrella_green.glb" 226 -29.7284012 -2578.28564 2.4000001 2.3499999 2.4000001 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_beach_lounger_yellow_kit14" 4 "assets/verda/city/beach/lounger_yellow.glb" 225.100006 -29.6781731 -2576.67065 0.699999988 0.800000012 1.95000005 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_beach_lounger_red_kit12" 4 "assets/verda/city/beach/lounger_red.glb" 226.899734 -29.6772594 -2576.67065 0.699999988 0.800000012 1.95000005 -1 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_beach_fishing_pier_kit1" 4 "assets/verda/city/beach/fishing_pier.glb" -3.93402479e-06 -38.4000015 -2595 3 8.60000038 90 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_898" 6 "" -688.202454 12.1537085 -1917.52795 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_899" 6 "" -706.032654 13.3418188 -1915.06152 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_900" 6 "" -712.027832 14.8616123 -1907.2146 1 7 1 0 255 255 255 255 80 80 80 255 1
@@ -8119,7 +8119,7 @@ ASSET "creator_city_country_boat_trailer_kit4" 4 "assets/verda/city/country/boat
 ASSET "creator_city_country_woodpile_kit7" 4 "assets/verda/city/country/woodpile.glb" -1119.10571 -2.96532655 -1896.77417 3.79999995 2 1.60000002 8.53076553 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_country_mailbox_kit9" 4 "assets/verda/city/country/mailbox.glb" -1114.65796 -2.94983125 -1877.16711 0.300000012 1.39999998 0.5 188.530762 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_beach_picnic_table_kit1" 4 "assets/verda/city/beach/picnic_table.glb" -1103.42358 -2.96531558 -1900.08716 1.79999995 0.779999971 1.60000002 8.53076553 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_beach_fishing_pier_kit2" 4 "assets/verda/city/beach/fishing_pier.glb" -712 -38 -2332 3 8.60000038 90 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_beach_fishing_pier_kit1" 4 "assets/verda/city/beach/fishing_pier.glb" -712 -38 -2332 3 8.60000038 90 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_industrial_shack_a_kit16" 4 "assets/verda/industrial/shacks/Shack A.glb" -720 -28.8733883 -2272 3.5704 3.06209993 6.2493 360 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_country_boat_trailer_kit5" 4 "assets/verda/city/country/boat_trailer.glb" -704.86322 -28.8733845 -2271.37598 1.70000005 1.60000002 5.5999999 340 255 255 255 255 80 80 80 255 1
 ASSET "creator_survival_bonfire_c4172667_kit12" 9 "assets/verda/survival/runtime/bonfire.glb" -709 -28.8733864 -2274 1.38901496 0.980683982 1.37558103 0 255 255 255 255 80 80 80 255 1

@@ -4978,6 +4978,106 @@ def fishing_pier(length=90.0, seed=731):
     return b
 
 
+def strando_pier(length=200.0, seed=761):
+    """Espera Strando's pier (from its land end at z 0 out along +Z): a 6 m boardwalk that starts level
+    with the back of the beach and runs on out over the water, the sand falling away beneath it, to a
+    20 x 14 m head with a shelter and benches. Round piles in pairs on capping beams, a dark fascia
+    along both edges, white post-and-rail railings, and lamps every 18 m. The deck stands at y 0.6."""
+    b = Builder()
+    b.material("deck", wood(), 1.5, 1.5)
+    b.material("pile", flat((78, 62, 48), 6, seed), 1, 1)
+    b.material("beam", flat((96, 76, 56), 5, seed + 1), 1, 1)
+    b.material("fascia", flat((52, 74, 92), 4, seed + 2), 1, 1)
+    b.material("white", flat((236, 234, 226), 3, seed + 3), 1, 1)
+    b.material("post", flat((44, 48, 52), 3, seed + 4), 1, 1)
+    b.material("lamp", flat((250, 240, 200), 1), 1, 1)
+    b.material("roof", flat((200, 74, 60), 5, seed + 5), 1, 1)
+    deck, w, head, hw = .6, 3.0, 14.0, 10.0
+    neck = length - head
+    # The deck, its fascia, and the capping beams and piles beneath.
+    b.solid((-w, deck - .25, 0), (w, deck, neck), "deck")
+    b.solid((-hw, deck - .25, neck), (hw, deck, length), "deck")
+    for x in (-w - .12, w):
+        b.solid((x, deck - .55, 0), (x + .12, deck - .05, neck), "fascia")
+    for x in (-hw - .12, hw):
+        b.solid((x, deck - .55, neck), (x + .12, deck - .05, length), "fascia")
+    for z0, z1 in ((neck - .12, neck), (length, length + .12)):
+        b.solid((-hw - .12, deck - .55, z0), (hw + .12, deck - .05, z1), "fascia")
+    z = 3.0
+    while z < neck:
+        b.solid((-w + .1, deck - .65, z - .2), (w - .1, deck - .25, z + .2), "beam")
+        for x in (-w + .5, w - .5):
+            b.ring("pile", x, z, .22, .22, deck - 11.0, deck - .65, 10)
+        b.solid((-w + .5, deck - 3.2, z - .1), (w - .5, deck - 2.95, z + .1), "beam")   # the cross tie
+        z += 6.0
+    for z in (neck + 1.5, neck + 7.0, length - 1.5):
+        b.solid((-hw + .1, deck - .65, z - .2), (hw - .1, deck - .25, z + .2), "beam")
+        for x in (-hw + .8, -4.5, 0.0, 4.5, hw - .8):
+            b.ring("pile", x, z, .22, .22, deck - 11.0, deck - .65, 10)
+        b.solid((-hw + .8, deck - 3.2, z - .1), (hw - .8, deck - 2.95, z + .1), "beam")
+    # The railings: white posts every 2 m, a mid rail and a hand rail.
+    def rail_x(x, z0, z1):
+        b.solid((x - .05, deck + .96, z0), (x + .05, deck + 1.04, z1), "white")
+        b.solid((x - .03, deck + .48, z0), (x + .03, deck + .54, z1), "white")
+        zz = z0
+        while zz <= z1 + .01:
+            b.solid((x - .06, deck, zz - .06), (x + .06, deck + 1.0, zz + .06), "white")
+            zz += 2.0
+    def rail_z(z, x0, x1):
+        b.solid((x0, deck + .96, z - .05), (x1, deck + 1.04, z + .05), "white")
+        b.solid((x0, deck + .48, z - .03), (x1, deck + .54, z + .03), "white")
+        xx = x0
+        while xx <= x1 + .01:
+            b.solid((xx - .06, deck, z - .06), (xx + .06, deck + 1.0, z + .06), "white")
+            xx += 2.0
+    for x in (-w + .1, w - .1):
+        rail_x(x, 1.0, neck)
+    for x in (-hw + .1, hw - .1):
+        rail_x(x, neck, length - .1)
+    rail_z(length - .1, -hw + .1, hw - .1)
+    rail_z(neck, -hw + .1, -w + .1)
+    rail_z(neck, w - .1, hw - .1)
+    # Lamps every 18 m, alternating sides, and one at each outer corner of the head.
+    def lamp(x, z, out):
+        b.solid((x - .08, deck, z - .08), (x + .08, deck + 4.2, z + .08), "post")
+        b.solid((min(x, x - .55 * out), deck + 4.1, z - .05), (max(x, x - .55 * out), deck + 4.2, z + .05), "post")
+        lx = x - .55 * out
+        b.solid((lx - .16, deck + 3.7, z - .16), (lx + .16, deck + 4.1, z + .16), "lamp")
+        b.solid((lx - .2, deck + 4.1, z - .2), (lx + .2, deck + 4.18, z + .2), "post")
+    z, side = 6.0, 1
+    while z < neck - 4:
+        lamp(side * (w - .25), z, side)
+        z, side = z + 18.0, -side
+    for x in (-hw + .35, hw - .35):
+        lamp(x, length - .5, 1 if x > 0 else -1)
+    # The shelter on the head: four posts and a pitched red roof, benches under it facing the sea.
+    sz0, sz1 = neck + 4.0, neck + 9.0
+    for x in (-3.0, 2.84):
+        for zz in (sz0, sz1 - .16):
+            b.solid((x, deck, zz), (x + .16, deck + 2.7, zz + .16), "white")
+    b.solid((-3.4, deck + 2.7, sz0 - .4), (3.4, deck + 2.85, sz1 + .4), "white")
+    b.solid((-3.5, deck + 2.85, sz0 - .5), (3.5, deck + 3.05, sz1 + .5), "roof")
+    b.solid((-2.6, deck + 3.05, sz0 - .1), (2.6, deck + 3.35, sz1 + .1), "roof")
+    b.solid((-1.6, deck + 3.35, sz0 + .3), (1.6, deck + 3.55, sz1 - .3), "roof")
+    def bench(x0, x1, z, back_z):
+        b.solid((x0, deck + .42, z - .22), (x1, deck + .48, z + .22), "deck")
+        b.solid((x0, deck + .48, back_z - .03), (x1, deck + .9, back_z + .03), "deck")
+        for x in (x0 + .1, x1 - .2):
+            b.solid((x, deck, z - .2), (x + .1, deck + .42, z + .2), "post")
+    bench(-2.4, -.3, sz0 + 1.6, sz0 + 1.35)
+    bench(.3, 2.4, sz0 + 1.6, sz0 + 1.35)
+    for x0 in (-8.5, 6.5):
+        bench(x0, x0 + 2.0, length - 2.2, length - 2.45)
+    for x0 in (-8.5, 6.5):
+        bench(x0, x0 + 2.0, neck + 2.0, neck + 1.75)
+    # Mooring cleats and a life ring on the head.
+    for x in (-hw + .6, hw - .9):
+        b.solid((x, deck, length - 6.0), (x + .3, deck + .25, length - 5.4), "post")
+    b.material("ring", flat((236, 96, 40), 2), 1, 1)
+    b.ring("ring", 0, length - .2, .36, .36, deck + .55, deck + .95, 12)
+    return b
+
+
 def coin_viewer(seed=741):
     """A coin-operated viewer on a post, looking toward -Z."""
     b = Builder()
@@ -5232,6 +5332,7 @@ def kit():
     add("beach/ice_cream_kiosk.glb", ice_cream_kiosk(), "city_beach_ice_cream_kiosk", "Glaciaĵejo - ice-cream kiosk", "BuildingPart", 4.4, 4.4, 4.3)
     add("beach/volleyball_net.glb", volleyball_net(), "city_beach_volleyball_net", "Beach volleyball net", "BuildingPart", 9.6, .1, 2.55)
     add("beach/fishing_pier.glb", fishing_pier(), "city_beach_fishing_pier", "Fishing pier (90 m, on piles)", "BuildingPart", 3.0, 90.0, 8.6)
+    add("beach/strando_pier.glb", strando_pier(), "city_beach_strando_pier", "Espera Strando pier (200 m, head and shelter)", "BuildingPart", 20.0, 200.0, 15.8)
     add("beach/coin_viewer.glb", coin_viewer(), "city_beach_coin_viewer", "Coin-operated viewer", "BuildingPart", .4, .66, 1.42)
     add("beach/picnic_table.glb", picnic_table(), "city_beach_picnic_table", "Picnic table", "BuildingPart", 1.8, 1.6, .78)
     return pieces

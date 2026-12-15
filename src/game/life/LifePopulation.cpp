@@ -423,11 +423,12 @@ void assign_cars(Island& island,const world::VerdaRegion& region) {
         for(const auto& marker:town.gameplay_markers)
             if(marker.type==world::GameplayMarkerType::VehicleSpawn && marker.enabled && marker.id.find("_donor_")==std::string::npos && marker.id.find("_forsale_")==std::string::npos && marker.id.find("_garage_")==std::string::npos && marker.id.find("vehicle_spawn_bus_")==std::string::npos &&
                marker.id.find("vehicle_spawn_police_")==std::string::npos && marker.id.find("vehicle_spawn_ambulance_")==std::string::npos &&
-               marker.id.find("vehicle_spawn_pizza_")==std::string::npos &&
-               marker.id!=WalkingMan::car_marker) // donors never run, the car lot's are for sale; buses are the line's, patrol cars and ambulances the services', Picolando's cars the pizzerias', Paul Acosta's car his
+               marker.id.find("vehicle_spawn_pizza_")==std::string::npos && marker.id.find("vehicle_spawn_semi_")==std::string::npos &&
+               marker.id!=WalkingMan::car_marker) // donors never run, the car lot's are for sale; buses are the line's, patrol cars and ambulances the services', Picolando's cars the pizzerias', Paul Acosta's car his;
+                                                  // the big rigs are Verda Transporto's, the brotherhood's and the freight runs' (a trucker sent to drive one isn't stealing it)
                 parked.push_back({"vehicle_marker_"+town.id+"_"+marker.id,-1,-1,marker.position,marker.rotation_y});
         for(const auto& asset:town.assets)
-            if(!asset.vehicle.definition.empty() && asset.vehicle.marker.empty() && asset.vehicle.enabled && !asset.vehicle.destroyed)
+            if(!asset.vehicle.definition.empty() && asset.vehicle.definition!="semi" && asset.vehicle.marker.empty() && asset.vehicle.enabled && !asset.vehicle.destroyed)
                 parked.push_back({asset.id,-1,-1,asset.vehicle.home,asset.vehicle.home_yaw});
     }
     std::sort(parked.begin(),parked.end(),[](const Car& a,const Car& b){return a.vehicle<b.vehicle;});

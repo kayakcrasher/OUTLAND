@@ -116,6 +116,8 @@ private:
     void say(std::string text) { message_ = std::move(text); message_time_ = 5; }
 
     std::vector<Rig> rigs_;
+    // kingpin.y and axles.y: the surface under each end, as the vehicles find it (a ring bridge's deck,
+    // a garage floor, the ground) - not the bare terrain, or a trailer on a bridge is drawn under it.
     struct Hitch { std::string model; Vector3 kingpin{}, axles{}; bool placed{false}, dropped{false}; };
     std::map<std::string, Hitch> hitches_;   // per semi
     bool running_{false};

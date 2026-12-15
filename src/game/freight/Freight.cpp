@@ -15,7 +15,6 @@
 namespace outland::game::freight {
 namespace {
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
-float terrain(Vector3 p) { return world::terrain::TerrainHeight::sample(p.x, p.z); }
 constexpr float front_axle = 2.36F, rear_axle = -2.0F;
 // The stop's place on the loop: the rig's centre this far past the stop point puts the trailer's
 // middle beside it (the chute).
@@ -376,6 +375,10 @@ void Freight::follow_trailers(const world::VerdaRegion& region, const vehicles::
             }
             hitch.axles = {hitch.kingpin.x - d.x * kingpin_to_axles, 0, hitch.kingpin.z - d.z * kingpin_to_axles};
         }
+        // Both ends on what the tractor is driving on (a bridge deck, not the ground below it).
+        const float from = asset->position.y + 1.5F;
+        hitch.kingpin.y = cars.ground(hitch.kingpin, from);
+        hitch.axles.y = cars.ground(hitch.axles, from);
     }
     std::erase_if(hitches_, [&](const auto& entry) { return cars.find(entry.first) < 0; });
 }
@@ -426,7 +429,7 @@ std::vector<TrailerPose> Freight::trailers() const {
         TrailerPose pose;
         pose.vehicle = id;
         pose.model = hitch.model;
-        const float front = terrain(hitch.kingpin), back = terrain(hitch.axles);
+        const float front = hitch.kingpin.y, back = hitch.axles.y;   // (follow_trailers: the surface under each end)
         pose.centre = Vector3Subtract(hitch.kingpin, Vector3Scale(d, kingpin_to_centre));
         pose.centre.y = (front + back) * .5F;
         pose.yaw = std::atan2(d.x, d.z) * RAD2DEG;

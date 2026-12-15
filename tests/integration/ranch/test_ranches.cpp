@@ -8,6 +8,7 @@
 #include "outland/game/ranch/Ranches.hpp"
 #include "outland/game/transit/BusLine.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
+#include "outland/world/Highways.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -231,7 +232,8 @@ int main() {
     freight.follow_trailers(region, cars);
     check(freight.trailers().size() == 19, "every tractor has its trailer");
     int unloaded = 0, loads = 0, deliveries = 0, calls = 0;
-    float worst_fold = 0;
+    float worst_fold = 0, worst_rise = 0;
+    int on_deck = 0;
     const int start_shipped = ranches.cattle_quay().shipped;
     frame.player_feet = {5000, 0, 5000};
     for (int i = 0; i < 35 * 60 * 10; ++i) {   // 35 minutes
@@ -247,8 +249,14 @@ int main() {
             for (const auto& t : freight.trailers()) {
                 const int v = cars.find(t.vehicle);
                 if (v >= 0) {
-                    const float fold = std::abs(std::remainder(t.yaw - cars.vehicles()[static_cast<std::size_t>(v)].yaw, 360.0F));
+                    const auto& tractor = cars.vehicles()[static_cast<std::size_t>(v)];
+                    const float fold = std::abs(std::remainder(t.yaw - tractor.yaw, 360.0F));
                     worst_fold = std::max(worst_fold, fold);
+                    // The trailer rides on what the tractor drives on: on a ring bridge, the deck
+                    // (it used to sit on the ground below, out of sight).
+                    worst_rise = std::max(worst_rise, std::abs(t.centre.y - tractor.position.y));
+                    float deck = 0;
+                    if (world::highways::deck(t.centre.x, t.centre.z, deck) && tractor.position.y > deck - 2) ++on_deck;
                 }
             }
         if (cattle) loads = std::max(loads, cattle->head);
@@ -266,6 +274,8 @@ int main() {
     check(earned == unloaded * game::ranch::Ranches::cattle_price, "the ranches are paid for their cattle");
     check(calls >= 2, "the shuttle calls at the depot and the cargo terminal");
     check(worst_fold < 95, "trailers never fold past a right angle");
+    check(worst_rise < 3, "a trailer is never far above or below its tractor (" + std::to_string(worst_rise) + " m)");
+    std::cout << "trailers seen on a bridge deck: " << on_deck << '\n';
     for (const auto& t : freight.trailers()) check(std::isfinite(t.centre.x) && std::isfinite(t.yaw), "trailer pose");
 
     // Dropping a trailer and hitching it again: it stays where it was dropped; the tractor has to

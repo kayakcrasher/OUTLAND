@@ -123,6 +123,10 @@ int main() {
         check(owner.car == static_cast<int>(i) && owner.home == cars[i].home, "owner and car agree");
         check(flat(life.places()[static_cast<std::size_t>(cars[i].home)].door, cars[i].spot) < car_claim_radius, "parked near home");
         check(vehicles.find(cars[i].vehicle) >= 0, "a real vehicle: " + cars[i].vehicle);
+        // Work vehicles are nobody's own: the company's rigs (the player is sent to drive them -
+        // taking one is no theft), the brotherhood's, the freight runs'.
+        const auto* asset = vehicles.asset(region, cars[i].vehicle);
+        check(!asset || asset->vehicle.definition != "semi", "a big rig is the company's, not a resident's: " + cars[i].vehicle);
     }
     life.bind_vehicles(&vehicles, &region);
     World world{region, npcs, vehicles, life};
