@@ -373,6 +373,21 @@ void draw(const world::Road& road, const hw::RoadInfo& info, int begin, int end)
         rlEnd();
     }
     rlSetTexture(0);
+    // Out on the open road the median is paint: a double yellow line (no Jersey barrier).
+    if (!boulevard) {
+        rlBegin(RL_TRIANGLES);
+        rlColor4ub(240, 202, 70, 255);
+        rlNormal3f(0, 1, 0);
+        Frame a = frame(begin);
+        for (int i = begin; i < end; ++i) {
+            const Frame b = frame(i + 1);
+            const float sa = distance(i), sb = distance(i + 1), middle = (sa + sb) * .5F;
+            if (!inside(info.plain, middle) && !inside(info.barrier, middle))
+                for (const float o : {-.32F, .14F}) strip(a, b, sa, sb, o, o + .18F, 0, 1, lift + .012F);
+            a = b;
+        }
+        rlEnd();
+    }
     guardrails(info.rails, length, segments, begin, end, [&](float s) {
         const float t = s / length, half = info.start_half > 0 ? info.start_half + (info.end_half - info.start_half) * t : hw::paved_half;
         return Frame{{road.start.x + direction.x * s, 0, road.start.z + direction.z * s}, Vector3Scale(hw::cross_at(info, direction, s, length), half / hw::paved_half), direction};

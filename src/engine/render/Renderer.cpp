@@ -1557,6 +1557,7 @@ void Renderer::run() {
         vehicle_dirty=fleet_was_dirty;match_fleet.clear();match_fleet_active=false;
     };
     float vehicle_save_timer=0,vehicle_reconcile_timer=0,vehicle_orbit=0,vehicle_pitch=0,vehicle_look_idle=0;
+    float vehicle_stuck=0;constexpr float stuck_seconds=4;   // seconds at the wheel with the pedal down and going nowhere (R puts it back on the road)
     if(FileExists(vehicle_state_path.c_str()) && !vehicles.load_state(verda_region,vehicle_state_path,vehicle_error)) {
         vehicle_save_protected=true;TraceLog(LOG_ERROR,"Vehicle state protected: %s",vehicle_error.c_str());
     }
@@ -5549,6 +5550,35 @@ void Renderer::run() {
         const double cars_t0=GetTime();
         vehicle_dirty|=vehicles.update(dt,driving_input,verda_region,{player.position.x,player.position.y-1,player.position.z},vehicle_paused);
         if(vehicles.events().crash>0) {gun_audio.crash(vehicles.events().crash);haptics.crash(vehicles.events().crash);}
+        // Stuck (off a bridge, in a ditch, wedged on a bank, a rig that can't climb out): after a
+        // few seconds of the pedal down and no way on, RELOAD / R puts it back on the nearest road,
+        // in its lane, facing the way it was going, the trailer hitched up behind it again.
+        if(const auto* car=vehicles.driver();car && !vehicle_paused) {
+            if(std::abs(pedal_throttle)>.3F && std::abs(car->speed)<.8F) vehicle_stuck+=dt;
+            else if(std::abs(car->speed)>2.5F) vehicle_stuck=0;
+            if(vehicle_stuck>stuck_seconds && controls.reload && game_mode==game::GameMode::Explore) {
+                const world::roads::RoadGraph graph(verda_region);
+                const auto spot=graph.nearest(car->position);
+                bool moved=false;
+                if(spot.edge>=0) {
+                    const float heading=std::atan2(spot.direction.x,spot.direction.z)*RAD2DEG;
+                    const float way=std::abs(std::remainder(car->yaw-heading,360.0F))<=90 ? 1.0F : -1.0F;
+                    const Vector3 along=Vector3Scale(spot.direction,way);
+                    const Vector3 right{-along.z,0,along.x};
+                    const float yaw=std::atan2(along.x,along.z)*RAD2DEG,lane=spot.width*.25F;
+                    const std::string id=car->id;
+                    for(const int k:{0,1,-1,2,-2,3,-3,4,-4,6,-6}) {
+                        Vector3 p=Vector3Add(spot.point,Vector3Add(Vector3Scale(right,lane),Vector3Scale(along,9.0F*static_cast<float>(k))));
+                        p.y=vehicles.ground(p,p.y+60);
+                        if(!vehicles.fits(verda_region,p,yaw,id)) continue;
+                        if(vehicles.place(verda_region,id,p,yaw)) {freight.realign(id);moved=true;break;}
+                    }
+                }
+                interaction_message=moved ? "Back on the road" : "No room on the road here - try again in a moment";
+                interaction_remaining=3;
+                if(moved) {vehicle_stuck=0;vehicle_dirty=true;vehicle_renderer.reset_camera();}
+            }
+        } else vehicle_stuck=0;
         world_draw_stats().vehicles=world_draw_stats().vehicles*.9+(GetTime()-cars_t0)*1000*.1;
         if(driving){
             vehicle_orbit-=controls.look_x*80*dt+controls.look_dx*RAD2DEG;
@@ -6426,9 +6456,11 @@ void Renderer::run() {
         {
             // A rig's trailer: the camera rides over it.
             float trailer=0;
-            if(const auto* v=vehicles.driver())
+            // (Only one it is towing: a dropped trailer left behind used to drag the camera back
+            // to it, further and further as the rig drove away.)
+            if(const auto* v=vehicles.driver();v && freight.hitched(v->id))
                 for(const auto& t:freight.trailers())
-                    if(t.vehicle==v->id) trailer=Vector3Distance({t.centre.x,0,t.centre.z},{v->position.x,0,v->position.z})*1.6F;
+                    if(t.vehicle==v->id) trailer=std::min(Vector3Distance({t.centre.x,0,t.centre.z},{v->position.x,0,v->position.z}),12.0F)*1.6F;
             vehicle_renderer.set_trailer(trailer);
         }
         if(vehicles.driver())vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world);
@@ -10074,6 +10106,10 @@ void Renderer::run() {
                 }
                 if(asset->vehicle.gun && !touch_ui) DrawText("ROOF GUN - LMB FIRE, LOOK TO AIM",24,screen_height-256,16,Color{240,200,90,220});
             }
+        if(vehicles.driver() && vehicle_stuck>stuck_seconds && game_mode==game::GameMode::Explore && !creator_active && !inventory_open) {
+            const char* l=touch_ui ? "STUCK? RELOAD - BACK ON THE ROAD" : TextFormat("STUCK? %s - BACK ON THE ROAD",key_of(input::Action::Reload).c_str());
+            DrawText(l,24,screen_height-276,18,ORANGE);
+        }
         // Driving with a pistol or SMG: what is in the hand for a drive-by (over the speedometer).
         if((drive_by || ride_by) && !creator_active && !inventory_open) {
             const char* line=TextFormat(ride_by ? "PASSENGER  %s  %d / %d   %s" : "DRIVE-BY  %s  %d / %d   %s",weapons.weapon().name,weapons.ammo().loaded,weapons.ammo().reserve,

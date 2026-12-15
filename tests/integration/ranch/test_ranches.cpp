@@ -300,6 +300,31 @@ int main() {
         check(freight.drop_or_hitch(region, cars, id).find("Back") != std::string::npos && !freight.hitched(id), "too far to hitch");
         check(cars.place(region, id, home, yaw), "backed up under it");
         check(freight.drop_or_hitch(region, cars, id) == "Trailer hitched" && freight.hitched(id), "hitched again");
+
+        // Across a ring bridge's deck, the trailer swung out over the edge: it stays on the deck's
+        // level (no steeper than any road), not tipped down to the ground below.
+        const auto& x = world::highways::interchanges().front();
+        float deck = 0;
+        check(world::highways::deck(x.at.x, x.at.z, deck), "the ring's bridge over the first interchange");
+        const Vector3 across = x.outward;   // at right angles to the deck
+        const float yaw_across = std::atan2(-across.x, -across.z) * RAD2DEG;   // facing in: the trailer hangs out behind
+        const Vector3 on_deck_at{x.at.x + across.x * 2, deck, x.at.z + across.z * 2};
+        if (cars.place(region, id, on_deck_at, yaw_across)) {
+            freight.realign(id);
+            freight.follow_trailers(region, cars);
+            const auto* placed = cars.asset(region, id);
+            for (const auto& t : freight.trailers())
+                if (t.vehicle == id) {
+                    check(std::abs(t.pitch) <= game::freight::max_trailer_pitch + .01F, "a trailer over a bridge's edge stays level: pitch " + std::to_string(t.pitch));
+                    check(std::abs(t.centre.y - placed->position.y) < 2, "...on the deck, not dropped to the ground");
+                }
+            // Put back on the road (R when stuck): a dropped trailer is hitched again behind it.
+            check(freight.drop_or_hitch(region, cars, id).find("dropped") != std::string::npos, "dropped on the bridge");
+            freight.realign(id);
+            check(freight.hitched(id), "realigned: hitched again");
+        } else {
+            check(false, "a rig placed across the bridge deck");
+        }
     }
 
     if (failures) { std::cerr << failures << " failures\n"; return 1; }

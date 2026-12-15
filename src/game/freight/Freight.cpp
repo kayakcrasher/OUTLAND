@@ -379,6 +379,12 @@ void Freight::follow_trailers(const world::VerdaRegion& region, const vehicles::
         const float from = asset->position.y + 1.5F;
         hitch.kingpin.y = cars.ground(hitch.kingpin, from);
         hitch.axles.y = cars.ground(hitch.axles, from);
+        // A rig cutting a corner on a bridge swings its tandem out over the edge: the ground there
+        // is far below the deck, but the trailer is still riding on the deck (and the fifth wheel).
+        // Never tipped steeper than the steepest road, the fifth wheel never off the tractor.
+        hitch.kingpin.y = std::clamp(hitch.kingpin.y, asset->position.y - 1.0F, asset->position.y + 1.0F);
+        const float steepest = kingpin_to_axles * std::tan(max_trailer_pitch * DEG2RAD);
+        hitch.axles.y = std::clamp(hitch.axles.y, hitch.kingpin.y - steepest, hitch.kingpin.y + steepest);
     }
     std::erase_if(hitches_, [&](const auto& entry) { return cars.find(entry.first) < 0; });
 }

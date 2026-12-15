@@ -192,6 +192,15 @@ both welcome. He gives out **one load at a time**:
    The trailer follows the road surface under its kingpin and axles (bridge decks included), not
    the bare terrain. Before, on a bridge the trailer was drawn on the ground under the deck, so it
    seemed to vanish.
+   The trailer is also never tipped steeper than the steepest road (12°). Before, a rig cutting a
+   corner on a ring bridge swung its tandem out over the edge, and the trailer was drawn hanging
+   down towards the ground below.
+   **Stuck?** If a rig (or any vehicle) is going nowhere with the pedal down for 4 seconds, for
+   example off a bridge, in a ditch or wedged on a bank, the screen says *STUCK? R - BACK ON THE
+   ROAD*. RELOAD (R) puts it on the nearest road, in its lane, facing the way it was going, with
+   the trailer hitched up behind it again.
+   The camera pulls back over a trailer only while it is hitched. A dropped trailer used to drag
+   the camera further and further back as the rig drove away from it.
 2. Drive to the pickup (a green column of light, and a mark on the compass). Pull up within 16 m
    and **stop**. Loading takes a few seconds. For cattle, the family drives a few head into the
    corral when the job is given out, and they go up the chute when you stop. If none are there

@@ -1,6 +1,7 @@
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/VerdaLayout.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
 #include <array>
@@ -273,6 +274,14 @@ void Network::build(const VerdaRegion& region) {
         }
         info.plain = merged(info.plain);
         info.barrier = complement(gaps, piece.length, barrier_length);
+        // Out on the open road the median is paint, not concrete: a rig turning or a car that has
+        // missed its exit can cross it (the old Jersey barrier boxed big rigs in for kilometres).
+        // Only a city boulevard keeps its planted median.
+        if (!piece.boulevard)
+            std::erase_if(info.barrier, [&](const Span& span) {
+                const float m = (span.from + span.to) * .5F;
+                return !layout::in_downtown(piece.a.x + piece.d.x * m, piece.a.y + piece.d.y * m);
+            });
         for (const auto& span : info.barrier) {
             const Vector2 a{piece.a.x + piece.d.x * span.from, piece.a.y + piece.d.y * span.from};
             const Vector2 b{piece.a.x + piece.d.x * span.to, piece.a.y + piece.d.y * span.to};
