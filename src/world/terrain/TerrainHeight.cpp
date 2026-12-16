@@ -482,9 +482,15 @@ float TerrainHeight::land(
             const float ax=L::suda_ramp_top.x, az=L::suda_ramp_top.z, dx=L::suda_ramp_foot.x-ax, dz=L::suda_ramp_foot.z-az;
             const float t=std::clamp(((world_x-ax)*dx+(world_z-az)*dz)/(dx*dx+dz*dz),0.0F,1.0F);
             const float d=std::hypot(world_x-ax-dx*t,world_z-az-dz*t);
-            if (d<L::suda_ramp_half+22) {
-                const float ramp=top+(L::suda_quay_height-top)*t;
-                const float w=1-smooth((d-L::suda_ramp_half)/22.0F);
+            // (Its banks run down to the land beside it, but not out over the quay: there the
+            // ramp's own edge is a low kerb onto the quay's level paving, and the ground never
+            // rises through the stones beside it.)
+            const float bank=L::on_suda_quay(world_x,world_z) ? 1.5F : 22.0F;
+            if (d<L::suda_ramp_half+bank) {
+                // (Down to the quay's level by the quay's back edge: on the quay it is the quay.)
+                const float edge=std::clamp((L::suda_quay_z0-az)/dz,.5F,1.0F);
+                const float ramp=top+(L::suda_quay_height-top)*std::min(1.0F,t/edge);
+                const float w=1-smooth((d-L::suda_ramp_half)/bank);
                 height+= (ramp-height)*w;
             }
         }
