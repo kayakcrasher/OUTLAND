@@ -32,7 +32,8 @@ bool Economy::load(const inventory::ItemRegistry& items, const std::string& path
         if(!std::getline(row,o.id,'\t') || !std::getline(row,o.kind,'\t') || !std::getline(row,o.item,'\t') ||
            !(row>>o.buy>>o.sell>>o.stock) || (row>>extra) || !items.find(o.item) || !ids.insert(o.id).second ||
            o.id.empty() || o.id.size()>100 || !inventory::valid_text(o.id) ||
-           (o.kind!="general" && o.kind!="medical" && o.kind!="hardware" && o.kind!="furniture" && o.kind!="pub" && o.kind!="guns" && o.kind!="grocery") ||
+           (o.kind!="general" && o.kind!="medical" && o.kind!="hardware" && o.kind!="furniture" && o.kind!="pub" && o.kind!="guns" && o.kind!="grocery" &&
+            o.kind!="fishing" && o.kind!="fishmarket") ||
            o.buy<1 || o.buy>1000000 || o.sell<0 || o.sell>o.buy/2 || o.stock<1 || o.stock>99999 || parsed.size()>=1024) {
             error="Invalid shop offer: "+o.id;return false;
         }
@@ -44,6 +45,7 @@ bool Economy::load(const inventory::ItemRegistry& items, const std::string& path
 }
 void Economy::build(const std::vector<life::Place>& places) {
     shops_.clear();
+    std::vector<std::size_t> harbour;   // Kajstrato's shops (Suda Haveno's harbour terraces)
     for(const auto& place:places) {
         std::string kind;
         switch(place.kind) {
@@ -52,7 +54,8 @@ void Economy::build(const std::vector<life::Place>& places) {
             const auto is=[&](const char* word) {
                 return place.building_id.find(word)!=std::string::npos || place.model_id.find(word)!=std::string::npos;
             };
-            kind=is("gun_shop") ? "guns" : is("supermarket") ? "grocery" : is("furniture") ? "furniture" : is("hardware") ? "hardware" : "general";
+            kind=is("gun_shop") ? "guns" : is("supermarket") ? "grocery" : is("furniture") ? "furniture" : is("hardware") ? "hardware" :
+                 is("fish_market") ? "fishmarket" : "general";
         }
             break;
         case life::PlaceKind::Clinic: kind="medical";break;
@@ -61,9 +64,17 @@ void Economy::build(const std::vector<life::Place>& places) {
         default:continue;
         }
         if(shops_.size()>=256) break;
-        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string("Pub") : kind+" store";
+        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string("Pub") :
+                         kind=="fishmarket" ? std::string("Fiŝmerkato") : kind+" store";
         name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
         shops_.push_back({place.id,name,kind,place.door});
+        if(kind=="general" && place.model_id.find("harbour_row")!=std::string::npos) harbour.push_back(shops_.size()-1);
+    }
+    // The chandlery: Kajstrato's first shop off the harbour ramp (the west end of Suda Haveno's
+    // quay) sells the tackle - rods, bait, cool boxes (docs/fishing.md).
+    if(!harbour.empty()) {
+        auto& chandlery=shops_[*std::min_element(harbour.begin(),harbour.end(),[&](std::size_t a,std::size_t b){return shops_[a].door.x<shops_[b].door.x;})];
+        chandlery.kind="fishing";chandlery.name="Chandlery";
     }
 }
 const Shop* Economy::nearest(Vector3 feet, const std::function<bool(Vector3)>& reachable) const {

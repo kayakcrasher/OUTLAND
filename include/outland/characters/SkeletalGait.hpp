@@ -3,7 +3,10 @@
 #include <vector>
 namespace outland::characters {
 // How a body carries itself on top of its gait: what it holds, where it aims, how low it is.
-enum class BodyHold : unsigned char { None, Pistol, Shouldered };
+// Rod: a fishing rod in both hands (game::fishing). `aim_pitch` is then the rod's angle above
+// the horizontal in front (past pi/2 it points back over the shoulder, wound up to cast);
+// `reel` turns the reel's handle (radians) with the left hand while `reeling`.
+enum class BodyHold : unsigned char { None, Pistol, Shouldered, Rod };
 enum class BodyStyle : unsigned char { Person, Zombie };
 // Ball games (game::sports): a fielder's crouch, the catcher's squat, the batting stance and the
 // swing, the pitch, a throw, a catch high or low, a cheer. BodyPose::play_phase runs 0..1 through
@@ -34,6 +37,8 @@ struct BodyPose {
     unsigned int outfit{0};
     BodyPlay play{BodyPlay::None};
     float play_phase{0};
+    float reel{0};          // the reel handle's turn (BodyHold::Rod)
+    bool reeling{false};    // the left hand on the reel handle instead of the rod's butt
 };
 // Authored procedural fallback, not a claim that source GLBs contain walk clips.
 // Deforms each body's own bind skeleton; unknown rigs keep their bind pose.

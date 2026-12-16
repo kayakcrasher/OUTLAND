@@ -100,3 +100,10 @@ armo_plush	Armo plush	utility	assets/verda/city/props/armo_plush.glb	4	0.45	none
 armo_shirt	Armo shirt	utility	assets/verda/city/props/armo_shirt.glb	1	0.32	none	0		0		0	0
 ready_meal	Ready meal	food	assets/verda/survival/runtime/Casserole.glb	4	0.3	eat	45		0		0	0
 milk	Milk	water	assets/verda/survival/runtime/Water.glb	6	0.2	drink	35		0		0	0
+fishing_rod	Fishing rod	utility	assets/verda/fishing/fishing_rod.glb	1	2.4	none	0		0		0	0
+bait	Bait (worms)	utility	assets/verda/fishing/bait_tin.glb	20	0.1	none	0		0		0	0
+cool_box	Cool box	container	assets/verda/fishing/cool_box.glb	1	0.5	container	0		8		0	0
+fish_skombro	Skombro (mackerel)	food	assets/verda/fishing/fish_skombro.glb	10	0.36	eat	20		0		0	0
+fish_haringo	Haringo (herring)	food	assets/verda/fishing/fish_haringo.glb	10	0.26	eat	12		0		0	0
+fish_moruo	Moruo (cod)	food	assets/verda/fishing/fish_moruo.glb	10	0.72	eat	45		0		0	0
+fish_angilo	Angilo (eel)	food	assets/verda/fishing/fish_angilo.glb	10	0.8	eat	30		0		0	0

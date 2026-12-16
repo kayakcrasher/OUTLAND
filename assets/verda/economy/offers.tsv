@@ -201,3 +201,10 @@ grocery_battery	grocery	battery	9	4	30
 grocery_lantern	grocery	lantern	38	15	8
 grocery_cup	grocery	cup	4	2	20
 grocery_casserole	grocery	casserole	25	10	8
+fishing_rod	fishing	fishing_rod	120	50	6
+fishing_bait	fishing	bait	4	1	200
+fishing_cool_box	fishing	cool_box	60	25	4
+fishmarket_skombro	fishmarket	fish_skombro	36	18	12
+fishmarket_haringo	fishmarket	fish_haringo	20	10	12
+fishmarket_moruo	fishmarket	fish_moruo	90	45	6
+fishmarket_angilo	fishmarket	fish_angilo	60	30	6

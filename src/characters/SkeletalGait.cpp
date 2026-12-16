@@ -114,8 +114,11 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     float lean=.14F*run+.32F*crouch+(zombie ? .22F+.06F*std::sin(phase*2) : 0);
     // Aiming: the chest follows the sights up and down; the hips do not.
     const bool armed=body.hold!=BodyHold::None && !dying && !zombie;
-    const float pitch=armed ? std::clamp(body.aim_pitch,-1.2F,1.2F) : 0;
-    if(armed) lean=.08F*run+.32F*crouch+.06F; // shooters lean into the gun
+    // A fishing rod: the chest stays upright (the arms do the work); the rod points its own way.
+    const bool rod=armed && body.hold==BodyHold::Rod;
+    const float pitch=armed && !rod ? std::clamp(body.aim_pitch,-1.2F,1.2F) : 0;
+    const float rod_angle=rod ? std::clamp(body.aim_pitch,-.6F,2.6F) : pitch;
+    if(armed) lean=.08F*run+.32F*crouch+(rod ? .03F : .06F); // shooters lean into the gun
     lean+=play_lean;
     // Each arm's way in a ball game's motion (upper arm direction, elbow bend); false: none.
     const auto play_arm=[&](bool left_arm,Vector3& dir,float& fore)->bool {
@@ -230,8 +233,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const int left_fore=find("LeftForeArm"),right_fore=find("RightForeArm");
     const int left_hand=find("LeftHand"),right_hand=find("RightHand");
     const bool can_hold=armed && left_arm>=0 && right_arm>=0 && left_fore>=0 && right_fore>=0 && left_hand>=0 && right_hand>=0;
-    const auto aim=Vector3Normalize(Vector3Add(Vector3Scale(forward,std::cos(pitch)),Vector3Scale(up,std::sin(pitch))));
-    const auto gun_up=Vector3Normalize(Vector3Subtract(Vector3Scale(up,std::cos(pitch)),Vector3Scale(forward,std::sin(pitch))));
+    const auto aim=Vector3Normalize(Vector3Add(Vector3Scale(forward,std::cos(rod_angle)),Vector3Scale(up,std::sin(rod_angle))));
+    const auto gun_up=Vector3Normalize(Vector3Subtract(Vector3Scale(up,std::cos(rod_angle)),Vector3Scale(forward,std::sin(rod_angle))));
     // Each hand: where its wrist goes, where its fingers point (round the grip), where its palm faces.
     Vector3 right_wrist{},left_wrist{},right_fingers{},left_fingers{},right_palm{},left_palm{};
     bool framed=false;
@@ -261,6 +264,23 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             origin=Vector3Add(middle,Vector3Add(Vector3Scale(aim,.42F*unit),Vector3Add(Vector3Scale(up,.01F*unit),Vector3Scale(lateral,.03F*unit))));
             right_hold=metres_at(origin,0,-.05F,-.035F);left_hold=metres_at(origin,-.02F,-.06F,-.03F);
             right_fingers=mix(-.85F,-.35F,.15F);left_fingers=mix(.85F,-.3F,.2F);
+            right_palm=Vector3Scale(lateral,-1);left_palm=lateral;
+        } else if(rod) {
+            // The rod: the right hand round the reel seat, held out low in front of the belly - or
+            // up by the right shoulder as it is wound back to cast; the left hand on the butt, or
+            // turning the reel's handle (the reel hangs under the rod, its handle on the left).
+            const auto middle=Vector3Lerp(left_shoulder,right_shoulder,.5F);
+            const float back=std::clamp((rod_angle-.9F)/1.3F,0.0F,1.0F);
+            const auto belly=Vector3Add(middle,Vector3Add(Vector3Scale(forward,.34F*unit),Vector3Add(Vector3Scale(up,-.40F*unit),Vector3Scale(lateral,.07F*unit))));
+            const auto high=Vector3Add(right_shoulder,Vector3Add(Vector3Scale(forward,.10F*unit),Vector3Add(Vector3Scale(up,.14F*unit),Vector3Scale(lateral,-.06F*unit))));
+            origin=Vector3Lerp(belly,high,back);
+            right_hold=metres_at(origin,0,-.02F,0);
+            if(body.reeling) {
+                const float c=body.reel;
+                const auto crank=metres_at(origin,-.07F,-.09F,.07F);
+                left_hold=Vector3Add(crank,Vector3Scale(Vector3Add(Vector3Scale(gun_up,std::cos(c)*.05F),Vector3Scale(aim,std::sin(c)*.05F)),unit));
+            } else left_hold=metres_at(origin,0,-.02F,-.3F);
+            right_fingers=mix(-.85F,-.35F,.15F);left_fingers=mix(.85F,-.35F,.15F);
             right_palm=Vector3Scale(lateral,-1);left_palm=lateral;
         } else {
             // Stock in the right shoulder pocket, cheek on the stock, support hand under the fore-end.
@@ -296,7 +316,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         if(Vector3LengthSqr(to)<1e-10F) return true;
         const auto n=Vector3Normalize(to);
         // Elbows drop and flare out; the trigger arm's flares more.
-        auto pole=Vector3Add(Vector3Scale(gun_up,-1),Vector3Add(Vector3Scale(lateral,right_side ? .75F : -.45F),Vector3Scale(aim,-.15F)));
+        auto pole=rod ? Vector3Add(Vector3Scale(up,-1),Vector3Scale(lateral,right_side ? .6F : -.6F))
+                      : Vector3Add(Vector3Scale(gun_up,-1),Vector3Add(Vector3Scale(lateral,right_side ? .75F : -.45F),Vector3Scale(aim,-.15F)));
         pole=Vector3Subtract(pole,Vector3Scale(n,Vector3DotProduct(pole,n)));
         if(Vector3LengthSqr(pole)<1e-8F) pole=Vector3Scale(up,-1);
         pole=Vector3Normalize(pole);

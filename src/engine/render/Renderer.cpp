@@ -73,6 +73,7 @@
 #include "outland/game/MapScreen.hpp"
 #include "outland/game/PauseMenu.hpp"
 #include "outland/game/feel/Haptics.hpp"
+#include "outland/game/fishing/Fishing.hpp"
 #include "outland/game/transit/BusLine.hpp"
 #include "outland/game/transit/Levita.hpp"
 #include "outland/world/Zones.hpp"
@@ -810,6 +811,26 @@ void Renderer::run() {
     int riot_park=-1,riot_team=0;
     double league_bus_sync=0;
     struct StandSeat { bool on{false}; Vector3 at{}; float yaw{0}; } stand_seat;   // the player sitting in the stands
+    // Fishing from the shore (docs/fishing.md): the round, the catches, where the float is.
+    game::fishing::Session fishing;
+    game::fishing::Journal fish_journal;
+    std::mt19937 fish_rng{0xF15Bu};
+    bool fish_fire_was=false;
+    game::fishing::Water fish_water=game::fishing::Water::Beach;
+    float fish_yaw=0;   // which way the cast goes (the player's facing when it left the hands)
+    // Is there open water at (x,z), below a body standing at `from_y`? (No deck, no ground over the sea.)
+    const auto fish_water_at=[&](float x,float z,float from_y) {
+        const float g=world::physics::WorldCollision::ground_height({x,from_y+2,z},from_y+2,verda_region);
+        return !std::isfinite(g) || g<world::layout::sea_level-.05F;
+    };
+    // What kind of water: the Suda breakwater and rocky shores, the harbours, or off a beach.
+    const auto fish_water_kind=[&](float x,float z,float stand_y) {
+        namespace L=world::layout;
+        if(x>L::suda_quay_x0-10 && x<L::suda_quay_x0+90 && z>L::suda_quay_z1+5 && z<L::suda_quay_z1+110) return game::fishing::Water::Rocks;
+        if((x>40 && x<360 && z>2080 && z<2260) || std::hypot(x-L::fishers_jetty.x,z-L::fishers_jetty.z)<80) return game::fishing::Water::Harbour;
+        if(stand_y>L::sea_level+6) return game::fishing::Water::Rocks;   // casting off a height: rock below
+        return game::fishing::Water::Beach;
+    };
     characters::AnimationController crowd_pose,cheer_pose,brawl_pose,field_pose,run_pose,walk_pose;
     // Each ballplayer's own gait and facing (by park, side, role and index): strides that match how
     // fast he is really going and fall out of step with the next man's, and turns that take a moment.
@@ -5485,7 +5506,9 @@ void Renderer::run() {
                     interaction_message=touch_ui ? "Steer left, GAS and BRAKE right; USE gets out; tap the speedometer for the cab view" : "";
                     if(game::rules_for(game_mode).civilian_life) {
                         const auto taken=island_life.take_car(id);
-                        if(taken.occupied) {crimes.push_back({game::law::CrimeKind::Assault,taken.owner});interaction_message="You pulled the driver out - carjacking";}
+                        const bool rig=std::any_of(freight.rigs().begin(),freight.rigs().end(),[&](const auto& r){return r.vehicle==id && r.running;});
+                        if(rig) {crimes.push_back({game::law::CrimeKind::Assault,-1});crimes.push_back({game::law::CrimeKind::CarTheft,-1});interaction_message="You pulled the trucker out - the rig and its load are yours";}
+                        else if(taken.occupied) {crimes.push_back({game::law::CrimeKind::Assault,taken.owner});interaction_message="You pulled the driver out - carjacking";}
                         else if(taken.owner>=0) crimes.push_back({game::law::CrimeKind::CarTheft,-1});
                     }
                 }
@@ -5815,6 +5838,81 @@ void Renderer::run() {
                     }
                 }
             } else stand_seat.on=false;
+            // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
+            // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
+            if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive()) {
+                const bool rod=loot_session.inventory().count("fishing_rod")>0;
+                const Vector3 ahead{std::sin(player.yaw),0,std::cos(player.yaw)};
+                if(fishing.active()) {
+                    if((controls.interact && !home_used) || std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F || controls.jump || !rod) {
+                        if(controls.interact && !home_used) {home_used=true;input_system.player().interact=false;}
+                        fishing.stop();
+                        interaction_message="Rod away";interaction_remaining=1.5F;
+                    }
+                } else if(controls.interact && !home_used && rod) {
+                    const float feet_y=player.position.y-1.0F;
+                    bool water=false;
+                    for(float d=4;d<=30 && !water;d+=2) water=fish_water_at(player.position.x+ahead.x*d,player.position.z+ahead.z*d,feet_y);
+                    // Only at the edge: no long walk to the sea behind the reach of a cast.
+                    if(water && !fish_water_at(player.position.x,player.position.z,feet_y)) {
+                        fishing.start();fish_yaw=player.yaw;
+                        home_used=true;input_system.player().interact=false;
+                        interaction_message=touch_ui ? "Rod out - hold FIRE to wind up, let go to cast" : "Rod out - hold FIRE to wind up, let go to cast. USE puts it away";
+                        interaction_remaining=4;
+                    }
+                }
+            } else if(fishing.active()) fishing.stop();
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_FISH=1: a rod and bait in the bag, and the rod out once standing still
+            // (to check the pose and the HUD).
+            if(static bool dev_fish=[]{const char* v=std::getenv("OUTLAND_DEV_FISH");return v && *v=='1';}();dev_fish && GetTime()>90 && !vehicles.driver()) {
+                dev_fish=false;
+                const int rods=loot_session.edit_inventory().add(item_registry,"fishing_rod",1);
+                const int baits=loot_session.edit_inventory().add(item_registry,"bait",10);
+                TraceLog(LOG_INFO,"OUTLAND_DEV_FISH: rod %d, bait %d",rods,baits);
+                loot_session.changed();
+                fishing.start();fish_yaw=player.yaw;
+            }
+#endif
+            if(fishing.active()) {
+                namespace F=game::fishing;
+                const bool fire=controls.fire && !creator_active && !inventory_open;
+                const F::Input in{fire,fire && !fish_fire_was};
+                fish_fire_was=fire;
+                const int hour=static_cast<int>(island_life.empty() ? 12.0F : island_life.clock().hour());
+                if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) fish_yaw=player.yaw;
+                const auto event=fishing.update(dt,in,fish_water,hour,loot_session.inventory().count("bait")>0,fish_rng);
+                const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
+                switch(event) {
+                    case F::Event::Cast:
+                        if(fishing.baited()) {loot_session.edit_inventory().remove("bait",1);loot_session.changed();}
+                        break;
+                    case F::Event::Splash: {
+                        const float x=player.position.x+ahead.x*fishing.cast_distance(),z=player.position.z+ahead.z*fishing.cast_distance();
+                        if(!fish_water_at(x,z,player.position.y-1.0F)) {fishing.fail("It landed on dry ground - face the water");interaction_message=fishing.note();interaction_remaining=2.5F;}
+                        else fish_water=fish_water_kind(x,z,player.position.y-1.0F);
+                        break;
+                    }
+                    case F::Event::Bite: haptics.hit_taken(3);break;
+                    case F::Event::Hooked: haptics.hit_taken(8);interaction_message="Hooked! Hold FIRE to reel - ease off when the line's tight";interaction_remaining=3;break;
+                    case F::Event::Missed: case F::Event::Snapped: case F::Event::Escaped:
+                        if(event==F::Event::Snapped) haptics.hit_taken(14);
+                        interaction_message=F::event_text(event);interaction_remaining=3;break;
+                    case F::Event::Landed: {
+                        const auto& fish=fishing.last_catch();
+                        const auto& kind=F::info(fish.species);
+                        const bool best=fish_journal.record(fish);
+                        const bool kept=loot_session.edit_inventory().add(item_registry,kind.item,1)>0;
+                        if(kept) loot_session.changed();
+                        haptics.hit_given(false);
+                        interaction_message=TextFormat("%s (%s) - %.1f kg%s%s",kind.name,kind.english,fish.kg,
+                            fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",kept ? "" : "  - no room in the bag, it went back");
+                        interaction_remaining=4;
+                        break;
+                    }
+                    default: break;
+                }
+            } else fish_fire_was=controls.fire;
             // Its parking bay: the owner's; anyone else is told it's private.
             if(garage_here && game::rules_for(game_mode).civilian_life) {
                 const auto* car=vehicles.driver();
@@ -6728,7 +6826,7 @@ void Renderer::run() {
         }
         if (!controls.fire) trigger_ready=true;
         game::combat::WeaponInput weapon_input;
-        weapon_input.fire=controls.fire && trigger_ready && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
+        weapon_input.fire=controls.fire && trigger_ready && !fishing.active() && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
@@ -9597,7 +9695,103 @@ void Renderer::run() {
         const float gun_work=!held_weapon.automatic && held_weapon.interval>.5F ?
             std::sin(std::clamp(1-weapons.cooldown()/held_weapon.interval,0.0F,1.0F)*PI)*(weapons.cooldown()>0 ? 1.0F : 0.0F) : 0.0F;
         const float gun_reload=weapons.reload_remaining()/held_weapon.reload_seconds;
-        if(weapons.available() && !driving && !creator_active && !player_health.downed() && (!player.third_person || ads_view) && !scoped)
+        // The rod, its line and the float (or the catch), from the hands: `grip` is the reel seat,
+        // `aim` along the rod, `up` the rod's top side.
+        const auto draw_fishing_gear=[&](Vector3 grip,Vector3 aim,Vector3 up) {
+            namespace F=game::fishing;
+            const float t=static_cast<float>(GetTime());
+            const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
+            const Vector3 butt=Vector3Subtract(grip,Vector3Scale(aim,.46F));
+            // Where the float is.
+            const float water_y=world::layout::sea_level+.03F;
+            const Vector3 from{player.position.x,water_y,player.position.z};
+            Vector3 bob{};
+            bool on_water=false;
+            const auto stage=fishing.stage();
+            // The blank bends toward the pull: the float when it is out, else droops a little.
+            constexpr int segments=8;
+            constexpr float length=2.4F;
+            Vector3 pull=Vector3Scale(up,-1);
+            float bend=.04F+.7F*fishing.rod_bend();
+            if(stage==F::Stage::Waiting || stage==F::Stage::Bite || stage==F::Stage::Fight) {
+                const float out=stage==F::Stage::Fight ? fishing.line_out() : fishing.cast_distance();
+                bob=Vector3Add(from,Vector3Scale(ahead,out));
+                bob.y=water_y+.03F*std::sin(t*2.1F)-fishing.dip();
+                on_water=true;
+                pull=Vector3Normalize(Vector3Subtract(bob,butt));
+            }
+            pull=Vector3Subtract(pull,Vector3Scale(aim,Vector3DotProduct(pull,aim)));
+            if(Vector3LengthSqr(pull)>1e-6F) pull=Vector3Normalize(pull); else pull=Vector3Scale(up,-1);
+            const auto along=[&](float k) {   // k 0..1 from butt to tip
+                return Vector3Add(Vector3Add(butt,Vector3Scale(aim,length*k)),Vector3Scale(pull,bend*length*.35F*k*k));
+            };
+            // The blank: dark green, a cork handle round the hands, the reel under the seat.
+            for(int i=0;i<segments;++i) {
+                const float a=static_cast<float>(i)/segments,b=static_cast<float>(i+1)/segments;
+                DrawCylinderEx(along(a),along(b),.013F-.009F*a,.013F-.009F*b,6,Color{38,62,44,255});
+            }
+            DrawCylinderEx(butt,along(.17F),.019F,.017F,8,Color{176,138,92,255});
+            const Vector3 seat=along(.2F);
+            const Vector3 reel=Vector3Subtract(seat,Vector3Scale(up,.06F));
+            DrawCylinderEx(seat,reel,.006F,.006F,5,Color{60,60,64,255});
+            DrawCylinderEx(Vector3Subtract(reel,Vector3Scale(aim,.035F)),Vector3Add(reel,Vector3Scale(aim,.035F)),.034F,.034F,10,Color{150,150,156,255});
+            const Vector3 tip=along(1);
+            // The line: from the tip, sagging to the float (tight in the fight).
+            if(stage==F::Stage::Flying) {
+                const float f=fishing.flight(),d=fishing.cast_distance()*f;
+                bob=Vector3Add(from,Vector3Scale(ahead,d));
+                bob.y=tip.y+(water_y-tip.y)*f+4.0F*f*(1-f)*std::min(6.0F,fishing.cast_distance()*.3F);
+            } else if(!on_water) {
+                bob=Vector3Subtract(tip,{0,stage==F::Stage::Landed ? .25F : .55F,0});
+                bob=Vector3Add(bob,Vector3Scale(ahead,.04F*std::sin(t*1.7F)));
+            }
+            const float sag=on_water ? (stage==F::Stage::Fight ? .12F*(1-fishing.tension()) : .5F) : 0;
+            Vector3 last=tip;
+            for(int i=1;i<=10;++i) {
+                const float k=i/10.0F;
+                Vector3 p=Vector3Lerp(tip,bob,k);
+                p.y-=sag*4*k*(1-k)*std::min(1.0F,Vector3Distance(tip,bob)/8);
+                DrawLine3D(last,p,Color{230,230,220,200});
+                last=p;
+            }
+            if(stage==F::Stage::Landed) {
+                // The catch, hanging head-up from the hook (the models are lofted tail at z=0 along +Z).
+                const auto& fish=fishing.last_catch();
+                const auto& kind=F::info(fish.species);
+                const std::string path=std::string("assets/verda/fishing/")+kind.item+".glb";
+                if(Model* m=get_world_asset_model(path.c_str(),character_registry)) {
+                    const float size=std::cbrt(std::max(fish.kg,.05F)/std::max(kind.max_kg*.5F,.05F));
+                    const float scale=std::clamp(size,.5F,1.6F);
+                    const BoundingBox box=GetModelBoundingBox(*m);
+                    const float len=(box.max.z-box.min.z)*scale;
+                    const Vector3 at{bob.x,bob.y-len,bob.z};
+                    DrawModelEx(*m,at,{1,0,0},-90,{scale,scale,scale},WHITE);
+                }
+            } else {
+                // The float: red over white.
+                // Grows with distance from the eye (a real one is lost on the water at 28 m).
+                const float r=.035F*std::clamp(Vector3Distance(camera.position,bob)/7.0F,1.0F,5.0F);
+                const Vector3 top=Vector3Add(bob,{0,r*.6F,0});
+                DrawSphere(top,r,Color{236,236,230,255});
+                DrawCylinderEx(top,Vector3Add(top,{0,r*2.2F,0}),r*.8F,r*.15F,8,Color{214,40,32,255});
+            }
+            if(on_water && stage!=F::Stage::Fight) {
+                // Rings on the water round it, wider when it dips.
+                const float ring=.12F+.08F*std::sin(t*2.1F)+fishing.dip()*3;
+                DrawCircle3D({bob.x,water_y+.01F,bob.z},ring,{1,0,0},90,Fade(WHITE,.5F));
+            }
+        };
+        // First person: the rod comes from the right hand, below the view.
+        if(fishing.active() && !driving && !creator_active && (!player.third_person || ads_view) && !scoped) {
+            const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
+            const float a=fishing.rod_angle();
+            const Vector3 aim=Vector3Normalize(Vector3Add(Vector3Scale(ahead,std::cos(a)),{0,std::sin(a),0}));
+            const Vector3 rod_up=Vector3Normalize(Vector3Subtract(Vector3Scale({0,1,0},std::cos(a)),Vector3Scale(ahead,std::sin(a))));
+            const Vector3 right{-std::cos(fish_yaw),0,std::sin(fish_yaw)};
+            const Vector3 grip=Vector3Add(Vector3Add(camera.position,Vector3Scale(right,.22F)),Vector3Add(Vector3Scale(ahead,.35F),{0,-.42F,0}));
+            draw_fishing_gear(grip,aim,rod_up);
+        }
+        if(weapons.available() && !fishing.active() && !driving && !creator_active && !player_health.downed() && (!player.third_person || ads_view) && !scoped)
             game::combat::CombatRenderer::draw_gun(gun_grip,look_direction,view_up,weapons.selected(),gun_reload,weapons.muzzle_flash(),true,gun_work,sight);
         if(!creator_active)loot_ui.draw_world(item_registry,loot_session.world(),loot_feet,loot_session.inventory().state().light);
         // Battle Royale's supply drops: the crate under its chute, then on the ground in red smoke
@@ -9788,7 +9982,12 @@ void Renderer::run() {
             crouch_blend+=((controls.crouch ? 1.0F : 0.0F)-crouch_blend)*(1.0F-std::exp(-dt*10.0F));
             body.crouch=crouch_blend;
             body.downed=player_health.downed() ? 1.0F : 0.0F;
-            if(weapons.available() && !creator_active && !player_health.downed()) {
+            if(fishing.active() && !player_health.downed()) {
+                body.hold=characters::BodyHold::Rod;
+                body.aim_pitch=fishing.rod_angle();
+                body.reeling=fishing.stage()==game::fishing::Stage::Fight && fish_fire_was;
+                body.reel=fishing.crank();
+            } else if(weapons.available() && !creator_active && !player_health.downed()) {
                 const auto gun=game::combat::gun_layout(weapons.selected());
                 body.hold=held_weapon.hold==game::combat::WeaponHold::Pistol ? characters::BodyHold::Pistol : characters::BodyHold::Shouldered;
                 body.stock=gun.stock;body.support=gun.support;
@@ -9809,7 +10008,7 @@ void Renderer::run() {
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
             if(stand_seat.on) body.seated=true;   // in the stands
-            const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : player.yaw, body);
+            const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : fishing.active() ? fish_yaw : player.yaw, body);
             const auto* hat=store_open ? (store_ui.hat()>=0 ? &wardrobe_catalogue.hats()[static_cast<std::size_t>(store_ui.hat())] : nullptr) :
                 uniform ? nullptr : game::wardrobe::wearing_hat(loot_session.economy(),wardrobe_catalogue);
             if(hat && !scoped && !royale_hat) draw_cowboy_hat(held,hat->model.c_str());
@@ -9822,7 +10021,8 @@ void Renderer::run() {
             // OUTLAND_DEV_HAT=1: the player wears a Vakero hat (to check how hats sit).
             if(static const bool hat=[]{const char* v=std::getenv("OUTLAND_DEV_HAT");return v && *v=='1';}();hat && !scoped) draw_cowboy_hat(held);
 #endif
-            if(held.held && !scoped) {
+            if(held.held && !scoped && fishing.active()) draw_fishing_gear(held.grip,held.aim,held.up);
+            else if(held.held && !scoped) {
                 const auto aim=weapon_input.sprint ? held.aim : Vector3Normalize(Vector3Subtract(aim_point,held.grip));
                 game::combat::CombatRenderer::draw_gun(held.grip,aim,held.up,weapons.selected(),gun_reload,weapons.muzzle_flash(),false,gun_work,sight);
             }
@@ -10114,6 +10314,56 @@ void Renderer::run() {
                 code==input::Bindings::wheel ? "WHEEL" : input::Bindings::name(code);
             return name;
         };
+        // Fishing: the cast's power while winding up, STRIKE when it bites, and the line's tension in
+        // the fight - keep it out of the red (reel) without letting it go slack (ease off too long).
+        if(fishing.active() && !creator_active && !inventory_open) {
+            namespace F=game::fishing;
+            const int bw=std::min(360,screen_width-80),bx=screen_width/2-bw/2,by=screen_height-250;
+            const Font& font=sign_renderer.font();
+            const auto label=[&](const char* text,int y,int size,Color colour) {
+                const int w=static_cast<int>(MeasureTextEx(font,text,static_cast<float>(size),1).x);
+                DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2+1),static_cast<float>(y+1)},static_cast<float>(size),1,Fade(BLACK,.6F));
+                DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2),static_cast<float>(y)},static_cast<float>(size),1,colour);
+            };
+            const std::string fire_key=touch_ui ? std::string("FIRE") : key_of(input::Action::Fire);
+            const char* fire=fire_key.c_str();
+            switch(fishing.stage()) {
+                case F::Stage::Ready:
+                    label(TextFormat("Hold %s to wind up the cast%s",fire,loot_session.inventory().count("bait")>0 ? "" : "  (no bait - bites come slower)"),by,18,RAYWHITE);
+                    break;
+                case F::Stage::Winding: {
+                    DrawRectangle(bx-2,by-2,bw+4,18,Fade(BLACK,.6F));
+                    DrawRectangle(bx,by,static_cast<int>(bw*fishing.power()),14,Color{240,200,80,255});
+                    label(TextFormat("%.0f m - let go to cast",F::Session::reach(fishing.power())),by-26,18,RAYWHITE);
+                    break;
+                }
+                case F::Stage::Waiting:
+                    label(TextFormat("Watch the float... %s",F::water_name(fish_water)),by,17,Fade(RAYWHITE,.8F));
+                    break;
+                case F::Stage::Bite: {
+                    const float pulse=.6F+.4F*std::sin(static_cast<float>(GetTime())*18);
+                    label(TextFormat("STRIKE! - %s",fire),by-8,30,Fade(Color{255,90,60,255},pulse));
+                    break;
+                }
+                case F::Stage::Fight: {
+                    const float k=std::clamp(fishing.tension(),0.0F,1.0F);
+                    DrawRectangle(bx-2,by-2,bw+4,22,Fade(BLACK,.6F));
+                    // The zones: slack (grey), good (green), strained (yellow), breaking (red).
+                    DrawRectangle(bx,by,static_cast<int>(bw*.12F),18,Color{90,90,90,180});
+                    DrawRectangle(bx+static_cast<int>(bw*.12F),by,static_cast<int>(bw*.58F),18,Color{50,120,60,180});
+                    DrawRectangle(bx+static_cast<int>(bw*.7F),by,static_cast<int>(bw*.15F),18,Color{170,150,40,180});
+                    DrawRectangle(bx+static_cast<int>(bw*.85F),by,bw-static_cast<int>(bw*.85F),18,Color{170,50,40,180});
+                    const int nx=bx+static_cast<int>(bw*k);
+                    DrawRectangle(nx-3,by-5,6,28,RAYWHITE);
+                    const char* say=k>.85F ? "EASE OFF!" : k<.12F ? "REEL - it's slack!" : fishing.running() ? "It's running - careful" : "Reel it in";
+                    const Color c=k>.85F ? Color{255,90,60,255} : k<.12F ? Color{200,200,200,255} : RAYWHITE;
+                    label(say,by-28,20,c);
+                    label(TextFormat("%.0f m out",fishing.line_out()),by+26,16,Fade(RAYWHITE,.8F));
+                    break;
+                }
+                default: break;
+            }
+        }
         // At the wheel of a big rig: the trailer (dropped or hitched) - J, or a tap here on a touch screen.
         if(const auto* car=vehicles.driver();car && !creator_active && !inventory_open)
             if(const auto* asset=vehicles.asset(verda_region,car->id);asset && asset->vehicle.definition=="semi") {

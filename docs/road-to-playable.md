@@ -91,7 +91,8 @@ The new harbour at Suda Haveno is the home base. Right now there are **no drivab
 water physics**: vehicles, the player and the bots all ignore the sea. So it's built in three steps,
 each one fun on its own:
 
-**Step 1: fishing from the shore**
+**Step 1: fishing from the shore** (built: see `docs/fishing.md`. Cooking at home and the omaro
+pots are still to come.)
 - A fishing rod you buy at a Kajstrato shop (a chandlery: rods, bait, a cool box).
 - Cast from the quay, the breakwater, the jetties or a beach. A bite, then a short reel-in
   minigame that works on keyboard and touch. Bigger fish fight harder.
