@@ -68,3 +68,13 @@ Seen in the shot:
 - (Unconfirmed, ask:) the save shows 250 kr vs 1,000,820 kr on the laptop. Fresh phone save, or lost progress?
 
 Map side notes (same as #1/#5 label clutter): "UNCLE DARIO" tag covers the "Ranĉo ..." label; the Verda label is garbled under icons; Ferarbaro/Verdkerno zone names overlap the city.
+
+## 7) Map labels overlap — [BACKLOG] (confirmed by user)
+Pics: `pics/01-map-context.jpg`, `pics/03-map-context.jpg`, `pics/04-map-context.jpg`, `pics/05-verda-south-edge.jpg`, `pics/06-map-context.jpg`
+Seen on both laptop and Android, full map and zoomed map. Collected from the side notes under #1, #5, #6:
+- Mission tags ("CAR THIEF", "UNCLE DARIO") sit on top of place names and each other; a hidden yellow tag peeks out behind them.
+- "Verda" city label is garbled under the city icons and the yellow "...LE]" tag.
+- "EXPORT" tag covers "Ranĉo Pinaro" / Verda west labels.
+- East of Verda: "Ranĉo Suno" and "...vigilo" print over each other; "Porto Luma" label runs into its town grid.
+- Zone names (ZONO Ferarbaro / Iron Forest, Verdkerno / Green Core, Marĉfluo) run under city grids, roads and icons.
+- Wanted: labels that push apart, hide or shrink instead of stacking, with mission tags taking priority over minor place names.
