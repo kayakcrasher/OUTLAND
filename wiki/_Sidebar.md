@@ -59,6 +59,7 @@
 - [[Verda Transporto|Verda-Transporto]]
 - [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]]
 - [[Picolando]]
+- [[Marnafto]]
 
 **Sports**
 - [[La Verda Basballigo|La-Verda-Basballigo]]
