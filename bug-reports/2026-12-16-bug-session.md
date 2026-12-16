@@ -117,3 +117,15 @@ Seen in the shots:
 Wanted: paved pads and lots blend into the terrain (no step or hole at the edge), the car can't fall into the seam, and if it does, recovery gets it out.
 
 Side note: banner "La Ora Ankro are driving on Montaj Lupoj in Espera" sits over the bottom-middle of the screen, close to the speedometer (gang news, fine as content).
+
+### #10 follow-up (user + read-only code look, no changes made)
+- User: the car **can't reverse** out, but it **can drive forward**. It just looks very goofy sitting sunk and tilted. Lower severity than "stuck", but the reverse failure is its own problem.
+- Likely the lot is a **highway freight yard** (`src/dev/VerdaWorldKit.cpp` ~2940–2990, branch charming-sagan): each town gets one beside its highway. The 68 m `parking_lot_68.glb` is placed at the terrain height sampled at **its centre only** (`TerrainHeight::sample(centre)`), so on sloping ground one edge floats and the other is buried. That leaves the step the car falls into.
+- Same pattern to inspect when we go (17 `parking_lot_68` placements): freight yards (one per town), the Verda Transporto depot lots (sampled at one point, -560/-54), the Suda Haveno quay lot, town parking blocks, and the La Ringo rest areas (these use a levelled pad, so probably fine; compare them).
+- Fix direction: give every roadside lot a levelled pad like the rest areas (`rest_area_flat`/`rest_area_blend`), or a concrete skirt/bank to the land, and check the drive-in aprons (`HighwayNetwork::drive_ins`) the same way.
+
+### Idea: a facility for each roadside lot (design later)
+User asked to look into designing a facility to go with these spots, so a bare lot isn't just a slab by the road. Options to weigh:
+- Freight yard office + weighbridge + loading dock (ties into trucking jobs).
+- Small truck stop: diesel island, snack kiosk, toilets, a few rig bays (lighter cousin of La Ringo).
+- Town-specific: fish/cold store near Suda Haveno (fishing in v0.5), timber yard near Ferarbaro, farm co-op near the ranches.
