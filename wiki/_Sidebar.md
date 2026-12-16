@@ -28,6 +28,7 @@
 - [[Sovaĝejo|Sovagejo]]
 - [[Sovaĝa Monto|Sovaga-Monto]]
 - [[Supra Sovaĝejo|Supra-Sovagejo]]
+- [[Borda Vojo|Borda-Vojo]]
 - [[Fajrejo]]
 
 **National History and Brotherhoods**
