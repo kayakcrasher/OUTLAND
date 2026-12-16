@@ -8,6 +8,9 @@
 #include <raymath.h>
 #include <algorithm>
 #include <array>
+#include <optional>
+#include <string>
+#include <vector>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -26,6 +29,13 @@ float measure(const Font* font, const char* value, float size) {
 }
 void centred(const Font* font, const char* value, Vector2 at, float size, Color color) {
     text(font, value, {at.x - measure(font, value, size) / 2, at.y - size / 2}, size, color);
+}
+// Map labels are laid out last, most important first: each tries a few spots round its anchor and
+// takes the first that is clear of the labels and icons already down (else it is left off).
+struct Label { std::string text; Vector2 anchor; float size, gap; Color colour; bool boxed, shadow, may_hide; };
+bool overlaps(const Rectangle& r, const std::vector<Rectangle>& taken) {
+    for (const auto& t : taken) if (CheckCollisionRecs(r, t)) return true;
+    return false;
 }
 void button(Rectangle r, const char* label, bool active, const Font* font, float s) {
     DrawRectangleRounded(r, .25F, 6, active ? accent : Color{46, 58, 48, 255});
@@ -229,15 +239,19 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
         const auto c = to_map(area, -extent, g), d = to_map(area, extent, g);
         DrawLineEx(c, d, 1, Color{255, 255, 255, 28});
     }
-    // Zone names over their land.
+    // Zone names over their land (placed with the other labels, last).
+    struct ZoneName { std::string name, meaning; Vector2 at; };
+    std::vector<ZoneName> zones;
+    std::vector<Label> towns_named, leads;
+    std::vector<Rectangle> icons;   // dots and glyphs: no label lies over one
+    std::vector<Rectangle> streets; // towns' street grids: no zone name lies over one
     for (std::size_t z = 0; z < zone_labels_.size(); ++z) {
         const auto& info = world::zones::zones[z];
         auto at = to_map(area, zone_labels_[z].x, zone_labels_[z].y);
         const std::string name = "ZONO " + std::string(info.name);
         const float half = measure(font, name.c_str(), 22 * s) / 2 + 6 * s;
         at.x = std::clamp(at.x, area.x + half, area.x + area.width - half);
-        centred(font, name.c_str(), {at.x, at.y - 30 * s}, 22 * s, Color{255, 255, 255, 150});
-        centred(font, std::string(info.meaning).c_str(), {at.x, at.y - 10 * s}, 14 * s, Color{255, 255, 255, 120});
+        zones.push_back({name, std::string(info.meaning), at});
     }
     // Roads, drawn the way a printed map draws them: a dark casing under a lighter fill, round at
     // every joint (the network is many short straight pieces - square ends left notches at each
@@ -330,11 +344,18 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
         const auto at = to_map(area, town.center.x, town.center.z);
         DrawCircleV(at, 6 * s, Color{250, 248, 236, 255});
         DrawCircleLinesV(at, 6 * s, Color{30, 30, 30, 255});
-        // Names read to the right of their dot unless that would run off the map.
-        const float wide = measure(font, town.name.c_str(), 18 * s);
-        const float label_x = at.x + 9 * s + wide > area.x + area.width - 4 ? at.x - 9 * s - wide : at.x + 9 * s;
-        text(font, town.name.c_str(), {label_x + 1, at.y - 8 * s}, 18 * s, Color{0, 0, 0, 170});
-        text(font, town.name.c_str(), {label_x, at.y - 9 * s}, 18 * s, ink);
+        icons.push_back({at.x - 7 * s, at.y - 7 * s, 14 * s, 14 * s});
+        // Its streets (not the highways through it): zone names keep off a town.
+        float x0 = 1e9F, y0 = 1e9F, x1 = -1e9F, y1 = -1e9F;
+        for (const auto& road : town.roads) {
+            if (road.type == world::RoadType::Highway) continue;
+            for (const auto& p : {road.start, road.end}) {
+                const auto q = to_map(area, p.x, p.z);
+                x0 = std::min(x0, q.x); y0 = std::min(y0, q.y); x1 = std::max(x1, q.x); y1 = std::max(y1, q.y);
+            }
+        }
+        if (x1 > x0 && x1 - x0 < area.width * .3F && y1 - y0 < area.height * .3F) streets.push_back({x0 - 2 * s, y0 - 2 * s, x1 - x0 + 4 * s, y1 - y0 + 4 * s});
+        towns_named.push_back({town.name, at, 18 * s, 9 * s, ink, false, true, true});
     }
     // The bus line: stops (H) and the buses on their way.
     for (const auto& stop : view.stops) {
@@ -436,12 +457,62 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
             const auto at = to_map(area, mark.at.x, mark.at.z);
             if (!CheckCollisionPointRec(at, area)) continue;
             hud::draw_glyph(mark.glyph, at, (mark.lead ? 8.0F : 6.0F) * s, mark.colour);
-            if (mark.lead && !mark.label.empty()) {
-                const float lx = at.x + 12 * s;
-                DrawRectangleRounded({lx - 3 * s, at.y - 9 * s, measure(font, mark.label.c_str(), 14 * s) + 6 * s, 18 * s}, .3F, 4, Fade(BLACK, .6F));
-                text(font, mark.label.c_str(), {lx, at.y - 7 * s}, 14 * s, mark.colour);
+            const float r = (mark.lead ? 8.0F : 5.0F) * s;
+            icons.push_back({at.x - r, at.y - r, 2 * r, 2 * r});
+            if (mark.lead && !mark.label.empty()) leads.push_back({mark.label, at, 14 * s, 12 * s, mark.colour, true, false, false});
+        }
+    {
+        // The labels: the way to go first (never left off), then the places, then the zones.
+        std::vector<Rectangle> taken = icons;
+        const auto place = [&](const Label& l) {
+            const float w = measure(font, l.text.c_str(), l.size) + (l.boxed ? 6 * s : 2 * s), h = l.size + (l.boxed ? 4 * s : 0);
+            const Vector2 a = l.anchor;
+            const Vector2 spots[]{
+                {a.x + l.gap, a.y - h / 2}, {a.x - l.gap - w, a.y - h / 2},        // right, left
+                {a.x - w / 2, a.y - l.gap - h}, {a.x - w / 2, a.y + l.gap},        // above, below
+                {a.x + l.gap, a.y - h * 1.5F - 2 * s}, {a.x + l.gap, a.y + h * .5F + 2 * s},   // right, a row up / down
+                {a.x - l.gap - w, a.y - h * 1.5F - 2 * s}, {a.x - l.gap - w, a.y + h * .5F + 2 * s},
+                {a.x + l.gap, a.y - h * 2.5F - 4 * s}, {a.x + l.gap, a.y + h * 1.5F + 4 * s},
+            };
+            for (const auto& p : spots) {
+                const Rectangle r{p.x, p.y, w, h};
+                if (r.x < area.x + 2 || r.x + r.width > area.x + area.width - 2 || r.y < area.y + 2 || r.y + r.height > area.y + area.height - 2) continue;
+                // (Its own dot is not in the way.)
+                std::vector<Rectangle> others;
+                for (const auto& t : taken) if (!CheckCollisionPointRec(a, t)) others.push_back(t);
+                if (!overlaps(r, others)) { taken.push_back(r); return std::optional<Vector2>(p); }
+            }
+            if (l.may_hide) return std::optional<Vector2>{};
+            taken.push_back({spots[0].x, spots[0].y, w, h});
+            return std::optional<Vector2>(spots[0]);
+        };
+        std::vector<std::pair<const Label*, Vector2>> down;
+        for (const auto& l : leads) if (const auto p = place(l)) down.push_back({&l, *p});
+        for (const auto& l : towns_named) if (const auto p = place(l)) down.push_back({&l, *p});
+        // Zones: the name and its meaning, centred where their land is widest, nudged up or down
+        // clear of everything else, and left off if there is no room.
+        taken.insert(taken.end(), streets.begin(), streets.end());
+        for (const auto& z : zones) {
+            const float w = std::max(measure(font, z.name.c_str(), 22 * s), measure(font, z.meaning.c_str(), 14 * s)), h = 40 * s;
+            for (const float dy : {0.0F, -24.0F, 24.0F, -48.0F, 48.0F, -72.0F, 72.0F}) {
+                const Rectangle r{z.at.x - w / 2, z.at.y - 41 * s + dy * s, w, h};
+                if (overlaps(r, taken)) continue;
+                taken.push_back(r);
+                centred(font, z.name.c_str(), {z.at.x, z.at.y - 30 * s + dy * s}, 22 * s, Color{255, 255, 255, 150});
+                centred(font, z.meaning.c_str(), {z.at.x, z.at.y - 10 * s + dy * s}, 14 * s, Color{255, 255, 255, 120});
+                break;
             }
         }
+        for (const auto& [l, p] : down) {
+            if (l->boxed) {
+                DrawRectangleRounded({p.x, p.y, measure(font, l->text.c_str(), l->size) + 6 * s, l->size + 4 * s}, .3F, 4, Fade(BLACK, .6F));
+                text(font, l->text.c_str(), {p.x + 3 * s, p.y + 2 * s}, l->size, l->colour);
+            } else {
+                if (l->shadow) text(font, l->text.c_str(), {p.x + 1, p.y + 1}, l->size, Color{0, 0, 0, 170});
+                text(font, l->text.c_str(), p, l->size, l->colour);
+            }
+        }
+    }
     if (pin_) {
         const auto at = to_map(area, pin_->x, pin_->z);
         const auto from = to_map(area, view.player.x, view.player.z);

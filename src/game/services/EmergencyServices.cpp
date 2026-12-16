@@ -329,6 +329,21 @@ void EmergencyServices::after_suspect(Unit& u, const ServicesFrame& frame, vehic
             if (distance < u.gap - 1) { u.gap = distance; u.stalled = 0; }
             else u.stalled += frame.dt;
             if (distance > 80 || (u.stalled > 4 && distance > 16)) { dispatch(u, them.position, true, cars); break; }
+            {
+                // A police car pulls a driver over from behind: one that has got ahead of them (or
+                // met them head on) swings round to their tail first, not stopping across their nose
+                // in the lane. (u.unseen counts how long it's been at it: after 8 s it settles for
+                // where it is.)
+                const Vector3 forward{std::sin(a), 0, std::cos(a)};
+                const float ahead = (car.position.x - them.position.x) * forward.x + (car.position.z - them.position.z) * forward.z;
+                if (ahead > -2 && distance < 30 && u.unseen < 8) {
+                    u.unseen += frame.dt;
+                    u.scene = 0;
+                    const Vector3 tail{them.position.x - forward.x * 11, them.position.y, them.position.z - forward.z * 11};
+                    chase(u, cars, tail, Vector3{}, frame.dt);
+                    break;
+                }
+            }
             // On their bumper for a couple of seconds and they pull over.
             u.scene = distance < 14 ? u.scene + frame.dt : std::max(0.0F, u.scene - frame.dt);
             if (u.scene > 2.0F || (distance < 16 && std::abs(them.speed) < 1)) {

@@ -7891,7 +7891,7 @@ void Renderer::run() {
                         if(news.pay>0) {loot_session.economy().money+=news.pay;loot_session.changed();gun_audio.kill_confirm();}
                         if(news.crime) street_robbery=true;
                         if(news.started) gun_audio.zone_warning();
-                        if(!news.said.empty()) show(news.said,news.started ? 8.0F : 5.0F);
+                        if(!news.said.empty()) show(news.said,news.started ? 3.0F : 5.0F,false,!news.started);
                     }
                     if(police_camp.placed()) {
                         police_camp.update(dt,feet,weapons.events().shots);

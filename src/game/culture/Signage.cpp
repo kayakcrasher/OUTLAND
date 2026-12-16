@@ -26,6 +26,10 @@ using life::PlaceKind;
 constexpr Vector3 wind{.8F, 0, .6F};
 
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
+// Is a sign of `kind` already standing within 14 m of `at`?
+bool crowded(const Signage& out, Vector3 at, SignKind kind) {
+    return std::any_of(out.signs.begin(), out.signs.end(), [&](const Sign& sign) { return sign.kind == kind && flat(sign.position, at) < 14; });
+}
 
 // Verda City's limit, from its centre: a rounded box (a superellipse) round all of it - downtown,
 // Norda Kvartalo and the garden quarter to the north, the south row, Okcidenta Verda and the
@@ -573,7 +577,9 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
             entry.front = {{"BONVENON AL", .34F}, {upper(name), .85F}, {capital ? "ĈEFURBO DE VERDA" : "RESPUBLIKO VERDA", .28F}};
             entry.back = {{"ĜIS REVIDO!", .55F}};
             entry.max_width = 6.5F;
-            out.signs.push_back(std::move(entry));
+            // Two places' borders can meet on one road (a ranch beside a town, a highway past
+            // both): one welcome board per spot, never two standing in each other.
+            if (!crowded(out, p, SignKind::TownEntry)) out.signs.push_back(std::move(entry));
 
             // Onward: the towns this road is the best way to, nearest first.
             std::vector<std::pair<float, std::size_t>> onward;
@@ -601,7 +607,7 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
             }
             const float rows = static_cast<float>(distance.front.size());
             distance.position = {q.x, ground(region, q, c.y) + distance.post + rows * .22F + .15F, q.z};
-            out.signs.push_back(std::move(distance));
+            if (!crowded(out, q, SignKind::Distance)) out.signs.push_back(std::move(distance));
         }
     }
 }
@@ -1118,6 +1124,25 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     mountain_signs(region, out);
     county_signs(region, out);
     harbour_signs(region, out);
+    // Roadside boards never stand in each other: a welcome or distance board within 14 m of a
+    // highway sign, or of another welcome or distance board, is left out (the first one stays).
+    {
+        const auto roadside = [](SignKind k) { return k == SignKind::TownEntry || k == SignKind::Distance || k == SignKind::Highway; };
+        std::vector<Sign> kept;
+        kept.reserve(out.signs.size());
+        for (auto& sign : out.signs) {
+            if (sign.kind == SignKind::TownEntry || sign.kind == SignKind::Distance) {
+                const bool clash = std::any_of(out.signs.begin(), out.signs.end(), [&](const Sign& other) {
+                    return other.kind == SignKind::Highway && flat(other.position, sign.position) < 14;
+                }) || std::any_of(kept.begin(), kept.end(), [&](const Sign& other) {
+                    return roadside(other.kind) && flat(other.position, sign.position) < 14;
+                });
+                if (clash) continue;
+            }
+            kept.push_back(std::move(sign));
+        }
+        out.signs = std::move(kept);
+    }
     for (auto& sign : out.signs)
         std::erase_if(sign.front, [](const SignLine& line) {return line.text.empty();});
     return out;
