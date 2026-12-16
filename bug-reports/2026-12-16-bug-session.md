@@ -102,3 +102,18 @@ Seen: when the STREET · AMBUSH job started, the same text appeared in two place
 - the yellow mission panel top-left ("STREET · AMBUSH · 230 m / Gunmen waiting on the road ahead...")
 - a full-width banner across the middle of the screen ("AMBUSH: Gunmen waiting on the road ahead...") sitting right over the player's car.
 Wanted: show it once. Keep the panel; make the banner short (just "AMBUSH"), brief, and placed where it doesn't cover the car or touch controls.
+
+## 10) HIGH PRIORITY: car sinks and gets wedged at the edge of a paved lot — [BACKLOG]
+Build: phone run, fresh test build (includes the "stuck recovery" fix, still happened)
+Pics: `pics/10-car-stuck-in-lot-edge-a.jpg` (12:32), `pics/10-car-stuck-in-lot-edge-b.jpg` (12:34), `pics/10-map-context.jpg`
+Location: by Ranĉo Kanoj, where the south road meets the ring road (map arrow), heading NW (~327–334°), MON 12:32–12:34. Next to a big paved parking lot beside the road.
+
+Seen in the shots:
+- The player's pickup sits at 0 km/h, tilted ~20°, with one side sunk below the grass line where the dark paved access area meets the terrain.
+- Two minutes later it's still wedged, now at a steeper angle: it rocks but can't drive out.
+- The paved area is a flat slab laid over sloping ground, so its edge leaves a step/seam that the wheels drop into. Same family as #2 (La Ringa dip) and #3/#6 (ground vs road surface mismatch).
+- Stuck recovery didn't kick in (or doesn't cover this case).
+
+Wanted: paved pads and lots blend into the terrain (no step or hole at the edge), the car can't fall into the seam, and if it does, recovery gets it out.
+
+Side note: banner "La Ora Ankro are driving on Montaj Lupoj in Espera" sits over the bottom-middle of the screen, close to the speedometer (gang news, fine as content).
