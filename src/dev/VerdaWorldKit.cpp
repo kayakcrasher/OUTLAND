@@ -2580,41 +2580,6 @@ void state_prison(Kit& kit, world::VerdaRegion& region) {
     kit.add_roads({owner->roads.back()});
 }
 
-// ------------------------------------------------------------------ smugglers' jetties
-// Where contraband comes ashore (Explore's SMUGGLE job): a jetty on the open shore with a coaster
-// alongside (city kit civic/smugglers_jetty.glb), at the end of a gravel track down from Suda
-// Haveno's south street. (At Porto Luma they land at the fishers' jetty: cargo_terminal.) The deck stands 2.2 m over
-// the sea; the model's land end is its -Z.
-void smugglers_jetties(Kit& kit, world::VerdaRegion& region) {
-    struct Spot { const char* town; Vector3 start, dir; };
-    const Vector3 port = site("port_luma"), haven = site("south_haven");
-    const float edge = pitch + street * .5F + 40;
-    (void)port;   // (Porto Luma's is the fishers' jetty on the quay now: cargo_terminal)
-    for (const Spot& spot : {Spot{"south_haven", {haven.x + 40, 0, haven.z + edge}, {0, 0, 1}}}) {
-        auto* town = settlement(region, spot.town);
-        if (!town) continue;
-        const float deck = world::layout::sea_level + 2.2F;
-        Vector3 shore = spot.start;
-        for (float t = 0; t < 600; t += 1) {
-            const Vector3 p = Vector3Add(spot.start, Vector3Scale(spot.dir, t));
-            if (world::terrain::TerrainHeight::sample(p.x, p.z) <= deck) { shore = p; break; }
-        }
-        if (Vector3Distance(shore, spot.start) < 20) continue;
-        const float yaw = std::atan2(spot.dir.x, spot.dir.z) * RAD2DEG;
-        const Vector3 track_end = Vector3Subtract(shore, Vector3Scale(spot.dir, 3));
-        for (auto& owner : region.runtime_settlements())
-            kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
-                if (!a.vehicle.definition.empty()) return false;
-                const Vector3 d = Vector3Subtract(a.position, spot.start);
-                const float along = d.x * spot.dir.x + d.z * spot.dir.z, across = std::abs(d.x * spot.dir.z - d.z * spot.dir.x);
-                return along > 2 && along < Vector3Distance(spot.start, shore) + 30 && across < 9;
-            }));
-        town->roads.push_back({spot.start, track_end, 6, world::RoadType::Dirt});
-        kit.add_roads({town->roads.back()});
-        const Vector3 centre = Vector3Add(shore, Vector3Scale(spot.dir, 22));
-        kit.put(city + "civic/smugglers_jetty.glb", {centre.x, deck - 10, centre.z}, yaw, false);   // (the game finds the pickup from it)
-    }
-}
 
 // ------------------------------------------------------------------ Porto Luma's quay
 // Kargohaveno de Porto Luma (layout::cargo_*): a ramp from the quay road down to the quay at the
@@ -4526,6 +4491,11 @@ void suda_harbour(Kit& kit, world::VerdaRegion& region) {
         kit.put(suda + "trawler_" + hulls[n++ % 3] + ".glb", {x, L::sea_level, L::suda_quay_z1 + 2.8F}, 90, false, false);
     kit.put(suda + "rowing_boats.glb", {92, L::sea_level, L::suda_quay_z1 + 2.2F}, 90, false, false);
     kit.put(suda + "rowing_boats.glb", {72.5F, L::sea_level, L::suda_quay_z1 + 34}, 0, false, false);
+    // Fiŝista Kajo, the fishers' jetty, off the quay's east end past the last trawler: its deck
+    // level with the quay, so the quay lane runs straight onto it - Suda Haveno's working dock
+    // (trawlers alongside, fish boxes, the fish stall), where the smugglers land too, after dark.
+    // (It was a lone jetty down a dirt track off the beach to the east: bug 8, 2026-12-16.)
+    kit.put(city + "civic/fishers_jetty.glb", {286, quay - 10, L::suda_quay_z1 + 22}, 0, false);   // (solid: walk out on it)
     // The breakwater from the quay's west end, the lighthouse on its head.
     const Vector3 mole{L::suda_quay_x0 + 4, quay, L::suda_quay_z1};
     if (kit.put(suda + "breakwater.glb", mole, 0, false))
@@ -4663,7 +4633,6 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     ranches(kit, region);
     // After them (new pieces only): the state prison and the smugglers' jetties.
     state_prison(kit, region);
-    smugglers_jetties(kit, region);
     // After those (new pieces only): Porto Luma's cargo terminal and Verda Transporto's depot.
     cargo_terminal(kit, region);
     freight_depot(kit, region);

@@ -87,7 +87,13 @@ Seen on both laptop and Android, full map and zoomed map. Collected from the sid
 - Zone names (ZONO Ferarbaro / Iron Forest, Verdkerno / Green Core, Marĉfluo) run under city grids, roads and icons.
 - Wanted: labels that push apart, hide or shrink instead of stacking, with mission tags taking priority over minor place names.
 
-## 8) Smugglers' dock is cut off from Suda Haveno — make it a normal dock — [BACKLOG]
+## 8) Smugglers' dock is cut off from Suda Haveno — make it a normal dock — [FIXED]
+
+Fixed: the lone jetty and its dirt track off the beach are gone. Fiŝista Kajo, the fishers' jetty
+(the same working dock Porto Luma has: trawlers alongside, fish boxes, nets, a fish stall), now
+runs off the east end of the new harbour quay, its deck level with the quay, so the harbour lane
+leads straight onto it: one waterfront. Smugglers still land there after dark (the contraband
+run picks it up as before). Screenshot: pics/08-fishers-jetty.png.
 Build: phone run, fresh test build
 Pics: `pics/08-smugglers-dock.jpg`, map: `pics/06-map-context.jpg` (player arrow at the dock, SW of Suda Haveno)
 Location: the beach west of the Suda Haveno harbour, heading SE (~157°), MON 11:53.

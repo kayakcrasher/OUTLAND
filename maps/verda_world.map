@@ -6533,7 +6533,7 @@ ASSET "creator_verda_kit_roof_slab_kit488" 4 "assets/verda/kit/roof_slab_3x3.glb
 ASSET "creator_verda_kit_roof_slab_kit489" 4 "assets/verda/kit/roof_slab_3x3.glb" 1322.75439 9 -841.207092 3 0.100000001 3 302.15625 255 255 255 255 80 80 80 255 1
 ASSET "creator_verda_kit_roof_slab_kit490" 4 "assets/verda/kit/roof_slab_3x3.glb" 1320.2146 9 -839.610413 3 0.100000001 3 302.15625 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_state_prison_kit1" 0 "assets/verda/city/civic/state_prison.glb" 1290 6 1290 84 11.5 64 45 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_smugglers_jetty_kit1" 4 "assets/verda/city/civic/smugglers_jetty.glb" 340 -39.7999992 2177 18 19 44 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_fishers_jetty_kit2" 4 "assets/verda/city/civic/fishers_jetty.glb" 286.850006 -39 2166.30005 18 19 56 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_quay_apron_kit1" 4 "assets/verda/city/civic/quay_apron.glb" 2208.25 -41.9799995 -470 60.5 14 112 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_parking_lot_68_kit9" 4 "assets/verda/city/ground/parking_lot_68.glb" 2204 -27.9899998 -378 68 0.150000006 68 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_fishers_jetty_kit1" 4 "assets/verda/city/civic/fishers_jetty.glb" 2266.30005 -38 -360.850006 18 19 56 90 255 255 255 255 80 80 80 255 1
@@ -18633,7 +18633,6 @@ ROAD 242.192383 0 1723.80762 246 0 1733 7.25 2
 ROAD 246 0 1733 242.192383 0 1742.19238 7.25 2
 ROAD 242.192383 0 1742.19238 233 0 1746 7.25 2
 ROAD 1060.66016 0 1060.66016 1265.95837 0 1265.95837 7 2
-ROAD 340 0 1926 340 0 2152 6 0
 ROAD 220 0 1920 70 0 2110 9 2
 ROAD 70 0 2110 292 0 2110 8 2
 ROAD 124.500931 0 1670.02039 174 0 1680 8 2
