@@ -143,3 +143,17 @@ User asked to look into designing a facility to go with these spots, so a bare l
 - Freight yard office + weighbridge + loading dock (ties into trucking jobs).
 - Small truck stop: diesel island, snack kiosk, toilets, a few rig bays (lighter cousin of La Ringo).
 - Town-specific: fish/cold store near Suda Haveno (fishing in v0.5), timber yard near Ferarbaro, farm co-op near the ranches.
+
+## 11) Freight rig drives through the player's car; can't rob or steal it — [FIXED]
+Build: phone run, test build
+Pic: `pics/11-semi-truck-no-rob.jpg` (MON 13:13, on a mugging callout, east of Verda)
+
+Seen: the player parked in front of a Verda Transporto semi to stop it. The rig drove straight through the car. The player couldn't rob it or get into the cab.
+
+Cause (code):
+- `Freight::update`: a rig held up for 20 s by a stopped car started "edging round" it for 10 s by ignoring stopped cars. A rig follows its line and can't steer, so edging round meant driving through, the player's own car included.
+- A running rig is moved kinematically (`VehicleSystem::glide`), and `VehicleSystem::nearest` skips kinematic vehicles, so USE never found the cab.
+
+Fix:
+- A rig never drives through the player's car, nor any car within 120 m of the player. It stops behind it and waits. It still edges past a stalled car out of sight.
+- A rig stopped on its run (held up, or at a stop) can be boarded (`VehicleSystem::set_boardable`). USE pulls the trucker out: "the rig and its load are yours". It counts as assault and car theft.

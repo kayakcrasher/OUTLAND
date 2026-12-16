@@ -252,6 +252,7 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         const auto* asset = cars.asset(region, rig.vehicle);
         if (!asset || asset->vehicle.destroyed || (taken && taken->id == rig.vehicle)) {
             cars.release(rig.vehicle);
+            cars.set_boardable(rig.vehicle, false);
             rig.running = false;
             continue;
         }
@@ -286,9 +287,16 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         if (npcs) for (const auto& actor : npcs->actors())
             if (actor.active && actor.state != characters::NpcState::Dead && !actor.hidden) look(actor.position, 2.0F);
         // Cars: a car parked at the kerb may stand a hand's width into the lane - the rig squeezes
-        // past; one stopped in the lane for long, it edges round.
-        for (const auto& other : cars.vehicles())
-            if (other.id != rig.vehicle && (rig.passing <= 0 || std::abs(other.speed) > .3F)) look(other.position, std::abs(other.speed) > .3F ? 2.0F : 1.7F);
+        // past; one stopped in the lane for long, it edges round - but never through the player's
+        // car, nor any car where the player can see it (a rig can't steer off its line: "edging
+        // round" passes through, which is only for a stalled car out of sight).
+        const bool watched = flat(player, rig.position) < 120;
+        for (const auto& other : cars.vehicles()) {
+            if (other.id == rig.vehicle) continue;
+            const bool moving = std::abs(other.speed) > .3F;
+            const bool mine = taken && taken->id == other.id;
+            if (rig.passing <= 0 || moving || mine || watched) look(other.position, moving || mine ? 2.0F : 1.7F);
+        }
         rig.blocked = nearest < 1e8F;
         rig.waited = rig.blocked && rig.speed < .3F ? rig.waited + dt : 0;
         if (rig.waited > 20) { rig.passing = 10; rig.waited = 0; }
@@ -342,7 +350,11 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         pose(rig, rig.progress, rig.position, rig.yaw, steering);
         if (!cars.glide(region, rig.vehicle, rig.position, rig.yaw, rig.speed, steering, dt)) {
             cars.release(rig.vehicle);
+            cars.set_boardable(rig.vehicle, false);
             rig.running = false;
+        } else {
+            // Stopped (held up, or at a stop): the cab door opens - the trucker can be pulled out.
+            cars.set_boardable(rig.vehicle, rig.speed < 1);
         }
     }
 }

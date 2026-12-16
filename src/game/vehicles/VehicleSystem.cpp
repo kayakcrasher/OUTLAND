@@ -363,7 +363,7 @@ int VehicleSystem::nearest(const world::VerdaRegion &r, Vector3 p, float radius)
     for (std::size_t i = 0; i < vehicles_.size(); ++i) {
         const auto *a = asset(r, vehicles_[i].id);
         if (!a || !a->vehicle.enabled || a->vehicle.destroyed || parts_donor(a->vehicle.marker) || (for_sale(a->vehicle.marker) && !showroom_open_) ||
-            kinematic_.contains(vehicles_[i].id))
+            (kinematic_.contains(vehicles_[i].id) && !boardable_.contains(vehicles_[i].id)))
             continue;
         // (Not a car on another level of a parking garage, above or below: within reach of its doors.)
         if (std::abs(p.y - a->position.y) > 2.2F) continue;

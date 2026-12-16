@@ -143,10 +143,13 @@ class VehicleSystem {
     bool place(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw);
     // Kinematic driving (a bus line): someone else moves the vehicle along its path each frame,
     // with this speed and steering for the wheels; physics leaves it alone until release().
-    // Kinematic vehicles can't be entered.
+    // Kinematic vehicles can't be entered (unless set_boardable).
     bool glide(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw,
                float speed, float steering, float dt);
-    void release(std::string_view id) { kinematic_.erase(std::string(id)); }
+    void release(std::string_view id) { kinematic_.erase(std::string(id)); boardable_.erase(std::string(id)); }
+    // A gliding vehicle stopped where someone can walk up to it (a rig held up in the road): its
+    // door can be opened - the driver pulled out - though it is still gliding.
+    void set_boardable(std::string_view id, bool on) { if (on) boardable_.insert(std::string(id)); else boardable_.erase(std::string(id)); }
     bool kinematic(std::string_view id) const { return kinematic_.contains(std::string(id)); }
     void bind_occupant_damage(std::function<void(float)> damage) {
         occupant_damage_ = std::move(damage);
@@ -191,6 +194,7 @@ class VehicleSystem {
     VehicleInput input_{};
     std::unordered_set<std::string> kinematic_;
     std::unordered_set<std::string> held_;
+    std::unordered_set<std::string> boardable_;
     std::function<bool(std::string_view, Vector3, Vector3, float)> barrier_;
     std::function<float(Vector3, float)> surface_;
 };
