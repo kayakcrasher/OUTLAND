@@ -24,3 +24,12 @@ Seen in the shots:
 - Likely cause to check later: cars can't get over the dip/onto the ramp, or have no exit path from the lot, so they stack.
 
 Side note (not a bug, later task): redo the La Ringa building ("La Frateco de Kamionistoj" / "La Ringo").
+
+## 3) Grass in road — [BACKLOG]
+Pics: `pics/03-grass-in-road.jpg`, `pics/03-map-context.jpg`
+Location: Ranĉo Montaro junction (ring highway × Espera–Verda road), heading SW (~214°), MON 09:57.
+
+Seen in the shots:
+- Grass shows through the dark asphalt access road where it meets the raised highway: a green patch sits in the road surface at the joint with the embankment.
+- The access road also looks like a flat dark plane laid on the grass, with no shoulder or blend into the highway edge.
+- Related: `pics/02-la-ringa-highway-backup.jpg` shows a grass island poking through the La Ringa ramp loop too. Probably the same ground-over-road problem.
