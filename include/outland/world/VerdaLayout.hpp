@@ -68,12 +68,14 @@ inline constexpr bool in_downtown(float x, float z) { return x > -downtown_half_
 // Verda Transporto's freight yards beside the highway outside the four county towns (the world
 // kit's freight_yards()): the loop's centre and the way out from the highway to it. Each stands on
 // its own level pad (TerrainHeight), paved over, so the loop and the yard read as a real yard.
-struct FreightYard { const char* town; Vector3 centre; Vector3 out; };
+// `level`: the pad's height, the highway's where the yard's road joins it, so the way in is level
+// (no bank to climb or drop off between the highway and the yard); below -50, the land's own.
+struct FreightYard { const char* town; Vector3 centre; Vector3 out; float level{-100}; };
 inline constexpr FreightYard freight_yards[]{
     {"village_espera", {-61.4F, 0, -1430}, {-1, 0, 0}},
-    {"port_luma", {1368.23F, 0, -410.74F}, {-.3473F, 0, -.9377F}},
-    {"south_haven", {301.66F, 0, 1383.58F}, {.9795F, 0, -.2016F}},
-    {"west_roka", {-1366.57F, 0, 410.68F}, {.2359F, 0, .9718F}},
+    {"port_luma", {1368.23F, 0, -410.74F}, {-.3473F, 0, -.9377F}, 3.0F},
+    {"south_haven", {301.66F, 0, 1383.58F}, {.9795F, 0, -.2016F}, -.5F},
+    {"west_roka", {-1366.57F, 0, 410.68F}, {.2359F, 0, .9718F}, 10.8F},
 };
 inline constexpr float freight_yard_flat_radius = 48, freight_yard_blend = 40;
 inline constexpr Vector3 prison_center{1290, 0, 1290};

@@ -396,11 +396,12 @@ float TerrainHeight::land(
         }
         // The Vakeroj's ranches and the stockyard: a level pad round each farm (world/Ranches.hpp).
         // `level` (when given): level with that point's pad instead of its own.
-        const auto level_pad=[&](Vector3 c,float flat,float band,const Vector3* level=nullptr) {
+        // `height` (when above -50): that height.
+        const auto level_pad=[&](Vector3 c,float flat,float band,const Vector3* level=nullptr,float height_at=-100) {
             const float d=std::hypot(world_x-c.x,world_z-c.z);
             if(d>=flat+band) return;
             const Vector3 at=level ? *level : c;
-            const float pad=std::max(6.0F,large_hills(at.x,at.z)+rolling_ground(at.x,at.z)+small_variation(at.x,at.z));
+            const float pad=height_at>-50 ? height_at : std::max(6.0F,large_hills(at.x,at.z)+rolling_ground(at.x,at.z)+small_variation(at.x,at.z));
             const float blend=smooth((d-flat)/band);
             height=pad*(1-blend)+height*blend;
         };
@@ -409,7 +410,7 @@ float TerrainHeight::land(
         level_pad(ranches::Frame(ranches::stockyard_gate,ranches::stockyard_up).at(ranches::stockyard_pad_centre),ranches::stockyard_pad_radius,40);
         level_pad(layout::prison_center,layout::prison_flat_radius,45);   // the state prison
         for (const auto& yard:layout::freight_yards)                      // the freight yards
-            level_pad(yard.centre,layout::freight_yard_flat_radius,layout::freight_yard_blend);
+            level_pad(yard.centre,layout::freight_yard_flat_radius,layout::freight_yard_blend,nullptr,yard.level);
         for (const auto& rest:highways::rest_areas())                     // the ring's bar and grills
             level_pad(rest.centre,highways::rest_area_flat,highways::rest_area_blend);
         // The ballparks: level with their towns' pads where they meet (Verda City's stands on its own).
