@@ -225,6 +225,7 @@ add_library(
     src/game/sports/BallGame.cpp
     src/game/sports/GameSim.cpp
     src/game/fishing/Fishing.cpp
+    src/game/boats/Boat.cpp
     src/game/mafia/GangLogos.cpp
     src/game/career/Career.cpp
     src/game/career/Callouts.cpp
@@ -869,6 +870,10 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_fishing_tests PRIVATE outland_render)
     target_compile_options(outland_fishing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_fishing_tests COMMAND outland_fishing_tests)
+    add_executable(outland_boat_tests tests/unit/boats/test_boats.cpp)
+    target_link_libraries(outland_boat_tests PRIVATE outland_render)
+    target_compile_options(outland_boat_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_boat_tests COMMAND outland_boat_tests)
     add_executable(outland_poker_tests tests/unit/casino/test_poker.cpp)
     target_link_libraries(outland_poker_tests PRIVATE outland_render)
     target_compile_options(outland_poker_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -1046,6 +1051,7 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_generated_sedan COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_sedan_model.py" --check)
         add_test(NAME outland_generated_pizza_car COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_pizza_car.py" --check)
         add_test(NAME outland_generated_green_hand_car COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_green_hand_car.py" --check)
+        add_test(NAME outland_generated_boats COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_boat_models.py" --check)
         add_test(NAME outland_generated_furniture COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_furniture.py" --check)
         add_test(NAME outland_generated_gang_outfits COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_gang_outfits.py" --check)
         add_test(NAME outland_generated_grenade_model COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_grenade_model.py" --check)

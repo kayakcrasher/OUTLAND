@@ -1,7 +1,7 @@
 # Fiŝkaptado: fishing from the shore
 
-Status: **step 1 (shore fishing) built**. Steps 2 (boats, water physics) and 3 (the fishing
-career) are planned in `docs/road-to-playable.md`.
+Status: **step 1 (shore fishing) built**. Step 2 (boats, water physics) is built too: see
+`docs/boats.md`. Step 3 (the fishing career) is planned in `docs/road-to-playable.md`.
 
 ## Playing it
 1. **Get a rod.** Buy one at the **Chandlery** on Kajstrato in Suda Haveno (the west end of the

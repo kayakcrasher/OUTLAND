@@ -104,7 +104,8 @@ pots are still to come.)
 - Sell the catch at the Fiŝmerkato, or cook it at home.
 - Homemade models: the rod, the reel, low-poly PSX fish, a cool box.
 
-**Step 2: boats**
+**Step 2: boats** (built: see `docs/boats.md`. The oars don't animate yet, and there's one
+boatyard, at Suda Haveno.)
 - A new vehicle class that floats: it can only go where the sea is deep enough, bobs on the
   swell, leaves a wake, and runs aground in the shallows.
 - Three boats: a rowing boat, a motor dinghy and a trawler (the Suda Haveno trawlers made
@@ -127,7 +128,7 @@ pots are still to come.)
 ## How we work, to make the usage last
 - **Send bugs in batches**, one message per batch: what happened, where (the map coordinates or
   the nearest town and road), a screenshot, and the log if it's a crash.
-- I fix each bug with one commit, run the 122 tests, and push. Release candidates go out by tag,
+- I fix each bug with one commit, run the 126 tests, and push. Release candidates go out by tag,
   so you never wait for me to build anything.
 - Bigger features wait until after v0.5.0 ships.
 

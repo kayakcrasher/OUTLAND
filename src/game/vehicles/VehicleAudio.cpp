@@ -241,7 +241,7 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
     const auto *v = system.driver();
     const auto *a = v ? system.asset(region, v->id) : nullptr;
     const auto *d = a ? system.definition(*a) : nullptr;
-    const bool running = a && d && a->vehicle.engine > 0 && !a->vehicle.destroyed;
+    const bool running = a && d && a->vehicle.engine > 0 && !a->vehicle.destroyed && !d->rowed();   // (oars make no engine note)
     if (system.events().started)
         play(0);
     if (system.events().stopped)

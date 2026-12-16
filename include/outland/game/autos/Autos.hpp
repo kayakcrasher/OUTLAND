@@ -230,6 +230,14 @@ inline constexpr std::array<ForSale, 10> dealer{{
     {"green_hand_gt", "Verda Mano GT", "the island's fastest car", 45000},
 }};
 
+// The Suda Haveno boatyard's stock (docs/boats.md): bought at the desk on the quay, delivered to
+// the berths off it, kept like a car.
+inline constexpr std::array<ForSale, 3> boatyard{{
+    {"boat_rowing", "Rowing boat", "oars: slow and quiet, never runs dry", 1500},
+    {"boat_dinghy", "Motor dinghy", "an outboard: quick across the harbour", 6500},
+    {"boat_trawler", "Fishing trawler", "a working boat: slow, steady, room on deck", 28000},
+}};
+
 // A car the player bought: it is theirs from session to session.
 struct OwnedCar {
     std::string definition;

@@ -23,6 +23,10 @@ EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     else if (d == "sxs") { p.cylinders = 2; p.idle = 1200; p.redline = 7500; p.cvt = true; p.body_hz = 120; p.rasp = .8F; p.gain = .9F; p.pipe = 1.4F; p.muffler = 1400; }
     // The big rig's straight six breathes out of tall stacks; the bus's out of a long pipe under it.
     else if (d == "semi") { p.cylinders = 6; p.diesel = true; p.idle = 600; p.redline = 2100; p.gears = 10; p.body_hz = 52; p.rasp = .2F; p.turbo = .6F; p.gain = 1.8F; p.pipe = 5.0F; p.muffler = 650; p.jake = true; p.air_brakes = true; }
+    // The boats: the dinghy's outboard buzzes (a small two-stroke twin, no gears: the revs follow
+    // the throttle); the trawler's diesel thuds along slow and deep.
+    else if (d == "boat_dinghy") { p.cylinders = 2; p.idle = 1000; p.redline = 5800; p.gears = 1; p.cvt = true; p.body_hz = 140; p.rasp = .7F; p.gain = .9F; p.pipe = 1.0F; p.muffler = 1800; }
+    else if (d == "boat_trawler") { p.cylinders = 6; p.diesel = true; p.idle = 550; p.redline = 1800; p.gears = 1; p.cvt = true; p.body_hz = 48; p.rasp = .2F; p.turbo = .3F; p.gain = 1.4F; p.pipe = 4.0F; p.muffler = 500; }
     else if (d == "bus") { p.cylinders = 6; p.diesel = true; p.idle = 600; p.redline = 2400; p.gears = 6; p.body_hz = 58; p.rasp = .2F; p.turbo = .45F; p.gain = 1.5F; p.pipe = 4.0F; p.muffler = 550; p.air_brakes = true; }
     // The workshop's engines (game::autos::engines): a tune sharpens it; a big block is a V8;
     // turbos whistle, the supercharger whines; the racing engine revs out; bigger diesels pull

@@ -1,4 +1,5 @@
 #include "outland/game/vehicles/VehicleRenderer.hpp"
+#include "outland/world/VerdaLayout.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -292,8 +293,73 @@ VehicleRenderer::Profile VehicleRenderer::profile(const Model& body) {
     return p;
 }
 
+void VehicleRenderer::draw_wakes(const VehicleSystem &system, const world::VerdaRegion &region, Vector3 camera) {
+    // Each boat under way lays foam astern: a broadening, fading V of white on the water, and a
+    // curl of white off her bow.
+    constexpr float life = 5;
+    const float now = system.sea_time();
+    const float sea = world::layout::sea_level + .06F;
+    for (const auto &v : system.vehicles()) {
+        const auto *a = system.asset(region, v.id);
+        const auto *d = a ? system.definition(*a) : nullptr;
+        const auto *b = system.boat(v.id);
+        if (!a || !d || !d->boat() || !b || Vector3DistanceSqr(a->position, camera) > 260 * 260) continue;
+        const float scale = a->size.x / d->width;
+        const float half = d->length * scale * .5F, beam = d->width * scale;
+        auto &trail = wakes_[v.id];
+        const Vector3 stern = VehicleSystem::world_point({0, 0, -half}, a->position, a->rotation_y);
+        if (b->wake > .08F && (trail.empty() || Vector3DistanceSqr(trail.back().at, stern) > 1.2F * 1.2F))
+            trail.push_back({stern, a->rotation_y, now, b->wake, beam});
+        std::erase_if(trail, [&](const Foam &f) { const float age = std::fmod(now - f.born + 3600.0F, 3600.0F); return age > life; });
+        // The V astern: each drop of foam a band across the track, wider and fainter as it ages.
+        for (std::size_t i = 1; i < trail.size(); ++i) {
+            const auto &f0 = trail[i - 1], &f1 = trail[i];
+            const float age0 = std::fmod(now - f0.born + 3600.0F, 3600.0F), age1 = std::fmod(now - f1.born + 3600.0F, 3600.0F);
+            const float w0 = f0.beam * .45F + age0 * .75F, w1 = f1.beam * .45F + age1 * .75F;
+            const auto across = [](float yaw) { return Vector3{std::cos(yaw * DEG2RAD), 0, -std::sin(yaw * DEG2RAD)}; };
+            const Vector3 s0 = across(f0.yaw), s1 = across(f1.yaw);
+            const unsigned char k0 = static_cast<unsigned char>(95 * f0.strength * (1 - age0 / life)),
+                                k1 = static_cast<unsigned char>(95 * f1.strength * (1 - age1 / life));
+            for (const float side : {-1.0F, 1.0F}) {
+                // Two arms: the outer edges of the V, each a strip of foam.
+                const Vector3 a0{f0.at.x + s0.x * side * w0, sea, f0.at.z + s0.z * side * w0};
+                const Vector3 b0{f0.at.x + s0.x * side * (w0 - .45F), sea, f0.at.z + s0.z * side * (w0 - .45F)};
+                const Vector3 a1{f1.at.x + s1.x * side * w1, sea, f1.at.z + s1.z * side * w1};
+                const Vector3 b1{f1.at.x + s1.x * side * (w1 - .45F), sea, f1.at.z + s1.z * side * (w1 - .45F)};
+                const Color c0{240, 244, 246, k0}, c1{240, 244, 246, k1};
+                (void)c1;
+                DrawTriangle3D(a0, a1, b1, c0);
+                DrawTriangle3D(a0, b1, a1, c0);
+                DrawTriangle3D(a0, b1, b0, c0);
+                DrawTriangle3D(a0, b0, b1, c0);
+            }
+            // The churned water down the middle, behind the screw or the oars.
+            const Vector3 m0{f0.at.x, sea, f0.at.z}, m1{f1.at.x, sea, f1.at.z};
+            const float c = .22F * f0.beam * (1 - age0 / life);
+            const Vector3 l0 = Vector3Add(m0, Vector3Scale(s0, c)), r0 = Vector3Subtract(m0, Vector3Scale(s0, c));
+            const Vector3 l1 = Vector3Add(m1, Vector3Scale(s1, c)), r1 = Vector3Subtract(m1, Vector3Scale(s1, c));
+            const Color churn{226, 236, 240, static_cast<unsigned char>(k0 * .5F)};
+            DrawTriangle3D(l0, l1, r1, churn); DrawTriangle3D(l0, r1, l1, churn);
+            DrawTriangle3D(l0, r1, r0, churn); DrawTriangle3D(l0, r0, r1, churn);
+        }
+        // The bow wave: white curling back off either side of her stem.
+        if (b->wake > .15F) {
+            const Vector3 stem = VehicleSystem::world_point({0, 0, half * .92F}, a->position, a->rotation_y);
+            const unsigned char k = static_cast<unsigned char>(200 * b->wake);
+            for (const float side : {-1.0F, 1.0F}) {
+                const Vector3 out = VehicleSystem::world_point({side * beam * (.55F + .35F * b->wake), 0, half * .35F}, a->position, a->rotation_y);
+                const Vector3 in = VehicleSystem::world_point({side * beam * .45F, 0, half * .2F}, a->position, a->rotation_y);
+                const Vector3 p0{stem.x, sea, stem.z}, p1{out.x, sea, out.z}, p2{in.x, sea, in.z};
+                DrawTriangle3D(p0, p1, p2, Color{244, 248, 250, k});
+                DrawTriangle3D(p0, p2, p1, Color{244, 248, 250, k});
+            }
+        }
+    }
+}
+
 void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion &region,
                            Vector3 camera) {
+    draw_wakes(system, region, camera);
     for (const auto &v : system.vehicles()) {
         const auto *a = system.asset(region, v.id);
         const auto *d = a ? system.definition(*a) : nullptr;

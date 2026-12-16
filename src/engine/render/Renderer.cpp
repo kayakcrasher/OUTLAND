@@ -811,6 +811,10 @@ void Renderer::run() {
     int riot_park=-1,riot_team=0;
     double league_bus_sync=0;
     struct StandSeat { bool on{false}; Vector3 at{}; float yaw{0}; } stand_seat;   // the player sitting in the stands
+    // In the sea (docs/boats.md): the player swims - feet game::vehicles::VehicleSystem::swim_depth under the
+    // surface, slower, no gun; JUMP at a quay's edge or a ladder climbs out.
+    bool swimming=false;
+    float swim_hint=0;
     // Fishing from the shore (docs/fishing.md): the round, the catches, where the float is.
     game::fishing::Session fishing;
     game::fishing::Journal fish_journal;
@@ -1058,7 +1062,7 @@ void Renderer::run() {
     std::string store_status,store_prompt;
     // The motor trade (game::autos): Marnafto's pumps, the Meĥanikejo bays, the car lot's desk.
     game::autos::AutoMenu motor_menu;
-    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
+    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
                            Livery,Suspension,Brakes,Horn};
     // The workshop's rows in order (then Repair).
     static constexpr std::array<MotorScreen,13> workshop_rows{MotorScreen::Paint,MotorScreen::Livery,MotorScreen::Engine,MotorScreen::Tires,
@@ -4627,6 +4631,13 @@ void Renderer::run() {
                 interaction_remaining=9;
             }
         }
+        // The Suda Haveno boatyard (on foot, at its desk on the quay's edge): boats for sale.
+        const auto boatyard_desk=[&](Vector3 feet) {
+            namespace L=world::layout;
+            return !vehicles.driver() && verda_region.coastal_layout() && game::rules_for(game_mode).civilian_life &&
+                   std::hypot(feet.x-L::suda_boatyard.x,feet.z-L::suda_boatyard.z)<3.2F && std::abs(feet.y-L::suda_boatyard.y)<1.5F &&
+                   vehicles.nearest(verda_region,feet)<0;   // (a boat alongside: USE boards her; the desk is a step back)
+        };
         // Aŭtovendejo Verda (on foot): the salesman's desk (its site), or a car on show close by (its
         // place in the dealer's list, and its site).
         const auto car_lot_desk=[&](Vector3 feet) {
@@ -4663,6 +4674,7 @@ void Renderer::run() {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             // (The car lot first: its clerk stands by the desk, and the sale is what you came for.)
             if(car_lot_desk(feet)>=0 && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a car (Aŭtovendejo Verda)" : "E - Buy a car (Aŭtovendejo Verda)";
+            if(boatyard_desk(feet) && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a boat (the boatyard)" : "E - Buy a boat (the boatyard)";
             // La Levita: on a platform, the train standing at it (or when the next one comes).
             bool train_here=false;
             if(verda_region.coastal_layout() && !vehicles.driver() && !train_ride.riding() && bus_ride<0 && store_prompt.empty()) {
@@ -5089,7 +5101,8 @@ void Renderer::run() {
                     const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
                     if(vehicles.spawn(verda_region,feet,player.yaw*RAD2DEG,type)) {
                         const auto id=vehicles.last_spawned();
-                        vehicles.place(verda_region,id,feet,player.yaw*RAD2DEG);
+                        // (A boat stays where spawn found water for her, off the quay.)
+                        if(!std::string_view(type).starts_with("boat_")) vehicles.place(verda_region,id,feet,player.yaw*RAD2DEG);
                         const int index=vehicles.find(id);
                         if(index>=0) vehicles.enter(verda_region,index,feet);
                         // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow livery suspension brakes horn": fitted.
@@ -5222,6 +5235,10 @@ void Renderer::run() {
                     title="AŬTOVENDEJO VERDA";subtitle="Drive it home today";back="LEAVE";
                     for(const auto& sale:autos::dealer) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
+                case MotorScreen::Boats:
+                    title="THE BOATYARD";subtitle="Delivered to the berth off the quay - she's yours";back="LEAVE";
+                    for(const auto& sale:autos::boatyard) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
+                    break;
                 default: return;
                 }
                 motor_screen=screen;
@@ -5299,6 +5316,47 @@ void Renderer::run() {
                 interaction_message=std::string("Your new ")+sale.name+" is waiting by the lot's exit. It's yours: it'll be where you leave it";interaction_remaining=6;
                 return nullptr;
             };
+            // The boatyard: a boat for a berth off the quay (the first free one that fits her).
+            const auto sell_boat=[&](int k)->const char* {
+                if(k<0 || k>=static_cast<int>(autos::boatyard.size())) return "?";
+                const auto& sale=autos::boatyard[static_cast<std::size_t>(k)];
+                if(owned_cars.size()>=autos::max_owned) return "That's enough boats and cars for anyone";
+                if(wallet.money<sale.price) return "Not enough kronoj";
+                autos::OwnedCar c;
+                c.definition=sale.definition;
+                c.yaw=90;   // (bow to the east, along the quay)
+                bool placed=false;
+                for(const auto& berth:world::layout::suda_berths) {
+                    c.at=berth;
+                    if(!vehicles.fits(verda_region,c.at,c.yaw,c.definition)) continue;
+                    if((placed=spawn_owned(c))) break;
+                }
+                if(placed) TraceLog(LOG_INFO,"OUTLAND boatyard: %s at %.1f %.1f",c.definition.c_str(),c.at.x,c.at.z);
+                if(!placed) return "The berths are full - take one of your boats out first";
+                wallet.money-=sale.price;loot_session.changed();
+                owned_cars.push_back(c);store_owned();
+                interaction_message=std::string("Your ")+sale.name+" is tied up off the quay. Step down into her and USE";interaction_remaining=6;
+                return nullptr;
+            };
+            if(!driven && !motor_menu.is_open() && boatyard_desk(lot_feet)) {
+                use_available=true;
+                if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                    input_system.player().interact=false;
+                    motor_site=-1;motor_car.clear();
+                    open_motor(MotorScreen::Boats,0);
+                }
+            }
+            // A motor boat stopped alongside the boatyard's berths: the yard fills her tank.
+            if(driven && std::abs(driven->speed)<.6F)
+                if(auto* boat=vehicles.asset(verda_region,driven->id))
+                    if(const auto* type=vehicles.definition(*boat);type && type->boat() && !type->rowed() && boat->vehicle.fuel<.97F &&
+                       std::hypot(boat->position.x-world::layout::suda_boatyard.x,boat->position.z-world::layout::suda_boatyard.z)<40) {
+                        const int cost=autos::fill_cost(boat->vehicle.fuel);
+                        if(wallet.money>=cost) {
+                            boat->vehicle.fuel=autos::fill(boat->vehicle.fuel,wallet.money);loot_session.changed();vehicle_dirty=true;
+                            interaction_message=TextFormat("The boatyard fills your tank - %d kr",cost);interaction_remaining=3;
+                        }
+                    }
             if(at_desk>=0) {
                 use_available=true;
                 if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
@@ -5313,6 +5371,8 @@ void Renderer::run() {
                     if(const char* why=sell(show_car,show_site)) {interaction_message=why;interaction_remaining=3;}
                 }
             }
+            // (Walked off from the boatyard's desk: its list closes.)
+            if(motor_menu.is_open() && motor_screen==MotorScreen::Boats && !boatyard_desk(lot_feet)) leave_motor();
             if(motor_menu.is_open()) {
                 const auto act=motor_menu.input(screen_width,screen_height,IsWindowFocused());
                 auto* car=served();
@@ -5340,7 +5400,7 @@ void Renderer::run() {
                     else if(const auto row=std::find(workshop_rows.begin(),workshop_rows.end(),motor_screen);row!=workshop_rows.end())
                         open_motor(MotorScreen::Workshop,static_cast<int>(row-workshop_rows.begin()));
                     else leave_motor();
-                } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer)) {
+                } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer || motor_screen==MotorScreen::Boats)) {
                     switch(motor_screen) {
                     case MotorScreen::Pump: {
                         const float before=car->vehicle.fuel;
@@ -5397,6 +5457,11 @@ void Renderer::run() {
                     case MotorScreen::Horn: {auto m=mods;m.horn=chosen;fit(m,autos::horns[static_cast<std::size_t>(chosen)].price,"Wired in - give it a toot (H)");open_motor(MotorScreen::Horn,chosen);break;}
                     case MotorScreen::Dealer: {
                         if(const char* why=sell(chosen,motor_site)) {motor_menu.set_status(why);break;}
+                        leave_motor();
+                        break;
+                    }
+                    case MotorScreen::Boats: {
+                        if(const char* why=sell_boat(chosen)) {motor_menu.set_status(why);break;}
                         leave_motor();
                         break;
                     }
@@ -5595,9 +5660,32 @@ void Renderer::run() {
         // few seconds of the pedal down and no way on, RELOAD / R puts it back on the nearest road,
         // in its lane, facing the way it was going, the trailer hitched up behind it again.
         if(const auto* car=vehicles.driver();car && !vehicle_paused) {
-            if(std::abs(pedal_throttle)>.3F && std::abs(car->speed)<.8F) vehicle_stuck+=dt;
+            // (A boat is slow to get going, astern above all: she's stuck only on the bottom, or
+            // pinned dead still against something for twice as long.)
+            if(const auto* boat_state=vehicles.boat(car->id)) {
+                const bool pedal=std::abs(pedal_throttle)>.3F;
+                if(pedal && boat_state->grinding>.2F && std::abs(car->speed)<.4F) vehicle_stuck+=dt;
+                else if(pedal && std::abs(car->speed)<.15F) vehicle_stuck+=dt*.5F;
+                else vehicle_stuck=0;
+            } else if(std::abs(pedal_throttle)>.3F && std::abs(car->speed)<.8F) vehicle_stuck+=dt;
             else if(std::abs(car->speed)>2.5F) vehicle_stuck=0;
-            if(vehicle_stuck>stuck_seconds && controls.reload && game_mode==game::GameMode::Explore) {
+            const auto* stuck_asset=vehicles.asset(verda_region,car->id);
+            const auto* stuck_type=stuck_asset ? vehicles.definition(*stuck_asset) : nullptr;
+            if(vehicle_stuck>stuck_seconds && controls.reload && game_mode==game::GameMode::Explore && stuck_type && stuck_type->boat()) {
+                // Aground for good (or wedged against a quay): towed off into open water nearby,
+                // pointing the way she was.
+                const std::string id=car->id;
+                bool moved=false;
+                for(float r=8;r<=120 && !moved;r+=8)
+                    for(int k=0;k<16 && !moved;++k) {
+                        const float a=k*PI/8;
+                        const Vector3 p{car->position.x+std::sin(a)*r,world::layout::sea_level,car->position.z+std::cos(a)*r};
+                        if(vehicles.fits(verda_region,p,car->yaw,stuck_type->id)) moved=vehicles.place(verda_region,id,p,car->yaw);
+                    }
+                interaction_message=moved ? "Towed off into deeper water" : "Nowhere to tow her - try again in a moment";
+                interaction_remaining=3;
+                if(moved) {vehicle_stuck=0;vehicle_dirty=true;vehicle_renderer.reset_camera();}
+            } else if(vehicle_stuck>stuck_seconds && controls.reload && game_mode==game::GameMode::Explore) {
                 const world::roads::RoadGraph graph(verda_region);
                 const auto spot=graph.nearest(car->position);
                 bool moved=false;
@@ -5840,7 +5928,8 @@ void Renderer::run() {
             } else stand_seat.on=false;
             // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
             // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
-            if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive()) {
+            if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive() && !swimming &&
+               !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open) {
                 const bool rod=loot_session.inventory().count("fishing_rod")>0;
                 const Vector3 ahead{std::sin(player.yaw),0,std::cos(player.yaw)};
                 if(fishing.active()) {
@@ -5849,7 +5938,8 @@ void Renderer::run() {
                         fishing.stop();
                         interaction_message="Rod away";interaction_remaining=1.5F;
                     }
-                } else if(controls.interact && !home_used && rod) {
+                } else if(controls.interact && !home_used && rod &&
+                          vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})<0) {   // (a boat alongside: USE boards her)
                     const float feet_y=player.position.y-1.0F;
                     bool water=false;
                     for(float d=4;d<=30 && !water;d+=2) water=fish_water_at(player.position.x+ahead.x*d,player.position.z+ahead.z*d,feet_y);
@@ -5863,6 +5953,22 @@ void Renderer::run() {
                 }
             } else if(fishing.active()) fishing.stop();
 #ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_BOAT=boat_dinghy: once the game is up, that boat at the first free Suda
+            // Haveno berth, the player at her helm (to check the boats on the water).
+            if(static const char* dev_boat=std::getenv("OUTLAND_DEV_BOAT");dev_boat && GetTime()>90 && !vehicles.driver()) {
+                const std::string type=dev_boat;dev_boat=nullptr;
+                for(const auto& berth:world::layout::suda_berths) {
+                    if(!vehicles.fits(verda_region,berth,90,type)) continue;
+                    if(!vehicles.spawn(verda_region,berth,90,type)) continue;
+                    const auto id=vehicles.last_spawned();
+                    vehicles.place(verda_region,id,berth,90);
+                    const int index=vehicles.find(id);
+                    // (The helm is taken from her side: wherever the player was left standing.)
+                    const Vector3 feet{berth.x,berth.y,berth.z};
+                    TraceLog(LOG_INFO,"OUTLAND_DEV_BOAT: %s at %.0f,%.0f entered %d",type.c_str(),berth.x,berth.z,index>=0 && vehicles.enter(verda_region,index,feet) ? 1 : 0);
+                    break;
+                }
+            }
             // OUTLAND_DEV_FISH=1: a rod and bait in the bag, and the rod out once standing still
             // (to check the pose and the HUD).
             if(static bool dev_fish=[]{const char* v=std::getenv("OUTLAND_DEV_FISH");return v && *v=='1';}();dev_fish && GetTime()>90 && !vehicles.driver()) {
@@ -6141,7 +6247,7 @@ void Renderer::run() {
         creator_flying=creator_active && creator_controller.state().flying;
 #endif
         const Vector3 position_before_move=player.position;
-        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
+        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):swimming ? walk_speed * .5F : player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
                             controls.sprint ? sprint_speed : walk_speed;
 
         Vector3 movement =
@@ -6212,7 +6318,27 @@ void Renderer::run() {
         // is aligned with and facing a valid window.
 
         bool vaulted = false;
-        if (!driving && !creator_flying && controls.jump && player.grounded) {
+        // The sea: whatever is under the water, a body floats with its feet swim_depth down.
+        const auto swim_floor=[&](float ground) {
+            return verda_region.coastal_layout() ? std::max(ground,world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth) : ground;
+        };
+        // Swimming, JUMP climbs out onto a quay, a jetty or the breakwater in front (a ladder's
+        // height at most), else it's a kick and nothing more.
+        const bool kicking=swimming;   // (in the water JUMP never jumps)
+        if (swimming && !driving && !creator_flying && controls.jump) {
+            for (const float reach : {.8F, 1.3F, 1.9F}) {
+                const Vector3 at{player.position.x+forward.x*reach,0,player.position.z+forward.z*reach};
+                const float top=world::layout::sea_level+4.6F;
+                const float floor=world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region,.5F);
+                if (!std::isfinite(floor) || floor<world::layout::sea_level+.15F) continue;
+                if (world::physics::WorldCollision::body_blocked({at.x,floor+1,at.z},floor,verda_region,.4F)) continue;
+                player.position={at.x,floor+1.0F,at.z};
+                player.vertical_velocity=0;player.grounded=true;swimming=false;
+                interaction_message="You climb out";interaction_remaining=1.5F;
+                break;
+            }
+        }
+        if (!driving && !creator_flying && controls.jump && player.grounded && !kicking) {
             Vector3 vault_landing{};
 
             const Vector3 vault_forward{
@@ -6267,11 +6393,11 @@ void Renderer::run() {
         if (!creator_flying && player.grounded) {
             // Terrain, model floors and stairs (up to a 0.5 m step). Walking off a floor falls.
             const float ground =
-                world::physics::WorldCollision::ground_height(
+                swim_floor(world::physics::WorldCollision::ground_height(
                     player.position,
                     player.position.y - 1.0F,
                     verda_region
-                );
+                ));
             if (player.position.y - 1.0F - ground > 0.6F) {
                 player.grounded = false;
                 player.vertical_velocity = 0.0F;
@@ -6298,7 +6424,7 @@ void Renderer::run() {
 
         if (
             !creator_flying && controls.jump && !vaulted &&
-            player.grounded
+            player.grounded && !kicking
         ) {
             player.vertical_velocity =
                 jump_speed;
@@ -6317,12 +6443,12 @@ void Renderer::run() {
                 dt;
 
             const float terrain_ground =
-                world::physics::WorldCollision::ground_height(
+                swim_floor(world::physics::WorldCollision::ground_height(
                     player.position,
                     player.position.y - 1.0F,
                     verda_region,
                     0.25F
-                );
+                ));
 
             const float player_ground_y =
                 terrain_ground + 1.0F;
@@ -6334,9 +6460,13 @@ void Renderer::run() {
                 player.position.y =
                     player_ground_y;
 
-                // A hard landing thuds and is felt.
-                gun_audio.land(-player.vertical_velocity);
-                haptics.land(-player.vertical_velocity);
+                // A hard landing thuds and is felt (in the water, a splash).
+                if (player.position.y - 1.0F > world::layout::sea_level - game::vehicles::VehicleSystem::swim_depth + .05F || !verda_region.coastal_layout()) {
+                    gun_audio.land(-player.vertical_velocity);
+                    haptics.land(-player.vertical_velocity);
+                } else if (-player.vertical_velocity > 4) {
+                    interaction_message="Splash!";interaction_remaining=1.2F;
+                }
 
                 player.vertical_velocity =
                     0.0F;
@@ -6346,6 +6476,18 @@ void Renderer::run() {
             }
         }
 
+        // Swimming: afloat in water over the feet's depth, not in a boat.
+        {
+            const bool was=swimming;
+            swimming=verda_region.coastal_layout() && !vehicles.driver() && !creator_flying && player.grounded &&
+                     player.position.y-1.0F<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth+.05F &&
+                     world::physics::WorldCollision::ground_height(player.position,player.position.y-1.0F,verda_region)<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth;
+            if(swimming && !was && swim_hint<=0) {
+                interaction_message=touch_ui ? "Swimming - JUMP at a quay or a ladder to climb out" : "Swimming - SPACE at a quay or a ladder to climb out";
+                interaction_remaining=4;swim_hint=60;
+            }
+            swim_hint=std::max(0.0F,swim_hint-dt);
+        }
         // Sitting in the stands at a ballpark: stay put (look round as you like).
         if(stand_seat.on) {player.position={stand_seat.at.x,stand_seat.at.y+.55F,stand_seat.at.z};player.vertical_velocity=0;player.grounded=true;}
 #ifdef OUTLAND_DEV_TOOLS
@@ -6826,7 +6968,7 @@ void Renderer::run() {
         }
         if (!controls.fire) trigger_ready=true;
         game::combat::WeaponInput weapon_input;
-        weapon_input.fire=controls.fire && trigger_ready && !fishing.active() && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
+        weapon_input.fire=controls.fire && trigger_ready && !fishing.active() && !swimming && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
@@ -9336,7 +9478,7 @@ void Renderer::run() {
             const auto car_hips=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type) {
                 const float scale=asset.size.x/type.width;
                 Vector3 local=type.seat;
-                if(!type.two_wheeled()) local.y=std::min(local.y,type.height-1.42F/scale);   // (a motorcycle has no roof)
+                if(!type.two_wheeled() && !type.boat()) local.y=std::min(local.y,type.height-1.42F/scale);   // (a motorcycle or a boat has no roof)
                 return game::vehicles::VehicleSystem::world_point(local,asset.position,asset.rotation_y,scale);
             };
             // A motorcycle's rider: astride, banked with the bike into its turn (the bike leans about
@@ -9987,7 +10129,7 @@ void Renderer::run() {
                 body.aim_pitch=fishing.rod_angle();
                 body.reeling=fishing.stage()==game::fishing::Stage::Fight && fish_fire_was;
                 body.reel=fishing.crank();
-            } else if(weapons.available() && !creator_active && !player_health.downed()) {
+            } else if(weapons.available() && !creator_active && !player_health.downed() && !swimming) {
                 const auto gun=game::combat::gun_layout(weapons.selected());
                 body.hold=held_weapon.hold==game::combat::WeaponHold::Pistol ? characters::BodyHold::Pistol : characters::BodyHold::Shouldered;
                 body.stock=gun.stock;body.support=gun.support;
@@ -10380,7 +10522,12 @@ void Renderer::run() {
                 if(asset->vehicle.gun && !touch_ui) DrawText("ROOF GUN - LMB FIRE, LOOK TO AIM",24,screen_height-256,16,Color{240,200,90,220});
             }
         if(vehicles.driver() && vehicle_stuck>stuck_seconds && game_mode==game::GameMode::Explore && !creator_active && !inventory_open) {
-            const char* l=touch_ui ? "STUCK? RELOAD - BACK ON THE ROAD" : TextFormat("STUCK? %s - BACK ON THE ROAD",key_of(input::Action::Reload).c_str());
+            const auto* stuck_asset=vehicles.asset(verda_region,vehicles.driver()->id);
+            const auto* stuck_type=stuck_asset ? vehicles.definition(*stuck_asset) : nullptr;
+            const bool afloat=stuck_type && stuck_type->boat();
+            const std::string reload_key=key_of(input::Action::Reload);
+            const char* l=afloat ? (touch_ui ? "AGROUND? RELOAD - A TOW INTO DEEPER WATER" : TextFormat("AGROUND? %s - A TOW INTO DEEPER WATER",reload_key.c_str())) :
+                touch_ui ? "STUCK? RELOAD - BACK ON THE ROAD" : TextFormat("STUCK? %s - BACK ON THE ROAD",reload_key.c_str());
             DrawText(l,24,screen_height-276,18,ORANGE);
         }
         // Driving with a pistol or SMG: what is in the hand for a drive-by (over the speedometer).

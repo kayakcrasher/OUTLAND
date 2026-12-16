@@ -67,6 +67,14 @@ bool WorldCollision::vehicle_blocked(
 ) {
     return blocked_impl(position, region, radius, ignore_asset, nullptr, true);
 }
+bool WorldCollision::boat_blocked(
+    const Vector3 position,
+    const VerdaRegion& region,
+    const float radius,
+    const std::string_view ignore_asset
+) {
+    return blocked_impl(position, region, radius, ignore_asset, nullptr, true, true);
+}
 
 // La Levita's deck, bents and stations (world::north): the streets run on under them.
 // So do the harbour's cranes (their portals straddle the quay) and the port's gate (its gantry over
@@ -230,11 +238,16 @@ bool WorldCollision::blocked_impl(
     const float player_radius,
     const std::string_view ignore_asset,
     const float* feet_y,
-    const bool vehicle
+    const bool vehicle,
+    const bool boat
 ) {
-    // Shoreline blocks walkers until swimming exists; Creator flight remains independent.
+    // The sea off the shore: cars stay out of it; swimmers and boats go out as far as the
+    // island's waters run (sea_reach past the shoreline). Creator flight remains independent.
     if(region.coastal_layout() && std::hypot(position.x,position.z)>1950 &&
-       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) return true;
+       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) {
+        if(vehicle && !boat) return true;
+        if(std::hypot(position.x,position.z)>layout::shore_radius(position.x,position.z)+sea_reach) return true;
+    }
     // A highway's median barrier stops cars (people climb over it).
     if(vehicle && highways::network(region).barrier_hit(position,player_radius)) return true;
     // The walls under the ring's bridges stop everyone.

@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include <array>
 #include <memory>
 #include <string>
@@ -45,6 +46,10 @@ class VehicleRenderer {
     [[nodiscard]] static Profile profile(const Model &body);
   private:
     std::unordered_map<std::string, Profile> profiles_;
+    // A boat's wake: the foam she leaves astern (where her stern was, when, how fast she went).
+    struct Foam { Vector3 at; float yaw, born, strength, beam; };
+    std::unordered_map<std::string, std::vector<Foam>> wakes_;
+    void draw_wakes(const VehicleSystem &system, const world::VerdaRegion &region, Vector3 camera);
     bool following_{false}, cab_{false};
     float trailer_{0}, fov_{70};
     Vector3 follow_position_{}, follow_target_{};
