@@ -94,3 +94,11 @@ Wanted:
 Side notes from the same shot:
 - The green roadside sign reads "GIS REVIDO!" again (same garbled text as #1, so it's the sign itself, not one spot).
 - Ambush mission text shows twice at once: the yellow mission panel top-left AND a full-width banner over the middle of the screen, covering the car.
+
+## 9) Mission text shown twice, banner covers the car — [BACKLOG]
+Build: phone run, fresh test build
+Pic: `pics/08-smugglers-dock.jpg`
+Seen: when the STREET · AMBUSH job started, the same text appeared in two places at once:
+- the yellow mission panel top-left ("STREET · AMBUSH · 230 m / Gunmen waiting on the road ahead...")
+- a full-width banner across the middle of the screen ("AMBUSH: Gunmen waiting on the road ahead...") sitting right over the player's car.
+Wanted: show it once. Keep the panel; make the banner short (just "AMBUSH"), brief, and placed where it doesn't cover the car or touch controls.
