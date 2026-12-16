@@ -14,7 +14,30 @@ A new player on Windows (or Android) can:
 3. play for 2 hours or more without a crash, a soft-lock or a lost save;
 4. tell us when something goes wrong, with the log attached.
 
-## Day 1, morning: ship what we have (about 30 minutes)
+## First: separate the engine from OUTLAND (started Dec 17)
+The player asked for this first. It also makes every later build faster, which saves usage on
+everything after it. The code is mostly split already (`src/engine`, `src/world`, `src/game`),
+apart from one knot: `src/engine/render/Renderer.cpp` (12,191 lines). It refers to game code
+1,163 times, because it holds the main loop, the menus, the HUD, the phone and the job boards as
+well as the drawing.
+
+Done in small steps on the branch. Each step builds, passes all 122 tests and is pushed:
+1. **Measure.** How long a one-line change in `Renderer.cpp` takes to rebuild, and whether a
+   compiler cache (ccache) is available, to see whether we've gained.
+2. **Map the file.** Find its sections: drawing, main loop, HUD, menus, phone, jobs, builder.
+   Record the map in `docs/architecture/`.
+3. **Move the game parts out**, one at a time, into `src/game/` (for example `game/ui/Hud.cpp`,
+   `game/ui/Menus.cpp`, `game/ui/Phone.cpp`). Behaviour stays exactly the same: pure moves,
+   nothing rewritten.
+4. **Leave `Renderer.cpp` drawing only**, called by an OUTLAND game loop.
+5. **Later:** move Verda's own terrain shaping (the quays, the town pads) out of
+   `src/world/terrain` into OUTLAND's content, and build the engine as its own library
+   (`outland_engine`).
+
+Rules: never change gameplay during the split. If a step breaks a test, revert it rather than
+patch over it. Bug reports from the player come before the next split step.
+
+## Then, ship what we have (about 30 minutes)
 - [ ] **Version number.** `CMakeLists.txt` still says `VERSION 0.3.0`, but the last release was
   v0.4.0, so the game reports the wrong version. Set it to 0.5.0.
 - [ ] **Merge.** Open a pull request from `claude/charming-sagan-7n7ess` into `main` (19+
@@ -26,7 +49,7 @@ A new player on Windows (or Android) can:
   - the pale ground holes near the Sovaĝejo junctions are gone (task #12);
   - send `%APPDATA%\OUTLAND\outland.log` if anything is off.
 
-## Day 1: the bug bash (most of the day)
+## The bug bash
 Play the release candidate the way a new player would, and send me the bugs in batches.
 **Triage, in this order:**
 1. **Crashes and freezes.** The log has a `CRASH:` line.
@@ -38,7 +61,7 @@ Play the release candidate the way a new player would, and send me the bugs in b
 Only 1–3 block the release. 4 and 5 get fixed as usage allows, otherwise they go on the known
 issues list.
 
-## Day 2: the first 30 minutes
+## The first 30 minutes
 A small audience decides in the first half hour. Audit, then fix:
 - [ ] **The menu.** Clear Continue and New campaign, the version shown, nothing broken or
   dev-only visible.
@@ -51,12 +74,11 @@ A small audience decides in the first half hour. Audit, then fix:
 - [ ] **Performance.** We see about 35–40 FPS in the cloud's software renderer. Measure on your PC
   in the heaviest spots (downtown Verda at night, Roka, the harbour) and fix anything under 30.
 
-## Day 3: release hygiene
-- [ ] **Asset licences and credits (important before sharing).** Only three licence files are in
-  `assets/` (DejaVu fonts, the hatchback, the engine sounds). Every downloaded pack (urban props,
-  PSX characters, shacks, interiors, vehicles, weapons...) needs its licence recorded and a
-  CREDITS file in the release. Anything with an unclear licence gets replaced, ideally by a
-  homemade model.
+## Release hygiene
+- [ ] **Credits.** Every downloaded pack is free with credit (confirmed by the player). Write
+  `CREDITS.md`, listing each pack with its author, source and licence, and ship it in the release
+  zip and the APK. Credit is owed even for models we've altered. Watch for any "non-commercial"
+  licence in case OUTLAND is ever sold.
 - [ ] **README for players.** How to install on Windows and Android, where the saves and the log
   live, how to report a bug.
 - [ ] **Bug reports.** A GitHub issue form (what happened, where, the log attached), so testers
