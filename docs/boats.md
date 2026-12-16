@@ -3,8 +3,10 @@
 Status: **step 2 (boats, water physics) built**. Step 1 (shore fishing) is in `docs/fishing.md`.
 Step 3 (the fishing career) is planned in `docs/road-to-playable.md`.
 
-The names below ("the boatyard", "Rowing boat", "Motor dinghy", "Fishing trawler") are plain
-English placeholders. They need the player's sign-off, or Verdan names.
+The boatyard is the **Boatfarejo**, in the Suda Haveno **Boatejo** (marina; `docs/storage.md`).
+In the game the boats carry Verdan names, like the cars: **Verda Remboato** (the rowing boat),
+**Verda Motorboato** (the motor dinghy) and **Verda Fiŝŝipo** (the fishing trawler). Players see
+the Esperanto names and titles; the descriptions under them stay in English.
 
 ![The motor dinghy alongside the Suda quay, and the trawler leaving](pics/boats-first-look.jpg)
 
@@ -14,9 +16,9 @@ English placeholders. They need the player's sign-off, or Verdan names.
 
    | Boat | Price | What it's like |
    |---|---|---|
-   | Rowing boat | 1,500 kr | Oars: slow (about 9 km/h) and quiet. Never runs dry. |
-   | Motor dinghy | 6,500 kr | An outboard: about 34 km/h, quick and nimble across the harbour. |
-   | Fishing trawler | 28,000 kr | A working boat: about 22 km/h, slow to turn, room on deck. |
+   | Verda Remboato (rowing boat) | 1,500 kr | Oars: slow (about 9 km/h) and quiet. Never runs dry. |
+   | Verda Motorboato (motor dinghy) | 6,500 kr | An outboard: about 34 km/h, quick and nimble across the harbour. |
+   | Verda Fiŝŝipo (trawler) | 28,000 kr | A working boat: about 22 km/h, slow to turn, room on deck. |
 
    The boat is delivered to a free slip in the marina. When every slip she fits is taken, take
    one of your boats out (or store her) first.

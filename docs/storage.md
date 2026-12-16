@@ -3,8 +3,18 @@
 Status: **built** (Explore). A place to keep your boats in each harbour town, and storage for
 your cars at Parkumejo Centra, with a valet who brings a car to you anywhere.
 
-"Marina", "harbourmaster's kiosk" and "valet" are plain English placeholders. They need the
-player's sign-off, or Verdan names.
+Verdan (Esperanto) names, as players see them. Titles and names are in Esperanto; the
+descriptions and prompts under them stay in English:
+
+| In the game | Meaning |
+|---|---|
+| **Boatejo** (Boatejo Suda Haveno, Boatejo Porto Luma, Boatejo Espera Strando) | the marina |
+| **Havenestro** | the harbourmaster in the kiosk |
+| **Boatfarejo** | the boatyard (boats for sale, at the Suda Haveno Boatejo) |
+| **La Parkisto** | the valet at Parkumejo Centra (PARKISTO on the map) |
+| **VOKU MIAN AŬTON** | "call my car", the pause-menu button |
+
+The rest of this page says "marina", "harbourmaster" and "valet" for short.
 
 ## How many you can own
 - **Out in the world: up to 12** cars and boats together. Each one is where you left it.
@@ -50,7 +60,7 @@ A floating pontoon in each harbour town. Each has:
   the street.
 - **The booth:** USE at the valet's counter, beside the bay. Pick a stored car and it's brought
   round to the yellow bay, free. If a car is standing in the bay, move it first.
-- **CALL MY CAR:** a button in the pause menu, shown while the valet has a car of yours.
+- **VOKU MIAN AŬTON** (call my car): a button in the pause menu, shown while the valet has a car of yours.
   - Pick a car and pay **150 kr**.
   - The valet drives it to the nearest road beside you. It takes 12–60 seconds, more the further
     you are from the garage.
@@ -81,7 +91,7 @@ Boats can't be called. They're launched at a marina.
   (`GARAGE_VALET_*`).
 - `game::autos::OwnedCar::stored` holds the storage place. `out_in_world` and `in_storage` count
   them, and `max_owned` and `max_stored` are the limits.
-- `game::PauseMenu::set_call` and `Result::Call` are the CALL MY CAR button.
+- `game::PauseMenu::set_call` and `Result::Call` are the VOKU MIAN AŬTON button.
 - The marina kiosk, valet and call menus (`MotorScreen::Marina`, `Valet`, `Call`), and the
   load-time fallback into storage, are in `Renderer.cpp`'s motor trade section.
 - Tests:

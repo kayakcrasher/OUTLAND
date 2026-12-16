@@ -3705,7 +3705,7 @@ void Renderer::run() {
                 // A car with Parkumejo Centra's valet: he'll bring it (game::autos::OwnedCar::stored).
                 const bool kept=game_mode==game::GameMode::Explore && game::rules_for(game_mode).civilian_life && !vehicles.driver() &&
                     std::any_of(owned_cars.begin(),owned_cars.end(),[](const game::autos::OwnedCar& c){return c.stored=="garage";});
-                pause_menu.set_call(kept && valet_call<0 ? "CALL MY CAR" : "");
+                pause_menu.set_call(kept && valet_call<0 ? "VOKU MIAN AŬTON" : "");
             }
             const auto result=touch_editor.is_open() ? game::PauseMenu::Result::None :
                 pause_menu.update(settings,screen_width,screen_height,IsWindowFocused(),GetFrameTime(),can_quit_game);
@@ -4713,8 +4713,8 @@ void Renderer::run() {
             if(car_lot_desk(feet)>=0 && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a car (Aŭtovendejo Verda)" : "E - Buy a car (Aŭtovendejo Verda)";
             if(const int m=marina_desk(feet);m>=0 && store_prompt.empty())
                 store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(world::marina::marinas[static_cast<std::size_t>(m)].boatyard ?
-                    "The marina: your boats, and boats for sale" : "The marina: your boats");
-            if(valet_desk(feet) && store_prompt.empty()) store_prompt=touch_ui ? "USE - The valet: your cars in storage" : "E - The valet: your cars in storage";
+                    "Boatejo: your boats, and boats for sale (Boatfarejo)" : "Boatejo: your boats");
+            if(valet_desk(feet) && store_prompt.empty()) store_prompt=touch_ui ? "USE - La Parkisto: your cars in storage" : "E - La Parkisto: your cars in storage";
             // La Levita: on a platform, the train standing at it (or when the next one comes).
             bool train_here=false;
             if(verda_region.coastal_layout() && !vehicles.driver() && !train_ride.riding() && bus_ride<0 && store_prompt.empty()) {
@@ -5186,7 +5186,7 @@ void Renderer::run() {
                 if(moved>0) store_owned();
                 if(kept>0) {
                     store_owned();
-                    interaction_message=TextFormat("%d of yours couldn't stay where %s left - %s in storage (the valet, or the marina)",kept,
+                    interaction_message=TextFormat("%d of yours couldn't stay where %s left - %s in storage (La Parkisto, or the Boatejo)",kept,
                                                    kept>1 ? "they were" : "it was",kept>1 ? "they're" : "it's");
                     interaction_remaining=6;
                 }
@@ -5361,7 +5361,7 @@ void Renderer::run() {
                     for(const auto& sale:autos::dealer) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
                 case MotorScreen::Boats:
-                    title="THE BOATYARD";subtitle="Delivered to a free slip at the marina - she's yours";back="BACK";
+                    title="BOATFAREJO";subtitle="Delivered to a free slip at the Boatejo - she's yours";back="BACK";
                     for(const auto& sale:autos::boatyard) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
                 case MotorScreen::Marina: {
@@ -5372,10 +5372,10 @@ void Renderer::run() {
                     subtitle=TextFormat("Storage: %d of %d places taken (cars and boats)",static_cast<int>(autos::in_storage(owned_cars)),
                                         static_cast<int>(autos::max_stored));
                     storage_rows.clear();
-                    if(site.boatyard) {rows.push_back({"Buy a boat","the boatyard: a rowing boat, a dinghy or a trawler","",true});storage_rows.push_back(-1);}
+                    if(site.boatyard) {rows.push_back({"Buy a boat","the Boatfarejo: a rowing boat, a dinghy or a trawler","",true});storage_rows.push_back(-1);}
                     for(std::size_t j=0;j<owned_cars.size();++j)
                         if(berthed(owned_cars[j],std::max(marina_open,0))) {
-                            rows.push_back({"Store your "+vehicle_name(owned_cars[j].definition),"lifted out and kept in the shed - launch her at any marina","Free",true});
+                            rows.push_back({"Store your "+vehicle_name(owned_cars[j].definition),"lifted out and kept in the shed - launch her at any Boatejo","Free",true});
                             storage_rows.push_back(static_cast<int>(j));
                         }
                     for(std::size_t j=0;j<owned_cars.size();++j) {
@@ -5393,7 +5393,7 @@ void Renderer::run() {
                 case MotorScreen::Call: {
                     // Parkumejo Centra's valet: a stored car brought round to the bay (or, called, to you).
                     const bool call=screen==MotorScreen::Call;
-                    title="THE VALET";back=call ? "HANG UP" : "LEAVE";
+                    title="LA PARKISTO";back=call ? "HANG UP" : "LEAVE";
                     subtitle=call ? TextFormat("He drives it to you, wherever you are: %d kr",valet_fee) :
                                     "Leave a car in the yellow bay and USE: it's kept here, safe, off the street";
                     storage_rows.clear();
@@ -5463,7 +5463,7 @@ void Renderer::run() {
             const auto sell=[&](int k,int site)->const char* {
                 const auto& sale=autos::dealer[static_cast<std::size_t>(k)];
                 if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough cars for anyone";
-                if(autos::out_in_world(owned_cars)>=autos::max_owned) return "You've 12 out already - leave one with the valet at Parkumejo Centra first";
+                if(autos::out_in_world(owned_cars)>=autos::max_owned) return "You've 12 out already - leave one with La Parkisto at Parkumejo Centra first";
                 if(site<0 || site>=static_cast<int>(motor_sites.size()) || wallet.money<sale.price) return "Not enough kronoj";
                 const auto& lot=motor_sites[static_cast<std::size_t>(site)];
                 autos::OwnedCar c;
@@ -5497,7 +5497,7 @@ void Renderer::run() {
                 TraceLog(LOG_INFO,"OUTLAND boatyard: %s at %.1f %.1f",c.definition.c_str(),c.at.x,c.at.z);
                 wallet.money-=sale.price;loot_session.changed();
                 owned_cars.push_back(c);store_owned();
-                interaction_message=std::string("Your ")+sale.name+" is in her slip at the marina. Walk out along the finger and USE";interaction_remaining=6;
+                interaction_message=std::string("Your ")+sale.name+" is in her slip at the Boatejo. Walk out along the finger and USE";interaction_remaining=6;
                 return nullptr;
             };
             // A marina's kiosk: the boats kept there (and at Suda Haveno, the boatyard's).
@@ -5523,9 +5523,9 @@ void Renderer::run() {
                 const auto mine=std::find_if(owned_cars.begin(),owned_cars.end(),[&](const autos::OwnedCar& c){return c.vehicle==driven->id;});
                 const auto* type=vehicles.asset(verda_region,driven->id) ? vehicles.definition(*vehicles.asset(verda_region,driven->id)) : nullptr;
                 if(mine!=owned_cars.end() && type && !type->boat()) {
-                    if(autos::in_storage(owned_cars)>=autos::max_stored) {store_prompt="The valet's full: 20 kept already";}
+                    if(autos::in_storage(owned_cars)>=autos::max_stored) {store_prompt="La Parkisto is full: 20 kept already";}
                     else {
-                        store_prompt=touch_ui ? "USE - Leave it with the valet (kept in storage)" : "E - Leave it with the valet (kept in storage)";
+                        store_prompt=touch_ui ? "USE - Leave it with La Parkisto (kept in storage)" : "E - Leave it with La Parkisto (kept in storage)";
                         if(controls.interact && !inventory_open && !motor_menu.is_open()) {
                             input_system.player().interact=false;
                             Vector3 out{};
@@ -5535,7 +5535,7 @@ void Renderer::run() {
                                 if(auto* a=vehicles.asset(verda_region,id)) {mine->at=a->position;mine->yaw=a->rotation_y;mine->fuel=a->vehicle.fuel;mine->mods=autos::mods_of(a->vehicle);}
                                 vehicles.remove(verda_region,id);
                                 mine->vehicle.clear();mine->stored="garage";store_owned();loot_session.changed();vehicle_dirty=true;
-                                interaction_message="The valet takes your "+vehicle_name(mine->definition)+" up to the decks. Ask at the booth, or CALL MY CAR (pause menu)";
+                                interaction_message="La Parkisto takes your "+vehicle_name(mine->definition)+" up to the decks. Ask at the booth, or VOKU MIAN AŬTON (pause menu)";
                                 interaction_remaining=6;
                             }
                         }
@@ -5550,7 +5550,7 @@ void Renderer::run() {
                         const int cost=autos::fill_cost(boat->vehicle.fuel);
                         if(wallet.money>=cost) {
                             boat->vehicle.fuel=autos::fill(boat->vehicle.fuel,wallet.money);loot_session.changed();vehicle_dirty=true;
-                            interaction_message=TextFormat("The marina fills your tank - %d kr",cost);interaction_remaining=3;
+                            interaction_message=TextFormat("The Boatejo fills your tank - %d kr",cost);interaction_remaining=3;
                         }
                     }
             // CALL MY CAR (the pause menu): the valet's list of the cars he keeps, for a fee.
@@ -5581,7 +5581,7 @@ void Renderer::run() {
                 }
                 if(placed) {
                     store_owned();loot_session.changed();
-                    interaction_message="The valet's here with your "+vehicle_name(c.definition)+" - parked on the road beside you";interaction_remaining=5;
+                    interaction_message="La Parkisto is here with your "+vehicle_name(c.definition)+" - parked on the road beside you";interaction_remaining=5;
                     valet_call=-1;
                 } else if(c.stored!="garage") valet_call=-1;
             }
@@ -5652,10 +5652,10 @@ void Renderer::run() {
                                 const auto name=vehicle_name(c->definition);
                                 leave_motor();
                                 interaction_message="Your "+name+" is in her slip. Walk out along the finger and USE";interaction_remaining=5;
-                            } else motor_menu.set_status("No free slip here takes her - try another marina, or move a boat");
+                            } else motor_menu.set_status("No free slip here takes her - try another Boatejo, or move a boat");
                         }
                     } else if(c && c->stored=="garage") {
-                        if(autos::out_in_world(owned_cars)>=autos::max_owned) motor_menu.set_status("You've 12 out already - leave one with the valet first");
+                        if(autos::out_in_world(owned_cars)>=autos::max_owned) motor_menu.set_status("You've 12 out already - leave one with La Parkisto first");
                         else if(motor_screen==MotorScreen::Call) {
                             if(wallet.money<valet_fee) motor_menu.set_status("Not enough kronoj");
                             else {
@@ -5665,7 +5665,7 @@ void Renderer::run() {
                                 valet_call_in=std::clamp(12+far/40,12.0F,60.0F);
                                 const auto name=vehicle_name(c->definition);
                                 leave_motor();
-                                interaction_message=TextFormat("The valet's on his way with your %s - about %d seconds",name.c_str(),static_cast<int>(valet_call_in));
+                                interaction_message=TextFormat("La Parkisto is on the way with your %s - about %d seconds",name.c_str(),static_cast<int>(valet_call_in));
                                 interaction_remaining=5;
                             }
                         } else {
@@ -8369,14 +8369,14 @@ void Renderer::run() {
                             const bool near=!vehicles.driver() && Vector3Distance(feet,site.desk())<9;
                             if(near && !h.near && match_time-h.greeted>90) {
                                 static constexpr const char* hello[]{
-                                    "Morning! Your boats are in the slips - come to the hatch and I'll sort you out.",
+                                    "Bonan matenon! Your boats are in the slips - come to the hatch and I'll sort you out.",
                                     "Mind the gangway, it's slippery when the tide's on the turn.",
                                     "Need a slip? A boat out of the shed? Step up to the hatch.",
                                     "Fuel's at the pump on the head - your slip's free to fill up too.",
-                                    "Weather's fair, sea's kind. Good day to be on the water.",
-                                    "Those boats on the fingers aren't yours, friend. I keep a list, and the coast does too."};
+                                    "Bela vetero, kvieta maro. Good day to be on the water.",
+                                    "Tiuj boatoj ne estas viaj, amiko. I keep a list, and the coast does too."};
                                 const auto k=static_cast<std::size_t>(std::hash<double>{}(match_time)%std::size(hello));
-                                chief_line=std::string("Harbourmaster: \"")+(site.boatyard && k==2 ? "Boats for sale, boats in storage - come to the hatch!" : hello[k])+"\"";
+                                chief_line=std::string("Havenestro: \"")+(site.boatyard && k==2 ? "Boats for sale, boats in storage - come to the hatch!" : hello[k])+"\"";
                                 chief_line_time=6;h.greeted=match_time;
                             }
                             h.near=near;
@@ -12786,9 +12786,9 @@ void Renderer::run() {
             // The marinas (your boats; the boatyard at Suda Haveno) and Parkumejo Centra's valet (your cars).
             if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout())
                 for(const auto& m:world::marina::marinas)
-                    view.marks.push_back({m.desk(),game::hud::Glyph::Dock,Color{90,170,230,255},m.boatyard ? "MARINA & BOATYARD" : "MARINA",false});
+                    view.marks.push_back({m.desk(),game::hud::Glyph::Dock,Color{90,170,230,255},m.boatyard ? "BOATEJO & BOATFAREJO" : "BOATEJO",false});
             if(game::rules_for(game_mode).civilian_life && garage_here)
-                view.marks.push_back({garage_site.to_world(world::garage::valet_desk),game::hud::Glyph::Shop,Color{90,170,230,255},"VALET",false});
+                view.marks.push_back({garage_site.to_world(world::garage::valet_desk),game::hud::Glyph::Shop,Color{90,170,230,255},"PARKISTO",false});
             if(game::rules_for(game_mode).civilian_life && garage_here && !game::economy::SkyMansion::owned(loot_session.economy()))
                 view.marks.push_back({garage_site.to_world(world::garage::door),game::hud::Glyph::Home,Color{230,90,90,255},
                     TextFormat("MANSION FOR SALE %lld kr",static_cast<long long>(game::economy::SkyMansion::price)),false});

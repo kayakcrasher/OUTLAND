@@ -233,9 +233,9 @@ inline constexpr std::array<ForSale, 10> dealer{{
 // The Suda Haveno boatyard's stock (docs/boats.md): bought at the desk on the quay, delivered to
 // the berths off it, kept like a car.
 inline constexpr std::array<ForSale, 3> boatyard{{
-    {"boat_rowing", "Rowing boat", "oars: slow and quiet, never runs dry", 1500},
-    {"boat_dinghy", "Motor dinghy", "an outboard: quick across the harbour", 6500},
-    {"boat_trawler", "Fishing trawler", "a working boat: slow, steady, room on deck", 28000},
+    {"boat_rowing", "Verda Remboato", "oars: slow and quiet, never runs dry", 1500},
+    {"boat_dinghy", "Verda Motorboato", "an outboard: quick across the harbour", 6500},
+    {"boat_trawler", "Verda Fiŝŝipo", "a working boat: slow, steady, room on deck", 28000},
 }};
 
 // A car the player bought: it is theirs from session to session.

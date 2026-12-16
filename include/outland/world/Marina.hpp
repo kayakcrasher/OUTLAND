@@ -88,11 +88,11 @@ struct Marina {
 // Porto Luma: off the fishers' quay's face, between the cargo berth and the fishers' jetty.
 // Espera Strando: off the beach pier's east side, out where the water is deep enough for a dinghy.
 inline constexpr std::array<Marina, 3> marinas{{
-    {"marina_suda", "Suda Haveno marina", {190, layout::sea_level, layout::suda_quay_z1}, 0, layout::suda_quay_height - layout::sea_level - deck, 9, 4,
+    {"marina_suda", "Boatejo Suda Haveno", {190, layout::sea_level, layout::suda_quay_z1}, 0, layout::suda_quay_height - layout::sea_level - deck, 9, 4,
      12, 7.2F, 13, true},
-    {"marina_luma", "Porto Luma marina", {layout::cargo_quay_x1, layout::sea_level, -400}, 90, layout::cargo_quay_height - layout::sea_level - deck, 12,
+    {"marina_luma", "Boatejo Porto Luma", {layout::cargo_quay_x1, layout::sea_level, -400}, 90, layout::cargo_quay_height - layout::sea_level - deck, 12,
      3, 12, 7.2F, 13, false},
-    {"marina_strando", "Espera Strando marina", {3.12F, layout::sea_level, -2690}, 90, layout::beach_top + .6F - layout::sea_level - deck, 10, 3, 7,
+    {"marina_strando", "Boatejo Espera Strando", {3.12F, layout::sea_level, -2690}, 90, layout::beach_top + .6F - layout::sea_level - deck, 10, 3, 7,
      5, 6, false},
 }};
 
