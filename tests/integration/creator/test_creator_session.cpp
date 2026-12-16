@@ -1,6 +1,7 @@
 #include "outland/creator/CreatorSession.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -50,7 +51,12 @@ int main() {
     assert(creator::CreatorMapIO::startup_map(application.string(),"",user.string(),working.string())==(working/"maps/verda_world.map").string());
     std::filesystem::create_directories(user/"maps");
     std::filesystem::copy_file(path,user/"maps/verda_creator.map");
+    const auto shipped_time=std::filesystem::last_write_time(working/"maps/verda_world.map");
+    std::filesystem::last_write_time(user/"maps/verda_creator.map",shipped_time+std::chrono::hours(1));
     assert(creator::CreatorMapIO::startup_map(application.string(),"",user.string(),working.string())==(user/"maps/verda_creator.map").string());
+    // A personal map saved before the game's world was updated: the new world loads instead.
+    std::filesystem::last_write_time(user/"maps/verda_creator.map",shipped_time-std::chrono::hours(24));
+    assert(creator::CreatorMapIO::startup_map(application.string(),"",user.string(),working.string())==(working/"maps/verda_world.map").string());
     // An export failure does not destroy the personal save or an existing destination.
     std::filesystem::remove(session.export_path());std::filesystem::create_directory(session.export_path());
     assert(!session.export_world(region) && !session.dirty() && std::filesystem::exists(path));

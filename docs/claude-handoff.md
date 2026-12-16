@@ -1,0 +1,89 @@
+# Handoff for the next Claude session
+
+Written Dec 16, 2026, at the end of a long session whose context has already been summarised
+once. Read this before doing anything else. Then read `docs/road-to-playable.md`, which is the
+plan.
+
+## Who and how
+- The player and their wife play OUTLAND together. They are in **US Central time**, and usage
+  refills at **8:59 AM Central**.
+- Work on branch `claude/charming-sagan-7n7ess`. Commit and push there only. Don't open PRs
+  or merge to `main` unless asked.
+- Commit message trailer:
+  ```
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01KP1htauWEY9RmRrMe31xLs
+  ```
+- Docs rules: document what exists and mark its status. New names or lore need the player's
+  sign-off. All current names are approved, including Freŝa, the castle houses, the Domaro and
+  everything at the harbour.
+- The player likes homemade (generated) assets more than downloaded ones. Bug reports come
+  first, before planned work.
+
+## Today's job (Dec 17): separate the engine from OUTLAND
+See "First: separate the engine from OUTLAND" in `docs/road-to-playable.md`. In short:
+`src/engine/render/Renderer.cpp` (12,191 lines, 1,163 references to `game::`) holds the main
+loop, menus, HUD, phone and job boards as well as the drawing. Move the game parts out into
+`src/game/` as **pure moves** (no gameplay changes), one step at a time. Build, run all 122 tests
+and push after each step. Revert a step that breaks something.
+
+## Building (the scratchpad may have been wiped; rebuild it if so)
+- raylib 6: CMake fetches the pinned commit for the cross builds. The desktop builds here used a
+  local install at `$S/raylib/install` (`S=/tmp/claude-0/s/949774981917/scratchpad`). If that's
+  gone, build raylib 6 from source into it, or let CMake fetch it.
+- **Main build** (the tests): `$S/build`, Ninja, RelWithDebInfo, `OUTLAND_BUILD_TESTS=ON`,
+  `OUTLAND_DEV_TOOLS=OFF`.
+  - `timeout 590 cmake --build . -j4`, then `ctest -j4`: **122 tests, all passing** at commit
+    time.
+  - A full build takes several minutes, so run it in the background.
+- **Dev build** (game with dev tools, world builder): `$S/devbuild`, `OUTLAND_DEV_TOOLS=ON`,
+  `OUTLAND_BUILD_TESTS=OFF`.
+  - Targets `outland` and `outland_build_world`.
+  - Dev-only tests (for example `outland_creator_session_tests`) need `OUTLAND_BUILD_TESTS=ON`
+    in this build.
+- The city kit generator (`python3 tools/generate_city_kit.py`, `--check` in ctest) writes
+  `assets/verda/city/**` and `include/outland/creator/CityAssetCatalog.hpp`.
+
+## Seeing the game (headless)
+- Xvfb: `Xvfb :99 -screen 0 1280x720x24 &`, then `DISPLAY=:99`. Use `LIBGL_ALWAYS_SOFTWARE=1`.
+  Programs linked to the shared raylib need
+  `LD_LIBRARY_PATH=$S/raylib/install/lib`.
+- To screenshot from a fixed camera, launch the dev build with these environment variables:
+  ```
+  HOME=$S/home3 OUTLAND_DEV_SLOT=2 OUTLAND_DEV_STORY=skip OUTLAND_DEV_CLOCK=1,13
+  OUTLAND_DEV_SPAWN="x,z,yaw" OUTLAND_DEV_EYE="ex,ey,ez,tx,ty,tz"
+  ```
+  Then: wait 20 s, click at (640, 390) with xdotool to start, wait about 2 minutes,
+  `import -window root shot.png`, and `pkill -f devbuild/outland`.
+- On foot, the same command without `OUTLAND_DEV_EYE` (press `m` for the map).
+
+## The world map: an important gotcha
+`maps/verda_world.map` (the shipped world) is **not** regenerated from the world builder: the
+builder's output differs from it. New kit pieces are placed at the **end** of
+`build_verda_towns` (after `suda_harbour`), so older ids stay stable. Their lines are then
+**mirrored** by hand into the committed map:
+- ASSET, MARKER and PURPOSE lines go after the last line of each kind in the first settlement
+  section (`village_espera`);
+- ROAD lines go into the town's own section.
+
+The script used for the harbour shows how (the gist):
+`$S/devbuild/outland_build_world $S/kitworld.map /home/user/OUTLAND`, then copy the new lines
+across.
+
+## Recent work (all pushed)
+- **Suda Haveno's harbour:** quay, Kajstrato terraces, fish market, trawlers, breakwater and
+  lighthouse. See `docs/haveno-de-suda.md`; layout in `layout::suda_*`.
+- **Castle houses and the Domaro** in Verda City (`docs/cities.md`).
+- **The stale builder map fix.** A personal `verda_creator.map` older than the shipped world no
+  longer overrides it (`CreatorMapIO::startup_map`). This should fix the pale ground holes on the
+  player's Windows PC (task #12, waiting on their check).
+- **Seven new NPCs:** shelved at the player's request (commit `c105edf`, reverted by
+  `42399ca`). Bring them back only when asked.
+
+## Next after the split
+In order:
+1. the v0.5 release candidate;
+2. the bug bash;
+3. the first 30 minutes;
+4. `CREDITS.md` (all downloaded packs are free with credit);
+5. fishing and boats, the first big feature after v0.5 (no water physics exists yet).

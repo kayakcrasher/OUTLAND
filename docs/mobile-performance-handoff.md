@@ -72,3 +72,15 @@ OUTLAND_PERF=1 bash tools/run_termux.sh dev
 ## Limits / next inspection
 
 Model uploads are bounded in count, not duration: a single large GLB/texture can still hitch. Existing vehicle/pickup model loaders are unchanged. Initial models, grass and terrain appear progressively; collision/saves are independent. Foliage exclusions reflect parked vehicles when cells are evaluated; moving-vehicle grass patches refresh on local cache eviction/invalidation. Existing cache capacities are retained; unusually diverse visible assets may still cause LRU churn. Large texture atlases/instancing and GPU/driver-specific tuning need device evidence. A headless benchmark is not a guarantee of 60 FPS on a phone.
+
+## Desktop pass (Dec 2026)
+- **The woods thinned.** `island_wilds` (`VerdaWorldKit.cpp`) plants about half as many trees:
+  4493 oaks, 1113 pines and 402 broadleaves (it was 8186, 1826 and 856), and keeps them a little
+  further apart. The committed map lost 4897 tree assets (13316 to 8456 trees).
+- **Model-backed assets found by grid.** `draw_model_backed_world_assets` (`Renderer.cpp`) keeps
+  every model asset in 64 m cells, rebuilt when a town's asset count changes (or every 3 s), and
+  looks only at the cells within reach instead of every asset in every town each frame. Same
+  culling as before; downtown's asset pass went from 21 to 18 ms and Roka's from 25 to 21 ms on the
+  software renderer. It keeps model paths, not model pointers (`ModelCache` evicts).
+- **Next:** most of a town's frame is draw calls for repeated props (846 street lights, 760
+  chain-link panels, floor and roof slabs). Instancing them is the next big win.

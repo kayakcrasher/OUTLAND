@@ -49,6 +49,7 @@ public:
         bool invert_y{false};
         bool aim_toggle{false}; // mouse/keys: AIM toggles the sights instead of holding
         float pad{1.0F};        // controller: the right stick's turn rate (gamepad::look_rate at 1.0)
+        bool space_fires{false}; // Space shoots on foot (Left Alt jumps); Space is still the handbrake
     };
     void set_look(const Look& look) { look_ = look; }
     void set_bindings(const Bindings& bindings) { bindings_ = bindings; }

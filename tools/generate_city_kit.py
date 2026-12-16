@@ -2596,6 +2596,189 @@ def pizzeria():
 
 
 
+def supermarket():
+    """Freŝa, the island's supermarket chain (modular, one tall storey, enterable; front -Z):
+    white cladding over a green plinth, a green fascia with an orange stripe, a tall glass
+    shopfront with sliding doors on the left, and on the right the loading bay - a roller shutter
+    over a raised concrete dock with rubber bumpers and yellow-and-black edges, where the trucks
+    unload. On the roof the chain's mark, a big green apple with a leaf, facing the street. Out
+    front a forecourt with parking bays and a trolley shelter. Inside: produce crates by the
+    door, a bakery counter, four double-sided aisles of shelves, a wall of fridges at the back,
+    three checkouts with belts and tills; behind a wall on the right, the stockroom off the
+    loading bay (pallets of boxes, roll cages). 30 x 22 m, the forecourt 8 m more."""
+    b = Builder()
+    b.material("cladding", flat((236, 238, 234), 3), 3, 3)
+    b.material("plaster", flat((244, 244, 240), 2), 3, 3)
+    b.material("plinth", flat((24, 120, 62), 4), 3, 1)
+    b.material("green", flat((30, 150, 74), 3), 2, 1)
+    b.material("orange", flat((246, 146, 30), 3), 1, 1)
+    b.material("glass", flat((96, 140, 160), 2), 1, 1)
+    b.material("floor", checker((228, 228, 222), (206, 208, 204), 6, 711), 2, 2)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("steel", flat((150, 154, 160), 3), 2, 2)
+    b.material("dark", flat((40, 42, 46), 3), 1, 1)
+    b.material("concrete", flat((176, 174, 168), 6), 2, 2)
+    b.material("hazard", stripes((232, 196, 30), (30, 30, 30), 8, 712), .8, .8)
+    b.material("shutter", stripes((170, 174, 176), (140, 144, 148), 24, 713), 1, 1)
+    b.material("asphalt", flat((64, 66, 68), 5), 3, 3)
+    b.material("line", flat((236, 236, 230), 2), 1, 1)
+    b.material("light", flat((255, 252, 236), 1), 1, 1)
+    b.material("fridge", flat((200, 226, 236), 2), 1, 1)
+    b.material("wood", wood(), 2, 2)
+    b.material("card", flat((186, 150, 102), 6), 1, 1)
+    b.material("bread", flat((200, 140, 64), 6), 1, 1)
+    b.material("red", flat((206, 40, 36), 4), 1, 1)
+    b.material("yellow", flat((240, 200, 40), 4), 1, 1)
+    b.material("blue", flat((40, 96, 190), 4), 1, 1)
+    b.material("leaf", flat((80, 170, 50), 4), 1, 1)
+    b.material("purple", flat((120, 60, 140), 4), 1, 1)
+    b.material("white", flat((246, 246, 244), 2), 1, 1)
+    goods = ["red", "yellow", "blue", "leaf", "orange", "purple", "white", "card"]
+    w, d, height, t, slab = 15.0, 11.0, 6.0, .25, .15
+    store_x = 7.5                      # the stockroom wall: shop floor to its left, stockroom right
+    # The walls: the shopfront (sliding doors, two tall windows), the loading bay's shutter, a
+    # fire door at the back of the shop and one out of the stockroom.
+    front = [(-13.6, -10.4, slab, 2.7),          # the sliding doors
+             (-14.6, -13.8, .5, 4.4), (-10.2, 6.8, .5, 4.4),   # the glass
+             (9.0, 13.6, 1.2, 5.0)]               # the loading bay (its shutter, over the dock)
+    wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "cladding", "plaster", -1)
+    wall_with_openings(b, 'x', d, (-w, w), height, t, [(-6.0, -4.8, slab, 2.3), (10.0, 11.2, slab, 2.3)], "cladding", "plaster", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, [], "cladding", "plaster", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, [], "cladding", "plaster", +1)
+    for x0, x1 in ((-14.6, -13.8), (-10.2, 6.8)):
+        b.solid((x0, .5, -d + .08), (x1, 4.4, -d + .12), "glass")
+    for x in range(-9, 7, 2):                                                    # mullions
+        b.solid((x - .05, .5, -d - .02), (x + .05, 4.4, -d + .02), "dark")
+    b.solid((9.0, 1.2, -d + .1), (13.6, 5.0, -d + .16), "shutter")                # the shutter, down
+    # The stockroom wall, a doorway through it at the back.
+    wall_with_openings(b, 'z', store_x, (-d + t, d - t), height, .2, [(6.4, 8.2, slab, 2.4)], "plaster", "plaster", +1)
+    b.box((-w + t, 0, -d + t), (w - t, slab, d - t), {'+y': "floor", '-y': "plaster"})
+    b.box((-w - .3, height - .25, -d - .3), (w + .3, height, d + .3), {'+y': "roof", '-y': "plaster", '+x': "green", '-x': "green", '+z': "green", '-z': "green"})
+    plinth_skirt(b, w, d, .45, "plinth", front_doors=[(-13.6, -10.4)], back_doors=[(-6.0, -4.8), (10.0, 11.2)])
+    # The fascia: green, an orange stripe along its foot, a parapet over it.
+    b.solid((-w - .35, height - 1.3, -d - .35), (w + .35, height - .25, -d - .3), "green")
+    b.solid((-w - .4, height - 1.45, -d - .42), (w + .4, height - 1.3, -d - .3), "orange")
+    for lo, hi in (((-w, height, -d), (w, height + .6, -d + .2)), ((-w, height, d - .2), (w, height + .6, d)),
+                   ((-w, height, -d), (-w + .2, height + .6, d)), ((w - .2, height, -d), (w, height + .6, d))):
+        b.solid(lo, hi, "cladding")
+    # A canopy over the doors.
+    b.solid((-14.4, 3.0, -d - 2.2), (-9.6, 3.2, -d), "green")
+    b.solid((-14.4, 2.9, -d - 2.25), (-9.6, 3.0, -d - 2.15), "orange")
+    # The mark on the roof: a big green apple (horizontal strips of a disc, dimpled on top), a
+    # stalk and a leaf, on two steel posts, facing the street.
+    cy, cz, r = height + 3.0, -d + 1.4, 2.3
+    for x in (-1.2, 1.2):
+        b.solid((x - .09, height, cz + .1), (x + .09, cy, cz + .3), "steel")
+    strips = 18
+    for k in range(strips):
+        y0 = -r + 2 * r * k / strips
+        y1 = y0 + 2 * r / strips
+        ym = (y0 + y1) / 2
+        half = math.sqrt(max(0.0, r * r - ym * ym)) * (1.08 if ym > 0 else 1.0)
+        if ym > r * .78:
+            b.solid((-half, cy + y0, cz), (-.25, cy + y1, cz + .14), "green")
+            b.solid((.25, cy + y0, cz), (half, cy + y1, cz + .14), "green")
+        else:
+            b.solid((-half, cy + y0, cz), (half, cy + y1, cz + .14), "green")
+    b.solid((-.07, cy + r * .78, cz - .02), (.07, cy + r + .5, cz + .1), "card")      # the stalk
+    b.solid((.1, cy + r + .2, cz - .02), (1.1, cy + r + .55, cz + .1), "leaf")       # the leaf
+    b.solid((-1.3, cy + .6, cz - .03), (-.6, cy + 1.2, cz), "white")                 # the shine
+    # The loading bay: a concrete dock under the shutter, bumpers, hazard edges, a lamp over it.
+    dz0 = -d - 2.4
+    b.box((8.6, 0, dz0), (14.0, 1.2, -d), {'+y': "concrete", '-z': "hazard", '+x': "concrete", '-x': "concrete", '+z': "concrete", '-y': "concrete"})
+    for x in (9.4, 13.2):
+        b.solid((x - .25, .3, dz0 - .2), (x + .25, 1.0, dz0), "dark")
+    b.solid((8.75, 1.2, -d - .02), (9.0, 5.0, -d + .02), "hazard")
+    b.solid((13.6, 1.2, -d - .02), (13.85, 5.0, -d + .02), "hazard")
+    b.solid((10.9, 5.2, -d - .5), (11.7, 5.4, -d), "light")
+    for k in range(4):                                                            # steps up onto the dock
+        b.solid((14.0, 0, dz0 + .2 + k * .0), (14.9, .3 * (k + 1), -d - .2 - k * .45), "concrete")
+    # The forecourt: asphalt, parking bays nose to the shop, a walk along the front.
+    fz = -d - 8.0
+    b.solid((-w, 0, fz), (w, .05, -d), "asphalt")
+    b.solid((-w, .05, -d - 1.6), (8.4, .2, -d), "concrete")
+    for x in [-14.6 + 2.6 * k for k in range(9)]:
+        b.solid((x - .06, .05, fz + .4), (x + .06, .06, -d - 2.2), "line")
+    b.solid((-14.6, .05, fz + .4), (6.2, .06, fz + .52), "line")
+    # Its trolley shelter: a roof on posts, a row of trolleys.
+    for x in (-14.6, -10.8):
+        for z in (fz + .6, fz + 2.6):
+            b.solid((x - .05, .05, z - .05), (x + .05, 2.3, z + .05), "steel")
+    b.solid((-14.8, 2.3, fz + .4), (-10.6, 2.4, fz + 2.8), "green")
+    def trolley(x, z):
+        b.solid((x - .3, .25, z - .45), (x + .3, .32, z + .45), "steel")
+        b.solid((x - .3, .32, z - .45), (x - .26, .95, z + .45), "steel")
+        b.solid((x + .26, .32, z - .45), (x + .3, .95, z + .45), "steel")
+        b.solid((x - .3, .32, z + .41), (x + .3, .95, z + .45), "steel")
+        b.solid((x - .3, .95, z - .55), (x + .3, 1.0, z - .5), "red")           # the handle
+        for dx in (-.24, .24):
+            for dz in (-.38, .38):
+                b.solid((x + dx - .04, .05, z + dz - .04), (x + dx + .04, .25, z + dz + .04), "dark")
+    for k in range(5):
+        trolley(-14.0 + k * .7, fz + 1.6)
+    # Inside, along the ceiling: rows of strip lights.
+    for x in (-12.0, -7.0, -2.0, 3.0):
+        b.solid((x - .12, height - .55, -d + 1.0), (x + .12, height - .45, d - 1.0), "light")
+    # Produce by the door: sloping crates of fruit and veg on wooden stands.
+    for k, (z, fruit) in enumerate(((-3.5, "red"), (-1.3, "leaf"), (.9, "orange"), (3.1, "yellow"))):
+        b.solid((-14.7, slab, z - 1.0), (-13.0, .8, z + 1.0), "wood")
+        for j in range(3):
+            y = .8 + j * .18
+            x0 = -14.7 + j * .45
+            b.solid((x0, y, z - .95), (x0 + .5, y + .16, z + .95), fruit)
+    # The bakery counter at the back on the left: a glass case of loaves.
+    b.solid((-14.7, slab, 5.0), (-13.2, 1.0, 9.8), "wood")
+    b.solid((-14.6, 1.0, 5.1), (-13.3, 1.5, 9.7), "fridge")
+    for z in (5.5, 6.5, 7.5, 8.5, 9.3):
+        b.solid((-14.4, 1.0, z - .3), (-13.6, 1.25, z + .3), "bread")
+    # Four double-sided aisles (gondolas) of shelves stocked in bands of colour.
+    for gi, gx in enumerate((-9.6, -6.0, -2.4, 1.2)):
+        z0, z1 = -2.6, 6.4
+        b.solid((gx - .1, slab, z0), (gx + .1, 2.1, z1), "steel")                # the spine
+        for level in range(4):
+            y = .3 + level * .5
+            for side in (-1, 1):
+                b.solid((gx + side * .1 if side > 0 else gx - .55, y, z0), (gx + .55 if side > 0 else gx - .1, y + .04, z1), "steel")
+                n = 6
+                for k in range(n):
+                    za = z0 + (z1 - z0) * k / n + .05
+                    zb = z0 + (z1 - z0) * (k + 1) / n - .05
+                    g = goods[(gi * 7 + level * 3 + k * 5 + (side > 0)) % len(goods)]
+                    tall = .22 + ((gi + level + k) % 3) * .06
+                    xa, xb = (gx + .14, gx + .5) if side > 0 else (gx - .5, gx - .14)
+                    b.solid((xa, y + .04, za), (xb, y + .04 + tall, zb), g)
+        b.solid((gx - .6, 2.1, z0 - .02), (gx + .6, 2.45, z0 + .02), "green")    # the aisle sign
+    # The fridges along the back wall: glass fronts, lit, shelves of drinks and dairy.
+    for k in range(7):
+        x0 = -12.6 + k * 2.75
+        x1 = x0 + 2.65
+        b.solid((x0, slab, d - t - .9), (x1, 2.3, d - t), "white")
+        b.solid((x0 + .08, .35, d - t - .92), (x1 - .08, 2.15, d - t - .88), "fridge")
+        for level in range(3):
+            y = .5 + level * .55
+            b.solid((x0 + .15, y, d - t - .8), (x1 - .15, y + .3, d - t - .2), goods[(k + level * 2) % len(goods)])
+        b.solid((x0, 2.3, d - t - .95), (x1, 2.6, d - t), "green")
+    # Three checkouts in front of the aisles: a counter with a belt, a till, a bag shelf.
+    for cx in (-8.4, -4.8, -1.2):
+        b.solid((cx - .45, slab, -8.4), (cx + .45, .9, -5.4), "cladding")
+        b.solid((cx - .4, .9, -7.0), (cx + .4, .95, -5.5), "dark")                 # the belt
+        b.solid((cx - .2, .95, -8.2), (cx + .2, 1.35, -7.8), "dark")               # the till
+        b.solid((cx - .05, .95, -8.0), (cx + .05, 1.6, -7.9), "steel")
+        b.solid((cx - .2, 1.6, -8.05), (cx + .2, 1.75, -7.85), "orange")           # its lane light
+        b.solid((cx - .45, .9, -8.4), (cx + .45, .95, -7.4), "steel")
+    # The stockroom: pallets stacked with boxes, roll cages, a desk.
+    for px, pz in ((9.4, -6.5), (12.2, -6.5), (9.4, -2.5), (12.2, -2.5), (12.6, 3.0)):
+        b.solid((px - .6, slab, pz - .5), (px + .6, slab + .14, pz + .5), "wood")
+        for layer in range(3):
+            y = slab + .14 + layer * .4
+            b.solid((px - .55, y, pz - .45), (px + .55, y + .38, pz + .45), "card")
+    for cx2 in (9.0, 10.0):
+        b.solid((cx2 - .35, slab + .1, 3.6), (cx2 + .35, 1.8, 4.4), "steel")
+        b.solid((cx2 - .3, .5, 3.7), (cx2 + .3, 1.4, 4.3), goods[int(cx2) % len(goods)])
+    b.solid((12.6, slab, 7.6), (14.4, .8, 8.6), "wood")
+    return b
+
+
 # ---------------------------------------------------------------- Ĝardenkvartalo
 # The garden quarter (the world kit's garden_quarter()): Chicago's own small house, the brick
 # bungalow, in Verda's pastel render; a round garden plaza with a fountain at the end of the
@@ -2673,6 +2856,446 @@ def bungalow(colour, seed):
     b.box((-1.3, top + 2.0, -d - .35), (1.3, top + 2.25, -d + 1.7), {'+y': "tiles", '-y': "trim", '-z': "tiles", '+x': "tiles", '-x': "tiles"})
     window_box(b, 'x', -d - .2, -1, -.7, .7, top + .9, top + 1.8)
     b.solid((-w + 1.0, top + .9, 2.5), (-w + 1.6, top + 2.6, 3.1), "brick")                          # the chimney
+    return b
+
+
+def ashlar(seed=741):
+    """Grey dressed stone in courses: blocks of uneven length, pale mortar, a few warm and cool stones."""
+    c = Canvas(color=(184, 180, 170), seed=seed)
+    for y in range(0, TEX, 8):
+        x = -c.rng.randint(0, 14)
+        while x < TEX:
+            w = c.rng.randint(11, 24)
+            tone = c.rng.choice(((146, 144, 138), (136, 134, 130), (158, 154, 144), (128, 128, 126), (150, 140, 124)))
+            c.rect(x + 1, y + 1, x + w, y + 8, shade(tone, c.rng.randint(-10, 10)), 5)
+            c.rect(x + 1, y + 7, x + w, y + 8, shade(tone, -26), 3)   # (the shadow under each stone)
+            x += w
+    return c
+
+
+def leaded_arch(frame, inside, mullions, seed=743):
+    """An arched opening as one picture: stone round the arch's shoulders, a dressed surround, then
+    `inside` (leaded diamonds, or a door's glazed leaves) below a round head."""
+    c = Canvas(color=(146, 144, 138), seed=seed)
+    c.noise(6)
+    head = 18
+    for y in range(TEX):
+        for x in range(TEX):
+            dx = (x + .5 - TEX / 2) / (TEX / 2)
+            dy = (head - y - .5) / head if y < head else -1
+            r = math.hypot(dx, max(0, dy))
+            if r < .86:
+                p = inside
+                if mullions == "diamond":
+                    if (x + y) % 10 == 0 or (x - y) % 10 == 0:
+                        p = (104, 104, 98)
+                elif mullions == "leaves":
+                    if abs(x - TEX // 2) < 2 or (y - head) % 12 < 2 or abs(x - 8) < 2 or abs(x - TEX + 9) < 2:
+                        p = frame
+                c.px[y * TEX + x] = shade(p, c.rng.randint(-4, 4))
+            elif r < 1.0:
+                c.px[y * TEX + x] = shade((176, 172, 162), c.rng.randint(-6, 6))
+    return c
+
+
+def plank_door(seed=745):
+    """Oak boards under two black iron strap hinges with round ends and studs."""
+    c = Canvas(color=(118, 76, 44), seed=seed)
+    for x in range(0, TEX, 8):
+        c.rect(x, 0, x + 8, TEX, shade((118, 76, 44), c.rng.randint(-14, 14)), 6)
+        c.rect(x + 7, 0, x + 8, TEX, (70, 44, 26))
+    for y in (12, 46):
+        c.rect(4, y, TEX - 10, y + 4, (34, 32, 30), 3)
+        c.rect(TEX - 14, y - 2, TEX - 8, y + 6, (34, 32, 30), 3)
+        for x in range(8, TEX - 14, 10):
+            c.rect(x, y + 1, x + 2, y + 3, (90, 88, 84))
+    c.rect(10, 30, 14, 34, (30, 28, 26))   # (the ring pull)
+    return c
+
+
+def arch_panel(b, material, cx, cz, normal, half, y0, y1, out=.05):
+    """A picture of an arched window or door on a wall or round a tower: one quad facing `normal`
+    (horizontal, unit), centred on (cx, cz), `out` proud of the face."""
+    nx, nz = normal
+    rx, rz = nz, -nx   # its right-hand side, seen from outside
+    x, z = cx + nx * out, cz + nz * out
+    corners = [(x - rx * half, y0, z - rz * half), (x + rx * half, y0, z + rz * half),
+               (x + rx * half, y1, z + rz * half), (x - rx * half, y1, z - rz * half)]
+    b.raw(material, corners, (nx, 0, nz), [(0, 1), (1, 1), (1, 0), (0, 0)])
+
+
+def castle_house():
+    """Kastela Domo: a little two-storey castle of a house in grey ashlar (front -Z, enterable).
+    A crenellated parapet round a hipped slate roof; at the -X front corner a round turret with
+    two rows of arched leaded windows under a slate witch's hat; at the +X front corner a square
+    tower with merlons (from the street: the tower on the left, the turret on the right); a second
+    crenellated chimney behind. The arched oak door with iron straps between
+    two lanterns, French doors over it onto an iron balcony on stone corbels, tall arched windows,
+    and in front a flagged terrace up two steps behind low stone walls with clipped shrubs."""
+    b = Builder()
+    b.material("ashlar", ashlar(), 2.4, 2.4)
+    b.material("dressed", limestone((176, 172, 162), 747), 1.2, 1.2)
+    b.material("slate", shingles((70, 76, 86), 749), 1.5, 1.5)
+    b.material("roof", shingles((70, 76, 86), 749), 1.5, 1.5)
+    b.material("plaster", flat((226, 218, 200), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("flags", pavers(), 2, 2)
+    b.material("leaded", leaded_arch((60, 44, 32), (44, 58, 70), "diamond"), 1, 1)
+    b.material("french", leaded_arch((70, 50, 36), (52, 66, 78), "leaves", 751), 1, 1)
+    b.material("oak", plank_door(), 1.3, 2.4)
+    b.material("iron", flat((30, 30, 32), 3), 1, 1)
+    b.material("lamp", flat((255, 226, 150), 2), 1, 1)
+    b.material("leaf", flat((52, 104, 50), 10), 1, 1)
+    b.material("leaf_dark", flat((38, 82, 42), 10), 1, 1)
+    w, d, base = 5.0, 5.5, .45
+    heights = (3.3, 3.1)
+    top = base + sum(heights)
+    slab = NORTH_SLAB
+    upper = base + heights[0] + slab
+    walk_in(b, w, d, list(heights), base, ("ashlar",) * 4, "plaster", "floor", (-.65, .65), (-.55, .55), t=.3)
+    # The arch over the front door: stone stepped in to a round head, the leaf standing open inside,
+    # a dressed-stone surround and a lantern either side.
+    door_top = base + slab + 2.4
+    for k in range(6):
+        y = door_top - .6 + k * .1
+        rise = (y + .05 - (door_top - .6)) / .6
+        inset = .65 * (1 - math.sqrt(max(0, 1 - rise * rise)))
+        if inset > .01:
+            for sx in (-1, 1):
+                x0, x1 = sorted((sx * .65, sx * (.65 - inset)))
+                b.solid((x0, y, -d), (x1, y + .1, -d + .3), "ashlar")
+    for k in range(9):
+        a = math.pi * k / 8
+        x, y = -math.cos(a) * .82, door_top - .6 + math.sin(a) * .74
+        b.solid((x - .14, y - .1, -d - .06), (x + .14, y + .1, -d), "dressed")
+    for sx in (-1, 1):
+        b.solid((sx * .82 - .12, base + slab, -d - .06), (sx * .82 + .12, door_top - .6, -d), "dressed")
+    b.box((-.65, base + slab, -d + .3), (-.57, door_top - .05, -d + 1.6), {'+x': "oak", '-x': "oak", '-z': "iron", '+z': "iron"})
+    for sx in (-1, 1):
+        x = sx * 1.3
+        b.solid((x - .04, base + 2.3, -d - .3), (x + .04, base + 2.36, -d), "iron")
+        b.solid((x - .12, base + 1.95, -d - .38), (x + .12, base + 2.3, -d - .14), "lamp")
+        b.solid((x - .15, base + 2.3, -d - .41), (x + .15, base + 2.38, -d - .11), "iron")
+    # The French doors upstairs and the balcony on three stepped corbels.
+    arch_panel(b, "french", 0, -d, (0, -1), .75, upper, upper + 2.35)
+    b.solid((-1.5, upper - .2, -d - 1.05), (1.5, upper, -d), "dressed")
+    for x in (-1.15, 0, 1.15):
+        b.solid((x - .14, upper - .45, -d - .9), (x + .14, upper - .2, -d), "dressed")
+        b.solid((x - .12, upper - .7, -d - .55), (x + .12, upper - .45, -d), "dressed")
+        b.solid((x - .1, upper - .9, -d - .25), (x + .1, upper - .7, -d), "dressed")
+    rail = upper + .95
+    b.solid((-1.45, rail, -d - 1.0), (1.45, rail + .05, -d - .92), "iron")
+    for sx in (-1, 1):
+        b.solid((sx * 1.45 - .04, rail, -d - 1.0), (sx * 1.45 + .04, rail + .05, -d), "iron")
+    for k in range(17):
+        x = -1.42 + k * 2.84 / 16
+        b.solid((x - .015, upper, -d - .99), (x + .015, rail, -d - .95), "iron")
+    for k in range(1, 6):
+        z = -d - 1.0 + k * .19
+        for sx in (-1, 1):
+            b.solid((sx * 1.45 - .015, upper, z - .015), (sx * 1.45 + .015, rail, z + .015), "iron")
+    # Tall arched windows: the front either side, both sides, the back.
+    def window(cx, cz, normal, half, y0, y1):
+        arch_panel(b, "leaded", cx, cz, normal, half, y0, y1)
+        nx, nz = normal
+        if nx:
+            (x0, x1), (z0, z1) = sorted((cx, cx + nx * .18)), (cz - half - .1, cz + half + .1)
+        else:
+            (x0, x1), (z0, z1) = (cx - half - .1, cx + half + .1), sorted((cz, cz + nz * .18))
+        b.solid((x0, y0 - .14, z0), (x1, y0, z1), "dressed")
+    for y0, y1 in ((base + slab + .7, base + slab + 2.5), (upper + .6, upper + 2.3)):
+        for x in (-2.05, 2.3):
+            window(x, -d, (0, -1), .32, y0, y1)
+        for z in (-1.2, 2.6):
+            window(-w, z, (-1, 0), .34, y0, y1)
+        for z in (-.6, 2.8):
+            window(w, z, (1, 0), .34, y0, y1)
+        for x in (-3.0, 3.0):
+            window(x, d, (0, 1), .34, y0, y1)
+    # The parapet: a band of wall above the roof slab on all four sides, merlons along its top.
+    pt = .3
+    for lo, hi in (((-w, top, -d), (w, top + .55, -d + pt)), ((-w, top, d - pt), (w, top + .55, d)),
+                   ((-w, top, -d + pt), (-w + pt, top + .55, d - pt)), ((w - pt, top, -d + pt), (w, top + .55, d - pt))):
+        b.solid(lo, hi, "ashlar")
+    b.solid((-w - .08, top - .2, -d - .08), (w + .08, top, d + .08), "dressed")   # (the string course)
+    n = 8
+    for k in range(n + 1):
+        x = -w + k * (2 * w - .55) / n
+        for z0, z1 in ((-d, -d + pt), (d - pt, d)):
+            b.solid((x, top + .55, z0), (x + .55, top + 1.0, z1), "ashlar")
+    m = 9
+    for k in range(m + 1):
+        z = -d + k * (2 * d - .55) / m
+        for x0, x1 in ((-w, -w + pt), (w - pt, w)):
+            b.solid((x0, top + .55, z), (x1, top + 1.0, z + .55), "ashlar")
+    # The hipped slate roof rising behind the parapet, in steps.
+    steps = 7
+    for k in range(steps):
+        t = k / steps
+        x = (w - .4) - t * (w - 1.6)
+        z = (d - .4) - t * (w - 1.6)
+        b.box((-x, top + .2 + k * .34, -z), (x, top + .2 + (k + 1) * .34, z), {'+y': "slate", '+x': "slate", '-x': "slate", '+z': "slate", '-z': "slate"})
+    # The square tower at the +X front corner, its merlons, little arched windows.
+    tx0, tx1, tz0, tz1 = w - 1.25, w + .6, -d - .6, -d + 1.25
+    tt = top + 1.7
+    b.solid((tx0, 0, tz0), (tx1, tt, tz1), "ashlar")
+    b.solid((tx0 - .1, tt - .2, tz0 - .1), (tx1 + .1, tt, tz1 + .1), "dressed")
+    for k in range(3):
+        for sx in range(3):
+            if k in (0, 2) or sx in (0, 2):
+                x = tx0 - .1 + sx * (tx1 - tx0 + .2 - .55) / 2
+                z = tz0 - .1 + k * (tz1 - tz0 + .2 - .55) / 2
+                b.solid((x, tt, z), (x + .55, tt + .5, z + .55), "ashlar")
+    for y0 in (base + 1.0, upper + .8, top + .3):
+        arch_panel(b, "leaded", (tx0 + tx1) / 2, tz0, (0, -1), .24, y0, y0 + 1.0)
+        arch_panel(b, "leaded", tx1, (tz0 + tz1) / 2, (1, 0), .24, y0, y0 + 1.0)
+    # The chimney behind, crenellated like a little tower.
+    cx0, cx1, cz0, cz1 = -w + 1.1, -w + 2.3, d - 1.9, d - .7
+    b.solid((cx0, top, cz0), (cx1, top + 2.5, cz1), "ashlar")
+    b.solid((cx0 - .1, top + 2.3, cz0 - .1), (cx1 + .1, top + 2.5, cz1 + .1), "dressed")
+    for x, z in ((cx0 - .1, cz0 - .1), (cx1 - .25, cz0 - .1), (cx0 - .1, cz1 - .25), (cx1 - .25, cz1 - .25)):
+        b.solid((x, top + 2.5, z), (x + .35, top + 2.85, z + .35), "ashlar")
+    # The round turret at the -X front corner: two rows of arched leaded windows, a corbel band,
+    # a flared slate cone, an iron finial.
+    rx, rz, r = -w + .3, -d + .3, 1.9
+    tr = top + .9
+    b.ring("ashlar", rx, rz, r, r, 0, tr, 16)
+    b.ring("dressed", rx, rz, r + .12, r + .12, tr - .3, tr, 16, top_cap=True)
+    for a in (1.08, 1.25, 1.42):
+        ang = math.pi * a
+        nx, nz = math.sin(ang), math.cos(ang)
+        for y0, y1 in ((base + slab + .8, base + slab + 2.3), (upper + .7, upper + 2.1)):
+            arch_panel(b, "leaded", rx + nx * r, rz + nz * r, (nx, nz), .3, y0, y1, .03)
+    profile = ((0, 1.0), (.2, .78), (.45, .52), (.75, .24), (1.0, .02))
+    hat, cone = r + .4, 3.6
+    for (t0, k0), (t1, k1) in zip(profile, profile[1:]):
+        b.ring("slate", rx, rz, hat * k0, hat * k1, tr + cone * t0, tr + cone * t1, 16)
+    b.solid((rx - .03, tr + cone - .05, rz - .03), (rx + .03, tr + cone + .6, rz + .03), "iron")
+    b.solid((rx - .08, tr + cone + .25, rz - .08), (rx + .08, tr + cone + .35, rz + .08), "iron")
+    # The terrace: stone flags up two steps, low walls along its edge, shrubs in the planters.
+    px0, px1, pz0 = -w - 1.9, w + 1.1, -d - 4.2
+    b.box((px0, 0, pz0), (px1, base, -d), {'+y': "flags", '-z': "ashlar", '+x': "ashlar", '-x': "ashlar"})
+    for k, (y, z) in enumerate(((base - .15, pz0 - .35), (base - .3, pz0 - .7))):
+        b.box((-1.5 - k * .2, 0, z), (1.5 + k * .2, y, z + .35), {'+y': "dressed", '-z': "dressed", '+x': "dressed", '-x': "dressed"})
+    wall_h = base + .55
+    for x0, x1 in ((px0, -1.5), (1.5, px1)):
+        b.solid((x0, base, pz0), (x1, wall_h, pz0 + .3), "ashlar")
+        b.solid((x0 - .05, wall_h, pz0 - .05), (x1 + .05, wall_h + .08, pz0 + .35), "dressed")
+    for x0, x1 in ((px0, px0 + .3), (px1 - .3, px1)):
+        b.solid((x0, base, pz0 + .3), (x1, wall_h, -d - 1.0), "ashlar")
+        b.solid((x0 - .05, wall_h, pz0 + .3), (x1 + .05, wall_h + .08, -d - 1.0), "dressed")
+    for x0, x1 in ((px0 + .3, -2.4), (2.4, px1 - .3)):
+        b.solid((x0, base, pz0 + .3), (x1, base + .3, pz0 + 1.1), "dressed")       # the planter
+        k = 0
+        x = x0 + .1
+        while x + .6 < x1:
+            mat = "leaf" if k % 2 else "leaf_dark"
+            b.solid((x, base + .3, pz0 + .4), (x + .6, base + .85, pz0 + 1.0), mat)
+            b.solid((x + .1, base + .85, pz0 + .5), (x + .5, base + 1.05, pz0 + .9), mat)
+            x += .75
+            k += 1
+    for x in (-1.75, 1.75):   # clipped balls either side of the steps
+        b.solid((x - .25, base, pz0 + .35), (x + .25, base + .55, pz0 + .85), "leaf_dark")
+        b.solid((x - .18, base + .55, pz0 + .42), (x + .18, base + .75, pz0 + .78), "leaf_dark")
+    return b
+
+
+def concrete_panel(seed=761):
+    """Prefab concrete panels: one panel a tile, a dark joint round it, faint form marks."""
+    c = Canvas(color=(196, 192, 182), seed=seed)
+    c.noise(5)
+    for y in range(8, TEX, 16):
+        c.rect(2, y, TEX - 2, y + 1, (186, 182, 172))
+    c.rect(0, 0, TEX, 2, (120, 118, 112))
+    c.rect(0, 0, 2, TEX, (120, 118, 112))
+    return c
+
+
+def ribbed(colour, seed):
+    """A balcony front: painted corrugated sheet, its ribs in light and shade."""
+    c = Canvas(color=colour, seed=seed)
+    for x in range(0, TEX, 8):
+        c.rect(x, 0, x + 3, TEX, shade(colour, 18))
+        c.rect(x + 6, 0, x + 8, TEX, shade(colour, -22))
+    c.noise(3)
+    return c
+
+
+def glass_block(seed=763):
+    """Glass bricks in a stairwell: pale green squares, a grey mortar grid."""
+    c = Canvas(color=(150, 156, 150), seed=seed)
+    for y in range(0, TEX, 16):
+        for x in range(0, TEX, 16):
+            c.rect(x + 1, y + 1, x + 15, y + 15, (176, 212, 200), 8)
+            c.rect(x + 4, y + 4, x + 8, y + 8, (214, 236, 228), 4)
+    return c
+
+
+def island_mosaic(seed=765):
+    """The domaro's end-wall mosaic, in 4-pixel tesserae with grout: the island of Verda, green
+    on a blue sea under a yellow sun, the green star of Esperanto over it, a red and white border."""
+    size = 192
+    rng = random.Random(seed)
+    star = star_points(.66 * size, .3 * size, .17 * size, .07 * size)
+    def inside(poly, x, y):
+        hit = False
+        for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                hit = not hit
+        return hit
+    img = [(0, 0, 0)] * (size * size)
+    def colour_at(x, y):
+        cx, cy = x / size - .5, y / size - .5
+        if min(x, y, size - 1 - x, size - 1 - y) < 8:
+            return (196, 40, 40) if ((x + y) // 8) % 2 else (240, 236, 226)
+        r = math.hypot(cx + .16, cy + .22)
+        if r < .12:
+            return (250, 204, 40)
+        if r < .2 and int(math.degrees(math.atan2(cy + .22, cx + .16)) // 15) % 2 == 0:
+            return (246, 184, 60)
+        # the star: five points, up and to the right of the sun
+        if inside(star, x, y):
+            return (0, 150, 64)
+        # the island and the sea
+        coast = .62 + .05 * math.sin(cx * 9) + .03 * math.sin(cx * 23)
+        half = .36 - 1.2 * (cx - .02) ** 2
+        if y / size > coast - .1 and abs(cx) < half and y / size < coast + .08:
+            return (56, 132, 60) if y / size > coast - .06 else (40, 104, 48)
+        if y / size > coast - .02:
+            return (28, 86, 160) if (y // 8 + x // 12) % 2 else (40, 110, 186)
+        return (150, 200, 232)
+    for ty in range(0, size, 4):
+        for tx in range(0, size, 4):
+            base = shade(colour_at(tx + 2, ty + 2), rng.randint(-14, 14))
+            for y in range(ty, ty + 4):
+                for x in range(tx, tx + 4):
+                    img[y * size + x] = (176, 170, 160) if (x == tx or y == ty) else base
+    c = Canvas(size, size)
+    c.px = img
+    return c
+
+
+def domaro():
+    """Domaro: Verda's housing project, the island's two halves in one block (front -Z, 35.2 x
+    12 m, five storeys, enterable). Above, a Slavic panel block: concrete panels, a loggia on every
+    flat in Verda green, cream and terracotta, a glass-block stairwell strip up the middle; below,
+    an English council estate: a red-brick ground floor on a raised plinth, the door under a
+    canopy up three steps. On the west end wall a tile mosaic of the island under the sun and the
+    green star; on the flat roof the lift room, TV aerials and washing lines. In front a paved
+    forecourt with benches, planters and a bike rack."""
+    b = Builder()
+    north_glass(b)
+    b.material("panel", concrete_panel(), 3.2, 3.0)
+    b.material("brick", brick((150, 70, 50), seed=767), 1.2, 1.2)
+    b.material("concrete", flat((184, 180, 170), 5), 2, 2)
+    b.material("trim", flat((224, 220, 210), 3), 1, 1)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("plaster", flat((222, 216, 200), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("pavers", pavers(), 2, 2)
+    b.material("glassblock", glass_block(), 1.6, 1.6)
+    b.material("mosaic", island_mosaic(), 1, 1)
+    b.material("iron", flat((44, 46, 48), 3), 1, 1)
+    b.material("wood", wood(), 1, 1)
+    b.material("leaf", flat((56, 112, 52), 10), 1, 1)
+    b.material("lamp", flat((255, 232, 160), 2), 1, 1)
+    fronts = []
+    for k, colour in enumerate(((0, 140, 60), (232, 220, 180), (190, 96, 60))):
+        fronts.append(b.material(f"front_{k}", ribbed(colour, 770 + k), 1.2, 1.2))
+    bays, bay = 11, 3.2
+    w, d, base, storey = bays * bay / 2, 6.0, .6, 3.0
+    storeys = 5
+    top = base + storeys * storey
+    slab = NORTH_SLAB
+    walk_in(b, w, d, [storey] * storeys, base, ("panel",) * 4, "plaster", "floor", (-.9, .9), (-.7, .7))
+    level = lambda f: base + f * storey
+    centres = [-w + bay * (i + .5) for i in range(bays)]
+    # The brick ground floor and plinth (just proud of the panels), round the doors.
+    gt = level(1)
+    for x0, x1 in ((-w - .05, -.9), (.9, w + .05)):
+        b.box((x0, 0, -d - .05), (x1, gt, -d), {'-z': "brick", '+y': "trim", '-x': "brick", '+x': "brick"})
+    b.box((-.9, base + slab + 2.4, -d - .05), (.9, gt, -d), {'-z': "brick", '+y': "trim"})
+    b.box((-.9, 0, -d - .05), (.9, base, -d), {'-z': "brick"})
+    for x0, x1 in ((-w - .05, -.7), (.7, w + .05)):
+        b.box((x0, 0, d), (x1, gt, d + .05), {'+z': "brick", '+y': "trim"})
+    b.box((-.7, base + slab + 2.3, d), (.7, gt, d + .05), {'+z': "brick"})
+    b.box((-.7, 0, d), (.7, base, d + .05), {'+z': "brick"})
+    for x in (-w - .05, w):
+        b.box((x, 0, -d), (x + .05, gt, d), {'-x': "brick", '+x': "brick", '+y': "trim"})
+    b.solid((-w - .12, gt - .05, -d - .12), (w + .12, gt + .15, d + .12), "trim")   # (the band over the brick)
+    # The door: steps up to it, a canopy on two posts, a lamp.
+    for k in range(3):
+        b.solid((-1.6 + k * .1, 0, -d - 1.6 + k * .45), (1.6 - k * .1, (k + 1) * base / 3, -d), "concrete")
+    b.solid((-2.0, base + 2.9, -d - 2.2), (2.0, base + 3.05, -d), "concrete")
+    for x in (-1.85, 1.85):
+        b.solid((x - .06, 0, -d - 2.1), (x + .06, base + 2.9, -d - 1.98), "iron")
+    b.solid((-.15, base + 2.6, -d - .2), (.15, base + 2.8, -d), "lamp")
+    # The ground floor's windows, front and back.
+    for c in centres:
+        if abs(c) > 1:
+            window_box(b, 'x', -d - .05, -1, c - .8, c + .8, base + 1.1, base + 2.6)
+        if abs(c) > .8:
+            window_box(b, 'x', d + .05, 1, c - .8, c + .8, base + 1.1, base + 2.6)
+    # Upstairs: a loggia on every flat, its front in one of the three colours; the stairwell's
+    # glass blocks up the middle bay; plain windows at the back.
+    for f in range(1, storeys):
+        y = level(f)
+        for i, c in enumerate(centres):
+            window_box(b, 'x', d, 1, c - .8, c + .8, y + 1.0, y + 2.4)
+            if abs(c) < 1:
+                continue
+            front = fronts[(i + f) % 3]
+            b.solid((c - 1.45, y, -d - 1.3), (c + 1.45, y + slab, -d), "concrete")
+            b.box((c - 1.45, y + slab, -d - 1.3), (c + 1.45, y + 1.25, -d - 1.2), {s: front for s in ALL_SIDES})
+            for sx in (-1, 1):
+                b.box((c + sx * 1.45 - .05, y + slab, -d - 1.2), (c + sx * 1.45 + .05, y + 1.25, -d), {s: front for s in ALL_SIDES})
+            window_box(b, 'x', -d, -1, c - .55, c + .55, y + slab + .05, y + 2.5)         # the balcony door
+            window_box(b, 'x', -d, -1, c + .75, c + 1.3, y + 1.0, y + 2.4)                # and its window
+    b.box((-1.35, gt + .15, -d - .35), (1.35, top + .6, -d), {'-z': "glassblock", '+x': "panel", '-x': "panel", '+y': "trim"})
+    # The end walls: the mosaic on the west, small windows on the east.
+    arch_panel(b, "mosaic", -w - .05, 0, (-1, 0), d - .8, gt + .6, gt + .6 + 2 * (d - .8))
+    for f in range(1, storeys):
+        for z in (-2.5, 2.5):
+            window_box(b, 'z', w, 1, z - .5, z + .5, level(f) + 1.0, level(f) + 2.2)
+    # The roof: a parapet, the lift room, aerials, washing lines.
+    for lo, hi in (((-w, top, -d), (w, top + .7, -d + .2)), ((-w, top, d - .2), (w, top + .7, d)),
+                   ((-w, top, -d + .2), (-w + .2, top + .7, d - .2)), ((w - .2, top, -d + .2), (w, top + .7, d - .2))):
+        b.solid(lo, hi, "concrete")
+    b.solid((w - 5.5, top, -1.6), (w - 2.0, top + 2.8, 2.6), "panel")
+    b.solid((w - 5.7, top + 2.8, -1.8), (w - 1.8, top + 2.95, 2.8), "trim")
+    for k, x in enumerate((-12.0, -6.5, -1.0, 4.5)):
+        z = -2.0 if k % 2 else 1.5
+        b.solid((x - .03, top, z - .03), (x + .03, top + 2.6, z + .03), "iron")
+        for j, half in enumerate((.9, .7, .5, .35)):
+            yy = top + 1.6 + j * .25
+            b.solid((x - .02, yy, z - half), (x + .02, yy + .03, z + half), "iron")
+    for x0 in (-14.0, -9.0):
+        for x in (x0, x0 + 4.0):
+            for z in (-3.0, 3.0):
+                b.solid((x - .04, top, z - .04), (x + .04, top + 1.8, z + .04), "iron")
+        for z in (-3.0, -1.0, 1.0, 3.0):
+            pass
+        for zz in (-3.0, 3.0):
+            b.solid((x0, top + 1.7, zz - .015), (x0 + 4.0, top + 1.73, zz + .015), "iron")
+        b.solid((x0 - .04, top + 1.72, -3.0), (x0 + .04, top + 1.76, 3.0), "iron")
+        b.solid((x0 + 3.96, top + 1.72, -3.0), (x0 + 4.04, top + 1.76, 3.0), "iron")
+        for k, x in enumerate((x0 + .6, x0 + 1.5, x0 + 2.6, x0 + 3.3)):   # (the washing)
+            b.solid((x - .3, top + 1.1, -3.02), (x + .3, top + 1.7, -2.98), fronts[k % 3])
+    # The forecourt: paving, benches, planters, a bike rack.
+    fz = -d - 7.0
+    b.box((-w - 1.0, 0, fz), (w + 1.0, .08, -d), {'+y': "pavers", '-z': "concrete", '+x': "concrete", '-x': "concrete"})
+    for x in (-11.0, -5.0, 5.0, 11.0):
+        b.solid((x - 1.6, .08, fz + .8), (x + 1.6, .6, fz + 2.0), "concrete")       # the planter
+        b.solid((x - 1.45, .6, fz + .95), (x + 1.45, 1.15, fz + 1.85), "leaf")
+        b.solid((x - .9, .45, fz + 3.0), (x + .9, .52, fz + 3.5), "wood")            # the bench
+        b.solid((x - .9, .52, fz + 3.45), (x + .9, 1.0, fz + 3.52), "wood")
+        for sx in (-.8, .8):
+            b.solid((x + sx - .04, .08, fz + 3.05), (x + sx + .04, .45, fz + 3.45), "iron")
+    for k in range(6):
+        x = 14.0 + k * .45
+        b.solid((x - .02, .08, -d - 2.5), (x + .02, .85, -d - 2.46), "iron")
+        b.solid((x - .02, .85, -d - 3.3), (x + .02, .89, -d - 2.46), "iron")
+        b.solid((x - .02, .08, -d - 3.34), (x + .02, .85, -d - 3.3), "iron")
     return b
 
 
@@ -4978,6 +5601,106 @@ def fishing_pier(length=90.0, seed=731):
     return b
 
 
+def strando_pier(length=200.0, seed=761):
+    """Espera Strando's pier (from its land end at z 0 out along +Z): a 6 m boardwalk that starts level
+    with the back of the beach and runs on out over the water, the sand falling away beneath it, to a
+    20 x 14 m head with a shelter and benches. Round piles in pairs on capping beams, a dark fascia
+    along both edges, white post-and-rail railings, and lamps every 18 m. The deck stands at y 0.6."""
+    b = Builder()
+    b.material("deck", wood(), 1.5, 1.5)
+    b.material("pile", flat((78, 62, 48), 6, seed), 1, 1)
+    b.material("beam", flat((96, 76, 56), 5, seed + 1), 1, 1)
+    b.material("fascia", flat((52, 74, 92), 4, seed + 2), 1, 1)
+    b.material("white", flat((236, 234, 226), 3, seed + 3), 1, 1)
+    b.material("post", flat((44, 48, 52), 3, seed + 4), 1, 1)
+    b.material("lamp", flat((250, 240, 200), 1), 1, 1)
+    b.material("roof", flat((200, 74, 60), 5, seed + 5), 1, 1)
+    deck, w, head, hw = .6, 3.0, 14.0, 10.0
+    neck = length - head
+    # The deck, its fascia, and the capping beams and piles beneath.
+    b.solid((-w, deck - .25, 0), (w, deck, neck), "deck")
+    b.solid((-hw, deck - .25, neck), (hw, deck, length), "deck")
+    for x in (-w - .12, w):
+        b.solid((x, deck - .55, 0), (x + .12, deck - .05, neck), "fascia")
+    for x in (-hw - .12, hw):
+        b.solid((x, deck - .55, neck), (x + .12, deck - .05, length), "fascia")
+    for z0, z1 in ((neck - .12, neck), (length, length + .12)):
+        b.solid((-hw - .12, deck - .55, z0), (hw + .12, deck - .05, z1), "fascia")
+    z = 3.0
+    while z < neck:
+        b.solid((-w + .1, deck - .65, z - .2), (w - .1, deck - .25, z + .2), "beam")
+        for x in (-w + .5, w - .5):
+            b.ring("pile", x, z, .22, .22, deck - 11.0, deck - .65, 10)
+        b.solid((-w + .5, deck - 3.2, z - .1), (w - .5, deck - 2.95, z + .1), "beam")   # the cross tie
+        z += 6.0
+    for z in (neck + 1.5, neck + 7.0, length - 1.5):
+        b.solid((-hw + .1, deck - .65, z - .2), (hw - .1, deck - .25, z + .2), "beam")
+        for x in (-hw + .8, -4.5, 0.0, 4.5, hw - .8):
+            b.ring("pile", x, z, .22, .22, deck - 11.0, deck - .65, 10)
+        b.solid((-hw + .8, deck - 3.2, z - .1), (hw - .8, deck - 2.95, z + .1), "beam")
+    # The railings: white posts every 2 m, a mid rail and a hand rail.
+    def rail_x(x, z0, z1):
+        b.solid((x - .05, deck + .96, z0), (x + .05, deck + 1.04, z1), "white")
+        b.solid((x - .03, deck + .48, z0), (x + .03, deck + .54, z1), "white")
+        zz = z0
+        while zz <= z1 + .01:
+            b.solid((x - .06, deck, zz - .06), (x + .06, deck + 1.0, zz + .06), "white")
+            zz += 2.0
+    def rail_z(z, x0, x1):
+        b.solid((x0, deck + .96, z - .05), (x1, deck + 1.04, z + .05), "white")
+        b.solid((x0, deck + .48, z - .03), (x1, deck + .54, z + .03), "white")
+        xx = x0
+        while xx <= x1 + .01:
+            b.solid((xx - .06, deck, z - .06), (xx + .06, deck + 1.0, z + .06), "white")
+            xx += 2.0
+    for x in (-w + .1, w - .1):
+        rail_x(x, 1.0, neck)
+    for x in (-hw + .1, hw - .1):
+        rail_x(x, neck, length - .1)
+    rail_z(length - .1, -hw + .1, hw - .1)
+    rail_z(neck, -hw + .1, -w + .1)
+    rail_z(neck, w - .1, hw - .1)
+    # Lamps every 18 m, alternating sides, and one at each outer corner of the head.
+    def lamp(x, z, out):
+        b.solid((x - .08, deck, z - .08), (x + .08, deck + 4.2, z + .08), "post")
+        b.solid((min(x, x - .55 * out), deck + 4.1, z - .05), (max(x, x - .55 * out), deck + 4.2, z + .05), "post")
+        lx = x - .55 * out
+        b.solid((lx - .16, deck + 3.7, z - .16), (lx + .16, deck + 4.1, z + .16), "lamp")
+        b.solid((lx - .2, deck + 4.1, z - .2), (lx + .2, deck + 4.18, z + .2), "post")
+    z, side = 6.0, 1
+    while z < neck - 4:
+        lamp(side * (w - .25), z, side)
+        z, side = z + 18.0, -side
+    for x in (-hw + .35, hw - .35):
+        lamp(x, length - .5, 1 if x > 0 else -1)
+    # The shelter on the head: four posts and a pitched red roof, benches under it facing the sea.
+    sz0, sz1 = neck + 4.0, neck + 9.0
+    for x in (-3.0, 2.84):
+        for zz in (sz0, sz1 - .16):
+            b.solid((x, deck, zz), (x + .16, deck + 2.7, zz + .16), "white")
+    b.solid((-3.4, deck + 2.7, sz0 - .4), (3.4, deck + 2.85, sz1 + .4), "white")
+    b.solid((-3.5, deck + 2.85, sz0 - .5), (3.5, deck + 3.05, sz1 + .5), "roof")
+    b.solid((-2.6, deck + 3.05, sz0 - .1), (2.6, deck + 3.35, sz1 + .1), "roof")
+    b.solid((-1.6, deck + 3.35, sz0 + .3), (1.6, deck + 3.55, sz1 - .3), "roof")
+    def bench(x0, x1, z, back_z):
+        b.solid((x0, deck + .42, z - .22), (x1, deck + .48, z + .22), "deck")
+        b.solid((x0, deck + .48, back_z - .03), (x1, deck + .9, back_z + .03), "deck")
+        for x in (x0 + .1, x1 - .2):
+            b.solid((x, deck, z - .2), (x + .1, deck + .42, z + .2), "post")
+    bench(-2.4, -.3, sz0 + 1.6, sz0 + 1.35)
+    bench(.3, 2.4, sz0 + 1.6, sz0 + 1.35)
+    for x0 in (-8.5, 6.5):
+        bench(x0, x0 + 2.0, length - 2.2, length - 2.45)
+    for x0 in (-8.5, 6.5):
+        bench(x0, x0 + 2.0, neck + 2.0, neck + 1.75)
+    # Mooring cleats and a life ring on the head.
+    for x in (-hw + .6, hw - .9):
+        b.solid((x, deck, length - 6.0), (x + .3, deck + .25, length - 5.4), "post")
+    b.material("ring", flat((236, 96, 40), 2), 1, 1)
+    b.ring("ring", 0, length - .2, .36, .36, deck + .55, deck + .95, 12)
+    return b
+
+
 def coin_viewer(seed=741):
     """A coin-operated viewer on a post, looking toward -Z."""
     b = Builder()
@@ -5096,6 +5819,478 @@ def boulder(size, seed):
     return b
 
 
+# ---------------------------------------------------------------- Haveno de Suda (Suda Haveno's harbour)
+def setts(seed=801):
+    """Granite setts: small grey cobbles in rows, dark joints (a quay, a harbour street)."""
+    c = Canvas(color=(92, 90, 86), seed=seed)
+    for y in range(0, TEX, 8):
+        off = c.rng.randint(0, 8)
+        for x in range(-12, TEX, 12):
+            c.rect(x + off + 1, y + 1, x + off + 11, y + 7, shade((148, 146, 140), c.rng.randint(-18, 14)), 6)
+    return c
+
+
+def slates(seed=803):
+    """Blue-grey roof slates, laid in courses."""
+    c = Canvas(color=(52, 56, 62), seed=seed)
+    for y in range(0, TEX, 6):
+        off = 5 if (y // 6) % 2 else 0
+        for x in range(-10, TEX, 10):
+            c.rect(x + off + 1, y, x + off + 10, y + 5, shade((84, 90, 100), c.rng.randint(-10, 10)), 3)
+    return c
+
+
+def fish_sign(seed=805):
+    """The fish market's gable roundel: a white fish leaping on Verda green, a gold ring."""
+    c = Canvas(color=(214, 180, 80), seed=seed)
+    for y in range(TEX):
+        for x in range(TEX):
+            dx, dy = x - TEX / 2 + .5, y - TEX / 2 + .5
+            r = math.hypot(dx, dy)
+            if r > TEX / 2 - .5:
+                c.px[y * TEX + x] = (60, 70, 76)
+            elif r < TEX / 2 - 4:
+                body = (dx / 20) ** 2 + (dy / 9) ** 2 < 1 and dx > -20
+                tail = dx < -16 and abs(dy) < (-16 - dx) * .9 and dx > -27
+                eye = math.hypot(dx - 11, dy + 2) < 1.6
+                colour = (30, 40, 46) if eye else (240, 240, 234) if body or tail else (0, 122, 62)
+                c.px[y * TEX + x] = shade(colour, c.rng.randint(-4, 4))
+    return c
+
+
+def tiled(b, material, corners, normal):
+    """A flat polygon (a quad, or a triangle) with its texture at the material's scale: u along the
+    level, v down the slope - a roof slope, a gable."""
+    corners = list(corners)
+    if len(corners) == 3:
+        if not facing(corners, normal):
+            corners = [corners[0], corners[2], corners[1]]
+        corners.append(corners[2])
+    elif not facing(corners, normal):
+        corners = corners[::-1]
+    tu, tv = b.materials[material][1], b.materials[material][2]
+    nx, ny, nz = normal
+    ux, uz = (nz, -nx) if abs(ny) < .99 else (1.0, 0.0)
+    length = math.hypot(ux, uz) or 1
+    ux, uz = ux / length, uz / length
+    # (v: across u, in the face - up the slope or the wall)
+    vx, vy, vz = ny * uz, nz * ux - nx * uz, -ny * ux
+    b.raw(material, corners, normal,
+          [((p[0] * ux + p[2] * uz) / tu, -(p[0] * vx + p[1] * vy + p[2] * vz) / tv) for p in corners])
+
+
+def roof_x(b, roof, gable, x0, x1, z0, z1, y0, rise, over=.35, gables=(True, True)):
+    """A pitched roof, its ridge along x over the walls x0..x1, z0..z1 (eaves at y0, `over` past the
+    walls), and the gable ends' triangles in the wall's material."""
+    zm, half = (z0 + z1) / 2, (z1 - z0) / 2 + over
+    yr = y0 + rise
+    slope = math.hypot(half, rise)
+    for side in (-1, 1):
+        ze = zm + side * half
+        tiled(b, roof, [(x0 - over, y0, ze), (x1 + over, y0, ze), (x1 + over, yr, zm), (x0 - over, yr, zm)],
+              (0, half / slope, side * rise / slope))
+        tiled(b, roof, [(x0 - over, y0 - .02, ze), (x1 + over, y0 - .02, ze), (x1 + over, yr - .02, zm), (x0 - over, yr - .02, zm)],
+              (0, -half / slope, -side * rise / slope))
+    for x, n, on in ((x0, -1, gables[0]), (x1, 1, gables[1])):
+        if on:
+            tiled(b, gable, [(x, y0, z0), (x, y0, z1), (x, yr, zm)], (n, 0, 0))
+
+
+HARBOUR_RENDERS = {
+    "ochre": (222, 186, 110), "sea": (138, 182, 196), "cream": (236, 226, 204), "rose": (218, 150, 140),
+    "sage": (162, 194, 152), "white": (234, 234, 228), "slate": (124, 150, 178), "apricot": (236, 178, 128),
+}
+HARBOUR_FASCIAS = ((24, 52, 92), (34, 84, 52), (110, 30, 36), (36, 36, 40), (20, 96, 112), (120, 70, 30))
+
+
+def harbour_row(seed, renders, awnings, pub=-1):
+    """Kajstrato (Quay Street): a terrace of four narrow houses on Suda Haveno's quay (front -Z,
+    24 x 9 m, three storeys under a slate roof). A shop on each ground floor - a painted fascia with
+    its name in pale letters, a big window, a glazed door up a granite step, some under a striped
+    awning - and a flat above: two sash windows a storey, window boxes, a wrought-iron balcony on
+    some; a dormer in each roof, chimney stacks on the party walls. `pub`: the house that is the
+    harbour pub (a dark fascia, a hanging sign, barrels by the door)."""
+    b = Builder()
+    north_glass(b)
+    rng = random.Random(seed)
+    b.material("trim", flat((236, 234, 226), 3), 1, 1)
+    b.material("slate", slates(), 1.2, 1.2)
+    b.material("chimney", brick((150, 84, 60), seed=seed), 1.2, 1.2)
+    b.material("pot", flat((176, 96, 60), 5), 1, 1)
+    b.material("shopglass", flat((44, 62, 76), 5), 1, 1)
+    b.material("door", flat((40, 60, 54), 4), 1, 1)
+    b.material("stone", flat((150, 148, 142), 6), 1, 1)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    b.material("letter", flat((240, 226, 180), 2), 1, 1)
+    b.material("flowers", flat((200, 60, 80), 18), 1, 1)
+    b.material("leaf", flat((56, 112, 52), 10), 1, 1)
+    b.material("barrel", wood(), 1, 1)
+    W, D, S, N = 6.0, 9.0, 3.0, 3
+    w, d = 2 * W, D / 2
+    H = S * N + .2
+    for i, colour in enumerate(renders):
+        x0, x1 = -w + i * W, -w + (i + 1) * W
+        render = b.material(f"render_{colour}", flat(HARBOUR_RENDERS[colour], 5, seed + i), 2, 2)
+        fascia = b.material(f"fascia_{i}", flat((28, 26, 24) if i == pub else HARBOUR_FASCIAS[(seed + i) % len(HARBOUR_FASCIAS)], 3), 1, 1)
+        faces = {'-z': render, '+z': render}
+        if i == 0:
+            faces['-x'] = render
+        if i == len(renders) - 1:
+            faces['+x'] = render
+        b.box((x0, 0, -d), (x1, H, d), faces)
+        # The shopfront: pilasters, a stall riser under the window, the door up a step, the fascia.
+        for x in (x0, x1 - .3):
+            b.solid((x, 0, -d - .15), (x + .3, 3.4, -d), "trim")
+        b.solid((x0 + .5, 0, -d - .1), (x0 + 3.7, .6, -d), "trim")
+        b.box((x0 + .5, .6, -d - .04), (x0 + 3.7, 2.75, -d), {'-z': "shopglass"})
+        b.solid((x0 + 2.05, .6, -d - .08), (x0 + 2.15, 2.75, -d), "trim")
+        b.box((x0 + 4.2, .15, -d - .04), (x0 + 5.4, 2.6, -d), {'-z': "door"})
+        b.box((x0 + 4.35, 1.4, -d - .06), (x0 + 5.25, 2.4, -d), {'-z': "shopglass"})
+        b.solid((x0 + 4.0, 0, -d - .5), (x0 + 5.6, .15, -d), "stone")
+        b.solid((x0 + .2, 2.85, -d - .2), (x1 - .2, 3.45, -d), fascia)
+        b.solid((x0, 3.45, -d - .3), (x1, 3.6, -d), "trim")
+        x = x0 + .7
+        while x < x1 - 1.0:                                   # the shop's name, in letters
+            lw = rng.choice((.18, .24, .3, .36))
+            if rng.random() < .85:
+                b.solid((x, 3.0, -d - .23), (x + lw, 3.3, -d - .2), "letter")
+            x += lw + .1
+        if awnings[i]:
+            stripe = b.material(f"awning_{i}", stripes(awnings[i], (238, 234, 222), 6, seed + i), 1.2, 1.2)
+            tiled(b, stripe, [(x0 + .4, 2.8, -d), (x1 - .4, 2.8, -d), (x1 - .4, 2.35, -d - 1.6), (x0 + .4, 2.35, -d - 1.6)], (0, .96, -.27))
+            tiled(b, stripe, [(x0 + .4, 2.79, -d), (x1 - .4, 2.79, -d), (x1 - .4, 2.34, -d - 1.6), (x0 + .4, 2.34, -d - 1.6)], (0, -.96, .27))
+            b.solid((x0 + .4, 2.1, -d - 1.65), (x1 - .4, 2.35, -d - 1.6), stripe)
+        if i == pub:                                          # the pub's hanging sign and barrels
+            b.solid((x1 - .6, 3.9, -d - 1.3), (x1 - .5, 4.0, -d), "iron")
+            b.solid((x1 - 1.3, 3.05, -d - 1.2), (x1 - .5, 3.85, -d - 1.12), fascia)
+            for k in range(2):
+                b.ring("barrel", x0 + 1.0 + k * .9, -d - .6, .35, .35, 0, .9, 10, True)
+        # The flat upstairs: two windows a storey, a balcony on the first floor of some.
+        balcony = rng.random() < .5
+        for s in range(1, N):
+            y = s * S
+            for cx in (x0 + 1.6, x0 + 4.4):
+                if s == 1 and balcony:
+                    window_box(b, 'x', -d, -1, cx - .55, cx + .55, y + .1, y + 2.5)
+                else:
+                    window_box(b, 'x', -d, -1, cx - .55, cx + .55, y + .8, y + 2.4)
+                    if rng.random() < .45:
+                        b.solid((cx - .6, y + .45, -d - .35), (cx + .6, y + .66, -d - .14), "pot")
+                        b.solid((cx - .55, y + .66, -d - .32), (cx + .55, y + .86, -d - .16), "flowers")
+                window_box(b, 'x', d, 1, cx - .5, cx + .5, y + .8, y + 2.3)
+            if s == 1 and balcony:
+                b.solid((x0 + .7, y, -d - .9), (x1 - .7, y + .12, -d), "stone")
+                b.solid((x0 + .7, y + 1.0, -d - .92), (x1 - .7, y + 1.06, -d - .84), "iron")
+                bx = x0 + .75
+                while bx < x1 - .7:
+                    b.solid((bx, y + .12, -d - .9), (bx + .04, y + 1.0, -d - .86), "iron")
+                    bx += .18
+                for xx in (x0 + .7, x1 - .76):
+                    b.solid((xx, y + .12, -d - .9), (xx + .06, y + 1.0, -d), "iron")
+        b.box((x0 + 4.3, .15, d), (x0 + 5.3, 2.3, d + .04), {'+z': "door"})   # the back door
+        # The dormer in the roof.
+        cx = (x0 + x1) / 2
+        b.box((cx - .9, H + .4, -d + 1.3), (cx + .9, H + 2.2, -d + 3.3), {'-z': render, '-x': render, '+x': render})
+        b.box((cx - 1.05, H + 2.2, -d + 1.15), (cx + 1.05, H + 2.35, -d + 3.3), {'+y': "slate", '-y': "slate", '-z': "trim", '-x': "trim", '+x': "trim"})
+        window_box(b, 'x', -d + 1.3, -1, cx - .45, cx + .45, H + .8, H + 1.95)
+    # The terrace's roof, end gables in the end houses' colours; stacks on the party walls.
+    first, last = f"render_{renders[0]}", f"render_{renders[-1]}"
+    roof_x(b, "slate", first, -w, w, -d, d, H, 3.4, .3, (True, False))
+    tiled(b, last, [(w, H, -d), (w, H, d), (w, H + 3.4, 0)], (1, 0, 0))
+    b.solid((-w, H - .1, -d - .3), (w, H + .05, -d), "trim")                        # the eaves board
+    b.solid((-w, H - .1, d), (w, H + .05, d + .3), "trim")
+    for x in [-w + .1] + [-w + k * W for k in range(1, len(renders))] + [w - 1.1]:
+        x0 = x - .5 if -w + .5 < x < w - .5 else x
+        b.solid((x0, H + 1.2, -.8), (x0 + 1.0, H + 4.6, .8), "chimney")
+        b.solid((x0 - .08, H + 4.6, -.88), (x0 + 1.08, H + 4.8, .88), "stone")
+        for z in (-.45, .05, .5):
+            b.ring("pot", x0 + .5, z, .14, .12, H + 4.8, H + 5.3, 8)
+    return b
+
+
+def fish_market():
+    """Fiŝmerkato, Suda Haveno's fish market on the quay (24 x 11 m, long side along x): an open hall
+    on green cast-iron columns under a zinc roof with a glazed lantern along the ridge, the gable
+    ends boarded with the fish roundel; inside, six stalls either side of the aisle - counters of
+    crushed ice with the catch laid out, price boards, scales, lamps hung from the beams - and fish
+    boxes stacked at the ends."""
+    b = Builder()
+    b.material("setts", setts(), 1.2, 1.2)
+    b.material("iron", flat((36, 84, 64), 4), 1, 1)
+    b.material("zinc", ribbed((128, 136, 138), 807), 1.2, 1.2)
+    b.material("lantern", flat((150, 178, 186), 6), 1, 1)
+    b.material("boards", wood(), 1.2, 1.2)
+    b.material("roundel", fish_sign(), 1, 1)
+    b.material("counter", flat((200, 196, 186), 6), 1, 1)
+    b.material("ice", flat((222, 236, 240), 10), 1, 1)
+    b.material("fish", flat((176, 186, 194), 16), 1, 1)
+    b.material("fish_red", flat((206, 96, 70), 14), 1, 1)
+    b.material("fishbox", flat((214, 110, 40), 4), 1, 1)
+    b.material("fishbox_blue", flat((40, 96, 160), 4), 1, 1)
+    b.material("price", flat((240, 240, 236), 2), 1, 1)
+    b.material("lamp", flat((255, 232, 160), 2), 1, 1)
+    b.material("brass", flat((190, 150, 70), 6), 1, 1)
+    hx, hz = 12.0, 5.5
+    b.box((-hx, 0, -hz), (hx, .15, hz), {'+y': "setts", '-x': "setts", '+x': "setts", '-z': "setts", '+z': "setts"})
+    eave = 4.4
+    for x in [-hx + .2 + k * (2 * hx - .4) / 6 for k in range(7)]:
+        for z in (-hz + .25, hz - .25):
+            b.ring("iron", x, z, .16, .13, .15, eave, 10)
+            b.ring("iron", x, z, .26, .26, .15, .55, 10)
+            b.solid((x - .3, eave - .3, z - .3), (x + .3, eave, z + .3), "iron")
+    for z in (-hz + .25, hz - .25):
+        b.solid((-hx, eave, z - .15), (hx, eave + .45, z + .15), "iron")
+    for x in (-hx + .2, hx - .2):
+        b.solid((x - .12, eave, -hz), (x + .12, eave + .4, hz), "iron")
+    # The roof: lower slopes up to the lantern, its glazing, the lantern's own roof.
+    lo_rise, lz = 1.7, 1.9
+    for side in (-1, 1):
+        ze, zl = side * (hz + .5), side * lz
+        run, rise = hz + .5 - lz, lo_rise
+        s = math.hypot(run, rise)
+        for flip in (1, -1):
+            tiled(b, "zinc", [(-hx - .4, eave + .45 - (.02 if flip < 0 else 0), ze), (hx + .4, eave + .45 - (.02 if flip < 0 else 0), ze),
+                              (hx + .4, eave + .45 + rise, zl), (-hx - .4, eave + .45 + rise, zl)], (0, flip * run / s, flip * side * rise / s))
+        y0 = eave + .45 + rise
+        b.box((-hx + 1, y0 - .1, zl - (.06 if side > 0 else 0)), (hx - 1, y0 + .9, zl + (.06 if side < 0 else 0)),
+              {'+z' if side > 0 else '-z': "lantern", '-z' if side > 0 else '+z': "lantern"})
+    y1 = eave + .45 + lo_rise + .9
+    roof_x(b, "zinc", "boards", -hx + 1, hx - 1, -lz, lz, y1, .8, .3, (False, False))
+    for x, n in ((-hx - .02, -1), (hx + .02, 1)):     # the gable ends: boarded, the roundel
+        tiled(b, "boards", [(x, eave + .45, -hz - .5), (x, eave + .45, hz + .5), (x, eave + .45 + lo_rise, lz), (x, eave + .45 + lo_rise, -lz)], (n, 0, 0))
+        panel(b, "roundel", (x + n * .05, eave + 2.0, -1.0), (x + n * .05, eave + 2.0, 1.0), (x + n * .05, eave + .1, 1.0), (x + n * .05, eave + .1, -1.0), (n, 0, 0))
+    for x in (-hx + 1, hx - 1):
+        b.solid((x - .05, eave + .45 + lo_rise - .1, -lz), (x + .05, y1, lz), "boards")
+    # The stalls: counters of ice either side of the aisle, the catch on them.
+    rng = random.Random(809)
+    for k in range(6):
+        x0 = -hx + 1.2 + k * 3.65
+        for side in (-1, 1):
+            z0, z1 = sorted((side * 1.9, side * 3.4))
+            b.solid((x0, .15, z0), (x0 + 3.2, 1.0, z1), "counter")
+            b.solid((x0 + .1, 1.0, z0 + .1), (x0 + 3.1, 1.08, z1 - .1), "ice")
+            for j in range(rng.randint(5, 9)):
+                fx = x0 + .25 + rng.random() * 2.5
+                fz = (z0 + z1) / 2 + (rng.random() - .5) * 1.0
+                b.solid((fx, 1.08, fz - .09), (fx + .45, 1.2, fz + .09), "fish_red" if rng.random() < .25 else "fish")
+            pz = side * 1.85
+            b.solid((x0 + 1.3, 1.0, pz - .02), (x0 + 1.9, 1.4, pz + .02), "price")
+            b.solid((x0 + 2.7, 1.08, side * 3.0 - .2), (x0 + 3.05, 1.45, side * 3.0 + .2), "brass")    # the scales
+            b.solid((x0 + 1.55, 2.9, side * 2.6 - .01), (x0 + 1.57, eave, side * 2.6 + .01), "iron")    # a lamp's flex
+            b.solid((x0 + 1.35, 2.7, side * 2.6 - .2), (x0 + 1.77, 2.9, side * 2.6 + .2), "lamp")
+    for x in (-hx + .5, hx - 1.4):                         # fish boxes stacked at the ends
+        for j in range(3):
+            for h in range(rng.randint(1, 3)):
+                b.solid((x, .15 + h * .32, -1.2 + j * .85), (x + .8, .45 + h * .32, -.45 + j * .85), "fishbox" if (j + h) % 2 else "fishbox_blue")
+    return b
+
+
+def fishing_quay():
+    """Kajo de Suda: the stone quay along Suda Haveno's shore (240 x 46 m, top at y = 0; the sea
+    face at +Z). Granite setts, a granite coping along the edge with bollards and iron mooring rings,
+    the quay wall going 12 m down into the water with timber fenders and iron ladders, a low
+    fieldstone wall along the back where the slope comes down (open at the west end, where the
+    ramp lands); on the front: drying racks with nets, lobster pots and fish boxes, benches
+    looking out to sea."""
+    b = Builder()
+    b.material("setts", setts(), 1.2, 1.2)
+    b.material("wall", ashlar(811), 2.4, 2.4)
+    b.material("coping", limestone((176, 172, 164), 813), 1.2, 1.2)
+    b.material("fieldstone", fieldstone(815), 1.6, 1.6)
+    b.material("timber", flat((92, 70, 50), 8), 1, 2)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    b.material("net", flat((70, 96, 88), 12), 1, 1)
+    b.material("net_brown", flat((122, 92, 60), 12), 1, 1)
+    b.material("pot", flat((150, 118, 76), 10), 1, 1)
+    b.material("fishbox", flat((214, 110, 40), 4), 1, 1)
+    b.material("fishbox_blue", flat((40, 96, 160), 4), 1, 1)
+    b.material("bench", wood(), 1, 1)
+    hx, hz = 120.0, 23.0
+    b.box((-hx, -.4, -hz), (hx, 0, hz), {'+y': "setts", '-z': "fieldstone"})
+    b.box((-hx, -12, hz - 1.4), (hx, -.4, hz), {'+z': "wall", '-x': "wall", '+x': "wall"})
+    for x in (-hx, hx - 1.2):
+        b.box((x, -12, -hz), (x + 1.2, -.4, hz - 1.4), {'-x': "wall", '+x': "wall"})
+    b.solid((-hx, -.25, hz - 1.2), (hx, .12, hz + .1), "coping")
+    for x in range(int(-hx) + 6, int(hx), 6):
+        b.solid((x - .18, -4.0, hz + .1), (x + .18, -.3, hz + .42), "timber")   # fenders
+    for x in (-hx + 30, -20.0, 40.0, hx - 30):           # ladders down to the water
+        for side in (-.3, .3):
+            b.solid((x + side - .04, -4.5, hz + .1), (x + side + .04, .1, hz + .18), "iron")
+        for y in range(-4, 0):
+            b.solid((x - .3, y + .1, hz + .1), (x + .3, y + .16, hz + .26), "iron")
+    for x in range(int(-hx) + 9, int(hx), 12):          # bollards and rings
+        b.ring("iron", x, hz - .7, .24, .2, .12, .7, 10)
+        b.ring("iron", x, hz - .7, .32, .32, .7, .82, 10, True)
+        if x + 6.4 < hx:
+            b.solid((x + 5.6, -.05, hz - .2), (x + 6.4, .08, hz - .12), "iron")
+    for x0, x1 in ((-hx + 28, hx),):                     # the low wall along the back
+        b.box((x0, 0, -hz), (x1, 1.1, -hz + .6), {'+z': "fieldstone", '+y': "coping", '-x': "fieldstone", '+x': "fieldstone"})
+    rng = random.Random(817)
+    for k in range(4):                                   # net racks at the east end
+        x = 62 + k * 7.0
+        for xx in (x, x + 5.6):
+            b.solid((xx, 0, 10.0), (xx + .14, 2.4, 10.14), "timber")
+            b.solid((xx, 0, 13.0), (xx + .14, 2.4, 13.14), "timber")
+        b.solid((x, 2.3, 10.0), (x + 5.74, 2.42, 10.14), "timber")
+        b.solid((x, 2.3, 13.0), (x + 5.74, 2.42, 13.14), "timber")
+        net = "net" if k % 2 else "net_brown"
+        b.box((x + .2, .5, 10.05), (x + 5.5, 2.3, 10.09), {'-z': net, '+z': net})
+        b.box((x + .2, .9, 13.05), (x + 5.5, 2.3, 13.09), {'-z': net, '+z': net})
+        b.solid((x + .5, 0, 11.0), (x + 2.5, .35, 12.4), net)              # a net in a heap
+    for k in range(14):                                  # lobster pots and fish boxes, west of the market
+        x, z = -60 + rng.random() * 22, 12 + rng.random() * 7
+        h = rng.randint(1, 3)
+        for j in range(h):
+            if k % 2:
+                b.solid((x, j * .6, z), (x + .7, j * .6 + .55, z + .9), "pot")
+            else:
+                b.solid((x, j * .32, z), (x + .8, j * .32 + .3, z + .55), "fishbox" if j % 2 else "fishbox_blue")
+    for x in (18.0, 30.0, 42.0, -80.0, -92.0):          # benches looking out to sea
+        b.solid((x, .42, 18.6), (x + 1.8, .5, 19.1), "bench")
+        b.solid((x, .5, 19.05), (x + 1.8, .95, 19.12), "bench")
+        for xx in (x + .1, x + 1.6):
+            b.solid((xx, 0, 18.7), (xx + .1, .42, 19.1), "iron")
+    return b
+
+
+def breakwater():
+    """The breakwater (Ondrompilo) off the west end of Suda Haveno's quay: an L of dressed stone,
+    its top level with the quay (y = 0, the root at the origin, against the quay face), running 95 m
+    out to sea (+Z) and then 60 m east to a square head where the lighthouse stands (its centre at
+    x 55, z 91). A parapet along the seaward side, big rough stones heaped against it in the swell,
+    bollards and lamps along the harbour side, iron ladders down to the boats."""
+    b = Builder()
+    b.material("top", setts(819), 1.2, 1.2)
+    b.material("wall", ashlar(821), 2.4, 2.4)
+    b.material("coping", limestone((176, 172, 164), 823), 1.2, 1.2)
+    b.material("rock", flat((112, 110, 104), 14), 2, 2)
+    b.material("rock_dark", flat((84, 84, 80), 14), 2, 2)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    b.material("lamp", flat((255, 232, 160), 2), 1, 1)
+    deep = -14.0
+    parts = (((-4, 0), (4, 95)), ((4, 87), (48, 95)), ((48, 84), (62, 98)))
+    for (x0, z0), (x1, z1) in parts:
+        b.box((x0, deep, z0), (x1, 0, z1), {'+y': "top", '-x': "wall", '+x': "wall", '-z': "wall", '+z': "wall"})
+    # The parapet on the seaward side: the arm's west side, the east arm's south side, round the head.
+    for lo, hi in (((-4, 0, 0), (-3.2, 1.3, 95)), ((-4, 0, 94.2), (48, 1.3, 95)), ((48, 0, 97.2), (62, 1.3, 98)), ((61.2, 0, 84), (62, 1.3, 98))):
+        b.solid(lo, hi, "coping")
+    rng = random.Random(825)
+    def rocks(x0, x1, z0, z1, n):
+        for _ in range(n):
+            x, z = x0 + rng.random() * (x1 - x0), z0 + rng.random() * (z1 - z0)
+            s = 1.6 + rng.random() * 2.2
+            y = -6 + rng.random() * 4.5
+            b.solid((x - s / 2, y - s, z - s / 2), (x + s / 2, y + s * .5, z + s / 2), "rock" if rng.random() < .6 else "rock_dark")
+    rocks(-8.5, -4.5, 2, 96, 40)
+    rocks(-6, 50, 95.5, 99.5, 26)
+    rocks(48, 64, 98.5, 102, 9)
+    rocks(62.5, 66, 82, 100, 9)
+    for z in range(8, 86, 12):                           # bollards on the harbour side of the arm
+        b.ring("iron", 3.3, z, .22, .18, 0, .65, 10)
+        b.ring("iron", 3.3, z, .3, .3, .65, .76, 10, True)
+    for x in range(12, 48, 12):
+        b.ring("iron", x, 87.7, .22, .18, 0, .65, 10)
+        b.ring("iron", x, 87.7, .3, .3, .65, .76, 10, True)
+    for z in (20.0, 50.0, 80.0):                         # lamps
+        b.ring("iron", -2.6, z, .08, .06, 1.3, 5.6, 8)
+        b.solid((-2.85, 5.6, z - .25), (-2.35, 6.1, z + .25), "lamp")
+        b.solid((-2.9, 6.1, z - .3), (-2.3, 6.2, z + .3), "iron")
+    for z in (30.0, 66.0):                               # ladders on the harbour side
+        for side in (-.3, .3):
+            b.solid((4.0, -4.5, z + side - .04), (4.1, .1, z + side + .04), "iron")
+        for y in range(-4, 0):
+            b.solid((4.0, y + .1, z - .3), (4.16, y + .16, z + .3), "iron")
+    return b
+
+
+def lighthouse():
+    """Suda Lumturo, the lighthouse at the end of Suda Haveno's breakwater - the town's landmark,
+    seen from the cliff road and far out at sea: a tapering round tower 25 m tall in red and white
+    bands on a granite plinth, little windows up the stair, a gallery with a railing, the lantern
+    (its lamp lit), a red cap and a gilt ball. The door faces west, along the breakwater."""
+    b = Builder()
+    b.material("stone", limestone((172, 168, 160), 827), 1.2, 1.2)
+    b.material("white", flat((238, 236, 230), 3), 2, 2)
+    b.material("red", flat((178, 40, 36), 4), 2, 2)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    b.material("glass", flat((250, 236, 170), 6), 1, 1)
+    b.material("window", flat((40, 48, 56), 3), 1, 1)
+    b.material("door", plank_door(829), 1, 1)
+    b.material("gold", flat((214, 176, 70), 8), 1, 1)
+    b.ring("stone", 0, 0, 4.6, 4.6, 0, 1.2, 8, True)
+    b.ring("stone", 0, 0, 4.9, 4.9, 0, .3, 8, False)
+    r0, r1, y0, y1 = 3.1, 2.15, 1.2, 25.2
+    bands = 6
+    for k in range(bands):
+        ya, yb = y0 + (y1 - y0) * k / bands, y0 + (y1 - y0) * (k + 1) / bands
+        ra, rb = r0 + (r1 - r0) * (ya - y0) / (y1 - y0), r0 + (r1 - r0) * (yb - y0) / (y1 - y0)
+        b.ring("white" if k % 2 == 0 else "red", 0, 0, ra, rb, ya, yb, 20)
+    radius = lambda y: r0 + (r1 - r0) * (y - y0) / (y1 - y0)
+    arch_panel(b, "door", -radius(1.2), 0, (-1, 0), .6, 1.2, 3.4, .04)
+    for k, y in enumerate((7.0, 12.0, 17.0, 21.5)):
+        a = (k * 2.2 + .6)
+        n = (math.sin(a), math.cos(a))
+        rr = radius(y + .6)
+        arch_panel(b, "window", n[0] * rr, n[1] * rr, n, .3, y, y + 1.1, .05)
+    # The gallery: a stone shelf on corbels, a railing of posts and a rail.
+    b.ring("stone", 0, 0, 2.3, 3.3, y1 - .6, y1, 16)
+    b.ring("stone", 0, 0, 3.3, 3.3, y1, y1 + .25, 16, True)
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        x, z = 3.15 * math.sin(a), 3.15 * math.cos(a)
+        b.solid((x - .04, y1 + .25, z - .04), (x + .04, y1 + 1.25, z + .04), "iron")
+    b.ring("iron", 0, 0, 3.17, 3.17, y1 + 1.15, y1 + 1.25, 16)
+    # The lantern: its glazing (lit), the bars, the red cap, the ball.
+    b.ring("white", 0, 0, 1.9, 1.9, y1 + .25, y1 + 1.0, 12, False)
+    b.ring("glass", 0, 0, 1.7, 1.7, y1 + 1.0, y1 + 3.0, 12)
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        x, z = 1.72 * math.sin(a), 1.72 * math.cos(a)
+        b.solid((x - .05, y1 + 1.0, z - .05), (x + .05, y1 + 3.0, z + .05), "iron")
+    b.ring("red", 0, 0, 2.1, 2.1, y1 + 3.0, y1 + 3.2, 12, False)
+    b.ring("red", 0, 0, 2.1, .25, y1 + 3.2, y1 + 4.6, 12, True)
+    b.ring("gold", 0, 0, .3, .3, y1 + 4.6, y1 + 5.1, 8, True)
+    b.ring("iron", 0, 0, .04, .04, y1 + 5.1, y1 + 6.0, 4)
+    return b
+
+
+def trawler(hull):
+    """A Suda Haveno trawler on her own (the boat of fishers_jetty: red boot-top, wheelhouse forward,
+    gantry and net drum aft, outriggers raised), lying along z, centred on the origin with the
+    waterline at y = 0."""
+    b = Builder()
+    for name, colour in (("hull_blue", (44, 84, 132)), ("hull_green", (48, 104, 72)), ("hull_red", (150, 40, 32)),
+                         ("hull_yellow", (214, 168, 52))):
+        b.material(name, flat(colour, 4), 3, 3)
+    b.material("white", flat((228, 228, 222), 2), 3, 3)
+    b.material("glass", flat((50, 70, 88), 2), 1, 1)
+    b.material("steel", flat((96, 100, 106), 3), 1, 1)
+    b.material("net", flat((70, 96, 88), 10), 1, 1)
+    b.material("fishbox", flat((214, 110, 40), 4), 1, 1)
+    fishing_boat(b, -2.1, -6.5, 0.0, 13.0, 4.2, hull)
+    return b
+
+
+def rowing_boats():
+    """Two rowing boats tied up side by side (white and Verda green), oars shipped; waterline y = 0,
+    each 4.6 m long along z."""
+    b = Builder()
+    b.material("white", flat((232, 230, 222), 3), 1, 1)
+    b.material("green", flat((0, 120, 60), 4), 1, 1)
+    b.material("red", flat((150, 40, 32), 3), 1, 1)
+    b.material("wood", wood(), 1, 1)
+    for x0, colour in ((-1.9, "white"), (.2, "green")):
+        b.solid((x0, -.25, -2.3), (x0 + 1.6, 0.05, 2.3), "red")
+        b.box((x0, .05, -2.3), (x0 + 1.6, .55, 2.3), {s: colour for s in ('+x', '-x', '+z', '-z')})
+        b.solid((x0 + .2, .05, -2.0), (x0 + 1.4, .1, 2.0), "wood")
+        b.solid((x0 + .35, .5, 2.3), (x0 + 1.25, .7, 2.7), colour)                # the bow
+        for z in (-.8, .6):
+            b.solid((x0 + .05, .35, z), (x0 + 1.55, .42, z + .25), "wood")         # thwarts
+        b.solid((x0 + .3, .45, -1.9), (x0 + .38, .5, 1.8), "wood")                 # oars
+        b.solid((x0 + 1.2, .45, -1.9), (x0 + 1.28, .5, 1.8), "wood")
+    return b
+
+
 def kit():
     pieces = []  # (relative path, builder, id, name, category, footprint w, d, h)
     def add(path, builder, ident, name, category, w, d, h):
@@ -5147,6 +6342,7 @@ def kit():
     add("props/armo_plush.glb", armo_plush(), "city_armo_plush", "Armo plush - the Armilejo armadillo as a soft toy", "BuildingPart", 6.22, 3.61, 4.95)
     add("props/armo_shirt.glb", armo_shirt_folded(), "city_armo_shirt", "Armo shirt, folded", "BuildingPart", .32, .24, .06)
     add("civic/pizzeria.glb", pizzeria(), "city_pizzeria", "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", "Building", 12.2, 9.2, 8.8)
+    add("civic/supermarket.glb", supermarket(), "city_supermarket", "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", "Building", 30.8, 30.6, 11.8)
     for style, name in (("popolko", "Verda Popolko 98.1"), ("kantrio", "Radio Sovaĝejo 102.5"), ("roko", "Espera Roko 105.9"), ("disko", "Luma Disko 94.3")):
         mast = RADIO_STYLES[style]["mast"]
         add(f"civic/radio_station_{style}.glb", radio_station(style), f"city_radio_station_{style}",
@@ -5182,6 +6378,29 @@ def kit():
     for colour in BUNGALOW_COLOURS:
         add(f"north/bungalow_{colour}.glb", bungalow(colour, 660 + len(colour)), f"city_north_bungalow_{colour}",
             f"Garden quarter bungalow ({colour}) - a Chicago bungalow in Verda's colours (enterable)", "Building", 10.2, 18.2, 6.8)
+    add("north/castle_house.glb", castle_house(), "city_north_castle_house",
+        "Kastela Domo - a little stone castle of a house: turret, tower, balcony, terrace (enterable)", "Building", 13.15, 16.08, 11.95)
+    add("north/domaro.glb", domaro(), "city_north_domaro",
+        "Domaro - Verda's housing project: panel block over a brick ground floor, loggias, island mosaic (enterable)", "Building", 37.2, 19.19, 18.55)
+    # Haveno de Suda: Suda Haveno's harbour (VerdaWorldKit suda_harbour).
+    for tag, renders, awnings, pub, seed in (
+            ("a", ("ochre", "sea", "cream", "rose"), ((40, 92, 150), None, (176, 52, 40), None), -1, 831),
+            ("b", ("sage", "white", "apricot", "slate"), (None, (0, 120, 60), None, (40, 92, 150)), 2, 833),
+            ("c", ("white", "rose", "sage", "sea"), ((176, 52, 40), None, (210, 150, 40), None), -1, 835)):
+        add(f"suda/harbour_row_{tag}.glb", harbour_row(seed, renders, awnings, pub), f"city_suda_harbour_row_{tag}",
+            f"Kajstrato terrace {tag.upper()} - four harbour houses, shops below and flats above ({', '.join(renders)})", "Building", 24.6, 10.95, 14.5)
+    add("suda/fish_market.glb", fish_market(), "city_suda_fish_market",
+        "Fiŝmerkato - the harbour's open fish market hall: iron columns, zinc roof, ice counters", "Building", 24.8, 12.0, 8.25)
+    add("suda/fishing_quay.glb", fishing_quay(), "city_suda_fishing_quay",
+        "Kajo de Suda - stone fishing quay, 240 x 46 m: setts, coping, bollards, nets, pots", "BuildingPart", 240, 46.42, 14.42)
+    add("suda/breakwater.glb", breakwater(), "city_suda_breakwater",
+        "Breakwater - an L of dressed stone with a parapet and rocks, out to the lighthouse", "BuildingPart", 76.33, 103.23, 20.2)
+    add("suda/lighthouse.glb", lighthouse(), "city_suda_lighthouse",
+        "Suda Lumturo - red and white banded lighthouse with a gallery and a lit lantern", "Building", 9.8, 9.8, 31.2)
+    for hull in ("blue", "green", "yellow"):
+        add(f"suda/trawler_{hull}.glb", trawler(f"hull_{hull}"), f"city_suda_trawler_{hull}",
+            f"Trawler ({hull} hull) - a harbour fishing boat, waterline at the origin", "BuildingPart", 4.4, 14.2, 9.7)
+    add("suda/rowing_boats.glb", rowing_boats(), "city_suda_rowing_boats", "Two rowing boats tied up together", "BuildingPart", 3.7, 5.0, .95)
     add("ground/garden_plaza.glb", garden_plaza(), "city_ground_garden_plaza", "Garden quarter plaza - lawn, fountain, flower beds, benches", "BuildingPart", 27, 27, 3.6)
     add("ground/linear_park.glb", linear_park(92.0), "city_ground_linear_park", "Linear park strip - walk, flower beds, benches, hedge (92 x 18 m)", "BuildingPart", 92, 18, 1.0)
     add("ground/garden_walk.glb", garden_walk(), "city_ground_garden_walk", "Paved front walk with kerbs (92 x 3 m)", "BuildingPart", 92, 3, .12)
@@ -5232,6 +6451,7 @@ def kit():
     add("beach/ice_cream_kiosk.glb", ice_cream_kiosk(), "city_beach_ice_cream_kiosk", "Glaciaĵejo - ice-cream kiosk", "BuildingPart", 4.4, 4.4, 4.3)
     add("beach/volleyball_net.glb", volleyball_net(), "city_beach_volleyball_net", "Beach volleyball net", "BuildingPart", 9.6, .1, 2.55)
     add("beach/fishing_pier.glb", fishing_pier(), "city_beach_fishing_pier", "Fishing pier (90 m, on piles)", "BuildingPart", 3.0, 90.0, 8.6)
+    add("beach/strando_pier.glb", strando_pier(), "city_beach_strando_pier", "Espera Strando pier (200 m, head and shelter)", "BuildingPart", 20.0, 200.0, 15.8)
     add("beach/coin_viewer.glb", coin_viewer(), "city_beach_coin_viewer", "Coin-operated viewer", "BuildingPart", .4, .66, 1.42)
     add("beach/picnic_table.glb", picnic_table(), "city_beach_picnic_table", "Picnic table", "BuildingPart", 1.8, 1.6, .78)
     return pieces

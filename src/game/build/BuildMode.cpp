@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/build/BuildMode.hpp"
 #include "outland/game/MapScreen.hpp"
 #include "outland/input/PointerEvents.hpp"
@@ -54,11 +55,11 @@ std::vector<Vector2> BuildMode::clicks(bool focused) {
     std::unordered_set<int> current;
     const auto buffered = input::PointerEvents::presses();
     if (focused && !warm_) for (const auto& p : buffered) out.push_back(p);
-    const int count = std::max(0, GetTouchPointCount());
+    const int count = std::max(0, outland::input::touch_count());
     for (int i = 0; i < count; ++i) {
-        const int id = GetTouchPointId(i);
+        const int id = outland::input::touch_id(i);
         if (id < 0 || !current.insert(id).second) continue;
-        if (focused && !warm_ && buffered.empty() && !previous_touches_.contains(id)) out.push_back(GetTouchPosition(i));
+        if (focused && !warm_ && buffered.empty() && !previous_touches_.contains(id)) out.push_back(outland::input::touch_position(i));
     }
     if (focused && !warm_ && buffered.empty() && count == 0 && previous_touches_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         out.push_back(GetMousePosition());

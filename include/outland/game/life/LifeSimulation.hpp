@@ -153,8 +153,8 @@ private:
     void route_car(Resident& resident);
     void park_car(int car,bool where_it_stands);
     void leave_car(Resident& resident,bool frightened);
-    void drive(int car,float real_dt,Vector3 player,const characters::NpcSystem& npcs,int& driven);
-    void update_traffic(float real_dt,Vector3 player,const characters::NpcSystem& npcs);
+    void drive(int car,float real_dt,Vector3 player,characters::NpcSystem& npcs,int& driven);
+    void update_traffic(float real_dt,Vector3 player,characters::NpcSystem& npcs);
     void reset_cars();
 private:
     std::uint64_t heard_up_to_{0};

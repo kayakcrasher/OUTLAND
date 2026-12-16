@@ -135,6 +135,17 @@ Autopiloted cars near the player now:
   first after 3 s and the other creeps after its own 7–12 s, so jams clear instead of locking.
 People on the road still stop a car outright. Code: `LifeTraffic::drive`.
 
+**Jams fixed (update):** two things could hold a lane, both ways, for good. Both showed up on the
+trailer park's narrow lane in Sovaĝejo.
+- **The player's own car** stopped in the lane counted as a *person* standing in the road, so cars
+  waited behind it forever and never went round. Now the player at the wheel counts as a car: it
+  is followed, and passed like any car stopped in traffic. Only the player on foot is a person to
+  stop for.
+- **People standing in the lane** (chatting outside the trailers) held a car for as long as they
+  stood there. After 1.5 s the car asks a resident to step aside, out of the lane. After 8 s,
+  whoever is still in the way (a resident, a gangster, the player on foot) is driven round slowly
+  once the other lane is clear.
+
 ## Better driving (update)
 
 - **Bends by their radius.** `world::roads::route_speed_limit` looks down the route (further the

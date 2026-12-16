@@ -68,9 +68,19 @@ outside the nearest clinic or the hospital to where they fell, never at home
 
 ## Sound
 
-The siren is a 4 s wail loop (`assets/audio/weapons/siren.wav`, made by
-`tools/generate_weapon_audio.py`). The nearest siren on the island plays, placed and panned like
-a gunshot.
+The police siren is a 4 s wail loop (`assets/audio/weapons/siren.wav`); the ambulances have their
+own two-tone, hi-lo (760 / 570 Hz, 0.55 s a note) as European ambulances call
+(`siren_ambulance.wav`, a 4.4 s loop). Both are made by `tools/generate_weapon_audio.py`. The
+nearest of each kind plays, placed and panned like a gunshot (`GunAudio::siren`, `two_tone`).
+
+An ambulance's lights (`game::services::draw_ambulance_lights`): the bar over the cab quad-flashes
+red at the ends and white in the middle, the halves taking turns; red lamps on the box's four top
+corners flash in diagonal pairs; amber flashers run along its sides; the grille's white wig-wags
+alternate. A police car keeps its red and blue bar.
+
+**Driving one yourself.** LIGHTS / L at the wheel of an ambulance switches its lights and two-tone
+on and off, as in a police car. Its factory horn is an air horn (so is a rig's); a workshop horn
+replaces it.
 
 ## Code
 

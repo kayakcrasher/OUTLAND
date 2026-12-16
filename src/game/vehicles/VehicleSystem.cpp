@@ -321,8 +321,12 @@ bool VehicleSystem::reconcile(world::VerdaRegion &region) {
                 }
             }
         const auto before = s.assets.size();
+        // (Only cars a map marker put there go with their marker. A car spawned at runtime also
+        // carries a marker - "owned_..." for one the player bought, "getaway_..." / "routine_..." /
+        // "street_..." for a scene's - which names no map marker and must not take it away.)
         std::erase_if(s.assets, [&](const auto &a) {
-            return !a.vehicle.marker.empty() && !markers.contains(a.vehicle.marker);
+            return a.id.starts_with("vehicle_marker_") && !a.vehicle.marker.empty() &&
+                   !markers.contains(a.vehicle.marker);
         });
         changed |= before != s.assets.size();
     }
@@ -470,6 +474,50 @@ bool VehicleSystem::blocked(const world::VerdaRegion &r, Vector3 p, float yaw,
                 roll = (heights[2][1] - heights[0][1]) / (d.width * scale);
     return std::atan(std::hypot(pitch, roll)) * RAD2DEG > d.max_slope;
 }
+bool VehicleSystem::fits(const world::VerdaRegion &r, Vector3 p, float yaw,
+                         std::string_view id) const {
+    const auto *d = registry_.find(id);
+    if (!d || !finite(p) || !std::isfinite(yaw)) return false;
+    p.y = ground(p, p.y);
+    if (blocked(r, p, yaw, *d, d->world_scale())) return false;
+    // The world's colliders leave vehicles out (they meet each other as bodies), so another
+    // car standing there is checked here: two rectangles on the ground, with a hand's gap.
+    const auto corners = [](Vector3 c, float a, float hw, float hl) {
+        const float s = std::sin(a * DEG2RAD), k = std::cos(a * DEG2RAD);
+        std::array<Vector2, 4> out{};
+        int i = 0;
+        for (float x : {-hw, hw})
+            for (float z : {-hl, hl}) out[static_cast<std::size_t>(i++)] = {c.x + x * k + z * s, c.z - x * s + z * k};
+        return out;
+    };
+    const float gap = .3F;
+    const auto mine = corners(p, yaw, d->width * .5F * d->world_scale() + gap, d->length * .5F * d->world_scale() + gap);
+    for (const auto &v : vehicles_) {
+        const auto *a = asset(r, v.id);
+        const auto *o = a ? registry_.find(a->vehicle.definition) : nullptr;
+        if (!o || std::hypot(v.position.x - p.x, v.position.z - p.z) > (d->length + o->length) * 2) continue;
+        const auto theirs = corners(v.position, a->rotation_y, o->width * .5F * o->world_scale(), o->length * .5F * o->world_scale());
+        bool apart = false;
+        for (const auto *box : {&mine, &theirs})
+            for (int e = 0; e < 2 && !apart; ++e) {
+                const Vector2 from = (*box)[0], to = (*box)[e == 0 ? 1 : 2];
+                const Vector2 axis{-(to.y - from.y), to.x - from.x};
+                float lo[2]{1e9F, 1e9F}, hi[2]{-1e9F, -1e9F};
+                int which = 0;
+                for (const auto *set : {&mine, &theirs}) {
+                    for (const auto &q : *set) {
+                        const float t = q.x * axis.x + q.y * axis.y;
+                        lo[which] = std::min(lo[which], t);
+                        hi[which] = std::max(hi[which], t);
+                    }
+                    ++which;
+                }
+                apart = hi[0] < lo[1] || hi[1] < lo[0];
+            }
+        if (!apart) return false;
+    }
+    return true;
+}
 float VehicleSystem::offroad_pace(const VehicleDefinition &d, float wheel) {
     // What it was built to climb says what it was built for: a side-by-side (38 deg) loses
     // nothing, a pickup a little, a road car more, a big rig most. Bigger tyres win some back.
@@ -587,6 +635,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         const float performance =
             std::clamp(a->vehicle.engine / 100, .0F, 1.0F) * (.45F + .55F * tire);
         const float old_speed = v.speed;
+        const float old_y = a->position.y;   // (where it was, in the air or not: see airborne below)
         const float throttle = std::clamp(controls.throttle, -1.0F, 1.0F);
         const bool opposing = v.speed * throttle < -.2F;
         // Battle-royale handling: strong pull off the line that tapers toward top speed, a boost,
@@ -604,7 +653,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         if (a->vehicle.fuel <= 0)
             acceleration = 0;
         if (opposing)
-            acceleration = throttle * d->brake;
+            acceleration = throttle * d->brake * a->vehicle.brakes;   // (better brakes bite harder)
         // The grade under the wheels. Past what the vehicle can climb (bigger tyres climb more) the
         // driven wheels spin and it slides back; gravity slows it uphill and runs it on downhill.
         // Stopped (or crawling) with no throttle on ground it can stand on, the brakes hold it.
@@ -621,7 +670,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         }
         v.speed += acceleration * dt;
         const float resistance = d->drag + v.speed * v.speed * .0011F + std::abs(v.speed) * .01F +
-                                 (controls.brake ? d->brake * .6F : 0) +
+                                 (controls.brake ? d->brake * .6F * a->vehicle.brakes : 0) +
                                  (controls.parking ? d->brake * 1.8F : 0);
         v.speed = std::copysign(std::max(0.0F, std::abs(v.speed) - resistance * dt), v.speed);
         v.speed = std::clamp(v.speed, -d->reverse * performance, top);
@@ -751,6 +800,39 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             a->rotation_y = yaw;
             changed |= std::abs(v.speed) > .001F;
         }
+        // Jumps: the player's car carries the speed it was climbing at. Over a crest taken fast the
+        // land falls away quicker than gravity can bring the car down after it, and it flies until
+        // it meets the ground again (a hard landing jars the car and the driver).
+        // (Not a rig or a bus: a trailer behind, and forty tonnes, stay on the road.)
+        if (driving && d->length * scale < 8) {
+            const float ground_y = a->position.y;   // the moves above laid it on the ground
+            const float flying_y = old_y + v.climb * dt - .5F * jump_gravity * dt * dt;
+            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : .1F) &&
+                (v.airborne || std::abs(v.speed) > jump_speed) && flying_y - ground_y < 60) {
+                a->position.y = flying_y;
+                v.climb -= jump_gravity * dt;
+                v.airborne = true;
+                changed = true;
+            } else {
+                if (v.airborne) {
+                    const float impact = std::max(0.0F, -v.climb);
+                    events_.landed = std::max(events_.landed, impact);
+                    if (impact > 6) events_.crash = std::max(events_.crash, impact * .8F);
+                    if (impact > hard_landing) {
+                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 3) * a->vehicle.armour);
+                        if (occupant_damage_ && impact > hard_landing + 6) occupant_damage_((impact - hard_landing - 6) * 3);
+                    }
+                    v.airborne = false;
+                }
+                // The ground's own rise and fall under the wheels, smoothed (the land is drawn in
+                // flat triangles: every edge would otherwise be a little ramp).
+                const float follow = std::clamp((ground_y - old_y) / std::max(dt, 1e-3F), -25.0F, 25.0F);
+                v.climb += (follow - v.climb) * std::min(1.0F, dt * 30);
+            }
+        } else {
+            v.climb = 0;
+            v.airborne = false;
+        }
         v.position = a->position;
         v.yaw = a->rotation_y;
         v.wheel_angle = std::remainder(
@@ -760,7 +842,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         const auto left = world_point({-d->track * .5F, 0, 0}, a->position, v.yaw, scale),
                    right = world_point({d->track * .5F, 0, 0}, a->position, v.yaw, scale);
         const auto height = [&](Vector3 p) { return ground(p, a->position.y); };
-        v.pitch =
+        v.pitch = v.airborne ?
+            // In the air: nose along its flight, dipping as it falls.
+            std::clamp(std::atan2(v.climb, std::max(1.0F, std::abs(v.speed))) * RAD2DEG * (v.speed >= 0 ? 1.0F : -1.0F), -25.0F, 20.0F) :
             std::atan2(height(front) - height(rear), (d->front_z - d->rear_z) * scale) * RAD2DEG +
             std::clamp((v.speed - old_speed) / dt * .15F, -3.0F, 3.0F);
         v.roll = d->two_wheeled() ? 0.0F :

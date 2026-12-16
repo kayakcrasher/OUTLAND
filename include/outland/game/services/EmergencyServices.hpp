@@ -191,6 +191,10 @@ private:
 // One police car's bar running (the player's car with its lights on): bar lenses at (±width, y, z)
 // in the car's frame, and the grille flashers.
 void draw_light_bar(Vector3 position, float yaw, float y, float z, float width, int seed, Vector3 camera, float time);
+// An ambulance's lights (the Hospitalo's, or one the player drives with LIGHTS on): the bar over
+// the cab, red and white quad-flashing; red lamps on the box's four top corners; amber flashers on
+// its sides; the grille's white wig-wags.
+void draw_ambulance_lights(Vector3 position, float yaw, int seed, Vector3 camera, float time);
 void draw_light_bars(const EmergencyServices& services, const vehicles::VehicleSystem& cars, Vector3 camera, float time);
 
 } // namespace outland::game::services

@@ -5,6 +5,53 @@
 namespace outland::game::vehicles {
 VehicleAudio *VehicleAudio::live_ = nullptr;
 
+std::vector<float> horn_wave(int kind, int rate) {
+    // Each is a run of notes (frequencies sounded together, how long), with a quick attack and
+    // release so nothing clicks; a horn's reed buzz is a band-limited square-ish wave (odd
+    // harmonics, falling off), an air horn's a brassier sawtooth, a bulb horn's a squeezed honk.
+    struct Note { std::array<float, 3> hz; float seconds; };
+    std::vector<Note> notes;
+    float buzz = .6F;   // 0: pure tone, 1: all the harmonics
+    bool saw = false, honk = false;
+    switch (kind) {
+    case 1: notes = {{{440, 554, 0}, .34F}, {{392, 494, 0}, .34F}}; break;
+    case 2: notes = {{{185, 233, 277}, .95F}}; buzz = .9F; saw = true; break;
+    case 3: notes = {{{392, 0, 0}, .13F}, {{523, 0, 0}, .13F}, {{659, 0, 0}, .13F}, {{784, 0, 0}, .22F},
+                     {{659, 0, 0}, .13F}, {{523, 0, 0}, .3F}}; buzz = .45F; break;
+    case 4: notes = {{{330, 0, 0}, .2F}, {{0, 0, 0}, .06F}, {{330, 0, 0}, .24F}}; honk = true; buzz = .7F; break;
+    default: return {};
+    }
+    std::vector<float> out;
+    const float edge = .012F;
+    double phase[3]{};
+    for (const auto &n : notes) {
+        const int count = static_cast<int>(n.seconds * static_cast<float>(rate));
+        for (int i = 0; i < count; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(rate);
+            const float env = std::min({1.0F, t / edge, (n.seconds - t) / edge});
+            float sample = 0;
+            int voices = 0;
+            for (int k = 0; k < 3; ++k) {
+                if (n.hz[static_cast<std::size_t>(k)] <= 0) continue;
+                // The bulb horn's pitch squeezes up and sags back over each honk.
+                const float bend = honk ? 1 + .18F * std::sin(3.14159F * t / n.seconds) : 1;
+                phase[k] += n.hz[static_cast<std::size_t>(k)] * bend / static_cast<double>(rate);
+                const float x = static_cast<float>(phase[k] - std::floor(phase[k])) * 2 * 3.14159265F;
+                float v = std::sin(x);
+                for (int h = 2; h <= 9; ++h) {
+                    if (!saw && h % 2 == 0) continue;
+                    if (n.hz[static_cast<std::size_t>(k)] * static_cast<float>(h) > static_cast<float>(rate) * .45F) break;
+                    v += buzz * std::sin(x * static_cast<float>(h)) / static_cast<float>(h);
+                }
+                sample += v;
+                ++voices;
+            }
+            out.push_back(voices ? std::clamp(sample / static_cast<float>(voices) * .55F * std::max(0.0F, env), -1.0F, 1.0F) : 0.0F);
+        }
+    }
+    return out;
+}
+
 // On the audio thread: the next block of a voice's engine, rendered from what the game last set.
 void VehicleAudio::render(int index, void *buffer, unsigned int frames) {
     auto *out = static_cast<short *>(buffer);
@@ -26,13 +73,27 @@ void VehicleAudio::initialize() {
     };
     const char *files[]{"Car_Engine_Start_Up.ogg", "Car_Engine_Turning_Off.ogg", "Car_Horn.ogg",
                         "Car_Door_Open.ogg",       "Car_Door_Close.ogg",         "Car_Parking_Brake.ogg"};
-    for (std::size_t i = 0; i < sounds_.size(); ++i) {
+    for (std::size_t i = 0; i < std::size(files); ++i) {
         const auto source = path(files[i]);
         if (FileExists(source.c_str())) {
             sounds_[i] = LoadSound(source.c_str());
             if (sounds_[i].stream.buffer)
                 SetSoundVolume(sounds_[i], .5F);
         }
+    }
+    // The workshop's horns, synthesised.
+    for (int kind = 1; kind <= 4; ++kind) {
+        auto pcm = horn_wave(kind, sample_rate);
+        if (pcm.empty()) continue;
+        Wave wave{};
+        wave.frameCount = static_cast<unsigned int>(pcm.size());
+        wave.sampleRate = sample_rate;
+        wave.sampleSize = 32;
+        wave.channels = 1;
+        wave.data = pcm.data();
+        auto &sound = sounds_[static_cast<std::size_t>(5 + kind)];
+        sound = LoadSoundFromWave(wave);   // (copies the samples)
+        if (sound.stream.buffer) SetSoundVolume(sound, .5F);
     }
     // The engine recordings (mono, at the streams' rate).
     for (const char *name : {"four_0", "four_1", "four_2", "four_3", "v8_idle", "v8_lope", "v8_high", "diesel_idle", "diesel_high"}) {
@@ -226,8 +287,12 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         p.squeal = squeal;
         p.surface = v->rough;
         feed(mine, p, .65F * volume_);
-        if (system.events().horn)
-            play(2);
+        if (system.events().horn) {
+            // An ambulance (and a rig) left with the factory horn sounds its air horn.
+            int horn = a->vehicle.mods[15];
+            if (horn == 0 && (a->vehicle.definition == "ambulance" || a->vehicle.definition == "semi")) horn = 2;
+            play(horn >= 1 && horn <= 4 && sounds_[static_cast<std::size_t>(5 + horn)].stream.buffer ? static_cast<std::size_t>(5 + horn) : 2);
+        }
         if (system.events().parking && !parking_)
             play(5);
         parking_ = system.events().parking;
@@ -264,9 +329,11 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         const bool fresh = tune(passing, *near_asset);
         const auto *input = system.autopilot(near->id);
         const float gas = input ? std::clamp(input->throttle, 0.0F, 1.0F) : .3F;
+        // (Its top speed with its own engine fitted, as the player's: tuned, it revs lower at the same speed.)
+        const float share = std::abs(near->speed) / std::max(1.0F, nd->top_speed * near_asset->vehicle.top);
         if (fresh)
-            passing.box.match(std::abs(near->speed) / std::max(1.0F, nd->top_speed), gas, passing.synth.profile());
-        const float rpm = passing.box.update(dt, std::abs(near->speed) / std::max(1.0F, nd->top_speed), gas, passing.synth.profile());
+            passing.box.match(share, gas, passing.synth.profile());
+        const float rpm = passing.box.update(dt, share, gas, passing.synth.profile());
         EngineSynth::Params p;
         p.running = true;
         p.rpm = rpm;

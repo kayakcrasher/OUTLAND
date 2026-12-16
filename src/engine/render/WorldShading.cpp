@@ -2,11 +2,19 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <unordered_set>
 #include <rlgl.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(_WIN32)
+#include <dlfcn.h>
+#endif
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+extern "C" __declspec(dllimport) void* __stdcall wglGetProcAddress(const char* name);
 #endif
 
 namespace outland::engine::render {
@@ -341,6 +349,86 @@ void shading_surface_end() {
 void shade_surface(Material& material) {
     auto& s = state();
     if (s.ready) material.shader = s.surface;
+}
+
+// (The few GL calls raylib doesn't wrap, looked up from the driver at run time: raylib's own loader
+// isn't exported.)
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+namespace {
+#if defined(_WIN32) && !defined(_WIN64)
+#define OUTLAND_GL_CALL __stdcall
+#else
+#define OUTLAND_GL_CALL
+#endif
+void* gl_function(const char* name) {
+#if defined(_WIN32)
+    // (Some drivers answer 1, 2, 3 or -1 for "no such function".)
+    void* found = wglGetProcAddress(name);
+    const auto value = reinterpret_cast<std::intptr_t>(found);
+    return value >= -1 && value <= 3 ? nullptr : found;
+#else
+    // GL is already loaded (GLFW opened it, privately: RTLD_DEFAULT can't see it): its loader, or
+    // the function itself.
+    using Loader = void* (*)(const unsigned char*);
+    for (const char* library : {"libGLX.so.0", "libGL.so.1", "libGL.so", "libEGL.so.1", "/System/Library/Frameworks/OpenGL.framework/OpenGL"})
+        if (void* handle = dlopen(library, RTLD_NOW | RTLD_NOLOAD)) {
+            void* found = nullptr;
+            for (const char* entry : {"glXGetProcAddressARB", "glXGetProcAddress", "eglGetProcAddress"})
+                if (!found)
+                    if (auto* loader = reinterpret_cast<Loader>(dlsym(handle, entry))) found = loader(reinterpret_cast<const unsigned char*>(name));
+            if (!found) found = dlsym(handle, name);
+            dlclose(handle);
+            if (found) return found;
+        }
+    return dlsym(RTLD_DEFAULT, name);
+#endif
+}
+}
+#endif
+
+int deepen_depth(RenderTexture2D& target) {
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+    (void)target;
+    return 0;
+#else
+    constexpr unsigned renderbuffer = 0x8D41, depth24 = 0x81A6, depth_size = 0x8D54;   // GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, GL_RENDERBUFFER_DEPTH_SIZE
+    using Gen = void(OUTLAND_GL_CALL*)(int, unsigned*);
+    using Delete = void(OUTLAND_GL_CALL*)(int, const unsigned*);
+    using Bind = void(OUTLAND_GL_CALL*)(unsigned, unsigned);
+    using Storage = void(OUTLAND_GL_CALL*)(unsigned, unsigned, int, int);
+    using Parameter = void(OUTLAND_GL_CALL*)(unsigned, unsigned, int*);
+    static const auto gen = reinterpret_cast<Gen>(gl_function("glGenRenderbuffers"));
+    static const auto remove = reinterpret_cast<Delete>(gl_function("glDeleteRenderbuffers"));
+    static const auto bind = reinterpret_cast<Bind>(gl_function("glBindRenderbuffer"));
+    static const auto storage = reinterpret_cast<Storage>(gl_function("glRenderbufferStorage"));
+    static const auto parameter = reinterpret_cast<Parameter>(gl_function("glGetRenderbufferParameteriv"));
+    if (!gen || !remove || !bind || !storage || !parameter || target.id == 0) return 0;
+    const auto bits = [&](unsigned id) {
+        int value = 0;
+        bind(renderbuffer, id);
+        parameter(renderbuffer, depth_size, &value);
+        bind(renderbuffer, 0);
+        return value;
+    };
+    const unsigned old = target.depth.id;
+    const int before = old ? bits(old) : 0;
+    if (before >= 24) return before;
+    unsigned deeper = 0;
+    gen(1, &deeper);
+    if (!deeper) return before;
+    bind(renderbuffer, deeper);
+    storage(renderbuffer, depth24, target.texture.width, target.texture.height);
+    bind(renderbuffer, 0);
+    rlFramebufferAttach(target.id, deeper, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
+    if (!rlFramebufferComplete(target.id)) {
+        if (old) rlFramebufferAttach(target.id, old, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
+        remove(1, &deeper);
+        return before;
+    }
+    if (old) remove(1, &old);
+    target.depth.id = deeper;
+    return bits(deeper);
+#endif
 }
 
 } // namespace outland::engine::render

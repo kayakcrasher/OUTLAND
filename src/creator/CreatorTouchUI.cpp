@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/creator/CreatorTouchUI.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/input/PointerEvents.hpp"
@@ -290,21 +291,21 @@ void CreatorTouchUI::update(
     presses_.clear();
     if(vertical_owner_!=-1) {
         bool held=false;
-        if(vertical_owner_==-2)held=GetTouchPointCount()==0 && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
-        for(int i=0;i<GetTouchPointCount();++i) if(GetTouchPointId(i)==vertical_owner_)held=true;
+        if(vertical_owner_==-2)held=outland::input::touch_count()==0 && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+        for(int i=0;i<outland::input::touch_count();++i) if(outland::input::touch_id(i)==vertical_owner_)held=true;
         if(!held){vertical_owner_=-1;vertical_direction_=0;}
     }
     const bool had_native_touch=!previous_touches_.empty();
     std::vector<int> current;
-    for (int i = 0; i < GetTouchPointCount(); ++i) {
-        const int id = GetTouchPointId(i);
+    for (int i = 0; i < outland::input::touch_count(); ++i) {
+        const int id = outland::input::touch_id(i);
         current.push_back(id);
         if (std::find(previous_touches_.begin(), previous_touches_.end(), id) == previous_touches_.end())
-            presses_.push_back(logical_point(GetTouchPosition(i)));
+            presses_.push_back(logical_point(outland::input::touch_position(i)));
     }
     previous_touches_ = std::move(current);
     if(resized)presses_.clear();
-    if (!resized && GetTouchPointCount() == 0 && !had_native_touch) {
+    if (!resized && outland::input::touch_count() == 0 && !had_native_touch) {
         const auto buffered=input::PointerEvents::presses();
         if(!buffered.empty())presses_.push_back(logical_point(buffered.front()));
         else if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))presses_.push_back(logical_point(GetMousePosition()));
@@ -342,11 +343,11 @@ void CreatorTouchUI::update(
     if(!inventory_open_) {
         for(const auto control:{BuilderControl::Up,BuilderControl::Down}) {
             const auto rect=logical_control_button(control,screen_width,screen_height);
-            for(int i=0;i<GetTouchPointCount();++i)
-                if(vertical_owner_==-1 && pressed({logical_point(GetTouchPosition(i)).x-.1F,logical_point(GetTouchPosition(i)).y-.1F,.2F,.2F}) && CheckCollisionPointRec(logical_point(GetTouchPosition(i)),rect)) {
-                    vertical_owner_=GetTouchPointId(i);vertical_direction_=control==BuilderControl::Up ? 1.0F:-1.0F;
+            for(int i=0;i<outland::input::touch_count();++i)
+                if(vertical_owner_==-1 && pressed({logical_point(outland::input::touch_position(i)).x-.1F,logical_point(outland::input::touch_position(i)).y-.1F,.2F,.2F}) && CheckCollisionPointRec(logical_point(outland::input::touch_position(i)),rect)) {
+                    vertical_owner_=outland::input::touch_id(i);vertical_direction_=control==BuilderControl::Up ? 1.0F:-1.0F;
                 }
-            if(GetTouchPointCount()==0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(logical_point(GetMousePosition()),rect)) {
+            if(outland::input::touch_count()==0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(logical_point(GetMousePosition()),rect)) {
                 vertical_owner_=-2;vertical_direction_=control==BuilderControl::Up ? 1.0F:-1.0F;
             }
         }

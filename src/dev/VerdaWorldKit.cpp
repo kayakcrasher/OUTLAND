@@ -13,6 +13,7 @@
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/world/Ranches.hpp"
 #include "outland/world/Zones.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -2723,6 +2724,13 @@ void freight_depot(Kit& kit, world::VerdaRegion& region) {
                    a.position.z > L::freight_z0 && a.position.z < L::freight_z1; }));
     capital->roads.push_back({{suburb_west_x, 0, road_z}, {L::freight_x0 + 14, 0, road_z}, truck_road, world::RoadType::Asphalt});
     kit.add_roads({capital->roads.back()});
+    // A turning bay at the yard road's dead end, 44 m across: a rig and trailer turn round in it.
+    capital->roads.push_back({{L::freight_x0 + 26, 0, road_z}, {L::freight_x0 + 2, 0, road_z}, 44, world::RoadType::Asphalt});
+    kit.add_roads({capital->roads.back()});
+    // The way in: a gantry over the yard road where the depot starts, VERDA TRANSPORTO both ways
+    // (game::culture's signage), clear of the truck park's corner. Its posts stand just off the
+    // 14 m road (not solid: a rig's mirror never catches one).
+    kit.put(city + "civic/port_gantry.glb", {-487, world::terrain::TerrainHeight::sample(-487, road_z), road_z}, 90, false, false);
     const float ground = world::terrain::TerrainHeight::sample(-560, -54);
     if (!kit.put(city + "civic/truck_depot.glb", {-560, ground, -52}, 0, false)) return;
     kit.purpose({-560, ground, -52 - 11 - 3.5F}, 0, world::BuildingPurpose::Office);   // the office, inside its door
@@ -3763,6 +3771,29 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
+// ------------------------------------------------------------------ Freŝa
+// The supermarket chain (world/Supermarkets.hpp): one in each of the three biggest cities - Verda
+// City, Roka, Porto Luma - facing a paved street near the middle of town on level ground (city
+// kit civic/supermarket.glb: the shop, its forecourt in front, the loading bay on the front
+// right), a Shop place. The lot must leave the forecourt's mouth clear of parked cars, so a
+// truck can stand on the street at the loading bay. Built after everything but the woods, so
+// every older piece keeps its id.
+void supermarkets(Kit& kit, world::VerdaRegion& region) {
+    namespace sm = world::supermarkets;
+    for (std::size_t i = 0; i < sm::town_ids.size(); ++i) {
+        auto* town = settlement(region, sm::town_ids[i]);
+        if (!town) continue;
+        const bool capital = i == 0;
+        CivicSpot spot;
+        if (!civic_lot(kit, region, town->center, capital ? 60 : 20, capital ? 650 : 320, 0, sm::lot_z, sm::lot_half_x, sm::lot_half_z,
+                       sm::front, sm::apron, spot))
+            continue;
+        if (!kit.put(sm::model, spot.origin, spot.yaw)) continue;
+        kit.purpose(to_world(spot.origin, spot.yaw, sm::door.x, .3F, sm::door.y), spot.yaw, world::BuildingPurpose::Shop);
+        kit.report.supermarkets.push_back(spot.origin);
+    }
+}
+
 // ------------------------------------------------------------------ Espera Strando, the beach town
 // Below Espera on the north coast (layout::strando_*): Strandvojo carries Espera's x = 40 avenue on
 // down the slope to the town's back street; a row of five blocks between it and the promenade along
@@ -3940,6 +3971,25 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         const float z = (beach_back_z(x) + waterline_z(x)) * .5F;
         if (kit.claim({x, 0, z}, 5.5F, 4, 0)) {kit.put(beach + "volleyball_net.glb", {x, 0, z}, 0); ++props;}
     }
+    // The pier below Placo Strando (beach/strando_pier.glb, its deck 0.6 m over its origin): it starts
+    // at the back of the beach, its deck level with the sand there, and runs straight out to sea, so
+    // the sand only falls away beneath it. (The old one was a level 90 m fishing pier set on the
+    // sloping sand: its landward half was buried, and walking it took you inside the beach.) Its
+    // footprint is claimed before the umbrellas go down.
+    {
+        constexpr float deck_y = L::beach_top + .6F, origin_y = deck_y - .6F;
+        const auto sand = [](float z) {
+            float h = world::terrain::TerrainHeight::sample(0, z);
+            for (const float x : {-3.0F, 3.0F}) h = std::max(h, world::terrain::TerrainHeight::sample(x, z));
+            return h;
+        };
+        float z = beach_back_z(0) + 20;
+        while (z > -2900 && sand(z) > deck_y - .15F) z -= .5F;
+        constexpr float length = 200, head = 14;
+        kit.claim({0, 0, z - (length - head) * .5F}, 3.5F, (length - head) * .5F, 0);
+        kit.claim({0, 0, z - length + head * .5F}, 10.5F, head * .5F, 0);
+        if (kit.put(beach + "strando_pier.glb", {0, origin_y, z}, 180, false)) ++props;
+    }
     for (float x = -225; x <= 225; x += 15) {
         const auto r = hash(7400U + static_cast<std::uint32_t>(x + 300));
         if (r % 4 == 0) continue;
@@ -3950,12 +4000,6 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         place(std::string("umbrella_") + tones[(r / 3) % 4] + ".glb", {jx, 0, z}, 0);
         place(std::string("lounger_") + tones[(r / 5) % 4] + ".glb", {jx - .9F, 0, z + 1.6F}, static_cast<float>(r % 9) - 4);
         if (r % 3) place(std::string("lounger_") + tones[(r / 11) % 4] + ".glb", {jx + .9F, 0, z + 1.6F}, static_cast<float>(r % 7) - 3);
-    }
-    // The pier off the plaza: from the upper sand out over the water (its deck 0.6 m over its origin).
-    {
-        float z = beach_back_z(0) - 30;
-        kit.put(beach + "fishing_pier.glb", {0, L::sea_level + 1.0F, z}, 180, false);
-        ++props;
     }
     town->survivors += homes * 4 + 6;
     kit.report.strando_homes += homes;
@@ -4325,12 +4369,13 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
             if (world::mountain::massif(px, pz) >= 3) continue;        // (mountain_wilds' ground)
             if (!open_country(px, pz)) continue;
             const float dense = field(px, pz, 120, 9001) * .75F + field(px, pz, 45, 313) * .25F;
-            float chance = dense > .6F ? .72F : dense > .5F ? .34F : dense > .4F ? .1F : .025F;
+            // (Thinned by about two fifths: open country to drive across, groves kept.)
+            float chance = dense > .6F ? .45F : dense > .5F ? .2F : dense > .4F ? .06F : .015F;
             if (h < world::layout::sea_level + 22) chance *= .5F;      // the shore's wind
             const float steep = steepness(px, pz);
             if (steep > 1.2F) continue;
             if (unit(r >> 11) > chance) continue;
-            if (!clear(px, pz, 4.0F)) continue;
+            if (!clear(px, pz, 4.0F) || !clear(px, pz, 9.0F) && unit(r >> 21) < .8F) continue;   // (and mostly back from the roads)
             // Oaks in the lowlands, pines as the hills rise, an ordinary broadleaf here and there.
             const float pine_share = std::clamp((h - 4) / 70, .14F, .75F);
             const float pick = unit(r >> 15);
@@ -4348,6 +4393,144 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
             }
             things[key(px, pz)].push_back({px, 2.0F, pz});
         }
+}
+
+// ------------------------------------------------------------------ Kastelaj Domoj
+// Three little stone castles of houses (city/north/castle_house.glb: a turret, a tower, a balcony
+// over the door, a flagged terrace in front) on empty lots along Verda's streets, well apart, each
+// a home. Model bounds: x -7.0..6.15, z -10.4 (the terrace steps)..5.7; front to -z, facing the
+// street. Built after everything else, so every older piece keeps its id.
+const std::string castle_model = "assets/verda/city/north/castle_house.glb";
+void castle_houses(Kit& kit, world::VerdaRegion& region) {
+    const auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    std::vector<Vector3> built;
+    const auto apart = [&](const CivicSpot& spot) {
+        for (const auto& other : built) if (std::hypot(spot.origin.x - other.x, spot.origin.z - other.z) < 180) return false;
+        return true;
+    };
+    for (const float from : {90.0F, 160.0F, 240.0F}) {
+        CivicSpot spot;
+        if (!civic_lot(kit, region, capital->center, from, 480, -.4F, -2.4F, 7.0F, 8.4F, 11.0F, 1.5F, spot, apart, false, 1.0F)) continue;
+        if (!kit.put(castle_model, spot.origin, spot.yaw)) continue;
+        ++kit.report.buildings;
+        dev::KitBuilding inside;
+        inside.origin = spot.origin;
+        inside.yaw = spot.yaw;
+        inside.width = 10;
+        inside.depth = 11;
+        inside.storeys = 2;
+        inside.door_x = 0;
+        inside.stairs_start = {2.8F, .65F, -5.5F + 1.5F};
+        inside.stairs_direction = {0, 0, 1};
+        inside.stairs_length = 17 * .28F + 2.2F;
+        inside.ground_floor = .65F;
+        inside.upper_floor = 3.95F;
+        inside.upstairs_walk = {-3, 0, 0};
+        kit.report.enterable.push_back(inside);
+        kit.purpose(to_world(spot.origin, spot.yaw, 0, .75F, -5.5F + 2.6F), spot.yaw, world::BuildingPurpose::Home);
+        kit.report.castle_houses.push_back(spot.origin);
+        built.push_back(spot.origin);
+    }
+}
+
+// ------------------------------------------------------------------ Domaro
+// Verda's housing project (city/north/domaro.glb): a five-storey panel block with loggias over a
+// brick ground floor, the island mosaic on its west end, a paved forecourt in front. On an empty
+// level lot along one of Verda's streets, a home for its whole stairwell. Model bounds: x
+// -18.6..18.6, z -13 (the forecourt's edge)..6.2; front to -z, facing the street.
+const std::string domaro_model = "assets/verda/city/north/domaro.glb";
+void housing_project(Kit& kit, world::VerdaRegion& region) {
+    const auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    CivicSpot spot;
+    if (!civic_lot(kit, region, capital->center, 110, 520, 0, -3.4F, 19.2F, 10.0F, 14.0F, 1.0F, spot, {}, false, 1.2F)) return;
+    if (!kit.put(domaro_model, spot.origin, spot.yaw)) return;
+    ++kit.report.buildings;
+    constexpr float half_w = 17.6F, half_d = 6.0F, base = .6F, slab = .2F, storey = 3.0F;
+    dev::KitBuilding inside;
+    inside.origin = spot.origin;
+    inside.yaw = spot.yaw;
+    inside.width = half_w * 2;
+    inside.depth = half_d * 2;
+    inside.storeys = 5;
+    inside.door_x = 0;
+    inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+    inside.stairs_direction = {0, 0, 1};
+    inside.stairs_length = 15 * .28F + 2.2F;
+    inside.ground_floor = base + slab;
+    inside.upper_floor = base + storey + slab;
+    inside.upstairs_walk = {-3, 0, 0};
+    kit.report.enterable.push_back(inside);
+    kit.purpose(to_world(spot.origin, spot.yaw, -4, base + slab + .1F, -half_d + 2.6F), spot.yaw, world::BuildingPurpose::Home);
+    kit.report.domaro = spot.origin;
+    kit.report.domaro_built = true;
+}
+
+// ------------------------------------------------------------------ Haveno de Suda
+// Suda Haveno's fishing harbour (layout::suda_*), down at the shore below the town: the ramp road
+// from the south street down the slope to the stone quay, the lane along the quay; Kajstrato, the
+// terraces of shops and flats along the back of the quay looking out to sea (one house the harbour
+// pub); the fish market on the quay's front; trawlers and rowing boats along the quay face; the
+// breakwater off the quay's west end, and Suda Lumturo, the lighthouse, at its head.
+void suda_harbour(Kit& kit, world::VerdaRegion& region) {
+    namespace L = world::layout;
+    auto* town = settlement(region, "south_haven");
+    if (!town) return;
+    const float quay = L::suda_quay_height;
+    const Vector3 top = L::suda_ramp_top, foot = L::suda_ramp_foot;
+    const float rx = foot.x - top.x, rz = foot.z - top.z, rl2 = rx * rx + rz * rz;
+    // Nothing left standing on the ramp, the quay or the water off it (the slope's trees, props).
+    for (auto& owner : region.runtime_settlements())
+        kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
+            if (!a.vehicle.definition.empty()) return false;
+            const float x = a.position.x, z = a.position.z;
+            if (x > L::suda_quay_x0 - 20 && x < L::suda_quay_x1 + 2 && z > L::suda_quay_z0 - 6 && z < L::suda_quay_z1 + 110) return true;
+            const float t = ((x - top.x) * rx + (z - top.z) * rz) / rl2;
+            const float d = std::hypot(x - top.x - rx * std::clamp(t, 0.0F, 1.0F), z - top.z - rz * std::clamp(t, 0.0F, 1.0F));
+            return t > 0 && d < L::suda_ramp_half + 8;
+        }));
+    town->roads.push_back({top, foot, L::suda_ramp_half * 1.5F, world::RoadType::Asphalt});
+    town->roads.push_back({foot, {L::suda_quay_x1 - 8, 0, L::suda_lane_z}, 8, world::RoadType::Asphalt});
+    kit.add_roads({town->roads.end() - 2, town->roads.end()});
+    const std::string suda = city + "suda/";
+    if (!kit.put(suda + "fishing_quay.glb", {(L::suda_quay_x0 + L::suda_quay_x1) * .5F, quay + .02F, (L::suda_quay_z0 + L::suda_quay_z1) * .5F}, 0, false, false)) return;
+    // Kajstrato: six terraces of four, their fronts to the sea over the lane (turned round: a
+    // terrace's front is its -Z), the back walls against the slope. Each house a shop below and a
+    // flat above - the second terrace's third house is the pub.
+    const float row_z = L::suda_quay_z0 + 5.5F;
+    for (int k = 0; k < 6; ++k) {
+        const float cx = 120 + 26.0F * static_cast<float>(k);   // (the first clear of the ramp's shoulder)
+        if (!kit.put(suda + "harbour_row_" + std::string(1, static_cast<char>('a' + k % 3)) + ".glb", {cx, quay, row_z}, 180, false)) continue;
+        ++kit.report.buildings;
+        for (int j = 0; j < 4; ++j) {
+            const float door = -12 + 6.0F * static_cast<float>(j) + 4.8F;   // (the terrace's local x)
+            const auto purpose = j % 2 ? world::BuildingPurpose::Home : (k % 3 == 1 && j == 2) ? world::BuildingPurpose::Pub : world::BuildingPurpose::Shop;
+            kit.purpose({cx - door, quay + .2F, row_z + 5.3F}, 180, purpose);
+        }
+    }
+    // The fish market on the quay's front, its long side to the lane.
+    if (kit.put(suda + "fish_market.glb", {175, quay, 2126}, 0, false)) {
+        ++kit.report.buildings;
+        kit.purpose({175, quay + .35F, 2126}, 0, world::BuildingPurpose::Shop);
+    }
+    kit.purpose({140, quay + .2F, L::suda_quay_z1 - 3}, 0, world::BuildingPurpose::Dock);   // (where the boats tie up)
+    // Lamps along the quay's edge (clear of the market).
+    for (float x = 80; x < L::suda_quay_x1 - 5; x += 28)
+        if (std::abs(x - 175) > 16) kit.put(urban + "Traffic lights/street_light_clean.glb", {x, quay, L::suda_quay_z1 - 3.5F}, 180, false);
+    // The boats: trawlers along the quay face (bow to the east), rowing boats at the west end and
+    // under the breakwater. Their waterline is their origin.
+    const char* hulls[] = {"blue", "green", "yellow"};
+    int n = 0;
+    for (const float x : {118.0F, 140.0F, 212.0F, 236.0F, 262.0F})
+        kit.put(suda + "trawler_" + hulls[n++ % 3] + ".glb", {x, L::sea_level, L::suda_quay_z1 + 2.8F}, 90, false, false);
+    kit.put(suda + "rowing_boats.glb", {92, L::sea_level, L::suda_quay_z1 + 2.2F}, 90, false, false);
+    kit.put(suda + "rowing_boats.glb", {72.5F, L::sea_level, L::suda_quay_z1 + 34}, 0, false, false);
+    // The breakwater from the quay's west end, the lighthouse on its head.
+    const Vector3 mole{L::suda_quay_x0 + 4, quay, L::suda_quay_z1};
+    if (kit.put(suda + "breakwater.glb", mole, 0, false))
+        kit.put(suda + "lighthouse.glb", {mole.x + 55, quay, mole.z + 91}, 0, false);
+    kit.report.suda_harbour = true;
 }
 
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
@@ -4424,10 +4607,15 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     // After those (new pieces only): Espera Strando on the north beach, and Altverdo's backroads.
     espera_strando(kit, region);
     altverdo_backroads(kit, region);
+    // After those (new pieces only): Freŝa's supermarkets.
+    supermarkets(kit, region);
     // After everything built: Sovaĝa Monto's forest, rock faces and boulders, in the room left.
     mountain_wilds(kit, region);
     // After them: the rest of the island's woods, in the room left everywhere else.
     island_wilds(kit, region);
+    castle_houses(kit, region);
+    housing_project(kit, region);
+    suda_harbour(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

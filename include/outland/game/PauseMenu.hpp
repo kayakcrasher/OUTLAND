@@ -18,7 +18,7 @@ public:
     enum class Result { None, Resume, SettingsChanged, Save, Restart, QuitHome, QuitGame, EditTouchLayout, Leave };
     // The settings rows, top to bottom.
     enum class Row {
-        Mouse, Touch, PadLook, AimSensitivity, InvertY, AimToggle, AimAssist, TouchControls, ButtonSize, TouchLayout, Vibration,
+        Mouse, Touch, PadLook, AimSensitivity, InvertY, AimToggle, SpaceFires, AimAssist, TouchControls, ButtonSize, TouchLayout, Vibration,
         Volume, RadioVolume, Footsteps, Sound, Graphics, News, FieldOfView, FrameRate, Display, ShowFps,
         Count
     };

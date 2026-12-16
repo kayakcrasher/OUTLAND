@@ -3,6 +3,7 @@
 #include "outland/game/inventory/LootSession.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
+#include <algorithm>
 #include <cassert>
 #ifdef OUTLAND_DEV_TOOLS
 #include "outland/creator/CreatorController.hpp"
@@ -29,6 +30,12 @@ int main() {
         int guns=0;
         for(const auto& shop:economy.shops()) if(shop.kind=="guns") {assert(shop.name=="Armilejo");++guns;}
         assert(guns==5);
+        // The three Freŝa supermarkets are "grocery" shops, with groceries on their shelves.
+        int groceries=0;
+        for(const auto& shop:economy.shops()) if(shop.kind=="grocery") {assert(shop.name=="Freŝa");++groceries;}
+        assert(groceries==3);
+        for(const char* item:{"milk","ready_meal","canned_food","water"})
+            assert(std::any_of(economy.offers().begin(),economy.offers().end(),[&](const auto& o){return o.kind=="grocery" && o.item==item;}));
     }
     const economy::Shop* general=nullptr;
     for(const auto& shop:economy.shops()) if(shop.kind=="general") {general=&shop;break;}

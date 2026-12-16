@@ -95,6 +95,8 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   depth bias that grows with distance, as the depth buffer's precision does
   (`render::shading_surface_begin`), so the land never flickers through the asphalt on a distant
   road or an interchange seen from above - on phones too, whose depth buffers are coarser.
+  The scene's depth buffer is 24 bits on desktop too; see [roads over the land](road-surfaces.md)
+  for how the land is kept under every road, the towns' streets and the tracks included.
 - **Guardrails.** Wherever the land falls away more than 1.4 m beside a highway or a slip road
   (the embankments up to the ring's bridges, a slip road built up over a dip), a steel guardrail
   on wooden posts stands out on the verge (`Network::rails`; drawn with the road, and solid for
@@ -203,10 +205,18 @@ From the centre line outwards on each side:
 
 | | width | |
 |---|---|---|
-| median | 1.0 m | a run of Jersey barriers in the middle, paved either side |
+| median | 1.0 m | a painted double yellow line on the open road (through Verda City, the planted median); paved either side |
 | two lanes | 2 × 3.5 m | `road4.png`: white edge lines, a dashed line between the lanes |
 | hard shoulder | 1.4 m | plain asphalt (`road3.png`) |
 | verge | 1.8 m | gravel |
+
+**Open-road median (changed):** the open highway used to have a Jersey barrier down its whole
+median, opened only at junctions and every 420 m. It boxed big rigs in for kilometres and caught
+trailers on the ring's bridges, so it has gone. Out on the open road (the ring, its bridges and the
+spokes) the median is now a painted double yellow line that a rig can turn across. Only through
+Verda City does the planted median stay, with the same collision as before. The bridges keep their
+parapets and the embankments keep their guardrails. The junction openings below still mark where
+the planted median opens (and where the lines stop).
 
 A highway road is 18.8 m wide (paved), `RoadType::Highway`. The textures and the barrier
 (`Cones & Barriers/Concrete Barriers/Jersey_barrier.glb`) come from the city asset pack. They are

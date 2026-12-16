@@ -197,6 +197,7 @@ add_library(
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
     src/game/campaign/Chapters.cpp
+    src/game/campaign/Life.cpp
     src/game/royale/SupplyDrops.cpp
     src/game/royale/Medals.cpp
     src/game/royale/Progression.cpp
@@ -280,6 +281,7 @@ add_library(
     src/input/TouchCustom.cpp
     src/input/Bindings.cpp
         src/input/PointerEvents.cpp
+    src/input/NativeTouch.cpp
     src/input/TouchHUD.cpp
 )
 
@@ -630,7 +632,7 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_gun_audio_tests PRIVATE outland_render)
     target_compile_options(outland_gun_audio_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_gun_audio_tests COMMAND outland_gun_audio_tests)
-    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp)
+    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp src/input/NativeTouch.cpp)
     target_include_directories(outland_combat_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_combat_input_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_combat_input_tests COMMAND outland_combat_input_tests)
@@ -698,7 +700,7 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_definitions(outland_vehicle_audio_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     target_link_options(outland_vehicle_audio_tests PRIVATE
         -Wl,--wrap=IsAudioDeviceReady -Wl,--wrap=FileExists -Wl,--wrap=GetApplicationDirectory
-        -Wl,--wrap=LoadSound -Wl,--wrap=UnloadSound -Wl,--wrap=SetSoundVolume
+        -Wl,--wrap=LoadSound -Wl,--wrap=LoadSoundFromWave -Wl,--wrap=UnloadSound -Wl,--wrap=SetSoundVolume
         -Wl,--wrap=IsSoundPlaying -Wl,--wrap=PlaySound -Wl,--wrap=StopSound
         -Wl,--wrap=SetAudioStreamBufferSizeDefault -Wl,--wrap=LoadAudioStream -Wl,--wrap=UnloadAudioStream
         -Wl,--wrap=SetAudioStreamCallback -Wl,--wrap=PlayAudioStream
@@ -852,6 +854,11 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_ranch_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_ranch_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_ranch_tests COMMAND outland_ranch_tests)
+    add_executable(outland_road_surface_tests tests/integration/world/test_road_surfaces.cpp)
+    target_link_libraries(outland_road_surface_tests PRIVATE outland_render)
+    target_compile_options(outland_road_surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_road_surface_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_road_surface_tests COMMAND outland_road_surface_tests)
     add_executable(outland_emergency_services_tests tests/integration/services/test_emergency_services.cpp)
     target_link_libraries(outland_emergency_services_tests PRIVATE outland_render)
     target_compile_options(outland_emergency_services_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -884,6 +891,10 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_chapters_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_chapters_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_chapters_tests COMMAND outland_chapters_tests)
+    add_executable(outland_life_ledger_tests tests/unit/campaign/test_life.cpp)
+    target_link_libraries(outland_life_ledger_tests PRIVATE outland_render)
+    target_compile_options(outland_life_ledger_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_life_ledger_tests COMMAND outland_life_ledger_tests)
     add_executable(outland_royale_tests tests/unit/royale/test_royale.cpp src/game/royale/SupplyDrops.cpp src/game/royale/Medals.cpp src/game/royale/Progression.cpp)
     target_include_directories(outland_royale_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_royale_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -952,6 +963,11 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_highway_patrol_tests PRIVATE outland_render)
     target_compile_options(outland_highway_patrol_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_highway_patrol_tests COMMAND outland_highway_patrol_tests)
+    add_executable(outland_vehicle_jump_tests tests/integration/vehicles/test_vehicle_jump.cpp)
+    target_link_libraries(outland_vehicle_jump_tests PRIVATE outland_render)
+    target_compile_options(outland_vehicle_jump_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_vehicle_jump_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_vehicle_jump_tests COMMAND outland_vehicle_jump_tests)
     add_executable(outland_city_driving_tests tests/integration/vehicles/test_city_driving.cpp)
     target_link_libraries(outland_city_driving_tests PRIVATE outland_render)
     target_compile_options(outland_city_driving_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

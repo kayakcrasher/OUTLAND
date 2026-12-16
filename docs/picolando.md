@@ -68,6 +68,30 @@ there), each on the books of the pizzeria whose area it is in.
 - **Quitting:** press USE at a counter twice to hand in your cap. Your deliveries and earnings are
   kept with the career save (`<save>.pizza`).
 
+## The ladder, party orders and the hot streak
+Picolando promotes its drivers by deliveries made (`game::pizza::pizza_grades`). Every grade pays a
+share more on each delivery. The counter tells you where you stand every time you talk to it
+("Liveranto, 14 deliveries - 11 more to Rapidulo"), and the delivery that promotes you says so.
+
+| Grade | Deliveries | Pay |
+|---|---|---|
+| Novulo | 0 | the base rate |
+| Liveranto | 10 | +10% |
+| Rapidulo | 25 | +20%, and party orders |
+| Ĉefliveranto | 50 | +35% |
+| Stelo de Picolando | 100 | +50% |
+
+- **Party orders** (from Rapidulo): about one order in four is a stack of boxes for a do (a
+  birthday, the baseball supper, a wedding eve). It pays 1.6 times as much and the tip is doubled,
+  but there's 15% less time to get it there hot. The panel marks it **PARTY ORDER!**
+- **The hot streak:** every hot delivery in a row after the first adds 10% to the tip, up to +50%
+  (`streak_step`, `streak_most`). The message counts it (HOT STREAK x4). A cold one ends the streak.
+  Your best streak is kept.
+- **The save** (`PICOLANDO 2`) keeps the grade, the streak, the best streak and the party orders.
+  Older `PICOLANDO 1` saves load with a streak of zero.
+- Milestones on the ladder (first delivery, each grade, ten hot in a row, ten parties) pay a
+  bonus once through the life ledger; see [life](life.md).
+
 ## The Picolando Kuriero
 The chain's delivery car (manifest id `pizza`) is a short, bubbly three-door hatchback you can see
 coming a kilometre off:

@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/PauseMenu.hpp"
 #include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
@@ -52,6 +53,7 @@ constexpr Words english{
      {"Aiming sensitivity", "extra slow-down while aiming down sights"},
      {"Invert look up/down", nullptr},
      {"Aim (right mouse)", nullptr},
+     {"Space bar", "FIRE: Space shoots on foot (laptops, touchpads); Left Alt jumps; the handbrake stays"},
      {"Aim assist", "touch and controller: slows and nudges the view onto enemies"},
      {"On-screen controls", "AUTO: on phones and touch screens"},
      {"Touch button size", nullptr},
@@ -77,7 +79,7 @@ constexpr Words english{
 };
 bool toggle_row(PauseMenu::Row row) {
     using R = PauseMenu::Row;
-    return row == R::TouchLayout || row == R::InvertY || row == R::AimToggle || row == R::AimAssist || row == R::TouchControls || row == R::Vibration ||
+    return row == R::TouchLayout || row == R::InvertY || row == R::AimToggle || row == R::SpaceFires || row == R::AimAssist || row == R::TouchControls || row == R::Vibration ||
            row == R::Footsteps || row == R::Sound || row == R::Graphics || row == R::News || row == R::Display || row == R::ShowFps;
 }
 int rows_per_column() { return static_cast<int>((input::action_count + 1) / 2); }
@@ -157,11 +159,11 @@ std::vector<Vector2> PauseMenu::clicks(bool focused) {
     std::unordered_set<int> current;
     const auto buffered = input::PointerEvents::presses();
     if (focused && !warm_) for (const auto& p : buffered) out.push_back(p);
-    const int count = std::max(0, GetTouchPointCount());
+    const int count = std::max(0, outland::input::touch_count());
     for (int i = 0; i < count; ++i) {
-        const int id = GetTouchPointId(i);
+        const int id = outland::input::touch_id(i);
         if (id < 0 || !current.insert(id).second) continue;
-        if (focused && !warm_ && buffered.empty() && !previous_.contains(id)) out.push_back(GetTouchPosition(i));
+        if (focused && !warm_ && buffered.empty() && !previous_.contains(id)) out.push_back(outland::input::touch_position(i));
     }
     if (focused && !warm_ && buffered.empty() && count == 0 && previous_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         out.push_back(GetMousePosition());
@@ -255,6 +257,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                 case Row::RadioVolume: step(settings.radio_volume, .1F * sign, 0, 1); break;
                 case Row::InvertY: settings.invert_y = !settings.invert_y; changed(); break;
                 case Row::AimToggle: settings.aim_toggle = !settings.aim_toggle; changed(); break;
+                case Row::SpaceFires: settings.space_fires = !settings.space_fires; changed(); break;
                 case Row::AimAssist: settings.aim_assist = !settings.aim_assist; changed(); break;
                 case Row::Vibration: settings.vibration = !settings.vibration; changed(); break;
                 case Row::Footsteps: settings.footsteps = !settings.footsteps; changed(); break;
@@ -386,6 +389,7 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
             case Row::RadioVolume: value = TextFormat("%d%%", static_cast<int>(std::round(settings.radio_volume * 100))); break;
             case Row::InvertY: on = settings.invert_y; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::AimToggle: on = settings.aim_toggle; button(r, on ? w.toggle : w.hold, on, font, s); break;
+            case Row::SpaceFires: on = settings.space_fires; button(r, on ? "FIRE" : "JUMP", on, font, s); break;
             case Row::AimAssist: on = settings.aim_assist; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::Vibration: on = settings.vibration; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::Footsteps: on = settings.footsteps; button(r, on ? w.on : w.off, on, font, s); break;

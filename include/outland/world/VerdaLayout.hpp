@@ -117,6 +117,18 @@ inline constexpr bool on_quay(float x, float z) { return x > cargo_ramp_x1 - 1 &
 // on the fishers' quay, one in Verda Transporto's yard, and one inside each freight yard's loop
 // (placed there by the kit).
 inline constexpr Vector3 quay_diesel{quay_lane_x + 11.5F, 0, fish_z - 40};   // 2.5 m clear of the lane
+// Suda Haveno's fishing harbour (Haveno de Suda; the town is named for it). The town stands on its
+// pad 35 m over the sea, so a ramp road runs down the slope from the south street, south-west, to a
+// stone quay at the shore 3 m over the water, with the boats' berth dredged along its face. A row
+// of shops and flats along the back of the quay faces the sea over the quay lane; the fish market
+// stands on the quay's front; the breakwater runs out from its west end, the lighthouse at its tip.
+inline constexpr float suda_quay_x0 = 60, suda_quay_x1 = 300, suda_quay_z0 = 2092, suda_quay_z1 = 2138;
+inline constexpr float suda_quay_height = sea_level + 3;
+inline constexpr float suda_berth_depth = sea_level - 7;
+inline constexpr Vector3 suda_ramp_top{220, 0, 1920}, suda_ramp_foot{70, 0, 2110};   // (the top: on the south street)
+inline constexpr float suda_ramp_half = 6;
+inline constexpr float suda_lane_z = 2110;                     // the lane along the quay, ramp foot to the east end
+inline constexpr bool on_suda_quay(float x, float z) { return x > suda_quay_x0 - 1 && x < suda_quay_x1 + 1 && z > suda_quay_z0 - 1 && z < suda_quay_z1 + 1; }
 inline constexpr Vector3 freight_depot_gate{-560, 0, -84};   // Verda Transporto's front, on the yard road
 inline constexpr Vector3 freight_boss{-556.5F, 0, -71.5F};     // the boss, out front of the office door (facing the road)
 inline constexpr Vector3 depot_diesel{-612, 0, -72};          // the company's diesel lane, north side of the yard road

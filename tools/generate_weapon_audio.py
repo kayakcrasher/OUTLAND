@@ -15,7 +15,7 @@ picks them for far shooters and delays them by the speed of sound. Also: grenade
 each gun's reload (timed to its reload), drawing a weapon, bullets cracking past and
 ricocheting near the player, hit markers, taking hits (body and armour plate), picking up,
 pulling a grenade pin, the zone warning pulse and the low-health heartbeat; and the siren of
-the police cars and ambulances (a seamless 4 s wail loop). For the feel of play: car crashes
+the police cars (a seamless 4 s wail loop) and the ambulances' two-tone (a 4.4 s hi-lo loop). For the feel of play: car crashes
 (light and heavy, with glass), the wet thwack of a round striking a body, a hard landing, a low
 punch under the player's own shots, and the ringing in the ears after a grenade goes off close.
 For the Battle Royale drop: the helicopters' rotor (blade slap and turbine, a seamless 2 s loop),
@@ -409,6 +409,25 @@ def siren():
     return normalise(np.tanh(x * 1.4), .7)
 
 
+def siren_ambulance():
+    # The Hospitalo's two-tone: hi-lo, a little under a second each, as European ambulances call
+    # (not the police wail). A horn-like reedy tone; the pitch glides between the notes in 25 ms, and
+    # each note's phase runs whole cycles so the 4.4 s loop closes without a click.
+    t = np.arange(int(4.4 * RATE)) / RATE
+    hi, lo, beat = 760.0, 570.0, .55
+    k = np.floor(t / beat).astype(int)
+    into = t - k * beat
+    f = np.where(k % 2 == 0, hi, lo).astype(float)
+    glide = np.clip(into / .025, 0, 1)
+    previous = np.where(k % 2 == 0, lo, hi)
+    f = previous + (f - previous) * glide
+    phase = np.cumsum(f) / RATE * 2 * np.pi
+    phase *= round(phase[-1] / (2 * np.pi)) * 2 * np.pi / phase[-1]
+    x = np.sin(phase) + .5 * np.sin(2 * phase) + .38 * np.sin(3 * phase) + .2 * np.sin(4 * phase) + .14 * np.sin(5 * phase)
+    x = band(x, 350, 5000)
+    return normalise(np.tanh(x * 1.6), .7)
+
+
 def crash(heavy, variant):
     """A car hitting something: the thump of the impact, crumpling metal (resonant clunks), and
     for a heavy crash a scatter of breaking glass and a scrape."""
@@ -547,6 +566,7 @@ def sounds():
     out["zone_warning.wav"] = zone_warning()
     out["heartbeat.wav"] = heartbeat()
     out["siren.wav"] = siren()
+    out["siren_ambulance.wav"] = siren_ambulance()
     for i in range(2):
         out[f"crash_light_{i}.wav"] = crash(False, i)
         out[f"crash_heavy_{i}.wav"] = crash(True, i)

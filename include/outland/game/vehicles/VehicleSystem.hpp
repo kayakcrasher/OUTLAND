@@ -23,10 +23,15 @@ struct VehicleRuntime {
     bool sleeping{true};
     float escape{0}; // metres a car that started inside an obstacle may still travel through it
     float wrecked{0}; // seconds a wreck has been out of the player's sight (towed home after tow_seconds)
+    // The player's car only: its vertical speed (m/s, up +), and whether it has left the ground
+    // (taken a crest too fast to follow it down).
+    float climb{0};
+    bool airborne{false};
 };
 struct VehicleEvents {
     bool started{}, stopped{}, door{}, horn{}, parking{}, collision{};
     float crash{}; // the player's car hit something this frame: the impact speed (m/s)
+    float landed{}; // the player's car came down from a jump this frame: how hard (m/s, downward)
 };
 // Backcountry yards keep dead cars as parts donors (marker ids "vehicle_spawn_<type>_donor_..."):
 // they never run and sit on blocks where their wheels were.
@@ -71,6 +76,8 @@ class VehicleSystem {
     bool blocked(const world::VerdaRegion &region, Vector3 position, float yaw,
                  const VehicleDefinition &definition, float scale,
                  std::string_view ignore = {}) const;
+    // Room for a vehicle of type `id` standing exactly there (nothing in the way, ground level enough).
+    bool fits(const world::VerdaRegion &region, Vector3 position, float yaw, std::string_view id) const;
     // Only something solid in the footprint. A moving vehicle meets slopes as gravity and grip
     // (it slows uphill, and slides back down what is too steep for it), not as a wall; only a
     // sheer step (a kerb wall, a quay edge) stops it like one.
@@ -79,6 +86,10 @@ class VehicleSystem {
                std::string_view ignore = {}) const;
     static constexpr float gravity = 9.81F * .75F;   // the pull along a grade (softened a little)
     static constexpr float ledge = .45F;             // a rise this sheer at the bumper is a wall
+    // Jumps (the player's car): gravity a little stronger than the real thing (a jump that hangs
+    // reads floaty), the speed below which it never leaves the ground (m/s: about 40 km/h), and
+    // the landing (m/s downward) past which it does the car harm.
+    static constexpr float jump_gravity = 14.0F, jump_speed = 11.0F, hard_landing = 13.0F;
     const VehicleDefinition *definition(const world::WorldAsset &asset) const {
         return registry_.find(asset.vehicle.definition);
     }

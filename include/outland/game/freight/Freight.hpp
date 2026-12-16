@@ -36,6 +36,7 @@ inline constexpr float kingpin_to_centre = 7.0F;      // kingpin 1 m behind the 
 inline constexpr float kingpin_to_axles = 13.825F;    // to the middle of the rear tandem
 inline constexpr float fifth_wheel = -2.495F;         // the tractor's fifth wheel from its centre (z)
 inline constexpr float fifth_wheel_height = 1.18F;
+inline constexpr float max_trailer_pitch = 12;   // degrees: steeper than any road (or a trailer hangs off a bridge)
 inline constexpr const char* box_trailer = "assets/verda/vehicles/runtime/trailer_box.glb";
 inline constexpr const char* cattle_trailer = "assets/verda/vehicles/runtime/trailer_cattle.glb";
 
@@ -101,6 +102,10 @@ public:
     static constexpr float hitch_reach = 3.5F, hitch_angle = 35;
     std::string drop_or_hitch(const world::VerdaRegion& region, const vehicles::VehicleSystem& cars, const std::string& vehicle);
     [[nodiscard]] bool hitched(const std::string& vehicle) const;
+    // The rig was put back on the road: its trailer lines up behind it again, hitched.
+    void realign(const std::string& vehicle) {
+        if (const auto found = hitches_.find(vehicle); found != hitches_.end()) { found->second.placed = false; found->second.dropped = false; }
+    }
     // Where a rig's dropped trailer stands (its nose), if it has one.
     [[nodiscard]] bool dropped_at(const std::string& vehicle, Vector3& kingpin) const;
     [[nodiscard]] std::vector<RigDriver> drivers() const;
@@ -116,6 +121,8 @@ private:
     void say(std::string text) { message_ = std::move(text); message_time_ = 5; }
 
     std::vector<Rig> rigs_;
+    // kingpin.y and axles.y: the surface under each end, as the vehicles find it (a ring bridge's deck,
+    // a garage floor, the ground) - not the bare terrain, or a trailer on a bridge is drawn under it.
     struct Hitch { std::string model; Vector3 kingpin{}, axles{}; bool placed{false}, dropped{false}; };
     std::map<std::string, Hitch> hitches_;   // per semi
     bool running_{false};

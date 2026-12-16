@@ -54,9 +54,17 @@ int main(int argc, char** argv) {
     std::cout << '\n';
     std::cout << "Espera Strando: " << report.strando_buildings << " buildings, " << report.strando_homes << " homes, " << report.beach_props
               << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes\n";
+    std::cout << report.supermarkets.size() << " Freŝa supermarkets at";
+    for (const auto& at : report.supermarkets) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
+    std::cout << '\n';
     std::cout << "Sovaĝa Monto's wilds: " << report.mountain_pines << " pines, " << report.mountain_oaks << " oaks, " << report.rock_faces
               << " rock faces, " << report.boulders << " boulders\n";
     std::cout << "The island's woods: " << report.island_oaks << " oaks, " << report.island_pines << " pines, "
               << report.island_broadleaves << " broadleaves\n";
+    std::cout << report.castle_houses.size() << " castle houses in Verda at";
+    for (const auto& at : report.castle_houses) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
+    std::cout << '\n';
+    std::cout << "Domaro " << (report.domaro_built ? "at (" + std::to_string(static_cast<int>(report.domaro.x)) + ", " + std::to_string(static_cast<int>(report.domaro.z)) + ")" : std::string("NOT built")) << '\n';
+    std::cout << "Suda Haveno harbour " << (report.suda_harbour ? "built" : "NOT built") << '\n';
     return 0;
 }

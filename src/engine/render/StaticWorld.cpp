@@ -44,7 +44,9 @@ std::map<std::pair<std::size_t, std::size_t>, unsigned> road_joints(const std::v
                     for (const auto& other : found->second) {
                         if ((other.town == end.town && other.road == end.road) || flat(other.at, end.at) > .75F) continue;
                         // Running straight on (the other road leaves exactly opposite) leaves no gap.
-                        if (Vector3DotProduct(end.out, other.out) < -.998F) continue;
+                        // (Only exactly: a bend of a degree or two still opens a hairline of grass
+                        // across a 5 m track, and the county's tracks are full of those.)
+                        if (Vector3DotProduct(end.out, other.out) < -.99999F) continue;
                         joints[{end.town, end.road}] |= end.bit;
                     }
                 }

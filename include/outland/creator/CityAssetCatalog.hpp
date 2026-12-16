@@ -129,6 +129,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_pizzeria", .name = "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/pizzeria.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 8.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_supermarket", .name = "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/supermarket.glb", .thumbnail_path = "", .footprint = {30.80F, 30.60F, 11.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_radio_station_popolko", .name = "Radio station - Verda Popolko 98.1 (modular studio, transmitter mast)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/radio_station_popolko.glb", .thumbnail_path = "", .footprint = {18.00F, 11.20F, 34.35F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
@@ -233,6 +236,45 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_north_bungalow_rose", .name = "Garden quarter bungalow (rose) - a Chicago bungalow in Verda's colours (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/north/bungalow_rose.glb", .thumbnail_path = "", .footprint = {10.20F, 18.20F, 6.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_castle_house", .name = "Kastela Domo - a little stone castle of a house: turret, tower, balcony, terrace (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/castle_house.glb", .thumbnail_path = "", .footprint = {13.15F, 16.08F, 11.95F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_north_domaro", .name = "Domaro - Verda's housing project: panel block over a brick ground floor, loggias, island mosaic (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/north/domaro.glb", .thumbnail_path = "", .footprint = {37.20F, 19.19F, 18.55F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_harbour_row_a", .name = "Kajstrato terrace A - four harbour houses, shops below and flats above (ochre, sea, cream, rose)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/harbour_row_a.glb", .thumbnail_path = "", .footprint = {24.60F, 10.95F, 14.50F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_harbour_row_b", .name = "Kajstrato terrace B - four harbour houses, shops below and flats above (sage, white, apricot, slate)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/harbour_row_b.glb", .thumbnail_path = "", .footprint = {24.60F, 10.95F, 14.50F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_harbour_row_c", .name = "Kajstrato terrace C - four harbour houses, shops below and flats above (white, rose, sage, sea)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/harbour_row_c.glb", .thumbnail_path = "", .footprint = {24.60F, 10.95F, 14.50F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_fish_market", .name = "Fiŝmerkato - the harbour's open fish market hall: iron columns, zinc roof, ice counters", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/fish_market.glb", .thumbnail_path = "", .footprint = {24.80F, 12.00F, 8.25F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_fishing_quay", .name = "Kajo de Suda - stone fishing quay, 240 x 46 m: setts, coping, bollards, nets, pots", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/fishing_quay.glb", .thumbnail_path = "", .footprint = {240.00F, 46.42F, 14.42F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_breakwater", .name = "Breakwater - an L of dressed stone with a parapet and rocks, out to the lighthouse", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/breakwater.glb", .thumbnail_path = "", .footprint = {76.33F, 103.23F, 20.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_lighthouse", .name = "Suda Lumturo - red and white banded lighthouse with a gallery and a lit lantern", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/lighthouse.glb", .thumbnail_path = "", .footprint = {9.80F, 9.80F, 31.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_trawler_blue", .name = "Trawler (blue hull) - a harbour fishing boat, waterline at the origin", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/trawler_blue.glb", .thumbnail_path = "", .footprint = {4.40F, 14.20F, 9.70F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_trawler_green", .name = "Trawler (green hull) - a harbour fishing boat, waterline at the origin", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/trawler_green.glb", .thumbnail_path = "", .footprint = {4.40F, 14.20F, 9.70F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_trawler_yellow", .name = "Trawler (yellow hull) - a harbour fishing boat, waterline at the origin", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/trawler_yellow.glb", .thumbnail_path = "", .footprint = {4.40F, 14.20F, 9.70F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_rowing_boats", .name = "Two rowing boats tied up together", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/rowing_boats.glb", .thumbnail_path = "", .footprint = {3.70F, 5.00F, 0.95F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_ground_garden_plaza", .name = "Garden quarter plaza - lawn, fountain, flower beds, benches", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/ground/garden_plaza.glb", .thumbnail_path = "", .footprint = {27.00F, 27.00F, 3.60F},
@@ -407,6 +449,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_beach_fishing_pier", .name = "Fishing pier (90 m, on piles)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/fishing_pier.glb", .thumbnail_path = "", .footprint = {3.00F, 90.00F, 8.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_beach_strando_pier", .name = "Espera Strando pier (200 m, head and shelter)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/beach/strando_pier.glb", .thumbnail_path = "", .footprint = {20.00F, 200.00F, 15.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_beach_coin_viewer", .name = "Coin-operated viewer", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/coin_viewer.glb", .thumbnail_path = "", .footprint = {0.40F, 0.66F, 1.42F},

@@ -26,6 +26,7 @@ struct WorldKitReport {
     int north_blocks{0}, north_buildings{0}, l_stations{0}, l_bents{0};   // Norda Kvartalo and La Levita (world::north)
     bool sky_tower{false};   // Kristala Turo (world::tower)
     std::vector<Vector3> pizzerias;   // Picolando's (design origins)
+    std::vector<Vector3> supermarkets;   // Freŝa's (design origins)
     int garden_buildings{0}, garden_homes{0};   // Ĝardenkvartalo (world kit garden_quarter())
     int east_blocks{0}, east_homes{0};   // the Chicago blocks east of La Levita (world kit east_blocks())
     int under_line{0};                // lamps and trees taken out from under La Levita's deck
@@ -61,6 +62,9 @@ struct WorldKitReport {
     int strando_buildings{0}, strando_homes{0}, beach_props{0}, backroad_roads{0}, backroad_homes{0};
     int mountain_pines{0}, mountain_oaks{0}, rock_faces{0}, boulders{0};
     int island_pines{0}, island_oaks{0}, island_broadleaves{0};   // the rest of the island's woods
+    std::vector<Vector3> castle_houses;   // Kastelaj Domoj in Verda (design origins)
+    bool domaro_built{false}; Vector3 domaro{};   // Verda's housing project (its design origin)
+    bool suda_harbour{false};                     // Suda Haveno's harbour: quay, Kajstrato, the lighthouse
     std::vector<KitBuilding> enterable;
     std::vector<Vector3> skipped;     // centres of lots left empty because something was there
     std::vector<std::string> missing; // catalog models that could not be placed

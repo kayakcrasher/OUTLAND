@@ -92,6 +92,12 @@ Everything you build edits the real island, the world the campaign and Explore p
 saves to your own copy (`~/.local/share/outland/maps/verda_creator.map`). Your copy is what
 your game starts from, so your work shows up in your campaign straight away.
 
+When you update the game, its world can be newer than your copy. Your copy then no longer loads,
+because it was saved from an older Verda: its roads would lie over the new land and none of the
+new buildings would be there. The new world loads instead, and the log says so. Your copy stays
+where it was (on Windows that's `%APPDATA%\OUTLAND\maps\verda_creator.map`). The next time you
+build, a fresh copy is saved from the new world.
+
 To put your work into the game for everybody, press **F6** while running the game from the
 project folder (or its build folder). It writes the project's `maps/verda_world.map`, the
 world every fresh install starts from. The status line says **PUBLISHED**. Then commit and push

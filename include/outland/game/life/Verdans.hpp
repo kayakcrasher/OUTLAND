@@ -41,6 +41,7 @@ struct TalkContext {
     bool night{false};
     bool frightened{false};
     Activity activity{Activity::Home};
+    std::string remark;    // what the island knows the player for (game::campaign::remark); "" none
 };
 // What they say, quoted with their name ("Marta Kovač: \"...\"").
 std::string verdan_says(const Verdan& verdan, const TalkContext& context);

@@ -794,22 +794,47 @@ void draw_light_bars(const EmergencyServices& services, const vehicles::VehicleS
         if (v < 0) continue;
         const auto& car = cars.vehicles()[static_cast<std::size_t>(v)];
         if (flat(car.position, camera) > 350) continue;
-        const bool police = u.kind != UnitKind::Ambulance;
-        const Color left = RED, right = police ? Color{40, 110, 255, 255} : Color{255, 170, 30, 255};
-        const float y = police ? 1.6F : 1.98F, z = police ? -.1F : 1.8F;
+        if (u.kind == UnitKind::Ambulance) {draw_ambulance_lights(car.position, car.yaw, v, camera, time); continue;}
+        const Color left = RED, right{40, 110, 255, 255};
         const bool phase = std::fmod(time * 3.0F + static_cast<float>(v) * .37F, 1.0F) < .5F;
         for (const float side : {1.0F, -1.0F}) {
             const bool on = (side > 0) == phase;
             const Color c = side > 0 ? left : right;
-            const Vector3 p = vehicles::VehicleSystem::world_point({side * .42F, y, z}, car.position, car.yaw);
+            const Vector3 p = vehicles::VehicleSystem::world_point({side * .42F, 1.6F, -.1F}, car.position, car.yaw);
             DrawSphere(p, on ? .13F : .07F, on ? c : Fade(c, .5F));
             if (on) DrawSphere(p, .45F, Fade(c, .28F));
         }
-        if (!police) // the box's red corner lamps flash too
-            for (const float side : {1.0F, -1.0F}) {
-                const Vector3 p = vehicles::VehicleSystem::world_point({side * .9F, 2.6F, 1.12F}, car.position, car.yaw);
-                if (phase == (side < 0)) DrawSphere(p, .3F, Fade(RED, .35F));
-            }
+    }
+}
+
+void draw_ambulance_lights(Vector3 position, float yaw, int seed, Vector3 camera, float time) {
+    if (flat(position, camera) > 350) return;
+    const auto at = [&](float x, float y, float z) { return vehicles::VehicleSystem::world_point({x, y, z}, position, yaw); };
+    const auto lamp = [&](Vector3 p, Color c, bool on, float size, float glow) {
+        DrawSphere(p, on ? size : size * .55F, on ? c : Fade(c, .45F));
+        if (on) DrawSphere(p, glow, Fade(c, .26F));
+    };
+    const Color red{235, 30, 30, 255}, white{255, 250, 236, 255}, amber{255, 160, 30, 255};
+    // Two beats a second, each side flashing four times in its half (the European quad flash).
+    const float cycle = std::fmod(time * 1.6F + static_cast<float>(seed) * .37F, 1.0F);
+    const bool left_half = cycle < .5F;
+    const bool flash = std::fmod(cycle * 8, 1.0F) < .55F;
+    // The bar over the cab: red at the ends, white in the middle, the halves taking turns.
+    for (const float side : {1.0F, -1.0F}) {
+        const bool on = (side > 0) == left_half && flash;
+        lamp(at(side * .62F, 1.98F, 1.8F), red, on, .13F, .5F);
+        lamp(at(side * .22F, 1.98F, 1.8F), white, (side > 0) != left_half && flash, .1F, .35F);
+    }
+    // The box's top corners, front and back: diagonal pairs in turn, slower than the bar.
+    const bool diagonal = std::fmod(time * 2.2F + static_cast<float>(seed) * .21F, 1.0F) < .5F;
+    for (const float side : {1.0F, -1.0F})
+        for (const float end : {1.12F, -2.95F})
+            lamp(at(side * .98F, 2.58F, end), red, ((side > 0) == (end > 0)) == diagonal, .14F, .55F);
+    // Amber flashers along the box's sides, and the grille's white wig-wags.
+    const bool slow = std::fmod(time * 1.3F + static_cast<float>(seed) * .13F, 1.0F) < .5F;
+    for (const float side : {1.0F, -1.0F}) {
+        lamp(at(side * 1.12F, 2.15F, -.9F), amber, slow == (side > 0), .1F, .32F);
+        lamp(at(side * .38F, .86F, 3.0F), white, left_half == (side < 0) && flash, .11F, .4F);
     }
 }
 
