@@ -65,7 +65,7 @@ Location: Suda Haveno waterfront (new harbour), heading E (~107°), MON 11:32.
 
 Seen in the shot:
 - A flat beach-sand shape lies on top of the cobblestone promenade and spills onto the asphalt road: sand where there should be paving. Same family as #3 (ground showing through road surfaces).
-- (Unconfirmed, ask:) the save shows 250 kr vs 1,000,820 kr on the laptop. Fresh phone save, or lost progress?
+- Phone run (fresh phone save, 250 kr). Not lost progress.
 
 Map side notes (same as #1/#5 label clutter): "UNCLE DARIO" tag covers the "Ranĉo ..." label; the Verda label is garbled under icons; Ferarbaro/Verdkerno zone names overlap the city.
 
