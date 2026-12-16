@@ -33,3 +33,14 @@ Seen in the shots:
 - Grass shows through the dark asphalt access road where it meets the raised highway: a green patch sits in the road surface at the joint with the embankment.
 - The access road also looks like a flat dark plane laid on the grass, with no shoulder or blend into the highway edge.
 - Related: `pics/02-la-ringa-highway-backup.jpg` shows a grass island poking through the La Ringa ramp loop too. Probably the same ground-over-road problem.
+
+## 4) Police car + bus stopped in live lane, cop on foot — [BACKLOG]
+Pics: `pics/04-police-bus-stop.jpg`, `pics/04-map-context.jpg`
+Location: Espera–Verda road, near Bovbazaro de Porto Luma, player heading S (~185°), MON. A HOSPITAL tag shows on the HUD.
+
+Seen in the shot:
+- Police car stopped dead in the oncoming travel lane, with no shoulder used.
+- Bus stopped right behind it, nose touching or clipping the police car's rear, with zero gap.
+- Officer on foot standing on the embankment edge next to them.
+- It reads like a traffic stop done backwards: the cop car sits in front of the bus it "pulled over", both block the lane, and nothing tells the player what's happening.
+- To check later: is this a police pull-over of an NPC (stop logic + parking spot), a crash the bus caused, or a cop chasing the player who got out?
