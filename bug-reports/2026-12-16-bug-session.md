@@ -78,3 +78,19 @@ Seen on both laptop and Android, full map and zoomed map. Collected from the sid
 - East of Verda: "Ranĉo Suno" and "...vigilo" print over each other; "Porto Luma" label runs into its town grid.
 - Zone names (ZONO Ferarbaro / Iron Forest, Verdkerno / Green Core, Marĉfluo) run under city grids, roads and icons.
 - Wanted: labels that push apart, hide or shrink instead of stacking, with mission tags taking priority over minor place names.
+
+## 8) Smugglers' dock is cut off from Suda Haveno — make it a normal dock — [BACKLOG]
+Build: phone run, fresh test build
+Pics: `pics/08-smugglers-dock.jpg`, map: `pics/06-map-context.jpg` (player arrow at the dock, SW of Suda Haveno)
+Location: the beach west of the Suda Haveno harbour, heading SE (~157°), MON 11:53.
+
+Today: a lone dirt track runs over the grass and down the beach to a small timber pier, separate from the town and the new harbour quay right next to it.
+
+Wanted:
+- Connect it to this part of town: a proper paved road/promenade link to the Suda Haveno harbour streets instead of the dirt track.
+- Make it a normal working dock (boats, cargo, bollards, lights, people) that happens to have some smugglers on it, not a hidden "smugglers' dock".
+- Look into expanding it, e.g. joining it up with the harbour quay into one waterfront. Ties into the v0.5 fishing/boats plan.
+
+Side notes from the same shot:
+- The green roadside sign reads "GIS REVIDO!" again (same garbled text as #1, so it's the sign itself, not one spot).
+- Ambush mission text shows twice at once: the yellow mission panel top-left AND a full-width banner over the middle of the screen, covering the car.
