@@ -160,6 +160,17 @@ int main() {
     const auto in = depot.to_local(cars.vehicles()[static_cast<std::size_t>(cars.find(rig))].position);
     std::cout << "the rig drove to local z " << in.z << " in the shed\n";
     check(world::motor::bay_at(depot, cars.vehicles()[static_cast<std::size_t>(cars.find(rig))].position) >= 0, "into the depot's service bay");
+    // The valet (docs/storage.md): his yellow bay takes a car nose to the entrance, and the player
+    // can stand at the booth's counter.
+    for (const char* type : {"hatchback", "sedan"})
+        check(cars.fits(region, site.valet_bay(), site.valet_yaw(), type), std::string("a ") + type + " fits the valet's bay");
+    check(site.in_valet_bay(site.valet_bay()), "the bay's middle is in the bay");
+    {
+        const auto desk = site.to_world(garage::valet_desk);
+        check(site.at_valet(desk), "the booth's counter is where the valet's list opens");
+        check(!world::physics::WorldCollision::body_blocked({desk.x, desk.y + 1, desk.z}, desk.y, region, .3F), "nothing in the way at the counter");
+        check(!site.in_valet_bay(desk), "the counter is not in the bay");
+    }
     std::cout << "parking garage tests passed\n";
     return 0;
 }

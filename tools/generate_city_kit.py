@@ -42,6 +42,8 @@ GARAGE_W, GARAGE_D = 19.0, 16.0
 GARAGE_DECKS = (0.1, 3.3, 6.5, 9.7)
 GARAGE_LANE_A = (12.0, 18.4)    # ground -> deck 1 and deck 2 -> roof, climbing +z
 GARAGE_LANE_B = (4.0, 11.4)     # deck 1 -> deck 2, climbing -z (7.4 m: room to swing in off the aisle)
+GARAGE_VALET_BAY = (5.2, 10.8, -14.2, -8.2)     # x0, x1, z0, z1: the valet's bay inside the entrance (world::garage::valet_*)
+GARAGE_VALET_BOOTH = (0.6, 3.4, -15.7, -13.2)   # the valet's booth, west of the entrance, its window to +z
 GARAGE_RAMP_Z = (-6.0, 6.0)    # 12 m ramps (15%), leaving ~10 m turning aisles at both ends
 MANSION_X, MANSION_Z = (-18.0, -3.2), (-3.0, 15.2)
 MANSION_STOREY = 3.2
@@ -1221,6 +1223,117 @@ def fishers_jetty():
         b.solid((x, top + 1.0, z0 + 1.1), (x + 1.0, top + 1.25, z0 + 1.9), "fishbox")
     return b
 
+def sloped_slab(b, x0, x1, z0, z1, y0, y1, thick, top, side):
+    """A thin plank from (z0, y0) to (z1, y1) across x0..x1, `thick` deep: a gangway's deck, a rail."""
+    s = (y1 - y0) / (z1 - z0)
+    n = (0.0, 1.0 / math.hypot(1, s), -s / math.hypot(1, s))
+    tu, tv = b.materials[top][1], b.materials[top][2]
+    b.raw(top, [(x0, y0, z0), (x0, y1, z1), (x1, y1, z1), (x1, y0, z0)], n,
+          [(x0 / tu, z0 / tv), (x0 / tu, z1 / tv), (x1 / tu, z1 / tv), (x1 / tu, z0 / tv)])
+    b.raw(side, [(x1, y0 - thick, z0), (x1, y1 - thick, z1), (x0, y1 - thick, z1), (x0, y0 - thick, z0)], (0, -n[1], -n[2]),
+          [(0, 0), (0, 1), (1, 1), (1, 0)])
+    b.raw(side, [(x0, y0 - thick, z0), (x0, y1 - thick, z1), (x0, y1, z1), (x0, y0, z0)], (-1, 0, 0), [(0, 0), (1, 0), (1, 1), (0, 1)])
+    b.raw(side, [(x1, y1 - thick, z1), (x1, y0 - thick, z0), (x1, y0, z0), (x1, y1, z1)], (1, 0, 0), [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+
+def marina(drop, gangway, per_side, finger, pitch, seed, boatyard=False):
+    """A marina (docs/storage.md; world::marina): a floating pontoon with numbered slips. The origin
+    is at sea level on the quay's face (or a pier's edge), +Z out to sea. A gangway runs down from
+    the quay's height (`drop` over the pontoon's deck) to the head, a platform with the
+    harbourmaster's kiosk on its +X side (its counter window to -X: the storage desk; at Suda
+    Haveno the boatyard too, a boat on a stand beside it) and a fuel pump. Then the spine, with a
+    finger `finger` long either side every `pitch` metres: the slips between them, `per_side` a
+    side, bow to the spine. Floats under a timber deck 0.5 m over the water, guide piles at the
+    fingers' ends, cleats, lamps along the spine, a life ring. Keep in step with world/Marina.hpp."""
+    b = Builder()
+    b.material("deck", wood(), 1.5, 1.5)
+    b.material("float", flat((58, 66, 74), 4, seed), 2, 2)
+    b.material("steel", flat((120, 124, 130), 3, seed + 1), 1, 1)
+    b.material("white", flat((236, 236, 230), 2, seed + 2), 2, 2)
+    b.material("blue", flat((36, 92, 150), 3, seed + 3), 1, 1)
+    b.material("roof", flat((180, 60, 48), 4, seed + 4), 1, 1)
+    b.material("glass", flat((70, 110, 140), 2), 1, 1)
+    b.material("lamp", flat((250, 240, 200), 1), 1, 1)
+    b.material("red", flat((200, 40, 36), 3, seed + 5), 1, 1)
+    b.material("orange", flat((236, 120, 30), 2, seed + 6), 1, 1)
+    b.material("dark", flat((40, 40, 44), 2), 1, 1)
+    top, under = .5, -.6
+    G = gangway
+    S = G + 6.0
+    E = S + per_side * pitch + 1.0
+
+    def pontoon(x0, x1, z0, z1):
+        b.solid((x0, under, z0), (x1, top - .12, z1), "float")
+        b.solid((x0 - .05, top - .12, z0 - .05), (x1 + .05, top, z1 + .05), "deck")
+
+    # ---- the gangway: a lip on the quay, then a plank down to the head, rails both sides
+    high = top + drop
+    b.solid((-1.0, high - .12, -1.4), (1.0, high, 0.0), "steel")
+    sloped_slab(b, -1.0, 1.0, 0.0, G, high, top, .2, "deck", "steel")
+    for x in (-1.0, .94):
+        sloped_slab(b, x, x + .06, 0.0, G, high + 1.0, top + 1.0, .06, "white", "white")
+        sloped_slab(b, x, x + .06, 0.0, G, high + .5, top + .5, .05, "white", "white")
+        z = 0.0
+        while z <= G + 1e-3:
+            y = high + (top - high) * z / G
+            b.solid((x, y - .1, z - .04), (x + .06, y + 1.0, z + .04), "white")
+            z += 1.5
+    # ---- the head, the kiosk and the pump
+    pontoon(-1.0, 7.0, G, S)
+    kx0, kx1, kz0, kz1 = 3.5, 6.5, G + 1.5, G + 4.5
+    # Hollow, so the harbourmaster (world::marina::Marina::keeper) stands inside at an open hatch:
+    # a blue dado under white walls, the hatch over the counter on the -X face.
+    t = .12
+    b.solid((kx0, top, kz0), (kx0 + t, top + 1.0, kz1), "blue")                             # under the counter
+    b.solid((kx0, top + 2.2, kz0), (kx0 + t, top + 2.6, kz1), "white")                      # over the hatch
+    for z0, z1 in ((kz0, kz0 + .3), (kz1 - .3, kz1)):
+        b.solid((kx0, top + 1.0, z0), (kx0 + t, top + 2.2, z1), "white")                    # the hatch's posts
+    for z0, z1 in ((kz0, kz0 + t), (kz1 - t, kz1)):                                         # the side walls
+        b.solid((kx0, top, z0), (kx1, top + 1.0, z1), "blue")
+        b.solid((kx0, top + 1.0, z0), (kx1, top + 2.6, z1), "white")
+    b.solid((kx1 - t, top, kz0), (kx1, top + 1.0, kz1), "blue")                             # the back wall
+    b.solid((kx1 - t, top + 1.0, kz0), (kx1, top + 2.6, kz1), "white")
+    b.solid((kx1 - t - .02, top + 1.3, kz0 + .5), (kx1 - t, top + 2.0, kz0 + 1.4), "glass")  # a chart on the back wall
+    b.solid((kx1 - .7, top, kz1 - 1.1), (kx1 - t, top + .9, kz1 - t), "dark")                # a cabinet
+    b.solid((kx0 + t, top + .9, kz0 + .4), (kx0 + .55, top + .96, kz1 - .4), "white")        # the inside of the counter
+    b.solid((kx0 - .3, top + 1.0, kz0 + .2), (kx0 + .3, top + 1.07, kz1 - .2), "white")     # the counter
+    b.solid((kx0 - .4, top + 2.6, kz0 - .4), (kx1 + .4, top + 2.8, kz1 + .4), "roof")       # the roof
+    b.solid((kx0 + .5, top + 2.8, kz0 + .6), (kx0 + .62, top + 3.5, kz1 - .6), "blue")      # a sign board over the window
+    b.solid((kx1, top + 1.1, kz1 - .9), (kx1 + .08, top + 1.8, kz1 - .2), "orange")          # a life ring on the wall
+    b.solid((5.9, top, S - .9), (6.5, top + 1.3, S - .4), "red")                            # the fuel pump
+    b.solid((5.85, top + 1.3, S - .95), (6.55, top + 1.42, S - .35), "white")
+    b.solid((6.5, top + .7, S - .7), (6.62, top + .9, S - .6), "dark")                     # its nozzle
+    if boatyard:
+        # The boatyard's sign of the trade: a dinghy hull up on the kiosk's roof, on two chocks.
+        r = top + 2.8
+        for z in (kz0 + .5, kz1 - .7):
+            b.solid((4.6, r, z), (5.9, r + .25, z + .2), "steel")
+        b.solid((4.5, r + .25, kz0 + .1), (6.0, r + .85, kz1 - .1), "white")
+        b.solid((4.6, r + .65, kz0 + .2), (5.9, r + .9, kz1 - .2), "blue")
+    # ---- the spine and the fingers, both sides
+    pontoon(-1.25, 1.25, S, E)
+    for k in range(per_side + 1):
+        z0 = S + k * pitch
+        for sgn in (1, -1):
+            x0, x1 = (1.25, 1.25 + finger) if sgn > 0 else (-1.25 - finger, -1.25)
+            pontoon(x0, x1, z0, z0 + 1.0)
+            px = sgn * (1.25 + finger - .35)
+            b.ring("steel", px, z0 + .5, .16, .16, under - 6.0, top + 2.2, 10, top_cap=True)   # the guide pile
+            x = 1.25 + 1.5
+            while x < 1.25 + finger - 1:
+                for zz in (z0 + .08, z0 + .92):
+                    b.solid((sgn * x - .15, top, zz - .05), (sgn * x + .15, top + .12, zz + .05), "steel")   # cleats
+                x += 3.0
+    # Lamps along the spine's edges, alternating sides.
+    z, sgn = S + 2.0, 1
+    while z < E - 1:
+        x = sgn * 1.05
+        b.solid((x - .06, top, z - .06), (x + .06, top + 3.2, z + .06), "steel")
+        b.solid((x - .18, top + 3.0, z - .18), (x + .18, top + 3.3, z + .18), "lamp")
+        z, sgn = z + 2 * pitch, -sgn
+    return b
+
+
 CONTAINER_COLOURS = ((176, 52, 40), (40, 92, 150), (40, 120, 76), (210, 150, 40), (120, 124, 130), (150, 70, 40), (60, 60, 66))
 
 
@@ -1621,6 +1734,29 @@ def parking_garage():
         bays(decks[k], -6.4, -1.4, -D + 1.5, D - 1.5)
     bays(roof, -1.0, 4.4, MANSION_Z[0] + 1, D - 1.5)
     bays(roof, -W + wall, -W + 5.3, -D + 1.5, MANSION_Z[0] - 1.5)
+    # ---- the valet (docs/storage.md): a yellow hatched bay just inside the entrance, where a car
+    # is left to be kept or brought round, and a booth beside it with a counter window
+    vx0, vx1, vz0, vz1 = GARAGE_VALET_BAY
+    y = decks[0]
+    for x in (vx0, vx1):
+        b.solid((x - .1, y, vz0), (x + .1, y + .012, vz1), "yellow")
+    for z in (vz0, vz1):
+        b.solid((vx0, y, z - .1), (vx1, y + .012, z + .1), "yellow")
+    t = vx0 + .6
+    while t < vx1 - .3:   # the hatching, corner to corner
+        b.solid((t - .07, y, vz0 + .2), (t + .07, y + .01, vz1 - .2), "hazard")
+        t += 1.4
+    bx0_, bx1_, bz0_, bz1_ = GARAGE_VALET_BOOTH
+    b.solid((bx0_, y, bz0_), (bx1_, y + 1.0, bz1_), "bronze")                      # the counter's base
+    b.solid((bx0_ - .05, y + 1.0, bz1_ - .1), (bx1_ + .05, y + 1.08, bz1_ + .35), "gold")   # the counter top, out over the front
+    b.solid((bx0_, y + 1.0, bz0_), (bx1_, y + 2.5, bz0_ + .15), "stone")            # back wall
+    for x in (bx0_, bx1_ - .15):
+        b.solid((x, y + 1.0, bz0_), (x + .15, y + 2.5, bz1_), "stone")             # side walls
+    b.solid((bx0_ + .15, y + 1.08, bz1_ - .08), (bx1_ - .15, y + 2.3, bz1_ - .04), "glass")   # the window
+    b.solid((bx0_ - .2, y + 2.5, bz0_ - .1), (bx1_ + .2, y + 2.7, bz1_ + .4), "granite")      # the roof
+    b.solid((bx0_ + .4, y + 2.7, bz1_ + .3), (bx1_ - .4, y + 3.1, bz1_ + .4), "sign")         # a blue sign board over it
+    for x in (bx0_ + .6, bx1_ - .9):
+        b.solid((x, y + 2.84, bz1_ + .4), (x + .3, y + 2.96, bz1_ + .42), "gold")             # (the board's gold flashes)
     # The mansion's own bay: gold lines and a gold bollard at each front corner.
     px0, px1, pz0, pz1 = PRIVATE_BAY
     for x in (px0, px1):
@@ -5997,7 +6133,7 @@ def fishing_pier(length=90.0, seed=731):
     return b
 
 
-def strando_pier(length=200.0, seed=761):
+def strando_pier(length=200.0, seed=761, gap=None):
     """Espera Strando's pier (from its land end at z 0 out along +Z): a 6 m boardwalk that starts level
     with the back of the beach and runs on out over the water, the sand falling away beneath it, to a
     20 x 14 m head with a shelter and benches. Round piles in pairs on capping beams, a dark fascia
@@ -6050,7 +6186,12 @@ def strando_pier(length=200.0, seed=761):
             b.solid((xx - .06, deck, z - .06), (xx + .06, deck + 1.0, z + .06), "white")
             xx += 2.0
     for x in (-w + .1, w - .1):
-        rail_x(x, 1.0, neck)
+        # (`gap`: z0, z1 - an opening in the +X railing, where the marina's gangway comes aboard.)
+        if gap and x > 0:
+            rail_x(x, 1.0, gap[0])
+            rail_x(x, gap[1], neck)
+        else:
+            rail_x(x, 1.0, neck)
     for x in (-hw + .1, hw - .1):
         rail_x(x, neck, length - .1)
     rail_z(length - .1, -hw + .1, hw - .1)
@@ -6723,6 +6864,13 @@ def kit():
     add("civic/state_prison.glb", state_prison(), "city_state_prison", "Ŝtata Malliberejo - walled state prison, towers, cell block, yard", "Building", 84, 64, 11.5)
     add("civic/highway_gantry.glb", highway_gantry(), "city_highway_gantry", "Highway sign gantry (spans the highway)", "BuildingPart", 27, 2.4, 7.64)
     add("civic/smugglers_jetty.glb", smugglers_jetty(), "city_smugglers_jetty", "Jetty with a moored coaster and contraband crates", "BuildingPart", 18, 44, 19)
+    # The marinas (world::marina::marinas; keep the numbers in step): Suda Haveno's with the boatyard.
+    add("civic/marina_suda.glb", marina(2.5, 9.0, 4, 12.0, 7.2, 901, boatyard=True), "city_marina_suda",
+        "Marina pontoon, 8 slips, kiosk and boatyard (Suda Haveno)", "BuildingPart", 28, 47, 9)
+    add("civic/marina_luma.glb", marina(3.5, 12.0, 3, 12.0, 7.2, 911), "city_marina_luma",
+        "Marina pontoon, 6 slips and kiosk (Porto Luma)", "BuildingPart", 28, 43, 10)
+    add("civic/marina_strando.glb", marina(3.1, 10.0, 3, 7.0, 5.0, 921), "city_marina_strando",
+        "Marina pontoon, 6 small slips and kiosk (Espera Strando)", "BuildingPart", 18, 34, 10)
     add("civic/fishers_jetty.glb", fishers_jetty(), "city_fishers_jetty", "Fishers' jetty with trawlers, fish boxes and a fish stall (deck level with a quay)", "BuildingPart", 18, 56, 19)
     add("civic/cargo_ship.glb", cargo_ship(), "city_cargo_ship", "Stella Maris - feeder container ship (moored)", "BuildingPart", 16, 96, 32)
     add("civic/quay_apron.glb", quay_apron(), "city_quay_apron", "Concrete quay apron with quay wall and crane rails", "BuildingPart", 60.5, 112, 14)
@@ -6854,7 +7002,7 @@ def kit():
     add("beach/ice_cream_kiosk.glb", ice_cream_kiosk(), "city_beach_ice_cream_kiosk", "Glaciaĵejo - ice-cream kiosk", "BuildingPart", 4.4, 4.4, 4.3)
     add("beach/volleyball_net.glb", volleyball_net(), "city_beach_volleyball_net", "Beach volleyball net", "BuildingPart", 9.6, .1, 2.55)
     add("beach/fishing_pier.glb", fishing_pier(), "city_beach_fishing_pier", "Fishing pier (90 m, on piles)", "BuildingPart", 3.0, 90.0, 8.6)
-    add("beach/strando_pier.glb", strando_pier(), "city_beach_strando_pier", "Espera Strando pier (200 m, head and shelter)", "BuildingPart", 20.0, 200.0, 15.8)
+    add("beach/strando_pier.glb", strando_pier(gap=(162.4, 165.6)), "city_beach_strando_pier", "Espera Strando pier (200 m, head and shelter)", "BuildingPart", 20.0, 200.0, 15.8)
     add("beach/coin_viewer.glb", coin_viewer(), "city_beach_coin_viewer", "Coin-operated viewer", "BuildingPart", .4, .66, 1.42)
     add("beach/picnic_table.glb", picnic_table(), "city_beach_picnic_table", "Picnic table", "BuildingPart", 1.8, 1.6, .78)
     return pieces

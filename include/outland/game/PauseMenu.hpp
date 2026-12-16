@@ -15,7 +15,7 @@ namespace outland::game {
 class PauseMenu {
 public:
     enum class Page { Main, Settings, Controls };
-    enum class Result { None, Resume, SettingsChanged, Save, Restart, QuitHome, QuitGame, EditTouchLayout, Leave };
+    enum class Result { None, Resume, SettingsChanged, Save, Restart, QuitHome, QuitGame, EditTouchLayout, Leave, Call };
     // The settings rows, top to bottom.
     enum class Row {
         Mouse, Touch, PadLook, AimSensitivity, InvertY, AimToggle, SpaceFires, AimAssist, TouchControls, ButtonSize, TouchLayout, Vibration,
@@ -38,6 +38,9 @@ public:
     void set_status(std::string status, float seconds = 2.5F) { status_ = std::move(status); status_time_ = seconds; }
     // The LEAVE button's words ("LEAVE THE GANG", ...); empty hides it.
     void set_leave(std::string label) { leave_ = std::move(label); }
+    // The CALL button's words ("CALL MY CAR": the valet brings a stored car); empty hides it. It
+    // shares the row under the main buttons with LEAVE (each half of it when both show).
+    void set_call(std::string label) { call_ = std::move(label); }
 
     // The top bar's MENU button (where AUDIO was), for touch screens and mice alike.
     static Rectangle menu_button(int width, int height);
@@ -50,6 +53,8 @@ public:
     // Layout (screen space), shared by drawing, hit testing and tests.
     static Rectangle panel(int width, int height, Page page);
     static Rectangle main_button(int index, int width, int height);   // 0 resume .. 4 restart .. 6 quit game, then leave
+    // The row under them: LEAVE (which 0) and CALL (which 1); `both`: each takes half of it.
+    static Rectangle extra_button(int which, bool both, int width, int height, bool can_quit_game);
     static Rectangle row_button(Row row, int side, int width, int height); // side 0 "-", 1 "+" (or the toggle as 1)
     static Rectangle slot(int action, int slot, int width, int height);
     static Rectangle footer_button(int index, Page page, int width, int height); // 0 back, 1 reset
@@ -61,13 +66,19 @@ private:
     // A controller: the D-pad / stick moves the highlight over this page's buttons, A presses it,
     // and on a setting left and right press its - and +. Adds the presses to `out`.
     void pad_clicks(std::vector<Vector2>& out, int width, int height, bool can_quit_game);
+    // The extra row's button under a controller's highlight (focus past the main buttons: LEAVE, then CALL).
+    [[nodiscard]] Rectangle focused_extra(int width, int height, bool can_quit_game) const {
+        const bool both = !leave_.empty() && !call_.empty();
+        const int past = focus_ - (can_quit_game ? 7 : 6);
+        return extra_button(leave_.empty() || past > 0 ? 1 : 0, both, width, height, can_quit_game);
+    }
     Page page_{Page::Main};
     int capturing_{-1}, capture_slot_{0}, capture_wait_{0};
     std::string status_;
     float status_time_{0};
     float restart_armed_{0};   // RESTART was tapped once; a second tap within this time restarts
     float leave_armed_{0};     // the same for LEAVE
-    std::string leave_;
+    std::string leave_, call_;
     std::unordered_set<int> previous_;
 };
 

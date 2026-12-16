@@ -246,9 +246,24 @@ struct OwnedCar {
     Vector3 at{};                // where it was left
     float yaw{0};
     float fuel{1};
+    // Where it's kept, off the street (docs/storage.md): "" out in the world (at `at`), else a
+    // storage place's id - "garage" (Parkumejo Centra's valet) or a marina's id. A stored car is
+    // not spawned; it comes out at its place, or is delivered (the valet's call).
+    std::string stored;
 };
 [[nodiscard]] std::string serialise(const OwnedCar& car);
 [[nodiscard]] bool parse(std::string_view text, OwnedCar& out);
+// Out in the world at once: at most this many (they're all spawned, everywhere they were left).
 inline constexpr std::size_t max_owned = 12;
+// Kept in storage besides (the valet's and the marinas' together).
+inline constexpr std::size_t max_stored = 20;
+[[nodiscard]] inline std::size_t out_in_world(const std::vector<OwnedCar>& cars) {
+    std::size_t n = 0;
+    for (const auto& c : cars) n += c.stored.empty() ? 1 : 0;
+    return n;
+}
+[[nodiscard]] inline std::size_t in_storage(const std::vector<OwnedCar>& cars) { return cars.size() - out_in_world(cars); }
+// A storage place's id: lower case letters, digits and '_' (it's a word in the save line).
+[[nodiscard]] bool valid_place(std::string_view place);
 
 } // namespace outland::game::autos

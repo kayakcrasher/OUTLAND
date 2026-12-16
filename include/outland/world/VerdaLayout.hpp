@@ -139,12 +139,6 @@ inline constexpr float suda_berth_depth = sea_level - 7;
 inline constexpr Vector3 suda_ramp_top{220, 0, 1920}, suda_ramp_foot{70, 0, 2110};   // (the top: on the south street)
 inline constexpr float suda_ramp_half = 6;
 inline constexpr float suda_lane_z = 2110;                     // the lane along the quay, ramp foot to the east end
-// The boatyard's desk on the quay's edge (docs/boats.md), and its berths off the quay face where a
-// bought boat is delivered (nearest the desk first, in USE reach of it) (the free stretch between the trawlers, before the fish market).
-inline constexpr Vector3 suda_boatyard{164, suda_quay_height, suda_quay_z1 - 1.8F};
-inline constexpr std::array<Vector3, 6> suda_berths{{
-    {168, sea_level, suda_quay_z1 + 1.9F}, {158, sea_level, suda_quay_z1 + 1.9F}, {188, sea_level, suda_quay_z1 + 3.0F},
-    {160, sea_level, suda_quay_z1 + 8}, {176, sea_level, suda_quay_z1 + 9}, {192, sea_level, suda_quay_z1 + 10}}};
 inline constexpr bool on_suda_quay(float x, float z) { return x > suda_quay_x0 - 1 && x < suda_quay_x1 + 1 && z > suda_quay_z0 - 1 && z < suda_quay_z1 + 1; }
 inline constexpr Vector3 freight_depot_gate{-560, 0, -84};   // Verda Transporto's front, on the yard road
 inline constexpr Vector3 freight_boss{-556.5F, 0, -71.5F};     // the boss, out front of the office door (facing the road)

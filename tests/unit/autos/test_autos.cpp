@@ -112,6 +112,16 @@ int main() {
     check(autos::mods_of(dressed) == street && dressed.mods[11] == 3, "the car remembers its bolt-ons");
     autos::OwnedCar show{"muscle", "", street, {4, 0, 5}, 90, .75F};
     check(autos::parse(autos::serialise(show), loaded) && loaded.mods == street, "a dressed-up car's save line");
+    // In storage (the valet's garage, a marina): one more word, and older lines load as out in the world.
+    autos::OwnedCar kept = show;
+    kept.stored = "garage";
+    check(autos::parse(autos::serialise(kept), loaded) && loaded.stored == "garage" && loaded.mods == street, "a stored car's save line");
+    check(autos::parse(autos::serialise(show), loaded) && loaded.stored.empty(), "a car on the street is not stored");
+    check(!autos::parse(autos::serialise(show) + " @Gar age", loaded) && !autos::parse(autos::serialise(show) + " @", loaded), "a bad place is refused");
+    {
+        std::vector<autos::OwnedCar> fleet{show, kept, kept};
+        check(autos::out_in_world(fleet) == 1 && autos::in_storage(fleet) == 2, "out and in storage are counted apart");
+    }
     check(!autos::parse("tr uck 0 0 1 0 1 2 3 4 1", loaded) && !autos::parse("truck 0 0 1 0 1 2 3 4 2", loaded), "bad car lines are refused");
 
     // The paint shop and the new workshop rows: a livery, the suspension, brakes, a horn.

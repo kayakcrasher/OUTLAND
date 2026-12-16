@@ -134,7 +134,15 @@ float fill(float fuel, std::int64_t& money) {
 std::string serialise(const OwnedCar& c) {
     std::ostringstream out;
     out << c.definition << ' ' << serialise(c.mods) << ' ' << c.at.x << ' ' << c.at.y << ' ' << c.at.z << ' ' << c.yaw << ' ' << c.fuel;
+    if (!c.stored.empty()) out << " @" << c.stored;   // (in storage: one more word, so older lines still load)
     return out.str();
+}
+
+bool valid_place(std::string_view place) {
+    if (place.empty() || place.size() > 32) return false;
+    for (const char ch : place)
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) return false;
+    return true;
 }
 
 bool parse(std::string_view text, OwnedCar& out) {
@@ -142,6 +150,12 @@ bool parse(std::string_view text, OwnedCar& out) {
     OwnedCar c;
     std::vector<std::string> words;
     for (std::string w; in >> w;) words.push_back(w);
+    // In storage: the last word is "@place".
+    if (!words.empty() && words.back().starts_with('@')) {
+        c.stored = words.back().substr(1);
+        words.pop_back();
+        if (!valid_place(c.stored)) return false;
+    }
     // definition, the mods (4 in older saves; 6 with the depot's plating and roof gun; 7 with its
     // tanks; 12 with the bolt-ons; 16 with livery, suspension, brakes and horn), where, fuel.
     if (words.size() != 10 && words.size() != 12 && words.size() != 13 && words.size() != 18 && words.size() != 22) return false;

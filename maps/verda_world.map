@@ -15808,6 +15808,9 @@ ASSET "creator_urban_traffic_lights_street_light_kit879" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit880" 9 "assets/verda/urban/Traffic lights/street_light.glb" 257 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit881" 9 "assets/verda/urban/Traffic lights/street_light.glb" 273 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit882" 9 "assets/verda/urban/Traffic lights/street_light.glb" 289 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_marina_suda_kit1" 4 "assets/verda/city/civic/marina_suda.glb" 190 -38.5999985 2159.7251 28 9 47 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_marina_luma_kit1" 4 "assets/verda/city/civic/marina_luma.glb" 2257.625 -38.5999985 -400 28 10 43 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_marina_strando_kit1" 4 "assets/verda/city/civic/marina_strando.glb" 18.4449997 -38.5999985 -2690 18 10 34 90 255 255 255 255 80 80 80 255 1
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1

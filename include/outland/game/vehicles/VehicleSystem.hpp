@@ -49,6 +49,7 @@ class VehicleSystem {
     // A swimmer's feet hang this far under the surface (the player in the sea: head and shoulders out).
     static constexpr float swim_depth = 1.35F;
     explicit VehicleSystem(const VehicleRegistry &registry) : registry_(registry) {}
+    [[nodiscard]] const VehicleRegistry &registry() const { return registry_; }
     bool reconcile(world::VerdaRegion &region);
     bool spawn(world::VerdaRegion &region, Vector3 near, float yaw,
                std::string_view definition = "hatchback");

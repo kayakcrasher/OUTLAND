@@ -89,6 +89,7 @@
 #include "outland/world/SkyTower.hpp"
 #include "outland/game/economy/Stash.hpp"
 #include "outland/world/ParkingGarage.hpp"
+#include "outland/world/Marina.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
@@ -948,6 +949,11 @@ void Renderer::run() {
     struct GunClerk { Vector3 at{}, door{}, shop{}; float yaw{0}, shop_turn{0}; int bot{0}; double greeted{-1e9}; bool inside{false}; };   // shop: the building's origin, shop_turn its rotation (radians)
     std::vector<GunClerk> gun_clerks;
     constexpr int gun_clerk_bot=930100;
+    // The marinas' harbourmasters (world::marina::Marina::keeper): one inside every kiosk, at the
+    // hatch over the desk; a word as you come down the gangway (once a visit).
+    struct Harbourmaster { int bot{0}; double greeted{-1e9}; bool near{false}; };
+    std::vector<Harbourmaster> harbourmasters;
+    constexpr int harbourmaster_bot=930200;
     constexpr int depot_boss_bot=930001;
     constexpr const char* depot_boss_name=game::career::depot_boss;
     // A STRIKE at the depot's gate: the player within this of it (in the cab or on the picket
@@ -1062,7 +1068,7 @@ void Renderer::run() {
     std::string store_status,store_prompt;
     // The motor trade (game::autos): Marnafto's pumps, the Meĥanikejo bays, the car lot's desk.
     game::autos::AutoMenu motor_menu;
-    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
+    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Marina,Valet,Call,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
                            Livery,Suspension,Brakes,Horn};
     // The workshop's rows in order (then Repair).
     static constexpr std::array<MotorScreen,13> workshop_rows{MotorScreen::Paint,MotorScreen::Livery,MotorScreen::Engine,MotorScreen::Tires,
@@ -1094,6 +1100,12 @@ void Renderer::run() {
     int motor_site=-1,motor_served=-1;   // the site in use; one whose menu was closed (not again till the car leaves it)
     std::string motor_car;               // the car being served
     std::vector<game::autos::OwnedCar> owned_cars;   // the cars the player bought (this session's ids)
+    // Storage (docs/storage.md): the marina whose kiosk's list is open (-1: none), the valet's call
+    // (a stored car on its way to the player: its index in owned_cars, the seconds to go), and the
+    // pause menu's CALL MY CAR, pressed.
+    int marina_open=-1,valet_call=-1;float valet_call_in=0;bool call_pressed=false;
+    std::vector<int> storage_rows;   // the open storage list's rows: an owned_cars index (-1: buy a boat)
+    static constexpr int valet_fee=150;   // the valet's call: he drives a stored car to you
     bool owned_ready=false;
     float owned_sync=0;
     characters::AnimationController mannequin_pose;
@@ -3161,6 +3173,19 @@ void Renderer::run() {
                                 if(character_registry.find("character_16")) npcs.spawn_bot(clerk.bot,"character_16",clerk.at,clerk.yaw);
                                 gun_clerks.push_back(clerk);
                             }
+                            // The harbourmasters, in their kiosks (a local in everyday clothes, each marina its own).
+                            harbourmasters.clear();
+                            if(verda_region.coastal_layout())
+                                for(std::size_t m=0;m<world::marina::marinas.size();++m) {
+                                    const auto& site=world::marina::marinas[m];
+                                    std::string who="character_05";
+                                    for(std::uint64_t k=0;k<40;++k)
+                                        if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+900+m*41+k);
+                                           d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {who=d->id;break;}
+                                    Harbourmaster h;h.bot=harbourmaster_bot+static_cast<int>(m);
+                                    npcs.spawn_bot(h.bot,who,site.keeper(),site.keeper_yaw());
+                                    harbourmasters.push_back(h);
+                                }
                             TraceLog(LOG_INFO,"OUTLAND Verda Transporto boss %s at %.1f %.1f",body.c_str(),depot_boss.at.x,depot_boss.at.z);
                         }
                     }
@@ -3677,12 +3702,17 @@ void Renderer::run() {
                 const auto side=side_to_leave();
                 pause_menu.set_leave(side==Pending::LeaveGang ? "LEAVE THE GANG" : side==Pending::HandInBadge ? "HAND IN YOUR BADGE" :
                                      side==Pending::LeaveBrotherhood ? "LEAVE THE BROTHERHOOD" : "");
+                // A car with Parkumejo Centra's valet: he'll bring it (game::autos::OwnedCar::stored).
+                const bool kept=game_mode==game::GameMode::Explore && game::rules_for(game_mode).civilian_life && !vehicles.driver() &&
+                    std::any_of(owned_cars.begin(),owned_cars.end(),[](const game::autos::OwnedCar& c){return c.stored=="garage";});
+                pause_menu.set_call(kept && valet_call<0 ? "CALL MY CAR" : "");
             }
             const auto result=touch_editor.is_open() ? game::PauseMenu::Result::None :
                 pause_menu.update(settings,screen_width,screen_height,IsWindowFocused(),GetFrameTime(),can_quit_game);
             if(result==game::PauseMenu::Result::EditTouchLayout) touch_editor.open(settings);
             if(result==game::PauseMenu::Result::SettingsChanged) {apply_settings();store_settings();}
             if(result==game::PauseMenu::Result::Resume) input_system.cancel_controls();
+            if(result==game::PauseMenu::Result::Call) {call_pressed=true;input_system.cancel_controls();}
             if(result==game::PauseMenu::Result::Leave) {
                 if(gear_menu.is_open()) {gear_menu.close();gear_screen=GearScreen::None;}
                 leave_side(side_to_leave());pending=Pending::None;input_system.cancel_controls();
@@ -4631,12 +4661,19 @@ void Renderer::run() {
                 interaction_remaining=9;
             }
         }
-        // The Suda Haveno boatyard (on foot, at its desk on the quay's edge): boats for sale.
-        const auto boatyard_desk=[&](Vector3 feet) {
-            namespace L=world::layout;
-            return !vehicles.driver() && verda_region.coastal_layout() && game::rules_for(game_mode).civilian_life &&
-                   std::hypot(feet.x-L::suda_boatyard.x,feet.z-L::suda_boatyard.z)<3.2F && std::abs(feet.y-L::suda_boatyard.y)<1.5F &&
-                   vehicles.nearest(verda_region,feet)<0;   // (a boat alongside: USE boards her; the desk is a step back)
+        // A marina's kiosk (on foot, at its window on the head of the pontoon): the boats kept there,
+        // and at Suda Haveno the boatyard's boats for sale (world::marina). The marina's index, or -1.
+        const auto marina_desk=[&](Vector3 feet) {
+            if(vehicles.driver() || !verda_region.coastal_layout() || !game::rules_for(game_mode).civilian_life) return -1;
+            for(std::size_t i=0;i<world::marina::marinas.size();++i) {
+                if(world::marina::marinas[i].at_desk(feet)) return static_cast<int>(i);
+            }
+            return -1;
+        };
+        // Parkumejo Centra's valet (on foot, at the booth's counter).
+        const auto valet_desk=[&](Vector3 feet) {
+            return !vehicles.driver() && garage_here && game::rules_for(game_mode).civilian_life && game_mode==game::GameMode::Explore &&
+                   garage_site.at_valet(feet);
         };
         // Aŭtovendejo Verda (on foot): the salesman's desk (its site), or a car on show close by (its
         // place in the dealer's list, and its site).
@@ -4674,7 +4711,10 @@ void Renderer::run() {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             // (The car lot first: its clerk stands by the desk, and the sale is what you came for.)
             if(car_lot_desk(feet)>=0 && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a car (Aŭtovendejo Verda)" : "E - Buy a car (Aŭtovendejo Verda)";
-            if(boatyard_desk(feet) && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a boat (the boatyard)" : "E - Buy a boat (the boatyard)";
+            if(const int m=marina_desk(feet);m>=0 && store_prompt.empty())
+                store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(world::marina::marinas[static_cast<std::size_t>(m)].boatyard ?
+                    "The marina: your boats, and boats for sale" : "The marina: your boats");
+            if(valet_desk(feet) && store_prompt.empty()) store_prompt=touch_ui ? "USE - The valet: your cars in storage" : "E - The valet: your cars in storage";
             // La Levita: on a platform, the train standing at it (or when the next one comes).
             bool train_here=false;
             if(verda_region.coastal_layout() && !vehicles.driver() && !train_ride.riding() && bus_ride<0 && store_prompt.empty()) {
@@ -5088,11 +5128,88 @@ void Renderer::run() {
                 vehicle_dirty=true;
                 return true;
             };
+            // ---- Storage (docs/storage.md): the marinas' slips and Parkumejo Centra's valet.
+            namespace marina=world::marina;
+            const auto vehicle_name=[&](const std::string& definition)->std::string {
+                const auto* d=vehicles.registry().find(definition);
+                return d && !d->name.empty() ? d->name : definition;
+            };
+            // A boat into the first free slip at marina `m` that takes her (out of storage, or new).
+            const auto launch=[&](autos::OwnedCar& c,int m)->bool {
+                const auto* d=vehicles.registry().find(c.definition);
+                const auto& site=marina::marinas[static_cast<std::size_t>(m)];
+                if(!d || !d->boat() || d->length>site.longest || d->width>site.pitch-marina::finger_width-.5F) return false;
+                for(int i=0;i<site.slips();++i) {
+                    const auto at=site.berth(i,d->length);
+                    const float yaw=site.berth_yaw(i);
+                    if(!vehicles.fits(verda_region,at,yaw,c.definition)) continue;
+                    const auto before=c;
+                    c.at=at;c.yaw=yaw;c.stored.clear();
+                    if(spawn_owned(c)) return true;
+                    c=before;
+                }
+                return false;
+            };
+            // The player's boat lying in one of marina `m`'s slips (out, in the world), else nullptr.
+            const auto berthed=[&](const autos::OwnedCar& c,int m)->const world::WorldAsset* {
+                const auto* a=c.stored.empty() ? vehicles.asset(verda_region,c.vehicle) : nullptr;
+                const auto* d=a ? vehicles.definition(*a) : nullptr;
+                if(!d || !d->boat() || (vehicles.driver() && vehicles.driver()->id==c.vehicle)) return nullptr;
+                return marina::marinas[static_cast<std::size_t>(m)].slip_at(a->position)>=0 ? a : nullptr;
+            };
             if(!owned_ready && player_health.alive()) {
                 owned_ready=true;
+                int kept=0,moved=0;
                 for(const auto& text:wallet.cars) {
                     autos::OwnedCar c;
-                    if(autos::parse(text,c) && spawn_owned(c)) owned_cars.push_back(c);
+                    if(!autos::parse(text,c)) continue;
+                    // (In storage: not on the map. Out, but no room where it was left - a marina
+                    // built over its berth, a car parked in: the valet or the nearest marina keeps it.)
+                    // (A boat left where a marina now stands, but not in one of its slips - the
+                    // old berths off Suda's quay: into a free slip there, else into its shed.)
+                    bool moored=false;
+                    if(const auto* d=vehicles.registry().find(c.definition);c.stored.empty() && d && d->boat())
+                        for(std::size_t m=0;m<marina::marinas.size() && !moored;++m)
+                            if(marina::marinas[m].near(c.at) && marina::marinas[m].slip_at(c.at)<0) {
+                                if(!launch(c,static_cast<int>(m))) {c.stored=std::string(marina::marinas[m].id);++kept;}
+                                moored=true;++moved;
+                            }
+                    if(moored) {owned_cars.push_back(c);continue;}
+                    if(c.stored.empty() && !spawn_owned(c)) {
+                        const auto* d=vehicles.registry().find(c.definition);
+                        if(!d) continue;
+                        c.stored=d->boat() ? std::string(world::marina::nearest(c.at).id) : std::string("garage");
+                        ++kept;
+                    }
+                    owned_cars.push_back(c);
+                }
+                if(moved>0) store_owned();
+                if(kept>0) {
+                    store_owned();
+                    interaction_message=TextFormat("%d of yours couldn't stay where %s left - %s in storage (the valet, or the marina)",kept,
+                                                   kept>1 ? "they were" : "it was",kept>1 ? "they're" : "it's");
+                    interaction_remaining=6;
+                }
+                // Other people's boats, moored in about a third of the slips (after the player's own
+                // have theirs): a trawler where she fits, else a dinghy or a rowing boat. Not saved;
+                // taking one is theft (marker "moored_").
+                const std::uint64_t moored_seed=std::random_device{}();
+                for(std::size_t m=0;m<marina::marinas.size();++m) {
+                    const auto& site=marina::marinas[m];
+                    for(int i=0;i<site.slips();++i) {
+                        const auto h=moored_seed*2654435761ULL+m*977+static_cast<std::uint64_t>(i)*131;
+                        if((h>>7)%3!=0) continue;
+                        std::string type=(h>>11)%2==0 ? "boat_trawler" : (h>>13)%2==0 ? "boat_dinghy" : "boat_rowing";
+                        const auto* d=vehicles.registry().find(type);
+                        if(d && d->length>site.longest) {type="boat_dinghy";d=vehicles.registry().find(type);}
+                        if(!d) continue;
+                        const auto at=site.berth(i,d->length);
+                        const float yaw=site.berth_yaw(i);
+                        if(!vehicles.fits(verda_region,at,yaw,type) || !vehicles.spawn(verda_region,at,yaw,type)) continue;
+                        const auto id=vehicles.last_spawned();
+                        vehicles.place(verda_region,id,at,yaw);
+                        if(auto* a=vehicles.asset(verda_region,id)) a->vehicle.marker="moored_"+id;
+                    }
                 }
 #ifdef OUTLAND_DEV_TOOLS
                 // OUTLAND_DEV_MONEY=N: that much in the wallet; OUTLAND_DEV_DRIVE=hatchback: at the wheel of one.
@@ -5105,6 +5222,14 @@ void Renderer::run() {
                         if(!std::string_view(type).starts_with("boat_")) vehicles.place(verda_region,id,feet,player.yaw*RAD2DEG);
                         const int index=vehicles.find(id);
                         if(index>=0) vehicles.enter(verda_region,index,feet);
+                        // OUTLAND_DEV_OWN=1: and it's the player's own (to try the valet).
+                        if(const char* own=std::getenv("OUTLAND_DEV_OWN"); own && *own=='1')
+                            if(const auto* a=vehicles.asset(verda_region,id)) {
+                                autos::OwnedCar c;
+                                c.definition=type;c.vehicle=id;c.at=a->position;c.yaw=a->rotation_y;
+                                if(auto* mine=vehicles.asset(verda_region,id)) mine->vehicle.marker="owned_"+id;
+                                owned_cars.push_back(c);store_owned();
+                            }
                         // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow livery suspension brakes horn": fitted.
                         autos::Mods m;
                         if(const char* fit=std::getenv("OUTLAND_DEV_MODS"); fit && autos::parse(fit,m))
@@ -5121,7 +5246,7 @@ void Renderer::run() {
                 const auto& home=world::highways::brotherhood_home();
                 const Vector3 bay=home.bay(world::highways::truck_bays-1);
                 c.at={bay.x,world::terrain::TerrainHeight::sample(bay.x,bay.z),bay.z};c.yaw=home.bay_yaw();
-                if(owned_cars.size()<autos::max_owned && spawn_owned(c)) {
+                if(autos::out_in_world(owned_cars)<autos::max_owned && spawn_owned(c)) {
                     owned_cars.push_back(c);store_owned();
                     chief_line=std::string(brotherhood_man)+": \"Every brother drives his own. Your rig's in the last bay out back, box trailer hitched, "
                                "tank full. Take her into the company's shed for armour and a roof gun when you can afford it.\"";chief_line_time=10;
@@ -5236,9 +5361,51 @@ void Renderer::run() {
                     for(const auto& sale:autos::dealer) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
                 case MotorScreen::Boats:
-                    title="THE BOATYARD";subtitle="Delivered to the berth off the quay - she's yours";back="LEAVE";
+                    title="THE BOATYARD";subtitle="Delivered to a free slip at the marina - she's yours";back="BACK";
                     for(const auto& sale:autos::boatyard) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
+                case MotorScreen::Marina: {
+                    // The kiosk: your boats in this marina's slips (into the shed), and every boat of
+                    // yours in storage (out into a free slip here) - and at Suda Haveno, the boatyard.
+                    const auto& site=world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))];
+                    title=std::string(site.name);back="LEAVE";
+                    subtitle=TextFormat("Storage: %d of %d places taken (cars and boats)",static_cast<int>(autos::in_storage(owned_cars)),
+                                        static_cast<int>(autos::max_stored));
+                    storage_rows.clear();
+                    if(site.boatyard) {rows.push_back({"Buy a boat","the boatyard: a rowing boat, a dinghy or a trawler","",true});storage_rows.push_back(-1);}
+                    for(std::size_t j=0;j<owned_cars.size();++j)
+                        if(berthed(owned_cars[j],std::max(marina_open,0))) {
+                            rows.push_back({"Store your "+vehicle_name(owned_cars[j].definition),"lifted out and kept in the shed - launch her at any marina","Free",true});
+                            storage_rows.push_back(static_cast<int>(j));
+                        }
+                    for(std::size_t j=0;j<owned_cars.size();++j) {
+                        const auto& c=owned_cars[j];
+                        const auto* d=vehicles.registry().find(c.definition);
+                        if(c.stored.empty() || !d || !d->boat()) continue;
+                        const auto* kept=world::marina::find(c.stored);
+                        rows.push_back({"Launch your "+vehicle_name(c.definition),std::string("kept at ")+(kept ? std::string(kept->name) : c.stored),"Free",true});
+                        storage_rows.push_back(static_cast<int>(j));
+                    }
+                    if(rows.empty()) rows.push_back({"Nothing of yours here","tie a boat up in a slip to keep her","",false});
+                    break;
+                }
+                case MotorScreen::Valet:
+                case MotorScreen::Call: {
+                    // Parkumejo Centra's valet: a stored car brought round to the bay (or, called, to you).
+                    const bool call=screen==MotorScreen::Call;
+                    title="THE VALET";back=call ? "HANG UP" : "LEAVE";
+                    subtitle=call ? TextFormat("He drives it to you, wherever you are: %d kr",valet_fee) :
+                                    "Leave a car in the yellow bay and USE: it's kept here, safe, off the street";
+                    storage_rows.clear();
+                    for(std::size_t j=0;j<owned_cars.size();++j)
+                        if(owned_cars[j].stored=="garage") {
+                            rows.push_back({vehicle_name(owned_cars[j].definition),call ? "brought to the road beside you" : "brought round to the yellow bay",
+                                            call ? kr(valet_fee) : "Free",true});
+                            storage_rows.push_back(static_cast<int>(j));
+                        }
+                    if(rows.empty()) rows.push_back({"No car in storage","drive one into the yellow bay inside the entrance and USE","",false});
+                    break;
+                }
                 default: return;
                 }
                 motor_screen=screen;
@@ -5295,7 +5462,8 @@ void Renderer::run() {
             // Hands over a car: it waits at the lot's exit, nose to the street (nullptr: sold; else why not).
             const auto sell=[&](int k,int site)->const char* {
                 const auto& sale=autos::dealer[static_cast<std::size_t>(k)];
-                if(owned_cars.size()>=autos::max_owned) return "That's enough cars for anyone";
+                if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough cars for anyone";
+                if(autos::out_in_world(owned_cars)>=autos::max_owned) return "You've 12 out already - leave one with the valet at Parkumejo Centra first";
                 if(site<0 || site>=static_cast<int>(motor_sites.size()) || wallet.money<sale.price) return "Not enough kronoj";
                 const auto& lot=motor_sites[static_cast<std::size_t>(site)];
                 autos::OwnedCar c;
@@ -5320,43 +5488,103 @@ void Renderer::run() {
             const auto sell_boat=[&](int k)->const char* {
                 if(k<0 || k>=static_cast<int>(autos::boatyard.size())) return "?";
                 const auto& sale=autos::boatyard[static_cast<std::size_t>(k)];
-                if(owned_cars.size()>=autos::max_owned) return "That's enough boats and cars for anyone";
+                if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough boats and cars for anyone";
+                if(autos::out_in_world(owned_cars)>=autos::max_owned) return "You've 12 out already - leave one in storage first";
                 if(wallet.money<sale.price) return "Not enough kronoj";
                 autos::OwnedCar c;
                 c.definition=sale.definition;
-                c.yaw=90;   // (bow to the east, along the quay)
-                bool placed=false;
-                for(const auto& berth:world::layout::suda_berths) {
-                    c.at=berth;
-                    if(!vehicles.fits(verda_region,c.at,c.yaw,c.definition)) continue;
-                    if((placed=spawn_owned(c))) break;
-                }
-                if(placed) TraceLog(LOG_INFO,"OUTLAND boatyard: %s at %.1f %.1f",c.definition.c_str(),c.at.x,c.at.z);
-                if(!placed) return "The berths are full - take one of your boats out first";
+                if(!launch(c,marina_open<0 ? 0 : marina_open)) return "Every slip she fits is taken - take one of your boats out first";
+                TraceLog(LOG_INFO,"OUTLAND boatyard: %s at %.1f %.1f",c.definition.c_str(),c.at.x,c.at.z);
                 wallet.money-=sale.price;loot_session.changed();
                 owned_cars.push_back(c);store_owned();
-                interaction_message=std::string("Your ")+sale.name+" is tied up off the quay. Step down into her and USE";interaction_remaining=6;
+                interaction_message=std::string("Your ")+sale.name+" is in her slip at the marina. Walk out along the finger and USE";interaction_remaining=6;
                 return nullptr;
             };
-            if(!driven && !motor_menu.is_open() && boatyard_desk(lot_feet)) {
+            // A marina's kiosk: the boats kept there (and at Suda Haveno, the boatyard's).
+            if(const int m=!driven && !motor_menu.is_open() ? marina_desk(lot_feet) : -1;m>=0) {
+                use_available=true;
+                if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                    input_system.player().interact=false;
+                    motor_site=-1;motor_car.clear();marina_open=m;
+                    open_motor(MotorScreen::Marina,0);
+                }
+            }
+            // Parkumejo Centra's valet's booth: the cars kept there.
+            if(!driven && !motor_menu.is_open() && valet_desk(lot_feet)) {
                 use_available=true;
                 if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
                     input_system.player().interact=false;
                     motor_site=-1;motor_car.clear();
-                    open_motor(MotorScreen::Boats,0);
+                    open_motor(MotorScreen::Valet,0);
                 }
             }
-            // A motor boat stopped alongside the boatyard's berths: the yard fills her tank.
+            // A car of yours stopped in the valet's yellow bay: USE leaves it with him, kept in storage.
+            if(driven && garage_here && game::rules_for(game_mode).civilian_life && std::abs(driven->speed)<.8F && garage_site.in_valet_bay(driven->position)) {
+                const auto mine=std::find_if(owned_cars.begin(),owned_cars.end(),[&](const autos::OwnedCar& c){return c.vehicle==driven->id;});
+                const auto* type=vehicles.asset(verda_region,driven->id) ? vehicles.definition(*vehicles.asset(verda_region,driven->id)) : nullptr;
+                if(mine!=owned_cars.end() && type && !type->boat()) {
+                    if(autos::in_storage(owned_cars)>=autos::max_stored) {store_prompt="The valet's full: 20 kept already";}
+                    else {
+                        store_prompt=touch_ui ? "USE - Leave it with the valet (kept in storage)" : "E - Leave it with the valet (kept in storage)";
+                        if(controls.interact && !inventory_open && !motor_menu.is_open()) {
+                            input_system.player().interact=false;
+                            Vector3 out{};
+                            const std::string id=driven->id;
+                            if(vehicles.exit(verda_region,out,true)) {
+                                player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
+                                if(auto* a=vehicles.asset(verda_region,id)) {mine->at=a->position;mine->yaw=a->rotation_y;mine->fuel=a->vehicle.fuel;mine->mods=autos::mods_of(a->vehicle);}
+                                vehicles.remove(verda_region,id);
+                                mine->vehicle.clear();mine->stored="garage";store_owned();loot_session.changed();vehicle_dirty=true;
+                                interaction_message="The valet takes your "+vehicle_name(mine->definition)+" up to the decks. Ask at the booth, or CALL MY CAR (pause menu)";
+                                interaction_remaining=6;
+                            }
+                        }
+                    }
+                }
+            }
+            // A motor boat stopped in a marina's slip: the marina fills her tank.
             if(driven && std::abs(driven->speed)<.6F)
                 if(auto* boat=vehicles.asset(verda_region,driven->id))
                     if(const auto* type=vehicles.definition(*boat);type && type->boat() && !type->rowed() && boat->vehicle.fuel<.97F &&
-                       std::hypot(boat->position.x-world::layout::suda_boatyard.x,boat->position.z-world::layout::suda_boatyard.z)<40) {
+                       std::any_of(marina::marinas.begin(),marina::marinas.end(),[&](const marina::Marina& m){return m.slip_at(boat->position)>=0;})) {
                         const int cost=autos::fill_cost(boat->vehicle.fuel);
                         if(wallet.money>=cost) {
                             boat->vehicle.fuel=autos::fill(boat->vehicle.fuel,wallet.money);loot_session.changed();vehicle_dirty=true;
-                            interaction_message=TextFormat("The boatyard fills your tank - %d kr",cost);interaction_remaining=3;
+                            interaction_message=TextFormat("The marina fills your tank - %d kr",cost);interaction_remaining=3;
                         }
                     }
+            // CALL MY CAR (the pause menu): the valet's list of the cars he keeps, for a fee.
+            if(call_pressed) {
+                call_pressed=false;
+                if(!driven && !motor_menu.is_open()) {motor_site=-1;motor_car.clear();open_motor(MotorScreen::Call,0);}
+            }
+            // The valet on his way: the car turns up on the nearest road beside the player.
+            if(valet_call>=0 && (valet_call_in-=dt)<=0) {
+                valet_call_in=3;   // (no room yet: he tries again in a moment)
+                auto& c=owned_cars[static_cast<std::size_t>(std::min<int>(valet_call,static_cast<int>(owned_cars.size())-1))];
+                const world::roads::RoadGraph graph(verda_region);
+                const Vector3 near=player.position;
+                const auto spot=graph.nearest(near);
+                bool placed=false;
+                if(spot.edge>=0 && c.stored=="garage" && std::hypot(spot.point.x-near.x,spot.point.z-near.z)<120) {
+                    const float heading=std::atan2(spot.direction.x,spot.direction.z)*RAD2DEG;
+                    const Vector3 right{-spot.direction.z,0,spot.direction.x};
+                    for(const int k:{0,1,-1,2,-2,3,-3}) {
+                        Vector3 p=Vector3Add(spot.point,Vector3Add(Vector3Scale(right,spot.width*.3F),Vector3Scale(spot.direction,7.0F*static_cast<float>(k))));
+                        p.y=vehicles.ground(p,p.y+60);
+                        if(!vehicles.fits(verda_region,p,heading,c.definition)) continue;
+                        const auto before=c;
+                        c.at=p;c.yaw=heading;c.stored.clear();
+                        if((placed=spawn_owned(c))) break;
+                        c=before;
+                    }
+                }
+                if(placed) {
+                    store_owned();loot_session.changed();
+                    interaction_message="The valet's here with your "+vehicle_name(c.definition)+" - parked on the road beside you";interaction_remaining=5;
+                    valet_call=-1;
+                } else if(c.stored!="garage") valet_call=-1;
+            }
             if(at_desk>=0) {
                 use_available=true;
                 if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
@@ -5371,8 +5599,9 @@ void Renderer::run() {
                     if(const char* why=sell(show_car,show_site)) {interaction_message=why;interaction_remaining=3;}
                 }
             }
-            // (Walked off from the boatyard's desk: its list closes.)
-            if(motor_menu.is_open() && motor_screen==MotorScreen::Boats && !boatyard_desk(lot_feet)) leave_motor();
+            // (Walked off from a kiosk or the valet's booth: its list closes.)
+            if(motor_menu.is_open() && (motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Marina) && marina_desk(lot_feet)<0) leave_motor();
+            if(motor_menu.is_open() && motor_screen==MotorScreen::Valet && !valet_desk(lot_feet)) leave_motor();
             if(motor_menu.is_open()) {
                 const auto act=motor_menu.input(screen_width,screen_height,IsWindowFocused());
                 auto* car=served();
@@ -5400,6 +5629,56 @@ void Renderer::run() {
                     else if(const auto row=std::find(workshop_rows.begin(),workshop_rows.end(),motor_screen);row!=workshop_rows.end())
                         open_motor(MotorScreen::Workshop,static_cast<int>(row-workshop_rows.begin()));
                     else leave_motor();
+                } else if(chosen>=0 && (motor_screen==MotorScreen::Marina || motor_screen==MotorScreen::Valet || motor_screen==MotorScreen::Call)) {
+                    const int j=chosen<static_cast<int>(storage_rows.size()) ? storage_rows[static_cast<std::size_t>(chosen)] : -2;
+                    auto* c=j>=0 && j<static_cast<int>(owned_cars.size()) ? &owned_cars[static_cast<std::size_t>(j)] : nullptr;
+                    if(motor_screen==MotorScreen::Marina) {
+                        if(j==-1) open_motor(MotorScreen::Boats,0);
+                        else if(c && c->stored.empty()) {
+                            // Into the shed: off the water, kept until launched at any marina.
+                            if(autos::in_storage(owned_cars)>=autos::max_stored) motor_menu.set_status("Storage is full: 20 kept already");
+                            else {
+                                if(auto* a=vehicles.asset(verda_region,c->vehicle)) {c->fuel=a->vehicle.fuel;c->mods=autos::mods_of(a->vehicle);}
+                                vehicles.remove(verda_region,c->vehicle);
+                                c->vehicle.clear();c->stored=std::string(world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))].id);
+                                store_owned();loot_session.changed();vehicle_dirty=true;
+                                motor_menu.set_status(("Your "+vehicle_name(c->definition)+" is lifted out and kept in the shed").c_str());
+                                open_motor(MotorScreen::Marina,0);
+                            }
+                        } else if(c) {
+                            if(autos::out_in_world(owned_cars)>=autos::max_owned) motor_menu.set_status("You've 12 out already - store one first");
+                            else if(launch(*c,std::max(marina_open,0))) {
+                                store_owned();loot_session.changed();vehicle_dirty=true;
+                                const auto name=vehicle_name(c->definition);
+                                leave_motor();
+                                interaction_message="Your "+name+" is in her slip. Walk out along the finger and USE";interaction_remaining=5;
+                            } else motor_menu.set_status("No free slip here takes her - try another marina, or move a boat");
+                        }
+                    } else if(c && c->stored=="garage") {
+                        if(autos::out_in_world(owned_cars)>=autos::max_owned) motor_menu.set_status("You've 12 out already - leave one with the valet first");
+                        else if(motor_screen==MotorScreen::Call) {
+                            if(wallet.money<valet_fee) motor_menu.set_status("Not enough kronoj");
+                            else {
+                                wallet.money-=valet_fee;loot_session.changed();
+                                valet_call=j;
+                                const float far=garage_here ? std::hypot(garage_site.origin.x-player.position.x,garage_site.origin.z-player.position.z) : 600;
+                                valet_call_in=std::clamp(12+far/40,12.0F,60.0F);
+                                const auto name=vehicle_name(c->definition);
+                                leave_motor();
+                                interaction_message=TextFormat("The valet's on his way with your %s - about %d seconds",name.c_str(),static_cast<int>(valet_call_in));
+                                interaction_remaining=5;
+                            }
+                        } else {
+                            const auto before=*c;
+                            c->at=garage_site.valet_bay();c->yaw=garage_site.valet_yaw();c->stored.clear();
+                            if(vehicles.fits(verda_region,c->at,c->yaw,c->definition) && spawn_owned(*c)) {
+                                store_owned();loot_session.changed();vehicle_dirty=true;
+                                const auto name=vehicle_name(c->definition);
+                                leave_motor();
+                                interaction_message="Your "+name+" is waiting in the yellow bay";interaction_remaining=4;
+                            } else {*c=before;motor_menu.set_status("The bay's taken - move the car standing in it first");}
+                        }
+                    }
                 } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer || motor_screen==MotorScreen::Boats)) {
                     switch(motor_screen) {
                     case MotorScreen::Pump: {
@@ -5569,6 +5848,12 @@ void Renderer::run() {
                 else if(vehicle>=0 && vehicles.enter(verda_region,vehicle,feet)){
                     vehicle_orbit=vehicle_pitch=0;input_system.cancel_controls();drive_hint=8;entered_at=GetTime();
                     interaction_message=touch_ui ? "Steer left, GAS and BRAKE right; USE gets out; tap the speedometer for the cab view" : "";
+                    // Somebody's boat off a marina's slip: cast off, and it's theft.
+                    if(auto* a=vehicles.asset(verda_region,id);a && a->vehicle.marker.starts_with("moored_")) {
+                        a->vehicle.marker.clear();
+                        crimes.push_back({game::law::CrimeKind::CarTheft,-1});
+                        interaction_message="You cast off somebody else's boat - that's theft";
+                    }
                     if(game::rules_for(game_mode).civilian_life) {
                         const auto taken=island_life.take_car(id);
                         const bool rig=std::any_of(freight.rigs().begin(),freight.rigs().end(),[&](const auto& r){return r.vehicle==id && r.running;});
@@ -5953,15 +6238,19 @@ void Renderer::run() {
                 }
             } else if(fishing.active()) fishing.stop();
 #ifdef OUTLAND_DEV_TOOLS
-            // OUTLAND_DEV_BOAT=boat_dinghy: once the game is up, that boat at the first free Suda
-            // Haveno berth, the player at her helm (to check the boats on the water).
+            // OUTLAND_DEV_BOAT=boat_dinghy: once the game is up, that boat in the first free slip at
+            // Suda Haveno's marina, the player at her helm (to check the boats on the water).
             if(static const char* dev_boat=std::getenv("OUTLAND_DEV_BOAT");dev_boat && GetTime()>90 && !vehicles.driver()) {
                 const std::string type=dev_boat;dev_boat=nullptr;
-                for(const auto& berth:world::layout::suda_berths) {
-                    if(!vehicles.fits(verda_region,berth,90,type)) continue;
-                    if(!vehicles.spawn(verda_region,berth,90,type)) continue;
+                const auto& yard=world::marina::marinas[0];
+                const auto* def=vehicles.registry().find(type);
+                for(int slip=0;def && slip<yard.slips();++slip) {
+                    const Vector3 berth=yard.berth(slip,def->length);
+                    const float yaw=yard.berth_yaw(slip);
+                    if(!vehicles.fits(verda_region,berth,yaw,type)) continue;
+                    if(!vehicles.spawn(verda_region,berth,yaw,type)) continue;
                     const auto id=vehicles.last_spawned();
-                    vehicles.place(verda_region,id,berth,90);
+                    vehicles.place(verda_region,id,berth,yaw);
                     const int index=vehicles.find(id);
                     // (The helm is taken from her side: wherever the player was left standing.)
                     const Vector3 feet{berth.x,berth.y,berth.z};
@@ -8071,6 +8360,26 @@ void Renderer::run() {
                                 clerk.greeted=match_time;
                             }
                             clerk.inside=inside;
+                        }
+                        // The harbourmasters keep to their kiosks, and hail you on the way down the gangway.
+                        for(std::size_t m=0;m<harbourmasters.size() && m<world::marina::marinas.size();++m) {
+                            auto& h=harbourmasters[m];
+                            const auto& site=world::marina::marinas[m];
+                            npcs.set_bot(h.bot,site.keeper(),site.keeper_yaw(),100,characters::NpcState::Idle);
+                            const bool near=!vehicles.driver() && Vector3Distance(feet,site.desk())<9;
+                            if(near && !h.near && match_time-h.greeted>90) {
+                                static constexpr const char* hello[]{
+                                    "Morning! Your boats are in the slips - come to the hatch and I'll sort you out.",
+                                    "Mind the gangway, it's slippery when the tide's on the turn.",
+                                    "Need a slip? A boat out of the shed? Step up to the hatch.",
+                                    "Fuel's at the pump on the head - your slip's free to fill up too.",
+                                    "Weather's fair, sea's kind. Good day to be on the water.",
+                                    "Those boats on the fingers aren't yours, friend. I keep a list, and the coast does too."};
+                                const auto k=static_cast<std::size_t>(std::hash<double>{}(match_time)%std::size(hello));
+                                chief_line=std::string("Harbourmaster: \"")+(site.boatyard && k==2 ? "Boats for sale, boats in storage - come to the hatch!" : hello[k])+"\"";
+                                chief_line_time=6;h.greeted=match_time;
+                            }
+                            h.near=near;
                         }
                         game::freight::TruckFrame haul;
                         haul.dt=dt;haul.now=match_time;haul.player=feet;
@@ -12474,6 +12783,12 @@ void Renderer::run() {
             if(game::rules_for(game_mode).civilian_life && tower_here && !game::economy::SkyPenthouse::owned(loot_session.economy()))
                 view.marks.push_back({tower_site.to_world(world::tower::door),game::hud::Glyph::Home,Color{230,90,90,255},
                     TextFormat("PENTHOUSE FOR SALE %lld kr",static_cast<long long>(game::economy::SkyPenthouse::price)),false});
+            // The marinas (your boats; the boatyard at Suda Haveno) and Parkumejo Centra's valet (your cars).
+            if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout())
+                for(const auto& m:world::marina::marinas)
+                    view.marks.push_back({m.desk(),game::hud::Glyph::Dock,Color{90,170,230,255},m.boatyard ? "MARINA & BOATYARD" : "MARINA",false});
+            if(game::rules_for(game_mode).civilian_life && garage_here)
+                view.marks.push_back({garage_site.to_world(world::garage::valet_desk),game::hud::Glyph::Shop,Color{90,170,230,255},"VALET",false});
             if(game::rules_for(game_mode).civilian_life && garage_here && !game::economy::SkyMansion::owned(loot_session.economy()))
                 view.marks.push_back({garage_site.to_world(world::garage::door),game::hud::Glyph::Home,Color{230,90,90,255},
                     TextFormat("MANSION FOR SALE %lld kr",static_cast<long long>(game::economy::SkyMansion::price)),false});

@@ -78,6 +78,15 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_smugglers_jetty", .name = "Jetty with a moored coaster and contraband crates", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/civic/smugglers_jetty.glb", .thumbnail_path = "", .footprint = {18.00F, 44.00F, 19.00F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_marina_suda", .name = "Marina pontoon, 8 slips, kiosk and boatyard (Suda Haveno)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/marina_suda.glb", .thumbnail_path = "", .footprint = {28.00F, 47.00F, 9.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_marina_luma", .name = "Marina pontoon, 6 slips and kiosk (Porto Luma)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/marina_luma.glb", .thumbnail_path = "", .footprint = {28.00F, 43.00F, 10.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_marina_strando", .name = "Marina pontoon, 6 small slips and kiosk (Espera Strando)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/marina_strando.glb", .thumbnail_path = "", .footprint = {18.00F, 34.00F, 10.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_fishers_jetty", .name = "Fishers' jetty with trawlers, fish boxes and a fish stall (deck level with a quay)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/civic/fishers_jetty.glb", .thumbnail_path = "", .footprint = {18.00F, 56.00F, 19.00F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

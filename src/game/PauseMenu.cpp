@@ -122,6 +122,16 @@ Rectangle PauseMenu::main_button(int index, int width, int height) {
     return {p.x + 40 * s, p.y + 82 * s + static_cast<float>(index) * 60 * s, p.width - 80 * s, 48 * s};
 }
 
+Rectangle PauseMenu::extra_button(int which, bool both, int width, int height, bool can_quit_game) {
+    auto r = main_button(can_quit_game ? 7 : 6, width, height);
+    if (both) {
+        const float gap = 8 * scale_of(width, height);
+        r.width = (r.width - gap) / 2;
+        if (which == 1) r.x += r.width + gap;
+    }
+    return r;
+}
+
 Rectangle PauseMenu::row_button(Row row, int side, int width, int height) {
     const float s = scale_of(width, height);
     const auto p = panel(width, height, Page::Settings);
@@ -221,7 +231,9 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                 default: result = Result::QuitGame; break;
                 }
             }
-            if (!leave_.empty() && CheckCollisionPointRec(p, main_button(can_quit_game ? 7 : 6, width, height))) {
+            const bool both = !leave_.empty() && !call_.empty();
+            if (!call_.empty() && CheckCollisionPointRec(p, extra_button(1, both, width, height, can_quit_game))) result = Result::Call;
+            if (!leave_.empty() && CheckCollisionPointRec(p, extra_button(0, both, width, height, can_quit_game))) {
                 // Twice, so nobody leaves by accident.
                 if (leave_armed_ > 0) { result = Result::Leave; leave_armed_ = 0; }
                 else leave_armed_ = 3;
@@ -294,7 +306,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
         }
     }
     if (result == Result::Restart) restart_armed_ = 0;
-    if (result == Result::Resume || result == Result::Restart || result == Result::Leave || result == Result::QuitHome || result == Result::QuitGame) close();
+    if (result == Result::Resume || result == Result::Restart || result == Result::Leave || result == Result::Call || result == Result::QuitHome || result == Result::QuitGame) close();
     return result;
 }
 
@@ -305,11 +317,13 @@ void PauseMenu::pad_clicks(std::vector<Vector2>& out, int width, int height, boo
     const bool accept = pad::menu_accept();
     if (page_ == Page::Controls) return;   // (rebinding is for keys; B / MENU go back)
     if (page_ == Page::Main) {
-        const int count = (can_quit_game ? 7 : 6) + (leave_.empty() ? 0 : 1);
+        const int mains = can_quit_game ? 7 : 6;
+        const int count = mains + (leave_.empty() ? 0 : 1) + (call_.empty() ? 0 : 1);
         if (vertical != 0) focus_ = pad::move_focus(focus_, vertical, count);
         if (accept) {
             if (focus_ < 0) focus_ = 0;
-            else out.push_back(centre(main_button(focus_, width, height)));
+            else if (focus_ < mains) out.push_back(centre(main_button(focus_, width, height)));
+            else out.push_back(centre(focused_extra(width, height, can_quit_game)));
         }
         return;
     }
@@ -348,8 +362,10 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
         for (int i = 0; i < (can_quit_game ? 7 : 6); ++i)
             button(main_button(i, width, height), i == 4 && restart_armed_ > 0 ? w.restart_again : w.main[i], i == 0 || (i == 4 && restart_armed_ > 0),
                    font, s, 20);
+        const bool both = !leave_.empty() && !call_.empty();
+        if (!call_.empty()) button(extra_button(1, both, width, height, can_quit_game), call_.c_str(), false, font, s, both ? 16 : 20);
         if (!leave_.empty()) {
-            const auto r = main_button(can_quit_game ? 7 : 6, width, height);
+            const auto r = extra_button(0, both, width, height, can_quit_game);
             DrawRectangleRounded(r, .25F, 6, leave_armed_ > 0 ? hot : Color{92, 40, 36, 255});
             const std::string label = leave_armed_ > 0 ? "TAP AGAIN TO " + leave_ : leave_;
             float fit = 20 * s;
@@ -357,7 +373,9 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
             centred(font, label.c_str(), {r.x + r.width / 2, r.y + r.height / 2}, fit, ink);
         }
         centred(font, w.resumes, {p.x + p.width / 2, p.y + p.height - 22 * s}, 14 * s, dim);
-        if (focus_ >= 0) DrawRectangleRoundedLinesEx(main_button(focus_, width, height), .25F, 6, 3 * s, hot);
+        if (focus_ >= 0)
+            DrawRectangleRoundedLinesEx(focus_ < (can_quit_game ? 7 : 6) ? main_button(focus_, width, height) : focused_extra(width, height, can_quit_game), .25F, 6,
+                                        3 * s, hot);
         return;
     }
     button(footer_button(0, page_, width, height), w.back, false, font, s);

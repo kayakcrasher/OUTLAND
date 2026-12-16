@@ -23,6 +23,11 @@ inline constexpr float bay_x0 = -12.2F, bay_x1 = -9.0F, bay_z0 = -10.8F, bay_z1 
 inline constexpr Vector3 bed{-14.0F, roof + 2 * mansion_storey, 10.8F};
 inline constexpr Vector3 wake{-14.0F, roof + 2 * mansion_storey, 8.4F};
 inline constexpr Vector3 door{-10.6F, roof, -3.6F};                   // just outside the front door
+// The valet (docs/storage.md; generate_city_kit.py GARAGE_VALET_*): a hatched bay just inside the
+// entrance on the ground floor, where a car is left to be kept or brought round, and the booth
+// beside it - its counter window to +Z, where the player stands to ask for a car.
+inline constexpr float valet_x0 = 5.2F, valet_x1 = 10.8F, valet_z0 = -14.2F, valet_z1 = -8.2F;
+inline constexpr Vector3 valet_desk{2.0F, decks[0], -11.6F};
 
 struct Site {
     Vector3 origin{};
@@ -45,6 +50,19 @@ struct Site {
     [[nodiscard]] bool in_bay(Vector3 world) const {
         const auto p = to_local(world);
         return p.x > bay_x0 && p.x < bay_x1 && p.z > bay_z0 && p.z < bay_z1 && std::abs(p.y - roof) < 1.5F;
+    }
+    // A car (its centre) in the valet's bay.
+    [[nodiscard]] bool in_valet_bay(Vector3 world) const {
+        const auto p = to_local(world);
+        return p.x > valet_x0 && p.x < valet_x1 && p.z > valet_z0 && p.z < valet_z1 && std::abs(p.y - decks[0]) < 1.5F;
+    }
+    // Where the valet leaves a car he brings round: the bay's middle, nose to the entrance.
+    [[nodiscard]] Vector3 valet_bay() const { return to_world({(valet_x0 + valet_x1) * .5F, decks[0], (valet_z0 + valet_z1) * .5F}); }
+    [[nodiscard]] float valet_yaw() const { return yaw + 180; }
+    // Feet at the valet's booth (on foot, at the counter).
+    [[nodiscard]] bool at_valet(Vector3 feet) const {
+        const auto p = to_local(feet), d = valet_desk;
+        return std::hypot(p.x - d.x, p.z - d.z) < 1.8F && std::abs(p.y - d.y) < 1.5F;
     }
     // Feet inside the mansion, any of its floors.
     [[nodiscard]] bool in_mansion(Vector3 feet) const {

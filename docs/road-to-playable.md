@@ -128,7 +128,7 @@ boatyard, at Suda Haveno.)
 ## How we work, to make the usage last
 - **Send bugs in batches**, one message per batch: what happened, where (the map coordinates or
   the nearest town and road), a screenshot, and the log if it's a crash.
-- I fix each bug with one commit, run the 126 tests, and push. Release candidates go out by tag,
+- I fix each bug with one commit, run the 127 tests, and push. Release candidates go out by tag,
   so you never wait for me to build anything.
 - Bigger features wait until after v0.5.0 ships.
 

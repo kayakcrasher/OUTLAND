@@ -1,6 +1,7 @@
 #include "outland/dev/VerdaWorldKit.hpp"
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/world/VerdaLayout.hpp"
+#include "outland/world/Marina.hpp"
 #include "outland/world/ParkingGarage.hpp"
 #include "outland/world/Ballparks.hpp"
 #include "outland/world/Highways.hpp"
@@ -4503,6 +4504,17 @@ void suda_harbour(Kit& kit, world::VerdaRegion& region) {
     kit.report.suda_harbour = true;
 }
 
+// ------------------------------------------------------------------ The marinas
+// A floating pontoon in each harbour town (world::marina, docs/storage.md): Suda Haveno's off the
+// quay east of the fish market (the boatyard in its kiosk), Porto Luma's off the fishers' quay,
+// Espera Strando's off the beach pier. Solid: walked on, and the boats meet its floats.
+void marinas(Kit& kit, world::VerdaRegion&) {
+    for (const auto& m : world::marina::marinas) {
+        const std::string town(m.id.substr(m.id.find('_') + 1));
+        if (kit.put(city + "civic/marina_" + town + ".glb", m.origin, m.yaw, false)) ++kit.report.assets_marinas;
+    }
+}
+
 // ------------------------------------------------------------------ Kvartalo Verdana
 // The Verdan quarter: the two pockets inside La Levita's south curves, behind the suburbs' south
 // row (levelled now: layout::verdan_outside), built in Verda's own style (city kit verdan/).
@@ -4674,6 +4686,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     housing_project(kit, region);
     suda_harbour(kit, region);
     verdan_quarter(kit, region);
+    // After those (new pieces only): the marinas.
+    marinas(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);
