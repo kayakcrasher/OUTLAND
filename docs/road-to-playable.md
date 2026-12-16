@@ -64,7 +64,39 @@ A small audience decides in the first half hour. Audit, then fix:
 - [ ] **Release notes and known issues,** in the release description.
 - [ ] Tag **v0.5.0** (not a pre-release) and share it.
 
-## After v0.5 (not for this release)
+## After v0.5: fishing and boats (the first big feature)
+The new harbour at Suda Haveno is the home base. Right now there are **no drivable boats and no
+water physics**: vehicles, the player and the bots all ignore the sea. So it's built in three steps,
+each one fun on its own:
+
+**Step 1: fishing from the shore**
+- A fishing rod you buy at a Kajstrato shop (a chandlery: rods, bait, a cool box).
+- Cast from the quay, the breakwater, the jetties or a beach. A bite, then a short reel-in
+  minigame that works on keyboard and touch. Bigger fish fight harder.
+- Fish by place and time:
+  - harbour: skombro (mackerel), haringo (herring);
+  - breakwater and rocks: moruo (cod), omaro (lobster, from pots);
+  - at night: angilo (eel);
+  - rare fish give bragging rights.
+- Sell the catch at the Fiŝmerkato, or cook it at home.
+- Homemade models: the rod, the reel, low-poly PSX fish, a cool box.
+
+**Step 2: boats**
+- A new vehicle class that floats: it can only go where the sea is deep enough, bobs on the
+  swell, leaves a wake, and runs aground in the shallows.
+- Three boats: a rowing boat, a motor dinghy and a trawler (the Suda Haveno trawlers made
+  drivable). Buy them at the harbour, board from the quay, and they're saved like your cars.
+- Engine sounds come from the existing engine synth.
+- The player falls in the water instead of walking on the sea bed (swim, climb a ladder out).
+
+**Step 3: the fishing career**
+- Take a trawler out to fishing grounds offshore (marked on the map), work the nets, and come
+  back before the weather turns.
+- The catch feeds the island: a truck haul from Suda Haveno to the Freŝa supermarkets, so
+  trucking and fishing connect.
+- After dark, the smugglers use the same water.
+
+## After v0.5: the rest
 - The 7 new Verdan NPCs, shelved in commit `c105edf` (one `git revert 42399ca` brings them back).
 - More towns given the Suda Haveno treatment: Porto Luma has only one home tagged.
 - From the modes roadmap: Battle Royale's ranged-combat AI; fines and jail for the police side.
