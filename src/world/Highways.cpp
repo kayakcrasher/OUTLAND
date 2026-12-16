@@ -538,8 +538,11 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
     // An interchange's roundabout sits on a level pad at the crossing highway's height, and its slip
     // roads on roadbeds of their own, from the ring's height where they leave it to the pad's.
     struct Slipway { std::vector<V2> points; std::vector<float> height; };
+    // (An interchange's roundabout, or a rest area's car park - whose level pad is the land's own,
+    // TerrainHeight's - and the slip roads between it and the ring.)
+    struct Junction { Vector3 centre; float pad{0}, reach{0}; bool roundabout{true}; float level{0}; std::vector<Slipway> ways; };
     static const auto levels = [&] {
-        std::vector<std::pair<float, std::vector<Slipway>>> out;
+        std::vector<Junction> out;
         const Profile* ring = nullptr;
         for (const auto& p : index.profiles) if (p.loop) ring = &p;
         for (const auto& i : interchanges()) {
@@ -600,7 +603,50 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
                 }
                 ways.push_back(std::move(w));
             }
-            out.emplace_back(level, std::move(ways));
+            out.push_back({i.at, roundabout_pad, roundabout_pad + slip_reach + grade_band, true, level, std::move(ways)});
+        }
+        // The ring's rest areas (La Ringo): their slip roads climb or drop from the ring to the car
+        // park's pad the same way - an even grade, never down into the hollow between them.
+        for (const auto& r : rest_areas()) {
+            const float level = natural(r.centre.x, r.centre.z);
+            std::vector<Slipway> ways;
+            for (const bool off : {true, false}) {
+                std::vector<Vector3> points = off ? r.off : r.on;
+                if (!off) std::reverse(points.begin(), points.end());   // (from the ring end)
+                Slipway w;
+                std::size_t k = 0;
+                for (; k < points.size() && ring; ++k) {
+                    const Vector3 q = points[k];
+                    if (std::abs(std::hypot(q.x, q.z) - ring_radius) > grade_flat + slip_width * .5F + 2.5F) break;
+                    // (The ring's height at its nearest point.)
+                    float best = 1e9F, at = 0;
+                    for (std::size_t j = 0; j + 1 < ring->points.size(); ++j) {
+                        const V2 a = ring->points[j], b = ring->points[j + 1], dd = b - a;
+                        const float l2 = dd.x * dd.x + dd.z * dd.z;
+                        const float t = l2 < 1e-6F ? 0 : std::clamp(((q.x - a.x) * dd.x + (q.z - a.z) * dd.z) / l2, 0.0F, 1.0F);
+                        const float distance = std::hypot(q.x - (a.x + dd.x * t), q.z - (a.z + dd.z * t));
+                        if (distance < best) {best = distance; at = ring->at[j] + t * std::sqrt(l2);}
+                    }
+                    w.points.push_back({q.x, q.z});
+                    w.height.push_back(profile_height(*ring, at));
+                }
+                const float start = w.height.empty() ? level : w.height.back();
+                const auto on_pad = [&](Vector3 q) { return std::hypot(q.x - r.centre.x, q.z - r.centre.z) <= rest_area_flat; };
+                float total = 0, run = 0;
+                for (std::size_t j = std::max<std::size_t>(k, 1); j < points.size(); ++j) {
+                    total += std::hypot(points[j].x - points[j - 1].x, points[j].z - points[j - 1].z);
+                    if (on_pad(points[j])) break;
+                }
+                for (; k < points.size(); ++k) {
+                    if (k > 0 && !w.points.empty()) run += std::hypot(points[k].x - points[k - 1].x, points[k].z - points[k - 1].z);
+                    w.points.push_back({points[k].x, points[k].z});
+                    const float t = total > 0 ? std::clamp(run / total, 0.0F, 1.0F) : 1.0F;
+                    const float e = t * t * (3 - 2 * t);   // (eased off the ring and onto the pad)
+                    w.height.push_back(on_pad(points[k]) ? level : start + (level - start) * e);
+                }
+                ways.push_back(std::move(w));
+            }
+            out.push_back({r.centre, rest_area_flat, rest_area_flat + 180 + grade_band, false, level, std::move(ways)});
         }
         return out;
     }();
@@ -610,17 +656,19 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
     float bank_distance = 1e9F, bank_height = 0;
     for (std::size_t l = 0; l < index.profiles.size() && l < line_distance.size(); ++l)
         if (index.profiles[l].loop) ring_distance = line_distance[l];
-    for (std::size_t k = 0; k < interchanges().size() && k < levels.size(); ++k) {
-        const Vector3 c = interchanges()[k].at;
+    for (const auto& junction : levels) {
+        const Vector3 c = junction.centre;
         const float d = std::hypot(x - c.x, z - c.z);
-        if (d > roundabout_pad + slip_reach + grade_band) continue;
-        if (d <= roundabout_pad) lowest = std::min(lowest, levels[k].first);   // (the pad is a roadbed: under the bridge too)
-        if (d < roundabout_pad + pad_band) {
-            const float t = std::clamp((d - roundabout_pad) / pad_band, 0.0F, 1.0F), w = 1 - t * t * (3 - 2 * t);
-            if (w > pad_weight) {pad_weight = w; pad_level = levels[k].first;}
+        if (d > junction.reach) continue;
+        if (junction.roundabout) {
+            if (d <= roundabout_pad) lowest = std::min(lowest, junction.level);   // (the pad is a roadbed: under the bridge too)
+            if (d < roundabout_pad + pad_band) {
+                const float t = std::clamp((d - roundabout_pad) / pad_band, 0.0F, 1.0F), w = 1 - t * t * (3 - 2 * t);
+                if (w > pad_weight) {pad_weight = w; pad_level = junction.level;}
+            }
         }
         if (ring_distance <= paved_half + verge + .5F) continue;   // (the ring's own roadway is the ring's)
-        for (const auto& w : levels[k].second) {
+        for (const auto& w : junction.ways) {
             // The slip road's height where it passes nearest (the piece it is beside: not the end of
             // the piece before, which would hold the ground level to a joint for a road's width and
             // climb the slope in steps).
@@ -633,7 +681,7 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
                 if (distance < closest) {closest = distance; h = w.height[j] + (w.height[j + 1] - w.height[j]) * t;}
             }
             if (closest > slip_width * .5F + 2) {
-                if (d > roundabout_pad && closest < bank_distance) {bank_distance = closest; bank_height = h;}
+                if (d > junction.pad && closest < bank_distance) {bank_distance = closest; bank_height = h;}
                 continue;
             }
             lowest = std::min(lowest, h);
