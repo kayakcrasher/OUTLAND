@@ -57,3 +57,14 @@ Side observations from the same pic (map labels, possibly fold into #1 clutter):
 - "CAR THIEF" / "UNCLE DARIO" mission tags stack on top of another hidden label (yellow "...LE]" peeks out behind).
 - "Ranĉo Suno" and a "...vigilo" label print over each other east of the city.
 - Zone names (ZONO Ferarbaro / Iron Forest, Green Core) run under the city grid and icons.
+
+## 6) Sand patch painted over Suda Haveno promenade and road — [BACKLOG]
+Build: fresh Android test build (branch claude/charming-sagan-7n7ess, 9dabbb0)
+Pics: `pics/06-suda-haveno-sand-on-promenade.jpg`, `pics/06-map-context.jpg`
+Location: Suda Haveno waterfront (new harbour), heading E (~107°), MON 11:32.
+
+Seen in the shot:
+- A flat beach-sand shape lies on top of the cobblestone promenade and spills onto the asphalt road: sand where there should be paving. Same family as #3 (ground showing through road surfaces).
+- (Unconfirmed, ask:) the save shows 250 kr vs 1,000,820 kr on the laptop. Fresh phone save, or lost progress?
+
+Map side notes (same as #1/#5 label clutter): "UNCLE DARIO" tag covers the "Ranĉo ..." label; the Verda label is garbled under icons; Ferarbaro/Verdkerno zone names overlap the city.
