@@ -4598,11 +4598,11 @@ ASSET "creator_kit_tree_726" 6 "" 202.410004 0 180.910004 1 7 1 0 255 255 255 25
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit188" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" 183.600006 0 179.410004 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_blue_kit17" 0 "assets/verda/residential/houses/house_blue.glb" 221 0 189 14.4200001 9.02999973 20.1700001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_728" 6 "" 232.410004 0 180.910004 1 7 1 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_kit_tree_729" 6 "" 209.190002 0 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_729" 6 "" 209.190002 -0.1885 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit189" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" 213.600006 0 179.410004 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_blue_kit18" 0 "assets/verda/residential/houses/house_blue.glb" 251 0 189 14.4200001 9.02999973 20.1700001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_730" 6 "" 262.410004 0 180.910004 1 7 1 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_kit_tree_731" 6 "" 239.190002 0 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_731" 6 "" 239.190002 -0.1689 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_fences_metal_fence_metalfence_one_side_topbar_kit169" 4 "assets/verda/urban/Fences/metal_fence/metalfence_one_side_topbar.glb" 253.950012 0 172.509995 2.69642997 1.66716099 0.0399999991 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_fences_metal_fence_metalfence_one_side_topbar_kit170" 4 "assets/verda/urban/Fences/metal_fence/metalfence_one_side_topbar.glb" 256.649994 0 172.509995 2.69642997 1.66716099 0.0399999991 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_fences_metal_fence_metalfence_one_side_topbar_kit171" 4 "assets/verda/urban/Fences/metal_fence/metalfence_one_side_topbar.glb" 259.350006 0 172.509995 2.69642997 1.66716099 0.0399999991 -0 255 255 255 255 80 80 80 255 1
@@ -4612,11 +4612,11 @@ ASSET "creator_urban_fences_metal_fence_metalfence_one_side_topbar_kit174" 4 "as
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit190" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" 243.600006 0 179.410004 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_sage_kit13" 0 "assets/verda/residential/houses/house_sage.glb" 281 0 189 14.4200001 9.02999973 20.1700001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_732" 6 "" 292.410004 0 180.910004 1 7 1 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_kit_tree_733" 6 "" 269.190002 0 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_733" 6 "" 269.190002 -0.1634 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit191" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" 273.600006 0 179.410004 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_blue_kit19" 0 "assets/verda/residential/houses/house_blue.glb" 311 0 189 14.4200001 9.02999973 20.1700001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_734" 6 "" 322.410004 0 180.910004 1 7 1 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_kit_tree_735" 6 "" 299.190002 0 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_735" 6 "" 299.190002 -0.1633 196.089996 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit192" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" 303.600006 0 179.410004 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_house_cream_kit16" 0 "assets/verda/residential/houses/house_cream.glb" 351 0 189 14.4200001 9.02999973 20.1700001 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_736" 6 "" 362.410004 0 180.910004 1 7 1 0 255 255 255 255 80 80 80 255 1
@@ -15746,6 +15746,68 @@ ASSET "creator_city_suda_rowing_boats_kit1" 4 "assets/verda/city/suda/rowing_boa
 ASSET "creator_city_suda_rowing_boats_kit2" 4 "assets/verda/city/suda/rowing_boats.glb" 72.4499969 -32.25 2172.19995 3.70000005 0.949999988 5 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_suda_breakwater_kit1" 4 "assets/verda/city/suda/breakwater.glb" 91.8292847 -43 2189.61499 76.3300018 20.2000008 103.230003 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_lighthouse_kit1" 0 "assets/verda/city/suda/lighthouse.glb" 119 -29 2229 9.80000019 31.2000008 9.80000019 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_arkada_bloko_a_kit1" 0 "assets/verda/city/verdan/arkada_bloko_a.glb" -205 0 237 31.5 20.6000004 15.4499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13436" 6 "" -197 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13437" 6 "" -213 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_arkada_bloko_b_kit1" 0 "assets/verda/city/verdan/arkada_bloko_b.glb" -238 0 237 31.5 20.6000004 15.4499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13438" 6 "" -230 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13439" 6 "" -246 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_white_kit1" 0 "assets/verda/city/verdan/insula_domo_white.glb" -262 0 237.800003 12.3999996 10.1000004 13.6499996 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13440" 6 "" -262 0 226 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_ochre_kit1" 0 "assets/verda/city/verdan/insula_domo_ochre.glb" -278 0 237.800003 12.3999996 10.1000004 13.6499996 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13441" 6 "" -278 0 226 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_sky_kit1" 0 "assets/verda/city/verdan/insula_domo_sky.glb" -294 0 237.800003 12.3999996 10.1000004 13.6499996 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13442" 6 "" -294 0 226 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_rose_kit1" 0 "assets/verda/city/verdan/insula_domo_rose.glb" -198 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13443" 6 "" -205.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_white_kit2" 0 "assets/verda/city/verdan/insula_domo_white.glb" -214 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13444" 6 "" -221.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_sky_kit2" 0 "assets/verda/city/verdan/insula_domo_sky.glb" -230 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13445" 6 "" -237.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_ochre_kit2" 0 "assets/verda/city/verdan/insula_domo_ochre.glb" -246 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13446" 6 "" -253.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_white_kit3" 0 "assets/verda/city/verdan/insula_domo_white.glb" -262 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13447" 6 "" -269.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_ochre_kit3" 0 "assets/verda/city/verdan/insula_domo_ochre.glb" -278 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13448" 6 "" -285.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit869" 9 "assets/verda/urban/Traffic lights/street_light.glb" -193 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit870" 9 "assets/verda/urban/Traffic lights/street_light.glb" -209 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit871" 9 "assets/verda/urban/Traffic lights/street_light.glb" -225 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit872" 9 "assets/verda/urban/Traffic lights/street_light.glb" -241 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit873" 9 "assets/verda/urban/Traffic lights/street_light.glb" -257 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit874" 9 "assets/verda/urban/Traffic lights/street_light.glb" -273 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit875" 9 "assets/verda/urban/Traffic lights/street_light.glb" -289 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_arkada_bloko_b_kit2" 0 "assets/verda/city/verdan/arkada_bloko_b.glb" 205 0 237 31.5 20.6000004 15.4499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13449" 6 "" 197 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13450" 6 "" 213 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_arkada_bloko_a_kit2" 0 "assets/verda/city/verdan/arkada_bloko_a.glb" 238 0 237 31.5 20.6000004 15.4499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13451" 6 "" 230 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13452" 6 "" 246 0 224 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_sky_kit3" 0 "assets/verda/city/verdan/insula_domo_sky.glb" 262 0 237.800003 12.3999996 10.1000004 13.6499996 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13453" 6 "" 262 0 226 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_rose_kit2" 0 "assets/verda/city/verdan/insula_domo_rose.glb" 278 0 237.800003 12.3999996 10.1000004 13.6499996 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13454" 6 "" 278 0 226 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_white_kit4" 0 "assets/verda/city/verdan/insula_domo_white.glb" 294 0 237.800003 12.3999996 10.1000004 13.6499996 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13455" 6 "" 294 0 226 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_sky_kit4" 0 "assets/verda/city/verdan/insula_domo_sky.glb" 198 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13456" 6 "" 205.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_ochre_kit4" 0 "assets/verda/city/verdan/insula_domo_ochre.glb" 214 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13457" 6 "" 221.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_white_kit5" 0 "assets/verda/city/verdan/insula_domo_white.glb" 230 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13458" 6 "" 237.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_ochre_kit5" 0 "assets/verda/city/verdan/insula_domo_ochre.glb" 246 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13459" 6 "" 253.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_sky_kit5" 0 "assets/verda/city/verdan/insula_domo_sky.glb" 262 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13460" 6 "" 269.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_verdan_insula_domo_rose_kit3" 0 "assets/verda/city/verdan/insula_domo_rose.glb" 278 0 266.200012 12.3999996 10.1000004 13.6499996 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_kit_tree_13461" 6 "" 285.600006 0 272 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit876" 9 "assets/verda/urban/Traffic lights/street_light.glb" 193 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit877" 9 "assets/verda/urban/Traffic lights/street_light.glb" 209 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit878" 9 "assets/verda/urban/Traffic lights/street_light.glb" 225 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit879" 9 "assets/verda/urban/Traffic lights/street_light.glb" 241 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit880" 9 "assets/verda/urban/Traffic lights/street_light.glb" 257 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit881" 9 "assets/verda/urban/Traffic lights/street_light.glb" 273 0 257.600006 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit882" 9 "assets/verda/urban/Traffic lights/street_light.glb" 289 0 246.399994 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1
@@ -16277,6 +16339,28 @@ MARKER "creator_marker_building_purpose_kit_408" 4 245.199997 -28.7999992 2102.8
 MARKER "creator_marker_building_purpose_kit_409" 4 239.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_410" 4 175 -28.6499996 2126 1.20000005 2.20000005 1.20000005 0 1
 MARKER "creator_marker_building_purpose_kit_411" 4 140 -28.7999992 2135 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_412" 4 -205 0.600000024 240.399994 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_413" 4 -238 0.600000024 240.399994 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_414" 4 -262 0.75 240.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_415" 4 -278 0.75 240.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_416" 4 -294 0.75 240.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_417" 4 -198 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_418" 4 -214 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_419" 4 -230 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_420" 4 -246 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_421" 4 -262 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_422" 4 -278 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_423" 4 205 0.600000024 240.399994 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_424" 4 238 0.600000024 240.399994 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_425" 4 262 0.75 240.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_426" 4 278 0.75 240.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_427" 4 294 0.75 240.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_428" 4 198 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_429" 4 214 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_430" 4 230 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_431" 4 246 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_432" 4 262 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
+MARKER "creator_marker_building_purpose_kit_433" 4 278 0.75 263.800018 1.20000005 2.20000005 1.20000005 0 1
 PURPOSE "creator_marker_building_purpose_kit_1" 1
 PURPOSE "creator_marker_building_purpose_kit_2" 1
 PURPOSE "creator_marker_building_purpose_kit_3" 1
@@ -16696,7 +16780,29 @@ PURPOSE "creator_marker_building_purpose_kit_408" 2
 PURPOSE "creator_marker_building_purpose_kit_409" 1
 PURPOSE "creator_marker_building_purpose_kit_410" 2
 PURPOSE "creator_marker_building_purpose_kit_411" 10
-SETTLEMENT "capital_verda" "Verda" 0 0 0 0 554 0 0
+PURPOSE "creator_marker_building_purpose_kit_412" 1
+PURPOSE "creator_marker_building_purpose_kit_413" 1
+PURPOSE "creator_marker_building_purpose_kit_414" 1
+PURPOSE "creator_marker_building_purpose_kit_415" 1
+PURPOSE "creator_marker_building_purpose_kit_416" 1
+PURPOSE "creator_marker_building_purpose_kit_417" 1
+PURPOSE "creator_marker_building_purpose_kit_418" 1
+PURPOSE "creator_marker_building_purpose_kit_419" 1
+PURPOSE "creator_marker_building_purpose_kit_420" 1
+PURPOSE "creator_marker_building_purpose_kit_421" 1
+PURPOSE "creator_marker_building_purpose_kit_422" 1
+PURPOSE "creator_marker_building_purpose_kit_423" 1
+PURPOSE "creator_marker_building_purpose_kit_424" 1
+PURPOSE "creator_marker_building_purpose_kit_425" 1
+PURPOSE "creator_marker_building_purpose_kit_426" 1
+PURPOSE "creator_marker_building_purpose_kit_427" 1
+PURPOSE "creator_marker_building_purpose_kit_428" 1
+PURPOSE "creator_marker_building_purpose_kit_429" 1
+PURPOSE "creator_marker_building_purpose_kit_430" 1
+PURPOSE "creator_marker_building_purpose_kit_431" 1
+PURPOSE "creator_marker_building_purpose_kit_432" 1
+PURPOSE "creator_marker_building_purpose_kit_433" 1
+SETTLEMENT "capital_verda" "Verda" 0 0 0 0 638 0 0
 ROAD 0 0 -1680 0 0 -1621.12915 18.7999992 3
 ROAD 0 0 -1621.12915 0 0 -1562.2583 18.7999992 3
 ROAD 0 0 -1562.2583 0 0 -1540 18.7999992 3
@@ -17589,6 +17695,8 @@ ROAD 366 0 -168 366 0 -364 12 2
 ROAD 366 0 -280 476 0 -280 12 2
 ROAD 366 0 -364 476 0 -364 12 2
 ROAD 476 0 -168 476 0 -364 8 2
+ROAD -179 0 252 -306 0 252 8 2
+ROAD 179 0 252 306 0 252 8 2
 BUILDING "verda_okcidento_house_1" 1 -200 0 -182 11 7 9 180 232 206 196 255 58 62 58 255 1
 BUILDING "verda_okcidento_house_2" 1 -222 0 -182 11 7 9 180 150 168 182 255 58 62 58 255 1
 BUILDING "verda_okcidento_house_3" 0 -244 0 -182 13 4 10 180 236 232 220 255 128 66 52 255 1
@@ -18265,6 +18373,40 @@ MARKER "vehicle_spawn_motorcycle_norda_oriento_4" 3 410 0 -286.799988 2 1.600000
 MARKER "vehicle_spawn_wagon_norda_oriento_5" 3 384 0 -275.200012 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_hatchback_norda_oriento_6" 3 410 0 -275.200012 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_hatchback_norda_oriento_7" 3 430 0 -275.200012 2 1.60000002 4.4000001 90 1
+MARKER "loot_spawn_medical_verdana_1" 0 -197.350006 0.5 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_2" 0 -197.350006 4.0999999 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_medical_verdana_3" 0 -197.350006 7.19999981 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_medical_verdana_4" 0 -197.350006 10.2999992 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_5" 0 -230.350006 0.5 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_6" 0 -230.350006 4.0999999 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_7" 0 -230.350006 7.19999981 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_8" 0 -230.350006 10.2999992 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_9" 0 -259.125 0.649999976 239.300003 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_10" 0 -275.125 0.649999976 239.300003 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_medical_verdana_11" 0 -291.125 0.649999976 239.300003 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_12" 0 -200.875 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_medical_verdana_13" 0 -216.875 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_14" 0 -232.875 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_15" 0 -248.875 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_16" 0 -264.875 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_17" 0 -280.875 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_medical_verdana_18" 0 212.649994 0.5 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_19" 0 212.649994 4.0999999 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_20" 0 212.649994 7.19999981 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_21" 0 212.649994 10.2999992 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_22" 0 245.649994 0.5 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_medical_verdana_23" 0 245.649994 4.0999999 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_24" 0 245.649994 7.19999981 238.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_25" 0 245.649994 10.2999992 235.5 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_26" 0 264.875 0.649999976 239.300003 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_27" 0 280.875 0.649999976 239.300003 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_28" 0 296.875 0.649999976 239.300003 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_29" 0 195.125 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_30" 0 211.125 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_31" 0 227.125 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_32" 0 243.125 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_weapons_verdana_33" 0 259.125 0.649999976 264.700012 0.5 0.5 0.5 0 1
+MARKER "loot_spawn_general_verdana_34" 0 275.125 0.649999976 264.700012 0.5 0.5 0.5 0 1
 PURPOSE "verda_okcidento_house_1" 1
 PURPOSE "verda_okcidento_house_2" 1
 PURPOSE "verda_okcidento_house_3" 1

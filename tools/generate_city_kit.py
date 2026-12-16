@@ -3299,6 +3299,402 @@ def domaro():
     return b
 
 
+# ---------------------------------------------------------------- Verdan architecture
+# Verda's own way of building, the one the island grew for itself between the imported styles:
+# lime-washed render in island colours on a low plinth, a band of green star tiles (kaheloj) round
+# a building's foot, louvred green shutters, round-arched loggias and arcades, roofs of canal tiles
+# - terracotta, or the island's own green glaze - and the belvedere, a little lookout tower with
+# arched windows and a green pyramid roof, that every Verdan house and block wants a view from.
+VERDAN_GREEN = (0, 128, 72)
+
+
+def verdan_tiles(seed=781):
+    """Kaheloj: Verda's glazed wall tiles - green and white squares in a check, each with a little
+    four-point star at its heart, in white grout (four tiles a side to a metre)."""
+    c = Canvas(color=(232, 230, 222), seed=seed)
+    for ty in range(0, TEX, 16):
+        for tx in range(0, TEX, 16):
+            green = ((tx + ty) // 16) % 2 == 0
+            c.rect(tx + 1, ty + 1, tx + 15, ty + 15, VERDAN_GREEN if green else (238, 236, 226), 6)
+            ink = (240, 214, 110) if green else (0, 116, 64)
+            c.rect(tx + 7, ty + 3, tx + 9, ty + 13, ink)
+            c.rect(tx + 3, ty + 7, tx + 13, ty + 9, ink)
+            c.rect(tx + 6, ty + 6, tx + 10, ty + 10, ink)
+    return c
+
+
+def barrel_tiles(colour, seed):
+    """Canal tiles in rolls down the slope: light along each roll's crown, dark in the channels
+    between, a course line every 30 cm."""
+    c = Canvas(color=shade(colour, -46), seed=seed)
+    for x in range(0, TEX, 8):
+        c.rect(x + 1, 0, x + 7, TEX, colour, 6)
+        c.rect(x + 3, 0, x + 5, TEX, shade(colour, 24), 4)
+    for y in range(0, TEX, 16):
+        c.rect(0, y, TEX, y + 2, shade(colour, -34))
+    return c
+
+
+def louvres(colour, seed):
+    """A louvred shutter's slats, in light and shade."""
+    c = Canvas(color=colour, seed=seed)
+    for y in range(0, TEX, 6):
+        c.rect(0, y, TEX, y + 2, shade(colour, -32))
+        c.rect(0, y + 2, TEX, y + 3, shade(colour, 26))
+    c.noise(3)
+    return c
+
+
+def arch_window(wall, seed):
+    """A round-arched window as a picture on the wall (32 x 64: the wall's own colour round it), a
+    white frame and a glazing bar up the middle."""
+    c = Canvas(32, 64, color=wall, seed=seed)
+    for y in range(64):
+        for x in range(32):
+            dx = x - 15.5
+            if y >= 16:
+                outer, inner = abs(dx) <= 12.5 and y <= 62, abs(dx) <= 10.0 and y <= 59
+            else:
+                r = math.hypot(dx, y - 16)
+                outer, inner = r <= 12.5, r <= 10.0
+            if inner and abs(dx) > 1:
+                c.px[y * 32 + x] = shade((44, 68, 82), 30 if x + y < 30 else 0)
+            elif outer:
+                c.px[y * 32 + x] = (244, 242, 236)
+    c.noise(3)
+    return c
+
+
+def _vsub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _vdot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _vcross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _vunit(a):
+    n = math.sqrt(_vdot(a, a)) or 1.0
+    return (a[0] / n, a[1] / n, a[2] / n)
+
+
+def roof_face(b, material, pts, tile=1.2):
+    """One sloping roof face: 3 or 4 points, the eave edge first (pts[0] to pts[1]). It faces up;
+    its texture runs along the eave and down the slope."""
+    pts = list(pts) + ([pts[2]] if len(pts) == 3 else [])
+    e = _vunit(_vsub(pts[1], pts[0]))
+    n = _vunit(_vcross(_vsub(pts[1], pts[0]), _vsub(pts[2], pts[0])))
+    if n[1] < 0:
+        n = tuple(-v for v in n)
+    s = _vcross(n, e)
+    if s[1] < 0:
+        s = tuple(-v for v in s)
+    uvs = [(_vdot(_vsub(p, pts[0]), e) / tile, -_vdot(_vsub(p, pts[0]), s) / tile) for p in pts]
+    if not facing(pts, n):
+        pts, uvs = pts[::-1], uvs[::-1]
+    b.raw(material, pts, n, uvs)
+
+
+def hip_roof(b, material, x0, x1, z0, z1, y, pitch, soffit="trim"):
+    """A hipped roof over a rectangle, its eaves at y (a square makes a pyramid), the ridge along
+    the longer side, rising `pitch` per metre; a soffit board under the eaves. Returns its top."""
+    b.box((x0, y - .12, z0), (x1, y, z1), {'-y': soffit, '+x': soffit, '-x': soffit, '+z': soffit, '-z': soffit})
+    hx, hz = (x1 - x0) / 2, (z1 - z0) / 2
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    h = min(hx, hz)
+    top = y + h * pitch
+    if hx >= hz:
+        r0, r1 = (cx - (hx - h), top, cz), (cx + (hx - h), top, cz)
+        roof_face(b, material, [(x0, y, z0), (x1, y, z0), r1, r0])
+        roof_face(b, material, [(x1, y, z1), (x0, y, z1), r0, r1])
+        roof_face(b, material, [(x0, y, z1), (x0, y, z0), r0])
+        roof_face(b, material, [(x1, y, z0), (x1, y, z1), r1])
+    else:
+        r0, r1 = (cx, top, cz - (hz - h)), (cx, top, cz + (hz - h))
+        roof_face(b, material, [(x1, y, z0), (x1, y, z1), r1, r0])
+        roof_face(b, material, [(x0, y, z1), (x0, y, z0), r0, r1])
+        roof_face(b, material, [(x0, y, z0), (x1, y, z0), r0])
+        roof_face(b, material, [(x1, y, z1), (x0, y, z1), r1])
+    return top
+
+
+def arcade(b, material, piers, z0, z1, y0, spring, top, pier_w=.6, steps=7):
+    """A row of round arches along x between z0 and z1: square piers at the x's in `piers` from y0
+    up to `top`, an arch between each two springing at `spring` (its curve in steps, PSX-chunky),
+    solid wall over each arch's crown up to `top`."""
+    for x in piers:
+        b.solid((x - pier_w / 2, y0, z0), (x + pier_w / 2, top, z1), material)
+    for a, c in zip(piers, piers[1:]):
+        a, c = a + pier_w / 2, c - pier_w / 2
+        r, m = (c - a) / 2, (a + c) / 2
+        for k in range(steps):
+            t0, t1 = k / steps * math.pi / 2, (k + 1) / steps * math.pi / 2
+            half = r * math.cos((t0 + t1) / 2)
+            for lo, hi in ((a, m - half), (m + half, c)):
+                if hi - lo > 1e-3:
+                    b.solid((lo, spring + r * math.sin(t0), z0), (hi, spring + r * math.sin(t1), z1), material)
+        b.solid((a, spring + r, z0), (c, top, z1), material)
+
+
+def shutters(b, axis, face, outward, a0, a1, y0, y1, material="shutter"):
+    """Louvred shutters folded back flat against the wall either side of a window."""
+    half = (a1 - a0) / 2
+    lo, hi = sorted((face, face + outward * .07))
+    for s0, s1 in ((a0 - .14 - half, a0 - .14), (a1 + .14, a1 + .14 + half)):
+        if axis == 'x':
+            b.solid((s0, y0, lo), (s1, y1, hi), material)
+        else:
+            b.solid((lo, y0, s0), (hi, y1, s1), material)
+
+
+def belvedere(b, x0, x1, z0, z1, y0, height, walls, arch, roof="green_roof"):
+    """The belvedere: a square lookout tower from y0 up `height`, an arched window in each face
+    near its top, a cornice, a pyramid roof of green glazed tiles."""
+    y1 = y0 + height
+    b.box((x0, y0, z0), (x1, y1, z1), {s: walls for s in ('+x', '-x', '+z', '-z')})
+    cx, cz, half = (x0 + x1) / 2, (z0 + z1) / 2, min(x1 - x0, z1 - z0) * .22
+    for (px, pz), n in (((cx, z0), (0, -1)), ((cx, z1), (0, 1)), ((x0, cz), (-1, 0)), ((x1, cz), (1, 0))):
+        arch_panel(b, arch, px, pz, n, half, y1 - 1.0 - half * 4, y1 - .9)
+    b.solid((x0 - .12, y1 - .25, z0 - .12), (x1 + .12, y1, z1 + .12), "trim")
+    return hip_roof(b, roof, x0 - .35, x1 + .35, z0 - .35, z1 + .35, y1, 1.0)
+
+
+INSULA_COLOURS = {   # render, roof tiles
+    "white": ((242, 240, 232), (184, 94, 58)),
+    "ochre": ((228, 198, 136), (184, 94, 58)),
+    "rose": ((236, 200, 188), (20, 140, 84)),
+    "sky": ((192, 214, 226), (184, 94, 58)),
+}
+
+
+def insula_domo(colour, seed):
+    """Insula Domo: the Verdan island house (front -Z, 11.5 x 10 m, one storey, enterable). Lime-
+    washed render on a low plinth, a band of green star tiles round its foot, louvred green
+    shutters at every window; across the front a loggia of three round arches up two steps, a
+    terrace with a parapet on its roof, pots of geraniums either side of the steps and the green
+    star over the door; a hipped roof of canal tiles (terracotta, or green on the rose house); a
+    chimney; and at the back corner the belvedere, the lookout every Verdan house wants, its
+    arched windows looking out over the roof."""
+    wall, roof_colour = INSULA_COLOURS[colour]
+    b = Builder()
+    north_glass(b)
+    w, d = 5.75, 5.0
+    base, storey = .45, 3.4
+    top = base + storey
+    b.material("render", flat(wall, 4), 2, 2)
+    b.material("plaster", flat((226, 220, 206), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("kaheloj", verdan_tiles(seed), 1.0, 1.0)
+    b.material("canal", barrel_tiles(roof_colour, seed + 1), 1.2, 1.2)
+    b.material("green_roof", barrel_tiles((20, 140, 84), seed + 2), 1.2, 1.2)
+    b.material("shutter", louvres(VERDAN_GREEN, seed + 3), .6, .6)
+    b.material("arch", arch_window(wall, seed + 4), 1, 1)
+    b.material("trim", flat((246, 244, 238), 3), 1, 1)
+    b.material("stone", flat((206, 196, 176), 6), 1, 1)
+    b.material("terracotta", flat((176, 92, 60), 8), 1, 1)
+    b.material("star", flat((0, 150, 64), 2), 1, 1)
+    b.material("lamp", flat((255, 236, 170), 2), 1, 1)
+    b.material("leaf", flat((60, 120, 56), 8), 1, 1)
+    b.material("bloom", flat((214, 60, 70), 10), 1, 1)
+    walk_in(b, w, d, [storey], base, ("render",) * 4, "plaster", "floor", (-.6, .6), (1.6, 2.6))
+    # The tiles round the foot: whole under the doors' sills, round the doors above.
+    band, sill = base + .75, base + NORTH_SLAB
+    for z, side in ((-d - .03, '-z'), (d, '+z')):
+        b.box((-w - .03, 0, z), (w + .03, sill, z + .03), {side: "kaheloj"})
+        gaps = ((-.6, .6),) if side == '-z' else ((1.6, 2.6),)
+        x = -w - .03
+        for g0, g1 in gaps + ((w + .03, w + .03),):
+            if g0 - x > 1e-3:
+                b.box((x, sill, z), (g0, band, z + .03), {side: "kaheloj"})
+            x = g1
+    for x, side in ((-w - .03, '-x'), (w, '+x')):
+        b.box((x, 0, -d), (x + .03, band, d), {side: "kaheloj"})
+    # Windows with shutters: two at the front (behind the side arches), two each side, two at the back.
+    wy0, wy1 = base + .95, base + 2.65
+    for c in (-3.8, 3.8):
+        window_box(b, 'x', -d, -1, c - .6, c + .6, wy0, wy1)
+        shutters(b, 'x', -d, -1, c - .6, c + .6, wy0, wy1)
+    for c in (-3.8, -.6):
+        window_box(b, 'x', d, 1, c - .6, c + .6, wy0, wy1)
+        shutters(b, 'x', d, 1, c - .6, c + .6, wy0, wy1)
+    for face, o in ((-w, -1), (w, 1)):
+        for c in (-2.4, 2.0):
+            window_box(b, 'z', face, o, c - .55, c + .55, wy0, wy1)
+            shutters(b, 'z', face, o, c - .55, c + .55, wy0, wy1)
+    # The loggia: a tiled floor up two steps, three arches, a low wall at each end, the terrace on
+    # its roof behind a parapet.
+    lz = -d - 2.6
+    b.box((-w, 0, lz), (w, base, -d), {'+y': "terracotta", '-z': "stone", '-x': "stone", '+x': "stone"})
+    for k in range(2):
+        b.solid((-1.4 - k * .1, 0, lz - .35 * (k + 1)), (1.4 + k * .1, base - (k + 1) * base / 3, lz - .35 * k), "stone")
+    arcade(b, "render", (-w + .3, -1.9, 1.9, w - .3), lz, lz + .4, base, base + 1.75, top)
+    for x in (-w + .3, -1.9, 1.9, w - .3):
+        b.solid((x - .33, base, lz - .03), (x + .33, base + .7, lz + .43), "kaheloj")
+    for x0, x1 in ((-w, -w + .3), (w - .3, w)):
+        b.solid((x0, base, lz + .4), (x1, base + .9, -d), "render")
+    b.box((-w, top, lz), (w, top + .2, -d), {'-y': "plaster", '+y': "terracotta", '-z': "trim", '-x': "trim", '+x': "trim"})
+    for lo, hi in (((-w, top + .2, lz), (w, top + .85, lz + .2)), ((-w, top + .2, lz + .2), (-w + .2, top + .85, -d)),
+                   ((w - .2, top + .2, lz + .2), (w, top + .85, -d))):
+        b.solid(lo, hi, "render")
+    b.solid((-w - .05, top + .85, lz - .05), (w + .05, top + .95, lz + .25), "trim")
+    star(b, "star", 0, base + 3.0, -d - .02, .3, .12)
+    b.solid((.95, base + 2.1, -d - .16), (1.15, base + 2.4, -d), "lamp")
+    for x in (-2.0, 2.0):   # the pots of geraniums either side of the steps
+        b.solid((x - .35, 0, lz - .75), (x + .35, .55, lz - .05), "terracotta")
+        b.solid((x - .4, .55, lz - .8), (x + .4, .95, lz), "leaf")
+        for k in range(3):
+            b.solid((x - .3 + k * .22, .9, lz - .55), (x - .16 + k * .22, 1.02, lz - .25), "bloom")
+    # The roof: canal tiles on a hip, eaves out over the sides and back (the loggia's terrace in
+    # front), a chimney; the belvedere at the back +x corner, through the roof.
+    hip_roof(b, "canal", -w - .45, w + .45, -d - .05, d + .45, top + .2, .45)
+    b.solid((-w + 1.0, top, 1.6), (-w + 1.75, top + 3.1, 2.35), "render")
+    b.solid((-w + .9, top + 3.1, 1.5), (-w + 1.85, top + 3.25, 2.45), "terracotta")
+    belvedere(b, w - 3.6, w - .6, d - 3.6, d - .6, top, 4.4, "render", "arch")
+    return b
+
+
+ARKADA_SCHEMES = {   # the west stairwell's render, the east one's
+    "a": ((228, 198, 136), (236, 200, 188)),   # ochre and rose
+    "b": ((192, 214, 226), (242, 240, 232)),   # sea blue and white
+}
+
+
+def arkada_bloko(scheme, seed):
+    """Arkada Bloko: the Verdan housing block (front -Z, 30.6 x 12 m, four storeys, enterable). Two
+    stairwells' worth of flats, each half rendered in its own colour, over an arcade - ten square
+    piers, nine round arches - that roofs the pavement and the ground-floor flats' windows, the
+    piers' feet in green star tiles and the door in the middle arch under the green star. The
+    arcade's roof is the first floor's long terrace behind an iron railing; above it tall windows
+    with green louvred shutters, every other one a little iron balcony with geraniums. A frieze of
+    star tiles under a deep cornice, a hipped roof of green glazed canal tiles, chimneys, and at
+    each end a belvedere, the lookout towers that mark a Verdan street."""
+    left, right = ARKADA_SCHEMES[scheme]
+    b = Builder()
+    north_glass(b)
+    bays, bay = 9, 3.4
+    w, d = bays * bay / 2, 6.0
+    base, slab = .3, NORTH_SLAB
+    heights = [3.6, 3.1, 3.1, 3.1]
+    levels = [base]
+    for h in heights:
+        levels.append(levels[-1] + h)
+    top = levels[-1]
+    b.material("render_a", flat(left, 4), 2, 2)
+    b.material("render_b", flat(right, 4), 2, 2)
+    b.material("plaster", flat((226, 220, 206), 4), 3, 3)
+    b.material("floor", wood(), 3, 3)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("kaheloj", verdan_tiles(seed), 1.0, 1.0)
+    b.material("green_roof", barrel_tiles((20, 140, 84), seed + 2), 1.2, 1.2)
+    b.material("shutter", louvres(VERDAN_GREEN, seed + 3), .6, .6)
+    b.material("arch_a", arch_window(left, seed + 4), 1, 1)
+    b.material("arch_b", arch_window(right, seed + 5), 1, 1)
+    b.material("trim", flat((246, 244, 238), 3), 1, 1)
+    b.material("stone", flat((206, 196, 176), 6), 1, 1)
+    b.material("pavers", pavers(), 2, 2)
+    b.material("terracotta", flat((176, 92, 60), 8), 1, 1)
+    b.material("star", flat((0, 150, 64), 2), 1, 1)
+    b.material("iron", flat((40, 44, 42), 3), 1, 1)
+    b.material("lamp", flat((255, 236, 170), 2), 1, 1)
+    b.material("leaf", flat((60, 120, 56), 8), 1, 1)
+    b.material("bloom", flat((214, 60, 70), 10), 1, 1)
+    walk_in(b, w, d, heights, base, ("render_a", "render_a", "render_a", "render_b"), "plaster", "floor", (-.9, .9), (-.7, .7))
+    # The east half in its own colour (a skin over the render), front and back, above the arcade.
+    b.box((0, levels[1], -d - .02), (w, top, -d), {'-z': "render_b"})
+    b.box((0, 0, d), (w, top, d + .02), {'+z': "render_b"})
+    render = lambda x: "render_b" if x > 0 else "render_a"
+    # Star tiles round the foot (whole under the door sills, round the doors above).
+    band, sill = base + 1.0, base + slab
+    for z, side, gap in ((-d - .03, '-z', (-.9, .9)), (d + .02, '+z', (-.7, .7))):
+        b.box((-w - .03, 0, z), (w + .03, sill, z + .03), {side: "kaheloj"})
+        b.box((-w - .03, sill, z), (gap[0], band, z + .03), {side: "kaheloj"})
+        b.box((gap[1], sill, z), (w + .03, band, z + .03), {side: "kaheloj"})
+    for x, side in ((-w - .03, '-x'), (w, '+x')):
+        b.box((x, 0, -d), (x + .03, band, d), {side: "kaheloj"})
+    centres = [-w + bay * (i + .5) for i in range(bays)]
+    # The arcade: paving, ten piers and nine arches, tiles round the piers' feet, its ceiling,
+    # and the first floor's terrace on top behind an iron railing.
+    az = -d - 3.0
+    b.box((-w, 0, az), (w, .12, -d), {'+y': "pavers", '-z': "stone", '-x': "stone", '+x': "stone"})
+    piers = [-w + bay * k for k in range(bays + 1)]
+    piers[0] += .35
+    piers[-1] -= .35
+    for k in range(bays):
+        a, c = piers[k], piers[k + 1]
+        arcade(b, render((a + c) / 2), (a, c), az, az + .4, .12, 2.2, levels[1], pier_w=.7)
+    for x in piers:
+        b.solid((x - .38, .12, az - .03), (x + .38, 1.1, az + .43), "kaheloj")
+    b.box((-w, levels[1], az), (w, levels[1] + slab, -d), {'-y': "plaster", '+y': "terracotta", '-z': "trim", '-x': "trim", '+x': "trim"})
+    rail = levels[1] + slab
+    b.solid((-w, rail + .95, az + .02), (w, rail + 1.02, az + .1), "iron")
+    for x0 in (-w, w - .08):
+        b.solid((x0, rail + .95, az + .02), (x0 + .08, rail + 1.02, -d), "iron")
+    x = -w + .1
+    while x < w:
+        b.solid((x - .02, rail, az + .04), (x + .02, rail + .95, az + .08), "iron")
+        x += .5
+    star(b, "star", 0, base + 3.0, -d - .04, .34, .14)
+    b.solid((1.15, base + 2.0, -d - .16), (1.35, base + 2.3, -d), "lamp")
+    b.solid((-1.35, base + 2.0, -d - .16), (-1.15, base + 2.3, -d), "lamp")
+    # The ground floor's windows behind the arcade, and at the back.
+    for c in centres:
+        if abs(c) > 1:
+            window_box(b, 'x', -d - .03, -1, c - .75, c + .75, base + 1.2, base + 2.9)
+            shutters(b, 'x', -d - .03, -1, c - .75, c + .75, base + 1.2, base + 2.9)
+            window_box(b, 'x', d + .02, 1, c - .6, c + .6, base + 1.2, base + 2.8)
+    # Upstairs: French windows onto the terrace on the first floor; on the second and third tall
+    # windows, every other one onto a little balcony; shutters everywhere, plain windows at the back.
+    for f in (1, 2, 3):
+        y = levels[f]
+        for i, c in enumerate(centres):
+            window_box(b, 'x', d + .02, 1, c - .6, c + .6, y + .95, y + 2.45)
+            balcony = f > 1 and (i + f) % 2 == 0
+            if f == 1 or balcony:
+                y0, y1 = y + slab + .05, y + 2.55
+            else:
+                y0, y1 = y + .9, y + 2.5
+            window_box(b, 'x', -d - .02, -1, c - .6, c + .6, y0, y1)
+            shutters(b, 'x', -d - .02, -1, c - .6, c + .6, y0, y1)
+            if balcony:
+                b.solid((c - 1.05, y, -d - .9), (c + 1.05, y + .16, -d), "stone")
+                b.solid((c - 1.05, y + 1.0, -d - .9), (c + 1.05, y + 1.06, -d - .84), "iron")
+                for sx in (-1, 1):
+                    b.solid((c + sx * 1.05 - .03, y + .16, -d - .9), (c + sx * 1.05 + .03, y + 1.06, -d), "iron")
+                for k in range(9):
+                    xx = c - .95 + k * .2375
+                    b.solid((xx - .015, y + .16, -d - .88), (xx + .015, y + 1.0, -d - .85), "iron")
+                b.solid((c - .9, y + 1.06, -d - .95), (c + .9, y + 1.26, -d - .75), "terracotta")
+                b.solid((c - .88, y + 1.26, -d - .93), (c + .88, y + 1.42, -d - .77), "leaf")
+                for k in range(5):
+                    xx = c - .75 + k * .36
+                    b.solid((xx, y + 1.36, -d - .92), (xx + .14, y + 1.48, -d - .8), "bloom")
+    for f in range(4):
+        y = levels[f]
+        for face, o in ((-w, -1), (w, 1)):
+            for zc in (-2.6, 2.6):
+                window_box(b, 'z', face, o, zc - .55, zc + .55, y + 1.0, y + 2.4)
+                shutters(b, 'z', face, o, zc - .55, zc + .55, y + 1.0, y + 2.4)
+    # The frieze of star tiles under the cornice, front and back; the cornice; the green roof;
+    # chimneys; a belvedere over each end.
+    for z, side in ((-d - .04, '-z'), (d + .02, '+z')):
+        b.box((-w, top - .75, z), (w, top - .2, z + .03), {side: "kaheloj"})
+    b.solid((-w - .3, top - .2, -d - .3), (w + .3, top + .1, d + .3), "trim")
+    hip_roof(b, "green_roof", -w - .45, w + .45, -d - .45, d + .45, top + .1, .5)
+    for x in (-6.0, 6.0):
+        for z in (-2.2, 2.2):
+            b.solid((x - .4, top, z - .4), (x + .4, top + 4.0, z + .4), render(x))
+            b.solid((x - .5, top + 4.0, z - .5), (x + .5, top + 4.15, z + .5), "terracotta")
+    for sx in (-1, 1):
+        cx = sx * (w - 2.4)
+        belvedere(b, cx - 1.7, cx + 1.7, -1.7, 1.7, top, 5.2, render(cx), "arch_b" if sx > 0 else "arch_a")
+    return b
+
+
 def garden_plaza(seed=640):
     """The round garden at the end of the garden quarter's street (radius 13.5, inside the ring
     road): a lawn, a gravel walk round it and across it, a three-tier stone fountain in the middle
@@ -6382,6 +6778,13 @@ def kit():
         "Kastela Domo - a little stone castle of a house: turret, tower, balcony, terrace (enterable)", "Building", 13.15, 16.08, 11.95)
     add("north/domaro.glb", domaro(), "city_north_domaro",
         "Domaro - Verda's housing project: panel block over a brick ground floor, loggias, island mosaic (enterable)", "Building", 37.2, 19.19, 18.55)
+    # Verdan architecture: the island house and the arcaded housing block.
+    for colour in INSULA_COLOURS:
+        add(f"verdan/insula_domo_{colour}.glb", insula_domo(colour, 790 + len(colour)), f"city_verdan_insula_domo_{colour}",
+            f"Insula Domo ({colour}) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", "Building", 12.4, 13.65, 10.1)
+    for scheme in ARKADA_SCHEMES:
+        add(f"verdan/arkada_bloko_{scheme}.glb", arkada_bloko(scheme, 800 + ord(scheme)), f"city_verdan_arkada_bloko_{scheme}",
+            f"Arkada Bloko ({scheme}) - Verdan housing block: arcade, terraces, balconies, green roof, belvederes (enterable)", "Building", 31.5, 15.45, 20.6)
     # Haveno de Suda: Suda Haveno's harbour (VerdaWorldKit suda_harbour).
     for tag, renders, awnings, pub, seed in (
             ("a", ("ochre", "sea", "cream", "rose"), ((40, 92, 150), None, (176, 52, 40), None), -1, 831),

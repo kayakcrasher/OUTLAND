@@ -243,6 +243,24 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_north_domaro", .name = "Domaro - Verda's housing project: panel block over a brick ground floor, loggias, island mosaic (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/north/domaro.glb", .thumbnail_path = "", .footprint = {37.20F, 19.19F, 18.55F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_verdan_insula_domo_white", .name = "Insula Domo (white) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/verdan/insula_domo_white.glb", .thumbnail_path = "", .footprint = {12.40F, 13.65F, 10.10F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_verdan_insula_domo_ochre", .name = "Insula Domo (ochre) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/verdan/insula_domo_ochre.glb", .thumbnail_path = "", .footprint = {12.40F, 13.65F, 10.10F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_verdan_insula_domo_rose", .name = "Insula Domo (rose) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/verdan/insula_domo_rose.glb", .thumbnail_path = "", .footprint = {12.40F, 13.65F, 10.10F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_verdan_insula_domo_sky", .name = "Insula Domo (sky) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/verdan/insula_domo_sky.glb", .thumbnail_path = "", .footprint = {12.40F, 13.65F, 10.10F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_verdan_arkada_bloko_a", .name = "Arkada Bloko (a) - Verdan housing block: arcade, terraces, balconies, green roof, belvederes (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/verdan/arkada_bloko_a.glb", .thumbnail_path = "", .footprint = {31.50F, 15.45F, 20.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_verdan_arkada_bloko_b", .name = "Arkada Bloko (b) - Verdan housing block: arcade, terraces, balconies, green roof, belvederes (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/verdan/arkada_bloko_b.glb", .thumbnail_path = "", .footprint = {31.50F, 15.45F, 20.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_suda_harbour_row_a", .name = "Kajstrato terrace A - four harbour houses, shops below and flats above (ochre, sea, cream, rose)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/suda/harbour_row_a.glb", .thumbnail_path = "", .footprint = {24.60F, 10.95F, 14.50F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

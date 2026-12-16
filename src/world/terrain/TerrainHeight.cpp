@@ -221,7 +221,8 @@ float TerrainHeight::pad_weight(
                                   std::max(std::abs(world_z)-layout::suburb_half,0.0F));
     float weight = 1 - smooth(std::min({distance-layout::capital_flat_radius,suburb,layout::downtown_outside(world_x,world_z),
                                         layout::freight_outside(world_x,world_z),north::corridor_outside(world_x,world_z),
-                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z)})/80.0F);
+                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z),
+                                        layout::verdan_outside(world_x,world_z)})/80.0F);
     const auto pad=[&](float cx,float cz,float flat,float band) {
         const float d=std::hypot(world_x-cx,world_z-cz);
         if(d<flat+band) weight=std::max(weight,1-smooth((d-flat)/band));
@@ -364,7 +365,8 @@ float TerrainHeight::land(
         // (and the strip La Levita crosses open country on: world/NorthQuarter.hpp)
         height *= smooth(std::min({distance-layout::capital_flat_radius,suburb,layout::downtown_outside(world_x,world_z),
                                    layout::freight_outside(world_x,world_z),north::corridor_outside(world_x,world_z),
-                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z)})/80.0F);
+                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z),
+                                        layout::verdan_outside(world_x,world_z)})/80.0F);
         // Small building pads retain hills and wilderness between towns.
         for (std::size_t i=1;i<layout::sites.size();++i) {
             const auto c=layout::sites[i].center;

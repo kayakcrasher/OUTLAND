@@ -4533,6 +4533,94 @@ void suda_harbour(Kit& kit, world::VerdaRegion& region) {
     kit.report.suda_harbour = true;
 }
 
+// ------------------------------------------------------------------ Kvartalo Verdana
+// The Verdan quarter: the two pockets inside La Levita's south curves, behind the suburbs' south
+// row (levelled now: layout::verdan_outside), built in Verda's own style (city kit verdan/).
+// Downtown's south street (z = 252) carries on out of each side as Strato Arkada, a quiet street
+// ending short of the L. On its north side two Arkadaj Blokoj, the arcaded housing blocks, then
+// Insulaj Domoj, the island houses with their loggias and belvederes; on its south side, inside
+// the line's curve, a row of island houses. Lamps along both kerbs, trees in the back gardens.
+// Every building is enterable and a home. Built last, so nothing else moves for it.
+// One Verdan model, enterable, a home: 'D' an island house, 'A' an arcaded block (front to -z).
+bool verdan_piece(Kit& kit, world::Settlement& town, char kind, const std::string& model, Vector3 o, float yaw) {
+    const bool block = kind == 'A';
+    const float half_w = block ? 15.3F : 5.75F, half_d = block ? 6.0F : 5.0F, front = block ? 3.0F : 3.2F;
+    // (The lot: from the arcade's or loggia's front to just behind the back wall.)
+    if (!kit.claim(to_world(o, yaw, 0, 0, (.5F - front) * .5F), half_w + .5F, half_d + (front + .5F) * .5F, yaw)) return false;
+    if (!kit.put(city + "verdan/" + model + ".glb", o, yaw)) return false;
+    ++kit.report.buildings;
+    dev::KitBuilding inside;
+    inside.origin = o;
+    inside.yaw = yaw;
+    const float base = block ? .3F : .45F, slab = .2F, first = block ? 3.6F : 3.4F, run = std::round(first / .2F) * .28F;
+    inside.width = half_w * 2;
+    inside.depth = (half_d + front) * 2;   // (the arcade or the loggia out in front, like a stoop)
+    inside.storeys = block ? 4 : 1;
+    inside.door_x = 0;
+    inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+    inside.stairs_direction = {0, 0, 1};
+    inside.stairs_length = run + 2.2F;
+    inside.ground_floor = base + slab;
+    inside.upper_floor = base + first + slab;
+    inside.upstairs_walk = {-3, 0, 0};
+    kit.report.enterable.push_back(inside);
+    kit.purpose(to_world(o, yaw, 0, base + slab + .1F, -half_d + 2.6F), yaw, world::BuildingPurpose::Home);
+    // Loot (the kit's loot pass has run by now): a spot in a house, one on each floor of a block.
+    static int loot = 0;
+    for (int floor = 0; floor < inside.storeys; ++floor) {
+        const auto r = hash(7300U + static_cast<std::uint32_t>(++loot));
+        const int pick = static_cast<int>(r % 100);
+        world::GameplayMarker marker;
+        marker.id = std::string("loot_spawn_") + (pick < 55 ? "general" : pick < 75 ? "medical" : "weapons") + "_verdana_" + std::to_string(loot);
+        marker.type = world::GameplayMarkerType::LootSpawn;
+        const float y = floor == 0 ? base + slab : base + first + slab + (floor - 1) * 3.1F;
+        marker.position = to_world(o, yaw, -half_w * .5F, y, floor % 2 ? 1.5F : -1.5F);
+        marker.size = {.5F, .5F, .5F};
+        town.gameplay_markers.push_back(marker);
+        ++kit.report.loot_spots;
+    }
+    return true;
+}
+void verdan_quarter(Kit& kit, world::VerdaRegion& region) {
+    auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    constexpr float street_z = 252, street_w = 8, end_x = 306, kerb = 2.0F;
+    static constexpr const char* houses[]{"white", "ochre", "sky", "rose", "white", "sky", "ochre"};
+    int house = 0;
+    for (const float sx : {-1.0F, 1.0F}) {
+        const auto at = [&](float along, float z) { return Vector3{sx * along, world::terrain::TerrainHeight::sample(sx * along, z), z}; };
+        std::vector<world::Road> roads{{{sx * grid_edge_x, 0, street_z}, {sx * end_x, 0, street_z}, street_w, world::RoadType::Asphalt}};
+        for (const auto& road : roads) capital->roads.push_back(road);
+        kit.add_roads(roads);
+        const float north = street_z - street_w * .5F - kerb, south = street_z + street_w * .5F + kerb;
+        // The north side: the two blocks (their arcades on the pavement), then houses; fronts to
+        // the street (yaw 180).
+        int n = sx > 0 ? 1 : 0;
+        for (const float along : {205.0F, 238.0F})
+            if (verdan_piece(kit, *capital, 'A', std::string("arkada_bloko_") + (n++ % 2 ? "b" : "a"), at(along, north - 9.0F), 180)) {
+                ++kit.report.verdan_blocks;
+                for (const float d : {-8.0F, 8.0F}) kit.tree(at(along + d, north - 22));
+            }
+        for (const float along : {262.0F, 278.0F, 294.0F})
+            if (verdan_piece(kit, *capital, 'D', std::string("insula_domo_") + houses[house++ % 7], at(along, north - 8.2F), 180)) {
+                ++kit.report.verdan_homes;
+                kit.tree(at(along, north - 20));
+            }
+        // The south side, inside the line's curve: island houses facing the street (yaw 0).
+        for (float along = 198; along <= 278; along += 16)
+            if (verdan_piece(kit, *capital, 'D', std::string("insula_domo_") + houses[house++ % 7], at(along, south + 8.2F), 0)) {
+                ++kit.report.verdan_homes;
+                kit.tree(at(along + 7.6F, south + 14));
+            }
+        // Lamps along both kerbs, facing the street.
+        for (float along = grid_edge_x + 14; along < end_x - 4; along += 32) {
+            kit.put(urban + "Traffic lights/street_light.glb", at(along, north + .4F), 180, true);
+            if (along + 16 < end_x - 4) kit.put(urban + "Traffic lights/street_light.glb", at(along + 16, south - .4F), 0, true);
+        }
+    }
+    capital->survivors += kit.report.verdan_homes * 2 + kit.report.verdan_blocks * 12;
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4616,6 +4704,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     castle_houses(kit, region);
     housing_project(kit, region);
     suda_harbour(kit, region);
+    verdan_quarter(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

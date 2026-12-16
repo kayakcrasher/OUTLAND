@@ -52,6 +52,15 @@ inline float garden_outside(float x, float z) {
     const float dz = std::max({z + garden_south, -garden_north - z, 0.0F});
     return std::hypot(dx, dz);
 }
+// Kvartalo Verdana, the Verdan quarter (the world kit's verdan_quarter()): the two pockets inside
+// La Levita's south curves, between the suburbs' south row and the line, levelled for it.
+inline constexpr float verdan_near = 172, verdan_far = 326, verdan_north = 196, verdan_south = 296;
+// How far (x, z) is outside the Verdan quarter's level ground (0 inside).
+inline float verdan_outside(float x, float z) {
+    const float dx = std::max({verdan_near - std::abs(x), std::abs(x) - verdan_far, 0.0F});
+    const float dz = std::max({verdan_north - z, z - verdan_south, 0.0F});
+    return std::hypot(dx, dz);
+}
 // The Chicago blocks east of La Levita (the world kit's east_blocks()): from the L's corridor to the
 // east suburbs' edge street, from behind the suburbs' north row north to their far street.
 inline constexpr float east_blocks_x0 = 338, east_blocks_x1 = 484, east_blocks_z0 = -376, east_blocks_z1 = -150;

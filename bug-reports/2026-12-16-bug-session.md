@@ -1,8 +1,8 @@
 # Bug session — 2026-12-16
 
-Collecting only. No fixes until "go". All items below are BACKLOG.
+Collected as backlog, then "go" given. Status per item below.
 
-## 1) Sign clutter — [BACKLOG]
+## 1) Sign clutter — [FIXED]
 Pics: `pics/01-sign-clutter-road.jpg`, `pics/01-map-context.jpg`
 Location: ring highway just west of the Ranĉo Montaro junction (Espera–Verda road), heading E/NE.
 
@@ -12,7 +12,7 @@ Seen in the shot:
 - White distance sign on the right ("Bovbazaro de Porto ... 1.3 km / Verda 2.3 km") sits close to the same stretch, so three signs land in one view.
 - More signs further up near the junction add to the pile.
 
-## 2) Traffic pile-up at La Ringa — interchange dip — [BACKLOG]
+## 2) Traffic pile-up at La Ringa — interchange dip — [FIXED]
 Pics: `pics/02-la-ringa-ramp-dip.jpg`, `pics/02-la-ringa-highway-backup.jpg`, `pics/02-la-ringa-lot-queue-a.jpg`, `pics/02-la-ringa-lot-queue-b.jpg`
 Location: La Ringa truck stop off the highway (Training Arena, around TUE 17:50–18:12).
 
@@ -25,7 +25,7 @@ Seen in the shots:
 
 Side note (not a bug, later task): redo the La Ringa building ("La Frateco de Kamionistoj" / "La Ringo").
 
-## 3) Grass in road — [BACKLOG]
+## 3) Grass in road — [FIXED]
 Pics: `pics/03-grass-in-road.jpg`, `pics/03-map-context.jpg`
 Location: Ranĉo Montaro junction (ring highway × Espera–Verda road), heading SW (~214°), MON 09:57.
 
@@ -34,7 +34,7 @@ Seen in the shots:
 - The access road also looks like a flat dark plane laid on the grass, with no shoulder or blend into the highway edge.
 - Related: `pics/02-la-ringa-highway-backup.jpg` shows a grass island poking through the La Ringa ramp loop too. Probably the same ground-over-road problem.
 
-## 4) Police car + bus stopped in live lane, cop on foot — [BACKLOG]
+## 4) Police car + bus stopped in live lane, cop on foot — [FIXED]
 Pics: `pics/04-police-bus-stop.jpg`, `pics/04-map-context.jpg`
 Location: Espera–Verda road, near Bovbazaro de Porto Luma, player heading S (~185°), MON. A HOSPITAL tag shows on the HUD.
 
@@ -45,7 +45,15 @@ Seen in the shot:
 - It reads like a traffic stop done backwards: the cop car sits in front of the bus it "pulled over", both block the lane, and nothing tells the player what's happening.
 - To check later: is this a police pull-over of an NPC (stop logic + parking spot), a crash the bus caused, or a cop chasing the player who got out?
 
-## 5) South Verda City ends short — add a few blocks — [BACKLOG]
+## 5) South Verda City ends short — add a few blocks — [FIXED]
+
+Fixed with Kvartalo Verdana, the Verdan quarter: the empty pockets inside La Levita's south
+curves are levelled, and Strato Arkada (downtown's south street, z = 252, carried out each side)
+is lined with two new Verdan models from the city kit: Arkada Bloko, the arcaded housing block
+(4 storeys, arcade, terraces, green roof, belvederes) and Insula Domo, the island house (loggia
+of arches, star tiles, green shutters, belvedere). 4 blocks and 18 houses, all enterable homes
+with loot. Screenshot: pics/05-verdan-quarter.png.
+
 Pic: `pics/05-verda-south-edge.jpg`
 Location: south edge of Verda City (Green Core), where the south road leaves for Suda Haveno.
 
@@ -58,7 +66,7 @@ Side observations from the same pic (map labels, possibly fold into #1 clutter):
 - "Ranĉo Suno" and a "...vigilo" label print over each other east of the city.
 - Zone names (ZONO Ferarbaro / Iron Forest, Green Core) run under the city grid and icons.
 
-## 6) Sand patch painted over Suda Haveno promenade and road — [BACKLOG]
+## 6) Sand patch painted over Suda Haveno promenade and road — [FIXED]
 Build: fresh Android test build (branch claude/charming-sagan-7n7ess, 9dabbb0)
 Pics: `pics/06-suda-haveno-sand-on-promenade.jpg`, `pics/06-map-context.jpg`
 Location: Suda Haveno waterfront (new harbour), heading E (~107°), MON 11:32.
@@ -69,7 +77,7 @@ Seen in the shot:
 
 Map side notes (same as #1/#5 label clutter): "UNCLE DARIO" tag covers the "Ranĉo ..." label; the Verda label is garbled under icons; Ferarbaro/Verdkerno zone names overlap the city.
 
-## 7) Map labels overlap — [BACKLOG] (confirmed by user)
+## 7) Map labels overlap — [FIXED] (confirmed by user)
 Pics: `pics/01-map-context.jpg`, `pics/03-map-context.jpg`, `pics/04-map-context.jpg`, `pics/05-verda-south-edge.jpg`, `pics/06-map-context.jpg`
 Seen on both laptop and Android, full map and zoomed map. Collected from the side notes under #1, #5, #6:
 - Mission tags ("CAR THIEF", "UNCLE DARIO") sit on top of place names and each other; a hidden yellow tag peeks out behind them.
@@ -95,7 +103,7 @@ Side notes from the same shot:
 - The green roadside sign reads "GIS REVIDO!" again (same garbled text as #1, so it's the sign itself, not one spot).
 - Ambush mission text shows twice at once: the yellow mission panel top-left AND a full-width banner over the middle of the screen, covering the car.
 
-## 9) Mission text shown twice, banner covers the car — [BACKLOG]
+## 9) Mission text shown twice, banner covers the car — [FIXED]
 Build: phone run, fresh test build
 Pic: `pics/08-smugglers-dock.jpg`
 Seen: when the STREET · AMBUSH job started, the same text appeared in two places at once:
@@ -103,7 +111,7 @@ Seen: when the STREET · AMBUSH job started, the same text appeared in two place
 - a full-width banner across the middle of the screen ("AMBUSH: Gunmen waiting on the road ahead...") sitting right over the player's car.
 Wanted: show it once. Keep the panel; make the banner short (just "AMBUSH"), brief, and placed where it doesn't cover the car or touch controls.
 
-## 10) HIGH PRIORITY: car sinks and gets wedged at the edge of a paved lot — [BACKLOG]
+## 10) HIGH PRIORITY: car sinks and gets wedged at the edge of a paved lot — [FIXED]
 Build: phone run, fresh test build (includes the "stuck recovery" fix, still happened)
 Pics: `pics/10-car-stuck-in-lot-edge-a.jpg` (12:32), `pics/10-car-stuck-in-lot-edge-b.jpg` (12:34), `pics/10-map-context.jpg`
 Location: by Ranĉo Kanoj, where the south road meets the ring road (map arrow), heading NW (~327–334°), MON 12:32–12:34. Next to a big paved parking lot beside the road.
