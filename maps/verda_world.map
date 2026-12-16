@@ -8176,6 +8176,8 @@ ASSET "creator_city_north_bungalow_sage_kit8" 0 "assets/verda/city/north/bungalo
 ASSET "creator_city_country_mailbox_kit17" 4 "assets/verda/city/country/mailbox.glb" -1872.35352 10.1807604 -948.341614 0.300000012 1.39999998 0.5 258.690063 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_beach_picnic_table_kit7" 4 "assets/verda/city/beach/picnic_table.glb" -1887.35425 10.1832151 -949.822327 1.79999995 0.779999971 1.60000002 78.6900635 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_1164" 6 "" -1887.06018 9.36043453 -966.59021 1 7 1 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_country_borda_vojo_sign_kit1" 4 "assets/verda/city/country/borda_vojo_sign.glb" -1254.89722 7.59004974 -1752.97693 3 3.04999995 0.300000012 147.738281 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_country_borda_vojo_sign_kit2" 4 "assets/verda/city/country/borda_vojo_sign.glb" -1838.46008 31.0577793 -596.851196 3 3.04999995 0.300000012 -17.1315498 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_nature_cliff_ledge_kit1" 6 "assets/verda/city/nature/cliff_ledge.glb" -935.963196 42.4653587 -1756.26355 12 10 9 15.8693085 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_nature_cliff_face_b_kit1" 6 "assets/verda/city/nature/cliff_face_b.glb" -977.711182 76.3610306 -1680.38684 22 22 11 28.6510773 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_nature_cliff_ledge_kit2" 6 "assets/verda/city/nature/cliff_ledge.glb" -1116.98669 61.5778542 -1648.68079 12 10 9 33.0262756 255 255 255 255 80 80 80 255 1

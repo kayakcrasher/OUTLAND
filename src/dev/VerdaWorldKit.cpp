@@ -4089,6 +4089,19 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
                 break;
         }
     }
+    // Borda vojo's painted welcome board at each end, on the incoming driver's right, facing them.
+    for (const auto& track : back::tracks()) {
+        if (track.name != "Borda vojo") continue;
+        for (const bool north : {true, false}) {
+            const float s = north ? 16 : track.length() - 16;
+            const Vector3 p = track.at(s), h = track.heading(s);
+            const Vector3 driving = north ? h : Vector3{-h.x, 0, -h.z}, right{-driving.z, 0, driving.x};
+            const float out = back::bed_half + 2.4F;
+            if (kit.put(country + "borda_vojo_sign.glb", ground({p.x + right.x * out, 0, p.z + right.z * out}),
+                        yaw_toward({-driving.x, 0, -driving.z})))
+                ++kit.report.backroad_signs;
+        }
+    }
     if (town->survivors > 0) town->survivors += homes * 4;   // (0: the town's homes are all lived in)
     kit.report.backroad_homes += homes;
 }
