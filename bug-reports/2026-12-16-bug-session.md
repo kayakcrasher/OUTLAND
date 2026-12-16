@@ -44,3 +44,16 @@ Seen in the shot:
 - Officer on foot standing on the embankment edge next to them.
 - It reads like a traffic stop done backwards: the cop car sits in front of the bus it "pulled over", both block the lane, and nothing tells the player what's happening.
 - To check later: is this a police pull-over of an NPC (stop logic + parking spot), a crash the bus caused, or a cop chasing the player who got out?
+
+## 5) South Verda City ends short — add a few blocks — [BACKLOG]
+Pic: `pics/05-verda-south-edge.jpg`
+Location: south edge of Verda City (Green Core), where the south road leaves for Suda Haveno.
+
+Requested:
+- Add a few more city blocks on the south side to "top it off". The grid currently stops ragged at the bottom, well short of the Green Core boundary, so the city doesn't fill its own zone.
+- New blocks should line up with the existing street grid and the south road ("match the train" — read as *terrain/zone edge*; confirm if a train line was meant).
+
+Side observations from the same pic (map labels, possibly fold into #1 clutter):
+- "CAR THIEF" / "UNCLE DARIO" mission tags stack on top of another hidden label (yellow "...LE]" peeks out behind).
+- "Ranĉo Suno" and a "...vigilo" label print over each other east of the city.
+- Zone names (ZONO Ferarbaro / Iron Forest, Green Core) run under the city grid and icons.
