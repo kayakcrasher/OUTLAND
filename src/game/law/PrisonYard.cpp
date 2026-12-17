@@ -1,13 +1,12 @@
 #include "outland/game/law/PrisonYard.hpp"
+#include "outland/world/StatePrison.hpp"
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
 
 namespace outland::game::law {
 namespace {
-// The yard: between the admin block and the intake bay (z < -20) and the cell block (z > 8).
-constexpr float yard_x0 = -36, yard_x1 = 36, yard_z0 = -17, yard_z1 = 5;
-constexpr float tower_floor = 9.2F;
+using namespace world::prison;
 }
 
 float PrisonYard::random() {
@@ -41,13 +40,13 @@ void PrisonYard::start(Vector3 centre, float yaw, std::uint64_t seed, const Choo
     // The towers (looking into the yard), the gate (looking out), and two on the yard's beat.
     for (const float sx : {-1.0F, 1.0F})
         for (const float sz : {-1.0F, 1.0F})
-            guard({sx * 40.2F, tower_floor, sz * 30.2F}, std::atan2(-sx, -sz) * RAD2DEG);
-    for (const float sx : {-1.0F, 1.0F}) guard({sx * 3.6F, 0, -36.5F}, 180);
-    guard({4.1F, 0, 10.4F}, 180);   // the desk inside the cell block's door
-    for (const float z : {-12.0F, 0.0F}) {
-        auto* p = guard({-30, 0, z}, 90);
-        p->patrol_a = {-32, 0, z};
-        p->patrol_b = {32, 0, z};
+            guard({sx * tower_at, tower_floor, sz * tower_at}, std::atan2(-sx, -sz) * RAD2DEG);
+    for (const float sx : {-1.0F, 1.0F}) guard({sx * (gate_half + 2.4F), 0, -wall_half - 1.6F}, 180);   // either side of the gate
+    guard({desk.x, 0, desk.y + 1.0F}, 180);   // at the desk inside the cell block's door
+    for (const float z : {-11.0F, 12.0F}) {
+        auto* p = guard({yard_x0 + 1, 0, z}, 90);
+        p->patrol_a = {yard_x0 + 1, 0, z};
+        p->patrol_b = {yard_x1 - 1, 0, z};
         p->target = p->patrol_b;
         p->walking = true;
     }
@@ -149,9 +148,7 @@ Vector3 PrisonYard::world(const PrisonPerson& p) const {
 }
 
 bool PrisonYard::inside(Vector3 w) const {
-    const float a = yaw_ * DEG2RAD, dx = w.x - centre_.x, dz = w.z - centre_.z;
-    const float x = dx * std::cos(a) - dz * std::sin(a), z = dx * std::sin(a) + dz * std::cos(a);
-    return std::abs(x) < 41.4F && std::abs(z) < 31.4F;
+    return world::prison::inside(world::prison::to_local(centre_, yaw_, w));
 }
 
 } // namespace outland::game::law

@@ -925,140 +925,429 @@ def patrol_outpost():
 # the gate to the back): the yard door is +-PRISON_YARD_DOOR in x at z 8, twelve cells from
 # PRISON_CELL_X0 in steps of PRISON_CELL_W with barred fronts at z PRISON_CELL_FRONT, and the SHU's
 # two cells (doors at z PRISON_SHU_FRONT) east of the last one.
-PRISON_YARD_DOOR = 1.2
-PRISON_CELL_X0, PRISON_CELL_W, PRISON_CELLS = -29.6, 4.0, 12
-PRISON_CELL_FRONT = 20.0
-PRISON_SHU_FRONT = 17.0
+# Mirrors include/outland/world/StatePrison.hpp (world::prison).
+PRISON_WALL_HALF, PRISON_WALL_H, PRISON_WALL_T = 44.0, 6.5, .6
+PRISON_FENCE_HALF, PRISON_FENCE_H = 47.5, 4.2
+PRISON_GATE_HALF = 5.0
+PRISON_TOWER_AT, PRISON_TOWER_FLOOR = 41.2, 10.2
+PRISON_INNER_FENCE, PRISON_INNER_GATE_HALF = -25.0, 3.0
+PRISON_BOOTH = (-5.0, -26.4)
+PRISON_COURT = (-22.0, -2.0, -20.0, -6.0)
+PRISON_WEIGHTS = (4.0, 18.0, -20.0, -8.0)
+PRISON_BENCHES = ((6.0, -17.0), (6.0, -13.0), (11.0, -17.0), (11.0, -13.0))
+PRISON_PULLUP_BARS = ((16.0, -17.5), (16.0, -12.5))
+PRISON_BLEACHERS = (-22.0, -8.0, 2.0, 6.5)
+PRISON_TABLES = ((6.0, 2.0), (12.0, 2.0), (18.0, 2.0), (6.0, 9.0), (12.0, 9.0), (18.0, 9.0))
+PRISON_DRAIN = (-24.5, 16.0)
+PRISON_CULVERT_OUT = (-24.5, 46.0)
+PRISON_LAUNDRY = (-43.4, -28.0, -22.0, -2.0)
+PRISON_LAUNDRY_DOOR = (-28.0, -12.0)
+PRISON_LAUNDRY_HAMPER = (-31.5, -18.5)
+PRISON_MESS = (30.0, 43.4, -22.0, 14.0)
+PRISON_MESS_DOOR = (30.0, -4.8)
+PRISON_MESS_TABLES = ((33.5, -17.0), (33.5, -10.0), (33.5, 3.0), (33.5, 10.0), (37.0, -17.0), (37.0, 10.0))
+PRISON_BLOCK = (-40.0, 40.0, 20.0, 43.4)
+PRISON_YARD_DOOR = 1.6
+PRISON_CELL_X0, PRISON_CELL_W, PRISON_CELLS = -38.0, 4.0, 16
+PRISON_CELL_FRONT, PRISON_CELL_BACK = 37.4, 43.0
+PRISON_SHU_FRONT = 34.4
+PRISON_DESK = (4.1, 21.8)
+
+
+def chain_link(seed=931):
+    """Chain-link mesh: a fine diamond lattice of galvanised wire over the light behind it."""
+    c = Canvas(color=(150, 160, 150), seed=seed)
+    wire = (196, 200, 204)
+    for y in range(TEX):
+        for x in range(TEX):
+            if (x + y) % 16 in (0, 1) or (x - y) % 16 in (0, 1):
+                c.px[y * TEX + x] = shade(wire, c.rng.randint(-6, 6))
+    return c
 
 
 def state_prison():
-    """Ŝtata Malliberejo, Verda's only state prison: an 84 x 64 m walled compound on its own pad.
-    A 6 m concrete wall with razor wire and a guard tower at each corner, a gatehouse with an
-    8 m vehicle gate in the front (-Z) wall and the intake bay inside it, a two-storey cell block
-    (barred windows) across the back, the admin block by the gate, and an exercise yard with a
-    basketball hoop, benches and a weights bench. Symmetric outside, so it stands on its centre."""
+    """Ŝtata Malliberejo, Verda's only state prison: an 88 x 88 m compound on its own pad (front -Z).
+    - The perimeter: a 6.5 m concrete wall with razor wire, inside an outer chain-link fence (a
+      patrol strip between), the gate in the front of both, a gatehouse and a guard booth outside.
+    - Four 11 m corner towers with glazed cabins and searchlights; floodlights round the yard.
+    - The front strip, behind an inner security fence: the admin block, the intake canopy, the
+      infirmary (a red cross) and the laundry truck's bay.
+    - The yard: a basketball court, a weights pit (benches, a squat rack, pull-up bars), a running
+      track, bleachers, picnic tables, and a storm drain in the back corner.
+    - The laundry (enterable: washers, dryers, folding tables, the dirty-laundry carts) and the mess
+      hall (enterable: tables, the serving counter, the kitchen behind it).
+    - The cell block across the back (two storeys, the ground floor enterable): a day room, sixteen
+      cells along the back wall and the SHU walled off at the east end.
+    The PRISON_* constants mirror world::prison (include/outland/world/StatePrison.hpp)."""
     b = Builder()
-    b.material("wall", flat((168, 166, 158), 6), 3, 3)
-    b.material("inner", flat((150, 148, 140), 6), 3, 3)
+    b.material("wall", concrete_panel(931), 4, PRISON_WALL_H)
+    b.material("inner", flat((176, 172, 162), 6), 3, 3)
     b.material("slab", flat((128, 126, 120), 8), 4, 4)
-    b.material("yard", flat((110, 112, 108), 10), 4, 4)
-    b.material("cells", window_tile((176, 168, 150), (60, 62, 66), (34, 38, 44), .3, .75, .3), 3, FLOOR)
-    b.material("admin", window_tile((196, 190, 176), (80, 84, 90), (70, 96, 116)), BAY, FLOOR)
+    b.material("yard", flat((150, 150, 144), 9, 932), 4, 4)
+    b.material("gravel", gravel_roof(), 2, 2)
+    b.material("cells", window_tile((196, 188, 168), (60, 62, 66), (34, 38, 44), .3, .75, .3), 3, FLOOR)
+    b.material("admin", window_tile((206, 200, 186), (70, 84, 104), (70, 96, 116)), BAY, FLOOR)
+    b.material("clinic", window_tile((236, 236, 230), (90, 100, 110), (96, 140, 170)), BAY, FLOOR)
     b.material("roof", gravel_roof(), 3, 3)
     b.material("steel", flat((96, 100, 106), 3), 3, 3)
-    b.material("wire", flat((150, 154, 160), 2), 1, 1)
+    b.material("dark", flat((52, 56, 62), 3), 2, 2)
+    b.material("wire", flat((176, 180, 186), 2), 1, 1)
+    b.material("mesh", chain_link(), 2, 2)
     b.material("orange", flat((222, 112, 30), 2), 1, 1)
-    b.material("tower", flat((140, 138, 132), 5), 3, 3)
+    b.material("yellow", flat((232, 196, 40), 2), 1, 1)
+    b.material("blue", flat((52, 86, 130), 3), 1, 1)
+    b.material("tower", flat((156, 152, 142), 5), 3, 3)
     b.material("glass", flat((60, 80, 96), 2), 1, 1)
+    b.material("lamp", flat((250, 244, 200), 1), 1, 1)
     b.material("wood", wood(), 2, 2)
-    W, D, H, T = 42.0, 32.0, 6.0, .6
-    gate = 5.0
-    b.box((-W, 0, -D - .65), (W, .12, D + .65), {'+y': "yard", '-y': "slab", '+x': "slab", '-x': "slab", '+z': "slab", '-z': "slab"})
-    # The perimeter wall, the gate in the front.
-    wall_with_openings(b, 'x', -D, (-W, W), H, T, [(-gate, gate, 0, 5.2)], "wall", "inner", -1)
-    wall_with_openings(b, 'x', D, (-W, W), H, T, [], "wall", "inner", +1)
-    wall_with_openings(b, 'z', -W, (-D + T, D - T), H, T, [], "wall", "inner", -1)
-    wall_with_openings(b, 'z', W, (-D + T, D - T), H, T, [], "wall", "inner", +1)
-    # Razor wire along the top: a rail and coils.
-    for lo, hi in (((-W, H, -D), (W, H + .5, -D + .08)), ((-W, H, D - .08), (W, H + .5, D)),
-                   ((-W, H, -D), (-W + .08, H + .5, D)), ((W - .08, H, -D), (W, H + .5, D))):
-        b.solid(lo, hi, "wire")
-    # The gatehouse: piers either side of the gate, a lintel with an orange band (the sign).
-    for x in (-gate - 2.2, gate):
-        b.solid((x, 0, -D - .6), (x + 2.2, H + 1.6, -D + 1.6), "tower")
-    b.solid((-gate - 2.2, 5.2, -D - .6), (gate + 2.2, H + 1.6, -D + 1.6), "tower")
-    b.solid((-gate, 5.6, -D - .65), (gate, 6.9, -D - .6), "orange")
-    # Guard towers at the corners: four legs, a glazed cabin, a roof.
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cx, cz = sx * (W - 1.6), sz * (D - 1.6)
-            for lx in (-1.2, 1.0):
-                for lz in (-1.2, 1.0):
-                    b.solid((cx + lx, 0, cz + lz), (cx + lx + .25, 9, cz + lz + .25), "steel")
-            b.solid((cx - 1.6, 9, cz - 1.6), (cx + 1.6, 9.2, cz + 1.6), "tower")
-            b.solid((cx - 1.6, 9.2, cz - 1.6), (cx + 1.6, 10.2, cz + 1.6), "tower")
-            b.solid((cx - 1.5, 10.2, cz - 1.5), (cx + 1.5, 11.2, cz + 1.5), "glass")
-            b.solid((cx - 1.9, 11.2, cz - 1.9), (cx + 1.9, 11.5, cz + 1.9), "roof")
-    # The cell block across the back: two storeys, barred windows all round, a flat roof. The
-    # ground floor is open inside (PRISON_* below): a day room behind the yard door, a row of
-    # twelve cells along the back wall (open barred fronts, a bunk and a toilet each) and, walled
-    # off at the east end, the SHU - two solitary cells behind solid steel doors.
-    cw, c0, c1, ch = 30.0, 8.0, 26.0, 2 * FLOOR + .6
-    wt, inside = .4, FLOOR
-    b.material("floor", flat((132, 130, 124), 6), 3, 3)
-    b.material("paint", flat((196, 192, 176), 5), 3, 3)
+    b.material("red", flat((196, 32, 36), 1), 1, 1)
+    b.material("white", flat((236, 236, 230), 2), 1, 1)
+    b.material("court", flat((58, 104, 146), 4, 933), 3, 3)
+    b.material("track", flat((150, 70, 52), 6, 934), 3, 3)
+    b.material("mat", flat((44, 46, 48), 5, 935), 2, 2)
+    b.material("floor", flat((140, 138, 130), 6), 3, 3)
+    b.material("paint", flat((206, 200, 184), 5), 3, 3)
     b.material("mattress", flat((214, 210, 196), 3), 1, 1)
     b.material("porcelain", flat((236, 236, 232), 2), 1, 1)
     b.material("shu", flat((150, 70, 52), 3), 1, 1)
+    b.material("tile", checker((214, 214, 206), (186, 190, 184), 8, 936), 2, 2)
+    W, H, T = PRISON_WALL_HALF, PRISON_WALL_H, PRISON_WALL_T
+    I = W - T
+    F, FH = PRISON_FENCE_HALF, PRISON_FENCE_H
+    gate = PRISON_GATE_HALF
+    y0 = .12   # the yard slab's top
+
+    # The pad: the slab inside the wall, gravel out to the fence.
+    b.box((-W, 0, -W), (W, y0, W), {'+y': "yard", '-y': "slab", '+x': "slab", '-x': "slab", '+z': "slab", '-z': "slab"})
+    for lo, hi in (((-F, 0, -F), (F, .06, -W)), ((-F, 0, W), (F, .06, F)), ((-F, 0, -W), (-W, .06, W)), ((W, 0, -W), (F, .06, W))):
+        b.box(lo, hi, {'+y': "gravel"})
+
+    # The perimeter wall, the gate in the front; razor wire along the top.
+    wall_with_openings(b, 'x', -W, (-W, W), H, T, [(-gate, gate, 0, 5.4)], "wall", "inner", -1)
+    wall_with_openings(b, 'x', W, (-W, W), H, T, [], "wall", "inner", +1)
+    wall_with_openings(b, 'z', -W, (-W + T, W - T), H, T, [], "wall", "inner", -1)
+    wall_with_openings(b, 'z', W, (-W + T, W - T), H, T, [], "wall", "inner", +1)
+    for lo, hi in (((-W, H, -W), (W, H + .1, -W + T)), ((-W, H, W - T), (W, H + .1, W)),
+                   ((-W, H, -W), (-W + T, H + .1, W)), ((W - T, H, -W), (W, H + .1, W))):
+        b.solid(lo, hi, "inner")
+    coil = .3
+    for lo, hi in (((-W, H + .1, -W + .1), (W, H + .1 + 2 * coil, -W + .5)), ((-W, H + .1, W - .5), (W, H + .1 + 2 * coil, W - .1)),
+                   ((-W + .1, H + .1, -W), (-W + .5, H + .1 + 2 * coil, W)), ((W - .5, H + .1, -W), (W - .1, H + .1 + 2 * coil, W))):
+        b.solid(lo, hi, "wire")
+    # The gatehouse: piers either side, a lintel with the orange band (the sign), a guard booth.
+    for x in (-gate - 2.4, gate):
+        b.solid((x, 0, -W - .8), (x + 2.4, H + 2.0, -W + 1.8), "tower")
+    b.solid((-gate - 2.4, 5.4, -W - .8), (gate + 2.4, H + 2.0, -W + 1.8), "tower")
+    b.solid((-gate, 5.8, -W - .85), (gate, 7.3, -W - .8), "orange")
+    for x in (-gate - 2.4, gate + 2.3):
+        b.solid((x, H + 2.0, -W - .8), (x + .1, H + 2.6, -W + 1.8), "steel")
+
+    # The outer fence: steel posts every 3 m, chain-link mesh, rails, a razor coil on top; the gate open.
+    def fence_run(axis, fixed, a0, a1):
+        n = max(1, round((a1 - a0) / 3.0))
+        for k in range(n + 1):
+            a = a0 + (a1 - a0) * k / n
+            lo = (a - .07, 0, fixed - .07) if axis == 'x' else (fixed - .07, 0, a - .07)
+            hi = (a + .07, FH + .4, fixed + .07) if axis == 'x' else (fixed + .07, FH + .4, a + .07)
+            b.solid(lo, hi, "steel")
+        for y in (.1, FH * .5, FH - .1):
+            lo = (a0, y, fixed - .03) if axis == 'x' else (fixed - .03, y, a0)
+            hi = (a1, y + .06, fixed + .03) if axis == 'x' else (fixed + .03, y + .06, a1)
+            b.solid(lo, hi, "steel")
+        lo = (a0, .1, fixed - .015) if axis == 'x' else (fixed - .015, .1, a0)
+        hi = (a1, FH, fixed + .015) if axis == 'x' else (fixed + .015, FH, a1)
+        b.solid(lo, hi, "mesh")
+        lo = (a0, FH, fixed - .25) if axis == 'x' else (fixed - .25, FH, a0)
+        hi = (a1, FH + .5, fixed + .25) if axis == 'x' else (fixed + .25, FH + .5, a1)
+        b.solid(lo, hi, "wire")
+    fence_run('x', -F, -F, -gate - 1)
+    fence_run('x', -F, gate + 1, F)
+    fence_run('x', F, -F, F)
+    fence_run('z', -F, -F, F)
+    fence_run('z', F, -F, F)
+    for x in (-gate - 1, gate + 1):          # the gate's posts, its leaves rolled back along the fence
+        b.solid((x - .15, 0, -F - .15), (x + .15, FH + .8, -F + .15), "dark")
+    for x0 in (-gate - 7.5, gate + 1.5):
+        b.solid((x0, .2, -F - .45), (x0 + 6, FH - .2, -F - .4), "mesh")
+        b.solid((x0, FH - .2, -F - .45), (x0 + 6, FH - .1, -F - .4), "steel")
+    # The guard booth outside the gate: a glazed box with a roof.
+    bx, bz = gate + 3.0, -F - 3.4
+    b.box((bx, 0, bz), (bx + 2.4, 2.6, bz + 2.4), {'+x': "glass", '-x': "glass", '-z': "glass", '+z': "tower"})
+    b.solid((bx - .2, 2.6, bz - .2), (bx + 2.6, 2.8, bz + 2.6), "roof")
+    b.solid((bx - .1, 0, bz - .1), (bx + 2.5, .9, bz + 2.5), "tower")
+
+    # The corner towers: a concrete shaft with a ladder, a glazed cabin, a gallery and a searchlight.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cx, cz = sx * PRISON_TOWER_AT, sz * PRISON_TOWER_AT
+            fl = PRISON_TOWER_FLOOR
+            b.solid((cx - 1.0, 0, cz - 1.0), (cx + 1.0, fl, cz + 1.0), "tower")
+            b.solid((cx - 2.1, fl - .3, cz - 2.1), (cx + 2.1, fl, cz + 2.1), "tower")
+            for lo, hi in (((cx - 2.1, fl, cz - 2.1), (cx + 2.1, fl + 1.0, cz - 2.0)), ((cx - 2.1, fl, cz + 2.0), (cx + 2.1, fl + 1.0, cz + 2.1)),
+                           ((cx - 2.1, fl, cz - 2.0), (cx - 2.0, fl + 1.0, cz + 2.0)), ((cx + 2.0, fl, cz - 2.0), (cx + 2.1, fl + 1.0, cz + 2.0))):
+                b.solid(lo, hi, "steel")
+            b.box((cx - 1.6, fl, cz - 1.6), (cx + 1.6, fl + 1.0, cz + 1.6), {s: "tower" for s in ('+x', '-x', '+z', '-z')})
+            b.box((cx - 1.6, fl + 1.0, cz - 1.6), (cx + 1.6, fl + 2.2, cz + 1.6), {s: "glass" for s in ('+x', '-x', '+z', '-z')})
+            b.solid((cx - 2.0, fl + 2.2, cz - 2.0), (cx + 2.0, fl + 2.5, cz + 2.0), "roof")
+            # The searchlight on the roof, turned to the yard.
+            b.solid((cx - .2, fl + 2.5, cz - .2), (cx + .2, fl + 2.9, cz + .2), "dark")
+            hx, hz = cx - sx * .35, cz - sz * .35
+            b.solid((hx - .4, fl + 2.9, hz - .4), (hx + .4, fl + 3.5, hz + .4), "dark")
+            b.solid((hx - sx * .42 - .3, fl + 3.0, hz - sz * .42 - .3), (hx - sx * .42 + .3, fl + 3.4, hz - sz * .42 + .3), "lamp")
+            for y in range(1, int(fl), 1):                       # rungs up the shaft, on the yard side
+                rx, rz = cx - sx * 1.05, cz
+                b.solid((rx - .02, y, rz - .3), (rx + .02, y + .05, rz + .3), "steel")
+
+    # The front strip: the admin block (left), the infirmary (right), the intake canopy by the gate.
+    b.box((-I, 0, -I), (-12, 2 * FLOOR + .8, -34), {'+y': "roof", '-y': "slab", '+x': "admin", '-x': "admin", '+z': "admin", '-z': "admin"}, v_origin=0)
+    b.solid((-I, 2 * FLOOR + .8, -I), (-12, 2 * FLOOR + 1.2, -I + .3), "inner")
+    b.solid((-26, 0, -34), (-22, 2.8, -33.9), "blue")                     # the staff door
+    b.box((14, 0, -I), (I, FLOOR + .8, -32), {'+y': "roof", '-y': "slab", '+x': "clinic", '-x': "clinic", '+z': "clinic", '-z': "clinic"}, v_origin=0)
+    b.solid((27.5, 1.6, -31.95), (29.9, 2.4, -31.9), "red")
+    b.solid((28.3, .8, -31.95), (29.1, 3.2, -31.9), "red")
+    b.solid((6, 3.8, -42), (13, 4.0, -33), "steel")
+    for x in (6.1, 12.7):
+        for z in (-41.8, -33.3):
+            b.solid((x, 0, z), (x + .2, 3.8, z + .2), "steel")
+    for z in (-41, -38, -35):                                             # yellow bay lines under the canopy
+        b.solid((6.2, y0, z), (12.8, y0 + .02, z + .12), "yellow")
+    # The laundry truck's bay in front of its loading door.
+    for x in (-39.6, -33.4):
+        b.solid((x, y0, -33.6), (x + .12, y0 + .02, -25.4), "yellow")
+    # The inner security fence across the yard's front, its gate open, the guard booth by it.
+    IF = PRISON_INNER_FENCE
+    def inner_run(x0, x1):
+        n = max(1, round((x1 - x0) / 3.0))
+        for k in range(n + 1):
+            x = x0 + (x1 - x0) * k / n
+            b.solid((x - .06, 0, IF - .06), (x + .06, 3.8, IF + .06), "steel")
+        b.solid((x0, .1, IF - .015), (x1, 3.6, IF + .015), "mesh")
+        b.solid((x0, 3.6, IF - .2), (x1, 4.0, IF + .2), "wire")
+    ig = PRISON_INNER_GATE_HALF
+    inner_run(-I, -42.0 + 2.4)          # (the laundry dock's gate: shut, a mesh panel)
+    inner_run(-42.0 + 2.4, -ig)
+    inner_run(ig, I)
+    bx, bz = PRISON_BOOTH
+    b.box((bx - 1.2, 0, bz - 1.2), (bx + 1.2, 2.6, bz + 1.2), {'+x': "glass", '-x': "glass", '+z': "glass", '-z': "tower"})
+    b.solid((bx - 1.4, 2.6, bz - 1.4), (bx + 1.4, 2.8, bz + 1.4), "roof")
+    b.solid((bx - 1.3, 0, bz - 1.3), (bx + 1.3, .9, bz + 1.3), "tower")
+
+    # The yard: the running track round it, the court, the weights pit, bleachers, tables, the drain.
+    tx0, tx1, tz0, tz1, lane = -25.6, 27.6, -23.6, 17.6, 1.6
+    for lo, hi in (((tx0, y0, tz0), (tx1, y0 + .015, tz0 + lane)), ((tx0, y0, tz1 - lane), (tx1, y0 + .015, tz1)),
+                   ((tx0, y0, tz0 + lane), (tx0 + lane, y0 + .015, tz1 - lane)), ((tx1 - lane, y0, tz0 + lane), (tx1, y0 + .015, tz1 - lane))):
+        b.box(lo, hi, {'+y': "track"})
+    for k in (1,):
+        for lo, hi in (((tx0 + .78, y0 + .015, tz0 + .78), (tx1 - .78, y0 + .02, tz0 + .82)),
+                       ((tx0 + .78, y0 + .015, tz1 - .82), (tx1 - .78, y0 + .02, tz1 - .78))):
+            b.box(lo, hi, {'+y': "white"})
+    cx0, cx1, cz0, cz1 = PRISON_COURT
+    b.box((cx0, y0, cz0), (cx1, y0 + .02, cz1), {'+y': "court"})
+    line_y = y0 + .025
+    def line(x0, z0, x1, z1):
+        b.box((x0, y0 + .02, z0), (x1, line_y, z1), {'+y': "white"})
+    line(cx0, cz0, cx1, cz0 + .1); line(cx0, cz1 - .1, cx1, cz1); line(cx0, cz0, cx0 + .1, cz1); line(cx1 - .1, cz0, cx1, cz1)
+    mx = (cx0 + cx1) / 2
+    line(mx - .05, cz0, mx + .05, cz1)
+    mz = (cz0 + cz1) / 2
+    for x, s in ((cx0, 1), (cx1, -1)):
+        k0, k1 = (x, x + s * 5.8) if s > 0 else (x + s * 5.8, x)
+        line(k0, mz - 2.4, k1, mz - 2.3); line(k0, mz + 2.3, k1, mz + 2.4)
+        kx = x + s * 5.8
+        line(min(kx, kx + s * .1), mz - 2.4, max(kx, kx + s * .1), mz + 2.4)
+        # The hoop: a post just outside the end line, the board, the rim.
+        px = x - s * .9
+        b.solid((px - .1, 0, mz - .1), (px + .1, 3.3, mz + .1), "dark")
+        b.solid((px, 3.0, mz - .1), (px + s * .9, 3.1, mz + .1), "dark")
+        bx0 = x - s * .05
+        b.solid((min(bx0, bx0 + s * .06), 2.85, mz - .9), (max(bx0, bx0 + s * .06), 3.9, mz + .9), "white")
+        rx = x + s * .4
+        for lo, hi in (((rx - .25, 3.05, mz - .25), (rx + .25, 3.08, mz - .21)), ((rx - .25, 3.05, mz + .21), (rx + .25, 3.08, mz + .25)),
+                       ((rx - .25, 3.05, mz - .25), (rx - .21, 3.08, mz + .25)), ((rx + .21, 3.05, mz - .25), (rx + .25, 3.08, mz + .25))):
+            b.solid(lo, hi, "orange")
+    wx0, wx1, wz0, wz1 = PRISON_WEIGHTS
+    b.box((wx0, y0, wz0), (wx1, y0 + .04, wz1), {'+y': "mat", '+x': "mat", '-x': "mat", '+z': "mat", '-z': "mat"})
+    for k, (x, z) in enumerate(PRISON_BENCHES):
+        if k == 3:   # the squat rack: two uprights, the bar racked across, plates
+            for dz in (-1.0, .9):
+                b.solid((x + .6, y0, z + dz), (x + .72, 2.2, z + dz + .1), "dark")
+            b.solid((x + .55, 1.45, z - 1.3), (x + .65, 1.5, z + 1.3), "steel")
+            for dz in (-1.15, 1.05):
+                b.solid((x + .35, 1.1, z + dz), (x + .85, 1.85, z + dz + .1), "dark")
+            continue
+        # A bench along x (you lie on it facing up, head to +x), its rack, the bar, the plates.
+        b.solid((x + .3, y0, z - .15), (x + 1.7, .45, z + .15), "dark")
+        b.solid((x + .3, .45, z - .17), (x + 1.7, .5, z + .17), "red")
+        for dz in (-.5, .45):
+            b.solid((x + 1.55, y0, z + dz), (x + 1.65, 1.1, z + dz + .05), "steel")
+        b.solid((x + 1.55, 1.05, z - 1.0), (x + 1.65, 1.1, z + 1.0), "steel")
+        for dz in (-.95, .85):
+            b.solid((x + 1.35, .78, z + dz), (x + 1.85, 1.38, z + dz + .1), "dark")
+    for x, z in PRISON_PULLUP_BARS:
+        for dz in (-1.1, 1.0):
+            b.solid((x - .06, y0, z + dz), (x + .06, 2.5, z + dz + .1), "dark")
+        b.solid((x - .04, 2.4, z - 1.1), (x + .04, 2.46, z + 1.1), "steel")
+    # A dumbbell rack along the pit's back.
+    b.solid((wx0 + 1, y0, wz1 - .9), (wx0 + 5, .7, wz1 - .4), "steel")
+    for k in range(6):
+        x = wx0 + 1.3 + k * .6
+        b.solid((x, .7, wz1 - .8), (x + .3, .85, wz1 - .5), "dark")
+    # The bleachers: three steps of planks on steel, facing the court.
+    bx0, bx1, bz0, bz1 = PRISON_BLEACHERS
+    for k in range(3):
+        z = bz0 + k * 1.5
+        b.solid((bx0, y0, z), (bx1, .45 + k * .45, z + 1.5), "steel")
+        b.solid((bx0, .45 + k * .45, z), (bx1, .5 + k * .45, z + 1.0), "wood")
+    # Picnic tables (steel, fixed benches).
+    for x, z in PRISON_TABLES:
+        b.solid((x - 1.2, .74, z - .45), (x + 1.2, .8, z + .45), "steel")
+        b.solid((x - .08, y0, z - .08), (x + .08, .74, z + .08), "steel")
+        for dz in (-.9, .9):
+            b.solid((x - 1.2, .42, z + dz - .17), (x + 1.2, .46, z + dz + .17), "steel")
+            b.solid((x - .06, y0, z + dz - .06), (x + .06, .42, z + dz + .06), "steel")
+    # The storm drain: an iron grate set in the slab, a frame round it.
+    dx, dz = PRISON_DRAIN
+    b.box((dx - .7, y0, dz - .7), (dx + .7, y0 + .02, dz + .7), {'+y': "dark"})
+    for k in range(7):
+        x = dx - .6 + k * .2
+        b.solid((x, y0 + .02, dz - .6), (x + .06, y0 + .04, dz + .6), "steel")
+    # The culvert's outlet beyond the back wall: a concrete headwall and a grille.
+    ox, oz = PRISON_CULVERT_OUT
+    b.solid((ox - 1.2, 0, oz - .3), (ox + 1.2, 1.2, oz + .3), "inner")
+    b.solid((ox - .5, .1, oz + .3), (ox + .5, .8, oz + .34), "dark")
+    # Floodlights at the yard's corners.
+    for x, z in ((-26.4, -24.0), (28.4, -24.0), (-26.4, 18.6), (28.4, 18.6)):
+        b.solid((x - .12, y0, z - .12), (x + .12, 12.0, z + .12), "steel")
+        b.solid((x - .8, 12.0, z - .3), (x + .8, 12.5, z + .3), "dark")
+        b.solid((x - .7, 11.9, z - .25), (x + .7, 12.0, z + .25), "lamp")
+
+    # The laundry (enterable): its yard door on the east, the loading door to the front.
+    lx0, lx1, lz0, lz1 = PRISON_LAUNDRY
+    lh, wt = 4.2, .3
+    ldz = PRISON_LAUNDRY_DOOR[1]
+    wall_with_openings(b, 'z', lx1, (lz0, lz1), lh, wt, [(ldz - 1.0, ldz + 1.0, y0, 2.5), (lz0 + 3, lz0 + 6, 1.4, 2.6), (lz1 - 6, lz1 - 3, 1.4, 2.6)], "paint", "tile", +1)
+    wall_with_openings(b, 'x', lz0, (lx0, lx1), lh, wt, [(-38.4, -34.6, y0, 3.4)], "paint", "tile", -1)
+    wall_with_openings(b, 'x', lz1, (lx0, lx1), lh, wt, [(-38, -35, 1.4, 2.6), (-33, -30, 1.4, 2.6)], "paint", "tile", +1)
+    b.solid((lx0, y0, lz0 + wt), (lx1 - wt, y0 + .04, lz1 - wt), "tile")
+    b.box((lx0, lh - .2, lz0), (lx1, lh, lz1), {'+y': "roof", '-y': "paint", '+x': "paint", '-z': "paint", '+z': "paint"})
+    b.solid((-38.4, 3.4, lz0 - .1), (-34.6, 3.5, lz0 + .1), "blue")          # the loading door's header
+    b.solid((-38.4, 3.0, lz0 + .1), (-34.6, 3.4, lz0 + .35), "steel")         # its shutter, rolled up
+    b.solid((lx1 + .02, 2.8, ldz - 1.6), (lx1 + .06, 3.4, ldz + 1.6), "blue")  # a blue band over the yard door
+    for k in range(5):                                                         # washers along the back wall
+        z = lz0 + 2.0 + k * 1.6
+        b.solid((lx0 + .5, y0, z), (lx0 + 1.5, 1.3, z + 1.3), "white")
+        b.solid((lx0 + 1.5, .5, z + .3), (lx0 + 1.52, 1.1, z + 1.0), "dark")
+    for k in range(4):                                                         # dryers, stacked, along the north wall
+        x = lx0 + 1.0 + k * 1.5
+        b.solid((x, y0, lz1 - 1.5), (x + 1.3, 2.4, lz1 - .4), "steel")
+        b.solid((x + .3, .6, lz1 - 1.52), (x + 1.0, 1.0, lz1 - 1.5), "dark")
+        b.solid((x + .3, 1.6, lz1 - 1.52), (x + 1.0, 2.0, lz1 - 1.5), "dark")
+    for z in (-13.0, -8.0):                                                    # folding tables
+        b.solid((-36.5, .85, z), (-31.5, .92, z + 1.4), "steel")
+        for x in (-36.3, -31.8):
+            b.solid((x, y0, z + .6), (x + .1, .85, z + .8), "steel")
+    hx, hz = PRISON_LAUNDRY_HAMPER
+    for k, dx in enumerate((-1.3, 0.0, 1.3)):                                  # the dirty-laundry carts
+        b.solid((hx + dx - .55, .25, hz - .7), (hx + dx + .55, 1.05, hz + .7), "blue")
+        b.solid((hx + dx - .5, 1.05, hz - .65), (hx + dx + .5, 1.15, hz + .65), "white")
+        for ex in (-.45, .4):
+            b.solid((hx + dx + ex, y0, hz - .6), (hx + dx + ex + .05, .25, hz + .6), "dark")
+
+    # The mess hall (enterable): the yard door on the west, windows, the counter and the kitchen.
+    mx0, mx1, mz0, mz1 = PRISON_MESS
+    mh = 4.6
+    mdz = PRISON_MESS_DOOR[1]
+    wall_with_openings(b, 'z', mx0, (mz0, mz1), mh, wt, [(mdz - 1.3, mdz + 1.3, y0, 2.7), (mz0 + 3, mz0 + 7, 1.3, 2.8), (mz0 + 10, mz0 + 14, 1.3, 2.8),
+                                                         (mz1 - 14, mz1 - 10, 1.3, 2.8), (mz1 - 7, mz1 - 3, 1.3, 2.8)], "paint", "tile", -1)
+    wall_with_openings(b, 'x', mz0, (mx0, mx1), mh, wt, [(33, 37, 1.3, 2.8)], "paint", "tile", -1)
+    wall_with_openings(b, 'x', mz1, (mx0, mx1), mh, wt, [(33, 37, 1.3, 2.8)], "paint", "tile", +1)
+    b.solid((mx0 + wt, y0, mz0 + wt), (mx1, y0 + .04, mz1 - wt), "tile")
+    b.box((mx0, mh - .2, mz0), (mx1, mh, mz1), {'+y': "roof", '-y': "paint", '-x': "paint", '-z': "paint", '+z': "paint"})
+    b.solid((mx0 - .06, 3.0, mdz - 2.0), (mx0 - .02, 3.6, mdz + 2.0), "orange")
+    for x, z in PRISON_MESS_TABLES:
+        b.solid((x - .5, .74, z - 2.2), (x + .5, .8, z + 2.2), "steel")
+        b.solid((x - .08, y0, z - .08), (x + .08, .74, z + .08), "steel")
+        for dx in (-.9, .9):
+            b.solid((x + dx - .17, .42, z - 2.2), (x + dx + .17, .46, z + 2.2), "steel")
+            b.solid((x + dx - .06, y0, z - .06), (x + dx + .06, .42, z + .06), "steel")
+    cx = PRISON_MESS_COUNTER = 40.8
+    b.solid((cx, y0, -12), (cx + .7, 1.0, 4), "steel")                         # the serving counter, trays on it
+    b.solid((cx - .05, 1.0, -12), (cx + .75, 1.05, 4), "dark")
+    b.solid((cx + .9, y0, -12), (cx + 1.0, 3.0, 4), "tile")                    # the kitchen's partition, a hatch above the counter
+    for z in (-10.0, -6.0, -2.0, 2.0):
+        b.solid((cx + 1.2, y0, z), (mx1 - .2, .95, z + 1.4), "steel")         # ranges
+        b.solid((cx + 1.3, .95, z + .2), (cx + 1.9, 1.25, z + .8), "dark")
+
+    # The cell block across the back: two storeys, barred windows, a flat roof. Its ground floor is
+    # open inside: the day room behind the yard door, the cells along the back wall, the SHU.
+    kx0, kx1, kz0, kz1 = PRISON_BLOCK
+    ch, wt2, inside = 2 * FLOOR + .8, .4, FLOOR
     door0, door1 = -PRISON_YARD_DOOR, PRISON_YARD_DOOR
-    wall_with_openings(b, 'x', c0, (-cw, cw), inside, wt, [(door0, door1, 0, 2.6)], "cells", "paint", -1)
-    wall_with_openings(b, 'x', c1, (-cw, cw), inside, wt, [], "cells", "paint", +1)
-    wall_with_openings(b, 'z', -cw, (c0 + wt, c1 - wt), inside, wt, [], "cells", "paint", -1)
-    wall_with_openings(b, 'z', cw, (c0 + wt, c1 - wt), inside, wt, [], "cells", "paint", +1)
-    b.box((-cw, inside, c0), (cw, ch, c1), {'+y': "roof", '-y': "paint", '+x': "cells", '-x': "cells", '+z': "cells", '-z': "cells"}, v_origin=0)
-    b.solid((-cw + wt, .12, c0 + wt), (cw - wt, .16, c1 - wt), "floor")
-    b.solid((-3, 2.9, c0 - 1.8), (3, 3.2, c0), "inner")                   # the yard door's porch roof
-    for x in (-3, 2.7):
-        b.solid((x, 0, c0 - 1.8), (x + .3, 2.9, c0 - 1.5), "inner")
-    # The cells: partitions, barred fronts with an open doorway, a bunk, a toilet.
-    z0, z1 = PRISON_CELL_FRONT, c1 - wt
+    wall_with_openings(b, 'x', kz0, (kx0, kx1), inside, wt2, [(door0, door1, 0, 2.6)], "cells", "paint", -1)
+    wall_with_openings(b, 'z', kx0, (kz0 + wt2, kz1), inside, wt2, [], "cells", "paint", -1)
+    wall_with_openings(b, 'z', kx1, (kz0 + wt2, kz1), inside, wt2, [], "cells", "paint", +1)
+    b.box((kx0, inside, kz0), (kx1, ch, kz1), {'+y': "roof", '-y': "paint", '+x': "cells", '-x': "cells", '-z': "cells"}, v_origin=0)
+    b.solid((kx0 + wt2, y0, kz0 + wt2), (kx1 - wt2, y0 + .04, kz1 - .4), "floor")
+    b.solid((kx0, ch, kz0), (kx1, ch + .3, kz0 + .25), "inner")
+    b.solid((-3.4, 2.9, kz0 - 2.0), (3.4, 3.2, kz0), "inner")                 # the yard door's porch roof
+    for x in (-3.4, 3.1):
+        b.solid((x, 0, kz0 - 2.0), (x + .3, 2.9, kz0 - 1.7), "inner")
+    b.solid((-2.6, 3.25, kz0 - .1), (2.6, 3.7, kz0 - .02), "orange")           # the block's band over the door
+    # The cells: partitions, barred fronts with an open doorway, a bunk, a toilet, a shelf.
+    z0, z1 = PRISON_CELL_FRONT, PRISON_CELL_BACK
     for k in range(PRISON_CELLS + 1):
         x = PRISON_CELL_X0 + k * PRISON_CELL_W
         b.solid((x - .1, 0, z0), (x + .1, inside, z1), "paint")
     for k in range(PRISON_CELLS):
         x0 = PRISON_CELL_X0 + k * PRISON_CELL_W
         x1 = x0 + PRISON_CELL_W
-        gap0, gap1 = x0 + .25, x0 + 1.35                                    # the doorway (left, from the day room)
-        b.solid((x0, 2.4, z0 - .06), (x1, inside, z0 + .06), "paint")       # above the bars
-        b.solid((x0, 2.3, z0 - .05), (x1, 2.4, z0 + .05), "steel")          # the rail
+        gap0, gap1 = x0 + .25, x0 + 1.35
+        b.solid((x0, 2.4, z0 - .06), (x1, inside, z0 + .06), "paint")
+        b.solid((x0, 2.3, z0 - .05), (x1, 2.4, z0 + .05), "steel")
         bx = gap1 + .12
         while bx < x1 - .12:
             b.solid((bx - .03, 0, z0 - .03), (bx + .03, 2.3, z0 + .03), "steel")
             bx += .3
         for px in (gap0, gap1):
             b.solid((px - .05, 0, z0 - .05), (px + .05, 2.3, z0 + .05), "steel")
-        # The bunk along the right wall, the toilet in the back left corner, a shelf.
         b.solid((x1 - 1.05, .14, z1 - 3.9), (x1 - .15, .5, z1 - .15), "steel")
         b.solid((x1 - 1.0, .5, z1 - 3.85), (x1 - .2, .64, z1 - .2), "mattress")
         b.solid((x0 + .25, .14, z1 - .75), (x0 + .75, .55, z1 - .15), "porcelain")
         b.solid((x0 + .2, 1.5, z1 - .35), (x0 + 1.2, 1.56, z1 - .1), "wood")
-    # The SHU, walled off at the east end: a guard's passage and two cells behind steel doors.
+        b.solid((x0 + .4, 2.45, z0 - .08), (x0 + .9, 2.7, z0 - .06), "white")  # its number plate
+    # The SHU, walled off at the east end: a red band, two cells behind steel doors.
     sx0 = PRISON_CELL_X0 + PRISON_CELLS * PRISON_CELL_W
-    b.solid((sx0 - .1, 0, c0 + wt), (sx0 + .1, inside, c1 - wt), "paint")
-    b.solid((sx0 + .1, 2.2, c0 + wt), (cw - wt, 2.5, c0 + wt + .1), "shu")    # a red band: SHU
-    shu_mid = (sx0 + cw - wt) / 2
-    b.solid((shu_mid - .1, 0, PRISON_SHU_FRONT), (shu_mid + .1, inside, c1 - wt), "paint")
-    for a0, a1 in ((sx0 + .1, shu_mid - .1), (shu_mid + .1, cw - wt)):
+    sx1 = kx1 - wt2
+    b.solid((sx0 - .1, 0, kz0 + wt2), (sx0 + .1, inside, z1), "paint")
+    b.solid((sx0 + .1, 2.2, kz0 + wt2), (sx1, 2.5, kz0 + wt2 + .1), "shu")
+    shu_mid = (sx0 + sx1) / 2
+    b.solid((shu_mid - .1, 0, PRISON_SHU_FRONT), (shu_mid + .1, inside, z1), "paint")
+    for a0, a1 in ((sx0 + .1, shu_mid - .1), (shu_mid + .1, sx1)):
         dmid = (a0 + a1) / 2
         b.solid((a0, 0, PRISON_SHU_FRONT - .1), (dmid - .55, inside, PRISON_SHU_FRONT + .1), "paint")
         b.solid((dmid + .55, 0, PRISON_SHU_FRONT - .1), (a1, inside, PRISON_SHU_FRONT + .1), "paint")
         b.solid((dmid - .55, 2.2, PRISON_SHU_FRONT - .1), (dmid + .55, inside, PRISON_SHU_FRONT + .1), "paint")
-        b.solid((dmid - .55, 0, PRISON_SHU_FRONT - .08), (dmid + .55, 2.2, PRISON_SHU_FRONT + .08), "steel")   # the door, shut
-        b.solid((dmid - .25, 1.5, PRISON_SHU_FRONT - .12), (dmid + .25, 1.62, PRISON_SHU_FRONT - .08), "shu")  # the slot
-        b.solid((a1 - 1.0, .14, z1 - 3.6), (a1 - .15, .45, z1 - .15), "inner")                          # a concrete bunk
+        b.solid((dmid - .55, 0, PRISON_SHU_FRONT - .08), (dmid + .55, 2.2, PRISON_SHU_FRONT + .08), "steel")
+        b.solid((dmid - .25, 1.5, PRISON_SHU_FRONT - .12), (dmid + .25, 1.62, PRISON_SHU_FRONT - .08), "shu")
+        b.solid((a1 - 1.0, .14, z1 - 3.6), (a1 - .15, .45, z1 - .15), "inner")
         b.solid((a1 - .95, .45, z1 - 3.55), (a1 - .2, .55, z1 - .2), "mattress")
         b.solid((a0 + .2, .14, z1 - .7), (a0 + .7, .5, z1 - .15), "steel")
-    # The day room: steel tables with fixed stools, and the guard's desk by the door.
-    for tx in (-18.0, -10.0, 6.0, 14.0):
-        b.solid((tx - 1.2, .7, 12.4), (tx + 1.2, .78, 13.8), "steel")
-        b.solid((tx - .1, .14, 13.0), (tx + .1, .7, 13.2), "steel")
-        for sz in (11.6, 14.6):
-            b.solid((tx - .3, .14, sz - .2), (tx + .3, .45, sz + .2), "steel")
-    b.solid((3.0, .14, c0 + 1.0), (5.2, .9, c0 + 1.8), "wood")                # the guard's desk
-    # The admin block by the gate (left as you come in), and the intake bay right of it.
-    b.box((-W + T, 0, -D + T), (-14, 4.2, -D + 12), {'+y': "roof", '-y': "slab", '+x': "admin", '-x': "admin", '+z': "admin", '-z': "admin"}, v_origin=0)
-    b.solid((10, 3.6, -D + T), (24, 3.8, -D + 9), "steel")                 # the intake canopy
-    for x in (10.2, 23.6):
-        b.solid((x, 0, -D + 8.6), (x + .2, 3.6, -D + 8.8), "steel")
-    # The exercise yard: a basketball hoop, benches, a weights bench, painted court lines.
-    b.solid((-24, .12, -6), (-6, .14, -5.9), "orange")
-    b.solid((-24, .12, 4), (-6, .14, 4.1), "orange")
-    b.solid((-15.1, 0, 3.6), (-14.9, 3.4, 3.8), "steel")
-    b.solid((-15.9, 3.0, 3.2), (-14.1, 4.1, 3.3), "wire")
-    for x in (2.0, 6.0):
-        b.solid((x, 0, 2), (x + 2.6, .45, 2.5), "wood")
-    b.solid((14, 0, -2), (15, .5, .2), "steel")
-    b.solid((13.6, .9, -1.2), (15.4, .95, -1.1), "steel")
+    # The day room: steel tables with fixed stools, a TV on the wall, phones, the guard's desk.
+    for tx in (-30.0, -22.0, -14.0, -6.0, 10.0, 18.0):
+        for tz in (25.0, 30.5):
+            b.solid((tx - 1.2, .7, tz - .7), (tx + 1.2, .78, tz + .7), "steel")
+            b.solid((tx - .1, .14, tz - .1), (tx + .1, .7, tz + .1), "steel")
+            for sz in (tz - 1.4, tz + 1.4):
+                b.solid((tx - .3, .14, sz - .2), (tx + .3, .45, sz + .2), "steel")
+    b.solid((-36.0, 2.0, kz0 + wt2), (-33.0, 3.6, kz0 + wt2 + .15), "dark")    # the TV
+    for k in range(3):                                                         # phones on the west wall
+        z = 24.0 + k * 1.4
+        b.solid((kx0 + wt2, 1.2, z), (kx0 + wt2 + .2, 1.8, z + .5), "steel")
+    dx, dz = PRISON_DESK
+    b.solid((dx - 1.1, .14, dz - .4), (dx + 1.1, .9, dz + .4), "wood")
+    # The stairs up to the (shut) upper tier, along the west end.
+    for k in range(12):
+        b.solid((kx0 + wt2, .14, 33.0 - k * .3), (kx0 + wt2 + 1.4, .14 + (k + 1) * .3, 33.3 - k * .3), "steel")
     return b
 
 
@@ -7402,7 +7691,7 @@ def kit():
                 "city_" + ident, f"Main Street {color.title()} Brick {width} m, {storeys} storeys (enterable)", "Building", width, 20, storeys * FLOOR + .9)
     add("civic/police_station.glb", police_station(), "city_police_station", "Police Station (modular, enterable, carport)", "Building", 20, 12, 4.7)
     add("civic/patrol_outpost.glb", patrol_outpost(), "city_patrol_outpost", "Ŝosea Patrolo outpost (modular, enterable, carport)", "Building", 14, 6, 3.8)
-    add("civic/state_prison.glb", state_prison(), "city_state_prison", "Ŝtata Malliberejo - walled state prison, towers, cell block, yard", "Building", 84, 64, 11.5)
+    add("civic/state_prison.glb", state_prison(), "city_state_prison", "Ŝtata Malliberejo - walled state prison: fence, towers, yard, laundry, mess hall, cell block", "Building", 95.5, 98.85, 13.7)
     add("civic/highway_gantry.glb", highway_gantry(), "city_highway_gantry", "Highway sign gantry (spans the highway)", "BuildingPart", 27, 2.4, 7.64)
     add("civic/smugglers_jetty.glb", smugglers_jetty(), "city_smugglers_jetty", "Jetty with a moored coaster and contraband crates", "BuildingPart", 18, 44, 19)
     # The marinas (world::marina::marinas; keep the numbers in step): Suda Haveno's with the boatyard.

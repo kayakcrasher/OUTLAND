@@ -1,6 +1,7 @@
 #include "outland/dev/VerdaWorldKit.hpp"
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/world/VerdaLayout.hpp"
+#include "outland/world/StatePrison.hpp"
 #include "outland/world/Marina.hpp"
 #include "outland/world/BoatRamps.hpp"
 #include "outland/game/economy/Homes.hpp"
@@ -2579,14 +2580,14 @@ void state_prison(Kit& kit, world::VerdaRegion& region) {
     // Nothing else on the pad.
     for (auto& town : region.runtime_settlements())
         kit.report.cleared += static_cast<int>(std::erase_if(town.assets, [&](const world::WorldAsset& a) {
-            return a.vehicle.definition.empty() && std::hypot(a.position.x - c.x, a.position.z - c.z) < 60; }));
-    kit.clear_area(c, 60);
-    kit.claim(c, 43, 34, yaw);
+            return a.vehicle.definition.empty() && std::hypot(a.position.x - c.x, a.position.z - c.z) < 68; }));
+    kit.clear_area(c, 68);
+    kit.claim(c, world::prison::fence_half, world::prison::fence_half, yaw);
     if (!kit.put(city + "civic/state_prison.glb", {c.x, world::terrain::TerrainHeight::sample(c.x, c.z), c.z}, yaw)) return;
     // The access road: out from the ring road (its point at the prison's bearing) to the gate.
     const float bearing = std::atan2(c.z, c.x), ring = 1500;
     const Vector3 from{ring * std::cos(bearing), 0, ring * std::sin(bearing)};
-    const Vector3 gate = to_world(c, yaw, 0, 0, -34);
+    const Vector3 gate = to_world(c, yaw, 0, 0, -world::prison::fence_half - .5F);   // up to the fence's gate
     owner->roads.push_back({from, gate, 7, world::RoadType::Asphalt});
     kit.add_roads({owner->roads.back()});
 }

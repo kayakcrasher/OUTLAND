@@ -69,8 +69,8 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_patrol_outpost", .name = "Ŝosea Patrolo outpost (modular, enterable, carport)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/patrol_outpost.glb", .thumbnail_path = "", .footprint = {14.00F, 6.00F, 3.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
-    (void)registry.add({.id = "city_state_prison", .name = "Ŝtata Malliberejo - walled state prison, towers, cell block, yard", .category = CreatorAssetCategory::Building,
-        .model_path = "assets/verda/city/civic/state_prison.glb", .thumbnail_path = "", .footprint = {84.00F, 64.00F, 11.50F},
+    (void)registry.add({.id = "city_state_prison", .name = "Ŝtata Malliberejo - walled state prison: fence, towers, yard, laundry, mess hall, cell block", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/state_prison.glb", .thumbnail_path = "", .footprint = {95.50F, 98.85F, 13.70F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_highway_gantry", .name = "Highway sign gantry (spans the highway)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/civic/highway_gantry.glb", .thumbnail_path = "", .footprint = {27.00F, 2.40F, 7.64F},

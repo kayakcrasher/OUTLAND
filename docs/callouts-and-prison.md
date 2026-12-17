@@ -22,7 +22,7 @@ An officer on the **Gang Task Force** gets **ROBBERY** and **DRIVE-BY** calls, a
 
 ## The warden's tour
 
-An officer's first drop-off begins with a tour. Within 200 m of the gate with prisoners in the back, **Warden Brana** shows you round. The camera glides from one view to the next: the compound, the gate, intake, and the yard and cell block. Her five lines cover:
+An officer's first drop-off begins with a tour. Within 200 m of the gate with prisoners in the back, **Warden Brana** shows you round. The camera glides from one view to the next: the compound, the gate, intake, the yard, the laundry and mess hall, and the cell block. Her five lines cover:
 
 - how drop-offs work (drive up to the gate and stop);
 - the pay;
@@ -45,14 +45,26 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
    - Then the guards drag you to the **SHU**: a solitary cell behind a steel door, with +30 s on the sentence. There's nothing to do there but lie down on the bunk and sleep out your time.
 5. **Out:** as before, Uncle Ron may be waiting at the gate the first time.
 
-## The prison's cell block
+## The compound
 
-`tools/generate_city_kit.py` `state_prison()` (the `PRISON_*` constants, mirrored in `world::layout::prison_cell_*` and `prison_shu_*`) has a ground floor you can walk in:
+Ŝtata Malliberejo was rebuilt as a full compound: 95 x 99 m, flat ground, centre (1290, 1290), turned 45°. `tools/generate_city_kit.py` `state_prison()` builds it from the `PRISON_*` constants, which mirror `world::prison` in `include/outland/world/StatePrison.hpp`. The game code reads the header, so any change to the layout has to be made in both places. In the compound's own frame, x runs across and z runs from the gate (−) to the back (+).
 
-- the yard door;
-- a day room with steel tables and the guard's desk (a guard stands there);
-- twelve cells along the back wall, each with an open barred front, a bunk, a toilet and a shelf;
-- walled off at the east end, the SHU: a red band, and two solitary cells behind shut steel doors.
+**Status:** the buildings stand and can be walked in. The guards and inmates still stand where `PrisonYard` puts them: the towers, both sides of the gate, the yard patrols and the block's desk. Daily routines, workouts, yard fights, contraband and escapes are planned (see below).
+
+- **Outside:** a chain-link outer fence with open gate leaves, a guard booth beside the road, and the intake point at the gate, where officers drop prisoners off. The access road from La Ringa ends there.
+- **Wall and towers:** a 6.5 m perimeter wall and four corner towers with searchlights and ladders. The gatehouse is a drive-through.
+- **Front strip:** an admin block (two storeys), an infirmary with a red cross, an intake canopy, and an inner fence with a booth between the front and the yard.
+- **Yard:** a running track, a basketball court with hoops, a weights pit (benches, a squat rack, pull-up bars, dumbbells), bleachers, picnic tables and floodlights. In the back corner are a drain grate and, outside the wall, its culvert outlet. These are marked as an escape route for later.
+- **Laundry (west):** walk-in, with washers, a hamper and a truck bay by the wall.
+- **Mess hall (east):** walk-in, with a serving counter and six tables.
+- **Cell block (back):** a day room with steel tables, a TV, phones, the guard's desk and stairs. It has **sixteen cells** along the back wall, each with an open barred front, a bunk, a toilet and a shelf; the player's is cell 6. Walled off at the east end is the SHU: a red band, and two solitary cells behind shut steel doors.
+
+### Planned (not built yet)
+
+- Daily routine by the island clock: count, meals in the mess hall, yard time, lockdown at night. Gangs keep together in the yard, and guards patrol and answer fights.
+- Workouts at the benches and bars, and fist fights in the yard.
+- Contraband: smuggled goods, cigarettes as money, cell searches, and the SHU if you're caught.
+- Escapes: the laundry truck, the drain to the culvert, guard keys. Getting out makes you wanted.
 
 ## A week inside (NPCs)
 

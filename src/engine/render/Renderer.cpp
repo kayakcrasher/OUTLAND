@@ -159,6 +159,7 @@
 #include <filesystem>
 #include <unordered_map>
 #include "outland/input/Prompts.hpp"
+#include "outland/world/StatePrison.hpp"
 #include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::engine {
@@ -793,12 +794,9 @@ void Renderer::run() {
         return Vector3{p.x,world::terrain::TerrainHeight::sample(p.x,p.z)+.15F,p.z};
     };
     const auto inside_prison=[](Vector3 p) {
-        const Vector3 c=world::layout::prison_center;
-        const float a=world::layout::prison_yaw*DEG2RAD,dx=p.x-c.x,dz=p.z-c.z;
-        const float x=dx*std::cos(a)-dz*std::sin(a),z=dx*std::sin(a)+dz*std::cos(a);
-        return std::abs(x)<40.5F && std::abs(z)<30.5F;
+        return world::prison::inside(world::prison::to_local(world::layout::prison_center,world::layout::prison_yaw,p));
     };
-    const Vector3 prison_intake=prison_at(0,-42);   // outside the gate: where officers hand prisoners over
+    const Vector3 prison_intake=prison_at(world::prison::intake.x,world::prison::intake.y);   // outside the gate: where officers hand prisoners over
     double prison_until=-1;
     game::law::PrisonYard prison_yard;   // its guards and inmates
     game::law::JailTerms jail_terms;     // ...and how long the island's people booked in there stay (one game week)
@@ -912,12 +910,12 @@ void Renderer::run() {
     };
     // Where the player sleeps inside: a cell on the block's back row, or (after a shanking) the SHU.
     const auto prison_cell=[&](bool shu) {
-        using namespace world::layout;
-        return shu ? prison_at(prison_shu_mid-1.6F,22.4F) : prison_at(prison_cell_x0+5*prison_cell_w-1.9F,22.6F);
+        using namespace world::prison;
+        return shu ? prison_at(shu_floor.x,shu_floor.y) : prison_at(cell_floor.x,cell_floor.y);
     };
     const auto prison_bunk=[&](bool shu) {
-        using namespace world::layout;
-        return shu ? prison_at(prison_shu_mid-.7F,23.5F) : prison_at(prison_cell_x0+5*prison_cell_w-.6F,23.6F);
+        using namespace world::prison;
+        return shu ? prison_at(shu_bunk.x,shu_bunk.y) : prison_at(cell_bunk.x,cell_bunk.y);
     };
     // Crime calls for an officer (game::career::Callouts): the places they happen, the call in hand.
     game::career::Callouts callouts;
@@ -947,17 +945,17 @@ void Renderer::run() {
         "So you're the officer bringing me guests. Welcome to Ŝtata Malliberejo - the only prison on Verda.",
         "Drop-offs come in the front: drive your police car up to the gate and stop. My guards take them out of the back.",
         "They're booked in at intake - a photo, a number, a bunk. You're paid for each one: 120 kronoj, more as you rise.",
-        "In there: the yard, the day room and twelve cells. Trouble-makers go to the SHU at the far end - solitary.",
+        "In there: the yard and its weights, the laundry, the mess hall, and sixteen cells. Trouble-makers go to the SHU at the far end - solitary.",
         "Bring them in alive and the Chief hears about it. Now - let's see who you've got."}};
     // Where the tour's camera stands for each line (the prison's frame, height over the ground) and what it looks at.
     const auto tour_shot=[&](int line,Vector3& eye,Vector3& look) {
         const auto at=[&](float x,float z,float up){Vector3 p=prison_at(x,z);p.y+=up;return p;};
         switch(line) {
-            case 0: eye=at(-75,-85,46);look=at(0,0,0);break;
-            case 1: eye=at(-16,-58,7);look=at(0,-33,2.5F);break;
-            case 2: eye=at(-2,-22,9);look=at(17,-27,1);break;
-            case 3: eye=at(-34,-16,15);look=at(4,14,2.5F);break;
-            default: eye=at(0,-70,12);look=at(0,-40,1);break;
+            case 0: eye=at(-85,-95,52);look=at(0,0,0);break;
+            case 1: eye=at(-16,-66,7);look=at(0,-44,3);break;
+            case 2: eye=at(-4,-30,9);look=at(10,-38,1);break;
+            case 3: eye=at(-30,-24,16);look=at(4,26,2.5F);break;
+            default: eye=at(0,-78,12);look=at(0,-50,1);break;
         }
     };
     std::string career_path,career_saved;
@@ -8402,7 +8400,7 @@ void Renderer::run() {
                 if(!player_health.alive()) prison_until=-1;
                 else if(match_time>=prison_until) {
                     // Out the gate, free.
-                    const Vector3 out=prison_at(0,-46);
+                    const Vector3 out=prison_at(world::prison::release.x,world::prison::release.y);
                     player.position={out.x,out.y+1,out.z};player.vertical_velocity=0;
                     prison_until=-1;
                     career.released();
@@ -8412,9 +8410,9 @@ void Renderer::run() {
                         if(!campaign.picked_up) {
                             campaign.picked_up=true;
                             const bool gang=career.state().side==game::career::Side::Gang;
-                            const Vector3 ron=floor_at(prison_at(2.2F,-48));
+                            const Vector3 ron=floor_at(prison_at(2.2F,-53));
                             place_ron(ron,facing(ron,out));
-                            park_ron_truck(floor_at(prison_at(-4,-52)),world::layout::prison_yaw+90);
+                            park_ron_truck(floor_at(prison_at(-4,-57)),world::layout::prison_yaw+90);
                             const auto& pickup=game::campaign::Story::pickup_lines(gang);
                             ron_pending.assign(pickup.begin(),pickup.end());ron_pending_home=true;
                             if(gang) {campaign.ultimatum=true;campaign.ultimatum_left=game::campaign::Story::ultimatum_seconds;}
@@ -9286,7 +9284,7 @@ void Renderer::run() {
                                 TraceLog(LOG_INFO,"OUTLAND dev heist: on the prison road");
                             }
                             if(leg==2 && prison_tour.line<0 && career.state().prison_toured && vehicles.driver()) {
-                                move_car(prison_at(0,-44));leg=3;
+                                move_car(prison_at(world::prison::intake.x,world::prison::intake.y));leg=3;
                                 TraceLog(LOG_INFO,"OUTLAND dev heist: at the gate");
                             }
                         }
