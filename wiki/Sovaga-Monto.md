@@ -47,3 +47,4 @@ and at the summit.
 - [[Sovaĝejo|Sovagejo]]
 - [[Supra Sovaĝejo|Supra-Sovagejo]]
 - [[Regions of Verda|Regions-of-Verda]]
+- [[Borda Vojo|Borda-Vojo]]

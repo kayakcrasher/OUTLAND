@@ -146,3 +146,27 @@ and geographical relationships.
 - [[Republic of Verda|Verda]]
 - [[Verdan Culture|Verdan-Culture]]
 - [[Documentation Standard|Documentation-Standard]]
+
+## La Vojo de Totaleco
+
+The Path of Totality establishes the central
+narrative conflict of OUTLAND.
+
+- The Five Brotherhoods seek criminal supremacy.
+- The state seeks to dismantle organized crime.
+- Major public expansions of the state prison
+  precede the campaign outcomes.
+- Police and gangster victories transform Verda.
+- Only La Verda Mano may survive institutionally
+  as a legitimate cultural society.
+- La Mano's fracture follows the police victory.
+- Conditional pardons require abandonment of
+  criminal activity.
+- Campaign endings remain conditional futures.
+- Civilian careers remain independent of the
+  central conflict.
+
+Territorial thresholds and detailed campaign
+mechanics remain unresolved.
+
+See [[La Vojo de Totaleco]].

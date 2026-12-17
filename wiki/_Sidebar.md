@@ -29,6 +29,7 @@
 - [[Sovaĝejo|Sovagejo]]
 - [[Sovaĝa Monto|Sovaga-Monto]]
 - [[Supra Sovaĝejo|Supra-Sovagejo]]
+- [[Borda Vojo|Borda-Vojo]]
 - [[Fajrejo]]
 
 **National History and Brotherhoods**
@@ -59,6 +60,7 @@
 - [[Verda Transporto|Verda-Transporto]]
 - [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]]
 - [[Picolando]]
+- [[Marnafto]]
 
 **Sports**
 - [[La Verda Basballigo|La-Verda-Basballigo]]
@@ -86,3 +88,5 @@
 
 - [[History of Verda|History-of-Verda]]
 - [[Baseball Simulation|Baseball-Simulation]]
+
+- [[La Vojo de Totaleco]]

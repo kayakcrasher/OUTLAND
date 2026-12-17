@@ -34,3 +34,4 @@ wider Sovaĝejo community.
 
 - [[Sovaĝejo|Sovagejo]]
 - [[Sovaĝa Monto|Sovaga-Monto]]
+- [[Borda Vojo|Borda-Vojo]]
