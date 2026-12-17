@@ -57,7 +57,7 @@ private:
     // (`level`: the roadway it stands on): a car on the ring's deck passes over the spoke's.
     // `top`: the height its drawn top stands at (anything clear of it - a car flying off the ring's
     // embankment, over a guardrail - passes over); unknown, it stops everything at its level.
-    struct Run { Vector2 a, b; float y{0}; bool level{false}; bool wall{false}; float top{1e9F}; };
+    struct Run { Vector2 a, b; float y{0}; bool level{false}; bool wall{false}; float top{1e9F}; float top_b{-1e9F}; };   // (top_b: at b, the top sloping between; unset, level)
     [[nodiscard]] bool hit(Vector3 p, float radius, bool walls) const;
     void add_run(Run run);
     void islands();

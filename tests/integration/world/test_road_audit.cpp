@@ -8,6 +8,7 @@
 #include "outland/world/roads/RoadGraph.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -156,7 +157,12 @@ int main() {
                             return h.type == world::RoadType::Highway && to_segment(p, h.start, h.end) < world::highways::median_half + world::highways::barrier_half + car->width * .5F + car->length * .25F + .3F;   // (the junction runs at a slant: a long body reaches further)
                         }))
                         continue;
-                    p.y = world::physics::WorldCollision::ground_height({p.x, 400, p.z}, 400, region);
+                    // On the road's own surface: the land, or a ring bridge's deck for the ring road
+                    // over it (seen from just above it - not from the sky, which lands on a street
+                    // light's arm).
+                    float feet = world::terrain::TerrainHeight::sample(p.x, p.z);
+                    if (float deck = 0; world::highways::deck(p.x, p.z, deck, &dir)) feet = deck;
+                    p.y = world::physics::WorldCollision::ground_height({p.x, feet + .5F, p.z}, feet + .5F, region);
                     if (!vehicles.blocked(region, p, yaw, *car, 1)) continue;
                     // Something solid (not just a steep pitch, which the grading answers for).
                     bool solid = false;

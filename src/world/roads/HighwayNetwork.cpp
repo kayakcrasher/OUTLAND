@@ -498,7 +498,7 @@ void Network::islands() {
                     const Vector2 here = ring_point(side * t, lateral * (grade_flat + 1.6F));
                     if (high - low < .4F) {open = false; continue;}
                     // (Its top is the ring's edge, as drawn: a car on the ring drives - or flies - off it.)
-                    if (open) add_run({from, here, low_from, true, true, std::max(high_from, high) + .15F});
+                    if (open) add_run({from, here, low_from, true, true, high_from + .15F, high + .15F});
                     from = here; low_from = low; high_from = high; open = true;
                 }
             }
@@ -532,10 +532,11 @@ bool Network::hit(Vector3 p, float radius, bool walls) const {
         const auto& run = runs_[static_cast<std::size_t>(i)];
         if (walls && !run.wall) continue;
         if (run.level && std::abs(p.y - run.y) > 3) continue;   // above or below this one
-        if (p.y > run.top - .3F) continue;                        // over its top (a step's grace)
         const Vector2 d = sub(run.b, run.a), q{p.x - run.a.x, p.z - run.a.y};
         const float l2 = dot(d, d);
         const float t = l2 < 1e-6F ? 0 : std::clamp(dot(q, d) / l2, 0.0F, 1.0F);
+        const float top = run.top_b > -1e8F ? run.top + (run.top_b - run.top) * t : run.top;
+        if (p.y > top - .3F) continue;                            // over its top (a step's grace)
         if (std::hypot(q.x - d.x * t, q.y - d.y * t) < radius + barrier_half) return true;
     }
     return false;

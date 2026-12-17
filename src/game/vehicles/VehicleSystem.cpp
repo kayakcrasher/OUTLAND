@@ -723,7 +723,22 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
                 // Another vehicle in the way: momentum goes into it. A heavy one (a rig, a bus)
                 // shoves a car aside and barely slows; a car into a rig mostly stops. The one
                 // struck is woken and slides off along the push.
-                if (const int other = vehicle_hit(r, p, yaw, *d, scale, v.id); other >= 0 && travel > 1.5F) {
+                const int other = vehicle_hit(r, p, yaw, *d, scale, v.id);
+                // Against another vehicle already (or its tail swinging into it on the turn) and
+                // moving away from it: free to go. (Two cars nose to tail after a turn met each
+                // other in every move, pinned there for good, their speeds pumping each other up.)
+                if (other >= 0) {
+                    const Vector3 there = vehicles_[static_cast<std::size_t>(other)].position;
+                    const bool against = vehicle_hit(r, a->position, a->rotation_y, *d, scale, v.id) == other ||
+                                         vehicle_hit(r, a->position, yaw, *d, scale, v.id) == other;
+                    if (against && distance(p, there) > distance(a->position, there) + 1e-4F) {
+                        a->position = p;
+                        a->rotation_y = yaw;
+                        changed = true;
+                        continue;
+                    }
+                }
+                if (other >= 0 && travel > 1.5F) {
                     auto &o = vehicles_[static_cast<std::size_t>(other)];
                     auto *oa = asset(r, o.id);
                     const auto *od = oa ? definition(*oa) : nullptr;

@@ -64,6 +64,9 @@ inline bool in_cellar(float x, float z) {
 }
 // The basement floor's height in the world (under the cellar).
 inline float cellar_floor() { return hq_ground() + level(-1); }
+// The gold panel on the lintel over the main doors, where the name goes (its face, in the model's
+// frame: the frontispiece's piers stand 1.2 m proud of the front).
+inline constexpr Vector3 hq_name_board{0, 3.8F, -11.2F};
 
 // ---- the headquarters' garage: round the corner on the avenue west of it, its doors to the street
 inline constexpr Vector3 garage_origin{-66.5F, 0, -205};
