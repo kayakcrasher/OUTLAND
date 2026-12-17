@@ -15746,6 +15746,10 @@ ASSET "creator_city_suda_rowing_boats_kit1" 4 "assets/verda/city/suda/rowing_boa
 ASSET "creator_city_suda_rowing_boats_kit2" 4 "assets/verda/city/suda/rowing_boats.glb" 72.4499969 -32.25 2172.19995 3.70000005 0.949999988 5 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_suda_breakwater_kit1" 4 "assets/verda/city/suda/breakwater.glb" 91.8292847 -43 2189.61499 76.3300018 20.2000008 103.230003 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_lighthouse_kit1" 0 "assets/verda/city/suda/lighthouse.glb" 119 -29 2229 9.80000019 31.2000008 9.80000019 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_pizzeria_forecourt_kit1" 5 "assets/verda/city/civic/pizzeria_forecourt.glb" -182.300003 -0.600000024 26 17.2000008 0.769999981 7 -90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_pizzeria_forecourt_kit2" 5 "assets/verda/city/civic/pizzeria_forecourt.glb" -1770 13.457366 579.299988 17.2000008 0.769999981 7 -0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_pizzeria_forecourt_kit3" 5 "assets/verda/city/civic/pizzeria_forecourt.glb" -138.367752 5.4000001 -1766.82971 17.2000008 0.769999981 7 -177.797363 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_pizzeria_forecourt_kit4" 5 "assets/verda/city/civic/pizzeria_forecourt.glb" 170.699997 5.4000001 1780 17.2000008 0.769999981 7 -90 255 255 255 255 80 80 80 255 0
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1

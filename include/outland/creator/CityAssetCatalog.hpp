@@ -126,6 +126,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_armo_shirt", .name = "Armo shirt, folded", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/props/armo_shirt.glb", .thumbnail_path = "", .footprint = {0.32F, 0.24F, 0.06F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_pizzeria_forecourt", .name = "Picolando - the front: sidewalk, walkway to the door, the delivery cars' lay-by", .category = CreatorAssetCategory::Road,
+        .model_path = "assets/verda/city/civic/pizzeria_forecourt.glb", .thumbnail_path = "", .footprint = {17.20F, 7.00F, 0.77F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_pizzeria", .name = "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/pizzeria.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 8.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

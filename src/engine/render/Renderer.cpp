@@ -966,6 +966,7 @@ void Renderer::run() {
     bool ron_pending_home=false;   // ...and then he drives the player home (the prison gate)
     struct UncleRon { Vector3 at{}; float yaw{0}; bool placed{false}; } uncle_ron;
     constexpr int uncle_ron_bot=940001;
+    constexpr int pizza_clerk_bot=940100;   // Picolando's counter clerks (one per pizzeria)
     constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
     float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
     int ron_home=-1;                 // index into homes_for_sale
@@ -3010,6 +3011,21 @@ void Renderer::run() {
                             homes.push_back({"the "+family[i]+" household",place.door,-1});
                         }
                         pizza_world=game::pizza::make_world(world::picolando::find(verda_region),std::move(homes));
+                        // Behind each pizzeria's counter, across it from where you talk: the clerk, always there.
+                        {
+                            const auto shops=world::picolando::find(verda_region);
+                            for(std::size_t k=0;k<shops.size() && k<8;++k) {
+                                const int id=pizza_clerk_bot+static_cast<int>(k);
+                                const Vector3 at=floor_at(shops[k].at(-1.0F,0,1.15F));
+                                const float yaw=facing(at,shops[k].at(-1.0F,0,-1.2F));
+                                if(npcs.find_bot(id)>=0) {npcs.set_bot(id,at,yaw,100,characters::NpcState::Idle);continue;}
+                                std::string body="character_05";
+                                for(std::uint64_t n=0;n<40;++n)
+                                    if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,9300+k*17+n*13);
+                                       d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
+                                npcs.spawn_bot(id,body,at,yaw);
+                            }
+                        }
                         if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
                         if(pizza_fleet.build(verda_region,vehicles,pizza_world,&character_registry,session_seed)) pizza_fleet.start(verda_region,vehicles);
                         TraceLog(LOG_INFO,"OUTLAND Picolando: %d pizzerias, %d households, %d drivers",static_cast<int>(pizza_world.shops.size()),
@@ -4709,7 +4725,7 @@ void Renderer::run() {
                     here=true;
                     if(store_prompt.empty())
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
-                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the counter");
+                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
                     if(touch_ui && store_prompt.rfind("E - ",0)==0) store_prompt="USE - "+store_prompt.substr(4);
                 }
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !here) {
@@ -4745,7 +4761,7 @@ void Renderer::run() {
                     else if(arrestable(feet)>=0) store_prompt="E - Arrest him";
                     else if(const int counter=pizza.at_counter(feet,pizza_world);counter>=0)
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
-                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the counter");
+                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
                     else if(depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F)
                         store_prompt=!trucking.hired() ? "E - Ask the boss of Verda Transporto for work" :
                             trucking.job().stage==game::freight::HaulStage::Report ? "E - Report in for your pay" : "E - Talk to the boss";

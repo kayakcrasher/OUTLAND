@@ -66,5 +66,6 @@ int main(int argc, char** argv) {
     std::cout << '\n';
     std::cout << "Domaro " << (report.domaro_built ? "at (" + std::to_string(static_cast<int>(report.domaro.x)) + ", " + std::to_string(static_cast<int>(report.domaro.z)) + ")" : std::string("NOT built")) << '\n';
     std::cout << "Suda Haveno harbour " << (report.suda_harbour ? "built" : "NOT built") << '\n';
+    std::cout << "Picolando fronts paved: " << report.pizzeria_fronts << '\n';
     return 0;
 }

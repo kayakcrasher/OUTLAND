@@ -2596,6 +2596,30 @@ def pizzeria():
 
 
 
+def pizzeria_forecourt():
+    """Picolando's front, laid in front of each pizzeria (same origin and front, -Z): a raised
+    sidewalk along the shop front with a granite kerb, a red-brick walkway from the street
+    straight to the door, and an asphalt lay-by with white bay lines where the Kurieroj stand
+    nose out (bays at x = -4.6, 2.5, 5.1; their centres 8.4 m out). 17.2 x 7 m; the slabs go
+    0.6 m down so a slope never shows under them. Not solid: kerbs are stepped over."""
+    b = Builder()
+    b.material("asphalt", asphalt(), 4, 4)
+    b.material("pavers", pavers(), 3, 3)
+    b.material("brick", checker((150, 62, 44), (166, 76, 54), 16, 611), 1.2, 1.2)
+    b.material("kerb", flat((150, 150, 146), 4), 1, 1)
+    b.material("line", flat((236, 236, 228), 1), 1, 1)
+    hw, street, shop, walk = 8.6, -11.4, -4.4, -6.0
+    b.solid((-hw, -.6, street), (hw, .05, walk), "asphalt")                   # the lay-by
+    b.solid((-hw, -.6, walk), (hw, .16, shop), "pavers")                      # the sidewalk along the front
+    b.solid((-hw, -.6, walk - .14), (hw, .17, walk), "kerb")                  # its kerb
+    b.solid((-1.3, .05, street), (1.3, .07, walk - .14), "brick")             # the walkway to the door
+    b.solid((-1.36, .05, street), (-1.3, .075, walk - .14), "kerb")
+    b.solid((1.3, .05, street), (1.36, .075, walk - .14), "kerb")
+    for x in (-5.9, -3.3, 1.2, 3.8, 6.4):                                     # the bays
+        b.solid((x - .06, .05, -10.8), (x + .06, .06, walk - .3), "line")
+    return b
+
+
 def supermarket():
     """Freŝa, the island's supermarket chain (modular, one tall storey, enterable; front -Z):
     white cladding over a green plinth, a green fascia with an orange stripe, a tall glass
@@ -6341,6 +6365,7 @@ def kit():
     add("civic/gun_shop.glb", gun_shop(), "city_gun_shop", "Armilejo - gun shop (modular, enterable, flags and Armo the armadillo mascot on the roof)", "Building", 12.2, 9.2, 12.6)
     add("props/armo_plush.glb", armo_plush(), "city_armo_plush", "Armo plush - the Armilejo armadillo as a soft toy", "BuildingPart", 6.22, 3.61, 4.95)
     add("props/armo_shirt.glb", armo_shirt_folded(), "city_armo_shirt", "Armo shirt, folded", "BuildingPart", .32, .24, .06)
+    add("civic/pizzeria_forecourt.glb", pizzeria_forecourt(), "city_pizzeria_forecourt", "Picolando - the front: sidewalk, walkway to the door, the delivery cars' lay-by", "Road", 17.2, 7.0, .77)
     add("civic/pizzeria.glb", pizzeria(), "city_pizzeria", "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", "Building", 12.2, 9.2, 8.8)
     add("civic/supermarket.glb", supermarket(), "city_supermarket", "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", "Building", 30.8, 30.6, 11.8)
     for style, name in (("popolko", "Verda Popolko 98.1"), ("kantrio", "Radio Sovaĝejo 102.5"), ("roko", "Espera Roko 105.9"), ("disko", "Luma Disko 94.3")):

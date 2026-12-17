@@ -26,6 +26,7 @@ struct WorldKitReport {
     int north_blocks{0}, north_buildings{0}, l_stations{0}, l_bents{0};   // Norda Kvartalo and La Levita (world::north)
     bool sky_tower{false};   // Kristala Turo (world::tower)
     std::vector<Vector3> pizzerias;   // Picolando's (design origins)
+    int pizzeria_fronts{0};           // Picolando fronts paved (sidewalk, walkway, lay-by)
     std::vector<Vector3> supermarkets;   // Freŝa's (design origins)
     int garden_buildings{0}, garden_homes{0};   // Ĝardenkvartalo (world kit garden_quarter())
     int east_blocks{0}, east_homes{0};   // the Chicago blocks east of La Levita (world kit east_blocks())

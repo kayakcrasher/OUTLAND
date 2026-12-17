@@ -24,6 +24,11 @@
 namespace outland::world::picolando {
 
 inline constexpr const char* model = "assets/verda/city/civic/pizzeria.glb";
+// The front laid before each (same origin and yaw): the sidewalk along the shop, the walkway to the
+// door and the lay-by, paved (no grass grows on it: FoliageSystem).
+inline constexpr const char* forecourt = "assets/verda/city/civic/pizzeria_forecourt.glb";
+// Its paving in the model's frame: x within +-forecourt_half_x, z from forecourt_z0 to forecourt_z1.
+inline constexpr float forecourt_half_x = 8.6F, forecourt_z0 = -11.4F, forecourt_z1 = -4.4F;
 // The model's bounds' centre (its local z: the awnings reach further forward than the back wall):
 // where the kit stores it, against its design origin.
 inline constexpr float centre_z = -.47F;

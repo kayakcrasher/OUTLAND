@@ -3771,6 +3771,26 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
+// Picolando's fronts (added after the harbour, so every older piece keeps its id): before each
+// pizzeria, at its own design origin, the paved sidewalk, walkway and lay-by
+// (civic/pizzeria_forecourt.glb) where there was bare grass.
+void pizzeria_forecourts(Kit& kit, world::VerdaRegion& region) {
+    namespace pl = world::picolando;
+    const auto* mesh = world::physics::MeshCollisionLibrary::get(pl::model);
+    if (!mesh) return;
+    const float cx = (mesh->source_min.x + mesh->source_max.x) * .5F, cz = (mesh->source_min.z + mesh->source_max.z) * .5F;
+    std::vector<std::pair<Vector3, float>> shops;
+    for (const auto& town : region.settlements())
+        for (const auto& asset : town.assets) {
+            if (asset.model_path != pl::model) continue;
+            const float a = asset.rotation_y * DEG2RAD;
+            shops.push_back({{asset.position.x - (cx * std::cos(a) + cz * std::sin(a)), asset.position.y - mesh->source_min.y,
+                              asset.position.z - (-cx * std::sin(a) + cz * std::cos(a))}, asset.rotation_y});
+        }
+    for (const auto& [origin, yaw] : shops)
+        if (kit.put(pl::forecourt, origin, yaw, false, false)) ++kit.report.pizzeria_fronts;
+}
+
 // ------------------------------------------------------------------ Freŝa
 // The supermarket chain (world/Supermarkets.hpp): one in each of the three biggest cities - Verda
 // City, Roka, Porto Luma - facing a paved street near the middle of town on level ground (city
@@ -4616,6 +4636,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     castle_houses(kit, region);
     housing_project(kit, region);
     suda_harbour(kit, region);
+    pizzeria_forecourts(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);
