@@ -3,6 +3,7 @@
 #include "outland/characters/CharacterRegistry.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/MountainRoad.hpp"
+#include "outland/world/Picolando.hpp"
 #include "outland/world/SovagejoCounty.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
@@ -192,6 +193,15 @@ void build_places(Island& island,const world::VerdaRegion& region) {
             place.interior=marker.position;place.building_yaw=marker.rotation_y;place.building_size={3,3,3};
             place.door=door_position(marker.position,{0,0,0},marker.rotation_y,2.0F);
             place.kind=kind_of(marker.purpose);
+            // Picolando: the marker is just inside the door, but the place is the whole front room
+            // (11.5 x 4 m between the door and the counter) - eaters sit about it, not on the mat.
+            for(const auto& model:owner.assets) {
+                if(model.id!=place.model_id || !model.model_path.ends_with("civic/pizzeria.glb")) continue;
+                const float a=marker.rotation_y*DEG2RAD,in=world::picolando::dining_z-world::picolando::door.y;
+                place.interior={marker.position.x+std::sin(a)*in,marker.position.y,marker.position.z+std::cos(a)*in};
+                place.building_size=world::picolando::dining_size;
+                break;
+            }
             // The marker in Registaro de Verda's hall: the whole hall (24 x 22 m behind the portico)
             // is the workplace, and the island's parliament keeps a full house.
             for(const auto& seat:owner.assets) {
