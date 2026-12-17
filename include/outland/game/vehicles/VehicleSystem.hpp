@@ -66,6 +66,9 @@ class VehicleSystem {
     [[nodiscard]] bool showroom_open() const { return showroom_open_; }
     bool enter(world::VerdaRegion &region, int index, Vector3 player);
     bool exit(world::VerdaRegion &region, Vector3 &destination, bool forced = false);
+    // The driven boat lies alongside a quay, jetty, breakwater or beach: where USE would step
+    // ashore (false out at sea, or not in a boat).
+    bool landing(const world::VerdaRegion &region, Vector3 &out) const;
     bool update(float dt, VehicleInput input, world::VerdaRegion &region, Vector3 player,
                 bool paused = false);
     combat::BulletHit trace(const world::VerdaRegion &region, Vector3 start, Vector3 end,

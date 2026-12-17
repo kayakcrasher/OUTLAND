@@ -56,7 +56,7 @@ chest-deep at the surface ("Swimming - SPACE at a quay or a ladder to climb out"
 - To climb out, face a quay, a jetty or a ladder and press **SPACE/JUMP**. Any floor within 1.9 m
   ahead of you, up to 4.6 m above the water, is climbed onto. Swimming into a low quay or a beach also
   walks you out.
-- Swimmers and boats can go out to 450 m past the shoreline (`WorldCollision::sea_reach`). Cars
+- Swimmers and boats can go out to 1,500 m past the shoreline (the deep sea for fishing starts 400 m off the land) (`WorldCollision::sea_reach`). Cars
   still can't drive into the sea.
 
 ## How it works (for the code)

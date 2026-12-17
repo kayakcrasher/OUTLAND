@@ -34,7 +34,7 @@ for item in items:
     # pick up off the ground may come out giant.
     size=float(item['size'])
     limit={'food':.3,'water':.35,'medical':.3,'ammo':.3,'weapon':1.3,'utility':2.4,'container':1.0,'furniture':2.9}[item['category']]
-    if item['id'].startswith('fish_'): limit=.9   # a cod or an eel is longer than a can of beans
+    if item['id'].startswith('fish_'): limit=2.5  # a cod is longer than a can of beans, a tuna or a shark longer than you
     assert .03<=size<=limit,f"{item['id']} is {size} m long (at most {limit} m for {item['category']})"
 with (PACK/'gameplay/loot_tables.tsv').open(newline='') as stream:
     tables=list(csv.DictReader(stream,delimiter='\t'))

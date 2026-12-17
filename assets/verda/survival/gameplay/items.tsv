@@ -107,3 +107,13 @@ fish_skombro	Skombro (mackerel)	food	assets/verda/fishing/fish_skombro.glb	10	0.
 fish_haringo	Haringo (herring)	food	assets/verda/fishing/fish_haringo.glb	10	0.26	eat	12		0		0	0
 fish_moruo	Moruo (cod)	food	assets/verda/fishing/fish_moruo.glb	10	0.72	eat	45		0		0	0
 fish_angilo	Angilo (eel)	food	assets/verda/fishing/fish_angilo.glb	10	0.8	eat	30		0		0	0
+fish_sardino	Sardino (sardine)	food	assets/verda/fishing/fish_sardino.glb	20	0.18	eat	6		0		0	0
+fish_marlupo	Marlupo (sea bass)	food	assets/verda/fishing/fish_marlupo.glb	10	0.65	eat	60		0		0	0
+fish_orbremo	Orbremo (gilt-head bream)	food	assets/verda/fishing/fish_orbremo.glb	10	0.42	eat	50		0		0	0
+fish_polpo	Polpo (octopus)	food	assets/verda/fishing/fish_polpo.glb	10	0.6	eat	55		0		0	0
+fish_barakudo	Barakudo (barracuda)	food	assets/verda/fishing/fish_barakudo.glb	5	1.1	eat	50		0		0	0
+fish_diablofiso	Diablofiŝo (monkfish)	food	assets/verda/fishing/fish_diablofiso.glb	3	1.0	eat	80		0		0	0
+fish_blusarko	Bluŝarko (blue shark)	food	assets/verda/fishing/fish_blusarko.glb	1	2.4	eat	160		0		0	0
+fish_tinuso	Tinuso (bluefin tuna)	food	assets/verda/fishing/fish_tinuso.glb	1	2.2	eat	450		0		0	0
+fish_glavfiso	Glavfiŝo (swordfish)	food	assets/verda/fishing/fish_glavfiso.glb	1	2.4	eat	380		0		0	0
+fish_sunfiso	Sunfiŝo (ocean sunfish)	food	assets/verda/fishing/fish_sunfiso.glb	1	1.8	eat	250		0		0	0

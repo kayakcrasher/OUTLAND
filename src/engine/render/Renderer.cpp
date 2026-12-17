@@ -823,6 +823,20 @@ void Renderer::run() {
     bool fish_fire_was=false;
     game::fishing::Water fish_water=game::fishing::Water::Beach;
     float fish_yaw=0;   // which way the cast goes (the player's facing when it left the hands)
+    // Fishing from a boat (docs/fishing.md): stopped out at sea, USE takes the rod out; the player
+    // stands at her rail (on the side the cast goes) and is still her skipper.
+    bool boat_fish=false;
+    Vector3 boat_fish_at{};   // where the angler stands (feet + 1, like player.position)
+    // Each boat's fish hold (game::fishing::hold_room): every catch from a boat goes in hers first,
+    // then the bag. Sold at a Boatejo's kiosk, at the Fiŝmerkato's price, while she lies in one of
+    // its slips. Keyed by the boat's vehicle id.
+    struct HeldFish { game::fishing::Species species; float kg; };
+    std::unordered_map<std::string,std::vector<HeldFish>> fish_holds;
+    const auto hold_used=[&](const std::string& boat) {
+        int used=0;
+        if(const auto it=fish_holds.find(boat);it!=fish_holds.end()) for(const auto& f:it->second) used+=game::fishing::hold_space(f.species);
+        return used;
+    };
     // Is there open water at (x,z), below a body standing at `from_y`? (No deck, no ground over the sea.)
     const auto fish_water_at=[&](float x,float z,float from_y) {
         const float g=world::physics::WorldCollision::ground_height({x,from_y+2,z},from_y+2,verda_region);
@@ -835,6 +849,23 @@ void Renderer::run() {
         if((x>40 && x<360 && z>2080 && z<2260) || std::hypot(x-L::fishers_jetty.x,z-L::fishers_jetty.z)<80) return game::fishing::Water::Harbour;
         if(stand_y>L::sea_level+6) return game::fishing::Water::Rocks;   // casting off a height: rock below
         return game::fishing::Water::Beach;
+    };
+    // Out at sea from a boat: how far the nearest land is decides the open sea or the deep sea
+    // (the sea floor is level, so it is distance, not depth). Near the shore, the shore's water.
+    const auto fish_sea_kind=[&](float x,float z,float stand_y) {
+        namespace F=game::fishing;
+        const float sea=world::layout::sea_level;
+        float nearest=1e9F;
+        for(const float r:{30.0F,60.0F,90.0F,F::open_sea_from,200.0F,300.0F,F::deep_sea_from}) {
+            for(int k=0;k<12 && nearest>r;++k) {
+                const float a=static_cast<float>(k)*PI/6;
+                if(world::terrain::TerrainHeight::sample(x+std::cos(a)*r,z+std::sin(a)*r)>sea-1) nearest=r;
+            }
+            if(nearest<=r) break;
+        }
+        if(nearest>=F::deep_sea_from) return F::Water::Deep;
+        if(nearest>=F::open_sea_from) return F::Water::Open;
+        return fish_water_kind(x,z,stand_y);
     };
     characters::AnimationController crowd_pose,cheer_pose,brawl_pose,field_pose,run_pose,walk_pose;
     // Each ballplayer's own gait and facing (by park, side, role and index): strides that match how
@@ -1567,6 +1598,11 @@ void Renderer::run() {
     if(!vehicle_registry.load((std::string(character_root)+"/assets/verda/vehicles/vehicle_manifest.tsv"),vehicle_error))
         TraceLog(LOG_ERROR,"Vehicle catalog: %s",vehicle_error.c_str());
     game::vehicles::VehicleSystem vehicles(vehicle_registry);
+    const auto hold_room_of=[&](const std::string& boat) {
+        const auto* a=vehicles.asset(verda_region,boat);
+        const auto* d=a ? vehicles.definition(*a) : nullptr;
+        return d && d->boat() ? game::fishing::hold_room(d->length) : 0;
+    };
     game::vehicles::VehicleRenderer vehicle_renderer;
     // Over the parking garage a car rides its decks and ramps: the highest floor of it within a
     // metre above the wheels (WorldCollision::ground_height); everywhere else, the terrain.
@@ -5111,6 +5147,11 @@ void Renderer::run() {
             namespace autos=game::autos;
             auto& wallet=loot_session.economy();
             const auto kr=[](int n){return std::to_string(n)+" kr";};
+            // What the Fiŝmerkato pays for a fish (the hold's catch is sold at its price).
+            const auto fish_price=[&](const char* item) {
+                for(const auto& o:economy.offers()) if(o.kind=="fishmarket" && o.item==item) return o.sell;
+                return 0;
+            };
             // The cars the player bought: back where they were left, as they were fitted.
             const auto store_owned=[&]() {
                 wallet.cars.clear();
@@ -5133,6 +5174,12 @@ void Renderer::run() {
             const auto vehicle_name=[&](const std::string& definition)->std::string {
                 const auto* d=vehicles.registry().find(definition);
                 return d && !d->name.empty() ? d->name : definition;
+            };
+            // In a menu row beside its price: without the "Verda " every boat's name starts with.
+            const auto short_name=[&](const std::string& definition) {
+                auto name=vehicle_name(definition);
+                if(name.starts_with("Verda ")) name.erase(0,6);
+                return name;
             };
             // A boat into the first free slip at marina `m` that takes her (out of storage, or new).
             const auto launch=[&](autos::OwnedCar& c,int m)->bool {
@@ -5375,7 +5422,7 @@ void Renderer::run() {
                     if(site.boatyard) {rows.push_back({"Buy a boat","the Boatfarejo: a rowing boat, a dinghy or a trawler","",true});storage_rows.push_back(-1);}
                     for(std::size_t j=0;j<owned_cars.size();++j)
                         if(berthed(owned_cars[j],std::max(marina_open,0))) {
-                            rows.push_back({"Store your "+vehicle_name(owned_cars[j].definition),"lifted out and kept in the shed - launch her at any Boatejo","Free",true});
+                            rows.push_back({"Store: "+short_name(owned_cars[j].definition),"lifted out and kept in the shed - launch her at any Boatejo","Free",true});
                             storage_rows.push_back(static_cast<int>(j));
                         }
                     for(std::size_t j=0;j<owned_cars.size();++j) {
@@ -5383,8 +5430,26 @@ void Renderer::run() {
                         const auto* d=vehicles.registry().find(c.definition);
                         if(c.stored.empty() || !d || !d->boat()) continue;
                         const auto* kept=world::marina::find(c.stored);
-                        rows.push_back({"Launch your "+vehicle_name(c.definition),std::string("kept at ")+(kept ? std::string(kept->name) : c.stored),"Free",true});
+                        rows.push_back({"Launch: "+short_name(c.definition),std::string("kept at ")+(kept ? std::string(kept->name) : c.stored),"Free",true});
                         storage_rows.push_back(static_cast<int>(j));
+                    }
+                    {
+                        // The holds of the boats lying in this Boatejo's slips (and any catch elsewhere).
+                        int fish=0,total=0,away=0;
+                        for(const auto& [boat,hold]:fish_holds) {
+                            const auto* a=vehicles.asset(verda_region,boat);
+                            const bool here=a && site.slip_at(a->position)>=0;
+                            for(const auto& f:hold) {
+                                if(here) {++fish;total+=fish_price(game::fishing::info(f.species).item);} else ++away;
+                            }
+                        }
+                        if(fish>0) {
+                            rows.push_back({"Sell your catch",TextFormat("%d fish - the Havenestro sends them up to the Fiŝmerkato",fish),kr(total),true});
+                            storage_rows.push_back(-3);
+                        } else if(away>0) {
+                            rows.push_back({"Your catch is out on the water",TextFormat("%d fish in a hold - bring her into a slip here to sell them",away),"",false});
+                            storage_rows.push_back(-4);
+                        }
                     }
                     if(rows.empty()) rows.push_back({"Nothing of yours here","tie a boat up in a slip to keep her","",false});
                     break;
@@ -5634,6 +5699,20 @@ void Renderer::run() {
                     auto* c=j>=0 && j<static_cast<int>(owned_cars.size()) ? &owned_cars[static_cast<std::size_t>(j)] : nullptr;
                     if(motor_screen==MotorScreen::Marina) {
                         if(j==-1) open_motor(MotorScreen::Boats,0);
+                        else if(j==-3) {
+                            // The hold's catch, at the Fiŝmerkato's price.
+                            const auto& site=world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))];
+                            int fish=0,total=0;
+                            for(auto& [boat,hold]:fish_holds) {
+                                const auto* a=vehicles.asset(verda_region,boat);
+                                if(!a || site.slip_at(a->position)<0) continue;
+                                for(const auto& f:hold) {++fish;total+=fish_price(game::fishing::info(f.species).item);}
+                                hold.clear();
+                            }
+                            wallet.money+=total;loot_session.changed();
+                            motor_menu.set_status(TextFormat("%d fish sold - %d kr",fish,total));
+                            open_motor(MotorScreen::Marina,0);
+                        }
                         else if(c && c->stored.empty()) {
                             // Into the shed: off the water, kept until launched at any marina.
                             if(autos::in_storage(owned_cars)>=autos::max_stored) motor_menu.set_status("Storage is full: 20 kept already");
@@ -5781,7 +5860,24 @@ void Renderer::run() {
             } else if(vehicles.driver()){
                 // (Not on the press that got you in, or a second tap right after it: a double tap
                 // on USE used to drop you straight back out.)
+                Vector3 shore{};
+                const auto* boat=vehicles.asset(verda_region,vehicles.driver()->id);
+                const auto* boat_def=boat ? vehicles.definition(*boat) : nullptr;
                 if(GetTime()-entered_at<.75) {}
+                // Fishing from her: USE puts the rod away (you're back at the helm).
+                else if(boat_fish) {
+                    boat_fish=false;fishing.stop();
+                    interaction_message="Rod away - back at the helm";interaction_remaining=2;
+                }
+                // Stopped out at sea with a rod in the bag: the rod comes out over the side.
+                else if(boat_def && boat_def->boat() && game::rules_for(game_mode).civilian_life && std::abs(vehicles.driver()->speed)<1.5F &&
+                        loot_session.inventory().count("fishing_rod")>0 && !vehicles.landing(verda_region,shore)) {
+                    boat_fish=true;fishing.start();
+                    fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
+                    interaction_message=touch_ui ? "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, JUMP goes over the side"
+                                                 : "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, SPACE goes over the side";
+                    interaction_remaining=5;
+                }
                 else if(vehicles.exit(verda_region,exit)){player.position=Vector3Add(exit,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();interaction_message="Exited vehicle";}
                 else interaction_message="Stop and leave space beside the vehicle to exit";
             }else {
@@ -6211,6 +6307,45 @@ void Renderer::run() {
                     }
                 }
             } else stand_seat.on=false;
+            // Fishing from a boat: she lies where she stopped, the angler at her rail on the side the
+            // cast goes (turn the view to fish the other side). Throttle or steering puts the rod
+            // away and she's under way; JUMP goes over the side.
+            if(boat_fish) {
+                const auto* car=vehicles.driver();
+                const auto* a=car ? vehicles.asset(verda_region,car->id) : nullptr;
+                const auto* d=a ? vehicles.definition(*a) : nullptr;
+                namespace F=game::fishing;
+                if(!d || !d->boat() || !fishing.active() || !player_health.alive() || loot_session.inventory().count("fishing_rod")<=0) {
+                    boat_fish=false;fishing.stop();
+                } else if(std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F) {
+                    boat_fish=false;fishing.stop();
+                    interaction_message="Rod away - under way";interaction_remaining=2;
+                } else if(controls.jump) {
+                    boat_fish=false;fishing.stop();
+                    Vector3 out{};
+                    if(vehicles.exit(verda_region,out,true)) {
+                        player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
+                        interaction_message="Over the side";interaction_remaining=2;
+                    }
+                } else {
+                    if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) {
+                        const Vector3 look=Vector3Subtract(camera.target,camera.position);
+                        if(std::hypot(look.x,look.z)>.01F) fish_yaw=std::atan2(look.x,look.z);
+                    }
+                    const float turn=a->rotation_y*DEG2RAD;
+                    const Vector3 right{std::cos(turn),0,-std::sin(turn)},fore{std::sin(turn),0,std::cos(turn)};
+                    const float side=std::sin(fish_yaw)*right.x+std::cos(fish_yaw)*right.z>=0 ? 1.0F : -1.0F;
+                    // Where to stand: the trawler's afterdeck by the bulwark, the dinghy forward of
+                    // the helm seat, the rowing boat between the thwarts.
+                    float lx=side*.3F,lz=.3F,drop=.5F;
+                    if(d->length>8) {lx=side*1.4F;lz=-3.4F;drop=.8F;}
+                    else if(d->id=="boat_dinghy") {lx=side*.35F;lz=-.4F;drop=.55F;}
+                    const Vector3 seat=vehicles.seat(verda_region);
+                    boat_fish_at={a->position.x+right.x*lx+fore.x*lz,seat.y-drop+1.0F,a->position.z+right.z*lx+fore.z*lz};
+                    player.position=boat_fish_at;
+                    player.vertical_velocity=0;
+                }
+            }
             // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
             // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive() && !swimming &&
@@ -6236,7 +6371,7 @@ void Renderer::run() {
                         interaction_remaining=4;
                     }
                 }
-            } else if(fishing.active()) fishing.stop();
+            } else if(fishing.active() && !boat_fish) fishing.stop();
 #ifdef OUTLAND_DEV_TOOLS
             // OUTLAND_DEV_BOAT=boat_dinghy: once the game is up, that boat in the first free slip at
             // Suda Haveno's marina, the player at her helm (to check the boats on the water).
@@ -6244,6 +6379,20 @@ void Renderer::run() {
                 const std::string type=dev_boat;dev_boat=nullptr;
                 const auto& yard=world::marina::marinas[0];
                 const auto* def=vehicles.registry().find(type);
+                // OUTLAND_DEV_BOAT_AT="x,z,yaw": out at sea there instead (to try fishing from her).
+                if(const char* at=std::getenv("OUTLAND_DEV_BOAT_AT"); at && def) {
+                    float x=0,z=0,yaw=0;
+                    if(std::sscanf(at,"%f,%f,%f",&x,&z,&yaw)==3) {
+                        const Vector3 p{x,world::layout::sea_level,z};
+                        if(vehicles.spawn(verda_region,p,yaw,type)) {
+                            const auto id=vehicles.last_spawned();
+                            vehicles.place(verda_region,id,p,yaw);
+                            const int index=vehicles.find(id);
+                            TraceLog(LOG_INFO,"OUTLAND_DEV_BOAT_AT: %s entered %d",type.c_str(),index>=0 && vehicles.enter(verda_region,index,p) ? 1 : 0);
+                        }
+                    }
+                    def=nullptr;
+                }
                 for(int slip=0;def && slip<yard.slips();++slip) {
                     const Vector3 berth=yard.berth(slip,def->length);
                     const float yaw=yard.berth_yaw(slip);
@@ -6258,15 +6407,25 @@ void Renderer::run() {
                     break;
                 }
             }
+            // OUTLAND_DEV_HOLD=1: a tuna and a cod in the boat's fish hold (to try selling the catch).
+            if(static bool dev_hold=[]{const char* v=std::getenv("OUTLAND_DEV_HOLD");return v && *v=='1';}();dev_hold) {
+                dev_hold=false;
+                // (In the hold of the first boat of yours lying in a Suda slip, or the first boat at all.)
+                std::string boat;
+                for(const auto& c:owned_cars) if(const auto* a=c.stored.empty() ? vehicles.asset(verda_region,c.vehicle) : nullptr;
+                                                 a && world::marina::marinas[0].slip_at(a->position)>=0) {boat=c.vehicle;break;}
+                if(!boat.empty()) fish_holds[boat]={{game::fishing::Species::Tinuso,120},{game::fishing::Species::Moruo,6}};
+                TraceLog(LOG_INFO,"OUTLAND_DEV_HOLD: %s",boat.c_str());
+            }
             // OUTLAND_DEV_FISH=1: a rod and bait in the bag, and the rod out once standing still
             // (to check the pose and the HUD).
-            if(static bool dev_fish=[]{const char* v=std::getenv("OUTLAND_DEV_FISH");return v && *v=='1';}();dev_fish && GetTime()>90 && !vehicles.driver()) {
+            if(static bool dev_fish=[]{const char* v=std::getenv("OUTLAND_DEV_FISH");return v && *v=='1';}();dev_fish && GetTime()>90) {
                 dev_fish=false;
                 const int rods=loot_session.edit_inventory().add(item_registry,"fishing_rod",1);
                 const int baits=loot_session.edit_inventory().add(item_registry,"bait",10);
                 TraceLog(LOG_INFO,"OUTLAND_DEV_FISH: rod %d, bait %d",rods,baits);
                 loot_session.changed();
-                fishing.start();fish_yaw=player.yaw;
+                if(!vehicles.driver()) {fishing.start();fish_yaw=player.yaw;}
             }
 #endif
             if(fishing.active()) {
@@ -6277,6 +6436,8 @@ void Renderer::run() {
                 const int hour=static_cast<int>(island_life.empty() ? 12.0F : island_life.clock().hour());
                 if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) fish_yaw=player.yaw;
                 const auto event=fishing.update(dt,in,fish_water,hour,loot_session.inventory().count("bait")>0,fish_rng);
+                if(event==F::Event::Bite || event==F::Event::Hooked || event==F::Event::Landed || event==F::Event::Snapped || event==F::Event::Escaped || event==F::Event::Missed)
+                    TraceLog(LOG_INFO,"OUTLAND fishing: event %d (%s %.1f kg)",static_cast<int>(event),F::info(fishing.last_catch().species).name,fishing.last_catch().kg);
                 const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
                 switch(event) {
                     case F::Event::Cast:
@@ -6285,11 +6446,18 @@ void Renderer::run() {
                     case F::Event::Splash: {
                         const float x=player.position.x+ahead.x*fishing.cast_distance(),z=player.position.z+ahead.z*fishing.cast_distance();
                         if(!fish_water_at(x,z,player.position.y-1.0F)) {fishing.fail("It landed on dry ground - face the water");interaction_message=fishing.note();interaction_remaining=2.5F;}
-                        else fish_water=fish_water_kind(x,z,player.position.y-1.0F);
+                        else {
+                            fish_water=boat_fish ? fish_sea_kind(x,z,player.position.y-1.0F) : fish_water_kind(x,z,player.position.y-1.0F);
+                            TraceLog(LOG_INFO,"OUTLAND fishing: the float in the %s at %.0f %.0f",F::water_name(fish_water),x,z);
+                        }
                         break;
                     }
                     case F::Event::Bite: haptics.hit_taken(3);break;
-                    case F::Event::Hooked: haptics.hit_taken(8);interaction_message="Hooked! Hold FIRE to reel - ease off when the line's tight";interaction_remaining=3;break;
+                    case F::Event::Hooked:
+                        haptics.hit_taken(8);
+                        interaction_message=F::info(fishing.last_catch().species).heavy>=.4F ?
+                            "Something BIG! Let go when it surges, reel when it rests - it tires" : "Hooked! Hold FIRE to reel - ease off when the line's tight";
+                        interaction_remaining=4;break;
                     case F::Event::Missed: case F::Event::Snapped: case F::Event::Escaped:
                         if(event==F::Event::Snapped) haptics.hit_taken(14);
                         interaction_message=F::event_text(event);interaction_remaining=3;break;
@@ -6297,11 +6465,17 @@ void Renderer::run() {
                         const auto& fish=fishing.last_catch();
                         const auto& kind=F::info(fish.species);
                         const bool best=fish_journal.record(fish);
-                        const bool kept=loot_session.edit_inventory().add(item_registry,kind.item,1)>0;
+                        // From a boat: into her hold if it has room, else the bag.
+                        bool kept=false,held=false;
+                        if(const auto* boat=boat_fish ? vehicles.driver() : nullptr;
+                           boat && hold_used(boat->id)+game::fishing::hold_space(fish.species)<=hold_room_of(boat->id)) {
+                            fish_holds[boat->id].push_back({fish.species,fish.kg});held=true;
+                        } else if(kind.heavy<.4F || !boat_fish) kept=loot_session.edit_inventory().add(item_registry,kind.item,1)>0;
                         if(kept) loot_session.changed();
                         haptics.hit_given(false);
                         interaction_message=TextFormat("%s (%s) - %.1f kg%s%s",kind.name,kind.english,fish.kg,
-                            fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",kept ? "" : "  - no room in the bag, it went back");
+                            fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",
+                            held ? "  - in the hold" : kept ? "" : boat_fish ? "  - no room in the hold or the bag, it went back" : "  - no room in the bag, it went back");
                         interaction_remaining=4;
                         break;
                     }
@@ -6785,7 +6959,7 @@ void Renderer::run() {
             player.vertical_velocity=0;player.grounded=false;player.third_person=false;
         }
 #endif
-        if(vehicles.driver()){player.position=Vector3Add(vehicles.seat(verda_region),{0,1,0});player.vertical_velocity=0;player.grounded=false;}
+        if(vehicles.driver()){player.position=boat_fish ? boat_fish_at : Vector3Add(vehicles.seat(verda_region),{0,1,0});player.vertical_velocity=0;player.grounded=false;}
         // ====================================================
         // THE DROP: aboard, in freefall, under the canopy
         // ====================================================
@@ -9838,7 +10012,7 @@ void Renderer::run() {
                 if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,std::hash<std::string>{}(car.id))) sit(car.id,who->id);
             }
             // The player at the wheel, seen from outside (not from the cab), in their own clothes.
-            if(!mine.empty() && player.third_person && !vehicle_renderer.cab() && !riding_now) {
+            if(!mine.empty() && !boat_fish && player.third_person && !vehicle_renderer.cab() && !riding_now) {
                 const auto* asset=vehicles.asset(verda_region,mine);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(asset && type && asset->vehicle.mods[9]<2) {
@@ -10212,7 +10386,7 @@ void Renderer::run() {
                 const std::string path=std::string("assets/verda/fishing/")+kind.item+".glb";
                 if(Model* m=get_world_asset_model(path.c_str(),character_registry)) {
                     const float size=std::cbrt(std::max(fish.kg,.05F)/std::max(kind.max_kg*.5F,.05F));
-                    const float scale=std::clamp(size,.5F,1.6F);
+                    const float scale=std::clamp(size,.5F,kind.heavy>=.4F ? 1.3F : 1.6F);
                     const BoundingBox box=GetModelBoundingBox(*m);
                     const float len=(box.max.z-box.min.z)*scale;
                     const Vector3 at{bob.x,bob.y-len,bob.z};
@@ -10425,7 +10599,7 @@ void Renderer::run() {
                 game::aircraft::draw_parachute(chute,Vector3Add(player.position,{0,.55F,0}),skydiver.heading(),open,skydiver.swing(),skydiver.bank());
             }
         }
-        if (player.third_person && !driving && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
+        if ((player.third_person || boat_fish) && (!driving || boat_fish) && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
 
             const Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
 
@@ -10791,6 +10965,16 @@ void Renderer::run() {
                 case F::Stage::Waiting:
                     label(TextFormat("Watch the float... %s",F::water_name(fish_water)),by,17,Fade(RAYWHITE,.8F));
                     break;
+                default: break;
+            }
+            // From a boat: how full her hold is.
+            // (Not while the catch is held up: its line says where it went.)
+            if(const auto* boat=boat_fish && fishing.stage()!=F::Stage::Landed ? vehicles.driver() : nullptr)
+                if(const int room=hold_room_of(boat->id);room>0) {
+                    const int used=hold_used(boat->id);
+                    label(TextFormat("Fish hold %d / %d",used,room),by+52,16,used>=room ? Color{255,120,90,255} : Fade(RAYWHITE,.75F));
+                }
+            switch(fishing.stage()) {
                 case F::Stage::Bite: {
                     const float pulse=.6F+.4F*std::sin(static_cast<float>(GetTime())*18);
                     label(TextFormat("STRIKE! - %s",fire),by-8,30,Fade(Color{255,90,60,255},pulse));

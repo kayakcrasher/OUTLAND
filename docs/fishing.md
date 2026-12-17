@@ -1,6 +1,7 @@
-# Fiŝkaptado: fishing from the shore
+# Fiŝkaptado: fishing from the shore and from a boat
 
-Status: **step 1 (shore fishing) built**. Step 2 (boats, water physics) is built too: see
+Status: **step 1 (shore fishing) built; fishing from a boat, the open and deep sea, and ten new
+fish built** (the foundation: playable, to be tuned from play). Step 1 was shore fishing. Step 2 (boats, water physics) is built too: see
 `docs/boats.md`. Step 3 (the fishing career) is planned in `docs/road-to-playable.md`.
 
 ## Playing it
@@ -26,27 +27,94 @@ Status: **step 1 (shore fishing) built**. Step 2 (boats, water physics) is built
 7. **Landed.** The fish goes in the bag, with its weight. A fish in the top tenth of its kind's
    sizes is a **trophy**.
 
+## Fishing from a boat
+1. **Take a boat out** (`docs/boats.md`) with a rod in the bag, and **stop** her clear of the
+   land (not alongside a quay or a beach: there USE still steps ashore).
+2. **USE** takes the rod out. You stand at her rail: the trawler's afterdeck, the dinghy forward
+   of the helm seat, the rowing boat between the thwarts. You're still her skipper.
+3. **Turn the view** toward the side to fish. The cast goes where you look, and you move to that
+   rail. Then it's the same as from the shore: wind up, cast, wait, strike, fight.
+4. **USE** puts the rod away (back at the helm). **Throttle or steering** puts it away too, and
+   she's under way. **JUMP** goes over the side.
+
+### The fish hold
+Every boat has a hold. Fish you catch from a boat go into **her hold** first, and into your bag
+only when the hold is full. "Fish hold 12 / 80" shows while you're fishing from her.
+
+| Boat | Hold (crates) |
+|---|---|
+| Verda Remboato (rowing boat) | 8 |
+| Verda Motorboato (motor dinghy) | 20 |
+| Verda Fiŝŝipo (trawler) | 80 |
+
+A fish takes one crate. Monkfish take 3, tuna, swordfish and sharks 6, and the sunfish 10. A
+trawler holds a dozen tuna; a dinghy, three. The big game (the monkfish up) never goes in the bag:
+if the hold is full, it goes back.
+
+**Selling the catch:** bring her into a slip at any Boatejo and go to the kiosk. "Sell your
+catch" sells the holds of all your boats lying in that marina's slips, at the Fiŝmerkato's
+prices. If your catch is in a boat lying somewhere else, the kiosk says so.
+
+Where the float lands decides the water:
+- **Near the land** (within 120 m): the shore's water, the same as fishing from a quay or a beach.
+- **The open sea** (120–400 m from the nearest land): barracuda and monkfish join the cod and
+  mackerel, and a rare blue shark. The reel holds 90 m of line.
+- **The deep sea** (more than 400 m out): the big game. Tuna, swordfish, blue sharks and, rarely,
+  an ocean sunfish. The reel holds 160 m. (Verda's sea floor is level, so it's the distance from
+  land that counts, not the depth.)
+
+### Big fish
+Big-game fish (the monkfish up) fight differently. "Something BIG!" says when one is on.
+- They're hooked deep: there's 30–60 m of line to win back.
+- Their runs take line fast, and they **surge** as a run starts. Let go of FIRE when the bar
+  jumps, or the line snaps sooner than with a small fish.
+- They **tire**: the longer the fight, the shorter their runs and the longer their rests. Reel
+  while it rests.
+- A careful fight takes about 1–2 minutes. A scripted angler who reacts within a quarter of a
+  second lands most of them; one a little slower snaps most lines.
+
 ## Selling and eating
 Sell the catch at the **Fiŝmerkato** on the Suda Haveno quay. Fish are food, so you can eat them
 from the bag. Cooking at home is not built yet.
 
-| Fish | English | Weight | Sells for |
-|---|---|---|---|
-| Skombro | mackerel | 0.2–1.6 kg | 18 kr |
-| Haringo | herring | 0.1–0.7 kg | 10 kr |
-| Moruo | cod | 0.8–14 kg | 45 kr |
-| Angilo | eel | 0.3–4 kg | 30 kr |
+The Esperanto names are what players see. The newer ones are playful: Marlupo is "sea wolf",
+Orbremo "gold bream", Diablofiŝo "devil fish", Sunfiŝo "sun fish". They need the player's
+sign-off.
+
+| Fish | English | Where | Weight | Sells for |
+|---|---|---|---|---|
+| Skombro | mackerel | everywhere | 0.2–1.6 kg | 18 kr |
+| Haringo | herring | harbour, beach | 0.1–0.7 kg | 10 kr |
+| Moruo | cod | rocks, the open sea | 0.8–14 kg | 45 kr |
+| Angilo | eel | night, inshore | 0.3–4 kg | 30 kr |
+| Sardino | sardine | harbour, beach | 0.03–0.15 kg | 6 kr |
+| Marlupo | sea bass | rocks, beach, open sea | 0.4–9 kg | 60 kr |
+| Orbremo | gilt-head bream | harbour, rocks | 0.2–4 kg | 50 kr |
+| Polpo | octopus | rocks (more at night) | 0.5–10 kg | 55 kr |
+| Barakudo | barracuda | open and deep sea | 1–12 kg | 50 kr |
+| Diablofiŝo | monkfish | open and deep sea | 2–40 kg | 80 kr |
+| Bluŝarko | blue shark | deep sea (rare in the open) | 20–150 kg | 160 kr |
+| Tinuso | bluefin tuna | deep sea | 15–300 kg | 450 kr |
+| Glavfiŝo | swordfish | deep sea (more at night) | 25–250 kg | 380 kr |
+| Sunfiŝo | ocean sunfish | deep sea, rare | 80–900 kg | 250 kr |
+
+A fish sells for the same whatever its weight (the trophy is for bragging). Big fish take one
+slot in the bag each, like any item.
 
 Omaro (lobster) comes later, from pots, with the boats.
 
 ## What bites where
-The odds are in percent, in the order skombro / haringo / moruo / angilo. Night is 20:00 to 06:00.
+The odds are in percent, in the order skombro / haringo / moruo / angilo / sardino / marlupo /
+orbremo / polpo / barakudo / diablofiŝo / bluŝarko / tinuso / glavfiŝo / sunfiŝo. Night is 20:00
+to 06:00.
 
 | Water | Day | Night |
 |---|---|---|
-| Harbour (Suda Haveno's quays and jetties, Porto Luma's fishers' jetty) | 50 / 38 / 12 / 0 | 25 / 25 / 15 / 35 |
-| Rocks (the Suda breakwater, or casting from more than 6 m up) | 20 / 10 / 70 / 0 | 10 / 5 / 55 / 30 |
-| Beach (anywhere else) | 45 / 50 / 5 / 0 | 30 / 35 / 10 / 25 |
+| Harbour (Suda Haveno's quays and jetties, Porto Luma's fishers' jetty) | 38/26/8/0/15/3/10/0/0/0/0/0/0/0 | 20/18/10/30/6/6/6/4/0/0/0/0/0/0 |
+| Rocks (the Suda breakwater, or casting from more than 6 m up) | 16/6/48/0/0/14/10/6/0/0/0/0/0/0 | 8/4/38/22/0/10/4/14/0/0/0/0/0/0 |
+| Beach (anywhere else inshore) | 36/34/4/0/16/8/2/0/0/0/0/0/0/0 | 24/26/6/22/8/10/2/2/0/0/0/0/0/0 |
+| Open sea (from a boat, 120–400 m out) | 24/6/22/0/4/12/6/0/14/10/2/0/0/0 | 14/4/22/10/2/12/2/6/12/12/4/0/0/0 |
+| Deep sea (from a boat, past 400 m) | 10/0/12/0/0/0/0/0/14/12/18/20/10/4 | 6/0/12/4/0/0/0/0/10/12/20/14/20/2 |
 
 ## Code
 - `include/outland/game/fishing/Fishing.hpp` and `src/game/fishing/Fishing.cpp` hold the rules
@@ -54,13 +122,17 @@ The odds are in percent, in the order skombro / haringo / moruo / angilo. Night 
   landing.
   - It has no drawing or input of its own: the renderer feeds it FIRE and the hour, checks where
     the float landed, and draws what it reports (rod angle and bend, float, line out, tension).
-  - `Journal` keeps the counts and best weights.
+  - `Journal` keeps the counts and best weights. It reads an old save's four-fish journal.
+  - `SpeciesInfo::heavy` marks the big game; `Session::tired()` is how spent the fish is.
+  - New species go at the end of `Species`: the journal and the items keep their order.
 - `tests/unit/fishing/test_fishing.cpp`:
   - The odds.
   - A scripted angler who lands most fish.
   - A greedy one whose line snaps.
   - Slack lines that lose fish.
-  - The journal's save format.
+  - The journal's save format, and an old save's.
+  - The deep sea: big game bites there and nowhere inshore; a careful angler lands most of it
+    after a long fight.
 - The body: `characters::BodyHold::Rod` in `SkeletalGait`.
   - `aim_pitch` is the rod's angle.
   - The right hand holds the reel seat. The left hand holds the butt, or turns the reel handle
@@ -70,8 +142,15 @@ The odds are in percent, in the order skombro / haringo / moruo / angilo. Night 
   - The line sags.
   - The float is red over white, with rings on the water.
   - The landed fish hangs from the hook.
-- Models: `tools/generate_fishing_models.py` writes `assets/verda/fishing/*.glb` (the four fish,
-  rod, bait tin and cool box).
+- Models: `tools/generate_fishing_models.py` writes `assets/verda/fishing/*.glb` (the fourteen
+  fish, rod, bait tin and cool box), each after the real animal: the tuna's yellow finlets and
+  sickle tail, the swordfish's sword, the shark's long upper tail lobe, the monkfish's lure, the
+  sunfish's cut-off back end, the octopus's eight arms.
+- Fishing from a boat is in `Renderer.cpp` (`boat_fish`, `fish_sea_kind`, `fish_holds`). The
+  hold sizes are `game::fishing::hold_room` and `hold_space`.
+  `VehicleSystem::landing` says whether a stopped boat lies alongside something.
+- Dev hooks: `OUTLAND_DEV_FISH=1` puts a rod and bait in the bag.
+  `OUTLAND_DEV_BOAT=boat_trawler OUTLAND_DEV_BOAT_AT="190,2750,0"` puts you at her helm out at sea.
 - Shops: in `Economy.cpp`, a `fish_market` place is the Fiŝmerkato, and the westmost general shop
   on the harbour row is the Chandlery. The offers are in `assets/verda/economy/offers.tsv`.
 
@@ -79,3 +158,8 @@ The odds are in percent, in the order skombro / haringo / moruo / angilo. Night 
 - The journal is kept for the session only; it isn't saved.
 - No touch-specific controls are needed: FIRE and USE are already on the touch HUD.
 - Fish don't show in the water. The float and the fight carry it.
+- Big fish hang from the rod tip when landed, the same as small ones (no gaff or hauling aboard).
+- A fish's price doesn't depend on its weight.
+- No coast guard, fishing licence or catch limits yet.
+- The holds are kept for the session only. A boat's hold is lost when you quit, or when you store
+  the boat in a marina's shed. Sell the catch first.

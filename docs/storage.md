@@ -40,12 +40,14 @@ A floating pontoon in each harbour town. Each has:
 - **Your slot:** any of your boats lying in a slip is saved there, like a parked car. A motor boat
   stopped in a slip gets her tank filled at the car price.
 - **At the kiosk** (USE at its window):
-  - **Store your boat:** a boat of yours lying in this marina's slips is lifted out and kept in
+  - **Store** (the row reads "Store: Motorboato"): a boat of yours lying in this marina's slips is lifted out and kept in
     the shed.
-  - **Launch your boat:** any of your stored boats, whichever marina she was stored at, is put in
+  - **Launch** ("Launch: Fiŝŝipo"): any of your stored boats, whichever marina she was stored at, is put in
     a free slip *here* that takes her. Buy a trawler in Suda, store her, then launch her at
     Porto Luma.
   - **Buy a boat** (Suda Haveno only): the boatyard. The new boat is delivered to a free slip.
+  - **Sell your catch:** the fish in the holds of your boats lying in this marina's slips, at
+    the Fiŝmerkato's prices (`docs/fishing.md`).
 - Walk out along a finger beside your boat and USE to board her.
 - **Other people's boats** lie in about a third of the slips: trawlers where they fit, dinghies
   and rowing boats. Board one and it's yours to drive off, but it's **theft** (a wanted level, like

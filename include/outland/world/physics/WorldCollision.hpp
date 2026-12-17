@@ -48,7 +48,7 @@ public:
         std::string_view ignore_asset = {}
     );
     // How far past the shoreline the island's waters run: a swimmer or a boat goes no further.
-    static constexpr float sea_reach = 450;
+    static constexpr float sea_reach = 1500;   // the deep sea (docs/fishing.md) is from 400 m out
     static bool light_prop(const WorldAsset& asset);
     // Things that span a way (the elevated railway's pieces, the harbour cranes, the port gate's
     // gantry): met by their real shape, the way open under or between them.

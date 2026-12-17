@@ -529,6 +529,34 @@ Vector3 VehicleSystem::seat(const world::VerdaRegion &r) const {
     const auto *d = a ? definition(*a) : nullptr;
     return d ? world_point(d->seat, a->position, a->rotation_y, scale_of(*a, *d)) : v->position;
 }
+bool VehicleSystem::landing(const world::VerdaRegion &r, Vector3 &out) const {
+    // A quay, a jetty, the breakwater or a beach within a stride of the driven boat's side (or her
+    // bow or stern) and no higher than a ladder's climb.
+    const auto *v = driver();
+    const auto *a = v ? asset(r, v->id) : nullptr;
+    const auto *d = a ? definition(*a) : nullptr;
+    if (!d || !d->boat()) return false;
+    const float scale = scale_of(*a, *d), sea = world::layout::sea_level;
+    const float hw = d->width * .5F, hl = d->length * .5F;
+    std::vector<Vector3> spots;
+    for (const float out : {.6F, 1.2F, 1.9F, 2.6F, 3.3F}) {
+        for (const float along : {0.0F, -.3F, .3F, -.6F, .6F})
+            for (const float side : {1.0F, -1.0F}) spots.push_back({side * (hw + out / scale), 0, along * hl});
+        spots.push_back({0, 0, hl + out / scale});
+        spots.push_back({0, 0, -hl - out / scale});
+    }
+    for (const auto &local : spots) {
+        auto p = world_point(local, a->position, a->rotation_y, scale);
+        const float top = a->position.y + 4.8F;
+        const float floor = world::physics::WorldCollision::ground_height({p.x, top, p.z}, top, r, .5F);
+        if (!std::isfinite(floor) || floor < sea + .2F || floor - a->position.y > 4.8F) continue;
+        p.y = floor;
+        if (world::physics::WorldCollision::body_blocked(p, p.y, r, .45F)) continue;
+        out = p;
+        return true;
+    }
+    return false;
+}
 bool VehicleSystem::exit(world::VerdaRegion &r, Vector3 &destination, bool forced) {
     const auto *v = driver();
     if (!v)
@@ -540,25 +568,11 @@ bool VehicleSystem::exit(world::VerdaRegion &r, Vector3 &destination, bool force
     if (!forced && std::abs(v->speed) > 1.5F)
         return false;
     if (d->boat()) {
-        // Ashore if she lies alongside something: a quay, a jetty, the breakwater or a beach within
-        // a stride of her side (or her bow or stern) and no higher than a ladder's climb; else over
-        // the side into the sea (the player swims).
+        // Ashore if she lies alongside something (landing); else over the side into the sea (the
+        // player swims).
         const float scale = scale_of(*a, *d), sea = world::layout::sea_level;
-        const float hw = d->width * .5F, hl = d->length * .5F;
-        std::vector<Vector3> spots;
-        for (const float out : {.6F, 1.2F, 1.9F, 2.6F, 3.3F}) {
-            for (const float along : {0.0F, -.3F, .3F, -.6F, .6F})
-                for (const float side : {1.0F, -1.0F}) spots.push_back({side * (hw + out / scale), 0, along * hl});
-            spots.push_back({0, 0, hl + out / scale});
-            spots.push_back({0, 0, -hl - out / scale});
-        }
-        for (const auto &local : spots) {
-            auto p = world_point(local, a->position, a->rotation_y, scale);
-            const float top = a->position.y + 4.8F;
-            const float floor = world::physics::WorldCollision::ground_height({p.x, top, p.z}, top, r, .5F);
-            if (!std::isfinite(floor) || floor < sea + .2F || floor - a->position.y > 4.8F) continue;
-            p.y = floor;
-            if (world::physics::WorldCollision::body_blocked(p, p.y, r, .45F)) continue;
+        const float hw = d->width * .5F;
+        if (Vector3 p{}; landing(r, p)) {
             destination = p;
             driver_id_.clear();
             vehicles_[static_cast<std::size_t>(find(v->id))].speed = 0;

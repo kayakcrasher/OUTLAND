@@ -15,9 +15,15 @@
 
 namespace outland::game::fishing {
 
-// The fish (names approved in docs/road-to-playable.md). Omaro (lobster) comes from pots, with the
-// boats.
-enum class Species : std::uint8_t { Skombro, Haringo, Moruo, Angilo, Count };
+// The fish (docs/fishing.md). The first four are the shore's; then more of the shore's, the open
+// sea's (from a boat) and the deep sea's (from a boat far out). New ones go at the end: the save's
+// journal and the items keep their order. Omaro (lobster) comes from pots, later.
+enum class Species : std::uint8_t {
+    Skombro, Haringo, Moruo, Angilo,
+    Sardino, Marlupo, Orbremo, Polpo,
+    Barakudo, Diablofiso, Blusarko, Tinuso, Glavfiso, Sunfiso,
+    Count
+};
 constexpr std::size_t species_count = static_cast<std::size_t>(Species::Count);
 struct SpeciesInfo {
     Species id;
@@ -26,19 +32,31 @@ struct SpeciesInfo {
     const char* english;
     float min_kg, max_kg;
     float fight;           // how hard it pulls, 0..1 (a big one of its kind pulls hardest)
+    float heavy{0};        // 0..1: a big-game fish - its runs take more line, it comes in slower
 };
 const SpeciesInfo& info(Species species);
 // Which species an inventory item is, if it is a fish.
 bool species_of_item(const std::string& item, Species& out);
 
 // The water the float is in: the harbours (quays and jetties), rocks (the breakwater, a rocky
-// shore), or off a beach.
-enum class Water : std::uint8_t { Harbour, Rocks, Beach };
+// shore), off a beach; from a boat, the open sea (out past the shore's water) or the deep sea (far
+// out, where the big ones are).
+enum class Water : std::uint8_t { Harbour, Rocks, Beach, Open, Deep };
+// From a boat this far off the land (metres) it is the open sea; this far, the deep sea.
+constexpr float open_sea_from = 120, deep_sea_from = 400;
+// How much line the reel holds: a shore cast's, or a boat rod's (more for the big ones).
+float line_capacity(Water water);
 const char* water_name(Water water);
 // Night: the eels come out.
 constexpr bool night(int hour) { return hour < 6 || hour >= 20; }
 // Each species' chance (weights, summing to 100) in this water at this hour.
 std::array<int, species_count> weights(Water water, int hour);
+
+// A boat's fish hold (docs/fishing.md): every catch from a boat goes in it first (then the bag).
+// Room is counted in crates: a rowing boat's few, a dinghy's more, a trawler's many; a fish takes
+// one crate, a big one more (a tuna, a swordfish or a shark six, the sunfish ten).
+int hold_room(float boat_length);
+int hold_space(Species species);
 
 enum class Stage : std::uint8_t {
     Off,        // the rod is away
@@ -104,6 +122,8 @@ public:
     // The fight: line tension 0..1 (1 breaks it), whether the fish is running.
     float tension() const { return tension_; }
     bool running() const { return running_; }
+    // How spent the fish is, 0..1: a long fight wears a big one down (shorter runs, longer rests).
+    float tired() const { return tired_; }
     // The float's dip under the surface (metres, Bite and Fight).
     float dip() const { return dip_; }
     bool baited() const { return baited_; }
@@ -124,6 +144,7 @@ private:
     float time_{0}, power_{0}, cast_distance_{0}, flight_{0}, line_out_{0};
     float wait_{0}, tension_{0}, slack_{0}, over_{0}, run_left_{0}, calm_left_{0};
     float strength_{0}, dip_{0}, rod_angle_{.55F}, bend_{0}, crank_{0}, wind_from_{.55F};
+    float heavy_{0}, capacity_{34}, tired_{0};
     bool running_{false}, baited_{false};
     Catch catch_;
     std::string note_;

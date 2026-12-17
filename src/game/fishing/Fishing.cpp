@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <vector>
 
 namespace outland::game::fishing {
 namespace {
@@ -10,6 +11,16 @@ constexpr std::array<SpeciesInfo, species_count> table{{
     {Species::Haringo, "fish_haringo", "Haringo", "herring", .1F, .7F, .35F},
     {Species::Moruo, "fish_moruo", "Moruo", "cod", .8F, 14.0F, .85F},
     {Species::Angilo, "fish_angilo", "Angilo", "eel", .3F, 4.0F, .7F},
+    {Species::Sardino, "fish_sardino", "Sardino", "sardine", .03F, .15F, .2F},
+    {Species::Marlupo, "fish_marlupo", "Marlupo", "sea bass", .4F, 9.0F, .75F},
+    {Species::Orbremo, "fish_orbremo", "Orbremo", "gilt-head bream", .2F, 4.0F, .6F},
+    {Species::Polpo, "fish_polpo", "Polpo", "octopus", .5F, 10.0F, .5F, .1F},
+    {Species::Barakudo, "fish_barakudo", "Barakudo", "barracuda", 1.0F, 12.0F, .8F, .15F},
+    {Species::Diablofiso, "fish_diablofiso", "Diablofiŝo", "monkfish", 2.0F, 40.0F, .45F, .4F},
+    {Species::Blusarko, "fish_blusarko", "Bluŝarko", "blue shark", 20.0F, 150.0F, .95F, .7F},
+    {Species::Tinuso, "fish_tinuso", "Tinuso", "bluefin tuna", 15.0F, 300.0F, 1.0F, .9F},
+    {Species::Glavfiso, "fish_glavfiso", "Glavfiŝo", "swordfish", 25.0F, 250.0F, .95F, .85F},
+    {Species::Sunfiso, "fish_sunfiso", "Sunfiŝo", "ocean sunfish", 80.0F, 900.0F, .4F, 1.0F},
 }};
 float uniform(std::mt19937& rng, float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); }
 float ease(float t) { t = std::clamp(t, 0.0F, 1.0F); return t * t * (3 - 2 * t); }
@@ -32,17 +43,40 @@ const char* water_name(Water water) {
     switch (water) {
         case Water::Harbour: return "harbour";
         case Water::Rocks: return "rocks";
+        case Water::Open: return "open sea";
+        case Water::Deep: return "deep sea";
         default: return "beach";
     }
 }
 std::array<int, species_count> weights(Water water, int hour) {
-    // Skombro, Haringo, Moruo, Angilo.
+    // Skombro Haringo Moruo Angilo | Sardino Marlupo Orbremo Polpo | Barakudo Diablofiŝo Bluŝarko
+    // Tinuso Glavfiŝo Sunfiŝo. Each row sums to 100.
+    using W = std::array<int, species_count>;
     const bool dark = night(hour);
     switch (water) {
-        case Water::Harbour: return dark ? std::array<int, 4>{25, 25, 15, 35} : std::array<int, 4>{50, 38, 12, 0};
-        case Water::Rocks: return dark ? std::array<int, 4>{10, 5, 55, 30} : std::array<int, 4>{20, 10, 70, 0};
-        default: return dark ? std::array<int, 4>{30, 35, 10, 25} : std::array<int, 4>{45, 50, 5, 0};
+        case Water::Harbour: return dark ? W{20, 18, 10, 30, 6, 6, 6, 4, 0, 0, 0, 0, 0, 0} : W{38, 26, 8, 0, 15, 3, 10, 0, 0, 0, 0, 0, 0, 0};
+        case Water::Rocks: return dark ? W{8, 4, 38, 22, 0, 10, 4, 14, 0, 0, 0, 0, 0, 0} : W{16, 6, 48, 0, 0, 14, 10, 6, 0, 0, 0, 0, 0, 0};
+        case Water::Beach: return dark ? W{24, 26, 6, 22, 8, 10, 2, 2, 0, 0, 0, 0, 0, 0} : W{36, 34, 4, 0, 16, 8, 2, 0, 0, 0, 0, 0, 0, 0};
+        case Water::Open: return dark ? W{14, 4, 22, 10, 2, 12, 2, 6, 12, 12, 4, 0, 0, 0} : W{24, 6, 22, 0, 4, 12, 6, 0, 14, 10, 2, 0, 0, 0};
+        default: return dark ? W{6, 0, 12, 4, 0, 0, 0, 0, 10, 12, 20, 14, 20, 2} : W{10, 0, 12, 0, 0, 0, 0, 0, 14, 12, 18, 20, 10, 4};
     }
+}
+float line_capacity(Water water) {
+    switch (water) {
+        case Water::Open: return 90;
+        case Water::Deep: return 160;
+        default: return Session::reach(1) + 6;
+    }
+}
+int hold_room(float boat_length) {
+    if (boat_length < 4.5F) return 8;     // the rowing boat
+    if (boat_length < 8.0F) return 20;    // the motor dinghy
+    return 80;                            // the trawler
+}
+int hold_space(Species species) {
+    if (species == Species::Sunfiso) return 10;
+    const float heavy = info(species).heavy;
+    return heavy >= .7F ? 6 : heavy >= .4F ? 3 : 1;
 }
 const char* event_text(Event event) {
     switch (event) {
@@ -138,7 +172,12 @@ Event Session::update(float dt, const Input& input, Water water, int hour, bool 
             if (input.fire_pressed) {
                 tension_ = .35F;
                 running_ = true;
-                run_left_ = uniform(rng, .6F, 1.4F);
+                heavy_ = info(catch_.species).heavy;
+                tired_ = 0;
+                capacity_ = line_capacity(water);
+                // (Out at sea the fish is down deep: more line to win back, and a big one takes more on the strike.)
+                if (water == Water::Open || water == Water::Deep) line_out_ = std::min(capacity_ * .6F, line_out_ + 8 + 25 * heavy_);
+                run_left_ = uniform(rng, .6F, 1.4F) * (1 + .5F * heavy_);
                 slack_ = over_ = 0;
                 enter(Stage::Fight);
                 return Event::Hooked;
@@ -153,32 +192,38 @@ Event Session::update(float dt, const Input& input, Water water, int hour, bool 
             return Event::None;
         case Stage::Fight: {
             // The fish: runs (pulling hard, taking line) and rests between, a big one more often.
-            const float s = strength_;
+            // A big one tires as it pulls against the line: its runs shorten and its rests lengthen.
+            tired_ = std::min(1.0F, tired_ + dt * (.2F + tension_) / (12 + 50 * heavy_));
+            const float s = strength_ * (1 - .45F * tired_);
             if (running_) {
                 run_left_ -= dt;
-                if (run_left_ <= 0) { running_ = false; calm_left_ = uniform(rng, 1.2F, 3.0F) * (1.3F - .5F * s); }
+                if (run_left_ <= 0) { running_ = false; calm_left_ = uniform(rng, 1.2F, 3.0F) * (1.3F - .5F * s) * (1 + heavy_ * (.4F + 1.5F * tired_)); }
             } else {
                 calm_left_ -= dt;
-                if (calm_left_ <= 0) { running_ = true; run_left_ = uniform(rng, .6F, 1.6F) * (.6F + s); }
+                if (calm_left_ <= 0) {
+                    running_ = true;
+                    run_left_ = uniform(rng, .6F, 1.6F) * (.6F + s) * (1 + .5F * heavy_) * (1 - .6F * tired_);
+                    tension_ += .3F * s * heavy_;   // a big one surges as it goes: be ready to let go
+                }
             }
             const float pull = running_ ? .55F + .45F * s : .15F + .2F * s;
             if (input.fire_down) {
-                tension_ += (.55F * pull + .18F) * 1.6F * dt;
-                line_out_ -= (running_ ? 1.2F : 3.4F) * (1 - .35F * s) * dt;
+                tension_ += (.55F * pull + .18F) * 1.6F * (1 + (running_ ? 1.4F * heavy_ : 0)) * dt;
+                line_out_ -= (running_ ? 1.2F : 3.4F) * (1 - .35F * s) * (1 - .3F * heavy_) * dt;
                 crank_ += dt * 9;
             } else {
                 tension_ += (pull * .45F - tension_) * std::min(1.0F, dt * 2.2F);
-                if (running_) line_out_ = std::min(reach(1) + 6, line_out_ + (1.5F + 2 * s) * dt);
+                if (running_) line_out_ = std::min(capacity_, line_out_ + (1.5F + 2 * s) * (1 + .6F * heavy_) * dt);
             }
             tension_ = std::clamp(tension_, 0.0F, 1.0F);
             over_ = tension_ >= 1 ? over_ + dt : 0;
             slack_ = tension_ < .12F ? slack_ + dt : 0;
             // (Let it run all the line out and it is gone too.)
-            if (line_out_ >= reach(1) + 6 - 1e-3F) slack_ += dt;
+            if (line_out_ >= capacity_ - 1e-3F) slack_ += dt;
             dip_ = .3F + .4F * tension_;
             bend_ = std::min(1.0F, tension_ * 1.1F);
             settle(.8F + .5F * tension_, 8);
-            if (over_ > snap_after) { note_ = event_text(Event::Snapped); enter(Stage::Lost); return Event::Snapped; }
+            if (over_ > snap_after * (1 - .15F * heavy_)) { note_ = event_text(Event::Snapped); enter(Stage::Lost); return Event::Snapped; }
             if (slack_ > slack_after) { note_ = event_text(Event::Escaped); enter(Stage::Lost); return Event::Escaped; }
             if (line_out_ <= land_at) {
                 tension_ = 0;
@@ -220,11 +265,22 @@ std::string Journal::serialise() const {
     return out.str();
 }
 bool Journal::parse(const std::string& text) {
+    // Pairs (count, best kg) per species, then the trophies: a save from before the new fish has
+    // fewer pairs (theirs start at nothing).
     std::istringstream in(text);
+    std::vector<double> n;
+    for (double v; in >> v;) n.push_back(v);
+    if (!in.eof() || n.size() % 2 == 0 || n.size() < 3 || (n.size() - 1) / 2 > species_count) return false;
     Journal j;
-    for (std::size_t i = 0; i < species_count; ++i)
-        if (!(in >> j.count[i] >> j.best_kg[i]) || j.count[i] < 0 || !(j.best_kg[i] >= 0) || j.best_kg[i] > 100) return false;
-    if (!(in >> j.trophies) || j.trophies < 0) return false;
+    for (std::size_t i = 0; i < (n.size() - 1) / 2; ++i) {
+        const double c = n[2 * i], kg = n[2 * i + 1];
+        if (c < 0 || c > 1e7 || c != std::floor(c) || !(kg >= 0) || kg > 1000) return false;
+        j.count[i] = static_cast<int>(c);
+        j.best_kg[i] = static_cast<float>(kg);
+    }
+    const double t = n.back();
+    if (t < 0 || t > 1e7 || t != std::floor(t)) return false;
+    j.trophies = static_cast<int>(t);
     *this = j;
     return true;
 }
