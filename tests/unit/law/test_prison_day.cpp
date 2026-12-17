@@ -245,6 +245,26 @@ int main() {
         check(!y.take_player_caught(), "a search isn't a fight");
     }
 
+    // Escapes: the drain's corner and the truck's hours; who's watching; the career afterwards.
+    {
+        using namespace game::law;
+        check(escape::truck_in(9) && escape::truck_in(16.5F) && !escape::truck_in(7.5F) && !escape::truck_in(22), "the truck calls in the day");
+        check(!world::prison::inside({culvert_exit.x, 0, culvert_exit.y}) && culvert_exit.y > fence_half, "the culvert comes out past the fence");
+        check(truck_drop.y < -fence_half, "the truck drops you past the gate");
+        PrisonYard y;
+        y.start({0, 0, 0}, 0, 2, {}, 10);
+        bool seen_once = false, clear_once = false;
+        for (int t = 0; t < 3000; ++t) {
+            y.update(.1F, 10);
+            if (y.guard_near({drain.x, 0, drain.y}, escape::watch_radius)) seen_once = true; else clear_once = true;
+        }
+        check(seen_once && clear_once, "in yard time the guard's beat passes the drain, now and then");
+        game::career::Career c;
+        c.jailed();
+        c.escaped();
+        check(!c.in_prison() && c.state().record && c.state().notoriety > 0, "out, and on file");
+    }
+
     if (failures) return 1;
     std::cout << "prison day ok\n";
     return 0;

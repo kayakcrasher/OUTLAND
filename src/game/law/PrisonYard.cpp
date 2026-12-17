@@ -224,6 +224,13 @@ void PrisonYard::pick_dealer() {
         if (!p.guard && p.gang && p.bot != snitch_) { dealer_ = p.bot; return; }
 }
 
+bool PrisonYard::guard_near(Vector3 w, float radius) const {
+    const Vector3 l = world::prison::to_local(centre_, yaw_, w);
+    return std::any_of(people_.begin(), people_.end(), [&](const PrisonPerson& p) {
+        return p.guard && std::hypot(p.local.x - l.x, p.local.z - l.z) < radius;
+    });
+}
+
 bool PrisonYard::shakedown_coming() const {
     return std::any_of(people_.begin(), people_.end(), [](const PrisonPerson& p) { return p.guard && p.search && p.responding == player_foe; });
 }

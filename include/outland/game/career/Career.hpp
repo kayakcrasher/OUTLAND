@@ -251,6 +251,8 @@ public:
     // (seconds).
     float jailed();
     void released();
+    // Over the wall: free, and on file for it.
+    void escaped();
     [[nodiscard]] bool in_prison() const { return jailed_; }
     // The crew a CLEAN UP is breaking up (-1: none): its dead stay down until the job ends.
     [[nodiscard]] int besieging() const { return state_.side == Side::Police && job_.kind == JobKind::CleanUp ? job_.crew : -1; }

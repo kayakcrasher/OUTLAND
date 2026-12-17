@@ -34,6 +34,20 @@ inline constexpr float painkillers_heal = 40;
 inline constexpr float shakedown_min = 50, shakedown_max = 110;
 inline constexpr float cell_toss_chance = .3F;       // the guards toss your cell as well
 
+// Escapes. Down the drain (a file for the grate's bolts, the work done unseen) or out in the
+// laundry (in a cart on the truck, while it calls in the day, past the gate's check). Out is
+// wanted; caught is the SHU with time on top.
+namespace escape {
+inline constexpr float drain_seconds = 12;     // working the grate's bolts
+inline constexpr float cart_seconds = 7;       // in the cart till it's on the truck and at the gate
+inline constexpr float watch_radius = 11;      // a guard this close sees what you're doing
+inline constexpr float gate_check = .35F;      // the gate's guard prods the laundry
+inline constexpr float caught_seconds = 60;    // on top of the sentence, in the SHU
+inline constexpr int wanted_stars = 3;
+// The laundry truck calls in the day.
+inline bool truck_in(float hour) { return hour >= 8 && hour < 17; }
+}
+
 class Contraband {
 public:
     int shank{0}, file{0};               // on you

@@ -49,7 +49,7 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 
 Ŝtata Malliberejo was rebuilt as a full compound: 95 x 99 m, flat ground, centre (1290, 1290), turned 45°. `tools/generate_city_kit.py` `state_prison()` builds it from the `PRISON_*` constants, which mirror `world::prison` in `include/outland/world/StatePrison.hpp`. The game code reads the header, so any change to the layout has to be made in both places. In the compound's own frame, x runs across and z runs from the gate (−) to the back (+).
 
-**Status:** the buildings stand and can be walked in. The inmates and guards keep a daily routine, and there are workouts, yard fights and contraband (below). Escapes are planned.
+**Status:** the buildings stand and can be walked in. The inmates and guards keep a daily routine, and there are workouts, yard fights, contraband and two ways out (below).
 
 - **Outside:** a chain-link outer fence with open gate leaves, a guard booth beside the road, and the intake point at the gate, where officers drop prisoners off. The access road from La Ringa ends there.
 - **Wall and towers:** a 6.5 m perimeter wall and four corner towers with searchlights and ladders. The gatehouse is a drive-through.
@@ -126,9 +126,25 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - Out the gate, everything but the cigarettes stays behind.
 - Saved: `career 12` adds the cigarettes (`career 11` added strength, the day's sets and yard wins).
 
-### Planned (not built yet)
+## Escapes
 
-- Escapes: the laundry truck, the drain to the culvert, guard keys. Getting out makes you wanted.
+Constants in `game::law::escape` (Contraband.hpp); the places in `world::prison` (`drain`, `culvert_exit`, `laundry_hamper`, `truck_drop`).
+
+- **Down the drain:** at the grate in the yard's back corner, with a **file** from the dealer.
+  - USE and you crouch over it, working the bolts for 12 s (USE again leaves it).
+  - If any guard comes within 11 m meanwhile, you're seen. The yard's rover passes the drain on his beat, so watch his timing. A shakedown arriving catches you too.
+  - Seen: the file's taken, the SHU, +60 s.
+  - Done: a fade ("down through the grate, along the culvert, under the wall") and you crawl out past the back fence.
+- **In the laundry:** at the dirty-laundry carts in the laundry, only while the truck calls (08:00-17:00).
+  - USE and you're under the sheets. The screen dims; USE climbs out.
+  - After 7 s the cart is on the truck at the gate, and 35% of the time the guard prods the laundry: found, the SHU, +60 s.
+  - Otherwise the truck takes you out and you roll off down the road past the gate.
+- **Out:** the sentence is over, and the career has you **escaped**: on file, +8 notoriety, +5 respect for a gang member. You're at **3 stars** wanted (more if you already were), "every patrol is looking for you". Contraband stays behind; cigarettes don't.
+- If the sentence runs out mid-attempt, you're simply released.
+
+### Not yet
+
+- Guard keys, a weak spot in the fence, and the guards making the player keep the schedule.
 
 ## A week inside (NPCs)
 

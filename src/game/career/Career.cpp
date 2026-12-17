@@ -298,6 +298,17 @@ void Career::released() {
     } else say("Released from the state prison");
 }
 
+void Career::escaped() {
+    jailed_ = false;
+    next_offer_ = -1;
+    state_.record = true;
+    state_.notoriety = std::min(notoriety_max, state_.notoriety + notoriety_serious);
+    if (state_.side == Side::Gang) {
+        gain(5);
+        say("ESCAPED from Ŝtata Malliberejo. The gang hears of it (+5 respect) - and so does every patrol on Verda");
+    } else say("ESCAPED from Ŝtata Malliberejo. Every patrol on Verda is looking for you");
+}
+
 void Career::crime(bool serious) {
     if (state_.side == Side::Gang || state_.side == Side::Trucker) {
         // The gang doesn't mind; the island does: a record for good, and a name people fear.

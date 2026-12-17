@@ -115,6 +115,8 @@ public:
     // The guard has reached the player for the search (once).
     bool take_player_searched() { const bool c = player_searched_; player_searched_ = false; return c; }
     [[nodiscard]] bool shakedown_coming() const;
+    // A guard within `radius` metres (across the ground) of a point (world): he'd see.
+    [[nodiscard]] bool guard_near(Vector3 world, float radius) const;
     // The player has had enough (low on health): whoever is on them stops.
     void player_beaten();
     // Down (knocked out), for the pose.

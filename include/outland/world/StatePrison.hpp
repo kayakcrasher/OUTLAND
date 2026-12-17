@@ -42,6 +42,7 @@ inline constexpr std::array<Vector2, 6> tables{{{6.0F, 2.0F}, {12.0F, 2.0F}, {18
 // beyond the back wall (escape).
 inline constexpr Vector2 drain{-24.5F, 16.0F};
 inline constexpr Vector2 culvert_out{-24.5F, 46.0F};
+inline constexpr Vector2 culvert_exit{-24.5F, 50.5F};   // where a man who got down the drain crawls out, past the fence
 
 // The laundry (enterable): west of the yard, its door on the yard side, its loading door to the
 // service bay in the front strip, where the laundry truck backs up.
@@ -49,6 +50,7 @@ inline constexpr float laundry_x0 = -43.4F, laundry_x1 = -28.0F, laundry_z0 = -2
 inline constexpr Vector2 laundry_door{-28.0F, -12.0F};
 inline constexpr Vector2 laundry_hamper{-31.5F, -18.5F};   // the dirty-laundry carts by the loading door
 inline constexpr Vector2 laundry_truck{-36.5F, -29.5F};   // the truck at the dock, nose to the gate
+inline constexpr Vector2 truck_drop{8.0F, -64.0F};        // down the road, where a man in the laundry rolls out
 
 // The mess hall (enterable): east of the yard, its door on the yard side, the serving counter
 // along the far wall.

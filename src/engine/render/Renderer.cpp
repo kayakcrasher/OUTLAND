@@ -949,6 +949,13 @@ void Renderer::run() {
     // next shakedown.
     game::law::Contraband contraband;
     std::size_t deal_pick=0;
+    // An escape under way: 0 the drain's grate, 1 in the laundry cart (-1: none); how long at it;
+    // then the fade out (-1: none).
+    int escape_route=-1;float escape_t=0,escape_fade=-1;
+    const auto at_drain=[&](Vector3 feet){return Vector3Distance(feet,prison_at(world::prison::drain.x,world::prison::drain.y))<1.4F;};
+    const auto at_hamper=[&](Vector3 feet){return Vector3Distance(feet,prison_at(world::prison::laundry_hamper.x,world::prison::laundry_hamper.y))<1.5F;};
+    float prison_clock=12;   // the island's hour, as the prison last saw it
+    const auto prison_hour=[&]{return prison_clock;};
     float shakedown_wait=game::law::shakedown_max;
     // Your cell's shelf (where you stash), and the dealer in reach.
     const auto at_shelf=[&](Vector3 feet) {
@@ -4931,7 +4938,7 @@ void Renderer::run() {
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
-                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet)));
+                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet) || at_drain(feet) || at_hamper(feet) || escape_route>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
                     if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
@@ -8468,7 +8475,20 @@ void Renderer::run() {
                     // The bunk: sleep off the sentence. The snitch: a shank, and the SHU.
                     const int snitch=prison_yard.snitch();
                     const auto* mark=snitch>=0 ? prison_yard.find(snitch) : nullptr;
-                    if(workout_station>=0) {   // stop the set early
+                    if(escape_route>=0 && escape_fade<0) {   // give it up
+                        escape_route=-1;input_system.player().interact=false;
+                        interaction_message="You leave it - for now";interaction_remaining=3;
+                    } else if(escape_route>=0) {
+                        input_system.player().interact=false;
+                    } else if(!in_shu && at_drain(feet)) {
+                        input_system.player().interact=false;
+                        if(contraband.file>0) {escape_route=0;escape_t=0;workout_station=-1;}
+                        else {interaction_message="The drain's grate is bolted down. A file would take care of the bolts";interaction_remaining=4;}
+                    } else if(!in_shu && at_hamper(feet)) {
+                        input_system.player().interact=false;
+                        if(game::law::escape::truck_in(prison_hour())) {escape_route=1;escape_t=0;workout_station=-1;}
+                        else {interaction_message="The laundry truck only calls in the day (8:00-17:00)";interaction_remaining=4;}
+                    } else if(workout_station>=0) {   // stop the set early
                         workout_station=-1;input_system.player().interact=false;
                         interaction_message="You rack the weight. Finish a set to build strength";interaction_remaining=3;
                     } else if(Vector3Distance(feet,prison_bunk(in_shu))<2.2F) {
@@ -8531,6 +8551,47 @@ void Renderer::run() {
                     if(sleep_fade>=2.2F) {prison_until=match_time;sleep_fade=-1;}   // woken at the gate
                 }
                 weapons.holster();   // no guns inside
+                // An escape under way: on the spot (crouched at the grate, or under the sheets in the cart).
+                if(escape_route>=0 && escape_fade<0) {
+                    namespace esc=game::law::escape;
+                    const Vector2 at=escape_route==0 ? world::prison::drain : world::prison::laundry_hamper;
+                    const Vector3 spot=prison_at(at.x,at.y);
+                    player.position.x=spot.x;player.position.z=spot.z;
+                    escape_t+=dt;
+                    bool caught=false;const char* why="";
+                    if(escape_route==0 && prison_yard.guard_near(feet,esc::watch_radius)) {caught=true;why="A guard saw you at the drain's grate. The file's gone - the SHU (+60 s)";}
+                    if(escape_route==1 && escape_t>=esc::cart_seconds) {
+                        if(static_cast<float>(GetRandomValue(0,1000))/1000.0F<esc::gate_check) {caught=true;why="At the gate a guard prods the laundry with a stick. Found - the SHU (+60 s)";}
+                        else escape_fade=0;
+                    }
+                    if(escape_route==0 && escape_t>=esc::drain_seconds) escape_fade=0;
+                    if(prison_yard.player_fighting() || prison_yard.shakedown_coming()) {
+                        if(escape_route==0 && prison_yard.shakedown_coming()) {caught=true;why="The guard catches you at the grate. The file's gone - the SHU (+60 s)";}
+                        else if(!caught) escape_route=-1;
+                    }
+                    if(caught) {
+                        escape_route=-1;contraband.file=0;
+                        in_shu=true;prison_until+=esc::caught_seconds;
+                        booking={0,0,0};booking.stage=4;
+                        interaction_message=why;interaction_remaining=5;
+                    }
+                }
+                if(escape_fade>=0) {   // gone: a fade, then outside
+                    escape_fade+=dt;
+                    input_system.cancel_controls();
+                    if(escape_fade>=2.2F) {
+                        const Vector2 out=escape_route==0 ? world::prison::culvert_exit : world::prison::truck_drop;
+                        const Vector3 at=prison_at(out.x,out.y);
+                        player.position={at.x,at.y+1,at.z};player.vertical_velocity=0;
+                        prison_until=-1;escape_route=-1;escape_fade=-1;
+                        career.escaped();
+                        contraband.released();
+                        game::law::JusticeFrame tip;tip.now=match_time;tip.player=at;
+                        justice.tip_off(std::max(game::law::escape::wanted_stars,justice.wanted()),at,tip,island_life,
+                                        "ESCAPED from Ŝtata Malliberejo - every patrol is looking for you");
+                        interaction_message=career.message();interaction_remaining=6;
+                    }
+                }
                 // A set at the weights: on the spot, facing the bar, rep after rep.
                 if(workout_station>=0) {
                     const std::size_t k=static_cast<std::size_t>(workout_station);
@@ -8609,7 +8670,7 @@ void Renderer::run() {
                 if(const int snitch=prison_yard.snitch();snitch>=0 && career.state().side==game::career::Side::Gang)
                     if(const auto* mark=prison_yard.find(snitch);mark && Vector3Distance(feet,prison_yard.world(*mark))<6) prison_yard.pause(snitch,2);
             }
-            if(prison_until<0) {in_shu=false;sleep_fade=-1;}
+            if(prison_until<0) {in_shu=false;sleep_fade=-1;escape_route=-1;escape_fade=-1;workout_station=-1;}
             // Dragged to the SHU: a short fade, then the solitary cell.
             if(booking.stage==4) {
                 booking.t+=dt;
@@ -9617,7 +9678,8 @@ void Renderer::run() {
                         const Vector3 me{player.position.x,player.position.y-1,player.position.z};
                         prison_yard.set_player(me,prison_until>=0 && !in_shu && inside_prison(me));
                     }
-                    prison_yard.update(dt,island_life.empty() ? 12.0F : island_life.clock().hour());
+                    prison_clock=island_life.empty() ? 12.0F : island_life.clock().hour();
+                    prison_yard.update(dt,prison_clock);
                     // La Verda Basballigo: the games, as the island clock runs.
                     if(game::rules_for(game_mode).civilian_life && !league.fixtures().empty()) {
                         using namespace game::sports;
@@ -11407,7 +11469,8 @@ void Renderer::run() {
             characters::BodyPose body;
             // The yard: a set at the weights, a punch, fists up in a fight.
             if(prison_until>=0 && !in_shu && booking.stage<0) {
-                if(workout_station>=0) {
+                if(escape_route==0) body.crouch=1;   // at the grate
+                else if(workout_station>=0) {
                     const bool bar=workout_station>=static_cast<int>(world::prison::benches.size());
                     body.play=bar ? characters::BodyPlay::PullUp : characters::BodyPlay::Press;
                     body.play_phase=std::fmod(workout_t/workout_rep_seconds,1.0F);
@@ -12815,14 +12878,21 @@ void Renderer::run() {
                         set_line=TextFormat("REP %d / %d  ·  STRENGTH %d  ·  E - rack it",std::min(workout_reps,static_cast<int>(workout_t/workout_rep_seconds)+1),workout_reps,
                                             static_cast<int>(career.state().strength));
                         prompt=set_line.c_str();
-                    } else if(prison_yard.player_fighting()) prompt="FIGHT  ·  FIRE - punch  ·  walk away to stop";
+                    } else if(escape_route==0 && escape_fade<0) {
+                        set_line=TextFormat("Working the grate's bolts with the file... %d%%  ·  keep an eye out for guards  ·  E - leave it",
+                                            static_cast<int>(100*std::min(1.0F,escape_t/game::law::escape::drain_seconds)));
+                        prompt=set_line.c_str();
+                    } else if(escape_route==1 && escape_fade<0) prompt="Under the sheets in a laundry cart... keep still  ·  E - climb out";
+                    else if(prison_yard.player_fighting()) prompt="FIGHT  ·  FIRE - punch  ·  walk away to stop";
                     else if(Vector3Distance(me,prison_bunk(in_shu))<2.2F) prompt="E - Lie down and sleep: do your time";
                     else if(!in_shu && near_dealer(me)) {
                         const auto& deal=game::law::deals[deal_pick%game::law::deals.size()];
                         set_line=deal.kroner>0 ? TextFormat("E - Buy %s: %d kr  ·  R - next deal",deal.name,deal.kroner) :
                                                  TextFormat("E - Buy %s: %d cigarettes (you have %d)  ·  R - next deal",deal.name,deal.cigarettes,career.state().cigarettes);
                         prompt=set_line.c_str();
-                    } else if(!in_shu && at_shelf(me) && contraband.carrying()) prompt="E - Stash it on the shelf";
+                    } else if(!in_shu && at_drain(me)) prompt=contraband.file>0 ? "E - Work the grate's bolts with the file (escape)" : "The drain's grate: bolted down";
+                    else if(!in_shu && at_hamper(me)) prompt=game::law::escape::truck_in(prison_hour()) ? "E - Climb into a laundry cart (escape)" : "The laundry carts: the truck calls in the day";
+                    else if(!in_shu && at_shelf(me) && contraband.carrying()) prompt="E - Stash it on the shelf";
                     else if(!in_shu && at_shelf(me) && contraband.stashed()) prompt="E - Take your stash off the shelf";
                     else if(const int station=in_shu ? -1 : prison_station(me);station>=0)
                         prompt=station<static_cast<int>(world::prison::benches.size()) ? "E - Lift: a set of presses (strength)" : "E - A set of pull-ups (strength)";
@@ -12848,6 +12918,9 @@ void Renderer::run() {
                 if(booking.stage==1) black(1,"In the back of a Policio car - to Ŝtata Malliberejo");
                 if(booking.stage==4) black(booking.t/1.0F,"The guards drag you off to the SHU");
                 if(sleep_fade>=0) black(sleep_fade/1.6F,"You sleep off the rest of your sentence...");
+                if(escape_route==1 && escape_fade<0) black(std::min(.85F,escape_t/1.2F),"Under the sheets, in a laundry cart...");
+                if(escape_fade>=0) black(escape_fade/.8F,escape_route==0 ? "Down through the grate, along the culvert, under the wall..." :
+                                                                         "Onto the truck, out through the gate...");
                 if(booking.stage==2) {
                     // The booking photo: the player's face against the height chart, a board with the number.
                     if(booking.t<=dt+1e-4F || mugshot.target.id==0) {
