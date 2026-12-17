@@ -68,7 +68,7 @@ void Economy::build(const std::vector<life::Place>& places) {
         std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string("Pub") :
                          kind=="fishmarket" ? std::string("Fiŝmerkato") : kind+" store";
         name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
-        shops_.push_back({place.id,name,kind,place.door});
+        shops_.push_back({place.id,name,kind,place.door,place.indoor ? place.interior : place.door});
         if(kind=="general" && place.model_id.find("harbour_row")!=std::string::npos) harbour.push_back(shops_.size()-1);
     }
     // The chandlery: Kajstrato's first shop off the harbour ramp (the west end of Suda Haveno's
@@ -80,9 +80,10 @@ void Economy::build(const std::vector<life::Place>& places) {
 }
 const Shop* Economy::nearest(Vector3 feet, const std::function<bool(Vector3)>& reachable) const {
     const Shop* best=nullptr;float distance=3.5F*3.5F;
-    for(const auto& shop:shops_) {
-        const float d=(feet.x-shop.door.x)*(feet.x-shop.door.x)+(feet.y-shop.door.y)*(feet.y-shop.door.y)+(feet.z-shop.door.z)*(feet.z-shop.door.z);
-        if(d<distance && (!reachable || reachable(shop.door))) {distance=d;best=&shop;}
+    // At the door, or inside at the counter.
+    for(const auto& shop:shops_) for(const Vector3 at:{shop.door,shop.inside}) {
+        const float d=(feet.x-at.x)*(feet.x-at.x)+(feet.y-at.y)*(feet.y-at.y)+(feet.z-at.z)*(feet.z-at.z);
+        if(d<distance && (!reachable || reachable(at))) {distance=d;best=&shop;}
     }
     return best;
 }

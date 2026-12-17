@@ -17,7 +17,9 @@ struct EconomyState {
 };
 bool valid_state(const EconomyState&);
 struct Offer { std::string id, kind, item; int buy{0}, sell{0}, stock{0}; };
-struct Shop { std::string id, name, kind; Vector3 door{}; };
+// door: where you're served from the pavement; inside: the counter's floor (an indoor shop's
+// interior, else the door again), where you're served once you've walked in.
+struct Shop { std::string id, name, kind; Vector3 door{}; Vector3 inside{}; };
 class Economy {
 public:
     bool load(const inventory::ItemRegistry&, const std::string& path, std::string& error);

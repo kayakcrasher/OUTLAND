@@ -199,6 +199,10 @@ public:
                 roads_.push_back(road);
     }
     WorldKitReport report;
+    // A store's paved lot (city kit ground/lot_*.glb), laid once everything else is built
+    // (lay_forecourts) so no lot found after it moves.
+    struct Forecourt { std::string path; Vector3 at; float yaw; };
+    std::vector<Forecourt> forecourts;
 private:
     world::VerdaRegion& region_;
     std::unordered_map<std::string, const creator::CreatorAssetDefinition*> by_path_;
@@ -2230,6 +2234,7 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
         CivicSpot clinic;
         if (!civic_lot(kit, region, centre, 15, 260, 0, -1, 7, 7, 7, 5, clinic, ambulance_out)) continue;
         if (!kit.put(clinic_model, clinic.origin, clinic.yaw)) continue;
+        kit.forecourts.push_back({city + "ground/lot_clinic.glb", to_world(clinic.origin, clinic.yaw, 0, 0, -2.6F), clinic.yaw});
         kit.purpose(to_world(clinic.origin, clinic.yaw, 0, .35F, -3.8F), clinic.yaw, world::BuildingPurpose::Clinic);
         vehicle_marker(*settlement(region, id), "vehicle_spawn_ambulance_" + id + "_1", to_world(clinic.origin, clinic.yaw, 2, 0, -10.2F), clinic.yaw + 90);
         ++kit.report.ambulances;
@@ -2767,9 +2772,55 @@ void gun_shops(Kit& kit, world::VerdaRegion& region) {
         CivicSpot spot;
         if (!civic_lot(kit, region, town->center, capital ? 40 : 15, capital ? 380 : 260, 0, 0, 6.6F, 5.1F, 4.7F, 3.5F, spot)) continue;
         if (!kit.put(city + "civic/gun_shop.glb", spot.origin, spot.yaw)) continue;
+        kit.forecourts.push_back({city + "ground/lot_gun_shop.glb", to_world(spot.origin, spot.yaw, 0, 0, -1.15F), spot.yaw});
         const Vector3 door = to_world(spot.origin, spot.yaw, 0, .35F, -3.3F);
         kit.purpose(door, spot.yaw, world::BuildingPurpose::Shop);
         kit.report.gun_shops.push_back(door);
+    }
+}
+
+// ------------------------------------------------------------------ the stores' paved lots
+// Under each clinic, Armilejo and Picolando: pavers with a kerb 0.15 m up, like the town blocks'
+// sidewalks, from the back of the lot to just short of the street (the clinic's and the gun
+// shop's, round the front where the ambulance stands and the customers walk up), so a store
+// stands on a pavement, not in the grass. Not where it would lie over another paved surface.
+bool rects_overlap(Vector3 a, float a_yaw, float ahx, float ahz, Vector3 b, float b_yaw, float bhx, float bhz) {
+    const auto corners = [](Vector3 c, float yaw, float hx, float hz) {
+        std::array<Vector3, 4> out;
+        int i = 0;
+        for (const float sx : {-1.0F, 1.0F}) for (const float sz : {-1.0F, 1.0F}) out[static_cast<std::size_t>(i++)] = to_world(c, yaw, sx * hx, 0, sz * hz);
+        return out;
+    };
+    const auto separated = [&](Vector3 c, float yaw, float hx, float hz, const std::array<Vector3, 4>& other) {
+        const float a = yaw * DEG2RAD;
+        float lo_x = 1e9F, hi_x = -1e9F, lo_z = 1e9F, hi_z = -1e9F;
+        for (const auto& p : other) {
+            const float dx = p.x - c.x, dz = p.z - c.z;
+            const float lx = dx * std::cos(a) - dz * std::sin(a), lz = dx * std::sin(a) + dz * std::cos(a);
+            lo_x = std::min(lo_x, lx); hi_x = std::max(hi_x, lx); lo_z = std::min(lo_z, lz); hi_z = std::max(hi_z, lz);
+        }
+        return lo_x >= hx || hi_x <= -hx || lo_z >= hz || hi_z <= -hz;
+    };
+    return !separated(a, a_yaw, ahx, ahz, corners(b, b_yaw, bhx, bhz)) && !separated(b, b_yaw, bhx, bhz, corners(a, a_yaw, ahx, ahz));
+}
+
+void lay_forecourts(Kit& kit, world::VerdaRegion& region) {
+    const auto pending = kit.forecourts;
+    for (const auto& lot : pending) {
+        const auto* mesh = world::physics::MeshCollisionLibrary::get(lot.path);
+        if (!mesh) continue;
+        const float hx = (mesh->source_max.x - mesh->source_min.x) * .5F, hz = (mesh->source_max.z - mesh->source_min.z) * .5F;
+        bool clear = true;
+        for (const auto& town : region.settlements()) {
+            for (const auto& asset : town.assets) {
+                if (asset.model_path.find("/ground/") == std::string::npos && asset.type != world::AssetType::Road) continue;
+                if (rects_overlap(lot.at, lot.yaw, hx, hz, asset.position, asset.rotation_y, asset.size.x * .5F, asset.size.z * .5F)) { clear = false; break; }
+            }
+            if (!clear) break;
+        }
+        if (!clear) continue;
+        // On the ground the store stands on.
+        if (kit.put(lot.path, lot.at, lot.yaw, false)) ++kit.report.forecourts;
     }
 }
 
@@ -3733,6 +3784,7 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
         CivicSpot spot;
         if (!civic_lot(kit, region, town->center, capital ? 50 : 15, capital ? 400 : 280, 0, -.45F, 6.6F, 5.6F, pl::front, pl::apron, spot, lay_by)) continue;
         if (!kit.put(pl::model, spot.origin, spot.yaw)) continue;
+        kit.forecourts.push_back({city + "ground/lot_pizzeria.glb", to_world(spot.origin, spot.yaw, 0, 0, -.45F), spot.yaw});
         kit.purpose(to_world(spot.origin, spot.yaw, pl::door.x, .35F, pl::door.y), spot.yaw, world::BuildingPurpose::Pub);
         const int cars = capital ? 3 : 2;
         for (int k = 0; k < cars; ++k)
@@ -4748,6 +4800,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     sea_house(kit, region);
     home_garage(kit, region);
     boat_ramps(kit, region);
+    lay_forecourts(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

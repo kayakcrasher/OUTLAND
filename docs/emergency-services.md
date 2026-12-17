@@ -42,9 +42,14 @@ Hurting one is reported at once, because they saw it.
 
 ## Clinics and ambulances
 
-Hospitalo de Verda has three ambulances. Every other town has a **Kliniko**, a one-storey clinic
-near its centre (`civic/clinic.glb`: red crosses over the door and on a roof sign, a reception
-desk and three beds inside), with its own ambulance at the kerb. The compass shows the nearest one
+Hospitalo de Verda has three ambulances. Every other town has a **Kliniko**, a two-storey clinic
+near its centre (`civic/clinic.glb`, 13 x 11 m). It has white render with blue ribbon windows
+upstairs, a green band between the floors, and a big red cross over a glazed entrance. A
+drop-off canopy with a red cross stands in front, with a bench and planters by the door and a
+cross sign on the roof. Inside are a reception desk, waiting chairs, three curtained beds behind
+a partition, and a treatment couch; only the ground floor can be entered. The clinic stands on a
+paved lot with a kerb (`ground/lot_clinic.glb`, 14 x 18.2 m), which runs from the back of the lot
+to the street. Its own ambulance waits at the kerb. The compass shows the nearest one
 as HOSPITAL or CLINIC.
 
 Anyone down in the street is collected by the nearest free ambulance. That means a resident

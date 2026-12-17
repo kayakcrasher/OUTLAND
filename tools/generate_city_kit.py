@@ -4412,53 +4412,124 @@ def hospital():
 
 
 def clinic():
-    """Kliniko: a town's one-storey clinic (12 x 10 m, enterable) in white render with a green
-    fascia, a glass entrance under a canopy, red crosses over the door and on a roof sign, and
-    inside a reception desk, three curtained beds and a treatment couch. Front faces -Z."""
+    """Kliniko: a town's two-storey clinic (13 x 11 m, the ground floor enterable) in white render
+    with blue ribbon windows upstairs, a green band between the floors and a big red cross on a
+    white panel over the entrance; a glazed entrance (its doors folded open) under a deep drop-off
+    canopy with a green fascia and a red cross, posts, a bench and planters by the door, a lit
+    cross sign and a plant box on the roof. Inside: a reception desk, a row of waiting chairs,
+    three curtained beds behind a partition and a treatment couch. Front faces -Z."""
     b = Builder()
-    b.material("white", flat((238, 238, 234), 3), 3, 3)
+    b.material("render", ribbon((238, 238, 234), (92, 138, 178)), BAY, FLOOR)
+    b.material("white", flat((240, 240, 236), 3), 3, 3)
     b.material("plaster", flat((214, 218, 220), 3), 3, 3)
     b.material("floor", flat((196, 204, 204), 4), 3, 3)
     b.material("roof", gravel_roof(), 3, 3)
     b.material("red", flat((206, 28, 34), 0), 1, 1)
     b.material("green", flat((0, 140, 70), 2), 1, 1)
     b.material("steel", flat((150, 154, 160), 3), 3, 3)
+    b.material("dark", flat((70, 74, 80), 3), 1, 1)
+    b.material("glass", flat((120, 168, 196), 2), 1, 1)
     b.material("bed", flat((240, 240, 236), 2), 1, 1)
     b.material("curtain", flat((150, 196, 210), 3), 1, 1)
-    w, d, height, t, slab = 6.0, 5.0, 3.8, .3, .2
-    front = [(-1.0, 1.0, slab, 2.6), (-5.0, -2.4, 1.0, 2.5), (2.4, 5.0, 1.0, 2.5)]
-    back = [(-.5, .5, slab, 2.4), (-4.8, -2.8, 1.4, 2.5), (2.8, 4.8, 1.4, 2.5)]
-    sides = [(-2.5, -.5, 1.2, 2.5), (.5, 2.5, 1.2, 2.5)]
-    wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "white", "plaster", -1)
-    wall_with_openings(b, 'x', d, (-w, w), height, t, back, "white", "plaster", +1)
-    wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, sides, "white", "plaster", -1)
-    wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, sides, "white", "plaster", +1)
+    b.material("wood", wood(), 2, 2)
+    b.material("leaves", flat((70, 128, 60), 8), 1, 1)
+    w, d, gh, t, slab = 6.5, 5.5, 4.0, .3, .2
+    top = gh + FLOOR
+    front = [(-1.4, 1.4, slab, 2.8), (-5.8, -2.6, .9, 2.8), (2.6, 5.8, .9, 2.8)]
+    back = [(-.5, .5, slab, 2.4), (-5.4, -3.0, 1.4, 2.7), (3.0, 5.4, 1.4, 2.7)]
+    sides = [(-3.8, -1.4, 1.2, 2.8), (1.4, 3.8, 1.2, 2.8)]
+    wall_with_openings(b, 'x', -d, (-w, w), gh, t, front, "white", "plaster", -1)
+    wall_with_openings(b, 'x', d, (-w, w), gh, t, back, "white", "plaster", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), gh, t, sides, "white", "plaster", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), gh, t, sides, "white", "plaster", +1)
     b.box((-w + t, 0, -d + t), (w - t, slab, d - t), {'+y': "floor", '-y': "plaster"})
-    b.box((-w, height - .2, -d), (w, height, d), {'+y': "roof", '-y': "plaster", '+x': "white", '-x': "white", '+z': "white", '-z': "white"})
-    plinth_skirt(b, w, d, .4, "plaster", front_doors=[(-1.0, 1.0)], back_doors=[(-.5, .5)])
-    # Green fascia with a red cross over the door; parapet; canopy on two posts.
-    b.solid((-w - .1, height - .8, -d - .15), (w + .1, height - .2, -d), "green")
-    b.solid((-.9, height - .65, -d - .2), (.9, height - .35, -d - .15), "red")
-    b.solid((-.15, height - .8, -d - .2), (.15, height - .2, -d - .15), "red")
-    for lo, hi in (((-w, height, -d), (w, height + .4, -d + .2)), ((-w, height, d - .2), (w, height + .4, d)),
-                   ((-w, height, -d), (-w + .2, height + .4, d)), ((w - .2, height, -d), (w, height + .4, d))):
+    b.box((-w, gh - .25, -d), (w, gh, d), {'-y': "plaster", '+x': "white", '-x': "white", '+z': "white", '-z': "white"})
+    plinth_skirt(b, w, d, .4, "plaster", front_doors=[(-1.4, 1.4)], back_doors=[(-.5, .5)])
+    # Glazing in the ground-floor windows (the doorways stay open), dark frames round the entrance
+    # and its doors folded back against the jambs inside.
+    for x0, x1 in ((-5.8, -2.6), (2.6, 5.8)):
+        b.solid((x0, .9, -d + .12), (x1, 2.8, -d + .16), "glass")
+        b.solid((x0, 2.8, -d - .04), (x1, 2.9, -d + .3), "dark")
+    for z0, z1 in ((-3.8, -1.4), (1.4, 3.8)):
+        b.solid((-w + .12, 1.2, z0), (-w + .16, 2.8, z1), "glass")
+        b.solid((w - .16, 1.2, z0), (w - .12, 2.8, z1), "glass")
+    for x0, x1 in ((-5.4, -3.0), (3.0, 5.4)):
+        b.solid((x0, 1.4, d - .16), (x1, 2.7, d - .12), "glass")
+    for x in (-1.5, 1.4):
+        b.solid((x, slab, -d - .04), (x + .1, 2.9, -d + .3), "dark")
+    b.solid((-1.5, 2.8, -d - .04), (1.5, 2.95, -d + .3), "dark")
+    for x in (-1.35, 1.3):
+        b.solid((x, slab, -d + .3), (x + .05, 2.7, -d + 1.5), "glass")
+    # The upper storey: sealed, ribbon windows all round; a roof with a parapet.
+    b.box((-w, gh, -d), (w, top, d), {s: "render" for s in ('+x', '-x', '+z', '-z')}, v_origin=top)
+    b.box((-w, top, -d), (w, top + .05, d), {'+y': "roof"})
+    for lo, hi in (((-w - .15, top, -d - .15), (w + .15, top + .6, -d + .15)), ((-w - .15, top, d - .15), (w + .15, top + .6, d + .15)),
+                   ((-w - .15, top, -d), (-w + .15, top + .6, d)), ((w - .15, top, -d), (w + .15, top + .6, d))):
         b.solid(lo, hi, "white")
-    b.solid((-2, 2.85, -d - 2), (2, 3.0, -d), "white")
-    for x in (-1.9, 1.7):
-        b.solid((x, 0, -d - 2), (x + .2, 2.85, -d - 1.8), "steel")
-    # A roof sign: a white board with a red cross both ways, on two legs.
+    # The green band between the floors, round all four sides; the big cross on its white panel.
+    b.solid((-w - .12, gh - .1, -d - .15), (w + .12, gh + .45, -d), "green")
+    b.solid((-w - .12, gh - .1, d), (w + .12, gh + .45, d + .15), "green")
+    b.solid((-w - .12, gh - .1, -d), (-w, gh + .45, d), "green")
+    b.solid((w, gh - .1, -d), (w + .12, gh + .45, d), "green")
+    b.solid((-1.7, gh + .6, -d - .1), (1.7, top - .3, -d), "white")
+    b.solid((-1.25, gh + 1.55, -d - .16), (1.25, gh + 2.35, -d - .1), "red")
+    b.solid((-.4, gh + .75, -d - .16), (.4, top - .5, -d - .1), "red")
+    # The drop-off canopy: 3 m deep, a green fascia with a red cross, on two posts.
+    cz = -d - 3.0
+    b.solid((-3.4, 3.2, cz), (3.4, 3.4, -d), "white")
+    b.solid((-3.5, 3.0, cz - .1), (3.5, 3.5, cz + .1), "green")
+    b.solid((-3.5, 3.0, cz), (-3.4, 3.5, -d), "green")
+    b.solid((3.4, 3.0, cz), (3.5, 3.5, -d), "green")
+    b.solid((-.45, 3.2, cz - .16), (.45, 3.3, cz - .1), "red")
+    b.solid((-.1, 3.06, cz - .16), (.1, 3.44, cz - .1), "red")
+    for x in (-3.3, 3.1):
+        b.solid((x, 0, cz + .05), (x + .2, 3.2, cz + .25), "steel")
+    # A bench and two planters along the front.
+    b.solid((-5.6, .42, -d - .9), (-3.8, .48, -d - .45), "wood")
+    for x in (-5.5, -3.95):
+        b.solid((x, 0, -d - .85), (x + .1, .42, -d - .5), "steel")
+    for x in (-6.2, 4.6):
+        b.solid((x, 0, -d - 1.5), (x + 1.6, .6, -d - .7), "plaster")
+        b.solid((x + .1, .6, -d - 1.4), (x + 1.5, 1.0, -d - .8), "leaves")
+    # On the roof: the sign (a white board with a red cross both ways, on two legs) and a plant room.
     for x in (-.9, .7):
-        b.solid((x, height, -.1), (x + .2, height + 1.0, .1), "steel")
-    b.box((-1.3, height + 1.0, -.1), (1.3, height + 3.6, .1), {s: "white" for s in ('+x', '-x', '+z', '-z', '+y')})
+        b.solid((x, top, -.1), (x + .2, top + 1.0, .1), "steel")
+    b.box((-1.3, top + 1.0, -.1), (1.3, top + 3.6, .1), {s: "white" for s in ('+x', '-x', '+z', '-z', '+y')})
     for z0, z1 in ((-.16, -.1), (.1, .16)):
-        b.solid((-1.0, height + 2.0, z0), (1.0, height + 2.6, z1), "red")
-        b.solid((-.3, height + 1.3, z0), (.3, height + 3.3, z1), "red")
-    # Inside: the reception desk by the door, three beds with curtain rails at the back, a couch.
-    b.solid((-3.6, slab, -2.6), (-1.6, 1.05, -2.0), "green")
-    for x in (-5.0, -2.6, 2.6):
-        b.solid((x, slab, 1.8), (x + 1.0, .75, 3.9), "bed")
-        b.solid((x - .35, slab, 1.6), (x - .3, 2.2, 4.4), "curtain")
-    b.solid((3.4, slab, -3.4), (5.2, .7, -2.6), "bed")
+        b.solid((-1.0, top + 2.0, z0), (1.0, top + 2.6, z1), "red")
+        b.solid((-.3, top + 1.3, z0), (.3, top + 3.3, z1), "red")
+    b.solid((2.4, top, 1.6), (5.0, top + 1.3, 4.2), "steel")
+    b.solid((2.6, top + 1.3, 1.8), (4.8, top + 1.4, 4.0), "dark")
+    # Inside: the reception desk by the door, waiting chairs opposite, a partition with the beds
+    # behind it, a treatment couch.
+    b.solid((-4.4, slab, -3.0), (-2.2, 1.05, -2.3), "green")
+    b.solid((-4.4, 1.05, -3.05), (-2.2, 1.1, -2.25), "white")
+    for k in range(4):
+        x = 2.2 + k * .8
+        b.solid((x, .45, -4.6), (x + .6, .5, -4.0), "green")
+        b.solid((x, .5, -4.6), (x + .6, 1.0, -4.5), "green")
+        b.solid((x + .25, slab, -4.4), (x + .35, .45, -4.2), "steel")
+    b.solid((-w + t, slab, .9), (-1.2, 2.8, 1.05), "plaster")
+    b.solid((1.2, slab, .9), (w - t, 2.8, 1.05), "plaster")
+    for x in (-5.4, -3.0, 2.6):
+        b.solid((x, slab, 2.4), (x + 1.0, .75, 4.6), "bed")
+        b.solid((x - .35, slab, 2.2), (x - .3, 2.2, 4.9), "curtain")
+    b.solid((3.6, slab, -1.2), (5.6, .7, -.4), "bed")
+    return b
+
+
+def paved_lot(w, d):
+    """A store's paved lot: pavers 0.15 m up with a kerb round the edge, like the town blocks'
+    sidewalks (w along x, d along z, origin at its centre)."""
+    b = Builder()
+    b.material("pavers", pavers(), 3, 3)
+    b.material("curb", flat((150, 148, 142), 4), 3, 1)
+    b.material("edge", flat((176, 174, 168), 4), 1, 3)
+    hx, hz, top, e = w / 2, d / 2, .15, .3
+    b.box((-hx + e, 0, -hz + e), (hx - e, top, hz - e), {'+y': "pavers", '-y': "curb"})
+    for lo, hi in (((-hx, 0, -hz), (hx, top, -hz + e)), ((-hx, 0, hz - e), (hx, top, hz)),
+                   ((-hx, 0, -hz + e), (-hx + e, top, hz - e)), ((hx - e, 0, -hz + e), (hx, top, hz - e))):
+        b.box(lo, hi, {'+y': "edge", '+x': "curb", '-x': "curb", '+z': "curb", '-z': "curb", '-y': "curb"})
     return b
 
 
@@ -7376,7 +7447,7 @@ def kit():
     add("civic/car_lot.glb", car_lot(), "city_car_lot", "Aŭtovendejo Verda - car lot with sales office and bunting", "Building", 36, 26.62, 6.4)
     add("civic/oil_rig.glb", oil_rig(), "city_oil_rig", "Platformo Marnafto - offshore oil rig", "BuildingPart", 59.5, 30.6, 79.2)
     add("civic/hospital.glb", hospital(), "city_hospital", "Hospitalo - hospital with ambulance bay", "Building", 46, 23, 12.7)
-    add("civic/clinic.glb", clinic(), "city_clinic", "Kliniko - town clinic (one storey, enterable, roof cross)", "Building", 12.2, 12, 7.4)
+    add("civic/clinic.glb", clinic(), "city_clinic", "Kliniko - town clinic (two storeys, the ground floor enterable, drop-off canopy, roof cross)", "Building", 13.3, 14.31, 11.2)
     add("civic/church_baptist.glb", baptist_chapel(), "city_church_baptist", "Baptista Preĝejo - white clapboard chapel with a spire (enterable)", "Building", 10.7, 20.6, 17.9)
     add("civic/church_orthodox.glb", orthodox_church(), "city_church_orthodox", "Ortodoksa Preĝejo - Esperanto Orthodox church, onion domes (enterable)", "Building", 15.1, 18.9, 18.8)
     add("civic/parliament.glb", parliament(), "city_parliament", "Registaro de Verda - domed parliament (enterable hall)", "Building", 48, 33, 29.6)
@@ -7462,6 +7533,8 @@ def kit():
     add("civic/waiting_shelter.glb", waiting_shelter(), "city_waiting_shelter", "Waiting shelter (bench, canopy, glazed back)", "BuildingPart", 5.2, 2.0, 2.6)
     add("ground/crosswalk_14.glb", crosswalk_strip(), "city_crosswalk_14", "Zebra crossing across a 14 m road", "Road", 14, 3.5, .03)
     add("ground/pickup_bay.glb", pickup_bay(), "city_pickup_bay", "Pick-up bay (painted)", "Road", 16, 6, .02)
+    for ident, w, d, what in (("clinic", 14, 18.2, "a clinic"), ("gun_shop", 13.2, 13.5, "an Armilejo"), ("pizzeria", 13.2, 11.2, "a Picolando")):
+        add(f"ground/lot_{ident}.glb", paved_lot(w, d), f"city_lot_{ident}", f"Paved lot for {what} ({w:g} x {d:g} m)", "BuildingPart", w, d, .15)
     add("ground/sidewalk_block_68.glb", pad(68, "sidewalk"), "city_sidewalk_block_68", "Sidewalk Block 68 m", "BuildingPart", 68, 68, .15)
     add("ground/courthouse_square_68.glb", pad(68, "park"), "city_courthouse_square_68", "Courthouse Square Park 68 m", "BuildingPart", 68, 68, 4.6)
     add("ground/parking_lot_68.glb", pad(68, "parking"), "city_parking_lot_68", "Parking Lot 68 m", "BuildingPart", 68, 68, .15)

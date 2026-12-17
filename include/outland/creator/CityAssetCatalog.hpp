@@ -198,8 +198,8 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_hospital", .name = "Hospitalo - hospital with ambulance bay", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/hospital.glb", .thumbnail_path = "", .footprint = {46.00F, 23.00F, 12.70F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
-    (void)registry.add({.id = "city_clinic", .name = "Kliniko - town clinic (one storey, enterable, roof cross)", .category = CreatorAssetCategory::Building,
-        .model_path = "assets/verda/city/civic/clinic.glb", .thumbnail_path = "", .footprint = {12.20F, 12.00F, 7.40F},
+    (void)registry.add({.id = "city_clinic", .name = "Kliniko - town clinic (two storeys, the ground floor enterable, drop-off canopy, roof cross)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/clinic.glb", .thumbnail_path = "", .footprint = {13.30F, 14.31F, 11.20F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_church_baptist", .name = "Baptista Preĝejo - white clapboard chapel with a spire (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/church_baptist.glb", .thumbnail_path = "", .footprint = {10.70F, 20.60F, 17.90F},
@@ -422,6 +422,15 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_pickup_bay", .name = "Pick-up bay (painted)", .category = CreatorAssetCategory::Road,
         .model_path = "assets/verda/city/ground/pickup_bay.glb", .thumbnail_path = "", .footprint = {16.00F, 6.00F, 0.02F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_lot_clinic", .name = "Paved lot for a clinic (14 x 18.2 m)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/lot_clinic.glb", .thumbnail_path = "", .footprint = {14.00F, 18.20F, 0.15F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_lot_gun_shop", .name = "Paved lot for an Armilejo (13.2 x 13.5 m)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/lot_gun_shop.glb", .thumbnail_path = "", .footprint = {13.20F, 13.50F, 0.15F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_lot_pizzeria", .name = "Paved lot for a Picolando (13.2 x 11.2 m)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/lot_pizzeria.glb", .thumbnail_path = "", .footprint = {13.20F, 11.20F, 0.15F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_sidewalk_block_68", .name = "Sidewalk Block 68 m", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/ground/sidewalk_block_68.glb", .thumbnail_path = "", .footprint = {68.00F, 68.00F, 0.15F},

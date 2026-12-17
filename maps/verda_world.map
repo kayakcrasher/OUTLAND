@@ -5660,16 +5660,16 @@ ASSET "creator_transit_concrete_kit11" 5 "assets/verda/transit/concrete.glb" -17
 ASSET "creator_transit_concrete_kit12" 5 "assets/verda/transit/concrete.glb" -1717.19995 14.0573664 461.100006 2 0.0599999987 0.810000002 90 255 255 255 255 80 80 80 255 0
 ASSET "creator_transit_bus_stop_sign_01_kit2" 9 "assets/verda/transit/bus_stop_sign_01.glb" -1716.69995 14.0573664 463 0.589999974 2.8499999 0.0700000003 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit1" 0 "assets/verda/city/civic/police_station.glb" -6.94999981 6 -1936.42505 20 4.69999981 12 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_clinic_kit1" 0 "assets/verda/city/civic/clinic.glb" -137.024994 6 -1796 12.1999998 7.4000001 12 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_clinic_kit1" 0 "assets/verda/city/civic/clinic.glb" -136.494995 6 -1796 13.3000002 11.1999998 14.3100004 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit2" 0 "assets/verda/city/civic/police_station.glb" -27.9500008 0 -186.425003 20 4.69999981 12 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit3" 0 "assets/verda/city/civic/police_station.glb" 1613.57495 6 -393.049988 20 4.69999981 12 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_clinic_kit2" 0 "assets/verda/city/civic/clinic.glb" 1886 6 -378.024994 12.1999998 7.4000001 12 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_clinic_kit2" 0 "assets/verda/city/civic/clinic.glb" 1886 6 -377.494995 13.3000002 11.1999998 14.3100004 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit4" 0 "assets/verda/city/civic/police_station.glb" 306.950012 6 1936.42505 20 4.69999981 12 -0 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_clinic_kit3" 0 "assets/verda/city/civic/clinic.glb" 162.975006 6 1796 12.1999998 7.4000001 12 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_clinic_kit3" 0 "assets/verda/city/civic/clinic.glb" 163.505005 6 1796 13.3000002 11.1999998 14.3100004 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit5" 0 "assets/verda/city/civic/police_station.glb" -1751.05005 14.0573664 586.424988 20 4.69999981 12 -0 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_clinic_kit4" 0 "assets/verda/city/civic/clinic.glb" -1612.97498 14.0573664 446 12.1999998 7.4000001 12 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_clinic_kit4" 0 "assets/verda/city/civic/clinic.glb" -1613.505 14.0573664 446 13.3000002 11.1999998 14.3100004 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit6" 0 "assets/verda/city/civic/police_station.glb" -1812.94995 14.0573664 313.575012 20 4.69999981 12 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_clinic_kit5" 0 "assets/verda/city/civic/clinic.glb" -1834 14.0573664 312.975006 12.1999998 7.4000001 12 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_clinic_kit5" 0 "assets/verda/city/civic/clinic.glb" -1834 14.0573664 313.505005 13.3000002 11.1999998 14.3100004 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_hospital_kit1" 0 "assets/verda/city/civic/hospital.glb" -37.9000015 0 -228.399994 46 12.6999998 23 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_church_orthodox_kit1" 0 "assets/verda/city/civic/church_orthodox.glb" 138.650009 6 -1796 15.1000004 18.7999992 18.8999996 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_church_baptist_kit1" 0 "assets/verda/city/civic/church_baptist.glb" -378.534454 0 -21.4749985 10.6999998 17.8999996 20.6000004 -180 255 255 255 255 80 80 80 255 1
@@ -15742,6 +15742,20 @@ ASSET "creator_city_boat_ramp_strando_kit1" 4 "assets/verda/city/civic/boat_ramp
 ASSET "creator_city_boat_ramp_luma_kit1" 4 "assets/verda/city/civic/boat_ramp_luma.glb" 2141.38892 -35.5900002 -517.904297 12.1999998 10.5299997 45.2999992 150 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_boat_ramp_suda_kit1" 4 "assets/verda/city/civic/boat_ramp_suda.glb" 29.0234299 -35.6299973 2130.68018 12.1999998 11.8699999 46.2999992 345 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_boat_ramp_roka_kit1" 4 "assets/verda/city/civic/boat_ramp_roka.glb" -2165.34497 -35.7199974 -26.25 12.1999998 9.80000019 47.2999992 270 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_clinic_kit1" 4 "assets/verda/city/ground/lot_clinic.glb" -135.399994 6 -1796 14 0.150000006 18.2000008 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_clinic_kit2" 4 "assets/verda/city/ground/lot_clinic.glb" 1886 6 -376.399994 14 0.150000006 18.2000008 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_clinic_kit3" 4 "assets/verda/city/ground/lot_clinic.glb" 164.600006 6 1796 14 0.150000006 18.2000008 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_clinic_kit4" 4 "assets/verda/city/ground/lot_clinic.glb" -1614.59998 14.0573664 446 14 0.150000006 18.2000008 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_clinic_kit5" 4 "assets/verda/city/ground/lot_clinic.glb" -1834 14.0573664 314.600006 14 0.150000006 18.2000008 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_gun_shop_kit1" 4 "assets/verda/city/ground/lot_gun_shop.glb" 186.050003 0 18 13.1999998 0.150000006 13.5 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_gun_shop_kit2" 4 "assets/verda/city/ground/lot_gun_shop.glb" 12 6 -1933.04993 13.1999998 0.150000006 13.5 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_gun_shop_kit3" 4 "assets/verda/city/ground/lot_gun_shop.glb" 1616.95007 6 -412 13.1999998 0.150000006 13.5 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_gun_shop_kit4" 4 "assets/verda/city/ground/lot_gun_shop.glb" 166.949997 6 1812 13.1999998 0.150000006 13.5 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_gun_shop_kit5" 4 "assets/verda/city/ground/lot_gun_shop.glb" -1616.95007 14.0573664 430 13.1999998 0.150000006 13.5 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_pizzeria_kit1" 4 "assets/verda/city/ground/lot_pizzeria.glb" -189.75 0 26 13.1999998 0.150000006 11.1999998 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_pizzeria_kit2" 4 "assets/verda/city/ground/lot_pizzeria.glb" -1770 14.0573664 586.75 13.1999998 0.150000006 11.1999998 -0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_pizzeria_kit3" 4 "assets/verda/city/ground/lot_pizzeria.glb" -138.654083 6 -1774.27417 13.1999998 0.150000006 11.1999998 -177.797363 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_lot_pizzeria_kit4" 4 "assets/verda/city/ground/lot_pizzeria.glb" 163.25 6 1780 13.1999998 0.150000006 11.1999998 -90 255 255 255 255 80 80 80 255 1
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1

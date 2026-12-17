@@ -40,7 +40,8 @@ near each city's centre.
 
 ## What they sell
 
-Walk up to the door and press USE to trade, as at any shop. Armilejo sells every gun in the
+Walk up to the door, or go in and up to the counter, and press USE to trade. Each shop stands
+on a paved lot with a kerb (`ground/lot_gun_shop.glb`). Armilejo sells every gun in the
 game, ammunition for each, grenades and armour. Prices are in kronoj (buy / sell back):
 
 | Item | Buy | Sell |

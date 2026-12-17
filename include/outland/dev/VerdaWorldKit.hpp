@@ -46,6 +46,7 @@ struct WorldKitReport {
     bool stockyard{false};
     bool cargo_terminal{false}, freight_depot{false};
     std::vector<Vector3> radio_stations;   // Verda Popolko (Verda City), Radio Sovaĝejo, Espera Roko (doors), in that order
+    int forecourts{0};                     // stores' paved lots (clinics, Armilejo, Picolando)
     std::vector<Vector3> gun_shops;        // Armilejo's shops (doors): one in each of the five main cities
     std::vector<Vector3> gang_houses;      // the county gangs' houses (centres): Espera, Porto Luma, Suda Haveno, Roka
     // The motor trade (world/MotorTrade.hpp): Marnafto's stations (2 in Verda City, 1 in each big

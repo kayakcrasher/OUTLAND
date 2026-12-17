@@ -170,8 +170,10 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
         const float top = 174, bottom = 140 + qh - 8;
         float y = top + 2 - quest_scroll_;
         if (quests_.empty()) write("Nothing in hand. Talk to people: a boss, the Policio, Verda Transporto.", static_cast<int>(qx) + 12, static_cast<int>(y), 14, GRAY);
-        // Clipped to the panel: what doesn't fit is a scroll away.
-        BeginScissorMode(static_cast<int>(qx * s), static_cast<int>(top * s), static_cast<int>(qw * s), static_cast<int>((bottom - top) * s));
+        // Clipped to the panel top and bottom: what doesn't fit is a scroll away. (Not at the sides:
+        // every line is wrapped to the panel already, and on a phone the clip box came out narrower
+        // than the panel, cutting the line ends and the stats' right column off.)
+        BeginScissorMode(0, static_cast<int>(top * s), width, static_cast<int>((bottom - top) * s));
         for (const auto& quest : quests_) {
             DrawRectangle(static_cast<int>(qx) + 8, static_cast<int>(y), 4, 18, quest.colour);
             write(quest.title, static_cast<int>(qx) + 18, static_cast<int>(y), 17, quest.colour);
@@ -180,24 +182,34 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
             const auto wrapped = [&](const std::string& text, int size, Color colour) {
                 std::string line, word;
                 const auto flush = [&] { if (!line.empty()) { write(line, static_cast<int>(qx) + 18, static_cast<int>(y), size, colour); y += static_cast<float>(size) + 3; line.clear(); } };
+                // (A newline starts a fresh line; each line wraps on its own.)
                 for (std::size_t i = 0; i <= text.size(); ++i) {
                     const char c = i < text.size() ? text[i] : ' ';
-                    if (c != ' ') { word += c; continue; }
-                    const std::string trial = line.empty() ? word : line + " " + word;
-                    if (measure(trial, size) > qw - 36 && !line.empty()) { flush(); line = word; }
-                    else line = trial;
-                    word.clear();
+                    if (c != ' ' && c != '\n') { word += c; continue; }
+                    if (!word.empty()) {
+                        const std::string trial = line.empty() ? word : line + " " + word;
+                        if (measure(trial, size) > qw - 36 && !line.empty()) { flush(); line = word; }
+                        else line = trial;
+                        word.clear();
+                    }
+                    if (c == '\n') flush();
                 }
                 flush();
             };
             wrapped(quest.detail, 15, RAYWHITE);
-            // A record (the player's stats): label and value, two columns.
+            // A record (the player's stats): label and value, in two columns where both fit side by
+            // side, else one (a phone's narrow panel), so nothing runs off the edge.
+            int widest = 0;
+            for (const auto& [label, value] : quest.table) widest = std::max(widest, measure(label, 14) + measure(value, 15) + 24);
+            const int columns = static_cast<float>(widest * 2 + 12) <= qw - 36 ? 2 : 1;
             for (std::size_t k = 0; k < quest.table.size(); ++k) {
-                const float cx = qx + 18 + static_cast<float>(k % 2) * (qw - 36) / 2, col = (qw - 36) / 2 - 12;
+                const int c = static_cast<int>(k % static_cast<std::size_t>(columns));
+                const float col = (qw - 36) / static_cast<float>(columns) - (columns > 1 ? 12.0F : 0.0F);
+                const float cx = qx + 18 + static_cast<float>(c) * (qw - 36) / static_cast<float>(columns);
                 const auto& [label, value] = quest.table[k];
                 write(label, static_cast<int>(cx), static_cast<int>(y), 14, GRAY);
                 write(value, static_cast<int>(cx + col - static_cast<float>(measure(value, 15))), static_cast<int>(y), 15, RAYWHITE);
-                if (k % 2 == 1 || k + 1 == quest.table.size()) y += 18;
+                if (c == columns - 1 || k + 1 == quest.table.size()) y += 18;
             }
             if (!quest.status.empty()) wrapped(quest.status, 14, GRAY);
             y += 12;

@@ -4074,11 +4074,13 @@ void Renderer::run() {
         const auto reachable_shop=[&](Vector3 door){return !combat_world.trace_segment(
             {player.position.x,player.position.y+.5F,player.position.z},Vector3Add(door,{0,.8F,0}),false,false).hit();};
         const auto* nearby_shop=game_mode==game::GameMode::Explore && !vehicles.driver() ? economy.nearest(shop_feet,reachable_shop) : nullptr;
-        // A shop's counter is at its door: within a step or two of it, not from the pavement - and a
-        // car within reach takes USE unless you are right at the door.
+        // Served at the door (within a step or two of it, not from the pavement), or inside at the
+        // counter; a car within reach takes USE unless you are right at the door or inside.
         if(nearby_shop) {
             const float to_door=std::hypot(nearby_shop->door.x-shop_feet.x,nearby_shop->door.z-shop_feet.z);
-            if(to_door>2.5F || (to_door>1.2F && vehicles.nearest(verda_region,shop_feet)>=0)) nearby_shop=nullptr;
+            const float to_counter=std::hypot(nearby_shop->inside.x-shop_feet.x,nearby_shop->inside.z-shop_feet.z);
+            const bool in_shop=to_counter<3.4F && std::abs(nearby_shop->inside.y-shop_feet.y)<1.6F;
+            if(!in_shop && (to_door>2.5F || (to_door>1.2F && vehicles.nearest(verda_region,shop_feet)>=0))) nearby_shop=nullptr;
         }
         // Vestaĵejo Verda: try on what a mannequin wears, or browse everything at the counter or
         // the fitting rooms (the store sells clothes, not the supplies counter's goods).
