@@ -52,5 +52,9 @@ Each Kajstrato house gets two purpose markers: a shop, or the pub on the B terra
 for the flat. The fish market is a shop, and the boats' berth is a dock. Island life fills them
 with shopkeepers, residents, drinkers and fishers.
 
-The fish market up in the town's harbour yard (`county_town`, block (80, 80)) is still there. It's
-the old market hall. The new one is on the water.
+The old market hall up in the town's harbour yard (`county_town`, block (80, 80)) is now the
+**Akvario de Suda Haveno**, the aquarium (`docs/aquarium.md`). The fish market is the new one on
+the water.
+
+West along the shore road from the quay is **Domo ĉe la Maro**, Verda City's old two-storey suburb house in sea-blue with dark trim, for
+sale (45,000 kr) with its own garage, **Garaĝo ĉe la Maro** (`docs/garage.md`).

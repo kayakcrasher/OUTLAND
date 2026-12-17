@@ -129,6 +129,15 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_home_garage_door", .name = "Garaĝo Okcidenta's roller door (closed)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/civic/home_garage_door.glb", .thumbnail_path = "", .footprint = {12.00F, 0.24F, 6.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_aquarium", .name = "Akvario de Suda Haveno - the aquarium (44 x 28 m, four tanks)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/aquarium.glb", .thumbnail_path = "", .footprint = {44.80F, 46.00F, 11.40F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_home_garage", .name = "Garaĝo ĉe la Maro - a house's double garage (pickup and boat trailer)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/suda/home_garage.glb", .thumbnail_path = "", .footprint = {13.60F, 33.80F, 7.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_suda_home_garage_door", .name = "Garaĝo ĉe la Maro's roller door (closed)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/suda/home_garage_door.glb", .thumbnail_path = "", .footprint = {7.00F, 0.16F, 4.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_boat_ramp_strando", .name = "Lanĉejo - boat ramp and jetty (strando)", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/civic/boat_ramp_strando.glb", .thumbnail_path = "", .footprint = {12.20F, 88.30F, 7.94F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

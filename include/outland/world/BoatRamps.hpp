@@ -67,13 +67,23 @@ struct Ramp {
 
 // (Keep the numbers in step with tools/generate_city_kit.py boat_ramp: length, drop.)
 // Espera Strando: down the beach west of the pier. Porto Luma: the shore south of the fishers'
-// quay. Suda Haveno: off the shore just west of the quay. Roka: the shore under the town, down
-// the hill (no road: a pickup goes down the grass).
+// quay. Suda Haveno: off the shore just west of the quay. Roka: the shore west of the trailer
+// park, down the hill: Vojo al Lanĉejo (roka_road) comes down from the end of the park's track.
 inline constexpr std::array<Ramp, 4> ramps{{
     {"ramp_strando", "Lanĉejo Espera Strando", {-227.34F, layout::sea_level + 1.88F, -2540.61F}, 195, 78, 2.74F, true},
     {"ramp_luma", "Lanĉejo Porto Luma", {2131.0F, layout::sea_level + 4.24F, -500.41F}, 150, 35, 5.33F, true},
     {"ramp_suda", "Lanĉejo Suda Haveno", {34.66F, layout::sea_level + 5.54F, 2110.61F}, 345, 36, 6.67F, true},
-    {"ramp_roka", "Lanĉejo Roka", {-2144.0F, layout::sea_level + 3.38F, -26.0F}, 270, 37, 4.60F, false},
+    {"ramp_roka", "Lanĉejo Roka", {-2144.0F, layout::sea_level + 3.38F, -26.0F}, 270, 37, 4.60F, true},
+}};
+
+// Vojo al Lanĉejo, Roka's ramp road: 7 m of gravel (Sovaĝejo's roads are dirt; this one takes
+// trailers) off the trailer park's track at (-1938, -19), south-west down the gentle side of the
+// hill, then north along the shore to just above the top of the slipway (the last point, on its
+// centre line: back down it from there). It follows the land: mostly 10%, 17% at the steepest.
+inline constexpr float roka_road_width = 7;
+inline constexpr std::array<Vector3, 8> roka_road{{
+    {-1938.07F, 0, -18.78F}, {-1950.0F, 0, 25.0F}, {-1965.0F, 0, 90.0F}, {-2050.0F, 0, 140.0F}, {-2120.0F, 0, 145.0F},
+    {-2136.0F, 0, 60.0F}, {-2136.0F, 0, 10.0F}, {-2132.0F, 0, -26.0F},
 }};
 
 // The ramp whose slipway (or the ground just above it) holds `world`, else nullptr.

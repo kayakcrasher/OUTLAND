@@ -21,8 +21,13 @@ The rest of this page says "marina", "harbourmaster" and "valet" for short.
 - **In storage: up to 20 more.** Stored cars and boats aren't on the map, so nothing can happen to
   them.
 - Buying a car or a boat needs room out in the world. With 12 out already, put one away first.
-- **Garaĝo Okcidenta** (`docs/garage.md`): what you park inside your own garage doesn't count
-  toward the 12 out.
+- **Your garages** (Garaĝo Okcidenta, and Garaĝo ĉe la Maro with its house: `docs/garage.md`):
+  what you park inside one doesn't count toward the 12 out.
+- **One car at each home you own:** every home has a one-car spot. For a house that's the kerb or
+  drive out front (Domo ĉe la Maro: the drive before its own garage door); for a flat, the kerb
+  outside. Leave one of **your own** cars there, stopped, and it's kept at home: it doesn't count
+  toward the 12 out ("Kept at home: …"). One car a home: a second one of yours there counts as out
+  as usual. Only your own cars: a stolen car left there is just a car in the street.
 - **On a trailer** (`docs/trailers.md`): keep a boat on her Verda Rimorko on land, or in a slip on
   the water. Your choice when you buy her.
 
@@ -97,6 +102,10 @@ Boats can't be called. They're launched at a marina.
   (`GARAGE_VALET_*`).
 - `game::autos::OwnedCar::stored` holds the storage place. `out_in_world` and `in_storage` count
   them, and `max_owned` and `max_stored` are the limits.
+- Homes' one-car spots: `game::economy::Listing::parking` (set in `plan_homes`) and `parked_at`.
+  The Renderer's `owned_out()` leaves out the first of the player's own cars in each owned home's
+  spot (`kept_at_home`). `tests/integration/interiors/test_homes_for_sale.cpp` checks every spot is
+  out front, clear of the building.
 - `game::PauseMenu::set_call` and `Result::Call` are the VOKU MIAN AŬTON button.
 - The marina kiosk, valet and call menus (`MotorScreen::Marina`, `Valet`, `Call`), and the
   load-time fallback into storage, are in `Renderer.cpp`'s motor trade section.
@@ -112,6 +121,7 @@ Boats can't be called. They're launched at a marina.
 - The valet is a booth, not a person, and nobody is seen driving your called car over: it just
   appears on the road beside you.
 - No slip rent; storage is free.
+- A home's one-car spot has no painted bay or map mark: it's the kerb or drive out front.
 - The kiosks have no text signs (blank boards).
 - No coast guard yet. Stealing a boat brings the ordinary police wanted level; nobody chases you
   on the water. A coast guard (a patrol boat, a station) is the planned answer.

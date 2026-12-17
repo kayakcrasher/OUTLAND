@@ -13,6 +13,7 @@ bool valid_state(const EconomyState& s) {
         !inventory::valid_text(v.shop) || !inventory::valid_text(v.offer) || !keys.emplace(v.shop,v.offer).second) return false;
     std::set<std::string> owned;
     if(s.properties.size()>64) return false;
+    if(s.aquarium.size()>256 || (!s.aquarium.empty() && !inventory::valid_text(s.aquarium))) return false;
     for(const auto& p:s.properties) if(p.empty() || !inventory::valid_text(p) || !owned.insert(p).second) return false;
     std::set<std::string> clothes;
     if(s.cars.size()>40) return false;   // (autos::max_owned out in the world + autos::max_stored kept in storage + towing::max_trailers, and room)

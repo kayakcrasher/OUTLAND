@@ -227,14 +227,16 @@ int Freight::add_haulers(world::VerdaRegion& region, vehicles::VehicleSystem& ca
     if (characters)
         for (const auto* d : characters->pool(characters::CharacterPool::Civilian))
             if (d->id.find("police") == std::string::npos) people.push_back(d->id);
-    // Three runs: Suda and Porto Luma; Espera Strando, the city and Suda; Porto Luma and Espera Strando.
+    // Four runs: Suda and Porto Luma; Espera Strando, the city and Suda; Porto Luma and Espera Strando;
+    // Roka and the city.
     const std::size_t n = at_ramp.size();
     const std::vector<std::vector<FreightStop>> runs{
         {at_ramp[2 % n], at_ramp[1 % n]},
         {at_ramp[0], city, at_ramp[2 % n]},
         {at_ramp[1 % n], at_ramp[0]},
+        {at_ramp[3 % n], city},
     };
-    const char* boats[]{"boat_dinghy", "boat_rowing", "boat_dinghy"};
+    const char* boats[]{"boat_dinghy", "boat_rowing", "boat_dinghy", "boat_rowing"};
     int made = 0;
     for (std::size_t k = 0; k < runs.size(); ++k) {
         Rig rig;

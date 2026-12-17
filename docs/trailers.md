@@ -51,7 +51,7 @@ to walk down to the boat. A sign stands by the top.
 | **Lanĉejo Suda Haveno** | the shore just west of the quay | yes |
 | **Lanĉejo Porto Luma** | the shore south of the fishers' quay | yes |
 | **Lanĉejo Espera Strando** | down the beach west of the pier (a long, gentle one) | yes |
-| **Lanĉejo Roka** | the shore under the town, down the hill | no: drive down the grass |
+| **Lanĉejo Roka** | the shore under the town, down the hill | yes: **Vojo al Lanĉejo**, a 7 m gravel road off the trailer park's track, winding down the hill (10% most of the way, 17% at the steepest bend) |
 
 Verda City is inland, so it has no ramp. Its new thing is the garage (`docs/garage.md`).
 
@@ -67,11 +67,12 @@ Verda City is inland, so it has no ramp. Its new thing is the garage (`docs/gara
   the water as far as you dare.
 
 ## The islanders' boat haulers
-Three pickups, each towing a boat (two dinghies and a rowing boat) on a trailer. They drive the
+Four pickups, each towing a boat (two dinghies and two rowing boats) on a trailer. They drive the
 roads between the ramps and pull up at each ramp's top for a while:
 - Suda Haveno ↔ Porto Luma
 - Espera Strando → Verda City → Suda Haveno
 - Porto Luma ↔ Espera Strando
+- Roka ↔ Verda City (down Vojo al Lanĉejo)
 
 They drive like the big rigs (`game::freight`). Stopped, the cab door opens, so a pickup can be
 taken, and its trailer comes along. Seen pulling up, the screen says "A pickup pulls up at
@@ -126,6 +127,7 @@ Lanĉejo … with a boat on its trailer".
   - `tests/integration/world/test_garage_ramps.cpp`: the ramps.
 
 ## Not done yet
+- The name **Vojo al Lanĉejo** awaits the player's sign-off.
 - The trailer has no lights that work, and no brakes of its own.
 - A boat can only come off at a ramp. Dropping her on dry land isn't allowed (she'd sit in the
   ground).

@@ -13,6 +13,7 @@ struct EconomyState {
     std::vector<std::string> wardrobe;   // looks and hats bought at Vestaĵejo Verda (game::wardrobe ids)
     std::string wearing, hat;            // what the player has on; empty: their own clothes, no hat
     std::vector<std::string> cars;       // cars the player bought (game::autos::OwnedCar, serialised)
+    std::string aquarium;                // Akvario de Suda Haveno's lost fish: found, carried, home (game::aquarium::Hunt, serialised)
 };
 bool valid_state(const EconomyState&);
 struct Offer { std::string id, kind, item; int buy{0}, sell{0}, stock{0}; };

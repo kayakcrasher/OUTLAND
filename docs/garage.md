@@ -41,8 +41,34 @@ English:
 
 ![Driving up to Garaĝo Okcidenta with a dinghy on the trailer; the door rolls up](pics/garage-drive-in.jpg)
 
+## Domo ĉe la Maro and Garaĝo ĉe la Maro (Suda Haveno)
+Status: **built** (Explore). The names await the player's sign-off.
+
+- **Domo ĉe la Maro** ("the house by the sea"): Verda City's old suburb house (the two-storey
+  clapboard house of Okcidenta's east side, `tools/extract_house.py`) painted for the harbour:
+  sea-blue boards, dark navy-charcoal trim and garage door, an oxblood front door, a slate roof.
+  It stands on Suda Haveno's south edge street at (332, 1947), above the harbour, its porch to the
+  street. It's one of the homes for sale (the 15th and last listing; the board stands by the path
+  to the porch), **45,000 kr**. Walk in through the front door: a living room with windows on the
+  street, a kitchen and dining table at the back, stairs up to the bedrooms (a double bed in the
+  main one: USE by the bed: SLEEP) and a bathroom. It comes furnished, so nothing more is put in
+  when you buy it.
+- **Garaĝo ĉe la Maro**: a double garage next door, east of the house at (349, 1950), in the
+  house's sea-blue with its dark trim and a dark roller door. It **comes with the house**: there's
+  no separate price, and its keypad says so until you own the house. It's 13 × 22 m outside with a
+  7 × 4 m roller door: room for a pickup with a boat on her trailer, nose to tail, and a car
+  beside them. It works like Garaĝo Okcidenta: the door opens for you alone, there are free repairs
+  and fuel, and what's parked inside doesn't count toward the 12 out.
+- **And one car on the drive** in front of the house's own garage door, like every home you own
+  (`docs/storage.md`).
+- The map marks it **VIA GARAĜO** once the house is yours.
+- Models: `tools/generate_city_kit.py` `suda_home_garage()` and `suda_home_garage_door()`
+  (`suda/home_garage.glb`, `suda/home_garage_door.glb`); the house is
+  `residential/houses/house_suda.glb` (`tools/extract_house.py`, scheme `suda`), placed by
+  `VerdaWorldKit` `sea_house()` (`game::economy::sea_house_*` in `Homes.hpp`).
+
 ## How it works (for the code)
-- `include/outland/world/HomeGarage.hpp` (`world::home_garage`): where it stands, its size,
+- `include/outland/world/HomeGarage.hpp` (`world::home_garage::garages`, one `Garage` each; `okcidenta` is the first): where each stands, its size,
   `inside`, `out_front` (where the door rises), the door and keypad points, and the price.
 - Models: `tools/generate_city_kit.py` `home_garage()` and `home_garage_door()`
   (`civic/home_garage.glb`, `civic/home_garage_door.glb`). They're placed by `VerdaWorldKit`
@@ -64,5 +90,5 @@ English:
 
 ## Not done yet
 - No sign text on the board over the door (a blank green board, like the kiosks).
-- Only one garage, only in Verda City.
+- Two garages so far: Verda City's and the one with Domo ĉe la Maro.
 - Nobody else ever goes in; there's no break-in.

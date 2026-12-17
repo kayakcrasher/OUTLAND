@@ -3,6 +3,8 @@
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/Marina.hpp"
 #include "outland/world/BoatRamps.hpp"
+#include "outland/game/economy/Homes.hpp"
+#include "outland/world/Aquarium.hpp"
 #include "outland/world/HomeGarage.hpp"
 #include "outland/world/ParkingGarage.hpp"
 #include "outland/world/Ballparks.hpp"
@@ -1404,13 +1406,12 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
                 for (int i = 0; i < 10; ++i) kit.put(ranch + "hay_bale.glb", at(bx - 26 + (i % 5) * 1.8F, bz - back * 4 + (i / 5) * 1.9F), 0, false);
                 kit.put(ranch + "water_trough.glb", at(bx + 4, bz - back * 2), 0, false);
             } else {
-                // The harbour yard: the fish market hall and a boat shed, pallets and barrels.
-                modular_building(kit, at(bx - 12, bz + back * 14), back > 0 ? 180.0F : 0.0F, 6, 3, "stuco", 1, seed, world::BuildingPurpose::Dock, pad_top);
-                for (int i = 0; i < 12; ++i) {
-                    const auto r = hash(seed + 50U + static_cast<std::uint32_t>(i));
-                    prop(kit, shacks + (i % 3 ? "Pallet.glb" : "Barrel.glb"),
-                         at(bx - 26 + static_cast<float>(r % 52), bz - back * (8 + static_cast<float>((r / 53) % 10))), static_cast<float>(r % 360), .9F);
-                }
+                // The old harbour yard: its market hall stood empty once Fiŝmerkato moved down to the
+                // quay, and Akvario de Suda Haveno stands on its plot now (world::aquarium), its front
+                // to the edge street.
+                namespace aq = world::aquarium;
+                if (kit.claim(aq::origin, aq::half_width + 1, aq::half_depth + 1, aq::yaw))
+                    kit.put(city + "suda/aquarium.glb", aq::origin, aq::yaw, false);
             }
             prop(kit, urban + "Litter/Dumpsters/dumpster_lid_closed_red.glb", at(bx + 28, bz - back * 6), 90, 2);
             break;
@@ -1422,7 +1423,9 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
                 return side == 0 ? at(bx + along, bz - e) : side == 1 ? at(bx + e, bz + along) : side == 2 ? at(bx - along, bz + e) : at(bx - e, bz - along);
             };
             if (!square && !open) for (const float along : {-16.0F, 16.0F}) kit.tree(spot(along));
-            kit.put(urban + "Traffic lights/street_light.glb", spot(0), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
+            // (Akvario de Suda Haveno's door is mid-side: that light stands to one side of it.)
+            const float mid = kind == TownBlock::Yard && !plan.farm && side == 2 ? 9.0F : 0.0F;
+            kit.put(urban + "Traffic lights/street_light.glb", spot(mid), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
         }
         // Kerbside cars on the streets round the square, tight to the kerb (clear of the bus).
         if (!square && (bx == 0 || bz == 0)) for (const float along : {8.0F, -18.0F}) {
@@ -4517,24 +4520,56 @@ void marinas(Kit& kit, world::VerdaRegion&) {
     }
 }
 
-// ------------------------------------------------------------------ Garaĝo Okcidenta
-// The garage for sale west of downtown (world::home_garage, docs/garage.md), its roller door down
-// in the doorway (the game raises it for its owner).
+// ------------------------------------------------------------------ Domo ĉe la Maro
+// The house for sale on Suda Haveno's south edge street (game::economy::sea_house_*, docs/garage.md):
+// Verda City's old suburb house (tools/extract_house.py: two storeys, porch, its rooms furnished)
+// in the harbour's colours, sea-blue with dark trim under slate; its porch (local -z) to the street
+// at z 1920, the harbour behind it; Garaĝo ĉe la Maro beside it.
+void sea_house(Kit& kit, world::VerdaRegion&) {
+    const Vector3 at = game::economy::sea_house_at;
+    if (kit.claim(at, 7.21F + 1, 10.09F + 1, 0)) kit.put(game::economy::sea_house_model, at, 0);
+}
+
+// ------------------------------------------------------------------ The player's garages
+// Garaĝo Okcidenta, for sale west of downtown, and Garaĝo ĉe la Maro beside the house on Suda
+// Haveno's edge street (world::home_garage, docs/garage.md), each roller door down in its doorway
+// (the game raises it for its owner).
 void home_garage(Kit& kit, world::VerdaRegion&) {
-    namespace g = world::home_garage;
-    const float ground = world::terrain::TerrainHeight::sample(g::origin.x, g::origin.z);
-    if (kit.put(city + "civic/home_garage.glb", g::to_world({0, 0, 0}, ground), g::yaw, false)) ++kit.report.assets_garage;
-    if (kit.put(city + "civic/home_garage_door.glb", g::door(ground), g::yaw, false)) ++kit.report.assets_garage;
+    for (const auto& g : world::home_garage::garages) {
+        const float ground = world::terrain::TerrainHeight::sample(g.origin.x, g.origin.z);
+        if (kit.put(city + std::string(g.model), g.to_world({0, 0, 0}, ground), g.yaw, false)) ++kit.report.assets_garage;
+        if (kit.put(city + std::string(g.door_model), g.door(ground), g.yaw, false)) ++kit.report.assets_garage;
+    }
 }
 
 // ------------------------------------------------------------------ The boat ramps
 // A Lanĉejo in each coastal town (world::boat_ramps, docs/trailers.md): a concrete slipway into
 // the sea, solid (driven and walked on).
-void boat_ramps(Kit& kit, world::VerdaRegion&) {
+void boat_ramps(Kit& kit, world::VerdaRegion& region) {
     for (const auto& r : world::boat_ramps::ramps) {
         const std::string town(r.id.substr(r.id.find('_') + 1));
         if (kit.put(city + "civic/boat_ramp_" + town + ".glb", r.origin, r.yaw, false)) ++kit.report.assets_ramps;
     }
+    // Vojo al Lanĉejo down to Roka's ramp, on from the trailer park's track (the trees along it felled).
+    namespace B = world::boat_ramps;
+    auto* wild = settlement(region, "ferarbaro_sovagejo");
+    if (!wild) return;
+    const auto off_road = [](float x, float z) {
+        float best = 1e9F;
+        for (std::size_t i = 0; i + 1 < B::roka_road.size(); ++i) {
+            const auto a = B::roka_road[i], b = B::roka_road[i + 1];
+            const float dx = b.x - a.x, dz = b.z - a.z, t = std::clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0.0F, 1.0F);
+            best = std::min(best, std::hypot(x - a.x - dx * t, z - a.z - dz * t));
+        }
+        return best;
+    };
+    for (auto& owner : region.runtime_settlements())
+        kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
+            return a.type == world::AssetType::Tree && off_road(a.position.x, a.position.z) < B::roka_road_width * .5F + 2.5F;
+        }));
+    for (std::size_t i = 0; i + 1 < B::roka_road.size(); ++i)
+        wild->roads.push_back({B::roka_road[i], B::roka_road[i + 1], B::roka_road_width, world::RoadType::Gravel});
+    kit.add_roads(std::vector<world::Road>(wild->roads.end() - static_cast<std::ptrdiff_t>(B::roka_road.size() - 1), wild->roads.end()));
 }
 
 // ------------------------------------------------------------------ Kvartalo Verdana
@@ -4710,6 +4745,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     verdan_quarter(kit, region);
     // After those (new pieces only): the marinas.
     marinas(kit, region);
+    sea_house(kit, region);
     home_garage(kit, region);
     boat_ramps(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree

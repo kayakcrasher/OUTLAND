@@ -87,6 +87,8 @@ bool LootSave::save(const ItemRegistry &registry, const LootSnapshot &state,
         out << "WARDROBE " << std::quoted(clothes) << '\n';
     for(const auto& car : state.economy.cars)
         out << "CAR " << std::quoted(car) << '\n';
+    if(!state.economy.aquarium.empty())
+        out << "AQUARIUM " << std::quoted(state.economy.aquarium) << '\n';
     if(!state.economy.wearing.empty() || !state.economy.hat.empty())
         out << "WEARING " << std::quoted(state.economy.wearing) << ' ' << std::quoted(state.economy.hat) << '\n';
     out << "END\n";
@@ -196,6 +198,8 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
             std::string car;
             if(version!=2 || parsed.economy.cars.size()>=40 || !(input >> std::quoted(car))) return fail();
             parsed.economy.cars.push_back(std::move(car));
+        } else if (token == "AQUARIUM") {
+            if(version!=2 || !parsed.economy.aquarium.empty() || !(input >> std::quoted(parsed.economy.aquarium))) return fail();
         } else if (token == "WEARING") {
             if(version!=2 || !(input >> std::quoted(parsed.economy.wearing) >> std::quoted(parsed.economy.hat))) return fail();
         } else if (token == "END") {

@@ -78,6 +78,31 @@ campaign outcome rather than fixed history.
 - Lighthouse keeping often passed between
   generations.
 
+## Awaiting Approval
+
+Requested by the creator (Dec 2026);
+the details below are provisional
+until approved:
+
+- Akvario de Suda Haveno was founded
+  by Stefan Horvat in Suda Haveno's
+  old fish market hall, against the
+  odds, late in La Plumbaj Jaroj.
+- It was backed by Eleanor Ashford,
+  an investor from Verda City.
+- The Horvat family runs it: Stefan,
+  his wife Ana and their daughter Nela.
+- La Granda Forfluo: the night its
+  sea-water valve failed and the fish
+  were flushed into the sea.
+- Domo ĉe la Maro: the house for sale
+  in Suda Haveno, with its garage,
+  Garaĝo ĉe la Maro.
+- Vojo al Lanĉejo: the gravel road
+  down to Lanĉejo Roka.
+
+See [[Akvario de Suda Haveno|Akvario-de-Suda-Haveno]].
+
 ## Unresolved History
 
 The following details remain undefined:

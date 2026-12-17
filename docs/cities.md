@@ -116,6 +116,11 @@ of shops and flats facing the sea, with the harbour pub), a fish market, moored 
 breakwater with Suda Lumturo, the lighthouse, at its tip. See [Haveno de Suda](haveno-de-suda.md).
 *Status: built (Dec 2026); names approved.*
 
+**Akvario de Suda Haveno.** The old market hall in Suda Haveno's harbour yard is now an aquarium,
+run by the Horvat family, with four tanks and a quest to bring home its flushed fish. A house for
+sale with its own garage stands on the shore road west of the quay. See [the aquarium](aquarium.md)
+and [the garage](garage.md). *Status: built (Dec 2026); names await approval.*
+
 ## Terrain
 `TerrainHeight` levels both suburbs (|x| 150–485, |z| ≤ 190) with downtown. Porto Luma's,
 Espera's and Suda Haveno's building pads are 205 m in radius (up from 85 m).

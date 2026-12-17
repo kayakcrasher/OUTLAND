@@ -6932,6 +6932,335 @@ def lighthouse():
     return b
 
 
+# ---------------------------------------------------------------- Akvario de Suda Haveno
+# The aquarium in Suda Haveno's old harbour yard (world::aquarium, docs/aquarium.md): 44 x 28 m, its
+# front (-Z) to the town's south edge street. Four tanks, each glass on the visitors' side (the game
+# draws the water and the fish in them, and keeps you out): (x0, x1, z0, z1, floor, top, glass).
+AQ_W, AQ_D, AQ_H = 22.0, 14.0, 7.5
+AQ_TANKS = (
+    (-16.0, 16.0, 4.6, 13.6, .6, 5.8, '-z'),     # Granda Oceano: the back wall's big window
+    (-21.6, -15.4, -9.0, 2.0, .8, 3.6, '+x'),    # Haveno: the harbour, along the west wall
+    (15.4, 21.6, -8.0, 2.0, .8, 3.6, '-x'),      # Roka Bordo: the rocky shore, along the east wall
+    (-4.0, 4.0, -5.5, -.5, .8, 3.4, 'all'),      # Malferma Maro: the open sea, in the middle of the hall
+)
+AQ_DESK = (6.4, 11.0, -11.2, -10.4)             # the ticket desk (x0, x1, z0, z1), right of the door
+# The house's garage (world::home_garage::garages[1]): half width, half depth, eaves; the door.
+SUDA_GARAGE_W, SUDA_GARAGE_D, SUDA_GARAGE_H = 6.5, 11.0, 5.0     # a double: a pickup and her boat trailer nose to tail
+SUDA_GARAGE_DOOR, SUDA_GARAGE_DOOR_H = 3.5, 4.0
+
+
+def deep_water(seed=821):
+    """A tank's painted backdrop: deep blue fading up to sea green, shafts of light, bubbles."""
+    c = Canvas(seed=seed)
+    for y in range(TEX):
+        t = y / (TEX - 1)
+        base = (int(36 + 40 * (1 - t)), int(96 + 70 * (1 - t)), int(126 + 50 * (1 - t)))
+        for x in range(TEX):
+            shaft = .5 + .5 * math.sin(x * .35 + y * .08)
+            c.px[y * TEX + x] = shade(base, int(10 * shaft * (1 - t)) + c.rng.randint(-3, 3))
+    for _ in range(14):
+        x, y = c.rng.randrange(TEX), c.rng.randrange(TEX)
+        c.rect(x, y, x + 1, y + 1, (190, 226, 236))
+    return c
+
+
+def sea_sand(seed=823):
+    c = Canvas(color=(206, 190, 150), seed=seed)
+    c.noise(12)
+    for _ in range(30):
+        x, y = c.rng.randrange(TEX), c.rng.randrange(TEX)
+        c.rect(x, y, x + 2, y + 1, (236, 228, 210) if c.rng.random() < .5 else (150, 134, 104))
+    return c
+
+
+def aqua_sign(seed=825):
+    """The aquarium's roundel: a white fish leaping over a wave on sea blue, a gold ring."""
+    c = Canvas(color=(214, 180, 80), seed=seed)
+    for y in range(TEX):
+        for x in range(TEX):
+            dx, dy = x - TEX / 2 + .5, y - TEX / 2 + .5
+            r = math.hypot(dx, dy)
+            if r > TEX / 2 - .5:
+                c.px[y * TEX + x] = (24, 52, 92)
+            elif r < TEX / 2 - 4:
+                body = ((dx + 2) / 17) ** 2 + ((dy + 6) / 7) ** 2 < 1
+                tail = dx < -13 and abs(dy + 6) < (-13 - dx) * .9 and dx > -22
+                wave = dy > 8 + 3 * math.sin(dx * .35)
+                eye = math.hypot(dx - 9, dy + 8) < 1.4
+                colour = (24, 40, 60) if eye else (244, 244, 238) if body or tail else (232, 240, 240) if wave and dy < 12 + 3 * math.sin(dx * .35) else (20, 96, 140)
+                c.px[y * TEX + x] = shade(colour, c.rng.randint(-4, 4))
+    return c
+
+
+def kelp(b, x, z, y0, height, material, seed):
+    """A strand of kelp: leaning blades stacked up from the sand."""
+    rng = random.Random(seed)
+    y, dx, dz = y0, 0.0, 0.0
+    while y < y0 + height:
+        h = rng.uniform(.25, .45)
+        dx += rng.uniform(-.06, .06)
+        dz += rng.uniform(-.06, .06)
+        b.solid((x + dx - .05, y, z + dz - .14), (x + dx + .05, y + h, z + dz + .14), material)
+        y += h * .9
+
+
+def aquarium():
+    """Akvario de Suda Haveno: the aquarium in the old harbour yard's market hall plot (44 x 28 m, 7.5 m
+    to the eaves, front -Z). Sea-blue render under a slate roof, a white fish roundel on the raised
+    front; a glazed entrance under a canopy, a plaza of setts down to the street. Inside, in the
+    dark: Granda Oceano, the big tank across the back wall (a 32 m window); Haveno and Roka Bordo
+    along the side walls; Malferma Maro, glass all round, in the middle of the hall. Sand, rocks,
+    kelp and wrecks in each; a hood lamp over each and a plaque beside it; benches facing the big
+    window; the ticket desk right of the door, the gift shelf behind it. Out back, the pump house
+    and the sea-water pipe (the one that flushed the fish out)."""
+    b = Builder()
+    north_glass(b)
+    rocks = rock_materials(b, 827)
+    b.material("render", flat(HARBOUR_RENDERS["sea"], 5, 829), 2, 2)
+    b.material("render_white", flat(HARBOUR_RENDERS["white"], 4, 830), 2, 2)
+    b.material("trim", flat((236, 234, 226), 3), 1, 1)
+    b.material("slate", slates(), 1.2, 1.2)
+    b.material("inside", flat((24, 50, 66), 4), 2, 2)
+    b.material("ceiling", flat((18, 30, 40), 3), 3, 3)
+    b.material("floor", flat((44, 60, 72), 5, 831), 2, 2)
+    b.material("setts", setts(), 1, 1)
+    b.material("deep", deep_water(), 3, 3)
+    b.material("sand", sea_sand(), 1.5, 1.5)
+    b.material("kelp", flat((56, 120, 64), 12), 1, 1)
+    b.material("kelp_red", flat((150, 70, 60), 10), 1, 1)
+    b.material("frame", flat((30, 40, 48), 3), 1, 1)
+    b.material("hood", flat((22, 42, 70), 3), 1, 1)
+    b.material("lamp", flat((214, 240, 250), 1), 1, 1)
+    b.material("plaque", flat((236, 230, 206), 3), 1, 1)
+    b.material("wood", wood(), 2, 2)
+    b.material("iron", flat((34, 36, 38), 3), 1, 1)
+    b.material("letter", flat((240, 226, 180), 2), 1, 1)
+    b.material("fascia", flat((24, 52, 92), 3), 1, 1)
+    b.material("roundel", aqua_sign(), 3.2, 3.2)
+    b.material("door", flat((40, 60, 54), 4), 1, 1)
+    b.material("tyre", flat((28, 28, 30), 2), 1, 1)
+    b.material("rust", flat((132, 70, 40), 14), 1, 1)
+    b.material("pipe", flat((96, 108, 112), 4), 1, 1)
+    b.material("gift", checker((200, 70, 60), (60, 120, 180), 2, 833), .5, .5)
+    b.material("leaf", flat((56, 112, 52), 10), 1, 1)
+    b.material("pot", flat((176, 96, 60), 5), 1, 1)
+    w, d, h, t = AQ_W, AQ_D, AQ_H, .3
+    door_x = 1.6
+    # The walls: the entrance and two big windows in front, a service door at the back.
+    wall_with_openings(b, 'x', -d, (-w, w), h, t, [(-door_x, door_x, 0, 2.9), (-13.0, -5.0, 1.0, 3.4), (5.0, 13.0, 1.0, 3.4)], "render", "inside", -1)
+    wall_with_openings(b, 'x', d, (-w, w), h, t, [(18.0, 19.4, 0, 2.3)], "render", "inside", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), h, t, [], "render", "inside", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), h, t, [], "render", "inside", +1)
+    for x0, x1 in ((-w - .02, -door_x), (door_x, w + .02)):
+        b.solid((x0, 0, -d - .02), (x1, .9, -d + .02), "render_white")                 # a white plinth band
+    for a0, a1 in ((-13.0, -5.0), (5.0, 13.0)):
+        window_box(b, 'x', -d, -1, a0, a1, 1.0, 3.4)
+        for x in (a0 + 2.67, a0 + 5.33):
+            b.solid((x - .05, 1.0, -d - .06), (x + .05, 3.4, -d), "trim")
+    # The glazed doors stand open, folded back inside against the jambs (open hours: walk straight in).
+    for s in (-1, 1):
+        x0 = s * door_x
+        b.box((min(x0, x0 - s * .06), 0, -d + t), (max(x0, x0 - s * .06), 2.9, -d + t + door_x), {'-x': "glass", '+x': "glass"})
+        b.solid((min(x0, x0 - s * .1), 0, -d + t + door_x - .04), (max(x0, x0 - s * .1), 2.9, -d + t + door_x + .04), "trim")
+    # The canopy over the door, and the fascia with the name in pale letters.
+    b.solid((-4.0, 3.3, -d - 2.4), (4.0, 3.5, -d), "trim")
+    for x in (-3.8, 3.6):
+        b.solid((x, 0, -d - 2.3), (x + .2, 3.3, -d - 2.1), "iron")
+    b.solid((-6.0, 4.0, -d - .25), (6.0, 5.2, -d), "fascia")
+    rng = random.Random(835)
+    x = -5.3
+    while x < 5.2:
+        lw = rng.choice((.3, .38, .46, .54))
+        b.solid((x, 4.3, -d - .28), (x + lw, 4.9, -d - .25), "letter")
+        x += lw + .16
+    # The raised front over the door, the roundel on it.
+    b.box((-6.5, h, -d - .02), (6.5, h + 3.6, -d + .6), {'-z': "render", '+z': "render", '-x': "render", '+x': "render"})
+    b.solid((-6.7, h + 3.6, -d - .15), (6.7, h + 3.85, -d + .75), "trim")
+    b.box((-1.6, h + .2, -d - .06), (1.6, h + 3.4, -d - .02), {'-z': "roundel"})
+    # The roof: slate, its ridge along x; white eaves boards; a lantern of north lights along it.
+    roof_x(b, "slate", "render", -w, w, -d, d, h, 3.2, .4)
+    b.solid((-w - .4, h - .12, -d - .4), (w + .4, h + .05, -d), "trim")
+    b.solid((-w - .4, h - .12, d), (w + .4, h + .05, d + .4), "trim")
+    b.box((-w + t, h - .02, -d + t), (w - t, h, d - t), {'-y': "ceiling"})
+    for x in range(-18, 19, 6):
+        for z in (-8.0, -2.0):
+            b.solid((x - .4, h - .3, z - .4), (x + .4, h - .22, z + .4), "lamp")       # dim downlights
+    b.box((-w + t, 0, -d + t), (w - t, .06, d - t), {'+y': "floor"})
+    # ---- The tanks.
+    for i, (x0, x1, z0, z1, floor, top, glass) in enumerate(AQ_TANKS):
+        b.box((x0, 0, z0), (x1, floor, z1), {'+y': "sand", '-x': "render_white", '+x': "render_white", '-z': "render_white", '+z': "render_white"})
+        # The backdrop on every side that isn't glass.
+        sides = {'-z': ('x', z0, +1), '+z': ('x', z1, -1), '-x': ('z', x0, +1), '+x': ('z', x1, -1)}
+        for side, (axis, face, inward) in sides.items():
+            if glass == 'all' or side == glass:
+                continue
+            if axis == 'x':
+                b.box((x0, floor, face - (.05 if inward > 0 else 0)), (x1, top + .3, face + (.05 if inward < 0 else 0)),
+                      {('+z' if inward > 0 else '-z'): "deep"})
+            else:
+                b.box((face - (.05 if inward > 0 else 0), floor, z0), (face + (.05 if inward < 0 else 0), top + .3, z1),
+                      {('+x' if inward > 0 else '-x'): "deep"})
+        # The glass's frame: a sill, a head and mullions (the panes themselves are the game's).
+        faces = ('-z', '+z', '-x', '+x') if glass == 'all' else (glass,)
+        for side in faces:
+            if side in ('-z', '+z'):
+                z = z0 if side == '-z' else z1
+                b.solid((x0 - .08, floor - .1, z - .08), (x1 + .08, floor, z + .08), "frame")
+                b.solid((x0 - .08, top, z - .08), (x1 + .08, top + .12, z + .08), "frame")
+                n = max(1, round((x1 - x0) / 4))
+                for k in range(n + 1):
+                    x = x0 + (x1 - x0) * k / n
+                    b.solid((x - .07, floor, z - .07), (x + .07, top, z + .07), "frame")
+            else:
+                x = x0 if side == '-x' else x1
+                b.solid((x - .08, floor - .1, z0 - .08), (x + .08, floor, z1 + .08), "frame")
+                b.solid((x - .08, top, z0 - .08), (x + .08, top + .12, z1 + .08), "frame")
+                n = max(1, round((z1 - z0) / 4))
+                for k in range(n + 1):
+                    z = z0 + (z1 - z0) * k / n
+                    b.solid((x - .07, floor, z - .07), (x + .07, top, z + .07), "frame")
+        # The hood over the tank, a lamp strip under it.
+        b.solid((x0 - .1, top + .12, z0 - .1), (x1 + .1, top + .7, z1 + .1), "hood")
+        b.solid((x0 + .3, top + .1, z0 + .3), (x1 - .3, top + .12, z1 - .3), "lamp")
+        # Rocks, kelp and what lies on the bottom.
+        rng = random.Random(840 + i)
+        area = (x1 - x0) * (z1 - z0)
+        for k in range(int(area / 12) + 2):
+            rx = rng.uniform(.4, 1.1) * (1.6 if i == 0 else 1)
+            cx = rng.uniform(x0 + rx + .1, x1 - rx - .1)
+            cz = rng.uniform(z0 + rx + .1, z1 - rx - .1)
+            if glass == 'all' or (glass == '-z' and cz < z0 + 1.6) or (glass == '+x' and cx > x1 - 1.4) or (glass == '-x' and cx < x0 + 1.4):
+                continue                                                      # (clear of the glass)
+            ry = rx * rng.uniform(.6, 1.4) * (1.5 if i == 2 else 1)
+            rock(b, rocks, cx, floor + ry * .85, cz, rx, ry, rx, 850 + i * 40 + k)                # (sitting on the sand)
+        for k in range(int(area / 6) + 3):
+            kx, kz = rng.uniform(x0 + .3, x1 - .3), rng.uniform(z0 + .3, z1 - .3)
+            kelp(b, kx, kz, floor, rng.uniform(.8, (top - floor) * .85), "kelp" if rng.random() < .75 else "kelp_red", 900 + i * 50 + k)
+        if i == 0:   # the big tank: a reef arch, and the bones of a rowing boat
+            rock(b, rocks, -6.0, floor + 2.4, 11.5, 1.6, 2.8, 1.4, 990)
+            rock(b, rocks, -2.0, floor + 2.6, 11.8, 1.5, 3.0, 1.3, 991)
+            b.solid((-6.0, floor + 4.0, 10.9), (-2.0, floor + 4.6, 12.4), rocks[1])
+            for k in range(6):
+                b.solid((6.0 + k * .7, floor, 10.0), (6.1 + k * .7, floor + .9 - abs(k - 2.5) * .15, 11.6), "wood")
+        if i == 1:   # the harbour: an old tyre, a lobster pot, a pile
+            b.ring("tyre", -18.4, -4.0, .45, .45, floor, floor + .3, 12, True)
+            b.solid((-20.6, floor, -7.4), (-19.8, floor + .6, -6.6), "rust")
+            b.ring("wood", -20.8, 0.8, .25, .25, floor, top + .2, 8)
+        if i == 3:   # the open sea: a bed of pale sand and one anchor
+            b.solid((-.1, floor, -3.6), (.1, floor + 1.0, -3.4), "iron")
+            b.solid((-.6, floor, -3.6), (.6, floor + .14, -3.4), "iron")
+        # The plaque beside the glass, on a post.
+        if glass == '-z':
+            px, pz = x0 - .9, z0 - .6
+        elif glass == '+x':
+            px, pz = x1 + .6, z0 - .5
+        elif glass == '-x':
+            px, pz = x0 - .6, z0 - .5
+        else:
+            px, pz = x0 - .7, z0 - .7
+        b.solid((px - .04, 0, pz - .04), (px + .04, 1.1, pz + .04), "iron")
+        b.solid((px - .45, 1.0, pz - .05), (px + .45, 1.5, pz + .05), "plaque")
+    # Benches facing the big window; the ticket desk; the gift shelf; plants by the door.
+    for x in (-9.0, -2.5, 4.0, 10.5):
+        b.solid((x - 1.4, .42, 1.0), (x + 1.4, .5, 1.5), "wood")
+        for xx in (x - 1.2, x + 1.1):
+            b.solid((xx, 0, 1.1), (xx + .1, .42, 1.4), "iron")
+    x0, x1, z0, z1 = AQ_DESK
+    b.solid((x0, 0, z0), (x1, 1.05, z1), "wood")
+    b.solid((x0 - .05, 1.05, z0 - .1), (x1 + .05, 1.12, z1 + .05), "trim")
+    b.solid((x0 + .6, 1.12, z0 + .1), (x0 + 1.1, 1.5, z0 + .5), "frame")           # the till
+    for k in range(3):
+        b.solid((w - t - .7, .4 + k * .55, -13.2), (w - t - .05, .46 + k * .55, -9.6), "wood")   # the gift shelf
+        b.solid((w - t - .6, .46 + k * .55, -13.0), (w - t - .15, .7 + k * .55, -9.8), "gift")
+    for x in (-door_x - 1.0, door_x + .4):
+        b.ring("pot", x + .3, -d + .8, .35, .3, 0, .6, 10, True)
+        b.ring("leaf", x + .3, -d + .8, .1, .45, .6, 1.4, 8, True)
+    # ---- Out front: the plaza of setts down to the kerb, planters and a bench.
+    b.box((-w, 0, -d - 12), (w, .04, -d), {'+y': "setts"})
+    for x in (-14.0, 14.0):
+        b.solid((x - 1.2, 0, -d - 7.0), (x + 1.2, .6, -d - 4.6), "render_white")
+        b.solid((x - 1.05, .6, -d - 6.85), (x + 1.05, .7, -d - 4.75), "leaf")
+    b.solid((-9.0, .42, -d - 6.0), (-6.0, .5, -d - 5.5), "wood")
+    # ---- Out back: the pump house, and the sea-water pipe down into the ground.
+    b.box((13.0, 0, d), (20.0, 3.2, d + 4.0), {'+x': "render_white", '-x': "render_white", '+z': "render_white"})
+    roof_x(b, "slate", "render_white", 13.0, 20.0, d, d + 4.0, 3.2, 1.2, .25)
+    b.box((15.6, 0, d + 4.0), (16.8, 2.1, d + 4.04), {'+z': "door"})
+    b.ring("pipe", 11.0, d + 2.0, .3, .3, 0, 2.6, 12)
+    b.solid((11.0, 2.3, d + 1.7), (13.0, 2.9, d + 2.3), "pipe")
+    b.ring("rust", 11.0, d + 2.0, .42, .42, 0, .25, 12, True)                        # the valve that failed
+    return b
+
+
+def suda_home_garage():
+    """Garaĝo ĉe la Maro: the double garage beside Domo ĉe la Maro on Suda Haveno's edge street (13 x 22 m
+    outside, 5 m to the eaves) - room for a pickup and a boat on her trailer, nose to tail, and a car
+    beside them. Sea-blue render like the house, under a slate gable roof (its ridge front to back),
+    dark trim; a roller doorway in the front (-Z, 7 x 4 m: suda/home_garage_door.glb), a side door
+    and a window; inside, a
+    bench, shelves and hooks for the fishing gear. A concrete apron to the street, the keypad post."""
+    b = Builder()
+    north_glass(b)
+    b.material("render", flat(HARBOUR_RENDERS["sea"], 5, 861), 2, 2)          # Domo ĉe la Maro's sea-blue,
+    b.material("inside", flat((214, 210, 200), 4), 2, 2)
+    b.material("trim", flat((34, 44, 58), 3), 1, 1)                             # and its dark trim
+    b.material("slate", slates(), 1.2, 1.2)
+    b.material("floor", flat((132, 132, 128), 6), 3, 3)
+    b.material("slab", flat((156, 154, 148), 6), 3, 3)
+    b.material("wood", wood(), 2, 2)
+    b.material("steel", flat((84, 90, 96), 3), 2, 2)
+    b.material("door", flat((40, 60, 54), 4), 1, 1)
+    b.material("sign", flat((24, 52, 92), 2), 1, 1)
+    b.material("ceiling", flat((180, 176, 168), 3), 3, 3)
+    w, d, h, t = SUDA_GARAGE_W, SUDA_GARAGE_D, SUDA_GARAGE_H, .25
+    dw, dh = SUDA_GARAGE_DOOR, SUDA_GARAGE_DOOR_H
+    wall_with_openings(b, 'x', -d, (-w, w), h, t, [(-dw, dw, 0, dh)], "render", "inside", -1)
+    wall_with_openings(b, 'x', d, (-w, w), h, t, [], "render", "inside", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), h, t, [(2.0, 3.0, 0, 2.2)], "render", "inside", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), h, t, [(-2.0, 0.0, 1.4, 2.6)], "render", "inside", +1)
+    window_box(b, 'z', w, 1, -2.0, 0.0, 1.4, 2.6)
+    b.box((-w - .02, 0, 2.0), (-w + .02, 2.2, 3.0), {'-x': "door", '+x': "door"})
+    # The roof: a slate gable, its ridge front to back; the gables rendered.
+    rise, over = 2.6, .3
+    slope = math.hypot(w + over, rise)
+    for side in (-1, 1):
+        xe = side * (w + over)
+        tiled(b, "slate", [(xe, h, -d - over), (xe, h, d + over), (0, h + rise, d + over), (0, h + rise, -d - over)][::(1 if side < 0 else -1)],
+              (side * rise / slope, (w + over) / slope, 0))
+        tiled(b, "ceiling", [(xe, h - .02, -d - over), (xe, h - .02, d + over), (0, h + rise - .02, d + over), (0, h + rise - .02, -d - over)][::(-1 if side < 0 else 1)],
+              (-side * rise / slope, -(w + over) / slope, 0))
+    for z, n in ((-d, -1), (d, 1)):
+        tiled(b, "render", [(-w, h, z), (w, h, z), (0, h + rise, z)][::(1 if n > 0 else -1)], (0, 0, n))
+    b.solid((-w - .3, h - .12, -d - .32), (w + .3, h + .02, -d), "trim")
+    b.solid((-dw - .2, dh, -d - .35), (dw + .2, dh + .5, -d), "steel")                # the door's drum box
+    b.solid((-dw - .15, 0, -d - .06), (-dw, dh, -d + t), "trim")
+    b.solid((dw, 0, -d - .06), (dw + .15, dh, -d + t), "trim")
+    b.box((-w + t, 0, -d + t), (w - t, .06, d - t), {'+y': "floor"})
+    # Inside: a bench and a pegboard at the back, shelves, rod hooks along the wall.
+    b.solid((-w + t + .1, 0, d - t - .8), (-w + t + 3.4, .95, d - t - .05), "wood")
+    b.solid((-w + t + .1, 1.3, d - t - .05), (-w + t + 3.4, 2.4, d - t - .02), "steel")
+    for k in range(3):
+        b.solid((w - t - .55, .5 + k * .7, 3.0), (w - t - .05, .56 + k * .7, 6.5), "steel")
+    for k in range(5):
+        b.solid((-w + t + .02, 1.6, -4.0 + k * .5), (-w + t + .12, 1.68, -3.95 + k * .5), "steel")
+    # Out front: the apron to the street, the keypad post, the house number board.
+    b.box((-dw - 1.2, 0, -d - 11.5), (dw + 1.2, .05, -d), {'+y': "slab"})
+    b.solid((dw + 1.0, 0, -d - 2.0), (dw + 1.2, 1.25, -d - 1.8), "steel")
+    b.solid((dw + .9, 1.0, -d - 2.05), (dw + 1.3, 1.45, -d - 1.95), "sign")
+    return b
+
+
+def suda_home_garage_door():
+    """Garaĝo ĉe la Maro's roller door, closed: dark slats across the doorway (7 x 4 m). Its
+    origin is the doorway's foot at the middle; the game lowers it into place, or raises it."""
+    b = Builder()
+    b.material("slat", stripes((40, 52, 68), (30, 40, 54), 8, 871), 1, .4)   # dark, like the house's
+    b.material("steel", flat((84, 90, 96), 3), 1, 1)
+    dw, dh = SUDA_GARAGE_DOOR, SUDA_GARAGE_DOOR_H
+    b.box((-dw, 0, -.08), (dw, dh, .06), {'-z': "slat", '+z': "slat", '-x': "steel", '+x': "steel", '+y': "steel"})
+    b.solid((-dw, 0, -.1), (dw, .1, .08), "steel")
+    return b
+
+
 def trawler(hull):
     """A Suda Haveno trawler on her own (the boat of fishers_jetty: red boot-top, wheelhouse forward,
     gantry and net drum aft, outriggers raised), lying along z, centred on the origin with the
@@ -7024,6 +7353,9 @@ def kit():
     add("civic/parking_garage.glb", parking_garage(), "city_parking_garage", "Parkumejo Centra - multi-storey car park (drive up 4 levels), rooftop mansion for sale", "Building", 38.6, 32.6, 20.2)
     add("civic/home_garage.glb", home_garage(), "city_home_garage", "Garaĝo Okcidenta - private garage, 26 x 34 m (a rig and trailer fit)", "Building", 26.6, 53.6, 11.2)
     add("civic/home_garage_door.glb", home_garage_door(), "city_home_garage_door", "Garaĝo Okcidenta's roller door (closed)", "BuildingPart", 12, .24, 6.6)
+    add("suda/aquarium.glb", aquarium(), "city_suda_aquarium", "Akvario de Suda Haveno - the aquarium (44 x 28 m, four tanks)", "Building", 44.8, 46, 11.4)
+    add("suda/home_garage.glb", suda_home_garage(), "city_suda_home_garage", "Garaĝo ĉe la Maro - a house's double garage (pickup and boat trailer)", "Building", 13.6, 33.8, 7.6)
+    add("suda/home_garage_door.glb", suda_home_garage_door(), "city_suda_home_garage_door", "Garaĝo ĉe la Maro's roller door (closed)", "BuildingPart", 7.0, .16, 4.0)
     # (world::boat_ramps: length, drop - keep in step.)
     for town, length, drop, seed in (("strando", 78.0, 2.74, 941), ("luma", 35.0, 5.33, 943), ("suda", 36.0, 6.67, 945), ("roka", 37.0, 4.60, 947)):
         add(f"civic/boat_ramp_{town}.glb", boat_ramp(length, drop, seed), f"city_boat_ramp_{town}",

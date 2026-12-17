@@ -93,6 +93,8 @@
 #include "outland/world/Marina.hpp"
 #include "outland/world/BoatRamps.hpp"
 #include "outland/world/HomeGarage.hpp"
+#include "outland/world/Aquarium.hpp"
+#include "outland/game/aquarium/Aquarium.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
@@ -387,7 +389,7 @@ void draw_model_backed_world_assets(
                 if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
                     asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
                 // (Garaĝo Okcidenta's roller door: drawn as far down as it is - Renderer, world::home_garage.)
-                if (asset.model_path.ends_with("civic/home_garage_door.glb")) continue;
+                if (world::home_garage::by_door(asset.model_path)) continue;
                 auto [found, added] = index.emplace(asset.model_path, static_cast<int>(cache.paths.size()));
                 if (added) {
                     const auto* character = registry.find_model(asset.model_path);
@@ -990,6 +992,16 @@ void Renderer::run() {
     struct Harbourmaster { int bot{0}; double greeted{-1e9}; bool near{false}; };
     std::vector<Harbourmaster> harbourmasters;
     constexpr int harbourmaster_bot=930200;
+    // Akvario de Suda Haveno (docs/aquarium.md): the Horvat family at work there (world::aquarium::
+    // posts), a word as you come in (once a visit); and La Granda Forfluo, the hunt for the fish the
+    // sea-water pipe flushed out (game::aquarium::Hunt, kept with the Explore wallet).
+    std::array<int,world::aquarium::posts.size()> aquarium_family{};
+    constexpr int aquarium_family_bot=930300;
+    double aquarium_greeted=-1e9;bool aquarium_near=false;
+    game::aquarium::Hunt aquarium_hunt;
+    std::string aquarium_read="?";   // the save line the hunt was read from
+    float aquarium_splash=0;         // the last netting's ripple, fading
+    Vector3 aquarium_splash_at{};
     constexpr int depot_boss_bot=930001;
     constexpr const char* depot_boss_name=game::career::depot_boss;
     // A STRIKE at the depot's gate: the player within this of it (in the cab or on the picket
@@ -1208,8 +1220,10 @@ void Renderer::run() {
     bool tow_pressed=false;
     // Garaĝo Okcidenta (docs/garage.md): its roller door up (its owner near), and the boat picked
     // at the Boatfarejo while the delivery is chosen (a slip, or on a new trailer).
-    float home_door=0;   // how far its roller door is up (m)
+    std::array<float,world::home_garage::garages.size()> home_door{};   // how far each roller door is up (m)
+    std::size_t home_choice=0;   // the garage whose keypad is open
     float home_service=0;
+    std::string home_kept_note;   // the home whose one-car spot the player's car was last left in
     int boat_choice=-1;
     std::vector<characters::AnimationController> ranch_seats; // drivers' idle
     characters::AnimationController car_seat_pose;            // everyone else at a wheel
@@ -1571,7 +1585,7 @@ void Renderer::run() {
             pieces.insert(pieces.end(),clothing_store->pieces.begin(),clothing_store->pieces.end());
         }
         // The homes the player owns come furnished.
-        for(const auto& home:homes_for_sale) if(game::economy::owns(loot_session.economy(),home)) {
+        for(const auto& home:homes_for_sale) if(!home.furnished && game::economy::owns(loot_session.economy(),home)) {
             const auto furniture=game::interiors::furnish_home(game::economy::place_of(home),home.centre.y);
             pieces.insert(pieces.end(),furniture.begin(),furniture.end());
         }
@@ -1973,7 +1987,7 @@ void Renderer::run() {
         const auto& wallet=loot_session.economy();
         for(const auto& id:wallet.properties) {
             if(id==game::economy::Stash::property_id) continue;
-            if(id==world::home_garage::id) {prices.push_back(world::home_garage::price);continue;}
+            if(id==world::home_garage::okcidenta.id) {prices.push_back(world::home_garage::okcidenta.price);continue;}
             if(id==game::economy::Penthouse::property_id) {prices.push_back(game::economy::Penthouse::price);continue;}
             if(id==game::economy::SkyMansion::property_id) {prices.push_back(game::economy::SkyMansion::price);continue;}
             if(id==game::economy::SkyPenthouse::property_id) {prices.push_back(game::economy::SkyPenthouse::price);continue;}
@@ -1994,7 +2008,7 @@ void Renderer::run() {
         for(const auto& id:wallet.properties) {
             const bool given=(ron_home>=0 && ron_home<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(ron_home)].id==id) ||
                              (dario_flat>=0 && dario_flat<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(dario_flat)].id==id) ||
-                             id==game::economy::Stash::property_id || id==world::home_garage::id;
+                             id==game::economy::Stash::property_id || id==world::home_garage::okcidenta.id;
             if(!given) ++p.homes;
         }
         p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done;
@@ -3246,6 +3260,23 @@ void Renderer::run() {
                                     npcs.spawn_bot(h.bot,who,site.keeper(),site.keeper_yaw());
                                     harbourmasters.push_back(h);
                                 }
+                            // The Horvats at Akvario de Suda Haveno: Ana at the desk, Stefan by the big window,
+                            // Nela by the harbour tank (three different locals).
+                            aquarium_family={};
+                            if(verda_region.coastal_layout()) {
+                                std::vector<std::string> taken;
+                                for(std::size_t k=0;k<world::aquarium::posts.size();++k) {
+                                    std::string who="character_05";
+                                    for(std::uint64_t n=0;n<80;++n)
+                                        if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+1300+k*53+n);
+                                           d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos &&
+                                           std::find(taken.begin(),taken.end(),d->id)==taken.end()) {who=d->id;break;}
+                                    taken.push_back(who);
+                                    const auto& post=world::aquarium::posts[k];
+                                    aquarium_family[k]=aquarium_family_bot+static_cast<int>(k);
+                                    npcs.spawn_bot(aquarium_family[k],who,Vector3Add(world::aquarium::to_world(post.at),{0,.06F,0}),world::aquarium::world_yaw(post.heading));
+                                }
+                            }
                             TraceLog(LOG_INFO,"OUTLAND Verda Transporto boss %s at %.1f %.1f",body.c_str(),depot_boss.at.x,depot_boss.at.z);
                         }
                     }
@@ -5188,13 +5219,30 @@ void Renderer::run() {
                     wallet.cars.push_back(game::towing::serialise(t,cargo,at));
                 }
             };
-            // Garaĝo Okcidenta (docs/garage.md): the player's own, once bought. What's parked inside
-            // it doesn't count toward the 12 out in the world.
+            // The player's garages (docs/garage.md): Garaĝo Okcidenta once bought, Garaĝo ĉe la Maro with
+            // its house. What's parked inside one doesn't count toward the 12 out in the world.
             namespace home=world::home_garage;
-            const bool home_owned=std::find(wallet.properties.begin(),wallet.properties.end(),std::string(home::id))!=wallet.properties.end();
+            const auto garage_owned=[&](const home::Garage& g) {
+                return std::find(wallet.properties.begin(),wallet.properties.end(),std::string(g.owner))!=wallet.properties.end();
+            };
+            const auto in_own_garage=[&](Vector3 at) {
+                for(const auto& g:home::garages) if(g.inside(at) && garage_owned(g)) return &g;
+                return static_cast<const home::Garage*>(nullptr);
+            };
+            // Every home of the player's keeps one car of theirs (docs/storage.md): the first of their
+            // own left in its spot (the drive, or the kerb out front) doesn't count toward the 12 out.
+            // (Only their own: a stolen car left there is just a car in the street.)
+            const auto kept_at_home=[&](std::vector<char>& taken,Vector3 at)->const game::economy::Listing* {
+                if(taken.size()!=homes_for_sale.size()) taken.assign(homes_for_sale.size(),0);
+                for(std::size_t k=0;k<homes_for_sale.size();++k)
+                    if(!taken[k] && game::economy::parked_at(homes_for_sale[k],at) && game::economy::owns(loot_session.economy(),homes_for_sale[k]))
+                        {taken[k]=1;return &homes_for_sale[k];}
+                return nullptr;
+            };
             const auto owned_out=[&]() {
                 std::size_t n=0;
-                for(const auto& c:owned_cars) n+=c.stored.empty() && !(home_owned && home::inside(c.at)) ? 1 : 0;
+                std::vector<char> taken;
+                for(const auto& c:owned_cars) n+=c.stored.empty() && !in_own_garage(c.at) && !kept_at_home(taken,c.at) ? 1 : 0;
                 return n;
             };
             // ---- The trailers (docs/trailers.md) and the boat ramps.
@@ -5351,8 +5399,14 @@ void Renderer::run() {
                     }
                 }
 #ifdef OUTLAND_DEV_TOOLS
-                // OUTLAND_DEV_HOME=1: Garaĝo Okcidenta is the player's.
-                if(const char* own=std::getenv("OUTLAND_DEV_HOME"); own && *own=='1' && !home_owned) wallet.properties.push_back(std::string(home::id));
+                // OUTLAND_DEV_AQUARIUM: La Granda Forfluo's save line to start from ("v1 S 00h...").
+                if(const char* aq=std::getenv("OUTLAND_DEV_AQUARIUM"); aq && *aq) {
+                    game::aquarium::Hunt dev;
+                    if(dev.parse(aq)) wallet.aquarium=dev.serialise();
+                }
+                // OUTLAND_DEV_HOME=1: the garages are the player's (Domo ĉe la Maro with its own).
+                if(const char* own=std::getenv("OUTLAND_DEV_HOME"); own && *own=='1')
+                    for(const auto& g:home::garages) if(!garage_owned(g)) wallet.properties.push_back(std::string(g.owner));
                 // OUTLAND_DEV_MONEY=N: that much in the wallet; OUTLAND_DEV_DRIVE=hatchback: at the wheel of one.
                 if(const char* cash=std::getenv("OUTLAND_DEV_MONEY")) wallet.money=std::max<long long>(0,std::atoll(cash));
                 if(const char* type=std::getenv("OUTLAND_DEV_DRIVE")) {
@@ -5538,16 +5592,20 @@ void Renderer::run() {
                     break;
                 }
                 case MotorScreen::HomeGarage: {
-                    // Garaĝo Okcidenta's keypad: for sale, or the owner's list of what's inside.
-                    title=std::string(home::name);back="LEAVE";
-                    if(!home_owned) {
+                    // A garage's keypad: for sale (or with its house), or the owner's list of what's inside.
+                    const auto& g=home::garages[std::min(home_choice,home::garages.size()-1)];
+                    title=std::string(g.name);back="LEAVE";
+                    if(!garage_owned(g) && g.price==0) {
+                        subtitle="It comes with Domo ĉe la Maro, the house beside it - buy the house (its VENDATA board) and it's yours";
+                        rows.push_back({"Room for a pickup and your boat on her trailer","the door opens for you alone","",false});
+                    } else if(!garage_owned(g)) {
                         subtitle="For sale: room for a big rig and its trailer - or your boat on her trailer and two cars besides";
-                        rows.push_back({"Buy Garaĝo Okcidenta","the door opens for you alone; what you park inside is kept, repaired and filled up",
-                                        kr(home::price),true});
+                        rows.push_back({std::string("Buy ")+std::string(g.name),"the door opens for you alone; what you park inside is kept, repaired and filled up",
+                                        kr(g.price),true});
                     } else {
                         subtitle="Yours. Park inside: it's kept here, repaired and filled up, and doesn't count toward the 12 out";
                         for(const auto& c:owned_cars)
-                            if(c.stored.empty() && home::inside(c.at)) rows.push_back({vehicle_name(c.definition),"parked inside","",false});
+                            if(c.stored.empty() && g.inside(c.at)) rows.push_back({vehicle_name(c.definition),"parked inside","",false});
                         if(rows.empty()) rows.push_back({"Nothing parked inside yet","drive in - the door rises as you come up the apron","",false});
                     }
                     break;
@@ -5826,47 +5884,145 @@ void Renderer::run() {
                     valet_call=-1;
                 } else if(c.stored!="garage") valet_call=-1;
             }
-            // ---- Garaĝo Okcidenta: the keypad by its door (for sale, or the owner's list).
-            if(!driven && !motor_menu.is_open() && home::at_keypad(lot_feet)) {
+            // ---- Akvario de Suda Haveno (docs/aquarium.md): the desk, where Ana Horvat tells you about
+            // the night the tanks drained and takes the lost fish home; and the lost fish themselves,
+            // netted as you come up to one - from the quay or swimming, or from a boat out at sea.
+            if(verda_region.coastal_layout()) {
+                namespace aqw=world::aquarium;
+                namespace aqg=game::aquarium;
+                if(aquarium_read!=wallet.aquarium) {
+                    if(!aquarium_hunt.parse(wallet.aquarium)) aquarium_hunt={};
+                    aquarium_read=wallet.aquarium;
+                }
+                const auto save_hunt=[&] {wallet.aquarium=aquarium_hunt.serialise();aquarium_read=wallet.aquarium;loot_session.changed();};
+                const auto fish_name=[](std::size_t i) {
+                    const auto& kind=game::fishing::info(aqg::lost[i].species);
+                    return std::string(kind.name)+" ("+kind.english+")";
+                };
+                if(!driven && !motor_menu.is_open() && aqw::at_desk(lot_feet)) {
+                    use_available=true;
+                    if(store_prompt.empty())
+                        store_prompt=std::string(touch_ui ? "USE - " : "E - ")+
+                                     (aquarium_hunt.carried()>0 ? "Bring the fish home ("+std::to_string(aquarium_hunt.carried())+" in the live well)" : "Talk to Ana Horvat");
+                    if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                        input_system.player().interact=false;
+                        if(!aquarium_hunt.started()) {
+                            aquarium_hunt.start();save_hunt();
+                            interaction_message="Ana Horvat: \"The valve on the sea-water pipe failed in the night and drained every tank into the sea. "
+                                                "Twenty-two of our fish are out there - in the harbours, off the rocks, out on the open sea and far out in the deep. "
+                                                "Bring them home to us? Your map shows where each was seen. A boat for the ones out at sea.\"";
+                            interaction_remaining=14;
+                        } else if(aquarium_hunt.carried()>0) {
+                            const int n=aquarium_hunt.carried();
+                            const auto pay=aquarium_hunt.deliver();
+                            wallet.money+=pay;save_hunt();
+                            interaction_message=aquarium_hunt.done() ?
+                                "Ana Horvat: \"All twenty-two home! Stefan is in tears - he says the place is half yours now. Take this: "+kr(pay)+".\"" :
+                                "Ana Horvat: \""+std::to_string(n)+(n==1 ? " more home in its tank" : " more home in their tanks")+" - thank you! "+kr(pay)+". "+
+                                std::to_string(aqg::lost_count-static_cast<std::size_t>(aquarium_hunt.home()))+" still out there.\"";
+                            interaction_remaining=8;
+                        } else if(aquarium_hunt.done()) {
+                            interaction_message="Ana Horvat: \"Every tank full, thanks to you. Free entry for life - and Stefan wants you at Sunday dinner.\"";
+                            interaction_remaining=6;
+                        } else {
+                            const int i=aquarium_hunt.nearest_lost(lot_feet,1e9F);
+                            interaction_message="Ana Horvat: \""+std::to_string(aquarium_hunt.home())+" of 22 home. Someone saw a "+
+                                                (i>=0 ? fish_name(static_cast<std::size_t>(i))+" "+aqg::lost[static_cast<std::size_t>(i)].where : std::string("fish"))+".\"";
+                            interaction_remaining=7;
+                        }
+                    }
+                }
+                // Netting: up to a lost fish, slow (on the quay, swimming, or a boat barely moving).
+                {
+                    const Vector3 at=driven ? driven->position : lot_feet;
+                    const int i=aquarium_hunt.nearest_lost(at,12);
+                    if(i>=0) {
+                        const auto& fish=aqg::lost[static_cast<std::size_t>(i)];
+                        const auto* boat_asset=driven ? vehicles.asset(verda_region,driven->id) : nullptr;
+                        const auto* boat_type=boat_asset ? vehicles.definition(*boat_asset) : nullptr;
+                        const bool in_boat=boat_type && boat_type->boat();
+                        const float reach=aqg::net_reach(fish.reach)+(in_boat ? boat_type->length*.5F : 0);
+                        const float d=std::hypot(at.x-fish.at.x,at.z-fish.at.z);
+                        const bool slow=!driven || (in_boat && std::abs(driven->speed)<3);
+                        if(d<reach && slow && (!driven || in_boat) && at.y<fish.at.y+7) {
+                            if(aqg::needs_boat(fish.reach) && !in_boat) {
+                                if(store_prompt.empty()) store_prompt="Too big to net swimming - bring a boat";
+                            } else {
+                                aquarium_hunt.net(static_cast<std::size_t>(i));save_hunt();
+                                aquarium_splash=1;aquarium_splash_at=fish.at;
+                                interaction_message="Netted! "+fish_name(static_cast<std::size_t>(i))+" - into the live well. Bring it home to Akvario de Suda Haveno ("+
+                                                    std::to_string(aquarium_hunt.carried())+" carried)";
+                                interaction_remaining=6;
+                            }
+                        }
+                    }
+                }
+            }
+            // ---- The garages: the keypad by each door (for sale, or the owner's list).
+            for(std::size_t gi=0;gi<home::garages.size();++gi) {
+                const auto& g=home::garages[gi];
+                if(driven || motor_menu.is_open() || !g.at_keypad(lot_feet)) continue;
                 use_available=true;
                 if(store_prompt.empty())
-                    store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(home_owned ? "Garaĝo Okcidenta (yours)" : "Garaĝo Okcidenta - for sale, 100,000 kr");
+                    store_prompt=std::string(touch_ui ? "USE - " : "E - ")+std::string(g.name)+
+                                 (garage_owned(g) ? " (yours)" : g.price>0 ? " - for sale, "+kr(g.price) : " - comes with the house");
                 if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
                     input_system.player().interact=false;
-                    motor_site=-1;motor_car.clear();
+                    motor_site=-1;motor_car.clear();home_choice=gi;
                     open_motor(MotorScreen::HomeGarage,0);
                 }
             }
-            // Its roller door: up for its owner coming up the apron (or inside), and while anything
+            // Each roller door: up for its owner coming up the apron (or inside), and while anything
             // stands in the doorway; down otherwise. Solid while down.
-            {
+            for(std::size_t gi=0;gi<home::garages.size();++gi) {
+                const auto& g=home::garages[gi];
+                auto& door=home_door[gi];
                 const Vector3 who=driven ? driven->position : lot_feet;
-                bool up=home_owned && (home::out_front(who) || home::inside(who,-1));
-                if(home_door>.5F)
-                    for(const auto& v:vehicles.vehicles())
-                        if(const auto p=home::to_local(v.position);std::abs(p.x)<home::door_half+1 && std::abs(p.z+home::half_depth)<5) up=true;
-                const float was=home_door;
-                home_door=std::clamp(home_door+(up ? 2.4F : -1.6F)*dt,0.0F,home::door_height);
-                const bool open=home_door>home::door_height-.4F;
-                if((was>home::door_height-.4F)!=open) {
+                bool up=garage_owned(g) && (g.out_front(who) || g.inside(who,-1));
+                if(door>.5F)
+                    for(const auto& v:vehicles.vehicles()) if(g.in_doorway(v.position)) up=true;
+                const float was=door;
+                door=std::clamp(door+(up ? 2.4F : -1.6F)*dt,0.0F,g.door_height);
+                const bool open=door>g.door_height-.4F;
+                if((was>g.door_height-.4F)!=open) {
                     for(auto& town:verda_region.runtime_settlements())
-                        for(auto& a:town.assets) if(a.model_path.ends_with("civic/home_garage_door.glb")) a.collision=!open;
+                        for(auto& a:town.assets) if(a.model_path.ends_with(g.door_model)) a.collision=!open;
                     world::physics::WorldCollision::invalidate_index();
                 }
             }
             // What's parked inside: repaired and filled up (the owner's own, stopped).
-            if(home_owned && (home_service+=dt)>2) {
+            if((home_service+=dt)>2) {
                 home_service=.01F;
                 for(const auto& c:owned_cars) {
                     auto* a=c.vehicle.empty() ? nullptr : vehicles.asset(verda_region,c.vehicle);
-                    if(!a || !home::inside(a->position) || a->vehicle.destroyed) continue;
+                    const auto* g=a ? in_own_garage(a->position) : nullptr;
+                    if(!g || a->vehicle.destroyed) continue;
                     const int i=vehicles.find(c.vehicle);
                     if(i<0 || std::abs(vehicles.vehicles()[static_cast<std::size_t>(i)].speed)>.5F) continue;
                     if(autos::repair_cost(a->vehicle)>0 || a->vehicle.fuel<.99F) {
                         autos::repair(a->vehicle);a->vehicle.fuel=1;vehicle_dirty=true;
-                        if(driven && driven->id==c.vehicle) {interaction_message="Garaĝo Okcidenta: repaired and filled up";interaction_remaining=3;}
+                        if(driven && driven->id==c.vehicle) {interaction_message=std::string(g->name)+": repaired and filled up";interaction_remaining=3;}
                     }
                 }
+            }
+            // Your own car stopped in one of your homes' one-car spots: say it's kept there (once a stop).
+            {
+                std::string here;
+                if(driven && std::abs(driven->speed)<.5F)
+                    for(const auto& c:owned_cars) if(c.vehicle==driven->id && c.stored.empty() && !in_own_garage(driven->position)) {
+                        for(const auto& home:homes_for_sale)
+                            if(game::economy::parked_at(home,driven->position) && game::economy::owns(loot_session.economy(),home)) {here=home.id;
+                                if(here!=home_kept_note) {
+                                    bool full=false;   // (one car a home: another of yours already in the spot)
+                                    for(const auto& o:owned_cars) full=full || (o.vehicle!=c.vehicle && o.stored.empty() && game::economy::parked_at(home,o.at));
+                                    interaction_message=full ? home.name+" keeps one car, and one of yours is already here" :
+                                                               "Kept at home: "+home.name+" - your car here doesn't count toward the 12 out";
+                                    interaction_remaining=4;
+                                }
+                                break;}
+                        break;
+                    }
+                home_kept_note=here;
             }
             // ---- The trailers: HITCH (J, or the button) does what fits where you are - hitch or drop
             // one, drive a car up onto one, launch a boat off one down a ramp, winch a boat back on.
@@ -5960,7 +6116,7 @@ void Renderer::run() {
             // (Walked off from a kiosk or the valet's booth: its list closes.)
             if(motor_menu.is_open() && (motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Delivery || motor_screen==MotorScreen::Marina) &&
                marina_desk(lot_feet)<0) leave_motor();
-            if(motor_menu.is_open() && motor_screen==MotorScreen::HomeGarage && !home::at_keypad(lot_feet)) leave_motor();
+            if(motor_menu.is_open() && motor_screen==MotorScreen::HomeGarage && !home::garages[std::min(home_choice,home::garages.size()-1)].at_keypad(lot_feet)) leave_motor();
             if(motor_menu.is_open() && motor_screen==MotorScreen::Valet && !valet_desk(lot_feet)) leave_motor();
             if(motor_menu.is_open()) {
                 const auto act=motor_menu.input(screen_width,screen_height,IsWindowFocused());
@@ -6138,13 +6294,14 @@ void Renderer::run() {
                         break;
                     }
                     case MotorScreen::HomeGarage: {
-                        if(home_owned) break;
-                        if(wallet.money<home::price) {motor_menu.set_status("Not enough kronoj - 100,000 kr");break;}
-                        wallet.money-=home::price;
-                        wallet.properties.push_back(std::string(home::id));
+                        const auto& g=home::garages[std::min(home_choice,home::garages.size()-1)];
+                        if(garage_owned(g) || g.price<=0) break;
+                        if(wallet.money<g.price) {motor_menu.set_status("Not enough kronoj - "+kr(g.price));break;}
+                        wallet.money-=g.price;
+                        wallet.properties.push_back(std::string(g.id));
                         loot_session.changed();
                         leave_motor();
-                        interaction_message="Garaĝo Okcidenta is yours! The door rises as you come up the apron. Park inside: kept, repaired and filled up";
+                        interaction_message=std::string(g.name)+" is yours! The door rises as you come up the apron. Park inside: kept, repaired and filled up";
                         interaction_remaining=7;
                         break;
                     }
@@ -8898,6 +9055,29 @@ void Renderer::run() {
                             }
                             h.near=near;
                         }
+                        // The Horvats keep to their posts, and Ana greets you as you come in.
+                        for(std::size_t k=0;k<aquarium_family.size();++k)
+                            if(aquarium_family[k]) {
+                                const auto& post=world::aquarium::posts[k];
+                                npcs.set_bot(aquarium_family[k],Vector3Add(world::aquarium::to_world(post.at),{0,.06F,0}),world::aquarium::world_yaw(post.heading),100,characters::NpcState::Idle);
+                            }
+                        if(verda_region.coastal_layout()) {
+                            const bool in_hall=!vehicles.driver() && world::aquarium::inside(feet);
+                            if(in_hall && !aquarium_near && match_time-aquarium_greeted>90) {
+                                const int home=aquarium_hunt.home();
+                                chief_line=!aquarium_hunt.started() ? "Ana Horvat: \"Bonvenon! Come to the desk, please - we've had a terrible night.\"" :
+                                           aquarium_hunt.done() ? "Ana Horvat: \"Bonvenon, our friend! Every tank full again - look at them.\"" :
+                                           aquarium_hunt.carried()>0 ? "Ana Horvat: \"Is that a live well I hear sloshing? Bring them to the desk!\"" :
+                                           "Ana Horvat: \""+std::to_string(home)+" of 22 home. Every one you bring back, Stefan sleeps a little better.\"";
+                                chief_line_time=6;aquarium_greeted=match_time;
+                            }
+                            aquarium_near=in_hall;
+                            // Nobody walks into a tank (the glass the game draws is solid).
+                            if(in_hall || world::aquarium::in_tank(feet,.5F)>=0) {
+                                const auto kept=world::aquarium::keep_out(feet,.35F);
+                                player.position.x=kept.x;player.position.z=kept.z;
+                            }
+                        }
                         game::freight::TruckFrame haul;
                         haul.dt=dt;haul.now=match_time;haul.player=feet;
                         if(const auto* car=vehicles.driver()) {
@@ -10433,20 +10613,96 @@ void Renderer::run() {
                 DrawModel(*model,{0,0,0},1,WHITE);
                 rlPopMatrix();
             }
-        // Garaĝo Okcidenta's roller door, rolled up as far as it is (world::home_garage).
+        // The garages' roller doors, each rolled up as far as it is (world::home_garage).
         for(const auto& town:verda_region.settlements())
             for(const auto& a:town.assets)
-                if(a.model_path.ends_with("civic/home_garage_door.glb") && Vector3DistanceSqr(a.position,camera.position)<320*320 &&
-                   home_door<world::home_garage::door_height-.05F)
+                if(const auto* g=world::home_garage::by_door(a.model_path);
+                   g && Vector3DistanceSqr(a.position,camera.position)<320*320 &&
+                   home_door[static_cast<std::size_t>(g-world::home_garage::garages.data())]<g->door_height-.05F)
                     if(Model* model=get_world_asset_model(a.model_path,character_registry)) {
-                        const float left=1-home_door/world::home_garage::door_height;
+                        const float up=home_door[static_cast<std::size_t>(g-world::home_garage::garages.data())];
+                        const float left=1-up/g->door_height;
                         rlPushMatrix();
-                        rlTranslatef(a.position.x,a.position.y+home_door,a.position.z);
+                        rlTranslatef(a.position.x,a.position.y+up,a.position.z);
                         rlRotatef(a.rotation_y,0,1,0);
                         rlScalef(1,left,1);
                         DrawModel(*model,{0,0,0},1,WHITE);
                         rlPopMatrix();
                     }
+        // Akvario de Suda Haveno's tanks: the fish brought home swimming their rounds (a school for the
+        // small kinds), then the water over them; and the lost fish out in the sea, breaking the
+        // surface now and then, the aquarium's yellow tag on each (docs/aquarium.md).
+        if(verda_region.coastal_layout()) {
+            namespace aqw=world::aquarium;
+            namespace aqg=game::aquarium;
+            const float now=static_cast<float>(GetTime());
+            const auto fish_model=[&](game::fishing::Species species) {
+                const std::string path=std::string("assets/verda/fishing/")+game::fishing::info(species).item+".glb";
+                return get_world_asset_model(path.c_str(),character_registry);
+            };
+            if(Vector3DistanceSqr(aqw::origin,camera.position)<90*90) {
+                for(std::size_t ti=0;ti<aqw::tanks.size();++ti) {
+                    const auto& tank=aqw::tanks[ti];
+                    const auto box=aqw::water(tank);
+                    const Vector3 mid{(box.min.x+box.max.x)*.5F,(box.min.y+box.max.y)*.5F,(box.min.z+box.max.z)*.5F};
+                    const Vector3 size{box.max.x-box.min.x,box.max.y-box.min.y,box.max.z-box.min.z};
+                    int lane=0;
+                    for(std::size_t i=0;i<aqg::lost_count;++i) {
+                        const auto& f=aqg::lost[i];
+                        if(f.tank!=static_cast<int>(ti) || aquarium_hunt.state(i)!=aqg::State::Home) continue;
+                        Model* m=fish_model(f.species);
+                        if(!m) continue;
+                        const BoundingBox mb=GetModelBoundingBox(*m);
+                        const float len=mb.max.z-mb.min.z;
+                        const int n=aqg::school(f.species);
+                        ++lane;
+                        for(int k=0;k<n;++k) {
+                            // An oval round the tank, each fish its own lane, height and pace.
+                            const float h=static_cast<float>((i*7919U+static_cast<std::size_t>(k)*104729U)%1000U)/1000.0F;
+                            const float rx=std::max(.3F,size.x*.5F-len*.6F-.25F)*(.55F+.4F*h);
+                            const float rz=std::max(.3F,size.z*.5F-len*.6F-.25F)*(.55F+.4F*(1-h));
+                            const float pace=(.18F+.25F*h)/std::max(.6F,std::sqrt(len))*(lane%2 ? 1.0F : -1.0F);
+                            const float a=now*pace+static_cast<float>(k)*.35F+static_cast<float>(i);
+                            const float y=box.min.y+.35F+(size.y-.9F)*(.15F+.7F*(.5F+.5F*std::sin(h*12+now*.2F)));
+                            const Vector3 at{mid.x+std::cos(a)*rx,std::min(y,box.max.y-.4F),mid.z+std::sin(a)*rz};
+                            const float way=pace<0 ? -1.0F : 1.0F;
+                            const Vector3 ahead{-std::sin(a)*rx*way,0,std::cos(a)*rz*way};
+                            const float yaw=std::atan2(ahead.x,ahead.z)*RAD2DEG;
+                            DrawModelEx(*m,at,{0,1,0},yaw,{1,1,1},WHITE);
+                        }
+                    }
+                    DrawCubeV(mid,size,Color{60,150,190,54});
+                    DrawCubeWiresV(mid,size,Color{150,210,230,90});
+                }
+            }
+            for(std::size_t i=0;i<aqg::lost_count;++i) {
+                if(aquarium_hunt.state(i)!=aqg::State::Lost) continue;
+                const auto& f=aqg::lost[i];
+                if(Vector3DistanceSqr(f.at,camera.position)>160*160) continue;
+                Model* m=fish_model(f.species);
+                if(!m) continue;
+                const BoundingBox mb=GetModelBoundingBox(*m);
+                const float len=mb.max.z-mb.min.z;
+                const int n=std::min(aqg::school(f.species),6);
+                for(int k=0;k<n;++k) {
+                    const float r=1.2F+len*.8F+static_cast<float>(k)*.3F;
+                    const float a=now*(.5F/std::sqrt(std::max(.3F,len)))+static_cast<float>(k)*.9F+static_cast<float>(i);
+                    // Now and then one leaps clear.
+                    const float cycle=std::fmod(now*.3F+static_cast<float>(i)*.37F+static_cast<float>(k)*.13F,1.0F);
+                    const float leap=cycle<.18F ? std::sin(cycle/.18F*PI)*(.5F+len*.2F) : 0;
+                    const Vector3 at{f.at.x+std::cos(a)*r,f.at.y-.18F+leap,f.at.z+std::sin(a)*r};
+                    const float yaw=std::atan2(-std::sin(a),std::cos(a))*RAD2DEG;
+                    DrawModelEx(*m,at,{0,1,0},yaw,{1,1,1},WHITE);
+                    if(k==0) DrawSphere({at.x,at.y+std::max(.06F,(mb.max.y-mb.min.y)*.5F),at.z},.08F+len*.02F,Color{250,214,40,255});   // the tag
+                }
+                const float ring=1.5F+std::fmod(now*.7F+static_cast<float>(i),1.0F)*2.5F;
+                DrawCircle3D({f.at.x,f.at.y+.03F,f.at.z},ring,{1,0,0},90,Fade(WHITE,.45F));
+            }
+            if(aquarium_splash>0) {
+                DrawCircle3D({aquarium_splash_at.x,aquarium_splash_at.y+.04F,aquarium_splash_at.z},1+4*(1-aquarium_splash),{1,0,0},90,Fade(WHITE,aquarium_splash));
+                aquarium_splash=std::max(0.0F,aquarium_splash-GetFrameTime());
+            }
+        }
         // Cattle: in the ranches' pastures and corrals, going up the chutes, and in the stockyard.
         if(ranches.active()) {
             Model* hereford=get_world_asset_model("assets/verda/ranch/cow_hereford.glb",character_registry);
@@ -12494,8 +12750,12 @@ void Renderer::run() {
             }
             if(!current.empty()) lines.push_back(current);
             const int top=screen_height-205-static_cast<int>(lines.size()-1)*22;
-            for(std::size_t i=0;i<lines.size();++i)
-                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
+            // (On a dark strip, so it reads over a white wall or a sunlit counter too.)
+            for(std::size_t i=0;i<lines.size();++i) {
+                const float lw=MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x;
+                DrawRectangle(static_cast<int>(screen_width/2-lw/2-8),top+static_cast<int>(i)*22-2,static_cast<int>(lw+16),22,Fade(BLACK,.45F));
+                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-lw/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
+            }
         }
 
         // MENU (pause, settings, controls, save, quit); N still mutes.
@@ -13360,10 +13620,18 @@ void Renderer::run() {
                     view.marks.push_back({m.desk(),game::hud::Glyph::Dock,Color{90,170,230,255},m.boatyard ? "BOATEJO & BOATFAREJO" : "BOATEJO",false});
             if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout()) {
                 for(const auto& r:world::boat_ramps::ramps) view.marks.push_back({r.top(),game::hud::Glyph::Dock,Color{90,170,230,255},"LANĈEJO",false});
-                const bool mine=std::find(loot_session.economy().properties.begin(),loot_session.economy().properties.end(),
-                                          std::string(world::home_garage::id))!=loot_session.economy().properties.end();
-                view.marks.push_back({world::home_garage::keypad(),game::hud::Glyph::Home,mine ? Color{255,214,90,255} : Color{230,90,90,255},
-                                      mine ? "VIA GARAĜO" : "GARAĜO 100 000 kr",false});
+                view.marks.push_back({world::aquarium::front(),game::hud::Glyph::Dock,Color{90,200,230,255},"AKVARIO",false});
+                if(aquarium_hunt.started())
+                    for(std::size_t i=0;i<game::aquarium::lost_count;++i)
+                        if(aquarium_hunt.state(i)==game::aquarium::State::Lost)
+                            view.marks.push_back({game::aquarium::seen_centre(i),game::hud::Glyph::Objective,Color{250,214,40,255},
+                                                  std::string("FIŜO: ")+game::fishing::info(game::aquarium::lost[i].species).name,false});
+                for(const auto& g:world::home_garage::garages) {
+                    const bool mine=std::find(loot_session.economy().properties.begin(),loot_session.economy().properties.end(),
+                                              std::string(g.owner))!=loot_session.economy().properties.end();
+                    if(mine) view.marks.push_back({g.keypad(),game::hud::Glyph::Home,Color{255,214,90,255},"VIA GARAĜO",false});
+                    else if(g.price>0) view.marks.push_back({g.keypad(),game::hud::Glyph::Home,Color{230,90,90,255},"GARAĜO "+std::to_string(g.price/1000)+" 000 kr",false});
+                }
             }
             if(game::rules_for(game_mode).civilian_life && garage_here)
                 view.marks.push_back({garage_site.to_world(world::garage::valet_desk),game::hud::Glyph::Shop,Color{90,170,230,255},"PARKISTO",false});
