@@ -63,6 +63,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_main_street_dark_18m_3st", .name = "Main Street Dark Brick 18 m, 3 storeys (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/main_street/main_street_dark_18m_3st.glb", .thumbnail_path = "", .footprint = {18.00F, 20.00F, 11.70F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_police_hq", .name = "Policio headquarters (Art Deco, 3 storeys and a basement range, enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/police_hq.glb", .thumbnail_path = "", .footprint = {28.00F, 32.00F, 22.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_police_station", .name = "Police Station (modular, enterable, carport)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/police_station.glb", .thumbnail_path = "", .footprint = {20.00F, 12.00F, 4.70F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

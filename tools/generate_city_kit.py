@@ -826,6 +826,577 @@ def plinth_skirt(b, w, d, height, material, front_doors=(), back_doors=(), side_
         b.solid((w, 0, z0), (w + e, height, z1), material)
 
 
+# ---------------------------------------------------------------- the Policio: headquarters and stations
+POLICE_FLOOR = 4.0       # storey height in the police buildings, slab to slab
+POLICE_SLAB = .25
+POLICE_RISE, POLICE_TREAD = .2, .28
+POLICE_HALF = 10         # risers in each half-storey flight (2 m)
+
+
+def open_window(b, axis, fixed, outward, a0, a1, y0, y1, t=.3, frame="frame"):
+    """An open window, no glass (look, climb and shoot through it): a slim steel frame round the
+    opening in the middle of the wall, one mullion and a transom two-thirds up."""
+    m = fixed - outward * t / 2
+    bar, deep = .05, .05
+    def piece(p0, p1, q0, q1):
+        if axis == 'x':
+            b.solid((p0, q0, m - deep), (p1, q1, m + deep), frame)
+        else:
+            b.solid((m - deep, q0, p0), (m + deep, q1, p1), frame)
+    piece(a0, a1, y0, y0 + bar)
+    piece(a0, a1, y1 - bar, y1)
+    piece(a0, a0 + bar, y0, y1)
+    piece(a1 - bar, a1, y0, y1)
+    c = (a0 + a1) / 2
+    piece(c - bar / 2, c + bar / 2, y0, y1)
+    tr = y0 + (y1 - y0) * .68
+    piece(a0, a1, tr - bar / 2, tr + bar / 2)
+
+
+def walls_with_windows(b, axis, fixed, span, top, openings, outer, inner, outward, base=0.0, t=.3):
+    """wall_with_openings plus an open window frame in every opening that is not a door (a door
+    starts at a floor; a window starts higher than a step)."""
+    wall_with_openings(b, axis, fixed, span, top, t, openings, outer, inner, outward, base=base)
+    for a0, a1, y0, y1, *door in openings:
+        if not door:
+            open_window(b, axis, fixed, outward, a0, a1, y0, y1, t)
+
+
+def police_balustrade(b, axis, fixed, a0, a1, y, rail="rail"):
+    """A guard rail round a stair well: posts every metre or so, a handrail at 1 m and a mid rail."""
+    n = max(1, int(math.ceil((a1 - a0) / 1.1)))
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        lo, hi = (a - .03, y, fixed - .03), (a + .03, y + 1.0, fixed + .03)
+        if axis == 'z':
+            lo, hi = (fixed - .03, y, a - .03), (fixed + .03, y + 1.0, a + .03)
+        b.solid(lo, hi, rail)
+    for h, s in ((.95, .05), (.5, .02)):
+        if axis == 'x':
+            b.solid((a0, y + h, fixed - s), (a1, y + h + .05, fixed + s), rail)
+        else:
+            b.solid((fixed - s, y + h, a0), (fixed + s, y + h + .05, a1), rail)
+
+
+def police_stair(b, x0, x1, z0, level, tread="stair", rail="rail", nosing="dark"):
+    """One storey of a switchback stair, as in any real stairwell: the first flight climbs +Z in the
+    lane x0..mid from `level` to a half landing across both lanes, the second climbs back -Z in
+    mid..x1 and steps off at z0 one storey up. 0.2 m risers, 0.28 m treads, each step solid to 0.42 m
+    under its tread (a stepped soffit), a dark nosing on each tread, and along the spine between the
+    flights a balustrade: a post on every step and a handrail following the pitch."""
+    mid = (x0 + x1) / 2
+    n = POLICE_HALF - 1                       # treads in a flight: its last riser steps onto the landing
+    run = n * POLICE_TREAD
+    landing = level + POLICE_HALF * POLICE_RISE
+    zl = z0 + run
+    for k in range(n):                        # flight one, up +Z
+        top = level + (k + 1) * POLICE_RISE
+        za = z0 + k * POLICE_TREAD
+        b.solid((x0, max(level, top - .42), za), (mid, top, za + POLICE_TREAD), tread)
+        b.solid((x0, top - .02, za), (mid, top + .005, za + .05), nosing)
+    b.solid((x0, landing - POLICE_SLAB, zl), (x1, landing, zl + 1.4), tread)
+    for k in range(n):                        # flight two, up -Z
+        top = landing + (k + 1) * POLICE_RISE
+        za = zl - (k + 1) * POLICE_TREAD
+        b.solid((mid, top - .42, za), (x1, top, za + POLICE_TREAD), tread)
+        b.solid((mid, top - .02, za + POLICE_TREAD - .05), (x1, top + .005, za + POLICE_TREAD), nosing)
+    # The spine balustrade: one rail for each flight, either side of the spine.
+    for k in range(n):
+        za = z0 + k * POLICE_TREAD
+        for side, top in ((-1, level + (k + 1) * POLICE_RISE), (1, landing + (n - k) * POLICE_RISE)):
+            x = mid + side * .06
+            b.solid((x - .025, top, za + .11), (x + .025, top + .9, za + .17), rail)
+            b.solid((x - .04, top + .88, za), (x + .04, top + .96, za + POLICE_TREAD), rail)
+    b.solid((mid - .08, level, z0 - .1), (mid + .08, level + 1.1, z0 + .06), rail)                       # the newel
+    b.solid((mid - .1, landing, zl - .1), (mid + .1, landing + 1.0, zl), rail)                      # and at the landing
+    return zl + 1.4
+
+
+def police_chair(b, x, z, y, facing=+1, mat="chair"):
+    """An office chair facing +Z (facing=+1) or -Z: a seat, its back, a stem."""
+    b.solid((x - .23, y + .42, z - .23), (x + .23, y + .5, z + .23), mat)
+    zb = z - facing * .23
+    b.solid((x - .23, y + .5, min(zb, zb - facing * .06)), (x + .23, y + 1.0, max(zb, zb - facing * .06)), mat)
+    b.solid((x - .03, y, z - .03), (x + .03, y + .42, z + .03), "dark")
+
+
+def police_desk(b, x, z, y, facing=+1, screen=True, w=1.5, d=.75):
+    """An office desk on two pedestals, its occupant on the -facing side looking +facing: a chair,
+    a monitor and keyboard."""
+    b.solid((x - w / 2, y + .72, z - d / 2), (x + w / 2, y + .76, z + d / 2), "desk")
+    for sx in (-1, 1):
+        px = x + sx * (w / 2 - .2)
+        b.solid((px - .2, y, z - d / 2 + .05), (px + .2, y + .72, z + d / 2 - .05), "desk")
+    if screen:
+        zs = z + facing * .2
+        b.solid((x - .26, y + .78, zs - .02), (x + .26, y + 1.1, zs + .02), "screen")
+        b.solid((x - .04, y + .76, zs - .05), (x + .04, y + .8, zs + .05), "dark")
+        b.solid((x - .22, y + .76, z - facing * .12 - .07), (x + .22, y + .78, z - facing * .12 + .07), "dark")
+    police_chair(b, x, z - facing * (d / 2 + .35), y, facing)
+
+
+def police_partition(b, axis, fixed, a0, a1, y, doors=(), mat="plaster", h=None, t=.12):
+    """An inside wall from floor level y to the slab above, with doorways (a0, a1) 2.2 m high."""
+    h = h or POLICE_FLOOR - POLICE_SLAB
+    wall_with_openings(b, axis, fixed + t / 2, (a0, a1), y + h, t, [(d0, d1, y, y + 2.2) for d0, d1 in doors],
+                       mat, mat, +1, base=y)
+
+
+def police_flag(b, x, z, y, colour, face=+1):
+    """A flag on a gold pole, as stood in an office: the cloth hangs toward +X."""
+    b.solid((x - .15, y, z - .15), (x + .15, y + .06, z + .15), "gold")
+    b.solid((x - .025, y, z - .025), (x + .025, y + 2.5, z + .025), "gold")
+    b.solid((x + .025, y + 1.6, z - .01), (x + .95, y + 2.4, z + .01), colour)
+    b.solid((x - .05, y + 2.5, z - .05), (x + .05, y + 2.6, z + .05), "gold")
+
+
+POLICE_HQ_W, POLICE_HQ_D = 13.0, 10.0          # half width (x) and half depth (z)
+POLICE_HQ_STAIR = (-12.7, -9.9, 2.0)           # the stairwell's lanes (x0, x1) and its flights' foot (z)
+POLICE_HQ_RANGE = (-7.0, 11.1, -9.7, -.4)      # the range: firing line x, backstop face x, lanes z0..z1
+POLICE_HQ_CHIEF = (0.0, -6.75, 180.0)          # where the Ĉefo stands, behind his desk (x, z, yaw)
+
+
+def police_hq():
+    """Ĉefejo de la Policio, Verda City's police headquarters (front -Z; 26 x 20 m; three storeys and
+    a basement). Art Deco: pale limestone over a black granite plinth, a tall bay of open window
+    between every pair of fluted pilasters, bronze chevron spandrels between the storeys, a gold
+    band under a stepped parapet. Over the doors a frontispiece - stone piers, bronze fins and
+    spandrels in front of three storeys of window - rises past the roof into a tower that sets back
+    twice to a gold lantern and a flagstaff, 22 m up. Every window is open (no glass).
+    The forecourt: granite steps up to a bronze canopy and the blue lamps, a paved plaza with planters,
+    benches, Art Deco lamp standards and the flag, bollards along the kerb.
+    One stairwell, in the back left corner, climbs basement to second floor the way real ones do: two
+    flights a storey and a half landing, a balustrade up the spine, guard rails round each well.
+      basement  the range (five lanes, booths, 18 m to a sloped steel backstop, baffles overhead,
+                a range officer's booth, the ear defenders and the score board); the armoury
+                (gun racks, an ammunition cabinet); a gym (mats, a punch bag)
+      ground    the lobby (a marble floor, the bronze front desk, the Policio seal, flags, benches),
+                the report room, dispatch (radio consoles, the map of the island), booking (the
+                counter, the height chart, the camera) and three barred cells; a back door
+      first     the squad room (desks in rows, a whiteboard, the wanted board), the locker room, the
+                break room, two interview rooms with one-way mirrors
+      second    the Ĉefo's office behind the great window over the doors (his desk, the flags,
+                bookcases, a conference table, the island in gold), the detectives' office,
+                records, the briefing room, the evidence cage"""
+    b = Builder()
+    b.material("stone", limestone((226, 218, 196), seed=871), 1.2, 1.2)
+    b.material("granite", flat((34, 34, 38), 4, seed=876), 2, 2)
+    b.material("bronze", chevrons((72, 56, 40), (190, 150, 70), seed=877), 2.0, 1.2)
+    b.material("gold", flat((206, 166, 72), 3, seed=878), 1, 1)
+    b.material("navy", flat((24, 38, 88), 4, seed=879), 2, 2)
+    b.material("plaster", flat((206, 202, 190), 3, seed=880), 3, 3)
+    b.material("concrete", flat((150, 150, 146), 6, seed=881), 3, 3)
+    b.material("floor", checker((176, 172, 160), (150, 146, 136), 4, 872), 2.4, 2.4)
+    b.material("marble", checker((232, 228, 218), (40, 40, 44), 4, 873), 1.6, 1.6)
+    b.material("carpet", flat((40, 52, 86), 5, seed=882), 2, 2)
+    b.material("rubber", flat((62, 64, 66), 8, seed=883), 2, 2)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("frame", flat((40, 42, 46), 3, seed=884), 1, 1)
+    b.material("rail", flat((70, 56, 40), 3, seed=885), 1, 1)
+    b.material("stair", flat((178, 170, 156), 5, seed=886), 1, 1)
+    b.material("desk", wood(), 2, 2)
+    b.material("chair", flat((30, 32, 36), 4, seed=887), 1, 1)
+    b.material("dark", flat((22, 22, 24), 2, seed=888), 1, 1)
+    b.material("screen", flat((40, 70, 110), 2, seed=889), 1, 1)
+    b.material("steel", flat((128, 132, 138), 3, seed=890), 1, 1)
+    b.material("locker", stripes((70, 88, 120), (54, 68, 96), 10, 874), 1, 1)
+    b.material("white", flat((238, 238, 232), 2, seed=891), 1, 1)
+    b.material("leather", flat((92, 46, 28), 5, seed=892), 1, 1)
+    b.material("green", flat((0, 120, 48), 3, seed=893), 1, 1)
+    b.material("red", flat((178, 40, 34), 3, seed=894), 1, 1)
+    b.material("yellow", flat((230, 196, 40), 3, seed=895), 1, 1)
+    b.material("paving", pavers(), 2.4, 2.4)
+    b.material("hedge", flat((52, 96, 44), 10, seed=896), 1, 1)
+    b.material("lamp", flat((255, 236, 180), 0, seed=897), 1, 1)
+    b.material("blue", flat((70, 130, 255), 0, seed=898), 1, 1)
+    b.material("books", stripes((120, 40, 36), (40, 60, 96), 6, 875), .6, .6)
+    b.material("cork", flat((170, 128, 80), 8, seed=899), 1, 1)
+    F, S, t = POLICE_FLOOR, POLICE_SLAB, .3
+    W, D, storeys = POLICE_HQ_W, POLICE_HQ_D, 3
+    roof = storeys * F
+    iw, idz = W - t, D - t
+    sx0, sx1, sz0 = POLICE_HQ_STAIR
+    smid = (sx0 + sx1) / 2
+    zl = sz0 + (POLICE_HALF - 1) * POLICE_TREAD          # the flights' top / the landing's front
+    zend = zl + 1.4                                       # the landing's back
+    level = [s * F + S for s in range(-1, storeys + 1)]   # floor tops: basement, ground, first, second, (roof)
+
+    # ---- the outer walls: a bay of open window between pilasters, every storey; the basement blind
+    bay = 2.6
+    def bays(half):
+        n = int(round(2 * half / bay))
+        w = 2 * half / n
+        return [(-half + i * w, -half + (i + 1) * w) for i in range(n)]
+    for axis, fixed, half, outward in (('x', -D, W, -1), ('x', D, W, 1), ('z', -W, idz, -1), ('z', W, idz, 1)):
+        openings = []
+        for a0, a1 in bays(half):
+            c = (a0 + a1) / 2
+            for s in range(storeys):
+                y0, y1 = s * F + 1.15, s * F + 3.55
+                if axis == 'x' and outward < 0 and abs(c) < 4.2:
+                    continue                                          # the frontispiece's own, below
+                if axis == 'x' and outward > 0 and s == 0 and abs(c + 1.3) < .1:
+                    openings.append((-2.0, -.6, S, 2.5, "door"))      # the back door (booking: the van)
+                    continue
+                if axis == 'z' and outward < 0 and a1 > sz0 - .3 and a0 < zend + .3:
+                    if s < storeys - 1:                               # the stairwell: a light at the landing
+                        openings.append((max(a0, sz0) + .2, min(a1, zend) - .2, level[s + 1] + 2.95, level[s + 1] + 3.45))
+                    continue
+                openings.append((a0 + .45, a1 - .45, y0, y1))
+        if axis == 'x' and outward < 0:
+            openings.append((-1.6, 1.6, S, 3.2, "door"))                # the main doors
+            for a0, a1 in ((-3.6, -1.9), (1.9, 3.6)):
+                openings.append((a0, a1, 1.15, 3.2))
+            for s in range(1, storeys):                                 # three tall lights a storey
+                for a0, a1 in ((-3.6, -1.9), (-1.6, 1.6), (1.9, 3.6)):
+                    openings.append((a0, a1, s * F + 1.0, s * F + 3.7))
+        walls_with_windows(b, axis, fixed, (-half, half), roof, openings, "stone", "plaster", outward, base=-F, t=t)
+    # Below ground the walls are concrete inside: the range's own lining.
+    for lo, hi in (((-iw, -F, -idz), (iw, 0, -idz + .02)), ((-iw, -F, idz - .02), (iw, 0, idz)),
+                   ((-iw, -F, -idz), (-iw + .02, 0, idz)), ((iw - .02, -F, -idz), (iw, 0, idz))):
+        b.solid(lo, hi, "concrete")
+    plinth_skirt(b, W, D, 1.0, "granite", front_doors=[(-1.6, 1.6)], back_doors=[(-2.0, -.6)])
+    # Pilasters at every bay line (fluted: a narrower strip proud of each), bronze chevron spandrels.
+    for a0, a1 in bays(W)[1:]:
+        if abs(a0) < 4.3:
+            continue
+        for z0, z1, zf0, zf1 in ((-D - .25, -D, -D - .32, -D - .25), (D, D + .25, D + .25, D + .32)):
+            b.solid((a0 - .22, 1.0, z0), (a0 + .22, roof + .6, z1), "stone")
+            b.solid((a0 - .06, 1.0, zf0), (a0 + .06, roof + .35, zf1), "stone")
+    for a0, a1 in bays(idz)[1:]:
+        for x0, x1 in ((-W - .25, -W), (W, W + .25)):
+            b.solid((x0, 1.0, a0 - .22), (x1, roof + .6, a0 + .22), "stone")
+    for s in range(1, storeys):
+        y = s * F
+        for a0, a1 in bays(W):
+            if abs((a0 + a1) / 2) < 4.2:
+                continue
+            b.solid((a0 + .45, y - .45, -D - .05), (a1 - .45, y + 1.15, -D), "bronze")
+            b.solid((a0 + .45, y - .45, D), (a1 - .45, y + 1.15, D + .05), "bronze")
+        for a0, a1 in bays(idz):
+            if a1 > sz0 - .3 and a0 < zend + .3:
+                continue
+            b.solid((-W - .05, y - .45, a0 + .45), (-W, y + 1.15, a1 - .45), "bronze")
+            b.solid((W, y - .45, a0 + .45), (W + .05, y + 1.15, a1 - .45), "bronze")
+    # The parapet, a gold band under it, and a stepped cresting along the front.
+    for lo, hi in (((-W - .1, roof, -D - .1), (W + .1, roof + 1.0, -D + .25)), ((-W - .1, roof, D - .25), (W + .1, roof + 1.0, D + .1)),
+                   ((-W - .1, roof, -D), (-W + .25, roof + 1.0, D)), ((W - .25, roof, -D), (W + .1, roof + 1.0, D))):
+        b.solid(lo, hi, "stone")
+    b.solid((-W - .14, roof - .3, -D - .32), (W + .14, roof, -D - .1), "gold")
+    b.solid((-W - .14, roof - .3, D + .1), (W + .14, roof, D + .32), "gold")
+    for x in [-W + 1.3 + 2.6 * k for k in range(10)]:
+        if abs(x) > 4.4:
+            b.solid((x - .5, roof + 1.0, -D - .1), (x + .5, roof + 1.4, -D + .25), "stone")
+            b.solid((x - .22, roof + 1.4, -D - .1), (x + .22, roof + 1.8, -D + .25), "stone")
+    # ---- the frontispiece and the tower
+    fz0, fz1 = -D - 1.2, -D            # the piers stand proud of the front by 1.2 m
+    for x in (-4.2, 4.2):
+        b.solid((x - .5, 0, fz0), (x + .5, roof + 3.6, fz1), "stone")
+        b.solid((x - .12, 1.0, fz0 - .08), (x + .12, roof + 3.4, fz0), "stone")      # its flute
+    b.solid((-3.7, roof - .4, fz0), (3.7, roof + 1.2, fz1), "stone")                 # the head over the bays
+    for x in (-1.75, 1.75):                                                           # fins between the lights
+        b.solid((x - .12, 4.0, fz0 - .05), (x + .12, roof - .4, fz0 + .3), "bronze")
+    for x in (-3.65, 3.65):
+        b.solid((x - .05, 4.0, fz0), (x + .05, roof - .4, fz0 + .3), "bronze")
+    for s in range(1, storeys):                                                       # spandrels on the screen
+        b.solid((-3.7, s * F + .2, fz0), (3.7, s * F + .95, fz0 + .25), "bronze")
+    b.solid((-3.7, 3.4, fz0), (3.7, 4.2, fz1), "stone")                               # the lintel over the doors
+    b.solid((-3.2, 3.55, fz0 - .03), (3.2, 4.05, fz0), "gold")                        # (the name goes on it)
+    tz0, tz1 = fz0, -D + 4.0
+    b.solid((-4.7, roof - S, tz0), (4.7, roof + 3.6, tz1), "stone")                   # the tower rises
+    b.solid((-4.75, roof + 3.6, tz0 - .05), (4.75, roof + 3.85, tz1 + .05), "gold")
+    b.solid((-3.8, roof + 3.85, tz0 + .7), (3.8, roof + 6.9, tz1 - .7), "stone")       # first setback
+    for x in (-2.2, -.75, .75, 2.2):
+        b.solid((x - .25, roof + 4.3, tz0 + .62), (x + .25, roof + 6.5, tz0 + .7), "dark")
+        b.solid((x - .3, roof + 4.15, tz0 + .55), (x + .3, roof + 4.3, tz0 + .7), "gold")
+    b.solid((-2.6, roof + 6.9, tz0 + 1.4), (2.6, roof + 8.7, tz1 - 1.4), "stone")      # second setback
+    b.solid((-2.7, roof + 8.7, tz0 + 1.3), (2.7, roof + 8.85, tz1 - 1.3), "gold")
+    b.solid((-1.1, roof + 8.85, tz0 + 2.0), (1.1, roof + 10.0, tz1 - 2.0), "gold")     # the lantern
+    cz = (tz0 + tz1) / 2
+    b.solid((-.07, roof + 10.0, cz - .07), (.07, roof + 14.5, cz + .07), "steel")       # the flagstaff
+    b.solid((.07, roof + 12.8, cz - .02), (2.4, roof + 14.3, cz + .02), "green")
+    # The doors: a bronze frame, the canopy, the blue lamps.
+    b.solid((-1.8, S, -D - .35), (-1.6, 3.4, -D + .02), "bronze")
+    b.solid((1.6, S, -D - .35), (1.8, 3.4, -D + .02), "bronze")
+    b.solid((-2.8, 3.3, -D - 3.2), (2.8, 3.5, fz0), "bronze")
+    b.solid((-2.8, 3.5, -D - 3.2), (2.8, 3.62, -D - 3.05), "gold")
+    for x in (-2.4, 2.4):
+        b.solid((x - .05, 3.0, -D - 3.0), (x + .05, 3.3, -D - 2.9), "bronze")
+        b.solid((x - .16, 2.55, -D - 3.12), (x + .16, 3.0, -D - 2.78), "blue")
+    # ---- the roof slab, the floors (each cut round the stairwell), the stair well's walls
+    b.box((-iw, roof - S, -idz), (iw, roof, idz), {'+y': "roof", '-y': "plaster"})
+    b.box((-iw, -F, -idz), (iw, -F + S, idz), {'+y': "rubber", '-y': "concrete"})
+    mats = {0: "marble", 1: "floor", 2: "carpet"}
+    for s in range(storeys):
+        y = s * F
+        well = [(smid, sx1, sz0, zl), (sx0, sx1, zl, zend)]
+        slab_with_holes(b, -iw, iw, -idz, idz, y, S, well, mats[s], "plaster")
+        top = y + S
+        police_balustrade(b, 'x', zend + .03, sx0, sx1, top)
+        if s == storeys - 1:                              # no flight on up: rail the flight below too
+            police_balustrade(b, 'z', smid - .03, sz0, zl, top)
+            police_balustrade(b, 'x', zl - .03, sx0, smid, top)
+    for s in range(-1, storeys - 1):
+        police_stair(b, sx0, sx1, sz0, level[s + 1])
+    for s in range(-1, storeys):                          # the well's wall on the rooms' side
+        y = level[s + 1]
+        police_partition(b, "z", sx1 + .06, 1.2, idz, y)
+        b.solid((sx0, y, zend + .1), (sx1, y + .02, idz), "concrete")
+
+    # ================= BASEMENT: the range, the armoury, the gym =================
+    y = level[0]
+    fire_x, back_x, rz0, rz1 = POLICE_HQ_RANGE
+    police_partition(b, 'x', rz1, -iw, iw, y, doors=[(-9.6, -8.4)], mat="concrete")
+    lanes = 5
+    lane = (rz1 - rz0) / lanes
+    for k in range(lanes + 1):                                                   # booths
+        z = rz0 + k * lane
+        b.solid((fire_x - 1.1, y, z - .04), (fire_x, y + 1.9, z + .04), "concrete")
+    b.solid((fire_x - .05, y + .95, rz0), (fire_x + .35, y + 1.0, rz1), "desk")    # the counter
+    for k in range(lanes):
+        z = rz0 + (k + .5) * lane
+        b.solid((fire_x + .12, y + 1.0, z - .12), (fire_x + .28, y + 1.04, z + .12), "yellow")
+        b.solid((fire_x, y + F - .75, z - .02), (back_x, y + F - .7, z + .02), "steel")     # target carriers
+        b.solid((fire_x + .4, y + .001, z - .02), (back_x, y + .005, z + .02), "white")       # lane lines
+        for dist in (5.0, 10.0, 15.0):
+            b.solid((fire_x + dist - .03, y + .001, z - .5), (fire_x + dist + .03, y + .006, z + .5), "yellow")
+    for x in (fire_x + 2.5, fire_x + 7.0, fire_x + 11.5, fire_x + 16.0):              # baffles
+        b.solid((x - .7, y + F - 1.2, rz0), (x + .7, y + F - 1.0, rz1), "dark")
+    b.solid((fire_x - 1.1, y + 2.2, rz0), (fire_x + .6, y + F - S, rz1), "concrete")   # the booths' hood
+    b.solid((back_x, y, rz0), (iw, y + 1.2, rz1), "dark")                              # the backstop
+    b.solid((back_x + .5, y + 1.2, rz0), (iw, y + 2.4, rz1), "steel")
+    b.solid((back_x + 1.0, y + 2.4, rz0), (iw, y + F - S, rz1), "dark")
+    for x in (fire_x + 4.5, fire_x + 9.0, fire_x + 13.5):
+        for z in (rz0 + 1.0, rz1 - 1.0):
+            b.solid((x - .6, y + F - S - .06, z - .12), (x + .6, y + F - S, z + .12), "lamp")
+    police_partition(b, 'z', fire_x - 3.6, rz0, rz0 + 3.0, y, doors=[(rz0 + 2.0, rz0 + 2.9)], mat="concrete")
+    b.solid((fire_x - 3.6, y + 1.1, rz0 + .3), (fire_x - 3.48, y + 2.1, rz0 + 1.7), "frame")   # booth's window (open)
+    b.solid((-iw + .1, y, rz0 + .2), (fire_x - 3.7, y + .78, rz0 + .8), "desk")             # range officer's desk
+    police_chair(b, -iw + 1.4, rz0 + 1.25, y, facing=-1)
+    police_partition(b, 'x', rz0 + 3.0, -iw, fire_x - 3.6, y, mat="concrete")
+    b.solid((-iw + .1, y, -5.2), (-iw + .55, y + .45, -1.0), "desk")                       # the bench
+    for k in range(7):                                                                      # ear defenders
+        z = -5.0 + k * .55
+        b.solid((-iw, y + 1.55, z - .12), (-iw + .14, y + 1.8, z + .12), "red")
+    b.solid((fire_x - 3.5, y + 1.2, rz1 - .1), (fire_x - 1.4, y + 2.4, rz1 - .02), "cork")   # the scores
+    for k in range(4):
+        b.solid((fire_x - 3.3, y + 1.4 + k * .25, rz1 - .12), (fire_x - 1.6, y + 1.45 + k * .25, rz1 - .1), "white")
+    # The armoury (right): racks along the back wall, a cage, the ammunition cabinet.
+    police_partition(b, 'z', 2.0, rz1, idz, y, doors=[(.6, 1.8)], mat="concrete")
+    for k in range(4):
+        x = 3.0 + k * 2.4
+        b.solid((x, y, idz - .5), (x + 2.0, y + .1, idz - .05), "steel")
+        b.solid((x, y + 1.7, idz - .5), (x + 2.0, y + 1.8, idz - .05), "steel")
+        for g in range(6):
+            b.solid((x + .15 + g * .3, y + .1, idz - .4), (x + .21 + g * .3, y + 1.6, idz - .3), "dark")
+    b.solid((10.0, y, 3.0), (12.5, y + 1.1, 3.9), "steel")
+    b.solid((10.0, y + 1.1, 3.0), (12.5, y + 1.14, 3.9), "yellow")
+    b.solid((3.0, y + .75, .6), (8.0, y + .8, 1.6), "desk")                              # the cleaning bench
+    # The gym (left): mats, a punch bag, benches.
+    b.solid((-8.6, y, 2.6), (-.6, y + .04, 8.8), "navy")
+    b.solid((-2.0, y + 1.0, 7.8), (-1.5, y + 2.2, 8.3), "red")
+    b.solid((-1.77, y + 2.2, 8.03), (-1.73, y + F - S, 8.07), "steel")
+    for x in (-7.5, -5.5):
+        b.solid((x - .2, y + .04, 4.0), (x + .2, y + .45, 5.4), "dark")
+        b.solid((x - .5, y + 1.0, 4.9), (x + .5, y + 1.05, 4.95), "steel")
+    # ================= GROUND: lobby, report room, dispatch, booking, cells =================
+    y = level[1]
+    police_partition(b, 'x', -1.2, -iw, iw, y, doors=[(-1.0, 1.0), (-8.6, -7.6), (7.6, 8.6)])
+    police_partition(b, 'z', -5.0, -idz, -1.2, y, doors=[(-8.4, -7.3)])
+    police_partition(b, 'z', 5.0, -idz, -1.2, y)
+    police_partition(b, 'x', 1.2, sx1, iw, y, doors=[(-6.0, -5.0), (4.0, 5.0)])
+    # The lobby: the bronze front desk (gaps either side for staff), the seal, flags, benches.
+    b.solid((-3.2, y, -4.2), (3.2, y + 1.1, -3.6), "bronze")
+    b.solid((-3.3, y + 1.1, -4.3), (3.3, y + 1.16, -3.5), "granite")
+    for x in (-2.0, 0.0, 2.0):
+        police_chair(b, x, -3.0, y, facing=-1)
+        b.solid((x - .25, y + 1.16, -3.72), (x + .25, y + 1.48, -3.68), "screen")
+    b.solid((-1.3, y + 1.7, -1.32), (1.3, y + 3.5, -1.26), "navy")
+    b.solid((-.8, y + 2.1, -1.34), (.8, y + 3.1, -1.32), "gold")
+    for x in (-4.3, 3.9):
+        b.solid((x, y, -9.3), (x + .45, y + .45, -6.2), "desk")
+    police_flag(b, -3.4, -1.75, y, "green")
+    police_flag(b, 2.5, -1.75, y, "navy")
+    # The report room: desks where the public give a statement.
+    for x, z in ((-10.6, -7.2), (-7.2, -7.2), (-10.6, -4.0), (-7.2, -4.0)):
+        police_desk(b, x, z, y, facing=-1)
+        police_chair(b, x, z - .75, y, facing=+1)
+    # Dispatch: consoles along the front wall, the map of Verda, the sergeant's table.
+    b.solid((6.0, y, -idz), (iw, y + .8, -idz + .8), "dark")
+    for x in (6.9, 8.8, 10.7):
+        b.solid((x - .4, y + .8, -idz + .1), (x + .4, y + 1.35, -idz + .16), "screen")
+        police_chair(b, x, -idz + 1.3, y, facing=-1)
+    b.solid((iw - .05, y + 1.1, -7.0), (iw, y + 3.0, -2.4), "green")
+    b.solid((iw - .06, y + 1.5, -5.6), (iw - .05, y + 2.5, -4.0), "white")
+    b.solid((7.0, y + .72, -4.8), (10.5, y + .76, -3.4), "desk")
+    for x in (7.2, 10.3):
+        b.solid((x - .1, y, -4.7), (x + .1, y + .72, -3.5), "desk")
+    # Booking: the counter, the fingerprint pad, the height chart, the camera.
+    b.solid((-6.5, y, 3.0), (-3.0, y + 1.05, 3.6), "desk")
+    b.solid((-6.4, y + 1.05, 3.1), (-6.0, y + 1.09, 3.5), "dark")
+    b.solid((-9.0, y, idz - .04), (-6.4, y + 2.6, idz), "white")
+    for k in range(7):
+        b.solid((-9.0, y + 1.3 + k * .2, idz - .06), (-6.4, y + 1.32 + k * .2, idz - .04), "dark")
+    b.solid((-5.2, y + 1.2, idz - 3.0), (-4.8, y + 1.55, idz - 2.7), "dark")
+    b.solid((-5.02, y, idz - 2.88), (-4.98, y + 1.2, idz - 2.82), "steel")
+    b.solid((-1.0, y, 6.0), (2.8, y + .45, 6.5), "desk")                                 # the waiting bench
+    # The cells: three, barred fronts each with an open door, a bunk in each.
+    police_partition(b, 'z', 3.4, 1.2, idz, y)
+    for k in range(3):
+        x0 = 3.52 + k * 3.06
+        if k:
+            police_partition(b, 'z', x0, 2.7, idz, y)
+        for j in range(9):
+            if j in (6, 7):
+                continue                                                             # the door, open
+            x = x0 + .25 + j * .32
+            b.solid((x, y, 2.6), (x + .05, y + 2.4, 2.66), "steel")
+        b.solid((x0, y + 2.4, 2.6), (x0 + 3.06, y + 2.52, 2.66), "steel")
+        b.solid((x0 + .3, y + .4, idz - 2.0), (x0 + 1.1, y + .55, idz - .05), "steel")
+        b.solid((x0 + .33, y + .55, idz - 1.95), (x0 + 1.07, y + .62, idz - .1), "white")
+    # ================= FIRST: squad room, locker room, break room, interview rooms =================
+    y = level[2]
+    police_partition(b, 'x', 1.2, sx1, iw, y, doors=[(-6.0, -5.0), (2.0, 3.0), (9.0, 10.0)])
+    for x in (-7.6, -4.2, 4.2, 7.6):
+        for z in (-7.6, -4.8, -2.0):
+            police_desk(b, x, z, y)
+    b.solid((-2.0, y + 1.0, -idz), (2.0, y + 2.3, -idz + .04), "white")
+    b.solid((-1.6, y + 1.5, -idz + .04), (-.3, y + 1.55, -idz + .05), "red")
+    b.solid((-1.6, y + 1.2, -idz + .04), (1.0, y + 1.25, -idz + .05), "navy")
+    b.solid((iw - .04, y + 1.1, -8.0), (iw, y + 2.4, -3.0), "cork")
+    for k in range(6):
+        b.solid((iw - .06, y + 1.5, -7.6 + k * .8), (iw - .04, y + 2.0, -7.2 + k * .8), "white")
+    police_partition(b, 'z', -1.0, 1.2, idz, y, doors=[(5.0, 6.0)])
+    for z in (3.0, 6.4):                                                              # the locker room
+        for k in range(10):
+            x = -9.6 + k * .6
+            b.solid((x, y, z - .25), (x + .56, y + 1.9, z + .25), "locker")
+    b.solid((-9.0, y, 4.5), (-3.0, y + .45, 4.9), "desk")
+    b.solid((-.8, y, idz - .7), (3.8, y + .9, idz), "desk")                         # the break room
+    b.solid((.1, y + .9, idz - .5), (.5, y + 1.35, idz - .15), "dark")
+    b.solid((1.4, y + .9, idz - .5), (1.9, y + 1.2, idz - .2), "white")
+    b.solid((4.3, y, idz - .7), (5.1, y + 1.9, idz), "white")                         # fridge
+    b.solid((1.2, y + .72, 3.6), (3.2, y + .76, 5.0), "desk")
+    for x, z, f in ((1.6, 3.1, 1), (2.8, 3.1, 1), (1.6, 5.5, -1), (2.8, 5.5, -1)):
+        police_chair(b, x, z, y, facing=f)
+    police_partition(b, 'z', 7.8, 1.2, idz, y, doors=[(7.2, 8.2)])
+    police_partition(b, 'x', 5.5, 7.8, iw, y)
+    for z in (3.35, 7.6):
+        b.solid((9.3, y + .72, z - .45), (11.3, y + .76, z + .45), "steel")
+        b.solid((9.4, y, z - .35), (11.2, y + .72, z - .3), "steel")
+        police_chair(b, 10.3, z - .85, y, facing=+1)
+        police_chair(b, 10.3, z + .85, y, facing=-1)
+        b.solid((7.86, y + 1.0, z - .9), (7.9, y + 2.1, z + .9), "dark")             # the one-way mirror
+    # ================= SECOND: the Ĉefo, detectives, records, briefing, evidence =================
+    y = level[3]
+    police_partition(b, 'x', -1.2, -iw, iw, y, doors=[(3.4, 4.4), (-8.6, -7.6), (7.6, 8.6)])
+    police_partition(b, 'z', -5.0, -idz, -1.2, y)
+    police_partition(b, 'z', 5.0, -idz, -1.2, y)
+    police_partition(b, 'x', 1.2, sx1, iw, y, doors=[(-5.0, -4.0), (6.0, 7.0)])
+    # The Ĉefo's office: a rug, his desk before the great window, the flags behind him.
+    b.solid((-3.4, y, -8.6), (3.4, y + .015, -2.6), "red")
+    b.solid((-3.2, y + .015, -8.4), (3.2, y + .02, -2.8), "navy")
+    cx, cz, _ = POLICE_HQ_CHIEF
+    b.solid((-1.7, y + .74, -6.1), (1.7, y + .8, -5.0), "desk")
+    b.solid((-1.6, y, -6.0), (-.9, y + .74, -5.1), "desk")
+    b.solid((.9, y, -6.0), (1.6, y + .74, -5.1), "desk")
+    b.solid((-1.2, y + .8, -5.95), (1.2, y + .805, -5.15), "leather")
+    b.solid((-.26, y + .8, -5.8), (.26, y + 1.1, -5.76), "screen")
+    b.solid((.6, y + .8, -5.2), (1.1, y + .9, -5.12), "gold")                          # his name plate
+    b.solid((-1.3, y + .8, -5.6), (-1.0, y + .95, -5.3), "dark")                        # the telephone
+    b.solid((-.4, y, -7.3), (.4, y + .5, -6.5), "leather")                              # his chair
+    b.solid((-.42, y + .5, -7.42), (.42, y + 1.5, -7.28), "leather")
+    for x in (-.9, .9):
+        police_chair(b, x, -4.2, y, facing=-1, mat="leather")
+    police_flag(b, -2.8, -8.9, y, "green")
+    police_flag(b, 1.9, -8.9, y, "navy")
+    for wall, room in ((-4.88, 1), (4.88, -1)):                                         # bookcases
+        x0, x1 = sorted((wall, wall + room * .42))
+        b.solid((x0, y, -8.8), (x1, y + .1, -5.2), "desk")
+        b.solid((x0, y + 2.4, -8.8), (x1, y + 2.5, -5.2), "desk")
+        for z in (-8.8, -7.0, -5.3):
+            b.solid((x0, y, z), (x1, y + 2.4, z + .1), "desk")
+        for k in range(4):
+            yk = y + .1 + k * .58
+            b.solid((x0, yk, -8.8), (x1, yk + .04, -5.2), "desk")
+            b.solid((x0, yk + .04, -8.7), (x1 - .06 if room > 0 else x1, yk + .36 + (k % 2) * .06, -5.3), "books") if room > 0 else \
+                b.solid((x0 + .06, yk + .04, -8.7), (x1, yk + .36 + (k % 2) * .06, -5.3), "books")
+    b.solid((4.45, y, -4.6), (4.88, y + 1.8, -2.8), "desk")                              # the trophy cabinet
+    for k in range(3):
+        b.solid((4.5, y + .9 + k * .3, -4.2 + k * .5), (4.6, y + 1.1 + k * .3, -4.0 + k * .5), "gold")
+    b.solid((-1.8, y + .72, -3.0), (1.8, y + .76, -2.0), "desk")                       # conference table
+    b.solid((-1.6, y, -2.6), (-1.4, y + .72, -2.4), "desk")
+    b.solid((1.4, y, -2.6), (1.6, y + .72, -2.4), "desk")
+    for x in (-1.2, 0.0, 1.2):
+        police_chair(b, x, -3.35, y, facing=+1)
+    b.solid((-1.4, y + 1.5, -1.32), (1.4, y + 2.7, -1.26), "gold")
+    # The detectives (right): desks, the case board.
+    for x, z in ((7.2, -7.4), (10.6, -7.4), (7.2, -3.8), (10.6, -3.8)):
+        police_desk(b, x, z, y)
+    b.solid((iw - .04, y + 1.0, -8.4), (iw, y + 2.5, -2.4), "cork")
+    for k in range(5):
+        b.solid((iw - .06, y + 1.3 + (k % 2) * .5, -8.0 + k * 1.1), (iw - .04, y + 1.7 + (k % 2) * .5, -7.6 + k * 1.1), "white")
+    b.solid((iw - .07, y + 1.55, -7.8), (iw - .06, y + 1.58, -3.2), "red")
+    # Records (left): filing shelves.
+    for z in (-8.6, -6.6, -4.6, -2.8):
+        b.solid((-iw + .3, y, z - .25), (-5.6, y + 2.2, z + .25), "steel")
+        for k in range(4):
+            b.solid((-iw + .35, y + .25 + k * .5, z - .27), (-5.65, y + .52 + k * .5, z + .27), "books")
+    # The briefing room (back left): rows of chairs facing a screen.
+    b.solid((-8.0, y + .9, idz - .06), (-1.0, y + 2.6, idz), "white")
+    for z in (3.4, 4.8, 6.2):
+        for x in (-8.0, -7.0, -6.0, -3.6, -2.6, -1.6):
+            police_chair(b, x, z, y, facing=+1)
+    b.solid((-9.4, y, 7.6), (-8.6, y + 1.1, 8.2), "desk")                               # the lectern
+    # Evidence (back right): a mesh cage across the room, shelves of boxes.
+    police_partition(b, 'z', 3.0, 1.2, idz, y)
+    for k in range(25):
+        x = 3.2 + k * .38
+        if 6.0 < x < 7.0:
+            continue
+        b.solid((x, y, 3.0), (x + .04, y + 2.6, 3.04), "steel")
+    b.solid((3.1, y + 2.6, 2.98), (iw, y + 2.66, 3.06), "steel")
+    b.solid((3.1, y + 1.3, 2.99), (iw, y + 1.34, 3.05), "steel")
+    for z in (5.0, 7.0, 9.0):
+        b.solid((4.0, y, z - .3), (12.0, y + .04, z + .3), "steel")
+        for k in range(3):
+            b.solid((4.0, y + .55 + k * .6, z - .3), (12.0, y + .6 + k * .6, z + .3), "steel")
+            for j in range(8):
+                b.solid((4.1 + j * 1.0, y + .6 + k * .6, z - .25), (4.8 + j * 1.0, y + .95 + k * .6, z + .2), "cork")
+        for x in (4.0, 8.0, 11.96):
+            b.solid((x, y, z - .3), (x + .04, y + 2.1, z + .3), "steel")
+    # ================= THE FORECOURT (to the kerb, 12 m out) =================
+    kz = -D - 12.0
+    b.solid((-W - 1.0, -.6, kz), (W + 1.0, .02, -D), "paving")
+    b.solid((-4.6, .02, -D - 3.6), (4.6, .1, -D), "granite")                           # two broad steps
+    b.solid((-4.1, .1, -D - 3.3), (4.1, .18, -D), "granite")
+    b.solid((-3.6, .18, -D - 3.0), (3.6, S, -D), "granite")
+    for x in (-9.6, 9.6):                                                              # planters, hedges, benches
+        b.solid((x - 3.0, .02, -D - 7.0), (x + 3.0, .6, -D - 3.4), "granite")
+        b.solid((x - 2.8, .6, -D - 6.8), (x + 2.8, 1.3, -D - 3.6), "hedge")
+        b.solid((x - 2.4, .02, -D - 8.3), (x + 2.4, .46, -D - 7.8), "desk")
+        for dx in (-2.0, 2.0):
+            b.solid((x + dx - .1, .02, -D - 8.25), (x + dx + .1, .42, -D - 7.85), "dark")
+    for x in (-5.6, 5.6):                                                              # lamp standards
+        b.solid((x - .3, .02, -D - 5.3), (x + .3, .6, -D - 4.7), "granite")
+        b.solid((x - .09, .6, -D - 5.09), (x + .09, 4.1, -D - 4.91), "bronze")
+        for h in (1.6, 2.6):
+            b.solid((x - .14, h, -D - 5.14), (x + .14, h + .1, -D - 4.86), "gold")
+        b.solid((x - .26, 4.1, -D - 5.26), (x + .26, 4.8, -D - 4.74), "lamp")
+        b.solid((x - .34, 4.8, -D - 5.34), (x + .34, 4.92, -D - 4.66), "bronze")
+        b.solid((x - .12, 4.92, -D - 5.12), (x + .12, 5.1, -D - 4.88), "bronze")
+    fx = -W + 1.2                                                                      # the flag, at the corner
+    b.solid((fx - .45, .02, -D - 9.2), (fx + .45, .45, -D - 8.3), "granite")
+    b.solid((fx - .06, .45, -D - 8.81), (fx + .06, 11.0, -D - 8.69), "steel")
+    b.solid((fx + .06, 9.3, -D - 8.77), (fx + 2.3, 10.8, -D - 8.73), "green")
+    b.solid((fx + .06, 10.0, -D - 8.78), (fx + 2.3, 10.1, -D - 8.72), "white")
+    for x in [-W + .8 + 2.2 * k for k in range(12)]:                                   # bollards
+        if abs(x) > 2.5:
+            b.solid((x - .14, .02, kz + .5), (x + .14, .9, kz + .78), "granite")
+            b.solid((x - .16, .9, kz + .48), (x + .16, .96, kz + .8), "bronze")
+    return b
+
+
 def police_station():
     """Modular Policio station (one storey, enterable): white render over a navy base, a glass
     entrance with a blue lamp, a public counter and two barred cells inside, a radio mast, and a
@@ -6346,6 +6917,7 @@ def kit():
             seed += 1
             add(f"main_street/{ident}.glb", main_street(width, 20, storeys, brick_color, trim, awning if seed % 3 else None, seed),
                 "city_" + ident, f"Main Street {color.title()} Brick {width} m, {storeys} storeys (enterable)", "Building", width, 20, storeys * FLOOR + .9)
+    add("civic/police_hq.glb", police_hq(), "city_police_hq", "Policio headquarters (Art Deco, 3 storeys and a basement range, enterable)", "Building", 28, 32, 22.6)
     add("civic/police_station.glb", police_station(), "city_police_station", "Police Station (modular, enterable, carport)", "Building", 20, 12, 4.7)
     add("civic/patrol_outpost.glb", patrol_outpost(), "city_patrol_outpost", "Ŝosea Patrolo outpost (modular, enterable, carport)", "Building", 14, 6, 3.8)
     add("civic/state_prison.glb", state_prison(), "city_state_prison", "Ŝtata Malliberejo - walled state prison, towers, cell block, yard", "Building", 84, 64, 11.5)
