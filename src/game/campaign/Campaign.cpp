@@ -32,6 +32,7 @@ std::string serialise(const CampaignState& s) {
     if (!s.ron_truck.empty()) out << "ron_truck=" << s.ron_truck << "\n";
     out << "heard=" << s.heard_trucker << s.heard_cop << s.heard_gang << "\n";
     out << "ron=" << s.picked_up << s.ultimatum << s.kicked_out << "," << static_cast<long long>(s.ultimatum_left) << "\n";
+    if (s.dario_picked_up) out << "dario=1\n";
     if (!s.calls.empty()) {
         out << "calls=";
         for (std::size_t i = 0; i < s.calls.size(); ++i) out << (i ? "," : "") << s.calls[i];
@@ -88,6 +89,8 @@ bool parse(const std::string& text, CampaignState& s) {
         }
         else if (key == "heard" && value.size() >= 3) {
             s.heard_trucker = value[0] == '1'; s.heard_cop = value[1] == '1'; s.heard_gang = value[2] == '1';
+        } else if (key == "dario") {
+            s.dario_picked_up = value == "1";
         } else if (key == "ron" && value.size() >= 3) {
             s.picked_up = value[0] == '1'; s.ultimatum = value[1] == '1'; s.kicked_out = value[2] == '1';
             if (const auto comma = value.find(','); comma != std::string::npos)
@@ -232,20 +235,51 @@ const std::vector<Line>& Story::reaction_lines(Path path) {
     }
 }
 
-const std::vector<Line>& Story::pickup_lines(bool gang) {
-    static const std::vector<Line> with_gang{
-        {uncle, "Get in the truck. ...No. First, listen to me."},
-        {uncle, "I drove past those walls every week for twenty years thinking: never anyone of mine. And here I am."},
-        {uncle, "This is the only time I come, nevo. The only time. Next time you walk home."},
-        {uncle, "And this is how it is: you leave the Green Hand, or you leave my house. I won't have it under my roof."},
-        {uncle, "You've got a little time to choose. Choose right. Now get in."},
-    };
-    static const std::vector<Line> without{
+const std::vector<Line>& Story::pickup_lines(bool again) {
+    static const std::vector<Line> first{
         {uncle, "Get in the truck. ...You look terrible."},
-        {uncle, "I don't know what you did and I don't want to know. But this is the only time I come for you, nevo."},
-        {uncle, "Next time, you walk home. Now get in. There's soup."},
+        {uncle, "I don't know what you did and I don't want to know. I'm just glad you're out, nevo."},
+        {uncle, "Now get in. There's soup."},
     };
-    return gang ? with_gang : without;
+    static const std::vector<Line> more{
+        {uncle, "Again, nevo? ...Get in the truck."},
+        {uncle, "Every time, I tell myself I won't come. And every time, here I am."},
+        {uncle, "Home. There's soup. There's always soup."},
+    };
+    return again ? more : first;
+}
+
+const std::vector<Line>& Story::ultimatum_lines() {
+    static const std::vector<Line> lines{
+        {uncle, "They told me where you were, nevo. And who came to the gate for you."},
+        {uncle, "I drove past those walls every week for twenty years thinking: never anyone of mine. And here we are."},
+        {uncle, "So this is how it is: you leave that gang, or you leave my house. I won't have it under my roof."},
+        {uncle, "You've got a little time to choose. Choose right."},
+    };
+    return lines;
+}
+
+const std::vector<Line>& Story::dario_pickup_lines(bool again) {
+    static const std::vector<Line> first{
+        {brother_name, "Nevo. Get in. The Hand doesn't leave its own standing at the gate."},
+        {brother_name, "My brother would have come with soup and a sermon. I came with a car."},
+        {brother_name, "You kept your mouth shut in there. Good. That's worth more to me than whatever they caught you with."},
+        {brother_name, "Back to the bar. We'll talk about what's next."},
+    };
+    static const std::vector<Line> more{
+        {brother_name, "Again, nevo? Get in."},
+        {brother_name, "Every time they lock you up, the Policio learns your face a little better. Be smarter."},
+        {brother_name, "The bar. Come on."},
+    };
+    return again ? more : first;
+}
+
+std::vector<Line> Story::crew_pickup_lines(const char* crew) {
+    return {
+        {crew, "Out at last. Get in - the crew sent me."},
+        {crew, "You didn't talk. Everybody knows you didn't talk. That's respect."},
+        {crew, "We'll drop you at the house."},
+    };
 }
 
 const std::vector<Line>& Story::kicked_out_lines() {

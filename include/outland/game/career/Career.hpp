@@ -249,6 +249,8 @@ public:
     // The player was arrested (one star, caught): off to the state prison. The job in hand is off;
     // a gang member who does his time quietly earns a little respect for it. Returns the sentence
     // (seconds).
+    // Sentences, in real seconds (2 real minutes are an island hour).
+    static constexpr float sentence_base = 360, sentence_record = 240, sentence_per_notoriety = 4.8F, sentence_max = 1200;
     float jailed();
     void released();
     // Over the wall: free, and on file for it.

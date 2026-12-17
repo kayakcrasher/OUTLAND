@@ -282,10 +282,13 @@ float Career::jailed() {
     jailed_ = true;
     if (state_.inmate == 0) state_.inmate = 10000 + static_cast<int>(random() * 89999);
     if (job_.kind != JobKind::None && job_.kind != JobKind::Quest) { job_ = {}; next_offer_ = -1; }
-    float sentence = 60;
-    if (state_.record) sentence += 30;
-    if (state_.side == Side::Gang) sentence += state_.notoriety * .6F;   // a known name does longer
-    say("ARRESTED - " + std::to_string(static_cast<int>(sentence)) + " s in Ŝtata Malliberejo, the state prison");
+    // Minutes of real time (the island's day is 48): long enough to live a stretch of the prison's
+    // day. The bunk sleeps it off for anyone who'd rather not.
+    float sentence = sentence_base;
+    if (state_.record) sentence += sentence_record;
+    if (state_.side == Side::Gang) sentence += state_.notoriety * sentence_per_notoriety;   // a known name does longer
+    sentence = std::min(sentence, sentence_max);
+    say("ARRESTED - " + std::to_string(static_cast<int>(sentence / 60)) + " min in Ŝtata Malliberejo, the state prison (sleep at your bunk to do it in one go)");
     return sentence;
 }
 

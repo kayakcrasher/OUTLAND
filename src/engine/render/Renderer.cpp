@@ -1911,6 +1911,67 @@ void Renderer::run() {
         park_ron_truck(spots.truck,spots.truck_yaw);
         if(move_player) {player.position=Vector3Add(spots.nephew,{0,1,0});player.yaw=spots.nephew_yaw*DEG2RAD;player.vertical_velocity=0;}
     };
+    // Out of prison, your own come for you at the gate: Uncle Dario for La Verda Mano, a crew's
+    // driver for any other gang (Uncle Ron, for everyone else, is the story's own above). They wait
+    // by the car; USE hears them out, and then they drive you to the gang's base.
+    struct GatePickup {
+        bool active{false};
+        int gang{-1};
+        bool dario{false};
+        std::vector<game::campaign::Line> lines;
+        std::size_t line{0};
+        float fade{-1};
+        Vector3 at{};float yaw{0};
+        bool has_dest{false};Vector3 dest{},outward{0,0,1};std::string place;
+        std::string car;
+        bool car_home{false};Vector3 car_home_at{};float car_home_yaw{0};   // the GT's own spot outside the bar
+    } gate_pickup;
+    constexpr int gate_pickup_bot=940101;
+    const auto start_gate_pickup=[&](int gang,bool dario,Vector3 out) {
+        auto& p=gate_pickup;
+        p.active=true;p.gang=gang;p.dario=dario;p.line=0;p.fade=-1;p.has_dest=false;
+        p.lines=dario ? game::campaign::Story::dario_pickup_lines(campaign.dario_picked_up) :
+                        game::campaign::Story::crew_pickup_lines(game::mafia::gangs[static_cast<std::size_t>(std::clamp(gang,0,4))].name.data());
+        if(dario) campaign.dario_picked_up=true;
+        // Where they take you: the gang's base (its main seat), else any of its places.
+        const game::mafia::Crew* home=nullptr;
+        if(mafio.active())
+            for(const auto& c:mafio.crews())
+                if(c.gang==gang && !c.disbanded && (!home || (c.base && !home->base))) home=&c;
+        if(home) {
+            Vector3 outward=Vector3Subtract(home->door,home->interior);outward.y=0;
+            outward=Vector3Length(outward)>.01F ? Vector3Normalize(outward) : Vector3{0,0,1};
+            p.dest=floor_at(Vector3Add(home->door,Vector3Scale(outward,2.5F)));p.has_dest=true;p.outward=outward;
+            p.place=(dario ? std::string("the bar") : std::string(game::mafia::gangs[static_cast<std::size_t>(std::clamp(gang,0,4))].name)+"'s place")+" in "+home->town;
+        }
+        p.at=floor_at(prison_at(2.2F,-53));
+        p.yaw=facing(p.at,out);
+        if(npcs.find_bot(gate_pickup_bot)>=0) {npcs.set_bot_hidden(gate_pickup_bot,false);npcs.set_bot(gate_pickup_bot,p.at,p.yaw,100,characters::NpcState::Idle);}
+        else npcs.spawn_bot(gate_pickup_bot,character_registry.find(outfit_body) ? outfit_body : "character_05",p.at,p.yaw);
+        const Vector3 car_at=floor_at(prison_at(-4,-57));
+        const float car_yaw=world::layout::prison_yaw+90;
+        // Uncle Dario comes in the Green Hand's GT - the one on the island, from outside the bar
+        // (and back to its spot there after).
+        p.car_home=false;
+        if(dario) {
+            p.car.clear();
+            for(const auto& v:vehicles.vehicles())
+                if(const auto* a=vehicles.asset(verda_region,v.id);a && a->vehicle.definition==game::mafia::green_hand_car &&
+                   !(vehicles.driver() && vehicles.driver()->id==v.id)) {
+                    p.car=v.id;p.car_home=true;p.car_home_at=v.position;p.car_home_yaw=v.yaw;break;
+                }
+        }
+        if(!p.car.empty() && vehicles.find(p.car)>=0) {vehicles.place(verda_region,p.car,car_at,car_yaw);vehicle_dirty=true;}
+        else {
+            std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
+            if(vehicles.spawn(verda_region,car_at,car_yaw,dario ? game::mafia::green_hand_car : "sedan"))
+                for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {p.car=v.id;vehicle_dirty=true;break;}
+        }
+    };
+    const auto end_gate_pickup=[&] {
+        gate_pickup.active=false;gate_pickup.fade=-1;
+        if(npcs.find_bot(gate_pickup_bot)>=0) npcs.set_bot_hidden(gate_pickup_bot,true);
+    };
     const auto place_story=[&](bool explicit_spawn,bool respawned) {
         using game::campaign::Stage;
         if(story.stage()==Stage::Arrival) {
@@ -3568,29 +3629,34 @@ void Renderer::run() {
                         else TraceLog(LOG_WARNING,"Endgame: unreadable %s",endgame_path.c_str());
                         UnloadFileText(text);
                     }
-                    // The Verda Mano GT waits outside the Verda City hideout (one on the island).
+                    // The Verda Mano GT waits outside the Verda City hideout (one on the island), in the
+                    // street at the kerb, lined up with it - not on the sidewalk by the door.
                     if(const auto* home=mafio.casino()) {
-                        bool parked=false;
-                        for(const auto& v:vehicles.vehicles())
-                            if(const auto* a=vehicles.asset(verda_region,v.id);a && a->vehicle.definition==game::mafia::green_hand_car) {
-                                parked=true;
-                                TraceLog(LOG_INFO,"OUTLAND Verda Mano GT at %.1f %.1f",v.position.x,v.position.z);
-                            }
                         Vector3 out=Vector3Subtract(home->door,home->interior);out.y=0;
-                        if(!parked && Vector3Length(out)>.1F) {
+                        if(Vector3Length(out)>.1F) {
                             out=Vector3Normalize(out);
-                            // Along the kerb: the car's right (its local -x) toward the hideout.
-                            const float yaw=std::atan2(-out.z,out.x)*RAD2DEG;
-                            const Vector3 along{-out.z,0,out.x};
-                            bool done=false;
-                            for(const float k:{0.0F,6.0F,-6.0F,12.0F,-12.0F,18.0F,-18.0F}) {
-                                if(vehicles.spawn(verda_region,Vector3Add(Vector3Add(home->door,Vector3Scale(out,-1.0F)),Vector3Scale(along,k)),yaw,game::mafia::green_hand_car)) {
-                                    done=vehicle_dirty=true;
-                                    TraceLog(LOG_INFO,"OUTLAND Verda Mano GT parked outside %s",home->town.c_str());
-                                    break;
+                            const Vector3 along{out.z,0,-out.x};
+                            const Vector3 kerb=Vector3Add(home->door,Vector3Scale(out,7.0F));
+                            std::string gt;Vector3 gt_at{};
+                            for(const auto& v:vehicles.vehicles())
+                                if(const auto* a=vehicles.asset(verda_region,v.id);a && a->vehicle.definition==game::mafia::green_hand_car) {gt=v.id;gt_at=v.position;}
+                            // Older saves parked it on the sidewalk right at the door: move it out to the street.
+                            const Vector3 rel=Vector3Subtract(gt_at,home->door);
+                            const bool misparked=!gt.empty() && Vector3Length(rel)<25 && Vector3DotProduct(rel,out)<5.0F;
+                            if(gt.empty() || misparked) {
+                                bool done=false;
+                                for(const float k:{0.0F,6.0F,-6.0F,12.0F,-12.0F,18.0F,-18.0F}) {
+                                    const Vector3 at=floor_at(Vector3Add(kerb,Vector3Scale(along,k)));
+                                    bool clear=true;
+                                    for(const auto& v:vehicles.vehicles()) if(v.id!=gt && Vector3Distance(v.position,at)<4.5F) clear=false;
+                                    if(!clear) continue;
+                                    const float yaw=facing(at,Vector3Add(at,along));
+                                    if(misparked) done=vehicles.place(verda_region,gt,at,yaw);
+                                    else done=vehicles.spawn(verda_region,at,yaw,game::mafia::green_hand_car);
+                                    if(done) {vehicle_dirty=true;TraceLog(LOG_INFO,"OUTLAND Verda Mano GT at the kerb outside %s (%.1f %.1f)",home->town.c_str(),at.x,at.z);break;}
                                 }
+                                if(!done) TraceLog(LOG_WARNING,"OUTLAND Verda Mano GT: no room outside %s",home->town.c_str());
                             }
-                            if(!done) TraceLog(LOG_WARNING,"OUTLAND Verda Mano GT: no room outside %s",home->town.c_str());
                         }
                     }
                     island_ruled=player_gang()>=0 && territory.rules_island(player_gang());
@@ -4938,6 +5004,7 @@ void Renderer::run() {
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
+                    (gate_pickup.active && Vector3Distance(feet,gate_pickup.at)<4.5F) ||
                     (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet) || at_drain(feet) || at_hamper(feet) || escape_route>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
@@ -7066,7 +7133,7 @@ void Renderer::run() {
             }
             was_in_home=home_here;
             if(controls.interact && !home_used && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() && vehicles.nearest(verda_region,loot_feet)<0 &&
-               prison_until<0 && booking.stage<0){
+               prison_until<0 && booking.stage<0 && !(gate_pickup.active && Vector3Distance(loot_feet,gate_pickup.at)<4.5F)){
                 interaction_message=loot_session.interact(loot_feet,weapons,reachable_pickup);interaction_remaining=2.5F;
                 if(interaction_message.starts_with("Picked up")) gun_audio.pickup();
             }
@@ -8449,21 +8516,33 @@ void Renderer::run() {
                     career.released();
                     contraband.released();   // nothing but cigarettes leaves with you
                     interaction_message=career.message();interaction_remaining=5;
-                    // The campaign: Uncle Ron comes for the player - the first time, and only then.
-                    if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free && !campaign.kicked_out) {
-                        if(!campaign.picked_up) {
-                            campaign.picked_up=true;
-                            const bool gang=career.state().side==game::career::Side::Gang;
-                            const Vector3 ron=floor_at(prison_at(2.2F,-53));
-                            place_ron(ron,facing(ron,out));
-                            park_ron_truck(floor_at(prison_at(-4,-57)),world::layout::prison_yaw+90);
-                            const auto& pickup=game::campaign::Story::pickup_lines(gang);
-                            ron_pending.assign(pickup.begin(),pickup.end());ron_pending_home=true;
-                            if(gang) {campaign.ultimatum=true;campaign.ultimatum_left=game::campaign::Story::ultimatum_seconds;}
-                            interaction_message="Uncle Ron is waiting at the gate";interaction_remaining=4;
-                        } else {
-                            interaction_message="Nobody at the gate this time. Uncle Ron said he wouldn't come again";interaction_remaining=5;
+                    // Someone at the gate: your gang (Uncle Dario for La Verda Mano), or else Uncle Ron -
+                    // every time.
+                    const bool in_gang=career.state().side==game::career::Side::Gang && career.state().gang>=0;
+                    const bool campaign_free=!campaign_path.empty() && story.stage()==game::campaign::Stage::Free;
+                    if(in_gang) {
+                        const int g=career.state().gang;
+                        const bool dario=g==0 && !campaign_path.empty();
+                        start_gate_pickup(g,dario,out);
+                        interaction_message=dario ? std::string("Uncle Dario is waiting at the gate") :
+                            std::string(game::mafia::gangs[static_cast<std::size_t>(std::clamp(g,0,4))].name)+"'s car is waiting at the gate";
+                        interaction_remaining=4;
+                        // Uncle Ron hears who collected the player: the ultimatum (if he hasn't put it already).
+                        if(campaign_free && !campaign.ultimatum && !campaign.kicked_out) {
+                            campaign.ultimatum=true;campaign.ultimatum_left=game::campaign::Story::ultimatum_seconds;
+                            const auto& lines=game::campaign::Story::ultimatum_lines();
+                            if(!ron_pending_home) ron_pending.assign(lines.begin(),lines.end());
+                            chief_line="Uncle Ron (phone): \"They told me who came to the gate for you. Come home. We need to talk.\"";chief_line_time=8;
                         }
+                    } else if(campaign_free) {
+                        const bool again=campaign.picked_up;
+                        campaign.picked_up=true;
+                        const Vector3 ron=floor_at(prison_at(2.2F,-53));
+                        place_ron(ron,facing(ron,out));
+                        park_ron_truck(floor_at(prison_at(-4,-57)),world::layout::prison_yaw+90);
+                        const auto& pickup=game::campaign::Story::pickup_lines(again);
+                        ron_pending.assign(pickup.begin(),pickup.end());ron_pending_home=true;
+                        interaction_message="Uncle Ron is waiting at the gate";interaction_remaining=4;
                     }
                 } else if(booking.stage!=4 && (!inside_prison(feet) || vehicles.driver() || (in_shu && Vector3Distance(feet,prison_cell(true))>3.4F))) {
                     Vector3 exit{};
@@ -8671,6 +8750,42 @@ void Renderer::run() {
                     if(const auto* mark=prison_yard.find(snitch);mark && Vector3Distance(feet,prison_yard.world(*mark))<6) prison_yard.pause(snitch,2);
             }
             if(prison_until<0) {in_shu=false;sleep_fade=-1;escape_route=-1;escape_fade=-1;workout_station=-1;}
+            // Your gang at the gate: hear them out (USE), then the drive to the gang's base.
+            if(gate_pickup.active) {
+                const Vector3 me{player.position.x,player.position.y-1,player.position.z};
+                const float d=Vector3Distance(me,gate_pickup.at);
+                if(gate_pickup.fade>=0) {
+                    gate_pickup.fade+=dt;
+                    input_system.cancel_controls();
+                    if(gate_pickup.fade>=2.4F) {
+                        if(gate_pickup.has_dest) {
+                            player.position=Vector3Add(gate_pickup.dest,{0,1,0});player.vertical_velocity=0;
+                            // The car at the kerb out front: in the street, along it, at the first gap.
+                            if(gate_pickup.car_home && vehicles.find(gate_pickup.car)>=0) {
+                                vehicles.place(verda_region,gate_pickup.car,gate_pickup.car_home_at,gate_pickup.car_home_yaw);vehicle_dirty=true;
+                            } else if(!gate_pickup.car.empty() && vehicles.find(gate_pickup.car)>=0) {
+                                const Vector3 out=gate_pickup.outward,along{out.z,0,-out.x};
+                                const Vector3 kerb=Vector3Add(gate_pickup.dest,Vector3Scale(out,4.5F));
+                                Vector3 spot=kerb;
+                                for(const float k:{0.0F,6.0F,-6.0F,12.0F,-12.0F,18.0F}) {
+                                    const Vector3 at=Vector3Add(kerb,Vector3Scale(along,k));
+                                    bool clear=true;
+                                    for(const auto& v:vehicles.vehicles()) if(v.id!=gate_pickup.car && Vector3Distance(v.position,at)<4.5F) clear=false;
+                                    if(clear) {spot=at;break;}
+                                }
+                                vehicles.place(verda_region,gate_pickup.car,floor_at(spot),facing(spot,Vector3Add(spot,along)));vehicle_dirty=true;
+                            }
+                            interaction_message=(gate_pickup.dario ? std::string("Uncle Dario") : std::string("The crew"))+" drops you at "+gate_pickup.place;
+                            interaction_remaining=5;
+                        }
+                        end_gate_pickup();
+                    }
+                } else if(d>120 || prison_until>=0) end_gate_pickup();   // you went your own way
+                else if(d<4.5F && controls.interact && !vehicles.driver() && !inventory_open) {
+                    input_system.player().interact=false;
+                    if(++gate_pickup.line>=gate_pickup.lines.size()) {gate_pickup.line=gate_pickup.lines.size()-1;gate_pickup.fade=0;}
+                }
+            }
             // Dragged to the SHU: a short fade, then the solitary cell.
             if(booking.stage==4) {
                 booking.t+=dt;
@@ -11352,6 +11467,8 @@ void Renderer::run() {
         }
         character_renderer.draw_npcs(npcs, camera.position, &view,
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
+                // Your gang's driver at the prison gate (Uncle Dario in the Green Hand's suit).
+                if(actor.bot==gate_pickup_bot) {body.outfit=gate_pickup.dario ? outfits.kapo.id : gang_outfit(gate_pickup.gang,false);return;}
                 // The prison's people: down, fists up, a punch, a lift, cheering a fight on.
                 if(actor.bot>=game::law::PrisonYard::first_bot && actor.bot<game::law::PrisonYard::first_bot+4096)
                     if(const auto* who=prison_yard.find(actor.bot);who && !who->guard) {
@@ -12869,6 +12986,21 @@ void Renderer::run() {
                 if(inside_line<inside_lines.size() && booking.stage<0)
                     speech_box(inside_lines[inside_line].speaker,inside_lines[inside_line].text,Color{230,180,90,255},
                                TextFormat("USE - continue  (%d/%d)",static_cast<int>(inside_line)+1,static_cast<int>(inside_lines.size())));
+                // Your gang at the gate: their word, then the drive.
+                if(gate_pickup.active && gate_pickup.line<gate_pickup.lines.size()) {
+                    const Vector3 me{player.position.x,player.position.y-1,player.position.z};
+                    if(gate_pickup.fade>=0) {
+                        const float a=std::clamp(gate_pickup.fade/.8F,0.0F,1.0F);
+                        DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,a));
+                        const std::string caption=gate_pickup.has_dest ? "Off to "+gate_pickup.place+"..." : std::string("They drive you away...");
+                        const float cw=MeasureTextEx(font,caption.c_str(),24,1).x;
+                        if(a>.6F) DrawTextEx(font,caption.c_str(),{screen_width/2-cw/2,screen_height/2.0F-12},24,1,Fade(Color{230,226,214,255},(a-.6F)*2.5F));
+                    } else if(Vector3Distance(me,gate_pickup.at)<4.5F) {
+                        const auto& l=gate_pickup.lines[gate_pickup.line];
+                        speech_box(l.speaker,l.text,gate_pickup.dario ? Color{46,204,96,255} : game::mafia::gangs[static_cast<std::size_t>(std::clamp(gate_pickup.gang,0,4))].color,
+                                   TextFormat("USE - continue  (%d/%d)",static_cast<int>(gate_pickup.line)+1,static_cast<int>(gate_pickup.lines.size())));
+                    }
+                }
                 // Inside: the bunk, and the snitch.
                 if(prison_until>=0 && booking.stage<0 && inside_line>=inside_lines.size() && sleep_fade<0) {
                     const Vector3 me{player.position.x,player.position.y-1,player.position.z};
@@ -13643,6 +13775,8 @@ void Renderer::run() {
                 };
                 if(const auto* site=services.nearest_medical(player.position);site && flat(site->door)<2500)
                     compass_marks.push_back({site->door,Glyph::Hospital,Color{220,50,50,255},site->hospital ? "HOSPITAL" : "CLINIC",false});
+                if(gate_pickup.active && gate_pickup.fade<0 && !gate_pickup.lines.empty())
+                    compass_marks.push_back({gate_pickup.at,Glyph::Objective,Color{140,220,140,255},gate_pickup.lines.front().speaker,true});
                 if(prison_until>=0) {
                     if(const auto* mark=prison_yard.snitch()>=0 && career.state().side==game::career::Side::Gang && !in_shu ? prison_yard.find(prison_yard.snitch()) : nullptr)
                         compass_marks.push_back({prison_yard.world(*mark),Glyph::Objective,Color{255,90,80,255},"SNITCH",true});

@@ -35,15 +35,21 @@ USE skips a line. After the tour the guards take the prisoners.
 You're arrested at one star when an officer reaches you and you're calm. You're also arrested at any level when you're on foot with **no gun in hand** and an officer is within 9 m (cycle weapons to UNARMED to give up).
 
 1. **The ride:** "BUSTED", then black: "In the back of a Policio car - to Ŝtata Malliberejo".
-2. **Booking:** a card with your **mugshot** in front of the height chart, holding a board with your **prison number**. The number is yours for good and is saved with the career. The card also shows your affiliation, the charge, the sentence and your notoriety. USE takes you to your cell, and the sentence starts.
+2. **Booking:** a card with your **mugshot** in front of the height chart, holding a board with your **prison number**. The number is yours for good and is saved with the career. The card also shows your affiliation, the charge, the sentence and your notoriety. USE takes you to your cell, and the sentence starts. Sentences run **6 minutes** of real time (3 island hours), +4 with a record, and for a gang member +4.8 s per point of notoriety, up to 20 minutes (`Career::sentence_*`). A hit and run adds 90 s, and the SHU adds +30 s for a fight or a shank, or +60 s for a failed escape.
 3. **Inside:** your cell is on the cell block's back row. The first time, a guard tells you how it works.
-   - **Sleep it off:** USE at the bunk. The screen goes dark and you wake up at the gate, released.
+   - **Sleep it off:** USE at the bunk, any time, however long the sentence. The screen goes dark and you wake up at the gate, released.
    - **Do the time awake:** walk the block and the yard until your number's up. Guns stay holstered inside. Leave the walls and you're put back.
 4. **The snitch (gang members):** a cellmate passes on the gang's word. A law breaker in the yard talked to the Policio, and he's marked **SNITCH** (and on the compass).
    - You have a shank: USE beside him (he stops when you come close).
    - **Put in work:** +8 respect with the gang. It also adds a record and some notoriety.
    - Then the guards drag you to the **SHU**: a solitary cell behind a steel door, with +30 s on the sentence. There's nothing to do there but lie down on the bunk and sleep out your time.
-5. **Out:** as before, Uncle Ron may be waiting at the gate the first time.
+5. **Out:** someone is always waiting at the gate.
+   - **Uncle Ron** (the campaign, anyone not in a gang) comes every time: his truck by the gate, a few words ("There's soup"), and he drives you home. His lines differ the first time and after.
+   - **Uncle Dario** comes for La Verda Mano's own. He arrives in the Green Hand's GT (the one on the island, from outside the bar) and drives you to the bar in Verda City. The GT goes back to its spot.
+   - **Any other gang** sends a driver in its colours with a sedan, who drops you at the gang's base. That car is parked at the kerb out front.
+   - USE hears them out a line at a time, within 4.5 m. Walk more than 120 m off and they leave without you.
+   - A gang member collected from prison hears from Uncle Ron too (campaign): the ultimatum, "you leave that gang, or you leave my house", on the phone and the next time you see him. This used to come with his one prison pickup.
+   - Code: `Story::pickup_lines`, `ultimatum_lines`, `dario_pickup_lines`, `crew_pickup_lines`; the Renderer's `GatePickup`; `CampaignState::dario_picked_up` (saved, `dario=1`).
 
 ## The compound
 
