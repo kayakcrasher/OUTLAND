@@ -67,6 +67,8 @@ struct WorldKitReport {
     int verdan_homes{0}, verdan_blocks{0};       // Kvartalo Verdana: island houses and arcaded blocks
     bool suda_harbour{false};                     // Suda Haveno's harbour: quay, Kajstrato, the lighthouse
     int assets_marinas{0};                        // the marinas put down (world::marina; 3)
+    int assets_garage{0};                         // Garaĝo Okcidenta and its door (world::home_garage; 2)
+    int assets_ramps{0};                          // the boat ramps (world::boat_ramps; 4)
     std::vector<KitBuilding> enterable;
     std::vector<Vector3> skipped;     // centres of lots left empty because something was there
     std::vector<std::string> missing; // catalog models that could not be placed

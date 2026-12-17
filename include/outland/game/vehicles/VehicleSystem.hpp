@@ -153,6 +153,13 @@ class VehicleSystem {
     // Kinematic vehicles can't be entered (unless set_boardable).
     bool glide(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw,
                float speed, float steering, float dt);
+    // Held exactly there (a car or a boat riding a trailer: game::towing): kinematic, tilted to
+    // `pitch`, and not solid to other vehicles or walls (the asset's collision off) until put
+    // down again (release, and its collision back on).
+    bool carry(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw, float pitch);
+    // A vehicle made where it is to be carried (no room or water looked for): spawn() for a car
+    // or boat that rides a trailer from the save.
+    bool spawn_carried(world::VerdaRegion &region, Vector3 at, float yaw, std::string_view definition);
     void release(std::string_view id) { kinematic_.erase(std::string(id)); boardable_.erase(std::string(id)); }
     // A gliding vehicle stopped where someone can walk up to it (a rig held up in the road): its
     // door can be opened - the driver pulled out - though it is still gliding.

@@ -329,6 +329,53 @@ bool VehicleSystem::glide(world::VerdaRegion &region, std::string_view id, Vecto
     v.roll = d->two_wheeled() ? 0.0F : std::atan2(height(right) - height(left), d->track * scale) * RAD2DEG;
     return true;
 }
+bool VehicleSystem::carry(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw, float pitch) {
+    if (id == driver_id_ || !finite(position) || !std::isfinite(yaw) || !std::isfinite(pitch))
+        return false;
+    auto *a = asset(region, id);
+    const int index = find(id);
+    if (!a || index < 0)
+        return false;
+    kinematic_.insert(std::string(id));
+    boats_.erase(std::string(id));
+    a->collision = false;
+    a->position = position;
+    a->rotation_y = std::remainder(yaw, 360.0F);
+    auto &v = vehicles_[static_cast<std::size_t>(index)];
+    v.position = a->position;
+    v.yaw = a->rotation_y;
+    v.speed = v.steering = v.slip = 0;
+    v.pitch = pitch;
+    v.roll = 0;
+    v.sleeping = false;
+    return true;
+}
+bool VehicleSystem::spawn_carried(world::VerdaRegion &region, Vector3 at, float yaw, std::string_view id) {
+    const auto *d = registry_.find(id);
+    if (!d || !finite(at) || !std::isfinite(yaw) || region.settlements().empty() || vehicles_.size() >= max_vehicles)
+        return false;
+    world::WorldAsset a;
+    do {
+        a.id = "creator_vehicle_" + std::to_string(++spawn_counter_);
+    } while (asset(region, a.id));
+    a.model_path = d->body;
+    a.position = at;
+    a.rotation_y = yaw;
+    a.size = Vector3Scale({d->width, d->height, d->length}, d->world_scale());
+    a.collision = false;
+    a.vehicle.definition = d->id;
+    a.vehicle.home = at;
+    a.vehicle.home_yaw = yaw;
+    a.vehicle.fuel = d->fuel;
+    auto &sites = region.runtime_settlements();
+    auto closest = std::min_element(sites.begin(), sites.end(), [&](const auto &x, const auto &y) {
+        return distance(x.center, at) < distance(y.center, at);
+    });
+    last_spawned_ = a.id;
+    closest->assets.push_back(a);
+    reconcile(region);
+    return true;
+}
 std::vector<world::WorldAsset> VehicleSystem::checkpoint(const world::VerdaRegion& region) const {
     std::vector<world::WorldAsset> saved;
     for(const auto& town:region.settlements()) for(const auto& a:town.assets)
@@ -712,7 +759,7 @@ int VehicleSystem::vehicle_hit(const world::VerdaRegion &r, Vector3 p, float yaw
         if (vehicles_[o].id == self) continue;
         const auto *oa = asset(r, vehicles_[o].id);
         const auto *od = oa ? definition(*oa) : nullptr;
-        if (!oa || !od || !oa->vehicle.enabled || distance(oa->position, p) > 22 * 22) continue;
+        if (!oa || !od || !oa->vehicle.enabled || !oa->collision || distance(oa->position, p) > 22 * 22) continue;
         const float os = scale_of(*oa, *od);
         for (const float x : {-d.width * .5F, 0.0F, d.width * .5F})
             for (const float z : {-d.length * .5F, 0.0F, d.length * .5F}) {

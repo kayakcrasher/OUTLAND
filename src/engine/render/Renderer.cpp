@@ -29,6 +29,7 @@
 #include "outland/game/life/WalkingMan.hpp"
 #include "outland/game/ranch/Ranches.hpp"
 #include "outland/game/freight/Freight.hpp"
+#include "outland/game/towing/Towing.hpp"
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
 #include "outland/game/player/PlayerStats.hpp"
@@ -90,6 +91,8 @@
 #include "outland/game/economy/Stash.hpp"
 #include "outland/world/ParkingGarage.hpp"
 #include "outland/world/Marina.hpp"
+#include "outland/world/BoatRamps.hpp"
+#include "outland/world/HomeGarage.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
@@ -383,6 +386,8 @@ void draw_model_backed_world_assets(
                 // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
                 if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
                     asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
+                // (Garaĝo Okcidenta's roller door: drawn as far down as it is - Renderer, world::home_garage.)
+                if (asset.model_path.ends_with("civic/home_garage_door.glb")) continue;
                 auto [found, added] = index.emplace(asset.model_path, static_cast<int>(cache.paths.size()));
                 if (added) {
                     const auto* character = registry.find_model(asset.model_path);
@@ -1099,7 +1104,7 @@ void Renderer::run() {
     std::string store_status,store_prompt;
     // The motor trade (game::autos): Marnafto's pumps, the Meĥanikejo bays, the car lot's desk.
     game::autos::AutoMenu motor_menu;
-    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Marina,Valet,Call,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
+    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Marina,Valet,Call,HomeGarage,Delivery,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
                            Livery,Suspension,Brakes,Horn};
     // The workshop's rows in order (then Repair).
     static constexpr std::array<MotorScreen,13> workshop_rows{MotorScreen::Paint,MotorScreen::Livery,MotorScreen::Engine,MotorScreen::Tires,
@@ -1196,6 +1201,16 @@ void Renderer::run() {
     // The Vakeroj on their ranches, their cattle and side-by-sides; the big rigs (Explore).
     game::ranch::Ranches ranches;
     game::freight::Freight freight;
+    // The player's trailers (docs/trailers.md), and what HITCH would do with one now (for the
+    // HUD's label and the touch button; "" nothing), and a touch on that button (read next frame).
+    game::towing::Towing towing;
+    std::string tow_action;
+    bool tow_pressed=false;
+    // Garaĝo Okcidenta (docs/garage.md): its roller door up (its owner near), and the boat picked
+    // at the Boatfarejo while the delivery is chosen (a slip, or on a new trailer).
+    float home_door=0;   // how far its roller door is up (m)
+    float home_service=0;
+    int boat_choice=-1;
     std::vector<characters::AnimationController> ranch_seats; // drivers' idle
     characters::AnimationController car_seat_pose;            // everyone else at a wheel
     // Outsiders: Paul Acosta, the Vakeroj, and an officer's backup (against a gang at war with the officer).
@@ -1609,6 +1624,10 @@ void Renderer::run() {
     garage_here=world::garage::find(verda_region,garage_site);
     tower_here=world::tower::find(verda_region,tower_site);
     vehicles.bind_surface([&](Vector3 p,float from) {
+        // A boat ramp's slipway (world::boat_ramps): its concrete, down into the sea.
+        if(verda_region.coastal_layout())
+            for(const auto& r:world::boat_ramps::ramps)
+                if(r.on(p,.3F)) return std::max(r.surface(r.to_local(p).z),world::terrain::TerrainHeight::sample(p.x,p.z));
         if(!garage_here || !garage_site.over(p,1.5F)) return std::numeric_limits<float>::quiet_NaN();
         return world::physics::WorldCollision::ground_height({p.x,from,p.z},from,verda_region,1.0F);
     });
@@ -1954,6 +1973,7 @@ void Renderer::run() {
         const auto& wallet=loot_session.economy();
         for(const auto& id:wallet.properties) {
             if(id==game::economy::Stash::property_id) continue;
+            if(id==world::home_garage::id) {prices.push_back(world::home_garage::price);continue;}
             if(id==game::economy::Penthouse::property_id) {prices.push_back(game::economy::Penthouse::price);continue;}
             if(id==game::economy::SkyMansion::property_id) {prices.push_back(game::economy::SkyMansion::price);continue;}
             if(id==game::economy::SkyPenthouse::property_id) {prices.push_back(game::economy::SkyPenthouse::price);continue;}
@@ -1970,11 +1990,11 @@ void Renderer::run() {
         game::campaign::Progress p;
         const auto& wallet=loot_session.economy();
         p.money=wallet.money;p.earned=stats.earned();p.km_driven=stats.km_driven();
-        p.outfits=static_cast<int>(wallet.wardrobe.size());p.cars=static_cast<int>(wallet.cars.size());
+        p.outfits=static_cast<int>(wallet.wardrobe.size());p.cars=static_cast<int>(std::count_if(wallet.cars.begin(),wallet.cars.end(),[](const std::string& c){return !game::towing::is_trailer_line(c);}));
         for(const auto& id:wallet.properties) {
             const bool given=(ron_home>=0 && ron_home<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(ron_home)].id==id) ||
                              (dario_flat>=0 && dario_flat<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(dario_flat)].id==id) ||
-                             id==game::economy::Stash::property_id;
+                             id==game::economy::Stash::property_id || id==world::home_garage::id;
             if(!given) ++p.homes;
         }
         p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done;
@@ -2657,7 +2677,7 @@ void Renderer::run() {
                 vacated_homes.clear();homes_for_sale.clear();home_here=was_in_home=nullptr;
                 motor_sites.clear();motor_menu.close();motor_screen=MotorScreen::None;motor_site=motor_served=-1;motor_car.clear();
                 vehicles.set_showroom_open(!game::rules_for(game_mode).civilian_life);   // (Battle Royale: the lot's cars are anyone's)
-                owned_cars.clear();owned_ready=false;
+                owned_cars.clear();owned_ready=false;towing.clear();
                 if(game::rules_for(game_mode).civilian_life) {
                     homes_for_sale=game::economy::plan_homes(verda_region);
                     motor_sites=world::motor::sites(verda_region);
@@ -2849,7 +2869,11 @@ void Renderer::run() {
                     ranches.start(verda_region,br_bots,vehicles,&character_registry,session_seed,island_life.clock());
                     for(const auto& v:ranches.vakeros())
                         if(const auto* bot=br_bots.find(v.bot);bot && !v.character.empty()) npcs.spawn_bot(v.bot,v.character,bot->position(),bot->yaw());
-                    if(freight.build(verda_region,vehicles,bus_line,&ranches,&character_registry,session_seed)) freight.start(verda_region,vehicles);
+                    // (And the islanders' boat haulers, between the boat ramps: docs/trailers.md.)
+                    const bool rigs=freight.build(verda_region,vehicles,bus_line,&ranches,&character_registry,session_seed);
+                    const int haulers=game::rules_for(game_mode).civilian_life ? freight.add_haulers(verda_region,vehicles,&character_registry,session_seed) : 0;
+                    if(rigs || haulers>0) freight.start(verda_region,vehicles);
+                    TraceLog(LOG_INFO,"OUTLAND boat haulers: %d",haulers);
                     TraceLog(LOG_INFO,"OUTLAND ranches: %d ranches, %d Vakeroj, %d cattle rigs/supply rigs %d, %d trailer reversals",
                              static_cast<int>(ranches.ranches().size()),static_cast<int>(ranches.vakeros().size()),
                              static_cast<int>(freight.rigs().size()),freight.running() ? 1 : 0,freight.reversals());
@@ -5156,6 +5180,43 @@ void Renderer::run() {
             const auto store_owned=[&]() {
                 wallet.cars.clear();
                 for(const auto& c:owned_cars) wallet.cars.push_back(autos::serialise(c));
+                // (The trailers too, each with what rides on it: matched to its car on load.)
+                for(const auto& t:towing.trailers()) {
+                    std::string cargo;
+                    Vector3 at{};
+                    if(const auto* a=t.cargo.empty() ? nullptr : vehicles.asset(verda_region,t.cargo)) {cargo=a->vehicle.definition;at=a->position;}
+                    wallet.cars.push_back(game::towing::serialise(t,cargo,at));
+                }
+            };
+            // Garaĝo Okcidenta (docs/garage.md): the player's own, once bought. What's parked inside
+            // it doesn't count toward the 12 out in the world.
+            namespace home=world::home_garage;
+            const bool home_owned=std::find(wallet.properties.begin(),wallet.properties.end(),std::string(home::id))!=wallet.properties.end();
+            const auto owned_out=[&]() {
+                std::size_t n=0;
+                for(const auto& c:owned_cars) n+=c.stored.empty() && !(home_owned && home::inside(c.at)) ? 1 : 0;
+                return n;
+            };
+            // ---- The trailers (docs/trailers.md) and the boat ramps.
+            namespace ramps=world::boat_ramps;
+            const auto nearest_ramp=[&](Vector3 near)->const ramps::Ramp& {
+                const ramps::Ramp* best=&ramps::ramps[0];
+                float d=1e30F;
+                for(const auto& r:ramps::ramps) if(const float e=std::hypot(r.origin.x-near.x,r.origin.z-near.z);e<d) {d=e;best=&r;}
+                return *best;
+            };
+            // A new trailer, left dropped above the top of a ramp: its tail to the slipway, its
+            // coupler up toward the road (hitch it and back her straight down).
+            const auto new_trailer=[&](const ramps::Ramp& r) {
+                game::towing::Trailer t;
+                t.axles=r.to_world({0,0,-7});
+                t.coupler=r.to_world({0,0,-7-game::towing::coupler_to_axles});
+                t.axles.y=vehicles.ground(t.axles,t.axles.y+8);
+                t.coupler.y=vehicles.ground(t.coupler,t.coupler.y+8)+game::towing::ball_height;
+                return t;
+            };
+            const auto is_mine=[&](const std::string& id) {
+                return !id.empty() && std::any_of(owned_cars.begin(),owned_cars.end(),[&](const autos::OwnedCar& c){return c.vehicle==id;});
             };
             const auto spawn_owned=[&](autos::OwnedCar& c) {
                 if(!vehicles.spawn(verda_region,c.at,c.yaw,c.definition)) return false;
@@ -5207,9 +5268,30 @@ void Renderer::run() {
             if(!owned_ready && player_health.alive()) {
                 owned_ready=true;
                 int kept=0,moved=0;
+                // The trailers first (and what rides on each): a boat on one is no boat in the water.
+                struct Riding { game::towing::Trailer t; std::string definition; Vector3 at{}; bool taken{false}; };
+                std::vector<Riding> riding;
+                towing.clear();
+                for(const auto& text:wallet.cars)
+                    if(Riding r;game::towing::is_trailer_line(text) && game::towing::parse(text,r.t,r.definition,r.at)) riding.push_back(r);
                 for(const auto& text:wallet.cars) {
                     autos::OwnedCar c;
-                    if(!autos::parse(text,c)) continue;
+                    if(game::towing::is_trailer_line(text) || !autos::parse(text,c)) continue;
+                    // Riding a trailer: made there, and held on its deck (towing.follow).
+                    if(c.stored.empty()) {
+                        const auto ride=std::find_if(riding.begin(),riding.end(),[&](const Riding& r){
+                            return !r.taken && r.definition==c.definition && Vector3Distance(r.at,c.at)<3;});
+                        if(ride!=riding.end() && vehicles.spawn_carried(verda_region,c.at,c.yaw,c.definition)) {
+                            c.vehicle=vehicles.last_spawned();
+                            if(auto* a=vehicles.asset(verda_region,c.vehicle)) {
+                                autos::apply(c.mods,a->vehicle);a->vehicle.fuel=c.fuel;a->vehicle.marker="owned_"+c.vehicle;
+                                ride->t.boat=vehicles.definition(*a) && vehicles.definition(*a)->boat();
+                            }
+                            ride->taken=true;ride->t.cargo=c.vehicle;vehicle_dirty=true;
+                            owned_cars.push_back(c);
+                            continue;
+                        }
+                    }
                     // (In storage: not on the map. Out, but no room where it was left - a marina
                     // built over its berth, a car parked in: the valet or the nearest marina keeps it.)
                     // (A boat left where a marina now stands, but not in one of its slips - the
@@ -5230,6 +5312,16 @@ void Renderer::run() {
                     }
                     owned_cars.push_back(c);
                 }
+                for(auto& r:riding) {
+                    r.t.tow.clear();
+                    if(!r.taken) r.t.cargo.clear();
+                    towing.add(r.t);
+                }
+                towing.follow(verda_region,vehicles);
+                // A trailer left on a car's ball: hitched again.
+                for(const auto& c:owned_cars)
+                    if(!c.vehicle.empty())
+                        if(const int i=towing.hitchable(verda_region,vehicles,c.vehicle);i>=0) towing.trailers()[static_cast<std::size_t>(i)].tow=c.vehicle;
                 if(moved>0) store_owned();
                 if(kept>0) {
                     store_owned();
@@ -5259,6 +5351,8 @@ void Renderer::run() {
                     }
                 }
 #ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_HOME=1: Garaĝo Okcidenta is the player's.
+                if(const char* own=std::getenv("OUTLAND_DEV_HOME"); own && *own=='1' && !home_owned) wallet.properties.push_back(std::string(home::id));
                 // OUTLAND_DEV_MONEY=N: that much in the wallet; OUTLAND_DEV_DRIVE=hatchback: at the wheel of one.
                 if(const char* cash=std::getenv("OUTLAND_DEV_MONEY")) wallet.money=std::max<long long>(0,std::atoll(cash));
                 if(const char* type=std::getenv("OUTLAND_DEV_DRIVE")) {
@@ -5277,6 +5371,27 @@ void Renderer::run() {
                                 if(auto* mine=vehicles.asset(verda_region,id)) mine->vehicle.marker="owned_"+id;
                                 owned_cars.push_back(c);store_owned();
                             }
+                        // OUTLAND_DEV_TRAILER=boat_dinghy (or "empty"): a trailer of the player's own hitched behind it,
+                        // with that boat (the player's own) on it.
+                        if(const char* load=std::getenv("OUTLAND_DEV_TRAILER"))
+                            if(const auto* a=vehicles.asset(verda_region,id);a && towing.trailers().size()<game::towing::max_trailers) {
+                                game::towing::Trailer t;
+                                const Vector3 back{std::sin(a->rotation_y*DEG2RAD),0,std::cos(a->rotation_y*DEG2RAD)};
+                                t.coupler=Vector3Subtract(a->position,Vector3Scale(back,3.1F));
+                                t.axles=Vector3Subtract(t.coupler,Vector3Scale(back,game::towing::coupler_to_axles));
+                                t.tow=id;
+                                if(std::string_view(load)!="empty")
+                                    if(const auto* d=vehicles.registry().find(load);d && vehicles.spawn_carried(verda_region,t.axles,a->rotation_y,load)) {
+                                        autos::OwnedCar c;
+                                        c.definition=load;c.vehicle=vehicles.last_spawned();c.at=t.axles;c.yaw=a->rotation_y;
+                                        if(auto* b=vehicles.asset(verda_region,c.vehicle)) b->vehicle.marker="owned_"+c.vehicle;
+                                        t.cargo=c.vehicle;t.boat=d->boat();
+                                        owned_cars.push_back(c);
+                                    }
+                                towing.add(t);
+                                towing.follow(verda_region,vehicles);
+                                store_owned();
+                            }
                         // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow livery suspension brakes horn": fitted.
                         autos::Mods m;
                         if(const char* fit=std::getenv("OUTLAND_DEV_MODS"); fit && autos::parse(fit,m))
@@ -5293,7 +5408,7 @@ void Renderer::run() {
                 const auto& home=world::highways::brotherhood_home();
                 const Vector3 bay=home.bay(world::highways::truck_bays-1);
                 c.at={bay.x,world::terrain::TerrainHeight::sample(bay.x,bay.z),bay.z};c.yaw=home.bay_yaw();
-                if(autos::out_in_world(owned_cars)<autos::max_owned && spawn_owned(c)) {
+                if(owned_out()<autos::max_owned && spawn_owned(c)) {
                     owned_cars.push_back(c);store_owned();
                     chief_line=std::string(brotherhood_man)+": \"Every brother drives his own. Your rig's in the last bay out back, box trailer hitched, "
                                "tank full. Take her into the company's shed for armour and a roof gun when you can afford it.\"";chief_line_time=10;
@@ -5408,9 +5523,35 @@ void Renderer::run() {
                     for(const auto& sale:autos::dealer) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
                 case MotorScreen::Boats:
-                    title="BOATFAREJO";subtitle="Delivered to a free slip at the Boatejo - she's yours";back="BACK";
+                    title="BOATFAREJO";subtitle="Into a free slip at the Boatejo, or on a trailer of your own - she's yours";back="BACK";
                     for(const auto& sale:autos::boatyard) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
+                    rows.push_back({std::string(game::towing::name),"a trailer for a pickup: hauls a rowing boat, a dinghy or a car",kr(game::towing::price),true});
                     break;
+                case MotorScreen::Delivery: {
+                    // A boat that fits a trailer: into a slip here, or on a new trailer of her own.
+                    const auto& sale=autos::boatyard[static_cast<std::size_t>(std::clamp(boat_choice,0,static_cast<int>(autos::boatyard.size())-1))];
+                    title=sale.name;subtitle="How would you like her?";back="BACK";
+                    rows.push_back({"In a slip here","kept on the water: walk out along the finger and USE",kr(sale.price),true});
+                    rows.push_back({std::string("On a new ")+std::string(game::towing::name),
+                                    std::string("left on her trailer at the top of ")+std::string(nearest_ramp(player.position).name)+" - tow her with a pickup",
+                                    kr(sale.price+game::towing::price),true});
+                    break;
+                }
+                case MotorScreen::HomeGarage: {
+                    // Garaĝo Okcidenta's keypad: for sale, or the owner's list of what's inside.
+                    title=std::string(home::name);back="LEAVE";
+                    if(!home_owned) {
+                        subtitle="For sale: room for a big rig and its trailer - or your boat on her trailer and two cars besides";
+                        rows.push_back({"Buy Garaĝo Okcidenta","the door opens for you alone; what you park inside is kept, repaired and filled up",
+                                        kr(home::price),true});
+                    } else {
+                        subtitle="Yours. Park inside: it's kept here, repaired and filled up, and doesn't count toward the 12 out";
+                        for(const auto& c:owned_cars)
+                            if(c.stored.empty() && home::inside(c.at)) rows.push_back({vehicle_name(c.definition),"parked inside","",false});
+                        if(rows.empty()) rows.push_back({"Nothing parked inside yet","drive in - the door rises as you come up the apron","",false});
+                    }
+                    break;
+                }
                 case MotorScreen::Marina: {
                     // The kiosk: your boats in this marina's slips (into the shed), and every boat of
                     // yours in storage (out into a free slip here) - and at Suda Haveno, the boatyard.
@@ -5528,7 +5669,7 @@ void Renderer::run() {
             const auto sell=[&](int k,int site)->const char* {
                 const auto& sale=autos::dealer[static_cast<std::size_t>(k)];
                 if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough cars for anyone";
-                if(autos::out_in_world(owned_cars)>=autos::max_owned) return "You've 12 out already - leave one with La Parkisto at Parkumejo Centra first";
+                if(owned_out()>=autos::max_owned) return "You've 12 out already - leave one with La Parkisto at Parkumejo Centra first";
                 if(site<0 || site>=static_cast<int>(motor_sites.size()) || wallet.money<sale.price) return "Not enough kronoj";
                 const auto& lot=motor_sites[static_cast<std::size_t>(site)];
                 autos::OwnedCar c;
@@ -5550,19 +5691,54 @@ void Renderer::run() {
                 return nullptr;
             };
             // The boatyard: a boat for a berth off the quay (the first free one that fits her).
-            const auto sell_boat=[&](int k)->const char* {
+            // (Or on a new trailer of her own, left above the top of the nearest ramp.)
+            const auto sell_boat=[&](int k,bool trailer=false)->const char* {
                 if(k<0 || k>=static_cast<int>(autos::boatyard.size())) return "?";
                 const auto& sale=autos::boatyard[static_cast<std::size_t>(k)];
                 if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough boats and cars for anyone";
-                if(autos::out_in_world(owned_cars)>=autos::max_owned) return "You've 12 out already - leave one in storage first";
-                if(wallet.money<sale.price) return "Not enough kronoj";
+                if(owned_out()>=autos::max_owned) return "You've 12 out already - leave one in storage first";
+                if(wallet.money<sale.price+(trailer ? game::towing::price : 0)) return "Not enough kronoj";
                 autos::OwnedCar c;
                 c.definition=sale.definition;
+                if(trailer) {
+                    const auto* d=vehicles.registry().find(c.definition);
+                    if(!d || !game::towing::fits(true,d->length,d->width)) return "She's too big for a trailer";
+                    if(towing.trailers().size()>=game::towing::max_trailers) return "You've 4 trailers already";
+                    const auto& r=nearest_ramp(player.position);
+                    auto t=new_trailer(r);
+                    Vector3 at{};
+                    float yaw=0,pitch=0;
+                    game::towing::cargo_place(t,true,-2*d->body_offset,at,yaw,pitch);
+                    if(!vehicles.spawn_carried(verda_region,at,yaw,c.definition)) return "Come back in a minute";
+                    c.vehicle=vehicles.last_spawned();c.at=at;c.yaw=yaw;
+                    if(auto* a=vehicles.asset(verda_region,c.vehicle)) {a->vehicle.fuel=c.fuel;a->vehicle.marker="owned_"+c.vehicle;}
+                    t.cargo=c.vehicle;t.boat=true;
+                    towing.add(t);
+                    vehicle_dirty=true;
+                    wallet.money-=sale.price+game::towing::price;loot_session.changed();
+                    owned_cars.push_back(c);store_owned();
+                    interaction_message=std::string("Your ")+sale.name+" is on her trailer at the top of "+std::string(r.name)+
+                                        ". Back a pickup up to it and HITCH (J) - or launch her down the slipway";
+                    interaction_remaining=7;
+                    return nullptr;
+                }
                 if(!launch(c,marina_open<0 ? 0 : marina_open)) return "Every slip she fits is taken - take one of your boats out first";
                 TraceLog(LOG_INFO,"OUTLAND boatyard: %s at %.1f %.1f",c.definition.c_str(),c.at.x,c.at.z);
                 wallet.money-=sale.price;loot_session.changed();
                 owned_cars.push_back(c);store_owned();
                 interaction_message=std::string("Your ")+sale.name+" is in her slip at the Boatejo. Walk out along the finger and USE";interaction_remaining=6;
+                return nullptr;
+            };
+            // A trailer alone, left above the top of the nearest ramp.
+            const auto sell_trailer=[&]()->const char* {
+                if(towing.trailers().size()>=game::towing::max_trailers) return "You've 4 trailers already";
+                if(wallet.money<game::towing::price) return "Not enough kronoj";
+                const auto& r=nearest_ramp(player.position);
+                towing.add(new_trailer(r));
+                wallet.money-=game::towing::price;loot_session.changed();store_owned();
+                interaction_message=std::string("Your ")+std::string(game::towing::name)+" is at the top of "+std::string(r.name)+
+                                    ". Back a pickup up to its coupler and HITCH (J)";
+                interaction_remaining=6;
                 return nullptr;
             };
             // A marina's kiosk: the boats kept there (and at Suda Haveno, the boatyard's).
@@ -5650,6 +5826,123 @@ void Renderer::run() {
                     valet_call=-1;
                 } else if(c.stored!="garage") valet_call=-1;
             }
+            // ---- Garaĝo Okcidenta: the keypad by its door (for sale, or the owner's list).
+            if(!driven && !motor_menu.is_open() && home::at_keypad(lot_feet)) {
+                use_available=true;
+                if(store_prompt.empty())
+                    store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(home_owned ? "Garaĝo Okcidenta (yours)" : "Garaĝo Okcidenta - for sale, 100,000 kr");
+                if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                    input_system.player().interact=false;
+                    motor_site=-1;motor_car.clear();
+                    open_motor(MotorScreen::HomeGarage,0);
+                }
+            }
+            // Its roller door: up for its owner coming up the apron (or inside), and while anything
+            // stands in the doorway; down otherwise. Solid while down.
+            {
+                const Vector3 who=driven ? driven->position : lot_feet;
+                bool up=home_owned && (home::out_front(who) || home::inside(who,-1));
+                if(home_door>.5F)
+                    for(const auto& v:vehicles.vehicles())
+                        if(const auto p=home::to_local(v.position);std::abs(p.x)<home::door_half+1 && std::abs(p.z+home::half_depth)<5) up=true;
+                const float was=home_door;
+                home_door=std::clamp(home_door+(up ? 2.4F : -1.6F)*dt,0.0F,home::door_height);
+                const bool open=home_door>home::door_height-.4F;
+                if((was>home::door_height-.4F)!=open) {
+                    for(auto& town:verda_region.runtime_settlements())
+                        for(auto& a:town.assets) if(a.model_path.ends_with("civic/home_garage_door.glb")) a.collision=!open;
+                    world::physics::WorldCollision::invalidate_index();
+                }
+            }
+            // What's parked inside: repaired and filled up (the owner's own, stopped).
+            if(home_owned && (home_service+=dt)>2) {
+                home_service=.01F;
+                for(const auto& c:owned_cars) {
+                    auto* a=c.vehicle.empty() ? nullptr : vehicles.asset(verda_region,c.vehicle);
+                    if(!a || !home::inside(a->position) || a->vehicle.destroyed) continue;
+                    const int i=vehicles.find(c.vehicle);
+                    if(i<0 || std::abs(vehicles.vehicles()[static_cast<std::size_t>(i)].speed)>.5F) continue;
+                    if(autos::repair_cost(a->vehicle)>0 || a->vehicle.fuel<.99F) {
+                        autos::repair(a->vehicle);a->vehicle.fuel=1;vehicle_dirty=true;
+                        if(driven && driven->id==c.vehicle) {interaction_message="Garaĝo Okcidenta: repaired and filled up";interaction_remaining=3;}
+                    }
+                }
+            }
+            // ---- The trailers: HITCH (J, or the button) does what fits where you are - hitch or drop
+            // one, drive a car up onto one, launch a boat off one down a ramp, winch a boat back on.
+            {
+                const bool go=(controls.hitch || tow_pressed) && !motor_menu.is_open();
+                tow_pressed=false;
+                tow_action.clear();
+                auto* da=driven ? vehicles.asset(verda_region,driven->id) : nullptr;
+                const auto* dd=da ? vehicles.definition(*da) : nullptr;
+                std::string said;
+                // Out of the vehicle onto the ground beside trailer `i` (to load it, or after).
+                const auto step_off=[&](int i)->bool {
+                    Vector3 out{};
+                    if(!vehicles.exit(verda_region,out,true)) return false;
+                    const auto pose=game::towing::pose(towing.trailers()[static_cast<std::size_t>(i)]);
+                    const float a=pose.yaw*DEG2RAD;
+                    Vector3 side{pose.centre.x+std::cos(a)*2.6F,0,pose.centre.z-std::sin(a)*2.6F};
+                    side.y=vehicles.ground(side,pose.centre.y+3);
+                    player.position=Vector3Add(side,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
+                    return true;
+                };
+                if(da && dd && da->vehicle.definition!="semi" && std::abs(driven->speed)<1.0F && !creator_active) {
+                    if(const int i=towing.hitched_to(driven->id);i>=0) {
+                        auto& t=towing.trailers()[static_cast<std::size_t>(i)];
+                        const auto* r=ramps::at(game::towing::pose(t).centre,2);
+                        if(r && r->on(game::towing::pose(t).centre,2) && !t.cargo.empty() && t.boat) {
+                            tow_action="LAUNCH THE BOAT";
+                            if(go) said=towing.launch(verda_region,vehicles,i,*r) ? "Off she slides into the water - walk down the jetty and USE to board her"
+                                                                                : "No room in the water off the foot - wait for it to clear";
+                        } else {
+                            tow_action="DROP THE TRAILER";
+                            if(go) said=towing.drop_or_hitch(verda_region,vehicles,driven->id);
+                        }
+                    } else if(dd->boat()) {
+                        if(const auto* r=ramps::off_foot(da->position,18))
+                            if(const int i=towing.on_ramp(*r);i>=0) {
+                                tow_action="WINCH ONTO THE TRAILER";
+                                if(go) {
+                                    const std::string id=driven->id;
+                                    if(!is_mine(id)) said="Only your own boat goes on your trailer";
+                                    else if(!game::towing::fits(true,dd->length*dd->world_scale(),dd->width*dd->world_scale())) said="She's too big for the trailer - keep her in a slip at a Boatejo";
+                                    else if(step_off(i)) {said=towing.load(verda_region,vehicles,i,id);vehicle_dirty=true;store_owned();}
+                                }
+                            }
+                    } else {
+                        std::string why;
+                        if(const int i=towing.hitchable(verda_region,vehicles,driven->id,&why);i>=0) {
+                            tow_action="HITCH THE TRAILER";
+                            if(go) said=towing.drop_or_hitch(verda_region,vehicles,driven->id);
+                        } else if(const int k=is_mine(driven->id) ? towing.loadable(verda_region,vehicles,driven->id) : -1;k>=0) {
+                            tow_action="DRIVE UP ONTO THE TRAILER";
+                            if(go) {
+                                const std::string id=driven->id;
+                                if(step_off(k)) {said=towing.load(verda_region,vehicles,k,id);vehicle_dirty=true;store_owned();}
+                            }
+                        } else if(go && game::towing::can_tow(dd->id) && !why.empty()) said=why;
+                    }
+                }
+                if(!said.empty()) {interaction_message=said;interaction_remaining=4;}
+                // On foot beside a trailer with a car on it: USE takes it off the back.
+                if(!driven && !motor_menu.is_open())
+                    if(const int i=towing.nearest(lot_feet,4.5F);i>=0) {
+                        const auto& t=towing.trailers()[static_cast<std::size_t>(i)];
+                        if(!t.cargo.empty() && store_prompt.empty()) {
+                            use_available=true;
+                            store_prompt=t.boat ? std::string("Your boat comes off at a Lanĉejo: back the trailer down a slipway and HITCH")
+                                                : std::string(touch_ui ? "USE - " : "E - ")+"Unload the car (off the back)";
+                            if(!t.boat && controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                                input_system.player().interact=false;
+                                if(towing.unload(verda_region,vehicles,i)) {vehicle_dirty=true;store_owned();interaction_message="Unstrapped and rolled off the back";}
+                                else interaction_message="No room behind the trailer to roll it off";
+                                interaction_remaining=3;
+                            }
+                        }
+                    }
+            }
             if(at_desk>=0) {
                 use_available=true;
                 if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
@@ -5665,7 +5958,9 @@ void Renderer::run() {
                 }
             }
             // (Walked off from a kiosk or the valet's booth: its list closes.)
-            if(motor_menu.is_open() && (motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Marina) && marina_desk(lot_feet)<0) leave_motor();
+            if(motor_menu.is_open() && (motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Delivery || motor_screen==MotorScreen::Marina) &&
+               marina_desk(lot_feet)<0) leave_motor();
+            if(motor_menu.is_open() && motor_screen==MotorScreen::HomeGarage && !home::at_keypad(lot_feet)) leave_motor();
             if(motor_menu.is_open() && motor_screen==MotorScreen::Valet && !valet_desk(lot_feet)) leave_motor();
             if(motor_menu.is_open()) {
                 const auto act=motor_menu.input(screen_width,screen_height,IsWindowFocused());
@@ -5691,6 +5986,7 @@ void Renderer::run() {
                                     motor_screen==MotorScreen::Plating || motor_screen==MotorScreen::Gun || motor_screen==MotorScreen::Tanks))
                         open_motor(MotorScreen::Depot,motor_screen==MotorScreen::Engine ? 1 : motor_screen==MotorScreen::Plating ? 2 : motor_screen==MotorScreen::Gun ? 3 :
                                                       motor_screen==MotorScreen::Tanks ? 4 : motor_screen==MotorScreen::Paint ? 5 : 6);
+                    else if(motor_screen==MotorScreen::Delivery) open_motor(MotorScreen::Boats,std::max(boat_choice,0));
                     else if(const auto row=std::find(workshop_rows.begin(),workshop_rows.end(),motor_screen);row!=workshop_rows.end())
                         open_motor(MotorScreen::Workshop,static_cast<int>(row-workshop_rows.begin()));
                     else leave_motor();
@@ -5725,7 +6021,7 @@ void Renderer::run() {
                                 open_motor(MotorScreen::Marina,0);
                             }
                         } else if(c) {
-                            if(autos::out_in_world(owned_cars)>=autos::max_owned) motor_menu.set_status("You've 12 out already - store one first");
+                            if(owned_out()>=autos::max_owned) motor_menu.set_status("You've 12 out already - store one first");
                             else if(launch(*c,std::max(marina_open,0))) {
                                 store_owned();loot_session.changed();vehicle_dirty=true;
                                 const auto name=vehicle_name(c->definition);
@@ -5734,7 +6030,7 @@ void Renderer::run() {
                             } else motor_menu.set_status("No free slip here takes her - try another Boatejo, or move a boat");
                         }
                     } else if(c && c->stored=="garage") {
-                        if(autos::out_in_world(owned_cars)>=autos::max_owned) motor_menu.set_status("You've 12 out already - leave one with La Parkisto first");
+                        if(owned_out()>=autos::max_owned) motor_menu.set_status("You've 12 out already - leave one with La Parkisto first");
                         else if(motor_screen==MotorScreen::Call) {
                             if(wallet.money<valet_fee) motor_menu.set_status("Not enough kronoj");
                             else {
@@ -5758,7 +6054,8 @@ void Renderer::run() {
                             } else {*c=before;motor_menu.set_status("The bay's taken - move the car standing in it first");}
                         }
                     }
-                } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer || motor_screen==MotorScreen::Boats)) {
+                } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer || motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Delivery ||
+                                        motor_screen==MotorScreen::HomeGarage)) {
                     switch(motor_screen) {
                     case MotorScreen::Pump: {
                         const float before=car->vehicle.fuel;
@@ -5819,8 +6116,36 @@ void Renderer::run() {
                         break;
                     }
                     case MotorScreen::Boats: {
+                        // A boat that fits a trailer: how she's to come (a slip, or a trailer).
+                        if(chosen==static_cast<int>(autos::boatyard.size())) {
+                            if(const char* why=sell_trailer()) {motor_menu.set_status(why);break;}
+                            leave_motor();
+                            break;
+                        }
+                        if(const auto* d=chosen<static_cast<int>(autos::boatyard.size()) ? vehicles.registry().find(autos::boatyard[static_cast<std::size_t>(chosen)].definition) : nullptr;
+                           d && game::towing::fits(true,d->length,d->width)) {
+                            boat_choice=chosen;
+                            open_motor(MotorScreen::Delivery,0);
+                            break;
+                        }
                         if(const char* why=sell_boat(chosen)) {motor_menu.set_status(why);break;}
                         leave_motor();
+                        break;
+                    }
+                    case MotorScreen::Delivery: {
+                        if(const char* why=sell_boat(boat_choice,chosen==1)) {motor_menu.set_status(why);break;}
+                        leave_motor();
+                        break;
+                    }
+                    case MotorScreen::HomeGarage: {
+                        if(home_owned) break;
+                        if(wallet.money<home::price) {motor_menu.set_status("Not enough kronoj - 100,000 kr");break;}
+                        wallet.money-=home::price;
+                        wallet.properties.push_back(std::string(home::id));
+                        loot_session.changed();
+                        leave_motor();
+                        interaction_message="Garaĝo Okcidenta is yours! The door rises as you come up the apron. Park inside: kept, repaired and filled up";
+                        interaction_remaining=7;
                         break;
                     }
                     default: break;
@@ -5980,13 +6305,16 @@ void Renderer::run() {
             const auto* asset=car ? vehicles.asset(verda_region,car->id) : nullptr;
             bool hitch=controls.hitch;
             static std::vector<int> hitch_touches;
-            if(asset && asset->vehicle.definition=="semi" && touch_ui) {
+            // (The same button for a trailer of the player's own: read by the motor trade's next frame.)
+            if(asset && (asset->vehicle.definition=="semi" || !tow_action.empty()) && touch_ui) {
                 std::vector<int> now;
                 const Vector2 spot{screen_width*.42F-150,screen_height-92.0F};
                 for(int i=0;i<outland::input::touch_count();++i) {
                     now.push_back(outland::input::touch_id(i));
                     if(std::find(hitch_touches.begin(),hitch_touches.end(),outland::input::touch_id(i))==hitch_touches.end() &&
-                       Vector2Distance(outland::input::touch_position(i),spot)<46) hitch=true;
+                       Vector2Distance(outland::input::touch_position(i),spot)<46) {
+                        if(asset->vehicle.definition=="semi") hitch=true; else tow_pressed=true;
+                    }
                 }
                 hitch_touches=now;
             }
@@ -6375,8 +6703,10 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
             // OUTLAND_DEV_BOAT=boat_dinghy: once the game is up, that boat in the first free slip at
             // Suda Haveno's marina, the player at her helm (to check the boats on the water).
-            if(static const char* dev_boat=std::getenv("OUTLAND_DEV_BOAT");dev_boat && GetTime()>90 && !vehicles.driver()) {
+            if(static const char* dev_boat=std::getenv("OUTLAND_DEV_BOAT");dev_boat && GetTime()>90 && (!vehicles.driver() || std::getenv("OUTLAND_DEV_BOAT_AT"))) {
                 const std::string type=dev_boat;dev_boat=nullptr;
+                // (Out of whatever the player was driving first: OUTLAND_DEV_DRIVE and a boat together.)
+                if(Vector3 out{};vehicles.driver()) vehicles.exit(verda_region,out,true);
                 const auto& yard=world::marina::marinas[0];
                 const auto* def=vehicles.registry().find(type);
                 // OUTLAND_DEV_BOAT_AT="x,z,yaw": out at sea there instead (to try fishing from her).
@@ -6389,6 +6719,13 @@ void Renderer::run() {
                             vehicles.place(verda_region,id,p,yaw);
                             const int index=vehicles.find(id);
                             TraceLog(LOG_INFO,"OUTLAND_DEV_BOAT_AT: %s entered %d",type.c_str(),index>=0 && vehicles.enter(verda_region,index,p) ? 1 : 0);
+                            // (OUTLAND_DEV_OWN=1: and she's the player's own - to winch her onto a trailer.)
+                            if(const char* own=std::getenv("OUTLAND_DEV_OWN"); own && *own=='1') {
+                                game::autos::OwnedCar c;
+                                c.definition=type;c.vehicle=id;c.at=p;c.yaw=yaw;
+                                if(auto* a=vehicles.asset(verda_region,id)) a->vehicle.marker="owned_"+id;
+                                owned_cars.push_back(c);
+                            }
                         }
                     }
                     def=nullptr;
@@ -7182,6 +7519,11 @@ void Renderer::run() {
             if(const auto* v=vehicles.driver();v && freight.hitched(v->id))
                 for(const auto& t:freight.trailers())
                     if(t.vehicle==v->id) trailer=std::min(Vector3Distance({t.centre.x,0,t.centre.z},{v->position.x,0,v->position.z}),12.0F)*1.6F;
+            if(const auto* v=vehicles.driver())
+                if(const int i=towing.hitched_to(v->id);i>=0) {
+                    const auto c=game::towing::pose(towing.trailers()[static_cast<std::size_t>(i)]).centre;
+                    trailer=std::min(Vector3Distance({c.x,0,c.z},{v->position.x,0,v->position.z}),9.0F)*1.4F;
+                }
             vehicle_renderer.set_trailer(trailer);
         }
         if(vehicles.driver())vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world);
@@ -7645,6 +7987,7 @@ void Renderer::run() {
         }
         if(freight.running()) freight.update(vehicle_paused ? 0.0F : dt,verda_region,vehicles,Vector3Subtract(player.position,{0,1,0}),&npcs,&ranches);
         freight.follow_trailers(verda_region,vehicles);
+        towing.follow(verda_region,vehicles);
         if(pizza_fleet.running()) pizza_fleet.update(vehicle_paused ? 0.0F : dt,verda_region,vehicles,Vector3Subtract(player.position,{0,1,0}),&npcs,pizza_world);
         if(bus_line.running()) {
             bus_line.update(vehicle_paused ? 0.0F : dt,verda_region,vehicles,Vector3Subtract(player.position,{0,1,0}),&npcs);
@@ -10072,8 +10415,38 @@ void Renderer::run() {
             rlRotatef(trailer.yaw,0,1,0);
             rlRotatef(-trailer.pitch,1,0,0);
             DrawModel(*model,{0,0,0},1,WHITE);
+            // (A boat hauler's boat, her keel on the bunks.)
+            if(!trailer.cargo.empty())
+                if(Model* boat=get_world_asset_model(trailer.cargo,character_registry))
+                    DrawModel(*boat,{0,game::towing::bunks+trailer.cargo_keel,game::towing::boat_middle},1,WHITE);
             rlPopMatrix();
         }
+        // The player's trailers (game::towing; what rides on them is drawn as the vehicle it is).
+        if(Model* model=towing.trailers().empty() ? nullptr : get_world_asset_model(game::towing::model,character_registry))
+            for(const auto& t:towing.trailers()) {
+                const auto pose=game::towing::pose(t);
+                if(Vector3DistanceSqr(pose.centre,camera.position)>320*320) continue;
+                rlPushMatrix();
+                rlTranslatef(pose.centre.x,pose.centre.y,pose.centre.z);
+                rlRotatef(pose.yaw,0,1,0);
+                rlRotatef(-pose.pitch,1,0,0);
+                DrawModel(*model,{0,0,0},1,WHITE);
+                rlPopMatrix();
+            }
+        // Garaĝo Okcidenta's roller door, rolled up as far as it is (world::home_garage).
+        for(const auto& town:verda_region.settlements())
+            for(const auto& a:town.assets)
+                if(a.model_path.ends_with("civic/home_garage_door.glb") && Vector3DistanceSqr(a.position,camera.position)<320*320 &&
+                   home_door<world::home_garage::door_height-.05F)
+                    if(Model* model=get_world_asset_model(a.model_path,character_registry)) {
+                        const float left=1-home_door/world::home_garage::door_height;
+                        rlPushMatrix();
+                        rlTranslatef(a.position.x,a.position.y+home_door,a.position.z);
+                        rlRotatef(a.rotation_y,0,1,0);
+                        rlScalef(1,left,1);
+                        DrawModel(*model,{0,0,0},1,WHITE);
+                        rlPopMatrix();
+                    }
         // Cattle: in the ranches' pastures and corrals, going up the chutes, and in the stockyard.
         if(ranches.active()) {
             Model* hereford=get_world_asset_model("assets/verda/ranch/cow_hereford.glb",character_registry);
@@ -11014,6 +11387,20 @@ void Renderer::run() {
                 }
                 if(asset->vehicle.gun && !touch_ui) DrawText("ROOF GUN - LMB FIRE, LOOK TO AIM",24,screen_height-256,16,Color{240,200,90,220});
             }
+        // At the wheel with a trailer of the player's own to work (docs/trailers.md): what HITCH does now.
+        if(const auto* car=vehicles.driver();car && !tow_action.empty() && !creator_active && !inventory_open) {
+            if(touch_ui) {
+                const Vector2 spot{screen_width*.42F-150,screen_height-92.0F};
+                DrawCircleV(spot,34,Fade(BLACK,.45F));
+                const std::string_view a=tow_action;
+                const char* l=a.starts_with("DROP") ? "DROP" : a.starts_with("HITCH") ? "HITCH" : a.starts_with("LAUNCH") ? "LAUNCH" :
+                              a.starts_with("WINCH") ? "WINCH" : "LOAD";
+                DrawText(l,static_cast<int>(spot.x-MeasureText(l,16)/2.0F),static_cast<int>(spot.y-8),16,a.starts_with("DROP") ? RAYWHITE : ORANGE);
+            } else {
+                const std::string l="J - "+tow_action;
+                DrawText(l.c_str(),24,screen_height-236,16,tow_action.starts_with("DROP") ? Color{220,220,220,200} : ORANGE);
+            }
+        }
         if(vehicles.driver() && vehicle_stuck>stuck_seconds && game_mode==game::GameMode::Explore && !creator_active && !inventory_open) {
             const auto* stuck_asset=vehicles.asset(verda_region,vehicles.driver()->id);
             const auto* stuck_type=stuck_asset ? vehicles.definition(*stuck_asset) : nullptr;
@@ -12971,6 +13358,13 @@ void Renderer::run() {
             if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout())
                 for(const auto& m:world::marina::marinas)
                     view.marks.push_back({m.desk(),game::hud::Glyph::Dock,Color{90,170,230,255},m.boatyard ? "BOATEJO & BOATFAREJO" : "BOATEJO",false});
+            if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout()) {
+                for(const auto& r:world::boat_ramps::ramps) view.marks.push_back({r.top(),game::hud::Glyph::Dock,Color{90,170,230,255},"LANĈEJO",false});
+                const bool mine=std::find(loot_session.economy().properties.begin(),loot_session.economy().properties.end(),
+                                          std::string(world::home_garage::id))!=loot_session.economy().properties.end();
+                view.marks.push_back({world::home_garage::keypad(),game::hud::Glyph::Home,mine ? Color{255,214,90,255} : Color{230,90,90,255},
+                                      mine ? "VIA GARAĜO" : "GARAĜO 100 000 kr",false});
+            }
             if(game::rules_for(game_mode).civilian_life && garage_here)
                 view.marks.push_back({garage_site.to_world(world::garage::valet_desk),game::hud::Glyph::Shop,Color{90,170,230,255},"PARKISTO",false});
             if(game::rules_for(game_mode).civilian_life && garage_here && !game::economy::SkyMansion::owned(loot_session.economy()))

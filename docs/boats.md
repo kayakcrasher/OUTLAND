@@ -100,7 +100,9 @@ up, it puts that boat in the first free slip of the Suda marina with you at the 
 - The driver doesn't pitch and roll with the hull. The boat does, the seat doesn't.
 - The only boatyard is at Suda Haveno, and its kiosk has no text sign.
 - No ladders are modelled yet: you climb out at any quay face low enough.
-- Bots don't use boats, and nobody else is on the water yet.
+- Bots don't sail boats, and nobody else is on the water yet. Islanders do tow boats on trailers
+  along the roads (`docs/trailers.md`).
+- Rowing boats and dinghies can go on a trailer and in at any Lanĉejo (`docs/trailers.md`).
 - No damage from waves or weather; no sinking.
 - Next is step 3: the fishing career (trawler nets, grounds offshore, the catch to the Freŝa
   supermarkets).

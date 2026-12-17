@@ -3138,8 +3138,6 @@ ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit46" 9 "assets/verda/urban
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit47" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" -436.700012 0 -173.600006 0.905834973 1.34886396 0.779404998 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit48" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" -193.699997 0 -161.899994 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit49" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" -229.300003 0 -162.399994 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit50" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" -251.300003 0 -162.399994 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_litter_trashcan_trash_can_alt1_kit51" 9 "assets/verda/urban/Litter/TrashCan/trash_can_alt1.glb" -259.700012 0 -161.899994 0.905834973 1.34886396 0.779404998 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_wood_fence_kit13" 9 "assets/verda/urban/Walls & Fences/white_picket_fence/white_picket_fence_closed_left.glb" -297.337494 0 -162.100006 2.38803196 1.36558402 0.261319011 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_wood_fence_kit14" 9 "assets/verda/urban/Walls & Fences/white_picket_fence/white_picket_fence_closed_left.glb" -295.012512 0 -162.100006 2.38803196 1.36558402 0.261319011 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_wood_fence_kit15" 9 "assets/verda/urban/Walls & Fences/white_picket_fence/white_picket_fence_closed_left.glb" -292.6875 0 -162.100006 2.38803196 1.36558402 0.261319011 -0 255 255 255 255 80 80 80 255 1
@@ -15811,6 +15809,12 @@ ASSET "creator_urban_traffic_lights_street_light_kit882" 9 "assets/verda/urban/T
 ASSET "creator_city_marina_suda_kit1" 4 "assets/verda/city/civic/marina_suda.glb" 190 -38.5999985 2159.7251 28 9 47 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_marina_luma_kit1" 4 "assets/verda/city/civic/marina_luma.glb" 2257.625 -38.5999985 -400 28 10 43 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_marina_strando_kit1" 4 "assets/verda/city/civic/marina_strando.glb" 18.4449997 -38.5999985 -2690 18 10 34 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_home_garage_kit1" 0 "assets/verda/city/civic/home_garage.glb" -252 0 -137.350006 26.6000004 11.1999998 53.5999985 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_home_garage_door_kit1" 4 "assets/verda/city/civic/home_garage_door.glb" -252 0 -145.009995 12 6.5999999 0.239999995 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_boat_ramp_strando_kit1" 4 "assets/verda/city/civic/boat_ramp_strando.glb" -237.928802 -35.3600006 -2581.09399 12.1999998 7.94000006 88.3000031 195 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_boat_ramp_luma_kit1" 4 "assets/verda/city/civic/boat_ramp_luma.glb" 2141.38892 -35.5900002 -517.904297 12.1999998 10.5299997 45.2999992 150 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_boat_ramp_suda_kit1" 4 "assets/verda/city/civic/boat_ramp_suda.glb" 29.0234299 -35.6299973 2130.68018 12.1999998 11.8699999 46.2999992 345 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_boat_ramp_roka_kit1" 4 "assets/verda/city/civic/boat_ramp_roka.glb" -2165.34497 -35.7199974 -26.25 12.1999998 9.80000019 47.2999992 270 255 255 255 255 80 80 80 255 1
 MARKER "creator_marker_loot_spawn_general_training" 0 4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_medical_training" 0 -4 0 8 0.5 0.5 0.5 0 1
 MARKER "creator_marker_loot_spawn_camp_training" 0 0 0 15 0.5 0.5 0.5 0 1

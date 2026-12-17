@@ -194,7 +194,7 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
             parsed.economy.wardrobe.push_back(std::move(clothes));
         } else if (token == "CAR") {
             std::string car;
-            if(version!=2 || parsed.economy.cars.size()>=16 || !(input >> std::quoted(car))) return fail();
+            if(version!=2 || parsed.economy.cars.size()>=40 || !(input >> std::quoted(car))) return fail();
             parsed.economy.cars.push_back(std::move(car));
         } else if (token == "WEARING") {
             if(version!=2 || !(input >> std::quoted(parsed.economy.wearing) >> std::quoted(parsed.economy.hat))) return fail();

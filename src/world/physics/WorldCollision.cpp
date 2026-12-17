@@ -503,7 +503,7 @@ bool WorldCollision::blocked_impl(
                 return false;
             }
             if(!asset.vehicle.definition.empty() || (!asset.model_path.empty() && asset.collision)) {
-                if(!asset.vehicle.definition.empty() && !asset.vehicle.enabled)return false;
+                if(!asset.vehicle.definition.empty() && (!asset.vehicle.enabled || !asset.collision))return false;   // (riding a trailer)
                 const float dx=position.x-asset.position.x,dz=position.z-asset.position.z;
                 const float reach=asset.size.x+asset.size.z+player_radius;if(std::abs(dx)>reach||std::abs(dz)>reach)return false;
                 const float yaw=asset.rotation_y*DEG2RAD;

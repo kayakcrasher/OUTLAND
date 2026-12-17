@@ -194,6 +194,7 @@ add_library(
     src/game/ranch/Ranches.cpp
     src/game/freight/Freight.cpp
     src/game/freight/Trucking.cpp
+    src/game/towing/Towing.cpp
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
     src/game/campaign/Chapters.cpp
@@ -691,6 +692,11 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_league_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_league_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_league_tests COMMAND outland_league_tests)
+    add_executable(outland_garage_ramp_tests tests/integration/world/test_garage_ramps.cpp)
+    target_link_libraries(outland_garage_ramp_tests PRIVATE outland_render)
+    target_compile_options(outland_garage_ramp_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_garage_ramp_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_garage_ramp_tests COMMAND outland_garage_ramp_tests)
     add_executable(outland_marina_tests tests/integration/world/test_marinas.cpp)
     target_link_libraries(outland_marina_tests PRIVATE outland_render)
     target_compile_options(outland_marina_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -871,6 +877,10 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_emergency_services_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_emergency_services_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_emergency_services_tests COMMAND outland_emergency_services_tests)
+    add_executable(outland_towing_tests tests/unit/towing/test_towing.cpp)
+    target_link_libraries(outland_towing_tests PRIVATE outland_render)
+    target_compile_options(outland_towing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_towing_tests COMMAND outland_towing_tests)
     add_executable(outland_fishing_tests tests/unit/fishing/test_fishing.cpp)
     target_link_libraries(outland_fishing_tests PRIVATE outland_render)
     target_compile_options(outland_fishing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

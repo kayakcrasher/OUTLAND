@@ -21,6 +21,10 @@ The rest of this page says "marina", "harbourmaster" and "valet" for short.
 - **In storage: up to 20 more.** Stored cars and boats aren't on the map, so nothing can happen to
   them.
 - Buying a car or a boat needs room out in the world. With 12 out already, put one away first.
+- **Garaĝo Okcidenta** (`docs/garage.md`): what you park inside your own garage doesn't count
+  toward the 12 out.
+- **On a trailer** (`docs/trailers.md`): keep a boat on her Verda Rimorko on land, or in a slip on
+  the water. Your choice when you buy her.
 
 ![The harbourmaster at the Suda Haveno kiosk's hatch](pics/marina-harbourmaster.jpg)
 
@@ -76,7 +80,7 @@ Boats can't be called. They're launched at a marina.
 - If a car or boat can't be put back where it was left (say a marina now stands over its berth),
   it isn't lost. It goes into storage: boats at the nearest marina, cars with the valet. A message
   says so.
-- The economy save takes up to 32 car lines (12 out, 20 stored).
+- The economy save takes up to 40 car lines (12 out, 20 stored, plus trailers).
 
 ## How it works (for the code)
 - `include/outland/world/Marina.hpp` (`world::marina`) holds the three marinas:

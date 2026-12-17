@@ -2,6 +2,8 @@
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/Marina.hpp"
+#include "outland/world/BoatRamps.hpp"
+#include "outland/world/HomeGarage.hpp"
 #include "outland/world/ParkingGarage.hpp"
 #include "outland/world/Ballparks.hpp"
 #include "outland/world/Highways.hpp"
@@ -4515,6 +4517,26 @@ void marinas(Kit& kit, world::VerdaRegion&) {
     }
 }
 
+// ------------------------------------------------------------------ Garaĝo Okcidenta
+// The garage for sale west of downtown (world::home_garage, docs/garage.md), its roller door down
+// in the doorway (the game raises it for its owner).
+void home_garage(Kit& kit, world::VerdaRegion&) {
+    namespace g = world::home_garage;
+    const float ground = world::terrain::TerrainHeight::sample(g::origin.x, g::origin.z);
+    if (kit.put(city + "civic/home_garage.glb", g::to_world({0, 0, 0}, ground), g::yaw, false)) ++kit.report.assets_garage;
+    if (kit.put(city + "civic/home_garage_door.glb", g::door(ground), g::yaw, false)) ++kit.report.assets_garage;
+}
+
+// ------------------------------------------------------------------ The boat ramps
+// A Lanĉejo in each coastal town (world::boat_ramps, docs/trailers.md): a concrete slipway into
+// the sea, solid (driven and walked on).
+void boat_ramps(Kit& kit, world::VerdaRegion&) {
+    for (const auto& r : world::boat_ramps::ramps) {
+        const std::string town(r.id.substr(r.id.find('_') + 1));
+        if (kit.put(city + "civic/boat_ramp_" + town + ".glb", r.origin, r.yaw, false)) ++kit.report.assets_ramps;
+    }
+}
+
 // ------------------------------------------------------------------ Kvartalo Verdana
 // The Verdan quarter: the two pockets inside La Levita's south curves, behind the suburbs' south
 // row (levelled now: layout::verdan_outside), built in Verda's own style (city kit verdan/).
@@ -4688,6 +4710,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     verdan_quarter(kit, region);
     // After those (new pieces only): the marinas.
     marinas(kit, region);
+    home_garage(kit, region);
+    boat_ramps(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);

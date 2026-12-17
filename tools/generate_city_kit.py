@@ -1578,6 +1578,147 @@ def truck_depot():
     return b
 
 
+# The player's garage in Verda City (world::home_garage; keep the numbers in step).
+HOME_W, HOME_D, HOME_H = 13.0, 17.0, 9.0          # half width, half depth, eaves
+HOME_DOOR, HOME_DOOR_H = 6.0, 6.6                 # the roller door: half width, height
+
+
+def home_garage():
+    """Garaĝo Okcidenta: the big private garage west of downtown (26 x 34 m, 9 m to the eaves),
+    room inside for the biggest thing on the island's roads - a big rig and its 53 ft trailer,
+    nose to tail - or a pickup and a boat on its trailer and a car or two besides. One wide
+    roller doorway in the front (-Z, 12 x 6.6 m; the door itself is civic/home_garage_door.glb,
+    which the game raises and lowers). Inside: a polished floor with painted bays, lamps under
+    the trusses, a workbench and tool wall, a tyre rack, a fuel bowser. Out front: a concrete
+    apron to the street and, by the door, the keypad post (the sale sign until it's bought)."""
+    b = Builder()
+    b.material("clad", stripes((86, 110, 96), (70, 92, 80), 6, 301), 1.0, 1.0)
+    b.material("inside", stripes((206, 208, 204), (190, 194, 190), 6, 303), 1.0, 1.0)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("ceiling", flat((160, 164, 166), 3), 3, 3)
+    b.material("floor", flat((126, 128, 126), 6), 3, 3)
+    b.material("slab", flat((156, 154, 148), 6), 3, 3)
+    b.material("line", flat((236, 236, 228), 2), 1, 1)
+    b.material("yellow", flat((232, 192, 40), 2), 1, 1)
+    b.material("hazard", stripes((222, 182, 30), (30, 30, 30), 6, 305), 1, 1)
+    b.material("steel", flat((84, 90, 96), 3), 2, 2)
+    b.material("trim", flat((214, 216, 210), 2), 1, 1)
+    b.material("lamp", flat((250, 246, 220), 1), 1, 1)
+    b.material("tyre", flat((28, 28, 30), 2), 1, 1)
+    b.material("red", flat((178, 34, 30), 3), 1, 1)
+    b.material("wood", wood(), 2, 2)
+    b.material("sign", flat((16, 128, 70), 2), 1, 1)
+    b.material("glass", flat((60, 86, 110), 2), 1, 1)
+    w, d, h, t, slab = HOME_W, HOME_D, HOME_H, .3, .06
+    wall_with_openings(b, 'x', -d, (-w, w), h, t, [(-HOME_DOOR, HOME_DOOR, 0, HOME_DOOR_H), (8.6, 9.8, 0, 2.2)], "clad", "inside", -1)
+    wall_with_openings(b, 'x', d, (-w, w), h, t, [], "clad", "inside", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), h, t, [(-8.0, -2.0, 4.6, 6.2), (2.0, 8.0, 4.6, 6.2)], "clad", "inside", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), h, t, [(-8.0, -2.0, 4.6, 6.2), (2.0, 8.0, 4.6, 6.2)], "clad", "inside", +1)
+    for x in (-w + .02, w - .02):
+        for z0 in (-8.0, 2.0):
+            b.solid((x - .02, 4.6, z0), (x + .02, 6.2, z0 + 6.0), "glass")             # high windows
+    # The roof: a shallow pitch over trusses, the eaves band and the gable trim.
+    b.box((-w - .3, h, -d - .3), (w + .3, h + .3, d + .3), {'+y': "roof", '-y': "ceiling", '+x': "trim", '-x': "trim", '+z': "trim", '-z': "trim"})
+    b.solid((-w - .32, h - .5, -d - .32), (w + .32, h, -d), "sign")                  # the green band over the door
+    for z in range(-15, 16, 5):
+        b.solid((-w + t, h - .9, z - .12), (w - t, h - .7, z + .12), "steel")         # trusses
+        for x in (-6.0, 0.0, 6.0):
+            b.solid((x - .5, h - 1.0, z - .18), (x + .5, h - .92, z + .18), "lamp")
+    b.box((-w + t, 0, -d + t), (w - t, slab, d - t), {'+y': "floor"})
+    # Painted bays: a long one down the middle (a rig and trailer), two either side.
+    for x in (-4.6, 4.6):
+        b.solid((x - .06, slab, -d + 2), (x + .06, slab + .005, d - 2), "line")
+    for x0, x1 in ((-w + t, -4.6), (4.6, w - t)):
+        b.solid((x0, slab, -.06), (x1, slab + .005, .06), "line")
+    b.solid((-HOME_DOOR - .15, 0, -d - .05), (-HOME_DOOR, HOME_DOOR_H, -d + t), "hazard")  # door jambs
+    b.solid((HOME_DOOR, 0, -d - .05), (HOME_DOOR + .15, HOME_DOOR_H, -d + t), "hazard")
+    b.solid((-HOME_DOOR - .2, HOME_DOOR_H, -d - .5), (HOME_DOOR + .2, HOME_DOOR_H + .7, -d), "steel")  # the door's drum box
+    for x in (-HOME_DOOR - .6, HOME_DOOR + .4):
+        b.solid((x, 0, -d - .6), (x + .2, 1.0, -d - .4), "yellow")                     # bollards
+    b.solid((8.6, 0, -d - .02), (9.8, 2.2, -d + .02), "wood")                          # the side door
+    # The back wall: a workbench, tool board and shelves; a tyre rack; a fuel bowser.
+    for x0 in (-9.0, -3.0):
+        b.solid((x0, slab, d - t - .9), (x0 + 5.0, 1.0, d - t - .05), "wood")
+        b.solid((x0, 1.4, d - t - .06), (x0 + 5.0, 2.8, d - t - .02), "steel")
+    for k in range(3):
+        b.solid((3.0, .5 + k * .8, d - t - .6), (8.5, .56 + k * .8, d - t - .05), "steel")    # shelving
+    for x in (3.0, 8.44):
+        b.solid((x, slab, d - t - .6), (x + .06, 2.2, d - t - .05), "steel")
+    for k in range(5):
+        for level in range(3):
+            y = slab + level * .32
+            b.solid((w - t - .9, y, -10.0 + k * .9 - .4), (w - t - .1, y + .3, -10.0 + k * .9 + .4), "tyre")
+    b.solid((w - t - 1.2, slab, 8.0), (w - t - .2, 1.6, 9.2), "red")                      # the bowser
+    b.solid((w - t - 1.25, 1.0, 8.4), (w - t - 1.2, 1.3, 8.8), "steel")
+    # Out front: the apron down to the street, and the keypad post by the door.
+    b.box((-HOME_DOOR - 3, 0, -d - 19), (HOME_DOOR + 3, .05, -d), {'+y': "slab"})
+    b.solid((HOME_DOOR + 1.0, 0, -d - 1.2), (HOME_DOOR + 1.2, 1.25, -d - 1.0), "steel")
+    b.solid((HOME_DOOR + .9, 1.0, -d - 1.25), (HOME_DOOR + 1.3, 1.45, -d - 1.15), "sign")
+    b.solid((-w + .5, h + .3, -d - .6), (-w + 7.5, h + 2.1, -d - .4), "sign")          # the board on the roof's edge
+    for x in (-w + 1.0, -w + 7.0):
+        b.solid((x, h + .3, -d - .45), (x + .12, h + .6, -d - .3), "steel")
+    return b
+
+
+def home_garage_door():
+    """The roller door of Garaĝo Okcidenta, closed: slats across the doorway (12 x 6.6 m). Its
+    origin is the doorway's foot at the middle; the game lowers it into place, or raises it."""
+    b = Builder()
+    b.material("door", stripes((150, 158, 160), (128, 136, 140), 3, 307), 1.0, 1.0)
+    b.material("rail", flat((84, 90, 96), 3), 1, 1)
+    b.solid((-HOME_DOOR, 0, -.06), (HOME_DOOR, HOME_DOOR_H, .06), "door")
+    b.solid((-HOME_DOOR, 0, -.1), (HOME_DOOR, .15, .1), "rail")
+    b.solid((-.5, .9, -.12), (.5, 1.0, -.06), "rail")                                   # the handle
+    return b
+
+
+# The boat ramps (world::boat_ramps; keep the numbers in step): a concrete slipway from the road
+# down into the sea, `length` long and falling `drop`, with a wooden jetty along its +x side.
+RAMP_HALF = 3.5
+
+
+def boat_ramp(length, drop, seed):
+    """A Lanĉejo: a ribbed concrete slipway 7 m wide from its top (the origin, on the land) down
+    `length` metres to 1.4 m under the sea, filled down below the ground either side; a wooden
+    jetty along the +x side from where the slipway meets the water out past its foot, on piles,
+    with cleats; a sign by the top. Trailers back down it; boats come off and go back on."""
+    b = Builder()
+    b.material("concrete", flat((168, 166, 158), 8, seed), 2, 2)
+    b.material("ribs", stripes((170, 168, 160), (138, 136, 130), 4, seed + 1), 1, 1)
+    b.material("side", flat((142, 140, 134), 6, seed + 2), 2, 2)
+    b.material("deck", wood(), 2, 2)
+    b.material("pile", flat((86, 70, 52), 4, seed + 3), 1, 1)
+    b.material("steel", flat((84, 90, 96), 3), 1, 1)
+    b.material("sign", flat((16, 128, 70), 2), 1, 1)
+    b.material("yellow", flat((232, 192, 40), 2), 1, 1)
+    base = -drop - 2.5
+    ramp(b, -RAMP_HALF, RAMP_HALF, length, 0.0, -drop, 0.0, base, "ribs", "side")
+    b.solid((-RAMP_HALF - .25, -drop - .5, -.3), (RAMP_HALF + .25, .12, 0), "side")      # the top kerb
+    for x in (-RAMP_HALF - .25, RAMP_HALF):
+        sloped_slab(b, x, x + .25, 0.0, length, .12, -drop + .12, .6, "concrete", "side")  # side kerbs
+    # The jetty: from where the slipway meets the water (the sea at -(drop - 1.4) under the top)
+    # out 8 m past its foot, its deck .7 m over the sea.
+    sea = -(drop - 1.4)
+    deck = sea + .7
+    z0 = max(2.0, length * (-deck) / drop)
+    z1 = length + 8.0
+    x0, x1 = RAMP_HALF + .3, RAMP_HALF + 2.1
+    b.box((x0, deck - .2, z0), (x1, deck, z1), {s: "deck" for s in ('+y', '-y', '+x', '-x', '+z', '-z')})
+    z = z0 + .3
+    while z < z1:
+        for x in (x0 + .15, x1 - .25):
+            b.solid((x, base, z - .1), (x + .2, deck + .25, z + .1), "pile")
+        z += 3.0
+    for zc in (z0 + 4, (z0 + z1) * .5, z1 - 1.5):
+        b.solid((x1 - .45, deck, zc - .2), (x1 - .25, deck + .12, zc + .2), "steel")       # cleats
+    # The sign by the top: a green board on two posts (and a yellow stripe), and two bollards.
+    for x in (-RAMP_HALF - 2.4, -RAMP_HALF - .9):
+        b.solid((x, 0, -2.2), (x + .12, 2.6, -2.08), "steel")
+    b.solid((-RAMP_HALF - 2.6, 1.6, -2.3), (-RAMP_HALF - .6, 2.7, -2.22), "sign")
+    b.solid((-RAMP_HALF - 2.6, 1.6, -2.31), (-RAMP_HALF - .6, 1.72, -2.3), "yellow")
+    return b
+
+
 def ramp(b, x0, x1, z_low, z_high, y_low, y_high, base, top, side):
     """A solid driving ramp across x0..x1: its surface rises from y_low at z_low to y_high at z_high
     (either way along z), filled down to `base`. Sides and the high end are walls."""
@@ -6881,6 +7022,12 @@ def kit():
         add(f"civic/ballpark_{team}.glb", ballpark(team), f"city_ballpark_{team}",
             f"Ballpark - La Verda Basballigo, club {team} colours (bleachers, dugouts, locker room)", "Building", 136, 140, 19.6)
     add("civic/parking_garage.glb", parking_garage(), "city_parking_garage", "Parkumejo Centra - multi-storey car park (drive up 4 levels), rooftop mansion for sale", "Building", 38.6, 32.6, 20.2)
+    add("civic/home_garage.glb", home_garage(), "city_home_garage", "Garaĝo Okcidenta - private garage, 26 x 34 m (a rig and trailer fit)", "Building", 26.6, 53.6, 11.2)
+    add("civic/home_garage_door.glb", home_garage_door(), "city_home_garage_door", "Garaĝo Okcidenta's roller door (closed)", "BuildingPart", 12, .24, 6.6)
+    # (world::boat_ramps: length, drop - keep in step.)
+    for town, length, drop, seed in (("strando", 78.0, 2.74, 941), ("luma", 35.0, 5.33, 943), ("suda", 36.0, 6.67, 945), ("roka", 37.0, 4.60, 947)):
+        add(f"civic/boat_ramp_{town}.glb", boat_ramp(length, drop, seed), f"city_boat_ramp_{town}",
+            f"Lanĉejo - boat ramp and jetty ({town})", "BuildingPart", 2 * RAMP_HALF + 5.2, length + 10.3, drop + 5.2)
     add("civic/truck_depot.glb", truck_depot(), "city_truck_depot", "Verda Transporto - truck depot with office", "Building", 38, 31, 9)
     add("civic/gun_shop.glb", gun_shop(), "city_gun_shop", "Armilejo - gun shop (modular, enterable, flags and Armo the armadillo mascot on the roof)", "Building", 12.2, 9.2, 12.6)
     add("props/armo_plush.glb", armo_plush(), "city_armo_plush", "Armo plush - the Armilejo armadillo as a soft toy", "BuildingPart", 6.22, 3.61, 4.95)

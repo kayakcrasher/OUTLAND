@@ -41,7 +41,7 @@ inline constexpr const char* box_trailer = "assets/verda/vehicles/runtime/traile
 inline constexpr const char* cattle_trailer = "assets/verda/vehicles/runtime/trailer_cattle.glb";
 
 // What a stop is (FreightStop::ranch when not a ranch's index).
-inline constexpr int stop_town = -1, stop_stockyard = -2, stop_cattle_quay = -3, stop_cargo_quay = -4, stop_depot = -5;
+inline constexpr int stop_town = -1, stop_stockyard = -2, stop_cattle_quay = -3, stop_cargo_quay = -4, stop_depot = -5, stop_ramp = -6;
 
 struct FreightStop {
     std::string name;     // town or ranch
@@ -68,6 +68,11 @@ struct Rig {
     int deliveries{0};
     Vector3 position{};
     float yaw{0};
+    // A boat hauler (add_haulers): a pickup towing a boat on a trailer (game::towing) - the boat's
+    // model, drawn on the bunks, and how far her keel is under her model's origin.
+    bool hauler{false};
+    std::string cargo;
+    float cargo_keel{0};
 };
 
 struct TrailerPose {
@@ -75,6 +80,8 @@ struct TrailerPose {
     std::string model;
     Vector3 centre{};             // on the ground under the trailer's middle
     float yaw{0}, pitch{0};       // degrees
+    std::string cargo;            // a boat on it (a hauler's), drawn on the bunks; "" none
+    float cargo_keel{0};
 };
 
 struct RigDriver { std::string vehicle, character; bool hat{false}; };
@@ -88,6 +95,11 @@ public:
     // ranches' gates and the stockyard. False if there is nothing to run.
     bool build(const world::VerdaRegion& region, const vehicles::VehicleSystem& cars, const transit::BusLine& buses,
                const ranch::Ranches* ranches, const characters::CharacterRegistry* characters, std::uint64_t seed);
+    // The boat haulers (docs/trailers.md): islanders' pickups towing their boats on trailers
+    // between the boat ramps (world::boat_ramps with a road) and the towns, pulling up at each
+    // ramp's top. Their pickups are made here (and taken away again by stop()). After build(),
+    // before start(). How many.
+    int add_haulers(world::VerdaRegion& region, vehicles::VehicleSystem& cars, const characters::CharacterRegistry* characters, std::uint64_t seed);
     void start(world::VerdaRegion& region, vehicles::VehicleSystem& cars);
     void stop(world::VerdaRegion& region, vehicles::VehicleSystem& cars);
     void update(float dt, world::VerdaRegion& region, vehicles::VehicleSystem& cars, Vector3 player,
@@ -123,7 +135,9 @@ private:
     std::vector<Rig> rigs_;
     // kingpin.y and axles.y: the surface under each end, as the vehicles find it (a ring bridge's deck,
     // a garage floor, the ground) - not the bare terrain, or a trailer on a bridge is drawn under it.
-    struct Hitch { std::string model; Vector3 kingpin{}, axles{}; bool placed{false}, dropped{false}; };
+    // (A hauler's trailer hangs on a ball, not a fifth wheel: its pin is the coupler - game::towing.)
+    struct Hitch { std::string model; Vector3 kingpin{}, axles{}; bool placed{false}, dropped{false}; bool ball{false};
+                   std::string cargo; float cargo_keel{0}; };
     std::map<std::string, Hitch> hitches_;   // per semi
     bool running_{false};
     int reversals_{0};

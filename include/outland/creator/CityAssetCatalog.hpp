@@ -123,6 +123,24 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_parking_garage", .name = "Parkumejo Centra - multi-storey car park (drive up 4 levels), rooftop mansion for sale", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/parking_garage.glb", .thumbnail_path = "", .footprint = {38.60F, 32.60F, 20.20F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_home_garage", .name = "Garaĝo Okcidenta - private garage, 26 x 34 m (a rig and trailer fit)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/home_garage.glb", .thumbnail_path = "", .footprint = {26.60F, 53.60F, 11.20F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_home_garage_door", .name = "Garaĝo Okcidenta's roller door (closed)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/home_garage_door.glb", .thumbnail_path = "", .footprint = {12.00F, 0.24F, 6.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_boat_ramp_strando", .name = "Lanĉejo - boat ramp and jetty (strando)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/boat_ramp_strando.glb", .thumbnail_path = "", .footprint = {12.20F, 88.30F, 7.94F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_boat_ramp_luma", .name = "Lanĉejo - boat ramp and jetty (luma)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/boat_ramp_luma.glb", .thumbnail_path = "", .footprint = {12.20F, 45.30F, 10.53F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_boat_ramp_suda", .name = "Lanĉejo - boat ramp and jetty (suda)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/boat_ramp_suda.glb", .thumbnail_path = "", .footprint = {12.20F, 46.30F, 11.87F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_boat_ramp_roka", .name = "Lanĉejo - boat ramp and jetty (roka)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/civic/boat_ramp_roka.glb", .thumbnail_path = "", .footprint = {12.20F, 47.30F, 9.80F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_truck_depot", .name = "Verda Transporto - truck depot with office", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/truck_depot.glb", .thumbnail_path = "", .footprint = {38.00F, 31.00F, 9.00F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
