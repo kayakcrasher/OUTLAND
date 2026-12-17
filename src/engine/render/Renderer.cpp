@@ -967,6 +967,7 @@ void Renderer::run() {
     struct UncleRon { Vector3 at{}; float yaw{0}; bool placed{false}; } uncle_ron;
     constexpr int uncle_ron_bot=940001;
     constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
+    float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
     int ron_home=-1;                 // index into homes_for_sale
     // Uncle Dario, Ron's brother, heads La Verda Mano from its Verda City bar: the nephew who joins
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
@@ -9994,6 +9995,7 @@ void Renderer::run() {
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
             if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
         EndMode3D();
+        talk_lift=0;
         if(!direct_scene) {
             EndTextureMode();
             BeginDrawing();
@@ -10603,6 +10605,7 @@ void Renderer::run() {
                     }
                     if(!row.empty()) lines.push_back(row);
                     const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
+                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                     DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{12,16,12,255},.82F));
                     DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),Color{255,214,120,255});
                     DrawTextEx(font,line->speaker,{x+18,y+10},18,1,Color{255,214,120,255});
@@ -11058,6 +11061,7 @@ void Renderer::run() {
                 }
                 if(!row.empty()) rows.push_back(row);
                 const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
+                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                 DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{10,14,20,255},.84F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),accent);
                 DrawTextEx(font,speaker.c_str(),{x+18,y+10},18,1,accent);
@@ -11173,27 +11177,27 @@ void Renderer::run() {
                 const float alpha=std::clamp(career.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,career.message().c_str(),19,1).x;
                 const Color tint=career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255};
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
-                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-201)},19,1,Fade(tint,alpha));
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-static_cast<int>(talk_lift)-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
+                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)},19,1,Fade(tint,alpha));
             }
             if(mafio.message_time()>0) {
                 const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,mafio.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
-                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-235)},18,1,Fade(Color{255,215,170,255},alpha));
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-static_cast<int>(talk_lift)-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
+                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)},18,1,Fade(Color{255,215,170,255},alpha));
             }
             if(at_table) {
                 const char* line="E / USE: PLAY POKER WITH LA VERDA MANO (buy-in up to 300 kr)";
-                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
-                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-170,18,Color{120,230,150,255});
+                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-static_cast<int>(talk_lift)-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
+                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-static_cast<int>(talk_lift)-170,18,Color{120,230,150,255});
             }
         }
         if(train_ride.riding() && !map_screen.is_open()) {
             const std::string line=train_ride.status(GetTime());
             const Font& font=sign_renderer.font();
             const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{255,200,120,255});
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{255,200,120,255});
         }
         if(bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size()) && !map_screen.is_open()) {
             const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
@@ -11202,8 +11206,8 @@ void Renderer::run() {
                 (bus.dwell>0 ? "USE to get off here" : "USE at a stop to get off");
             const Font& font=sign_renderer.font();
             const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{150,220,255,255});
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{150,220,255,255});
         }
         if (interaction_remaining > 0) {
             // Word-wrapped to most of the screen's width, the last line where a single one sits.
@@ -11221,9 +11225,13 @@ void Renderer::run() {
                 at=end+1;
             }
             if(!current.empty()) lines.push_back(current);
-            const int top=screen_height-205-static_cast<int>(lines.size()-1)*22;
-            for(std::size_t i=0;i<lines.size();++i)
-                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
+            const int top=screen_height-static_cast<int>(talk_lift)-205-static_cast<int>(lines.size()-1)*22;
+            for(std::size_t i=0;i<lines.size();++i) {
+                // On a dark band: white words vanished against a white wall or the sky.
+                const float lw=MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x;
+                DrawRectangle(static_cast<int>(screen_width/2-lw/2-10),top+static_cast<int>(i)*22-2,static_cast<int>(lw+20),22,Fade(BLACK,.5F));
+                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-lw/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
+            }
         }
 
         // MENU (pause, settings, controls, save, quit); N still mutes.
