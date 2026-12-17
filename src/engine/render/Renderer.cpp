@@ -2988,7 +2988,8 @@ void Renderer::run() {
                     // The state prison's guards and inmates.
                     {
                         const Vector3 c=world::layout::prison_center;
-                        prison_yard.start({c.x,world::terrain::TerrainHeight::sample(c.x,c.z),c.z},world::layout::prison_yaw,session_seed,prison_body);
+                        prison_yard.start({c.x,world::terrain::TerrainHeight::sample(c.x,c.z),c.z},world::layout::prison_yaw,session_seed,prison_body,
+                                          island_life.empty() ? 12.0F : island_life.clock().hour());
                         for(const auto& p:prison_yard.people()) prison_spawn(p);
                         jail_terms.clear();jail_terms.seed(session_seed^0x9e3779b97f4a7c15ULL);
                     }
@@ -9468,7 +9469,7 @@ void Renderer::run() {
                             if(!who.empty()) tell("PRISON: "+who+" did the week and walked out of the gate",6,career.on_duty());
                         }
                     }
-                    prison_yard.update(dt);
+                    prison_yard.update(dt,island_life.empty() ? 12.0F : island_life.clock().hour());
                     // La Verda Basballigo: the games, as the island clock runs.
                     if(game::rules_for(game_mode).civilian_life && !league.fixtures().empty()) {
                         using namespace game::sports;
@@ -12586,6 +12587,12 @@ void Renderer::run() {
                 const float lw=MeasureTextEx(font,line.c_str(),18,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-292,static_cast<int>(lw+24),28,Fade(BLACK,.6F));
                 DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-287)},18,1,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255});
+                if(prison_until>=0 && !in_shu) {   // the prison's day: where everyone is now
+                    const std::string when=std::string("NOW: ")+game::law::phase_name(prison_yard.phase());
+                    const float ww=MeasureTextEx(font,when.c_str(),16,1).x;
+                    DrawRectangle(static_cast<int>(screen_width/2-ww/2-10),screen_height-318,static_cast<int>(ww+20),24,Fade(BLACK,.5F));
+                    DrawTextEx(font,when.c_str(),{screen_width/2-ww/2,static_cast<float>(screen_height-314)},16,1,Color{220,220,200,255});
+                }
             }
             // A line of talk in a box (the partner, a guard, the warden): who, what, and how to go on.
             const auto speech_box=[&](const std::string& speaker,const std::string& text,Color accent,const std::string& footer) {

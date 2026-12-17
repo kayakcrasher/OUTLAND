@@ -49,7 +49,7 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 
 Ŝtata Malliberejo was rebuilt as a full compound: 95 x 99 m, flat ground, centre (1290, 1290), turned 45°. `tools/generate_city_kit.py` `state_prison()` builds it from the `PRISON_*` constants, which mirror `world::prison` in `include/outland/world/StatePrison.hpp`. The game code reads the header, so any change to the layout has to be made in both places. In the compound's own frame, x runs across and z runs from the gate (−) to the back (+).
 
-**Status:** the buildings stand and can be walked in. The guards and inmates still stand where `PrisonYard` puts them: the towers, both sides of the gate, the yard patrols and the block's desk. Daily routines, workouts, yard fights, contraband and escapes are planned (see below).
+**Status:** the buildings stand and can be walked in, and the inmates and guards keep a daily routine (below). Workouts, yard fights, contraband and escapes are planned.
 
 - **Outside:** a chain-link outer fence with open gate leaves, a guard booth beside the road, and the intake point at the gate, where officers drop prisoners off. The access road from La Ringa ends there.
 - **Wall and towers:** a 6.5 m perimeter wall and four corner towers with searchlights and ladders. The gatehouse is a drive-through.
@@ -59,9 +59,27 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - **Mess hall (east):** walk-in, with a serving counter and six tables.
 - **Cell block (back):** a day room with steel tables, a TV, phones, the guard's desk and stairs. It has **sixteen cells** along the back wall, each with an open barred front, a bunk, a toilet and a shelf; the player's is cell 6. Walled off at the east end is the SHU: a red band, and two solitary cells behind shut steel doors.
 
+## The prison's day
+
+`game::law::PrisonYard` runs the day by the island clock (`phase_at()`). While you're doing time, the HUD shows what's on ("NOW: Yard time").
+
+| Time | Phase | Where the inmates are |
+|---|---|---|
+| 22:00-06:30 | Lights out | in their own cells |
+| 06:30-07:00, 21:30-22:00 | Count | at their cell doors, facing out |
+| 07:00-08:00, 12:00-13:00, 17:00-18:00 | Breakfast, lunch, dinner | the mess hall: through the serving counter, then a seat at the tables |
+| 08:00-12:00, 13:00-17:00 | Yard | gangs at the bleachers; the rest at the weights, the picnic tables or walking |
+| 18:00-21:30 | Free time | half in the day room (the tables, the TV, the phones), half in the yard |
+
+- Each inmate has a cell (two to a cell when the house is full), never the player's cell 6.
+- They walk between places through the doors: their cell's doorway, the cell block's yard door and the mess hall's door. When the bell goes they walk briskly; one stopped by the player (the snitch) waits first.
+- Guards: the towers, the gate and the block's desk stay at their posts. One guard walks the yard all day. The other, the rover, follows the inmates: the yard, the mess hall at meals, and the cell fronts at count, free time and lights out.
+- Not yet: the guards don't make the player keep the schedule.
+- Test: `tests/unit/law/test_prison_day.cpp` runs a whole day: everyone is in place for each phase, and nobody walks through a wall.
+
 ### Planned (not built yet)
 
-- Daily routine by the island clock: count, meals in the mess hall, yard time, lockdown at night. Gangs keep together in the yard, and guards patrol and answer fights.
+- Guards break up yard fights.
 - Workouts at the benches and bars, and fist fights in the yard.
 - Contraband: smuggled goods, cigarettes as money, cell searches, and the SHU if you're caught.
 - Escapes: the laundry truck, the drain to the culvert, guard keys. Getting out makes you wanted.
