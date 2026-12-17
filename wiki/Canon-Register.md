@@ -78,11 +78,10 @@ campaign outcome rather than fixed history.
 - Lighthouse keeping often passed between
   generations.
 
-## Awaiting Approval
+## Established Harbour Lore
 
-Requested by the creator (Dec 2026);
-the details below are provisional
-until approved:
+Requested and approved by the creator
+(Dec 2026):
 
 - Akvario de Suda Haveno was founded
   by Stefan Horvat in Suda Haveno's

@@ -127,7 +127,7 @@ Lanĉejo … with a boat on its trailer".
   - `tests/integration/world/test_garage_ramps.cpp`: the ramps.
 
 ## Not done yet
-- The name **Vojo al Lanĉejo** awaits the player's sign-off.
+- The name **Vojo al Lanĉejo** is approved.
 - The trailer has no lights that work, and no brakes of its own.
 - A boat can only come off at a ramp. Dropping her on dry land isn't allowed (she'd sit in the
   ground).

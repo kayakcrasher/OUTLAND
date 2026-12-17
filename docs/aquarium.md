@@ -5,8 +5,8 @@ tanks stand empty: the night the sea-water valve failed, every fish went down th
 Find them round the island and bring them home.
 
 Verdan (Esperanto) names, as players see them. The descriptions and prompts stay in English. The
-lore and the names were asked for by the player; the names still need their sign-off (see
-`wiki/Akvario-de-Suda-Haveno.md`, and `wiki/Canon-Register.md`, "Awaiting Approval").
+lore and the names were asked for and approved by the player (see
+`wiki/Akvario-de-Suda-Haveno.md`, and `wiki/Canon-Register.md`, "Established Harbour Lore").
 
 | In the game | Meaning |
 |---|---|

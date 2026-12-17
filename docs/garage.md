@@ -7,7 +7,7 @@ English:
 
 | In the game | Meaning |
 |---|---|
-| **Garaĝo Okcidenta** | "the west garage": the garage's name (needs the player's sign-off) |
+| **Garaĝo Okcidenta** | "the west garage": the garage's name |
 | **GARAĜO 100 000 kr** / **VIA GARAĜO** | its map mark, for sale / once it's yours |
 
 ## Where
@@ -42,7 +42,7 @@ English:
 ![Driving up to Garaĝo Okcidenta with a dinghy on the trailer; the door rolls up](pics/garage-drive-in.jpg)
 
 ## Domo ĉe la Maro and Garaĝo ĉe la Maro (Suda Haveno)
-Status: **built** (Explore). The names await the player's sign-off.
+Status: **built** (Explore). The names are approved.
 
 - **Domo ĉe la Maro** ("the house by the sea"): Verda City's old suburb house (the two-storey
   clapboard house of Okcidenta's east side, `tools/extract_house.py`) painted for the harbour:

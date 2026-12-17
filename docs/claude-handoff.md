@@ -15,8 +15,9 @@ plan.
   Claude-Session: https://claude.ai/code/session_01KP1htauWEY9RmRrMe31xLs
   ```
 - Docs rules: document what exists and mark its status. New names or lore need the player's
-  sign-off. All current names are approved, including Freŝa, the castle houses, the Domaro and
-  everything at the harbour.
+  sign-off. All current names are approved, including Freŝa, the castle houses, the Domaro,
+  everything at the harbour, the aquarium's people and lore, Domo/Garaĝo ĉe la Maro, Garaĝo
+  Okcidenta, Vojo al Lanĉejo and the fish names.
 - The player likes homemade (generated) assets more than downloaded ones. Bug reports come
   first, before planned work.
 

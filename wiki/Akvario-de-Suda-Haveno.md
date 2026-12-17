@@ -10,10 +10,8 @@ Suda Haveno" in Esperanto.
 It is owned and run by the
 Horvat family.
 
-*Lore status: requested by the creator
-(Dec 2026). The names Stefan, Ana and
-Nela Horvat, Eleanor Ashford and La
-Granda Forfluo await approval.*
+*Lore status: requested and approved
+by the creator (Dec 2026).*
 
 ## The founder
 

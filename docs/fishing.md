@@ -78,8 +78,7 @@ Sell the catch at the **Fiŝmerkato** on the Suda Haveno quay. Fish are food, so
 from the bag. Cooking at home is not built yet.
 
 The Esperanto names are what players see. The newer ones are playful: Marlupo is "sea wolf",
-Orbremo "gold bream", Diablofiŝo "devil fish", Sunfiŝo "sun fish". They need the player's
-sign-off.
+Orbremo "gold bream", Diablofiŝo "devil fish", Sunfiŝo "sun fish". The player approved them.
 
 | Fish | English | Where | Weight | Sells for |
 |---|---|---|---|---|
