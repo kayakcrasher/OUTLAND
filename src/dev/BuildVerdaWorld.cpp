@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
     for (const auto& door : report.radio_stations) std::cout << " (" << static_cast<int>(door.x) << ", " << static_cast<int>(door.z) << ")";
     std::cout << '\n';
     std::cout << "Espera Strando: " << report.strando_buildings << " buildings, " << report.strando_homes << " homes, " << report.beach_props
-              << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes\n";
+              << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes, " << report.backroad_signs << " road signs\n";
     std::cout << report.supermarkets.size() << " Freŝa supermarkets at";
     for (const auto& at : report.supermarkets) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
     std::cout << '\n';

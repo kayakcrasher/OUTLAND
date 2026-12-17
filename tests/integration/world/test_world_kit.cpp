@@ -69,6 +69,7 @@ int main() {
     std::cout << report.buildings << " buildings, " << report.assets << " pieces, " << report.skipped_lots << " skipped lots\n";
     for (const auto& p : report.skipped) std::cout << "  skipped lot " << p.x << ", " << p.z << '\n';
     check(report.missing.empty(), "every kit model is in the catalog");
+    check(report.backroad_signs == 2, "a Borda vojo sign at each end: " + std::to_string(report.backroad_signs));
     check(report.buildings >= 40 && report.assets > 400, "towns dressed: " + std::to_string(report.buildings));
     // A church in every town: Baptist chapels in the west, Orthodox churches in the east, both in Verda City.
     check(report.baptist_churches >= 3 && report.orthodox_churches >= 4,

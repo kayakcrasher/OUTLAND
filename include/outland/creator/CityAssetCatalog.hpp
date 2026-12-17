@@ -543,5 +543,8 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_beach_picnic_table", .name = "Picnic table", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/beach/picnic_table.glb", .thumbnail_path = "", .footprint = {1.80F, 1.60F, 0.78F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_country_borda_vojo_sign", .name = "Borda Vojo - the west coast road's painted welcome sign", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/country/borda_vojo_sign.glb", .thumbnail_path = "", .footprint = {3.00F, 0.30F, 3.05F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
 }
 }  // namespace outland::creator

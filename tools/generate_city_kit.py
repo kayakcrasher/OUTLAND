@@ -7397,6 +7397,71 @@ def mailbox(seed=491):
     return b
 
 
+class ImageFile:
+    """A texture painted outside this script (assets/source/...), embedded as it is."""
+    def __init__(self, path):
+        self.path = path
+
+    def encode(self):
+        return self.path.read_bytes()
+
+
+# The Borda vojo sign's outline in its face texture's 1200 x 640 measuring frame
+# (tools/prepare_borda_vojo_sign.py): the cream border's top (level shoulders, the arch over the
+# leaf) and bottom, x -> y, y down.
+BORDA_VOJO_TOP = ((0, 110), (60, 58), (500, 62), (530, 48), (565, 26), (610, 12), (700, 8), (745, 18),
+                  (780, 40), (805, 70), (1130, 80), (1198, 120))
+BORDA_VOJO_BOTTOM = ((0, 600), (40, 636), (1160, 632), (1198, 600))
+
+
+def borda_vojo_sign():
+    """"Borda Vojo", the west coast road's painted welcome board (its face toward +Z), on two
+    weathered posts: a green board with the road winding along the cliffs to the sea under the name,
+    a cream border, rusty bolts. Painted from assets/source/borda_vojo/concept.png."""
+    b = Builder()
+    source = ROOT / "assets" / "source" / "borda_vojo"
+    b.material("face", ImageFile(source / "face.png"), 1, 1)
+    b.material("post", ImageFile(source / "post.png"), .3, .6)
+    b.material("back", flat((46, 70, 56), 8, 811), .5, .5)
+    b.material("rim", flat((214, 200, 168), 10, 812), .2, .2)
+
+    def along(points, x):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            if x <= x1:
+                return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+        return points[-1][1]
+
+    fw, fh, width, base = 1198.0, 640.0, 3.0, 1.1
+    k = width / fw                       # metres per measuring pixel
+    front, back = .06, -.02              # the board 8 cm thick, its back just clear of the posts
+    def point(x, y, z):
+        return (-width / 2 + x * k, base + (fh - y) * k, z)
+    columns = 60
+    for c in range(columns):
+        x0, x1 = fw * c / columns, fw * (c + 1) / columns
+        t0, t1, b0, b1 = along(BORDA_VOJO_TOP, x0), along(BORDA_VOJO_TOP, x1), along(BORDA_VOJO_BOTTOM, x0), along(BORDA_VOJO_BOTTOM, x1)
+        u0, u1 = x0 / 1200, x1 / 1200
+        b.raw("face", [point(x0, b0, front), point(x1, b1, front), point(x1, t1, front), point(x0, t0, front)], (0, 0, 1),
+              [(u0, b0 / fh), (u1, b1 / fh), (u1, t1 / fh), (u0, t0 / fh)])
+        b.raw("back", [point(x1, b1, back), point(x0, b0, back), point(x0, t0, back), point(x1, t1, back)], (0, 0, -1),
+              [(1 - u1, b1 / fh), (1 - u0, b0 / fh), (1 - u0, t0 / fh), (1 - u1, t1 / fh)])
+        # The edge: along the top and along the bottom.
+        b.raw("rim", [point(x0, t0, front), point(x1, t1, front), point(x1, t1, back), point(x0, t0, back)], (0, 1, 0),
+              [(0, 0), (1, 0), (1, .4), (0, .4)])
+        b.raw("rim", [point(x1, b1, front), point(x0, b0, front), point(x0, b0, back), point(x1, b1, back)], (0, -1, 0),
+              [(0, 0), (1, 0), (1, .4), (0, .4)])
+    for x, side in ((0, -1), (fw, 1)):
+        top, bottom = along(BORDA_VOJO_TOP, x), along(BORDA_VOJO_BOTTOM, x)
+        quad = [point(x, bottom, back), point(x, bottom, front), point(x, top, front), point(x, top, back)]
+        if side > 0:
+            quad = [quad[1], quad[0], quad[3], quad[2]]
+        b.raw("rim", quad, (side, 0, 0), [(0, 0), (.4, 0), (.4, 1), (0, 1)])
+    # Two posts behind the board, standing above it as in the painting.
+    for px in (-.95, .95):
+        b.solid((px - .11, 0, -.24), (px + .11, 3.05, -.02), "post")
+    return b
+
+
 # ---------------------------------------------------------------- Porto Luma's arrivals
 # Where the island's ship lands its passengers (world::harbour): the brow down from her side, the
 # arrival hall on the quay, a zebra over the quay lane to the waiting area, and the port's gate.
@@ -9121,6 +9186,7 @@ def kit():
     add("beach/strando_pier.glb", strando_pier(gap=(162.4, 165.6)), "city_beach_strando_pier", "Espera Strando pier (200 m, head and shelter)", "BuildingPart", 20.0, 200.0, 15.8)
     add("beach/coin_viewer.glb", coin_viewer(), "city_beach_coin_viewer", "Coin-operated viewer", "BuildingPart", .4, .66, 1.42)
     add("beach/picnic_table.glb", picnic_table(), "city_beach_picnic_table", "Picnic table", "BuildingPart", 1.8, 1.6, .78)
+    add("country/borda_vojo_sign.glb", borda_vojo_sign(), "city_country_borda_vojo_sign", "Borda Vojo - the west coast road's painted welcome sign", "BuildingPart", 3.0, .3, 3.05)
     return pieces
 
 
