@@ -1194,6 +1194,37 @@ void Renderer::run() {
         DrawCube({0,.065F,.135F},.04F,.045F,.012F,gold);                 // the badge
         rlPopMatrix();
     };
+    // Picolando's cap: a red baseball cap, the front panel white with a little pizza on it, a red peak.
+    const auto draw_picolando_cap=[&](const characters::HeldGun& head) {
+        if(!head.hat) return;
+        const Vector3 up=Vector3Normalize(head.crown_up);
+        Vector3 forward=Vector3Subtract(head.crown_forward,Vector3Scale(up,Vector3DotProduct(head.crown_forward,up)));
+        if(Vector3Length(forward)<1e-3F) return;
+        forward=Vector3Normalize(forward);
+        const Vector3 right=Vector3CrossProduct(up,forward);
+        const Vector3 at=Vector3Subtract(Vector3Subtract(head.crown,Vector3Scale(up,.07F)),Vector3Scale(forward,.02F));
+        Matrix m=MatrixIdentity();
+        m.m0=right.x;m.m1=right.y;m.m2=right.z;m.m4=up.x;m.m5=up.y;m.m6=up.z;m.m8=forward.x;m.m9=forward.y;m.m10=forward.z;
+        m.m12=at.x;m.m13=at.y;m.m14=at.z;
+        rlPushMatrix();
+        rlMultMatrixf(MatrixToFloat(m));
+        const Color red{206,32,28,255},dark{150,22,20,255},white{244,242,236,255},cheese{255,210,70,255},pepperoni{168,34,28,255};
+        DrawCylinder({0,0,0},.113F,.11F,.045F,14,red);                  // the band
+        DrawCylinder({0,.045F,0},.11F,.075F,.045F,14,red);              // the crown, rounding over
+        DrawCylinder({0,.09F,0},.075F,.02F,.022F,14,red);
+        DrawSphere({0,.113F,0},.014F,dark);                             // the button on top
+        rlPushMatrix();rlTranslatef(0,.05F,.095F);rlRotatef(-18,1,0,0);
+        DrawCube({0,0,0},.11F,.075F,.012F,white);                       // the front panel
+        DrawCylinder({0,0,.007F},.022F,.022F,.004F,10,cheese);          // the pizza on it
+        DrawCube({-.008F,.006F,.01F},.007F,.007F,.003F,pepperoni);
+        DrawCube({.009F,-.005F,.01F},.007F,.007F,.003F,pepperoni);
+        rlPopMatrix();
+        rlPushMatrix();rlTranslatef(0,.008F,.13F);rlRotatef(-10,1,0,0);
+        DrawCube({0,0,0},.19F,.012F,.09F,red);                          // the peak
+        DrawCube({0,-.007F,0},.17F,.003F,.08F,dark);
+        rlPopMatrix();
+        rlPopMatrix();
+    };
     // The occupiers' steel helmet: an olive shell over the crown with a rim (built from parts).
     const auto draw_helmet=[&](const characters::HeldGun& head) {
         if(!head.hat) return;
@@ -1270,13 +1301,14 @@ void Renderer::run() {
     // foot soldiers' white shirt with the green hand, the officers' charcoal suit and green tie.
     // Every other gang in its own colours (gang_<n>_soldato/kapo): easy to pick out on the street.
     struct Outfits {
-        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{};   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
+        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{}, picolando{};   // picolando: the pizza clerks' red polo   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
         std::array<Texture2D,5> gang_soldato{},gang_kapo{};
         std::array<Texture2D,5> team{};   // La Verda Basballigo's jerseys (players and fans alike)
         ~Outfits() {
             if(soldato.id) UnloadTexture(soldato);
             if(occupier.id) UnloadTexture(occupier);
             if(clerk.id) UnloadTexture(clerk);
+            if(picolando.id) UnloadTexture(picolando);
             if(armo.id) UnloadTexture(armo);
             for(auto& t:team) if(t.id) UnloadTexture(t);
             if(kapo.id) UnloadTexture(kapo);
@@ -1295,6 +1327,7 @@ void Renderer::run() {
         outfits.kapo=load_outfit("assets/verda/characters/outfits/verda_mano_kapo.png");
         outfits.occupier=load_outfit("assets/verda/characters/outfits/rusa_soldato.png");   // the occupiers' camouflage
         outfits.clerk=load_outfit("assets/verda/characters/outfits/armilejo_clerk.png");
+        outfits.picolando=load_outfit("assets/verda/characters/outfits/picolando_clerk.png");
         outfits.armo=load_outfit("assets/verda/characters/outfits/armo_shirt.png");
         for(int k=0;k<5;++k) outfits.team[static_cast<std::size_t>(k)]=load_outfit(TextFormat("assets/verda/characters/outfits/team_%d_jersey.png",k));
         for(int g=1;g<5;++g) {
@@ -3019,11 +3052,7 @@ void Renderer::run() {
                                 const Vector3 at=floor_at(shops[k].at(-1.0F,0,1.15F));
                                 const float yaw=facing(at,shops[k].at(-1.0F,0,-1.2F));
                                 if(npcs.find_bot(id)>=0) {npcs.set_bot(id,at,yaw,100,characters::NpcState::Idle);continue;}
-                                std::string body="character_05";
-                                for(std::uint64_t n=0;n<40;++n)
-                                    if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,9300+k*17+n*13);
-                                       d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
-                                npcs.spawn_bot(id,body,at,yaw);
+                                npcs.spawn_bot(id,"character_07",at,yaw);   // the body the red polo is cut for
                             }
                         }
                         if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
@@ -9689,6 +9718,7 @@ void Renderer::run() {
         const auto draw_hat=[&](const characters::NpcInstance& actor,const characters::HeldGun& held) {
             if(actor.bot>=0 && ranches.vakero(actor.bot) && actor.state!=characters::NpcState::Dead) draw_cowboy_hat(held);
             if(actor.bot==chief_bot) draw_chief_cap(held);
+            if(actor.bot>=pizza_clerk_bot && actor.bot<pizza_clerk_bot+8 && actor.state!=characters::NpcState::Dead) draw_picolando_cap(held);
             if(actor.bot>=0 && endgame.soldier(actor.bot)) draw_helmet(held);
             if(actor.resident>=0 && actor.state!=characters::NpcState::Dead && services.trooper(actor.resident))
                 draw_cowboy_hat(held,"assets/verda/ranch/trooper_hat.glb");
@@ -9728,6 +9758,8 @@ void Renderer::run() {
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
                 // Armilejo's clerks in the chain's fatigues.
                 if(actor.bot>=gun_clerk_bot && actor.bot<gun_clerk_bot+64 && outfits.clerk.id) body.outfit=outfits.clerk.id;
+                // Picolando's clerks in the chain's red polo.
+                if(actor.bot>=pizza_clerk_bot && actor.bot<pizza_clerk_bot+8 && outfits.picolando.id) body.outfit=outfits.picolando.id;
                 // The Verdans in their own clothes.
                 if(actor.resident>=0 && actor.bot<0 && !island_life.empty()) {
                     const auto& people=island_life.island().residents;
