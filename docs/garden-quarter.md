@@ -40,7 +40,9 @@ Along the south side, from the avenue corner out to the plaza:
 **The bungalow** is the blend:
 - the shape is a Chicago brick bungalow: a storey and a half on a raised brick base, a three-sided bay beside the door, brick steps up to the porch, wide eaves under a low hipped roof with a dormer, and a chimney;
 - the finish is Verdan: pastel stucco (cream, sky, rose or sage) with brick quoins and a brick band under the eaves, a red, slate or brown roof, and flower boxes under the bay;
-- each stands back in a **front garden**, with a white picket fence along the walk, a gate on its path and a tree on the lawn, and a tree in the back garden.
+- each stands back in a **front garden**, with a white picket fence along the walk, a gate on its path and a tree on the lawn, and a tree in the back garden;
+- its windows are real openings with no glass (three down each side, two at the back, and the bay's three, the bay open to the front room), so you can see and shoot out;
+- out of the back door is an **open back deck** (no roof), level with the floor, on posts, with a white rail round it and steps down to the back garden. *Status: built (Dec 2026), from the player's request.*
 
 Every building is enterable. Island life fills the flats and bungalows: Verda City's population grows by two for each new home.
 
@@ -58,6 +60,10 @@ x 338–484, z −376 to −150).
 - **Streets:** an avenue at x = 366 (12 m) from the boulevard's cross street at z = −168 down to
   z = −364; cross streets at z = −280 and z = −364 (12 m) out to the suburbs' edge street, which
   now runs on to z = −364.
+- **Under the L:** an 8 m street from the east point of the ring round Placo Ĝardeno (314, −252)
+  runs under La Levita's east leg, between the bents at z −248.2 and the curve's at −264, to the
+  avenue at z = −255.5, about 3.3 m clear of the legs on each side. The garden quarter and the east blocks are one neighbourhood now, not two
+  dead ends. *Status: built (Dec 2026), from the player's report.*
 - **The block** (centre 406, −322): three-flats, walk-ups and a corner tavern on both faces, back
   to back across an alley, with cars parked at the kerb (the same builder as Norda Kvartalo's rows,
   `ChicagoRows`).

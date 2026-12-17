@@ -34,6 +34,7 @@ struct WorldKitReport {
     int county_roads{0}, county_homes{0}, county_donors{0}, village_buildings{0}, village_homes{0};   // Sovaĝejo's country (world::county)
     int baptist_churches{0}, orthodox_churches{0};   // game::culture::Faith: the west's chapels, the east's churches
     int street_lights{0};   // added by street_lighting() along dark town streets
+    int pavements{0};       // sidewalk pieces town_pavements() laid along built-up streets without one
     int retagged{0}; // purpose markers inside a model building (they retag it, not make a place)
     int cleared{0};  // older pieces removed where a town was rebuilt (Espera's and Suda Haveno's villages)
     bool hospital{false};

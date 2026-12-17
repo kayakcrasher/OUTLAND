@@ -3361,7 +3361,8 @@ def bungalow(colour, seed):
     """A Chicago bungalow in Verda's colours (front -Z, 9 x 15 m, enterable): a storey and a half on
     a raised brick base, pastel stucco walls with brick quoins and a brick band under the eaves, a
     three-sided bay to the left of the door, wide eaves under a low hipped roof with a dormer, brick
-    steps up to the porch, a stoop lamp, flower boxes under the windows."""
+    steps up to the porch, a stoop lamp, flower boxes under the windows. Its windows are open (no
+    glass: look out, shoot out), and out the back door an open deck with a rail and steps down."""
     wall, roof_colour = BUNGALOW_COLOURS[colour]
     b = Builder()
     north_glass(b)
@@ -3378,7 +3379,19 @@ def bungalow(colour, seed):
     b.material("bloom", flat((214, 70, 96), 10), 1, 1)
     b.material("leaf", flat((60, 120, 56), 8), 1, 1)
     b.material("lamp", flat((255, 236, 170), 2), 1, 1)
-    walk_in(b, w, d, [storey], base, ("stucco", "stucco", "stucco", "stucco"), "plaster", "floor", (.8, 2.0), (-.6, .6))
+    b.material("deck", wood(), 2, 2)
+    b.material("rail", flat((236, 232, 222), 3), 1, 1)
+    # Real windows, open to look and shoot through: three down each side, two at the back, and
+    # the bay's opening into the front room.
+    bx0, bx1, bd = -3.6, -.6, .9
+    sill, head = base + .8, base + 2.4
+    sides = [(z0, z0 + 1.6, sill, head) for z0 in (-4.5, -.5, 3.5)]
+    backs = [(-2.5, -1.0, sill, head), (1.5, 3.0, sill, head)]
+    walk_in(b, w, d, [storey], base, ("stucco", "stucco", "stucco", "stucco"), "plaster", "floor", (.8, 2.0), (-.6, .6),
+            openings=[(bx0 + .15, bx1 - .15, base + .2, top - .6)], back_openings=backs, side_openings=sides)
+    for face in (-w, w):
+        opening_trim(b, 'z', face, 1 if face > 0 else -1, sides, "trim")
+    opening_trim(b, 'x', d, 1, backs, "trim")
     # The raised base in brick all round, quoins at the corners, the band under the eaves.
     for lo, hi in (((-w - .03, 0, -d - .03), (w + .03, base, -d)), ((-w - .03, 0, d), (w + .03, base, d + .03)),
                    ((-w - .03, 0, -d), (-w, base, d)), ((w, 0, -d), (w + .03, base, d))):
@@ -3387,23 +3400,46 @@ def bungalow(colour, seed):
         for z, dz in ((-d - .04, .04), (d, .04)):
             b.solid((x, base, z), (x + .35, top, z + dz), "brick")
     b.solid((-w - .04, top - .45, -d - .04), (w + .04, top - .1, d + .04), "brick")
-    # The bay: three sides of glass and stucco left of the door.
-    bx0, bx1, bd = -3.6, -.6, .9
-    b.box((bx0, base, -d - bd), (bx1, top - .5, -d), {'-z': "stucco", '+x': "stucco", '-x': "stucco", '+y': "tiles"})
-    window_box(b, 'x', -d - bd, -1, bx0 + .5, bx1 - .5, base + .8, base + 2.4)
-    window_box(b, 'z', bx0, -1, -d - bd + .15, -d - .15, base + .8, base + 2.4)
-    window_box(b, 'z', bx1, 1, -d - bd + .15, -d - .15, base + .8, base + 2.4)
+    # The bay: three sides of stucco round open windows left of the door, its floor one with the
+    # front room's, a little hipped roof of tiles.
+    bt = .15
+    b.box((bx0, 0, -d - bd), (bx1, base + .2, -d), {'+y': "floor", '-z': "brick", '+x': "brick", '-x': "brick"})
+    bay_front = [(bx0 + .5, bx1 - .5, sill, head)]
+    bay_side = [(-d - bd + .2, -d - .1, sill, head)]
+    wall_with_openings(b, 'x', -d - bd, (bx0, bx1), top - .5, bt, bay_front, "stucco", "plaster", -1, base=base + .2)
+    wall_with_openings(b, 'z', bx0, (-d - bd + bt, -d), top - .5, bt, bay_side, "stucco", "plaster", -1, base=base + .2)
+    wall_with_openings(b, 'z', bx1, (-d - bd + bt, -d), top - .5, bt, bay_side, "stucco", "plaster", 1, base=base + .2)
+    opening_trim(b, 'x', -d - bd, -1, bay_front, "trim")
+    b.box((bx0 - .05, top - .5, -d - bd - .05), (bx1 + .05, top - .4, -d), {'+y': "tiles", '-y': "plaster", '-z': "trim", '+x': "trim", '-x': "trim"})
     b.solid((bx0 + .4, base + .55, -d - bd - .35), (bx1 - .4, base + .8, -d - bd), "brick")      # the flower box
     b.solid((bx0 + .45, base + .8, -d - bd - .3), (bx1 - .45, base + .95, -d - bd - .05), "leaf")
     for k in range(5):
         x = bx0 + .7 + k * .45
         b.solid((x, base + .9, -d - bd - .25), (x + .16, base + 1.02, -d - bd - .1), "bloom")
-    # Side and back windows.
-    for z0 in (-4.5, -.5, 3.5):
-        window_box(b, 'z', -w, -1, z0, z0 + 1.6, base + .8, base + 2.4)
-        window_box(b, 'z', w, 1, z0, z0 + 1.6, base + .8, base + 2.4)
-    window_box(b, 'x', d, 1, -2.5, -1.0, base + .8, base + 2.4)
-    window_box(b, 'x', d, 1, 1.5, 3.0, base + .8, base + 2.4)
+    # The back porch: an open deck off the back door (no roof), level with the floor, on posts,
+    # a white rail round it, steps down to the back garden.
+    fl = base + .2
+    px0, px1, pd = -2.6, 2.6, 2.6
+    b.box((px0, fl - .2, d), (px1, fl, d + pd), {'+y': "deck", '-y': "deck", '+x': "deck", '-x': "deck", '+z': "deck"})
+    for x in (px0, px1 - .16):
+        for z in (d + .1, d + pd - .16):
+            b.solid((x, 0, z), (x + .16, fl - .2, z + .16), "deck")
+    sw = .9   # the steps' half width, down the middle of the back
+    for x0, x1 in ((px0, -sw), (sw, px1)):
+        b.solid((x0, fl + .9, d + pd - .08), (x1, fl + .98, d + pd), "rail")
+        x = x0 + .05
+        while x < x1 - .02:
+            b.solid((x, fl, d + pd - .06), (x + .05, fl + .9, d + pd - .02), "rail")
+            x += .3
+    for xs in (px0, px1 - .08):
+        b.solid((xs, fl + .9, d + .05), (xs + .08, fl + .98, d + pd), "rail")
+        z = d + .2
+        while z < d + pd - .05:
+            b.solid((xs + .02, fl, z), (xs + .06, fl + .9, z + .05), "rail")
+            z += .3
+    risers = 5
+    for k in range(risers):
+        b.solid((-sw, 0, d + pd + k * .28), (sw, fl - (k + 1) * fl / (risers + 1), d + pd + (k + 1) * .28), "deck")
     # The porch: brick steps up to the door, a slab, a lamp beside the door.
     b.solid((.4, base - .05, -d - 1.4), (2.4, base, -d), "brick")
     for k in range(4):
@@ -3518,7 +3554,40 @@ def castle_house():
     top = base + sum(heights)
     slab = NORTH_SLAB
     upper = base + heights[0] + slab
-    walk_in(b, w, d, list(heights), base, ("ashlar",) * 4, "plaster", "floor", (-.65, .65), (-.55, .55), t=.3)
+    # The tall arched windows are real openings (look out, shoot out), and the French doors open
+    # onto the balcony: (axis, face, outward, centre, half) for each, both floors.
+    rows = ((base + slab + .7, base + slab + 2.5), (upper + .6, upper + 2.3))
+    arched = [('x', -d, -1, x, .32) for x in (-2.05, 2.3)] + [('z', -w, -1, z, .34) for z in (-1.2, 2.6)] + \
+             [('z', w, 1, z, .34) for z in (-.6, 2.8)] + [('x', d, 1, x, .34) for x in (-3.0, 3.0)]
+    cut = {key: [] for key in ('front', 'back', 'west', 'east')}
+    for y0, y1 in rows:
+        for axis, face, o, c, half in arched:
+            key = 'front' if axis == 'x' and o < 0 else 'back' if axis == 'x' else 'west' if o < 0 else 'east'
+            cut[key].append((c - half, c + half, y0, y1))
+    cut['front'].append((-.75, .75, upper, upper + 2.35))
+    walk_in(b, w, d, list(heights), base, ("ashlar",) * 4, "plaster", "floor", (-.65, .65), (-.55, .55), t=.3,
+            openings=cut['front'], back_openings=cut['back'], side_openings=cut['west'], east_openings=cut['east'])
+
+    def arch_head(axis, face, o, c, half, y1):
+        """Fill the top of a square-cut opening in stone, stepped to a round head (PSX-chunky)."""
+        lo, hi = sorted((face, face - o * .3))
+        spring, n = y1 - half, 5
+        for k in range(n):
+            y = spring + k * half / n
+            h = (y + half / n * .5) - spring
+            inset = half - math.sqrt(max(0.0, half * half - h * h))
+            for sx in (-1, 1):
+                a0, a1 = sorted((c + sx * half, c + sx * (half - inset)))
+                if a1 - a0 < .01:
+                    continue
+                if axis == 'x':
+                    b.solid((a0, y, lo), (a1, y + half / n, hi), "ashlar")
+                else:
+                    b.solid((lo, y, a0), (hi, y + half / n, a1), "ashlar")
+    for y0, y1 in rows:
+        for axis, face, o, c, half in arched:
+            arch_head(axis, face, o, c, half, y1)
+    arch_head('x', -d, -1, 0, .75, upper + 2.35)
     # The arch over the front door: stone stepped in to a round head, the leaf standing open inside,
     # a dressed-stone surround and a lantern either side.
     door_top = base + slab + 2.4
@@ -3543,7 +3612,6 @@ def castle_house():
         b.solid((x - .12, base + 1.95, -d - .38), (x + .12, base + 2.3, -d - .14), "lamp")
         b.solid((x - .15, base + 2.3, -d - .41), (x + .15, base + 2.38, -d - .11), "iron")
     # The French doors upstairs and the balcony on three stepped corbels.
-    arch_panel(b, "french", 0, -d, (0, -1), .75, upper, upper + 2.35)
     b.solid((-1.5, upper - .2, -d - 1.05), (1.5, upper, -d), "dressed")
     for x in (-1.15, 0, 1.15):
         b.solid((x - .14, upper - .45, -d - .9), (x + .14, upper - .2, -d), "dressed")
@@ -3562,8 +3630,7 @@ def castle_house():
             b.solid((sx * 1.45 - .015, upper, z - .015), (sx * 1.45 + .015, rail, z + .015), "iron")
     # Tall arched windows: the front either side, both sides, the back.
     def window(cx, cz, normal, half, y0, y1):
-        arch_panel(b, "leaded", cx, cz, normal, half, y0, y1)
-        nx, nz = normal
+        nx, nz = normal   # (the opening is cut; only its stone sill here)
         if nx:
             (x0, x1), (z0, z1) = sorted((cx, cx + nx * .18)), (cz - half - .1, cz + half + .1)
         else:
@@ -4130,6 +4197,23 @@ ARKADA_SCHEMES = {   # the west stairwell's render, the east one's
 }
 
 
+ARKADA_DOOR = 6.8      # each family's front and back door, this far either side of the party wall
+ARKADA_STAIR_Z0 = -3.5    # the flights run along Z from here, against the party wall
+
+
+def arkada_lane(sx, flight):
+    """X span of the lane flight `flight` climbs in, in the home on side sx (-1 west, +1 east):
+    two 1.3 m lanes against the party wall, the first flight in the inner one."""
+    inner = .125 + 1.3 * (flight % 2)
+    return tuple(sorted((sx * inner, sx * (inner + 1.3))))
+
+
+def arkada_flight_z(flight, heights):
+    """Z span of a flight: 0.2 m risers, 0.28 m treads; even flights climb +Z, odd ones -Z."""
+    run = int(round(heights[flight] / .2)) * .28
+    return ARKADA_STAIR_Z0, ARKADA_STAIR_Z0 + run
+
+
 def arkada_bloko(scheme, seed):
     """Arkada Bloko: the Verdan housing block (front -Z, 30.6 x 12 m, four storeys, enterable). Two
     stairwells' worth of flats, each half rendered in its own colour, over an arcade - ten square
@@ -4169,20 +4253,117 @@ def arkada_bloko(scheme, seed):
     b.material("lamp", flat((255, 236, 170), 2), 1, 1)
     b.material("leaf", flat((60, 120, 56), 8), 1, 1)
     b.material("bloom", flat((214, 60, 70), 10), 1, 1)
-    walk_in(b, w, d, heights, base, ("render_a", "render_a", "render_a", "render_b"), "plaster", "floor", (-.9, .9), (-.7, .7))
-    # The east half in its own colour (a skin over the render), front and back, above the arcade.
-    b.box((0, levels[1], -d - .02), (w, top, -d), {'-z': "render_b"})
-    b.box((0, 0, d), (w, top, d + .02), {'+z': "render_b"})
+    b.material("dark_wood", flat((92, 62, 40), 6), 1, 1)
+    b.material("linen", flat((232, 226, 210), 4), 1, 1)
+    b.material("quilt_a", flat(left, 8), 1, 1)
+    b.material("quilt_b", flat(right, 8), 1, 1)
+    b.material("counter", flat((196, 190, 178), 4), 1, 1)
+    b.material("stair", flat((96, 84, 72), 5), 1, 1)
     render = lambda x: "render_b" if x > 0 else "render_a"
+    centres = [-w + bay * (i + .5) for i in range(bays)]
+    t, door_c = .25, ARKADA_DOOR
+    # Two family homes side by side, a party wall between them (x = 0): each its own front door
+    # under an arch, its own back door, its own stairs up four floors. Every window is a real
+    # opening (no glass) to look out of and shoot out of; the French windows open onto the
+    # terrace over the arcade and onto the balconies.
+    front, back, ends = {-1: [], 1: []}, {-1: [], 1: []}, []
+    for sx in (-1, 1):
+        dc = sx * door_c
+        front[sx].append((dc - .9, dc + .9, base + slab, base + slab + 2.4))
+        back[sx].append((dc - .7, dc + .7, base + slab, base + slab + 2.3))
+    for i, c in enumerate(centres):
+        if abs(c) < 1:
+            continue
+        sx = 1 if c > 0 else -1
+        if abs(abs(c) - door_c) > 1:
+            front[sx].append((c - .75, c + .75, base + 1.2, base + 2.9))
+            back[sx].append((c - .6, c + .6, base + 1.2, base + 2.8))
+        for f in (1, 2, 3):
+            y = levels[f]
+            back[sx].append((c - .6, c + .6, y + .95, y + 2.45))
+            if f == 1 or (i + f) % 2 == 0:
+                front[sx].append((c - .6, c + .6, y + slab + .05, y + 2.55))
+            else:
+                front[sx].append((c - .6, c + .6, y + .9, y + 2.5))
+    for f in range(4):
+        for zc in (-2.6, 2.6):
+            ends.append((zc - .55, zc + .55, levels[f] + 1.0, levels[f] + 2.4))
+    for sx in (-1, 1):
+        span = (-w, -t / 2) if sx < 0 else (t / 2, w)
+        wall_with_openings(b, 'x', -d, span, top, t, front[sx], render(sx), "plaster", -1)
+        wall_with_openings(b, 'x', d, span, top, t, back[sx], render(sx), "plaster", 1)
+        wall_with_openings(b, 'z', sx * w, (-d + t, d - t), top, t, ends, render(sx), "plaster", sx)
+        opening_trim(b, 'x', -d, -1, [o for o in front[sx] if o[2] > base + .5], "trim")
+        opening_trim(b, 'x', d, 1, [o for o in back[sx] if o[2] > base + .5], "trim")
+        opening_trim(b, 'z', sx * w, sx, ends, "trim")
+    b.solid((-t / 2, 0, -d), (t / 2, top, d), "render_a")   # the party wall, its ends in the facade
+    b.box((-t / 2 - .01, base + slab, -d + t), (t / 2 + .01, top, d - t), {'-x': "plaster", '+x': "plaster"})
+    # Floors: solid under the ground floor; each upper floor open over the flight that arrives at
+    # it, an iron rail round the hole; the roof slab.
+    b.box((-w + t, 0, -d + t), (w - t, base + slab, d - t), {'+y': "floor"})
+    for f in range(1, 5):
+        y = levels[f]
+        for sx in (-1, 1):
+            x0, x1 = (-w + t, -t / 2) if sx < 0 else (t / 2, w - t)
+            if f == 4:
+                b.box((x0, y, -d + t), (x1, y + slab, d - t), {'+y': "roof", '-y': "plaster"})
+                continue
+            hx0, hx1 = arkada_lane(sx, f - 1)
+            hz0, hz1 = arkada_flight_z(f - 1, heights)
+            slab_with_holes(b, x0, x1, -d + t, d - t, y, slab, [(hx0, hx1, hz0, hz1)], "floor", "plaster")
+            # The rail: along the hole's room side, and across the end the flight below starts at.
+            fy = y + slab
+            room = hx1 if sx > 0 else hx0
+            b.solid((room - .03, fy, hz0), (room + .03, fy + .95, hz1), "iron")
+            start = hz0 if (f - 1) % 2 == 0 else hz1
+            b.solid((hx0, fy, start - .03), (hx1, fy + .95, start + .03), "iron")
+    # The stairs: three switchback flights in each home, against the party wall.
+    for sx in (-1, 1):
+        for f in range(3):
+            x0, x1 = arkada_lane(sx, f)
+            n = int(round(heights[f] / .2))
+            rise = heights[f] / n
+            foot = levels[f] + slab
+            z0, z1 = arkada_flight_z(f, heights)
+            for k in range(n):
+                za = z0 + k * .28 if f % 2 == 0 else z1 - (k + 1) * .28
+                b.solid((x0, foot, za), (x1, foot + (k + 1) * rise - (slab if k == n - 1 else 0), za + .28), "stair")
+    # Three generations to a house: a long family table and the kitchen on the ground floor, beds
+    # and a wardrobe on every floor upstairs.
+    for sx in (-1, 1):
+        def span(a, c):
+            return min(sx * a, sx * c), max(sx * a, sx * c)
+        fy = base + slab
+        tx0, tx1 = span(4.5, 10.5)
+        b.solid((tx0, fy + .7, -.6), (tx1, fy + .76, .6), "dark_wood")
+        for xx in (tx0 + .1, tx1 - .18):
+            for zz in (-.5, .42):
+                b.solid((xx, fy, zz), (xx + .08, fy + .7, zz + .08), "dark_wood")
+        for zz in (-1.35, 1.0):
+            b.solid((tx0 + .3, fy + .42, zz), (tx1 - .3, fy + .47, zz + .35), "dark_wood")
+            for xx in (tx0 + .4, tx1 - .5):
+                b.solid((xx, fy, zz + .1), (xx + .1, fy + .42, zz + .25), "dark_wood")
+        kx0, kx1 = span(9.5, 14.6)
+        b.solid((kx0, fy, d - t - .65), (kx1, fy + .9, d - t), "counter")
+        for f in (1, 2, 3):
+            fy = levels[f] + slab
+            for bx in (5.2, 10.4):
+                x0, x1 = span(bx, bx + 1.9)
+                b.solid((x0, fy, 3.4), (x1, fy + .42, d - t - .1), "dark_wood")
+                b.solid((x0 + .05, fy + .42, 3.45), (x1 - .05, fy + .55, d - t - .6), "quilt_b" if sx > 0 else "quilt_a")
+                b.solid((x0 + .1, fy + .42, d - t - .6), (x1 - .1, fy + .6, d - t - .15), "linen")
+                b.solid((x0, fy, d - t - .1), (x1, fy + 1.0, d - t), "dark_wood")
+            wx0, wx1 = span(13.4, w - t)
+            b.solid((wx0, fy, -1.0), (wx1, fy + 2.0, 1.0), "dark_wood")
     # Star tiles round the foot (whole under the door sills, round the doors above).
     band, sill = base + 1.0, base + slab
-    for z, side, gap in ((-d - .03, '-z', (-.9, .9)), (d + .02, '+z', (-.7, .7))):
+    for z, side, half in ((-d - .03, '-z', .9), (d + .02, '+z', .7)):
         b.box((-w - .03, 0, z), (w + .03, sill, z + .03), {side: "kaheloj"})
-        b.box((-w - .03, sill, z), (gap[0], band, z + .03), {side: "kaheloj"})
-        b.box((gap[1], sill, z), (w + .03, band, z + .03), {side: "kaheloj"})
+        cuts = [-w - .03, -door_c - half, -door_c + half, door_c - half, door_c + half, w + .03]
+        for k in (0, 2, 4):
+            b.box((cuts[k], sill, z), (cuts[k + 1], band, z + .03), {side: "kaheloj"})
     for x, side in ((-w - .03, '-x'), (w, '+x')):
         b.box((x, 0, -d), (x + .03, band, d), {side: "kaheloj"})
-    centres = [-w + bay * (i + .5) for i in range(bays)]
     # The arcade: paving, ten piers and nine arches, tiles round the piers' feet, its ceiling,
     # and the first floor's terrace on top behind an iron railing.
     az = -d - 3.0
@@ -4205,46 +4386,33 @@ def arkada_bloko(scheme, seed):
         b.solid((x - .02, rail, az + .04), (x + .02, rail + .95, az + .08), "iron")
         x += .5
     star(b, "star", 0, base + 3.0, -d - .04, .34, .14)
-    b.solid((1.15, base + 2.0, -d - .16), (1.35, base + 2.3, -d), "lamp")
-    b.solid((-1.35, base + 2.0, -d - .16), (-1.15, base + 2.3, -d), "lamp")
-    # The ground floor's windows behind the arcade, and at the back.
-    for c in centres:
-        if abs(c) > 1:
-            window_box(b, 'x', -d - .03, -1, c - .75, c + .75, base + 1.2, base + 2.9)
-            shutters(b, 'x', -d - .03, -1, c - .75, c + .75, base + 1.2, base + 2.9)
-            window_box(b, 'x', d + .02, 1, c - .6, c + .6, base + 1.2, base + 2.8)
-    # Upstairs: French windows onto the terrace on the first floor; on the second and third tall
-    # windows, every other one onto a little balcony; shutters everywhere, plain windows at the back.
-    for f in (1, 2, 3):
+    for dc in (-door_c, door_c):   # a lamp beside each family's door
+        b.solid((dc + 1.15, base + 2.0, -d - .16), (dc + 1.35, base + 2.3, -d), "lamp")
+        b.solid((dc - 1.35, base + 2.0, -d - .16), (dc - 1.15, base + 2.3, -d), "lamp")
+    # Shutters beside the front and end windows; the balconies' stone, iron and geraniums.
+    for sx in (-1, 1):
+        for a0, a1, y0, y1 in front[sx]:
+            if y0 > base + .5:
+                shutters(b, 'x', -d - .03, -1, a0, a1, y0, y1)
+        for a0, a1, y0, y1 in ends:
+            shutters(b, 'z', sx * w, sx, a0, a1, y0, y1)
+    for f in (2, 3):
         y = levels[f]
         for i, c in enumerate(centres):
-            window_box(b, 'x', d + .02, 1, c - .6, c + .6, y + .95, y + 2.45)
-            balcony = f > 1 and (i + f) % 2 == 0
-            if f == 1 or balcony:
-                y0, y1 = y + slab + .05, y + 2.55
-            else:
-                y0, y1 = y + .9, y + 2.5
-            window_box(b, 'x', -d - .02, -1, c - .6, c + .6, y0, y1)
-            shutters(b, 'x', -d - .02, -1, c - .6, c + .6, y0, y1)
-            if balcony:
-                b.solid((c - 1.05, y, -d - .9), (c + 1.05, y + .16, -d), "stone")
-                b.solid((c - 1.05, y + 1.0, -d - .9), (c + 1.05, y + 1.06, -d - .84), "iron")
-                for sx in (-1, 1):
-                    b.solid((c + sx * 1.05 - .03, y + .16, -d - .9), (c + sx * 1.05 + .03, y + 1.06, -d), "iron")
-                for k in range(9):
-                    xx = c - .95 + k * .2375
-                    b.solid((xx - .015, y + .16, -d - .88), (xx + .015, y + 1.0, -d - .85), "iron")
-                b.solid((c - .9, y + 1.06, -d - .95), (c + .9, y + 1.26, -d - .75), "terracotta")
-                b.solid((c - .88, y + 1.26, -d - .93), (c + .88, y + 1.42, -d - .77), "leaf")
-                for k in range(5):
-                    xx = c - .75 + k * .36
-                    b.solid((xx, y + 1.36, -d - .92), (xx + .14, y + 1.48, -d - .8), "bloom")
-    for f in range(4):
-        y = levels[f]
-        for face, o in ((-w, -1), (w, 1)):
-            for zc in (-2.6, 2.6):
-                window_box(b, 'z', face, o, zc - .55, zc + .55, y + 1.0, y + 2.4)
-                shutters(b, 'z', face, o, zc - .55, zc + .55, y + 1.0, y + 2.4)
+            if abs(c) < 1 or (i + f) % 2:
+                continue
+            b.solid((c - 1.05, y, -d - .9), (c + 1.05, y + .16, -d), "stone")
+            b.solid((c - 1.05, y + 1.0, -d - .9), (c + 1.05, y + 1.06, -d - .84), "iron")
+            for sx in (-1, 1):
+                b.solid((c + sx * 1.05 - .03, y + .16, -d - .9), (c + sx * 1.05 + .03, y + 1.06, -d), "iron")
+            for k in range(9):
+                xx = c - .95 + k * .2375
+                b.solid((xx - .015, y + .16, -d - .88), (xx + .015, y + 1.0, -d - .85), "iron")
+            b.solid((c - .9, y + 1.06, -d - .95), (c + .9, y + 1.26, -d - .75), "terracotta")
+            b.solid((c - .88, y + 1.26, -d - .93), (c + .88, y + 1.42, -d - .77), "leaf")
+            for k in range(5):
+                xx = c - .75 + k * .36
+                b.solid((xx, y + 1.36, -d - .92), (xx + .14, y + 1.48, -d - .8), "bloom")
     # The frieze of star tiles under the cornice, front and back; the cornice; the green roof;
     # chimneys; a belvedere over each end.
     for z, side in ((-d - .04, '-z'), (d + .02, '+z')):
@@ -5411,13 +5579,16 @@ NORTH_SLAB = .2
 NORTH_LANE = 1.3                 # each of a stair's two lanes (switchback flights)
 
 
-def walk_in(b, w, d, heights, base, faces, inner, floor_mat, door, back_door=None, openings=(), t=.25):
+def walk_in(b, w, d, heights, base, faces, inner, floor_mat, door, back_door=None, openings=(), t=.25, back_openings=(), side_openings=(),
+            east_openings=None):
     """Make a Norda Kvartalo building enterable: hollow walls from the ground (front at -Z) with a
     front door and a back door on the bottom storey, a floor on each storey (the first at `base`,
     solid below it), switchback stairs up the +X wall - flight s from floor s to floor s + 1 in lane
     s % 2, 0.2 m risers and 0.28 m treads, each floor open over the flight that arrives at it - and
     the roof slab. heights: each storey's height, bottom up. faces: the walls' outer materials
-    (front, back, -x side, +x side). openings: more front openings (x0, x1, y0, y1).
+    (front, back, -x side, +x side). openings: more front openings (x0, x1, y0, y1); back_openings
+    the same on the back wall; side_openings (z0, z1, y0, y1) on both side walls, or on the -x one
+    only when east_openings gives the +x wall's.
     Returns (the first flight's lane centre x, where it starts z, its run, the floors' tops)."""
     slab = NORTH_SLAB
     b.material("stair", flat((96, 84, 72), 5), 1, 1)
@@ -5427,11 +5598,11 @@ def walk_in(b, w, d, heights, base, faces, inner, floor_mat, door, back_door=Non
     top = levels[-1]
     front, back, west, east = faces
     fo = [(door[0], door[1], base + slab, base + slab + 2.4)] + list(openings)
-    bo = [(back_door[0], back_door[1], base + slab, base + slab + 2.3)] if back_door else []
+    bo = ([(back_door[0], back_door[1], base + slab, base + slab + 2.3)] if back_door else []) + list(back_openings)
     wall_with_openings(b, 'x', -d, (-w, w), top, t, fo, front, inner, -1)
     wall_with_openings(b, 'x', d, (-w, w), top, t, bo, back, inner, +1)
-    wall_with_openings(b, 'z', -w, (-d + t, d - t), top, t, [], west, inner, -1)
-    wall_with_openings(b, 'z', w, (-d + t, d - t), top, t, [], east, inner, +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), top, t, list(side_openings), west, inner, -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), top, t, list(side_openings if east_openings is None else east_openings), east, inner, +1)
     lane = lambda f: (w - t - NORTH_LANE * (1 + f % 2), w - t - NORTH_LANE * (f % 2))
     sz0 = -d + 2.5
     runs = [int(round(h / .2)) * .28 for h in heights]
@@ -6402,6 +6573,17 @@ def kristala_turo(seed=601):
             b.solid((x - .2, rt, z - .2), (x + .2, rt + 7, z + .2), "fin")
     b.solid((-4.4, rt + 7, -4.4), (4.4, rt + 7.4, 4.4), "gold")
     b.ring("fin", 0, 0, .8, .1, rt + 7.4, rt + 25, 8)
+    return b
+
+
+def sidewalk_strip(length, width=2.5):
+    """A town pavement piece (length along X, width along Z): pavers 0.15 m up with a kerb all round,
+    a skirt of kerb stone 0.5 m down so it sits on sloping ground without a gap under it."""
+    b = Builder()
+    b.material("pavers", pavers(), 3, 3)
+    b.material("curb", flat((150, 148, 142), 4), 3, 1)
+    h, w, top = length / 2, width / 2, .15
+    b.box((-h, -.5, -w), (h, top, w), {'+y': "pavers", '+x': "curb", '-x': "curb", '+z': "curb", '-z': "curb"})
     return b
 
 
@@ -7825,6 +8007,9 @@ def kit():
     for ident, w, d, what in (("clinic", 14, 18.2, "a clinic"), ("gun_shop", 13.2, 13.5, "an Armilejo"), ("pizzeria", 13.2, 11.2, "a Picolando")):
         add(f"ground/lot_{ident}.glb", paved_lot(w, d), f"city_lot_{ident}", f"Paved lot for {what} ({w:g} x {d:g} m)", "BuildingPart", w, d, .15)
     add("ground/sidewalk_block_68.glb", pad(68, "sidewalk"), "city_sidewalk_block_68", "Sidewalk Block 68 m", "BuildingPart", 68, 68, .15)
+    for length in (8, 4):
+        add(f"ground/sidewalk_strip_{length}.glb", sidewalk_strip(length), f"city_sidewalk_strip_{length}",
+            f"Sidewalk strip {length} x 2.5 m (town pavements)", "BuildingPart", length, 2.5, .15)
     add("ground/courthouse_square_68.glb", pad(68, "park"), "city_courthouse_square_68", "Courthouse Square Park 68 m", "BuildingPart", 68, 68, 4.6)
     add("ground/parking_lot_68.glb", pad(68, "parking"), "city_parking_lot_68", "Parking Lot 68 m", "BuildingPart", 68, 68, .15)
     add("ground/truck_park.glb", truck_park(), "city_truck_park", "Truck Park - 18 drive-in rig bays (84 x 32 m)", "BuildingPart", 84, 32, .16)

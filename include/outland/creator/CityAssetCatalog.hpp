@@ -435,6 +435,12 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_sidewalk_block_68", .name = "Sidewalk Block 68 m", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/ground/sidewalk_block_68.glb", .thumbnail_path = "", .footprint = {68.00F, 68.00F, 0.15F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_sidewalk_strip_8", .name = "Sidewalk strip 8 x 2.5 m (town pavements)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/sidewalk_strip_8.glb", .thumbnail_path = "", .footprint = {8.00F, 2.50F, 0.15F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_sidewalk_strip_4", .name = "Sidewalk strip 4 x 2.5 m (town pavements)", .category = CreatorAssetCategory::BuildingPart,
+        .model_path = "assets/verda/city/ground/sidewalk_strip_4.glb", .thumbnail_path = "", .footprint = {4.00F, 2.50F, 0.15F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_courthouse_square_68", .name = "Courthouse Square Park 68 m", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/ground/courthouse_square_68.glb", .thumbnail_path = "", .footprint = {68.00F, 68.00F, 4.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

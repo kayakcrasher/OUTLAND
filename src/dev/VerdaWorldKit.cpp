@@ -1,4 +1,5 @@
 #include "outland/dev/VerdaWorldKit.hpp"
+#include <unordered_map>
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/StatePrison.hpp"
@@ -3655,7 +3656,8 @@ void garden_quarter(Kit& kit, world::VerdaRegion& region) {
             ++piece;
             // (Fronts to the street, -z: yaw 0. A bungalow stands back in its front garden.)
             const Vector3 o = at(mid, front + setback);
-            if (!kit.claim({o.x, 0, o.z - (p.kind == 'B' ? 1.0F : 0.0F)}, p.width * .5F, half_d + (p.kind == 'B' ? 3.0F : 1.0F), 0)) continue;
+            // (A bungalow's lot: its front garden and steps, and its back deck and steps behind.)
+            if (!kit.claim({o.x, 0, o.z - (p.kind == 'B' ? 1.0F : 0.0F)}, p.width * .5F, half_d + (p.kind == 'B' ? 5.0F : 1.0F), 0)) continue;
             if (!kit.put(north + model + ".glb", o, 0)) continue;
             ++kit.report.garden_buildings;
             ++kit.report.buildings;
@@ -3685,12 +3687,12 @@ void garden_quarter(Kit& kit, world::VerdaRegion& region) {
             if (bungalow) {
                 // Its front garden: a white picket fence along the walk with a gate on its path (the
                 // door is at local x 1.4 - east of the middle on both sides), a tree on the lawn on
-                // the other side; a tree in the back garden.
+                // the other side; a tree in the back garden, clear of the back deck's steps.
                 const float fz = front + .6F;
                 fence(kit, {o.x - 5.0F, 0, fz}, {o.x + .5F, 0, fz}, {urban + "Walls & Fences/white_picket_fence/white_picket_fence_closed_left.glb"}, 2.38F, pick);
                 fence(kit, {o.x + 2.3F, 0, fz}, {o.x + 5.0F, 0, fz}, {urban + "Walls & Fences/white_picket_fence/white_picket_fence_closed_right.glb"}, 2.38F, pick + 1);
                 kit.tree({o.x - 3.0F, o.y, front + 2.8F});
-                kit.tree({o.x, o.y, o.z + half_d + 5.0F});
+                kit.tree({o.x - 3.0F, o.y, o.z + half_d + 5.5F});
             }
         }
         // Back gardens behind the row (trees), clear of the suburbs' houses behind.
@@ -3713,7 +3715,7 @@ void garden_quarter(Kit& kit, world::VerdaRegion& region) {
 // Chicago blocks beyond the L's east side, between it and the east suburbs' edge street
 // (layout::east_blocks_outside levels the land): an avenue in the line's lee at x = 366 from
 // the suburbs' north street up to a far street, and a street across at z = -280; the east suburbs'
-// edge street carried north to meet them. A whole block - an alley down the middle, rows of
+// edge street carried north to meet them, and a street under the L from Placo Ĝardeno's ring. A whole block - an alley down the middle, rows of
 // three-flats, walk-ups and corner taverns facing the streets both sides - and across the street
 // from it a row facing it with its back gardens to the suburbs; a pocket of trees between the block
 // and the edge street. Built last, so nothing else moves.
@@ -3722,12 +3724,18 @@ void east_blocks(Kit& kit, world::VerdaRegion& region) {
     if (!capital) return;
     const float ground = world::terrain::TerrainHeight::sample(0, 0);
     // (The avenue meets the suburbs' street in the 15.6 m gap between two of their north row's houses.)
-    constexpr float avenue_x = 366, edge_x = 476, mid_z = -280, far_z = -364, suburb_z = -168;
+    constexpr float avenue_x = 366, edge_x = 476, mid_z = -280, far_z = -364, suburb_z = -168, link_z = -255.5F;
     std::vector<world::Road> roads{
         {{avenue_x, 0, suburb_z}, {avenue_x, 0, far_z}, street, world::RoadType::Asphalt},
         {{avenue_x, 0, mid_z}, {edge_x, 0, mid_z}, street, world::RoadType::Asphalt},
         {{avenue_x, 0, far_z}, {edge_x, 0, far_z}, street, world::RoadType::Asphalt},
         {{edge_x, 0, suburb_z}, {edge_x, 0, far_z}, 8, world::RoadType::Asphalt},
+        // Strato Ĝardeno's link: from the east point of the ring round Placo Ĝardeno (garden_quarter:
+        // centre x 296, radius 18, on z -252) under La Levita - between the bents at z -248.2 and
+        // the curve's at -264, about 3.3 m clear of their legs - to the avenue, so the garden quarter and
+        // these blocks are one neighbourhood, not two dead ends.
+        {{314, 0, -252}, {324, 0, link_z}, 8, world::RoadType::Asphalt},
+        {{324, 0, link_z}, {avenue_x, 0, link_z}, 8, world::RoadType::Asphalt},
     };
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
@@ -4445,7 +4453,7 @@ void castle_houses(Kit& kit, world::VerdaRegion& region) {
         inside.depth = 11;
         inside.storeys = 2;
         inside.door_x = 0;
-        inside.stairs_start = {2.8F, .65F, -5.5F + 1.5F};
+        inside.stairs_start = {5.0F - .3F - .65F, .65F, -5.5F + 2.0F};   // (the first flight's lane inside 0.3 m walls, clear of the tower's corner)
         inside.stairs_direction = {0, 0, 1};
         inside.stairs_length = 17 * .28F + 2.2F;
         inside.ground_floor = .65F;
@@ -4587,8 +4595,15 @@ void sea_house(Kit& kit, world::VerdaRegion&) {
 // Garaĝo Okcidenta, for sale west of downtown, and Garaĝo ĉe la Maro beside the house on Suda
 // Haveno's edge street (world::home_garage, docs/garage.md), each roller door down in its doorway
 // (the game raises it for its owner).
-void home_garage(Kit& kit, world::VerdaRegion&) {
+void home_garage(Kit& kit, world::VerdaRegion& region) {
     for (const auto& g : world::home_garage::garages) {
+        // Its plot kept clear, out to the apron's end (a neighbour's kerbside bin reaches it).
+        for (auto& town : region.runtime_settlements())
+            kit.report.cleared += static_cast<int>(std::erase_if(town.assets, [&](const world::WorldAsset& a) {
+                const auto p = g.to_local(a.position);
+                return a.vehicle.definition.empty() && a.model_path.find("Litter") != std::string::npos &&
+                       std::abs(p.x) < g.half_width && p.z < g.half_depth && p.z > -g.half_depth - g.apron + 1;
+            }));
         const float ground = world::terrain::TerrainHeight::sample(g.origin.x, g.origin.z);
         if (kit.put(city + std::string(g.model), g.to_world({0, 0, 0}, ground), g.yaw, false)) ++kit.report.assets_garage;
         if (kit.put(city + std::string(g.door_model), g.door(ground), g.yaw, false)) ++kit.report.assets_garage;
@@ -4641,32 +4656,44 @@ bool verdan_piece(Kit& kit, world::Settlement& town, char kind, const std::strin
     if (!kit.claim(to_world(o, yaw, 0, 0, (.5F - front) * .5F), half_w + .5F, half_d + (front + .5F) * .5F, yaw)) return false;
     if (!kit.put(city + "verdan/" + model + ".glb", o, yaw)) return false;
     ++kit.report.buildings;
-    dev::KitBuilding inside;
-    inside.origin = o;
-    inside.yaw = yaw;
     const float base = block ? .3F : .45F, slab = .2F, first = block ? 3.6F : 3.4F, run = std::round(first / .2F) * .28F;
-    inside.width = half_w * 2;
-    inside.depth = (half_d + front) * 2;   // (the arcade or the loggia out in front, like a stoop)
-    inside.storeys = block ? 4 : 1;
-    inside.door_x = 0;
-    inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
-    inside.stairs_direction = {0, 0, 1};
-    inside.stairs_length = run + 2.2F;
-    inside.ground_floor = base + slab;
-    inside.upper_floor = base + first + slab;
-    inside.upstairs_walk = {-3, 0, 0};
-    kit.report.enterable.push_back(inside);
-    kit.purpose(to_world(o, yaw, 0, base + slab + .1F, -half_d + 2.6F), yaw, world::BuildingPurpose::Home);
+    // A block is two family homes side by side (tools/generate_city_kit.py arkada_bloko): each its
+    // own door 6.8 m either side of the party wall and its own stairs against that wall, the first
+    // flight climbing +z in the inner lane from z -3.5. A house is one home, its stairs up the +x wall.
+    const std::array<float, 2> sides{block ? -1.0F : 0.0F, 1.0F};
+    for (std::size_t home = 0; home < (block ? 2U : 1U); ++home) {
+        const float side = sides[home];
+        dev::KitBuilding inside;
+        const float mid = side * half_w * .5F;   // the home's centre along the block
+        inside.origin = to_world(o, yaw, mid, 0, 0);
+        inside.yaw = yaw;
+        inside.width = block ? half_w : half_w * 2;
+        // (The front edge 1.5 m out: on a block between the arcade's piers, on a house half up the
+        // loggia's steps, so walking in from it ends inside the door, not under the arches.)
+        inside.depth = (half_d + 1.5F) * 2;
+        inside.storeys = block ? 4 : 1;
+        inside.door_x = block ? side * 6.8F - mid : 0;
+        inside.stairs_start = block ? Vector3{side * .775F - mid, base + slab, -4.5F} : Vector3{half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+        inside.stairs_direction = {0, 0, 1};
+        inside.stairs_length = run + 2.2F;
+        inside.ground_floor = base + slab;
+        inside.upper_floor = base + first + slab;
+        inside.upstairs_walk = {block ? side * 3.0F : -3.0F, 0, 0};
+        kit.report.enterable.push_back(inside);
+        kit.purpose(to_world(o, yaw, block ? side * 9.0F : 0, base + slab + .1F, -half_d + 2.6F), yaw, world::BuildingPurpose::Home);
+    }
+    const int storeys = block ? 4 : 1;
     // Loot (the kit's loot pass has run by now): a spot in a house, one on each floor of a block.
     static int loot = 0;
-    for (int floor = 0; floor < inside.storeys; ++floor) {
+    for (int floor = 0; floor < storeys; ++floor) {
         const auto r = hash(7300U + static_cast<std::uint32_t>(++loot));
         const int pick = static_cast<int>(r % 100);
         world::GameplayMarker marker;
         marker.id = std::string("loot_spawn_") + (pick < 55 ? "general" : pick < 75 ? "medical" : "weapons") + "_verdana_" + std::to_string(loot);
         marker.type = world::GameplayMarkerType::LootSpawn;
         const float y = floor == 0 ? base + slab : base + first + slab + (floor - 1) * 3.1F;
-        marker.position = to_world(o, yaw, -half_w * .5F, y, floor % 2 ? 1.5F : -1.5F);
+        marker.position = block ? to_world(o, yaw, (floor % 2 ? 7.65F : -7.65F), y, floor % 2 ? 2.2F : -2.2F)   // (clear of the table)
+                                : to_world(o, yaw, -half_w * .5F, y, floor % 2 ? 1.5F : -1.5F);
         marker.size = {.5F, .5F, .5F};
         town.gameplay_markers.push_back(marker);
         ++kit.report.loot_spots;
@@ -4711,6 +4738,121 @@ void verdan_quarter(Kit& kit, world::VerdaRegion& region) {
         }
     }
     capital->survivors += kit.report.verdan_homes * 2 + kit.report.verdan_blocks * 12;
+}
+
+// ------------------------------------------------------------------ the town pavements
+// Last of the building: a sidewalk along every town street that has none, between the kerb and
+// the buildings - pavers 0.15 m up with a kerb (city kit ground/sidewalk_strip_*), 2.5 m wide,
+// laid in 8 m pieces (4 m where the ground slopes or something stands in half of one). Only where
+// the street is built up (a building within 30 m), not over anything already there (a block's
+// pavement, a lot, a forecourt, a building, a fence, another street) and not in the sea.
+void town_pavements(Kit& kit, world::VerdaRegion& region) {
+    constexpr float strip = 2.5F, cell = 32.0F, built_up = 30.0F;
+    const std::string long_piece = city + "ground/sidewalk_strip_8.glb", short_piece = city + "ground/sidewalk_strip_4.glb";
+    struct Box { Vector3 at; float yaw, hx, hz; bool building; };
+    std::vector<Box> boxes;
+    for (const auto& town : region.settlements()) {
+        for (const auto& a : town.assets) {
+            if (a.type == world::AssetType::Tree || !a.vehicle.definition.empty()) continue;
+            const bool building = a.type == world::AssetType::House;
+            // Lamps, posts, signs and bins stand on a pavement; fences and everything bigger keep it off.
+            if (!building && a.size.x * a.size.z < 2.0F && a.model_path.find("Fences") == std::string::npos) continue;
+            boxes.push_back({a.position, a.rotation_y, a.size.x * .5F, a.size.z * .5F, building});
+        }
+        for (const auto& h : town.buildings) boxes.push_back({h.position, h.rotation_y, h.size.x * .5F, h.size.z * .5F, true});
+    }
+    std::unordered_map<std::int64_t, std::vector<std::size_t>> grid;
+    const auto key = [](int x, int z) { return (static_cast<std::int64_t>(x) << 32) ^ static_cast<std::uint32_t>(z); };
+    const auto cells = [&](Vector3 c, float r, auto&& visit) {
+        for (int x = static_cast<int>(std::floor((c.x - r) / cell)); x <= static_cast<int>(std::floor((c.x + r) / cell)); ++x)
+            for (int z = static_cast<int>(std::floor((c.z - r) / cell)); z <= static_cast<int>(std::floor((c.z + r) / cell)); ++z) visit(key(x, z));
+    };
+    for (std::size_t i = 0; i < boxes.size(); ++i) cells(boxes[i].at, std::hypot(boxes[i].hx, boxes[i].hz), [&](std::int64_t k) { grid[k].push_back(i); });
+    std::vector<world::Road> streets;
+    for (const auto& town : region.settlements()) for (const auto& r : town.roads) streets.push_back(r);
+    const auto off_road = [&](Vector3 p, const world::Road& r) {
+        const float dx = r.end.x - r.start.x, dz = r.end.z - r.start.z, len2 = dx * dx + dz * dz;
+        const float t = len2 > 0 ? std::clamp(((p.x - r.start.x) * dx + (p.z - r.start.z) * dz) / len2, 0.0F, 1.0F) : 0.0F;
+        return std::hypot(p.x - r.start.x - dx * t, p.z - r.start.z - dz * t) - r.width * .5F;
+    };
+    const auto free = [&](Vector3 c, float yaw, float hx, const world::Road& own) {
+        bool clear = true, near_building = false;
+        cells(c, built_up, [&](std::int64_t k) {
+            const auto found = grid.find(k);
+            if (found == grid.end()) return;
+            for (const auto i : found->second) {
+                const auto& b = boxes[i];
+                if (b.building && std::hypot(b.at.x - c.x, b.at.z - c.z) < built_up + std::max(b.hx, b.hz)) near_building = true;
+                // (A building's bounds run out to its lowest step: the pavement may tuck 0.6 m under.)
+                const float give = b.building ? .6F : 0.0F;
+                if (clear && rects_overlap(c, yaw, hx, strip * .5F, b.at, b.yaw, std::max(.1F, b.hx - give), std::max(.1F, b.hz - give))) clear = false;
+            }
+        });
+        if (!clear || !near_building) return false;
+        for (const auto& r : streets)
+            if (&r != &own && off_road(c, r) < strip * .5F + .1F) return false;
+        for (const float u : {-hx, hx}) {
+            const Vector3 e = to_world(c, yaw, u, 0, 0);
+            if (world::terrain::TerrainHeight::sample(e.x, e.z) < world::layout::sea_level + .4F) return false;
+        }
+        return true;
+    };
+    std::vector<Box> laid;   // each piece, its top as the height
+    const auto lay = [&](const std::string& piece, Vector3 c, float yaw, float hx) {
+        float y = -1e9F;
+        for (const float u : {-hx, 0.0F, hx}) {
+            const Vector3 e = to_world(c, yaw, u, 0, 0);
+            y = std::max(y, world::terrain::TerrainHeight::sample(e.x, e.z));
+        }
+        if (!kit.put(piece, {c.x, y, c.z}, yaw, false)) return;
+        ++kit.report.pavements;
+        laid.push_back({{c.x, y + .15F, c.z}, yaw, hx, strip * .5F, false});
+        // Keep later passes, and the next street's pavement, off it.
+        boxes.push_back({c, yaw, hx, strip * .5F, false});
+        cells(c, hx + strip, [&](std::int64_t k) { grid[k].push_back(boxes.size() - 1); });
+    };
+    const auto level = [&](Vector3 c, float yaw, float hx) {
+        const Vector3 a = to_world(c, yaw, -hx, 0, 0), b = to_world(c, yaw, hx, 0, 0);
+        return std::abs(world::terrain::TerrainHeight::sample(a.x, a.z) - world::terrain::TerrainHeight::sample(b.x, b.z)) < .12F;
+    };
+    for (const auto& road : streets) {
+        if (road.type != world::RoadType::Asphalt || road.width < 6.0F) continue;
+        const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, length = std::hypot(dx, dz);
+        if (length < 8.0F) continue;
+        const Vector3 along{dx / length, 0, dz / length};
+        const float yaw = std::atan2(-along.z, along.x) * RAD2DEG;   // the piece's local x along the street
+        for (const float side : {-1.0F, 1.0F}) {
+            const float out = road.width * .5F + strip * .5F;
+            const Vector3 normal{-along.z * side, 0, along.x * side};
+            for (float s = 0; s + 4.0F <= length; s += 8.0F) {
+                const auto centre = [&](float mid) {
+                    return Vector3{road.start.x + along.x * mid + normal.x * out, 0, road.start.z + along.z * mid + normal.z * out};
+                };
+                if (s + 8.0F <= length) {
+                    const Vector3 c = centre(s + 4.0F);
+                    if (level(c, yaw, 4.0F) && free(c, yaw, 4.0F, road)) { lay(long_piece, c, yaw, 4.0F); continue; }
+                }
+                for (const float mid : {s + 2.0F, s + 6.0F}) {
+                    if (mid + 2.0F > length) break;
+                    const Vector3 c = centre(mid);
+                    if (free(c, yaw, 2.0F, road)) lay(short_piece, c, yaw, 2.0F);
+                }
+            }
+        }
+    }
+    // The pavement was laid round the lamps, posts and bins: stand them back up on top of it.
+    for (auto& town : region.runtime_settlements())
+        for (auto& a : town.assets) {
+            if (a.type == world::AssetType::Tree || a.type == world::AssetType::House || !a.vehicle.definition.empty()) continue;
+            if (a.size.x * a.size.z >= 2.0F || a.model_path.find("/city/ground/") != std::string::npos) continue;
+            for (const auto& p : laid) {
+                const float dx = a.position.x - p.at.x, dz = a.position.z - p.at.z, r = p.yaw * DEG2RAD;
+                const float u = dx * std::cos(r) - dz * std::sin(r), v = dx * std::sin(r) + dz * std::cos(r);
+                if (std::abs(u) > p.hx || std::abs(v) > p.hz) continue;
+                if (a.position.y < p.at.y && a.position.y > p.at.y - .6F) { a.position.y = p.at.y; a.vehicle.home = a.position; }
+                break;
+            }
+        }
 }
 
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
@@ -4802,6 +4944,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     home_garage(kit, region);
     boat_ramps(kit, region);
     lay_forecourts(kit, region);
+    // Then the pavements along every built-up street still without one.
+    town_pavements(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);
