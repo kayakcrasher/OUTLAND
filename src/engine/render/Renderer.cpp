@@ -7883,8 +7883,9 @@ void Renderer::run() {
                         }
                         if(const int pay=pizza.take_pay();pay>0) {loot_session.economy().money+=pay;loot_session.changed();}
                     }
-                    // Street events: something up nearby now and then, off duty.
-                    if(game_mode==game::GameMode::Explore) {
+                    // Street events: muggings, car thieves, stranded drivers... for the Policio only (off
+                    // duty: on duty, the callouts), not sprung on everybody else as they roam.
+                    if(game_mode==game::GameMode::Explore && (street.active() || career.state().side==game::career::Side::Police)) {
                         game::street::StreetFrame sf;
                         sf.dt=dt;sf.now=match_time;sf.player=feet;sf.alive=player_health.alive();
                         sf.yaw=std::atan2(look_direction.x,look_direction.z);

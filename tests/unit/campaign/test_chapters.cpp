@@ -57,13 +57,22 @@ int main() {
     check(again.number() == 3, "and restore to chapter three");
     // Chapter three, then the road's own end.
     p.race_wins = 1;
-    p.street = 2;
+    p.street = 3;   // street events are the Policio's: they don't count on the trucker's road
+    p.loads = 24;
     p.homes = 1;
     p.rank = 2;
     p.earned = 60000;
     news = again.update(p);
-    check(news.chapter_done == 0, "two street events of three: chapter three still open");
-    p.street = 3;
+    check(news.chapter_done == 0, "24 jobs of 25: chapter three still open");
+    {
+        Progress cop = p;
+        cop.road = Road::Cop;
+        cop.street = 2;
+        bool street_goal = false;
+        for (const auto& g : again.current(cop).goals) street_goal |= g.id == "ch3_street" && !g.done;
+        check(street_goal, "a cop's chapter three asks for street events");
+    }
+    p.loads = 25;
     news = again.update(p);
     check(news.chapter_done == 3 && again.number() == 4, "chapter three closes");
     {
