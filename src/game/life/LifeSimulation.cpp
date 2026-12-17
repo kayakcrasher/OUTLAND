@@ -668,8 +668,10 @@ std::string LifeSimulation::describe(const Resident& r) const {
     if(r.place<0) return text;
     const auto& place=island_.places[static_cast<std::size_t>(r.place)];
     const std::string town=island_.settlement_names[static_cast<std::size_t>(place.settlement)];
+    // A pizzeria is a pub to the island's life (people eat there), but it is Picolando by name.
+    const bool pizzeria=place.building_id.find("pizzeria")!=std::string::npos || place.model_id.find("pizzeria")!=std::string::npos;
     const std::string where=(r.place==r.home ? std::string("home") : place.kind==PlaceKind::Home ? std::string("a home") :
-        std::string("the ")+place_name(place.kind))+" in "+town;
+        pizzeria ? std::string("Picolando") : std::string("the ")+place_name(place.kind))+" in "+town;
     if(r.trip==Trip::Driving) return text+" - driving to "+where;
     if(r.trip==Trip::ToCar) return text+" - going to the car, for "+where;
     if(r.trip==Trip::Train && r.train_from>=0 && r.train_to>=0) {

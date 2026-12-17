@@ -6372,10 +6372,31 @@ void Renderer::run() {
             const float distance = 3.6F; // over the right shoulder, as PUBG and Fortnite frame it
             camera.position = Vector3Add(Vector3Subtract(head_position, Vector3Scale(look_direction,distance)),
                 Vector3Add(Vector3Scale(gun_right,-.7F), {0,.7F,0}));
-            const auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            if (obstruction.hit()) {
+                // Under an awning or a doorway's lintel: at shoulder height the way back is often clear.
+                // (Pulled in along the high line instead, the camera ended up nose to the shop's sign.)
+                const Vector3 low=Vector3Add(Vector3Subtract(head_position,Vector3Scale(look_direction,distance)),
+                    Vector3Add(Vector3Scale(gun_right,-.7F),{0,-.15F,0}));
+                const auto low_hit=combat_world.trace_segment(head_position,low,false,false);
+                if(!low_hit.hit() || low_hit.fraction>obstruction.fraction+.15F) {camera.position=low;obstruction=low_hit;}
+            }
             if (obstruction.hit()) {
                 camera.position=Vector3Lerp(head_position,camera.position,
                     std::max(0.0F,obstruction.fraction-.08F));
+            }
+            // Shop signs are boards on the facade, not in the collision: the camera stops in front of
+            // one instead of going through it (inside a shop, it showed the sign's back from 30 cm).
+            for(const auto& sign:sign_renderer.signage().signs) {
+                if(Vector3DistanceSqr(sign.position,head_position)>12*12) continue;
+                const Vector3 n{std::sin(sign.yaw),0,std::cos(sign.yaw)},side{n.z,0,-n.x};
+                const float d0=Vector3DotProduct(Vector3Subtract(head_position,sign.position),n);
+                const float d1=Vector3DotProduct(Vector3Subtract(camera.position,sign.position),n);
+                if((d0>0)==(d1>0) || std::abs(d0-d1)<1e-4F) continue;
+                const float t=d0/(d0-d1);
+                const Vector3 q=Vector3Lerp(head_position,camera.position,t);
+                if(std::abs(Vector3DotProduct(Vector3Subtract(q,sign.position),side))>sign.max_width*.5F+.3F || std::abs(q.y-sign.position.y)>1.2F) continue;
+                camera.position=Vector3Lerp(head_position,camera.position,std::max(0.0F,t-.12F));
             }
             camera.target=Vector3Add(head_position,Vector3Scale(look_direction,25.0F));
             if(ads_view_blend>0) {
@@ -10864,19 +10885,27 @@ void Renderer::run() {
                 const float max_w=std::min(420.0F,screen_width*.4F);
                 float w=std::max({MeasureTextEx(font,title.c_str(),17,1).x,MeasureTextEx(font,sub.c_str(),14,1).x,MeasureTextEx(font,timer.c_str(),15,1).x});
                 w=std::min(w+24,max_w);
-                while(sub.size()>4 && MeasureTextEx(font,sub.c_str(),14,1).x>w-24) {   // (cut to fit, at a whole UTF-8 letter)
-                    sub.pop_back();
-                    while(!sub.empty() && (static_cast<unsigned char>(sub.back())&0xC0)==0x80) sub.pop_back();
-                    if(!sub.empty() && static_cast<unsigned char>(sub.back())>=0xC0) sub.pop_back();
-                    if(MeasureTextEx(font,(sub+"...").c_str(),14,1).x<=w-24) {sub+="...";break;}
+                // The order wrapped onto as many lines as it needs (cut short, it lost the drink and the door).
+                std::vector<std::string> rows;{
+                    std::string row,word;
+                    for(std::size_t i=0;i<=sub.size();++i) {
+                        const char c=i<sub.size() ? sub[i] : ' ';
+                        if(c!=' ') {word+=c;continue;}
+                        const std::string trial=row.empty() ? word : row+" "+word;
+                        if(!row.empty() && MeasureTextEx(font,trial.c_str(),14,1).x>w-24) {rows.push_back(row);row=word;}
+                        else row=trial;
+                        word.clear();
+                    }
+                    if(!row.empty()) rows.push_back(row);
                 }
+                const float extra=17*static_cast<float>(std::max<std::size_t>(rows.size(),1)-1),h=62+extra;
                 const bool load=trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None;
                 const float x=screen_width-w-10,y=load ? 178.0F : 88.0F;
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),62,Fade(BLACK,.5F));
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,62,Color{214,34,30,255});
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.5F));
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),Color{214,34,30,255});
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{255,150,40,255});
-                DrawTextEx(font,sub.c_str(),{x+12,y+24},14,1,Color{240,232,214,255});
-                DrawTextEx(font,timer.c_str(),{x+12,y+41},15,1,tone);
+                for(std::size_t k=0;k<rows.size();++k) DrawTextEx(font,rows[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,Color{240,232,214,255});
+                DrawTextEx(font,timer.c_str(),{x+12,y+41+extra},15,1,tone);
             }
             if(pizza.message_time()>0) {
                 const float alpha=std::clamp(pizza.message_time(),0.0F,1.0F);
@@ -11875,7 +11904,7 @@ void Renderer::run() {
                 }
                 for(const char* kind:{"general","medical","hardware","pub"}) {
                     std::vector<Vector3> doors;
-                    for(const auto& shop:economy.shops()) if(shop.kind==kind) doors.push_back(shop.door);
+                    for(const auto& shop:economy.shops()) if(shop.kind==kind && shop.name!="Picolando") doors.push_back(shop.door);   // a pizzeria is no pub to point at
                     const std::string k=kind;
                     nearest(Glyph::Shop,k=="medical" ? Color{240,120,140,255} : k=="hardware" ? Color{200,160,90,255} : k=="pub" ? Color{230,170,60,255} : Color{120,210,130,255},
                             k=="general" ? "GENERAL STORE" : k=="medical" ? "PHARMACY" : k=="hardware" ? "HARDWARE" : "PUB",450.0F,doors);
