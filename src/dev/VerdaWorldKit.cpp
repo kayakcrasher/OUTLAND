@@ -2170,7 +2170,8 @@ void churches(Kit& kit, world::VerdaRegion& region) {
 
 void emergency_services(Kit& kit, world::VerdaRegion& region) {
     Vector3 capital_station{};
-    bool capital_found = false;
+    bool capital_found = false, hospital_found = false;
+    CivicSpot hospital;
     std::vector<std::string> ids;
     for (const auto& town : region.settlements()) ids.push_back(town.id);
     for (const auto& id : ids) {
@@ -2187,9 +2188,14 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
             const Vector3 hq{po::hq_origin.x, world::terrain::TerrainHeight::sample(po::hq_origin.x, po::hq_origin.z), po::hq_origin.z};
             const Vector3 garage{po::garage_origin.x, world::terrain::TerrainHeight::sample(po::garage_origin.x, po::garage_origin.z), po::garage_origin.z};
             kit.claim(to_world(hq, po::hq_yaw, 0, 0, -5.84F), 14.2F, 16.4F, po::hq_yaw);
-            kit.claim(to_world(garage, po::garage_yaw, 0, 0, -2.2F), 11.3F, 10.5F, po::garage_yaw);
             if (!kit.put(po::hq_model, hq, po::hq_yaw)) continue;
             kit.purpose(to_world(hq, po::hq_yaw, 0, .35F, po::lobby_z), po::hq_yaw, world::BuildingPurpose::Police);
+            // The hospital's lot (from where the old station stood, as it always has), found
+            // before the garage's is claimed: the garage stands a metre off its back corner, inside
+            // the margin the search keeps, and would push it across town.
+            capital_station = {-25, 0, -187};
+            hospital_found = civic_lot(kit, region, capital_station, 25, 320, -5, -1.5F, 24, 12.5F, 13, 4, hospital);
+            kit.claim(to_world(garage, po::garage_yaw, 0, 0, -2.2F), 11.3F, 10.5F, po::garage_yaw);
             if (kit.put(po::garage_model, garage, po::garage_yaw)) {
                 auto* owner = settlement(region, id);
                 for (std::size_t k = 0; k < po::garage_bays.size(); ++k) {
@@ -2198,8 +2204,6 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
                     ++kit.report.police_cars;
                 }
             }
-            // (The hospital finds its lot from where the old station stood, as it always has.)
-            capital_station = {-25, 0, -187};
             capital_found = true;
             ++kit.report.police_stations;
             continue;
@@ -2253,8 +2257,8 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
     // Hospitalo de Verda near the capital's police station (model bounds x -28..18, z -13..10).
     if (!capital_found) return;
     auto* capital = settlement(region, "capital_verda");
-    CivicSpot spot;
-    if (!capital || !civic_lot(kit, region, capital_station, 25, 320, -5, -1.5F, 24, 12.5F, 13, 4, spot)) return;
+    const CivicSpot spot = hospital;
+    if (!capital || !hospital_found) return;
     if (!kit.put(hospital_model, spot.origin, spot.yaw)) return;
     kit.purpose(to_world(spot.origin, spot.yaw, 0, .35F, -8.5F), spot.yaw, world::BuildingPurpose::Clinic);
     // Along the kerb in front of the hospital, clear of its bounds (the bay is for show).
