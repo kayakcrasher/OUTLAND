@@ -145,3 +145,20 @@ Check tonight:
 - that a patrol car drives out of a station's garage and out of the HQ garage;
 - the Ĉefo's talk distance across his desk;
 - that no grass shows inside the HQ.
+
+### Interchange embankments and Picolando's door (not yet built)
+
+- **Invisible wall at the roundabout interchanges.** The retaining walls beside each ring's
+  climb stopped anything within 3 m of their foot, a car up on the ring included (the drawn wall
+  stands 15 cm above the ring road). Highway collision runs now carry their drawn top: retaining
+  walls, parapets (1.05 m), guardrails (.74 m) and interchange Jersey barriers (.82 m). Anything
+  over the top passes. A car's collision probes now sit at the car's own height when it is
+  airborne. `test_interchanges` checks a retaining wall at both levels.
+- **Crowd at Picolando's door.** The pizzeria's life place was a 3 m box round the marker just
+  inside the door, so lunch crowds stopped in a knot there. The place is now the front room
+  (`picolando::dining_z`, `dining_size`). Everyone going into any building now heads for their own
+  spot in it (`inside_spot`), not its middle.
+
+Check tonight: drive off a ring's embankment and land; drive into a retaining wall from the slip
+road (still a wall); lunchtime at Picolando Verda (people spread in the front room); that diners
+don't get stuck on the little tables.
