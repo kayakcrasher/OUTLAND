@@ -351,9 +351,9 @@ std::string Career::chief_talk(bool& issue) {
             job_ = {};
             return chief + "So you're the new Kadeto. Look around you: our people are becoming lawless. If we do not get our act together, "
                            "our sovereignty is at stake. Nobody wears my badge until they can shoot straight - "
-                           "the training camp is outside the city. Qualify on all three drills, then report back.";
+                           "the range is downstairs, in the basement. Qualify on all three drills, then report back.";
         case PoliceStage::Training:
-            return chief + "Not yet. Three drills at the camp, all qualified. Pistol, rifle, then the movers.";
+            return chief + "Not yet. Three drills on the range downstairs, all qualified. Pistol, rifle, then the movers.";
         case PoliceStage::Graduated: {
             state_.police_stage = PoliceStage::Serving;
             job_ = {};
@@ -786,7 +786,7 @@ void Career::update(const CareerFrame& frame) {
         orders.kind = JobKind::Quest;
         orders.title = job_name(JobKind::Quest);
         if (state_.police_stage == PoliceStage::Training) {
-            orders.detail = "Qualify on all three drills at the training camp";
+            orders.detail = "Qualify on all three drills on the range in HQ's basement";
             orders.target = frame.camp;
             if (!frame.camp_known) orders.target = frame.player;
         } else {

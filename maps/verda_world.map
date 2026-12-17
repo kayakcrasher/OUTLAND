@@ -5732,14 +5732,15 @@ ASSET "creator_transit_concrete_kit12" 5 "assets/verda/transit/concrete.glb" -17
 ASSET "creator_transit_bus_stop_sign_01_kit2" 9 "assets/verda/transit/bus_stop_sign_01.glb" -1716.69995 14.0573664 463 0.589999974 2.8499999 0.0700000003 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_police_station_kit1" 0 "assets/verda/city/civic/police_station.glb" -6.94999981 6 -1936.42505 20 9.39999962 12 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_clinic_kit1" 0 "assets/verda/city/civic/clinic.glb" -137.024994 6 -1796 12.1999998 7.4000001 12 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_police_station_kit2" 0 "assets/verda/city/civic/police_station.glb" -27.9500008 0 -186.425003 20 9.39999962 12 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_police_station_kit3" 0 "assets/verda/city/civic/police_station.glb" 1613.57495 6 -393.049988 20 9.39999962 12 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_police_hq_kit1" 0 "assets/verda/city/civic/police_hq.glb" -28 -4 -192.160004 28 22.6000004 32 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_police_garage_kit1" 0 "assets/verda/city/civic/police_garage.glb" -68.6999969 -0.5 -205 22 11 21 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_police_station_kit2" 0 "assets/verda/city/civic/police_station.glb" 1613.57495 6 -393.049988 20 9.39999962 12 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_clinic_kit2" 0 "assets/verda/city/civic/clinic.glb" 1886 6 -378.024994 12.1999998 7.4000001 12 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_police_station_kit4" 0 "assets/verda/city/civic/police_station.glb" 306.950012 6 1936.42505 20 9.39999962 12 -0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_police_station_kit3" 0 "assets/verda/city/civic/police_station.glb" 306.950012 6 1936.42505 20 9.39999962 12 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_clinic_kit3" 0 "assets/verda/city/civic/clinic.glb" 162.975006 6 1796 12.1999998 7.4000001 12 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_police_station_kit5" 0 "assets/verda/city/civic/police_station.glb" -1751.05005 14.0573664 586.424988 20 9.39999962 12 -0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_police_station_kit4" 0 "assets/verda/city/civic/police_station.glb" -1751.05005 14.0573664 586.424988 20 9.39999962 12 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_clinic_kit4" 0 "assets/verda/city/civic/clinic.glb" -1612.97498 14.0573664 446 12.1999998 7.4000001 12 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_police_station_kit6" 0 "assets/verda/city/civic/police_station.glb" -1812.94995 14.0573664 313.575012 20 9.39999962 12 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_police_station_kit5" 0 "assets/verda/city/civic/police_station.glb" -1812.94995 14.0573664 313.575012 20 9.39999962 12 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_clinic_kit5" 0 "assets/verda/city/civic/clinic.glb" -1834 14.0573664 312.975006 12.1999998 7.4000001 12 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_hospital_kit1" 0 "assets/verda/city/civic/hospital.glb" -37.9000015 0 -228.399994 46 12.6999998 23 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_church_orthodox_kit1" 0 "assets/verda/city/civic/church_orthodox.glb" 138.650009 6 -1796 15.1000004 18.7999992 18.8999996 90 255 255 255 255 80 80 80 255 1
@@ -6824,7 +6825,7 @@ ASSET "creator_urban_traffic_lights_street_light_kit476" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit477" 9 "assets/verda/urban/Traffic lights/street_light.glb" -180.300003 0 -240 2.06061006 6.6078372 0.706260979 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit478" 9 "assets/verda/urban/Traffic lights/street_light.glb" -180.300003 0 -268 2.06061006 6.6078372 0.706260979 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit479" 9 "assets/verda/urban/Traffic lights/street_light.glb" -180.300003 0 -324 2.06061006 6.6078372 0.706260979 -0 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit480" 9 "assets/verda/urban/Traffic lights/street_light.glb" -77.6999969 0 -198 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit480" 9 "assets/verda/urban/Traffic lights/street_light.glb" -77.6999969 0 -191.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit481" 9 "assets/verda/urban/Traffic lights/street_light.glb" -77.6999969 0 -226 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit482" 9 "assets/verda/urban/Traffic lights/street_light.glb" 77.6999969 0 -184 2.06061006 6.6078372 0.706260979 -0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit483" 9 "assets/verda/urban/Traffic lights/street_light.glb" 77.6999969 0 -212 2.06061006 6.6078372 0.706260979 -0 255 255 255 255 80 80 80 255 1
@@ -15988,10 +15989,10 @@ MARKER "creator_marker_building_purpose_kit_220" 4 -921.931641 8.13794136 1062.7
 MARKER "creator_marker_building_purpose_kit_221" 4 -896.799988 7.38794088 1107 1.20000005 2.20000005 1.20000005 90 1
 MARKER "vehicle_spawn_truck_village_espera_1" 3 -60 6 -1728 2 1.60000002 4.4000001 90 1
 MARKER "creator_marker_building_purpose_kit_222" 4 -3.99999952 6.3499999 -1932.19995 1.20000005 2.20000005 1.20000005 180 1
-MARKER "vehicle_spawn_police_village_espera_1" 3 -12.999999 6 -1927.80005 2 1.60000002 4.4000001 270 1
+MARKER "vehicle_spawn_police_village_espera_1" 3 -14 6 -1936.5 2 1.60000002 4.4000001 360 1
 MARKER "creator_marker_building_purpose_kit_223" 4 -134.199997 6.3499999 -1796 1.20000005 2.20000005 1.20000005 -90 1
 MARKER "vehicle_spawn_ambulance_village_espera_1" 3 -127.800003 6 -1794 2 1.60000002 4.4000001 0 1
-MARKER "creator_marker_building_purpose_kit_224" 4 -25 0.349999994 -182.199997 1.20000005 2.20000005 1.20000005 180 1
+MARKER "creator_marker_building_purpose_kit_224" 4 -28 0.349999994 -191.5 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_225" 4 1617.80005 6.3499999 -396 1.20000005 2.20000005 1.20000005 -90 1
 MARKER "creator_marker_building_purpose_kit_226" 4 1886 6.3499999 -375.200012 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_227" 4 304 6.3499999 1932.19995 1.20000005 2.20000005 1.20000005 -0 1
@@ -17787,8 +17788,10 @@ MARKER "vehicle_spawn_hatchback_orienta_27" 3 406.600006 0 177.309998 2 1.600000
 MARKER "vehicle_spawn_bus_linio1_1" 3 -21 0 241.800003 3 3.4000001 12.3000002 -90 1
 MARKER "vehicle_spawn_bus_linio1_2" 3 -5 0 241.800003 3 3.4000001 12.3000002 -90 1
 MARKER "vehicle_spawn_bus_linio1_3" 3 11 0 241.800003 3 3.4000001 12.3000002 -90 1
-MARKER "vehicle_spawn_police_capital_verda_1" 3 -34 0 -177.800003 2 1.60000002 4.4000001 270 1
-MARKER "vehicle_spawn_police_capital_verda_2" 3 -19 0 -177.800003 2 1.60000002 4.4000001 270 1
+MARKER "vehicle_spawn_police_capital_verda_1" 3 -66 0 -197.5 2 1.60000002 4.4000001 270 1
+MARKER "vehicle_spawn_police_capital_verda_2" 3 -66 0 -202.5 2 1.60000002 4.4000001 270 1
+MARKER "vehicle_spawn_police_capital_verda_3" 3 -66 0 -207.5 2 1.60000002 4.4000001 270 1
+MARKER "vehicle_spawn_police_capital_verda_4" 3 -66 0 -212.5 2 1.60000002 4.4000001 270 1
 MARKER "vehicle_spawn_ambulance_capital_1" 3 -57 0 -242.199997 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_ambulance_capital_2" 3 -42 0 -242.199997 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_ambulance_capital_3" 3 -27 0 -242.199997 2 1.60000002 4.4000001 90 1
@@ -18393,7 +18396,7 @@ MARKER "vehicle_spawn_muscle_porto_7" 3 1794.80005 6 -392 2 1.60000002 4.4000001
 MARKER "vehicle_spawn_hatchback_porto_8" 3 1794.80005 6 -418 2 1.60000002 4.4000001 0 1
 MARKER "vehicle_spawn_truck_port_luma_1" 3 1936 6 -462 2 1.60000002 4.4000001 0 1
 MARKER "vehicle_spawn_truck_port_luma_2" 3 1936 6 -338 2 1.60000002 4.4000001 180 1
-MARKER "vehicle_spawn_police_port_luma_1" 3 1622.19995 6 -387 2 1.60000002 4.4000001 0 1
+MARKER "vehicle_spawn_police_port_luma_1" 3 1613.5 6 -386 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_ambulance_port_luma_1" 3 1884 6 -368.799988 2 1.60000002 4.4000001 270 1
 MARKER "loot_spawn_medical_bldg_233" 0 1690 6.3499999 -501 0.5 0.5 0.5 0 1
 MARKER "loot_spawn_weapons_bldg_234" 0 1690 6.3499999 -483 0.5 0.5 0.5 0 1
@@ -18509,7 +18512,7 @@ MARKER "vehicle_spawn_wagon_suda_7" 3 308 6 1844.80005 2 1.60000002 4.4000001 90
 MARKER "vehicle_spawn_hatchback_suda_8" 3 282 6 1844.80005 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_sedan_suda_9" 3 344.799988 6 1808 2 1.60000002 4.4000001 0 1
 MARKER "vehicle_spawn_hatchback_suda_10" 3 344.799988 6 1782 2 1.60000002 4.4000001 0 1
-MARKER "vehicle_spawn_police_south_haven_1" 3 313 6 1927.80005 2 1.60000002 4.4000001 90 1
+MARKER "vehicle_spawn_police_south_haven_1" 3 314 6 1936.5 2 1.60000002 4.4000001 180 1
 MARKER "vehicle_spawn_ambulance_south_haven_1" 3 172.199997 6 1798 2 1.60000002 4.4000001 0 1
 MARKER "loot_spawn_medical_bldg_152" 0 240 6.3499999 1776 0.5 0.5 0.5 0 1
 MARKER "loot_spawn_medical_bldg_153" 0 240 6.3499999 1788 0.5 0.5 0.5 0 1
@@ -18617,7 +18620,7 @@ MARKER "vehicle_spawn_truck_roka_1" 3 -1648 14.0573664 394 2 1.60000002 4.400000
 MARKER "vehicle_spawn_truck_roka_2" 3 -1692 14.0573664 474 2 1.60000002 4.4000001 90 1
 MARKER "vehicle_spawn_flatbed_roka_3" 3 -1648 14.0573664 554 2 1.60000002 4.4000001 270 1
 MARKER "vehicle_spawn_truck_roka_4" 3 -1910 14.0573664 442 2 1.60000002 4.4000001 90 1
-MARKER "vehicle_spawn_police_west_roka_1" 3 -1745 14.0573654 577.799988 2 1.60000002 4.4000001 90 1
+MARKER "vehicle_spawn_police_west_roka_1" 3 -1744 14.0573654 586.5 2 1.60000002 4.4000001 180 1
 MARKER "vehicle_spawn_ambulance_west_roka_1" 3 -1622.19995 14.0573664 444 2 1.60000002 4.4000001 180 1
 MARKER "loot_spawn_general_bldg_131" 0 -1816 14.207366 436 0.5 0.5 0.5 0 1
 MARKER "loot_spawn_weapons_bldg_132" 0 -1816 14.207366 466 0.5 0.5 0.5 0 1
@@ -19002,7 +19005,7 @@ MARKER "vehicle_spawn_hatchback_donor_sovagejo_10" 3 -1781 14.0573664 302 2 1.60
 MARKER "vehicle_spawn_hatchback_sovagejo_11" 3 -1798 13.2198811 170 2 1.60000002 4.4000001 180 1
 MARKER "vehicle_spawn_hatchback_donor_sovagejo_12" 3 -1799 13.2198811 155 2 1.60000002 4.4000001 193 1
 MARKER "vehicle_spawn_truck_ferarbaro_sovagejo_1" 3 -1781 13.2198811 154 2 1.60000002 4.4000001 0 1
-MARKER "vehicle_spawn_police_ferarbaro_sovagejo_1" 3 -1819 14.0573664 322.200012 2 1.60000002 4.4000001 270 1
+MARKER "vehicle_spawn_police_ferarbaro_sovagejo_1" 3 -1820 14.0573664 313.5 2 1.60000002 4.4000001 360 1
 MARKER "vehicle_spawn_ambulance_ferarbaro_sovagejo_1" 3 -1836 14.0573664 322.200012 2 1.60000002 4.4000001 270 1
 MARKER "vehicle_spawn_hatchback_monto_1_1" 3 -1751.2782 21.7094345 -229.687836 2 1.60000002 4.4000001 50.803791 1
 MARKER "vehicle_spawn_hatchback_monto_1_2" 3 -1749.3822 21.7094402 -232.012787 2 1.60000002 4.4000001 50.803791 1

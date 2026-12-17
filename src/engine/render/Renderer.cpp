@@ -31,6 +31,7 @@
 #include "outland/game/freight/Freight.hpp"
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
+#include "outland/world/Policio.hpp"
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
@@ -896,7 +897,7 @@ void Renderer::run() {
     bool career_dead=false;
     struct JoinOffer { int crew{-1}; std::string patrol_car; double until{-1}; } join_offer;
     // The police questline: Chief Marko Forta at Verda City HQ (a body in NpcSystem under his own
-    // id), the training camp's range outside the city, and the player's own car's lights.
+    // id), the range in HQ's basement, and the player's own car's lights.
     game::career::TrainingCamp police_camp;
     struct PoliceChief { Vector3 at{}; float yaw{0}; bool placed{false}; float health{100}; } chief;
     constexpr int chief_bot=910001;
@@ -2283,7 +2284,7 @@ void Renderer::run() {
         return game::combat::BulletHit{hit.actor>=0 ? game::combat::HitKind::Npc : game::combat::HitKind::None,
             hit.fraction,hit.position,hit.normal,hit.actor,hit.headshot,hit.legs ? 2 : 0};
     },[&](int actor,float damage,Vector3 attacker) {damage_actor(actor,damage,attacker);});
-    // The training camp's pop-up targets take real bullets.
+    // The range's pop-up targets take real bullets.
     combat_world.bind_drill([&](Vector3 a,Vector3 b){return police_camp.trace(a,b);},[&](int target,bool head){police_camp.hit(target,head);});
     // Battle Royale bots see, walk and shoot through the same world as the player.
     game::ai::BotWorld bot_world;
@@ -2997,22 +2998,18 @@ void Renderer::run() {
                     }
 #endif
                     mafio.set_player_gang(career.state().side==game::career::Side::Gang ? career.state().gang : -1);
-                    // The Chief, at Verda City HQ: beside the capital's first patrol car, facing it.
+                    // The Chief, at Verda City HQ: in his office on the top floor, behind his desk, looking
+                    // at the door (world::policio).
                     chief={};chief_line.clear();chief_line_time=0;lights_car.clear();
-                    for(const auto& u:services.units()) {
-                        if(u.kind!=game::services::UnitKind::Police || u.vehicle.find("capital_verda")==std::string::npos) continue;
-                        const float r=u.home_yaw*DEG2RAD;
-                        const Vector3 side{std::cos(r),0,-std::sin(r)},ahead{std::sin(r),0,std::cos(r)};
-                        for(const Vector3 offset:{Vector3Scale(side,-3.2F),Vector3Scale(side,3.2F),Vector3Scale(ahead,-4.5F),Vector3Scale(ahead,4.5F)}) {
-                            const Vector3 at=Vector3Add(u.home,offset);
-                            const float top=u.home.y+2;
+                    for(const auto& town:verda_region.settlements())
+                        for(const auto& asset:town.assets) {
+                            if(asset.model_path!=world::policio::hq_model || chief.placed) continue;
+                            namespace po=world::policio;
+                            const Vector3 at=po::hq_point(po::chief_desk.x,po::level(2),po::chief_desk.y);
+                            const float top=at.y+1.2F;
                             const Vector3 feet{at.x,world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region),at.z};
-                            if(!std::isfinite(feet.y) || std::abs(feet.y-u.home.y)>1.2F || world::physics::WorldCollision::body_blocked(feet,feet.y,verda_region,.4F)) continue;
-                            chief={feet,std::atan2(u.home.x-feet.x,u.home.z-feet.z)*RAD2DEG,true};
-                            break;
+                            chief={std::isfinite(feet.y) ? feet : at,po::hq_yaw,true};
                         }
-                        if(chief.placed) break;
-                    }
                     if(career.state().chief_dead) chief.placed=false;   // hit in an earlier session: the office is empty
                     chief.health=100;
                     if(chief.placed) TraceLog(LOG_INFO,"OUTLAND police chief at %.1f %.1f facing %.0f",chief.at.x,chief.at.z,chief.yaw);
@@ -3252,96 +3249,21 @@ void Renderer::run() {
                         TraceLog(LOG_INFO,"OUTLAND truckers' brotherhood: %d Kamionistoj (Ivo Kovach at %.0f %.0f)",static_cast<int>(kamionistoj.size()),
                                  kamionistoj.empty() ? 0.0F : kamionistoj.front().at.x,kamionistoj.empty() ? 0.0F : kamionistoj.front().at.z);
                     }
-                    // The training camp: open, level ground outside Verda City, downrange pointing away from it.
+                    // The training: the range in the basement of Verda City's headquarters (world::policio).
+                    // The firing line in the booths, downrange along the lanes to the backstop.
                     police_camp=game::career::TrainingCamp{};
                     {
-                        Vector3 centre{};
-                        for(const auto& town:verda_region.settlements()) if(town.id=="capital_verda") centre=town.center;
-                        // Clear of every road (and a margin) as well as of buildings, trees and props.
-                        const auto on_road=[&](float px,float pz) {
-                            for(const auto& town:verda_region.settlements())
-                                for(const auto& road:town.roads) {
-                                    const Vector2 a{road.start.x,road.start.z},b{road.end.x,road.end.z},p{px,pz};
-                                    const Vector2 ab=Vector2Subtract(b,a);
-                                    const float len=Vector2LengthSqr(ab);
-                                    const float t=len>0 ? std::clamp(Vector2DotProduct(Vector2Subtract(p,a),ab)/len,0.0F,1.0F) : 0;
-                                    if(Vector2Distance(p,Vector2Add(a,Vector2Scale(ab,t)))<road.width*.5F+4) return true;
-                                }
-                            return false;
-                        };
-                        bool placed=false;
-                        // First choice: right behind (or beside) Verda City's police HQ, downrange
-                        // pointing away from it - recruits walk out of the back door onto the range.
-                        {
-                            Vector3 hq{},front{0,0,-1};bool found=false;float best=1e9F;
-                            for(const auto& u:services.units()) {
-                                if(u.kind!=game::services::UnitKind::Police || u.vehicle.find("capital_verda")==std::string::npos) continue;
-                                for(const auto& place:island_life.places()) {
-                                    if(place.kind!=game::life::PlaceKind::Police) continue;
-                                    const float d=Vector3Distance(place.door,u.home);
-                                    if(d<best && d<60) {best=d;hq=place.interior;front=Vector3Subtract(place.door,place.interior);found=true;}
-                                }
-                                break;
-                            }
-                            front.y=0;
-                            if(found && Vector3Length(front)>.1F) {
-                                front=Vector3Normalize(front);
-                                const float behind=std::atan2(-front.x,-front.z);
-                                const Vector3 back{std::sin(behind),0,std::cos(behind)},side{std::cos(behind),0,-std::sin(behind)};
-                                // Behind it first, then stepping out to either side (clear of the highway
-                                // and the streets), the range always pointing away from the station.
-                                std::vector<Vector2> offsets;
-                                for(float along=20;along<=150;along+=6)
-                                    for(float across=0;across<=96;across+=8)
-                                        for(const float sign:{-1.0F,1.0F}) {
-                                            if(across==0 && sign>0) continue;
-                                            offsets.push_back({sign*across,along});
-                                        }
-                                std::stable_sort(offsets.begin(),offsets.end(),[](Vector2 a,Vector2 b){
-                                    return a.y+std::abs(a.x)*.8F<b.y+std::abs(b.x)*.8F;});
-                                for(std::size_t k=0;k<offsets.size() && !placed;++k) {
-                                        const float x=hq.x+back.x*offsets[k].y+side.x*offsets[k].x,z=hq.z+back.z*offsets[k].y+side.z*offsets[k].x;
-                                        const float yaw=behind*RAD2DEG;
-                                        const Vector3 right=side,ahead=back;
-                                        float low=1e9F,high=-1e9F;bool ok=true;
-                                        for(float lx=-22;lx<=22 && ok;lx+=4)
-                                            for(float lz=-12;lz<=40 && ok;lz+=4) {
-                                                const float px=x+right.x*lx+ahead.x*lz,pz=z+right.z*lx+ahead.z*lz;
-                                                const float g=world::terrain::TerrainHeight::sample(px,pz);
-                                                if(!std::isfinite(g) || on_road(px,pz) ||
-                                                   world::physics::WorldCollision::body_blocked({px,g,pz},g,verda_region,.8F)) ok=false;
-                                                low=std::min(low,g);high=std::max(high,g);
-                                            }
-                                        if(!ok || high-low>2.0F) continue;
-                                        police_camp.place({x,world::terrain::TerrainHeight::sample(x,z),z},yaw,
-                                            [](float px,float pz){return world::terrain::TerrainHeight::sample(px,pz);});
-                                        placed=true;
-                                        TraceLog(LOG_INFO,"OUTLAND police training camp by HQ at %.0f %.0f facing %.0f (%.0f m behind, %.0f m aside)",x,z,yaw,offsets[k].y,offsets[k].x);
-                                    }
-                            }
+                        namespace po=world::policio;
+                        const Vector3 stand=po::hq_point(po::range_stand.x,po::level(-1),po::range_stand.y);
+                        const Vector3 down=Vector3Subtract(po::hq_point(1,0,0),po::hq_point(0,0,0));
+                        const float yaw=std::atan2(down.x,down.z)*RAD2DEG,floor=stand.y;
+                        bool hq_here=false;
+                        for(const auto& town:verda_region.settlements())
+                            for(const auto& asset:town.assets) if(asset.model_path==po::hq_model) {hq_here=true;break;}
+                        if(hq_here) {
+                            police_camp.place(stand,yaw,[floor](float,float){return floor;});
+                            TraceLog(LOG_INFO,"OUTLAND police range in HQ's basement at %.1f %.1f %.1f facing %.0f",stand.x,stand.y,stand.z,yaw);
                         }
-                        for(float radius=320;radius<=980 && !placed;radius+=45)
-                            for(int k=0;k<28 && !placed;++k) {
-                                const float a=static_cast<float>(k)*2*PI/28+radius*.013F;
-                                const float x=centre.x+std::sin(a)*radius,z=centre.z+std::cos(a)*radius;
-                                const float yaw=std::atan2(x-centre.x,z-centre.z)*RAD2DEG;
-                                const float r=yaw*DEG2RAD;
-                                const Vector3 right{std::cos(r),0,-std::sin(r)},ahead{std::sin(r),0,std::cos(r)};
-                                float low=1e9F,high=-1e9F;bool ok=true;
-                                for(float lx=-22;lx<=22 && ok;lx+=4)
-                                    for(float lz=-12;lz<=40 && ok;lz+=4) {
-                                        const float px=x+right.x*lx+ahead.x*lz,pz=z+right.z*lx+ahead.z*lz;
-                                        const float g=world::terrain::TerrainHeight::sample(px,pz);
-                                        if(!std::isfinite(g) || g<world::layout::sea_level+2.5F || on_road(px,pz) ||
-                                           world::physics::WorldCollision::body_blocked({px,g,pz},g,verda_region,.8F)) ok=false;
-                                        low=std::min(low,g);high=std::max(high,g);
-                                    }
-                                if(!ok || high-low>3.0F) continue;
-                                police_camp.place({x,world::terrain::TerrainHeight::sample(x,z),z},yaw,
-                                    [](float px,float pz){return world::terrain::TerrainHeight::sample(px,pz);});
-                                placed=true;
-                                TraceLog(LOG_INFO,"OUTLAND police training camp at %.0f %.0f facing %.0f",x,z,yaw);
-                            }
                         if(career.on_duty() && career.police_stage()>=game::career::PoliceStage::Graduated) police_camp.restore(true);
                     }
                     // Who runs Verda: each crew's town (its county's gang to begin with) and each ranch.
@@ -3457,10 +3379,10 @@ void Renderer::run() {
                         }
                     }
                     island_ruled=player_gang()>=0 && territory.rules_island(player_gang());
-                    // A serving officer whose Interceptor went missing gets another at HQ.
+                    // A serving officer whose Interceptor went missing gets another at HQ's garage.
                     if(career.serving() && chief.placed && career.state().patrol_car.rfind("creator_vehicle_",0)==0 && vehicles.find(career.state().patrol_car)<0) {
                         std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                        if(vehicles.spawn(verda_region,chief.at,chief.yaw,"interceptor"))
+                        if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
                             for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                                 career.issue_car(v.id);vehicle_dirty=true;
                                 TraceLog(LOG_INFO,"OUTLAND Interceptor %s at %.1f %.1f",v.id.c_str(),v.position.x,v.position.z);break;
@@ -4200,7 +4122,7 @@ void Renderer::run() {
                 // At the front door, or anywhere inside up to the counter.
                 if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
                    (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<4.5F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<5.0F))
-                    return services.station_near(place.door,40);
+                    return services.station_near(place.door,60);   // (Verda City's cars are in HQ's garage round the corner)
             return nullptr;
         };
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
@@ -4277,7 +4199,7 @@ void Renderer::run() {
             current_shop=nearby_shop;shop_open=true;shop_status="Select supplies, equipment or furniture. BUY / SELL transfers one item.";
             play_ui.opened();input_system.cancel_controls();
         }
-        // The Chief (talk), and the training camp's stand (start the next drill).
+        // The Chief (talk), and the range's booths (start the next drill).
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
            game_mode==game::GameMode::Explore && !career_path.empty() && player_health.alive()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
@@ -4295,13 +4217,13 @@ void Renderer::run() {
                 if(!ron_pending.empty() && story.say(ron_pending,ron_pending_home)) {ron_pending.clear();ron_pending_home=false;}
                 else story.talk();
                 input_system.player().interact=false;
-            } else if(chief.placed && Vector3Distance(feet,chief.at)<2.4F) {
+            } else if(chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) {
                 bool issue=false;
                 chief_line=career.chief_talk(issue);chief_line_time=10;
                 if(issue) {
-                    // The Interceptor, out front.
+                    // The Interceptor, out on the HQ garage's apron.
                     std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                    if(vehicles.spawn(verda_region,chief.at,chief.yaw,"interceptor"))
+                    if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
                         for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                             career.issue_car(v.id);services.assign_player_car(v.id);vehicle_dirty=true;break;
                         }
@@ -4772,7 +4694,7 @@ void Renderer::run() {
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
-                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<2.4F) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
@@ -11027,13 +10949,13 @@ void Renderer::run() {
                 for(std::size_t i=0;i<lines.size();++i)
                     DrawTextEx(font,lines[i].c_str(),{screen_width/2-max_w/2,y+10+static_cast<float>(i)*24},18,1,Fade(i==0 ? Color{235,215,160,255} : RAYWHITE,alpha));
             }
-            // The training camp: its name and the drills, the drill in progress, the result.
-            if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<75) {
+            // The range: its name and the drills, the drill in progress, the result.
+            if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<30 && std::abs(player.position.y-1-police_camp.line().y)<2.5F) {   // (down on the range)
                 const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
                 const float x=screen_width-350.0F,y=screen_height*.235F;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),340,118,Fade(BLACK,.6F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,118,Color{90,150,255,255});
-                DrawTextEx(font,"POLICIO TRAINING CAMP",{x+14,y+6},18,1,Color{150,190,255,255});
+                DrawTextEx(font,"POLICIO RANGE - HQ BASEMENT",{x+14,y+6},18,1,Color{150,190,255,255});
                 for(int d=0;d<static_cast<int>(game::career::drills.size());++d) {
                     const bool ok=police_camp.qualified(d),now=police_camp.phase()!=game::career::CampPhase::Idle && police_camp.drill()==d;
                     const char* row=TextFormat("%s %s   best %d/%d, need %d",ok ? "[OK]" : "[  ]",game::career::drills[static_cast<std::size_t>(d)].name,
@@ -11063,8 +10985,16 @@ void Renderer::run() {
                 }
             }
             // At a police station: how to sign up (or why not).
+            // (In its doorway or inside up to the counter, as the desk: station_desk.)
+            const auto at_station=[&](Vector3 feet) {
+                for(const auto& place:island_life.places())
+                    if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
+                       (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<6.0F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<6.0F))
+                        return true;
+                return false;
+            };
             if(!career_path.empty() && !career.on_duty() && services.active() &&
-               services.station_near({player.position.x,player.position.y-1,player.position.z},14) && !vehicles.driver()) {
+               at_station({player.position.x,player.position.y-1,player.position.z}) && !vehicles.driver()) {
                 const char* line=career.state().chief_dead ? "POLICIO DE VERDA  ·  leaderless since the Chief was hit - no recruits" :
                                  career.state().record ? "POLICIO DE VERDA  ·  no criminals on the force - you have a record" :
                                  career.state().side==game::career::Side::Gang ? "POLICIO DE VERDA  ·  leave your gang before you sign up" :
@@ -12002,7 +11932,7 @@ void Renderer::run() {
                     if(flat(patrol_posts[static_cast<std::size_t>(i)].at)<1400)
                         compass_marks.push_back({patrol_posts[static_cast<std::size_t>(i)].at,Glyph::Police,Color{214,170,100,255},"ŜOSEA PATROLO",false});
                 if(career.on_duty() && police_camp.placed())
-                    compass_marks.push_back({police_camp.line(),Glyph::Camp,Color{215,60,50,255},"TRAINING CAMP",false});
+                    compass_marks.push_back({police_camp.line(),Glyph::Camp,Color{215,60,50,255},"THE RANGE (HQ)",false});
             }
         }
         // The compass, in every circumstance: where the camera looks.

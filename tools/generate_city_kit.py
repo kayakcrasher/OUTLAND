@@ -1397,6 +1397,115 @@ def police_hq():
     return b
 
 
+def police_garage():
+    """Garaĝo de la Policio, the headquarters' motor pool (front -Z; 22 x 16 m, one tall storey):
+    Art Deco to match the headquarters round the corner - pale limestone over a granite plinth, four
+    tall bays between fluted piers, each with a bronze frame and a chevron spandrel over it, a band of
+    open clerestory windows along the sides, a stepped parapet and over the middle a pylon with bronze
+    fins and a gold crown, the Policio's name on it. Open bays (no doors): the city's patrol cars park
+    nose out, one a bay, on a concrete floor with painted bay lines. Inside along the back: the
+    workbench and tool wall, a tyre rack, a parts shelf, fuel drums, a hose reel, a light bar on its
+    crate, and the sergeant's booth in the back corner with a door out to the yard. A concrete apron
+    out front to the street."""
+    b = Builder()
+    b.material("stone", limestone((226, 218, 196), seed=871), 1.2, 1.2)
+    b.material("granite", flat((34, 34, 38), 4, seed=876), 2, 2)
+    b.material("bronze", chevrons((72, 56, 40), (190, 150, 70), seed=877), 2.0, 1.2)
+    b.material("gold", flat((206, 166, 72), 3, seed=878), 1, 1)
+    b.material("navy", flat((24, 38, 88), 4, seed=879), 2, 2)
+    b.material("plaster", flat((196, 196, 190), 3, seed=930), 3, 3)
+    b.material("concrete", flat((150, 150, 146), 6, seed=931), 3, 3)
+    b.material("apron", flat((138, 138, 134), 8, seed=932), 3, 3)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("frame", flat((40, 42, 46), 3, seed=933), 1, 1)
+    b.material("steel", flat((128, 132, 138), 3, seed=934), 1, 1)
+    b.material("dark", flat((22, 22, 24), 2, seed=935), 1, 1)
+    b.material("desk", wood(), 2, 2)
+    b.material("yellow", flat((230, 196, 40), 3, seed=936), 1, 1)
+    b.material("red", flat((178, 40, 34), 3, seed=937), 1, 1)
+    b.material("blue", flat((70, 130, 255), 0, seed=938), 1, 1)
+    b.material("tyre", flat((30, 30, 32), 6, seed=939), 1, 1)
+    b.material("lamp", flat((255, 236, 180), 0, seed=940), 1, 1)
+    W, D, H, t, S = 11.0, 8.0, 6.0, .3, .25
+    iw, idz = W - t, D - t
+    bays = [(-9.5, -5.5), (-4.5, -.5), (.5, 4.5), (5.5, 9.5)]
+    door_h = 4.4
+    # ---- walls: the four bays in front; clerestory lights along the sides and back; a back door
+    front = [(a0, a1, 0, door_h, "door") for a0, a1 in bays]
+    high = [(z0, z1, 4.5, 5.5) for z0, z1 in ((-6.6, -3.6), (-2.6, .4), (1.4, 4.4))]
+    back = [(8.6, 9.6, 0, 2.3, "door")] + [(x0, x1, 4.5, 5.5) for x0, x1 in ((-9.6, -6.6), (-5.6, -2.6), (-1.6, 1.4), (2.4, 5.4))]
+    walls_with_windows(b, 'x', -D, (-W, W), H, front, "stone", "plaster", -1, t=t)
+    walls_with_windows(b, 'x', D, (-W, W), H, back, "stone", "plaster", +1, t=t)
+    walls_with_windows(b, 'z', -W, (-idz, idz), H, high, "stone", "plaster", -1, t=t)
+    walls_with_windows(b, 'z', W, (-idz, idz), H, high, "stone", "plaster", +1, t=t)
+    plinth_skirt(b, W, D, .8, "granite", front_doors=bays, back_doors=[(8.6, 9.6)])
+    b.box((-iw, H - S, -idz), (iw, H, idz), {'+y': "roof", '-y': "plaster"})
+    b.solid((-iw, 0, -idz), (iw, .04, idz), "concrete")
+    # The bays' bronze frames, chevron spandrels over them, fluted piers between.
+    for a0, a1 in bays:
+        b.solid((a0 - .12, 0, -D - .12), (a0, door_h, -D + .02), "bronze")
+        b.solid((a1, 0, -D - .12), (a1 + .12, door_h, -D + .02), "bronze")
+        b.solid((a0 - .12, door_h, -D - .12), (a1 + .12, door_h + .14, -D + .02), "bronze")
+        b.solid((a0 + .2, door_h + .3, -D - .05), (a1 - .2, H - .5, -D), "bronze")
+        b.solid((a0 + .3, .04, -D + .3), (a0 + .4, .05, D - 1.2), "yellow")          # the bay's lines
+        b.solid((a1 - .4, .04, -D + .3), (a1 - .3, .05, D - 1.2), "yellow")
+    for x in (-10.25, -5.0, 0.0, 5.0, 10.25):
+        b.solid((x - .4, .8, -D - .3), (x + .4, H + .7, -D), "stone")
+        b.solid((x - .1, .8, -D - .38), (x + .1, H + .5, -D - .3), "stone")
+    # Parapet, gold band, the stepped cresting; the pylon over the middle with the name.
+    for lo, hi in (((-W - .1, H, -D - .1), (W + .1, H + .9, -D + .25)), ((-W - .1, H, D - .25), (W + .1, H + .9, D + .1)),
+                   ((-W - .1, H, -D), (-W + .25, H + .9, D)), ((W - .25, H, -D), (W + .1, H + .9, D))):
+        b.solid(lo, hi, "stone")
+    b.solid((-W - .14, H - .3, -D - .32), (W + .14, H, -D - .1), "gold")
+    for x in (-7.5, 7.5):
+        b.solid((x - 1.4, H + .9, -D - .1), (x + 1.4, H + 1.3, -D + .25), "stone")
+        b.solid((x - .6, H + 1.3, -D - .1), (x + .6, H + 1.7, -D + .25), "stone")
+    b.solid((-2.6, H - .5, -D - .5), (2.6, H + 3.4, -D + 1.0), "stone")
+    b.solid((-1.9, H + 3.4, -D - .3), (1.9, H + 4.4, -D + .8), "stone")
+    b.solid((-1.0, H + 4.4, -D - .1), (1.0, H + 5.0, -D + .6), "gold")
+    for x in (-1.6, -.8, 0, .8, 1.6):
+        b.solid((x - .08, H + .2, -D - .62), (x + .08, H + 3.2, -D - .5), "bronze")
+    b.solid((-2.3, H + 2.4, -D - .56), (2.3, H + 3.1, -D - .5), "navy")               # the name board
+    b.solid((-2.1, H + 2.55, -D - .58), (2.1, H + 2.95, -D - .56), "gold")
+    for x in (-2.5, 2.5):                                                            # blue lamps on the pylon
+        b.solid((x - .16, H - .2, -D - .7), (x + .16, H + .3, -D - .5), "blue")
+    # ---- inside: along the back wall, the sergeant's booth in the corner
+    b.solid((-iw + .2, 0, idz - .8), (-iw + 3.4, .9, idz - .1), "desk")              # the workbench
+    b.solid((-iw + .2, 1.2, idz - .06), (-iw + 3.4, 2.4, idz), "dark")               # the tool wall
+    for k in range(6):
+        b.solid((-iw + .4 + k * .5, 1.4, idz - .12), (-iw + .5 + k * .5, 2.1, idz - .06), "steel")
+    for k in range(3):                                                               # the tyre rack
+        for j in range(4):
+            b.solid((-6.4 + j * .75, .1 + k * .8, idz - .8), (-5.75 + j * .75, .75 + k * .8, idz - .55), "tyre")
+        b.solid((-6.5, k * .8, idz - .9), (-3.4, k * .8 + .06, idz - .4), "steel")
+    b.solid((-2.6, 0, idz - .6), (.6, 2.2, idz - .1), "steel")                       # the parts shelf
+    for k in range(3):
+        b.solid((-2.5, .5 + k * .6, idz - .55), (.5, .55 + k * .6, idz - .15), "dark")
+    for x in (1.4, 2.1):                                                             # fuel drums
+        b.solid((x - .3, 0, idz - .7), (x + .3, .9, idz - .1), "red")
+    b.solid((3.0, 1.0, idz - .25), (3.5, 1.5, idz - .05), "yellow")                  # the hose reel
+    b.solid((3.9, 0, idz - .7), (5.3, .5, idz - .2), "desk")                         # a light bar on its crate
+    b.solid((4.0, .5, idz - .6), (5.2, .62, idz - .3), "blue")
+    b.solid((4.4, .5, idz - .6), (4.8, .62, idz - .3), "red")
+    # The sergeant's booth: two walls, an open window onto the bays, a desk, the key board.
+    wall_with_openings(b, 'x', idz - 2.6, (6.4, iw), 3.0, .15, [(7.4, 8.4, 0, 2.2), (9.0, 10.2, 1.0, 2.1)], "plaster", "plaster", -1)
+    wall_with_openings(b, 'z', 6.4, (idz - 2.6, idz), 3.0, .15, [], "plaster", "plaster", -1)
+    b.box((6.4, 3.0, idz - 2.6), (iw, 3.1, idz), {s: "plaster" for s in ALL_SIDES})
+    b.solid((9.0, 1.0, idz - 2.5), (10.2, 1.05, idz - 2.42), "frame")
+    b.solid((8.6, 0, idz - 1.0), (10.4, .76, idz - .2), "desk")
+    b.solid((iw - .05, 1.2, idz - 2.2), (iw, 2.0, idz - 1.2), "dark")                # the key board
+    for k in range(4):
+        b.solid((iw - .08, 1.5, idz - 2.1 + k * .25), (iw - .05, 1.62, idz - 2.0 + k * .25), "gold")
+    for x in (-7.5, -2.5, 2.5, 7.5):                                                 # the lights over the bays
+        b.solid((x - .8, H - S - .08, -1.0), (x + .8, H - S, -.6), "lamp")
+        b.solid((x - .8, H - S - .08, 3.0), (x + .8, H - S, 3.4), "lamp")
+    # ---- the apron out to the street
+    b.solid((-W, -.5, -D - 4.5), (W, .03, -D + .3), "apron")
+    for x in (-10.6, 10.6):
+        b.solid((x - .15, .03, -D - 4.3), (x + .15, .9, -D - 4.0), "yellow")         # bollards at the corners
+    return b
+
+
 def police_station():
     """A town's Policio station (front -Z; 14 x 12 m, two storeys, enterable), modest beside the
     headquarters: white render over a navy plinth, a navy band between the storeys and a navy
@@ -7020,6 +7129,7 @@ def kit():
             add(f"main_street/{ident}.glb", main_street(width, 20, storeys, brick_color, trim, awning if seed % 3 else None, seed),
                 "city_" + ident, f"Main Street {color.title()} Brick {width} m, {storeys} storeys (enterable)", "Building", width, 20, storeys * FLOOR + .9)
     add("civic/police_hq.glb", police_hq(), "city_police_hq", "Policio headquarters (Art Deco, 3 storeys and a basement range, enterable)", "Building", 28, 32, 22.6)
+    add("civic/police_garage.glb", police_garage(), "city_police_garage", "Policio garage (Art Deco, four bays, open)", "Building", 22, 21, 11.0)
     add("civic/police_station.glb", police_station(), "city_police_station", "Police Station (two storeys, enterable, open garage)", "Building", 20, 12, 9.4)
     add("civic/patrol_outpost.glb", patrol_outpost(), "city_patrol_outpost", "Ŝosea Patrolo outpost (modular, enterable, carport)", "Building", 14, 6, 3.8)
     add("civic/state_prison.glb", state_prison(), "city_state_prison", "Ŝtata Malliberejo - walled state prison, towers, cell block, yard", "Building", 84, 64, 11.5)

@@ -120,3 +120,28 @@ Seen, still open:
 - About 8 townspeople crowd Picolando Verda's door at lunchtime.
 - The gang news line can overlap other messages.
 - The pizza delivery drive itself is untested (too slow under software rendering here).
+
+### The Policio redesign (December 17, not built yet)
+
+See [policio.md](policio.md). New and changed:
+- Models: `civic/police_hq.glb` (Art Deco, three storeys and a basement range),
+  `civic/police_garage.glb` (the HQ's four-bay garage) and `civic/police_station.glb` (now two
+  storeys with an open garage, same bounds as before).
+- `world::policio` (`include/outland/world/Policio.hpp`) holds the HQ's and garage's positions and
+  the points in them.
+- The world kit puts the HQ and garage in Verda City and the towns' cars in their garages. The map
+  lines were mirrored **by hand**: run `outland_build_world` tonight and diff the police lines
+  against `verda_world.map`.
+- The cellar: `WorldCollision::ground_height` and `CombatWorld::trace_segment` ignore the land
+  inside the HQ's walls.
+- The training camp is now the basement range. The outdoor camp and its search are gone, and the
+  drills are 10/17/13 m.
+- The Ĉefo stands in his office. The Interceptor spawns on the garage's apron.
+
+Check tonight:
+- the unit and integration tests (emergency services and world kit updated, HQ front door added);
+- walking down to the range and shooting a drill;
+- that the third-person camera behaves in the basement and the stairwell;
+- that a patrol car drives out of a station's garage and out of the HQ garage;
+- the Ĉefo's talk distance across his desk;
+- that no grass shows inside the HQ.
