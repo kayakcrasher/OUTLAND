@@ -278,7 +278,6 @@ void BusLine::stop(world::VerdaRegion& region, vehicles::VehicleSystem& vehicles
     running_ = false;
     for (auto& bus : buses_) {
         vehicles.release(bus.vehicle);
-        vehicles.set_boardable(bus.vehicle, false);
         bus.running = false;
         if (const auto* asset = vehicles.asset(region, bus.vehicle))
             if (!asset->vehicle.destroyed) vehicles.place(region, bus.vehicle, asset->vehicle.home, asset->vehicle.home_yaw);
@@ -310,7 +309,6 @@ void BusLine::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         if (!asset || asset->vehicle.destroyed || (taken && taken->id == bus.vehicle)) {
             // Wrecked, or the player has it: off the line.
             vehicles.release(bus.vehicle);
-            vehicles.set_boardable(bus.vehicle, false);
             bus.running = false;
             continue;
         }
@@ -376,12 +374,7 @@ void BusLine::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         pose(bus, bus.position, bus.yaw, steering);
         if (!vehicles.glide(region, bus.vehicle, bus.position, bus.yaw, bus.speed, steering, dt)) {
             vehicles.release(bus.vehicle);
-            vehicles.set_boardable(bus.vehicle, false);
             bus.running = false;
-        } else {
-            // Stopped between stops (held up, or someone in the road): the driver can be pulled out.
-            // (At a stop the door is for riders: aboard for the fare.)
-            vehicles.set_boardable(bus.vehicle, bus.speed < 1 && bus.dwell <= 0 && !bus.player);
         }
     }
 }

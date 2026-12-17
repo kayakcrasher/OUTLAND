@@ -172,12 +172,8 @@ int main() {
         const float gap = Vector3Distance({bus.position.x, 0, bus.position.z}, {person.x, 0, person.z});
         std::cout << "stopped " << gap << " m short of the person\n";
         check(bus.speed < .05F && gap > 5.5F, "stops for someone in the lane");
-        // Held up between stops, its door opens: the driver can be pulled out (and the bus taken).
-        const Vector3 door = vehicles.asset(region, bus.vehicle)->position;   // (the bus where it stands, not its line's ground-level point)
-        check(vehicles.nearest(region, door, 8) == vehicles.find(bus.vehicle), "a bus held up between stops can be entered");
         for (int i = 0; i < 50; ++i) line.update(.1F, region, vehicles, far_away, nullptr);
         check(bus.speed > .5F, "and goes on when they move");
-        check(vehicles.nearest(region, vehicles.asset(region, bus.vehicle)->position, 8) != vehicles.find(bus.vehicle), "and is shut again once under way");
     }
 
     // At a stop with the player beside it: the doors held for them, then it goes when they walk off.

@@ -6548,9 +6548,7 @@ void Renderer::run() {
                     if(game::rules_for(game_mode).civilian_life) {
                         const auto taken=island_life.take_car(id);
                         const bool rig=std::any_of(freight.rigs().begin(),freight.rigs().end(),[&](const auto& r){return r.vehicle==id && r.running;});
-                        const bool bus=std::any_of(bus_line.buses().begin(),bus_line.buses().end(),[&](const auto& b){return b.vehicle==id && b.running;});
                         if(rig) {crimes.push_back({game::law::CrimeKind::Assault,-1});crimes.push_back({game::law::CrimeKind::CarTheft,-1});interaction_message="You pulled the trucker out - the rig and its load are yours";}
-                        else if(bus) {crimes.push_back({game::law::CrimeKind::Assault,-1});crimes.push_back({game::law::CrimeKind::CarTheft,-1});interaction_message="You threw the driver off - Linio 1 is a bus short now";}
                         else if(taken.occupied) {crimes.push_back({game::law::CrimeKind::Assault,taken.owner});interaction_message="You pulled the driver out - carjacking";}
                         else if(taken.owner>=0) crimes.push_back({game::law::CrimeKind::CarTheft,-1});
                     }
