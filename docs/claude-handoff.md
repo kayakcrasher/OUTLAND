@@ -93,3 +93,30 @@ In order:
 3. the first 30 minutes;
 4. `CREDITS.md` (all downloaded packs are free with credit);
 5. fishing and boats, the first big feature after v0.5 (no water physics exists yet).
+
+## Bug bash, December 17 (in progress)
+
+Rule from James: no builds until tonight; commit everything. Bug fixes and polish to what exists
+come before new features.
+
+Done and pushed:
+- Version back to 0.4.0, the current release. It becomes 0.5.0 only when James says v0.5 ships.
+- Campaign opening: the player arrives unarmed. Uncle Ron talks from 4.5 m. Talk boxes sit low on
+  the screen, and the message rows move up to clear them. Pop-up messages have a dark band.
+- Map: town names and the Stela Turo label are drawn on top of the icons.
+- Street events (muggings, stranded drivers and the rest) come up for the Policio only. Chapter 3's
+  street goal is "Do 25 jobs" for everyone else.
+- Picolando:
+  - named as itself, not "Pub";
+  - the order card wraps;
+  - the camera stops at shop signs;
+  - paved fronts (`civic/pizzeria_forecourt.glb`), mirrored into `verda_world.map`;
+  - a permanent clerk behind each counter;
+  - the clerks' red polo and cap.
+
+Not yet seen running: the clerk's uniform. It passes `-fsyntax-only`; build and check it tonight.
+
+Seen, still open:
+- About 8 townspeople crowd Picolando Verda's door at lunchtime.
+- The gang news line can overlap other messages.
+- The pizza delivery drive itself is untested (too slow under software rendering here).
