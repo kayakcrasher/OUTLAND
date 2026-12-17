@@ -27,6 +27,10 @@ enum class PrisonPhase { LightsOut, Count, Breakfast, Yard, Lunch, Dinner, FreeT
 [[nodiscard]] PrisonPhase phase_at(float hour);
 [[nodiscard]] const char* phase_name(PrisonPhase phase);   // for the HUD (English)
 
+// What a body is doing, for its pose (characters::BodyPlay): fists up, a punch, a lift at the
+// weights, a pull-up, cheering a fight on.
+enum class PrisonMove { None, Guard, Punch, Press, PullUp, Cheer };
+
 struct PrisonLeg {
     Vector2 at{};        // local x, z
     float dwell{0};      // seconds to stand there on arrival
@@ -49,10 +53,30 @@ struct PrisonPerson {
     std::vector<PrisonLeg> route; // where he is going, in order
     bool phase_known{false};
     PrisonPhase phase{PrisonPhase::Yard};
+    // Fights: who he's fighting (a bot id; player_foe; no_foe), his health, a punch under way,
+    // knocked down (seconds), on the way to the SHU, in the SHU (seconds left).
+    int foe{-2};
+    float health{100};
+    float punch{-1};              // 0..1 through a punch (-1: none)
+    float punch_wait{0};
+    float down{0};
+    bool to_shu{false};
+    float shu{0};
+    int watching{-1};             // a fight he's gathered round (the fighter's bot, or player_foe)
+    int responding{-2};           // a guard on his way to break up a fight (a fighter, or player_foe)
+    float chase{0};               // ...for how long (he gives up on a runner)
+    PrisonMove move{PrisonMove::None};
+    float move_phase{0};          // 0..1 through a rep or a punch
 };
 
 class PrisonYard {
 public:
+    static constexpr int player_foe = -1, no_foe = -2;
+    static constexpr float run_speed = 3.4F;
+    static constexpr float punch_reach = 1.5F;
+    // A yard fight: the next one starts this long (seconds) after the last, during yard and free time.
+    static constexpr float fight_every_min = 70, fight_every_max = 160;
+    static constexpr float shu_seconds = 150;
     static constexpr int first_bot = 920001;
     static constexpr int max_inmates = 16;
     static constexpr float walk_speed = 1.1F, patrol_speed = 1.3F;
@@ -65,8 +89,32 @@ public:
     void clear() { people_.clear(); }
     // A prisoner booked in: into the yard. Returns the new person's bot id, or -1 when it is full.
     int admit(bool gang, const Chooser& choose);
-    // Moves everyone along; hour is the island clock (0-24).
+    // Moves everyone along; hour is the island clock (0-24). `player`: the player's feet (world), and
+    // whether they're inside the walls (fights against them, the crowd, the guards).
     void update(float dt, float hour = 12.0F);
+    void set_player(Vector3 world, bool here) { player_ = world; player_here_ = here; }
+
+    // Fights. Two inmates go at it (bot ids); false if either can't.
+    bool start_fight(int a, int b);
+    // The player throws a punch from `world` facing `facing_degrees` (world yaw), with `damage`.
+    // Whoever it lands on fights back. Returns the bot hit (-1: nothing in reach); knocked_out says
+    // whether that put him down.
+    struct Punch { int bot{-1}; bool knocked_out{false}; };
+    Punch player_punch(Vector3 world, float facing_degrees, float damage);
+    // What landed on the player since the last call (raw damage; the game applies its own soak).
+    float take_player_damage() { const float d = player_damage_; player_damage_ = 0; return d; }
+    // A guard broke up the player's fight (once; the game sends the player to the SHU).
+    bool take_player_caught() { const bool c = player_caught_; player_caught_ = false; return c; }
+    // Someone is fighting the player now.
+    [[nodiscard]] bool player_fighting() const;
+    // The player has had enough (low on health): whoever is on them stops.
+    void player_beaten();
+    // Down (knocked out), for the pose.
+    [[nodiscard]] static bool downed(const PrisonPerson& p) { return p.down > 0; }
+    // A fight is on anywhere (for the HUD and the crowd).
+    [[nodiscard]] bool fight_on() const;
+    // Seconds until the next yard fight (dev and tests can bring it on).
+    void fight_in(float seconds) { next_fight_ = seconds; }
     [[nodiscard]] PrisonPhase phase() const { return phase_; }
 
     // The snitch (a law breaker who talked to the Policio): someone a jailed gang member can put
@@ -102,7 +150,17 @@ private:
     void route_to(PrisonPerson& p, PrisonLeg goal, bool via_counter = false);
     PrisonPhase phase_{PrisonPhase::Yard};
     int next_slot_{0};
+    void fight_step(PrisonPerson& p, float dt);
+    void end_fight(int bot, bool to_shu);
+    PrisonPerson* person(int bot);
+    [[nodiscard]] Vector3 player_local() const;
     std::vector<PrisonPerson> people_;
+    Vector3 player_{};
+    bool player_here_{false};
+    float player_damage_{0};
+    bool player_caught_{false};
+    float next_fight_{120};
+    float clock_{0};
     Vector3 centre_{};
     float yaw_{0};
     std::uint64_t rng_{1}, seed_{0};

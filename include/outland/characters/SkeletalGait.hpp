@@ -1,5 +1,6 @@
 #pragma once
 #include "outland/characters/AnimationController.hpp"
+#include <cmath>
 #include <vector>
 namespace outland::characters {
 // How a body carries itself on top of its gait: what it holds, where it aims, how low it is.
@@ -10,8 +11,13 @@ enum class BodyHold : unsigned char { None, Pistol, Shouldered, Rod };
 enum class BodyStyle : unsigned char { Person, Zombie };
 // Ball games (game::sports): a fielder's crouch, the catcher's squat, the batting stance and the
 // swing, the pitch, a throw, a catch high or low, a cheer. BodyPose::play_phase runs 0..1 through
-// the moving ones. A right-hander's, every one.
-enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, Throw, Catch, Scoop, Cheer };
+// the moving ones. A right-hander's, every one. Then the prison yard (game::law::PrisonYard):
+// Guard (fists up), Punch (a right through play_phase 0..1), Press (a bar overhead, one rep per
+// play_phase 0..1) and PullUp (hanging from a bar, one rep per play_phase; the caller lifts the
+// body by pullup_rise()).
+enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, Throw, Catch, Scoop, Cheer, Guard, Punch, Press, PullUp };
+// How far up the bar a pull-up has the body (0 hanging .. 1 chin over), for a rep's play_phase.
+inline float pullup_rise(float phase) { return .5F - .5F * std::cos(phase * 6.2831853F); }
 struct BodyPose {
     BodyHold hold{BodyHold::None};
     BodyStyle style{BodyStyle::Person};

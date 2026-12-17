@@ -938,7 +938,22 @@ void Renderer::run() {
     std::vector<game::campaign::Line> inside_lines;
     std::size_t inside_line=0;
     bool in_shu=false;
-    float sleep_fade=-1;          // sleeping off the sentence: the screen goes dark, then out the gate
+    float sleep_fade=-1;
+    // Yard life: a punch thrown (0..1 through it, -1: none), a set at the weights (the station, and
+    // how far through the set).
+    float yard_punch=-1,yard_punch_wait=0;
+    bool fire_was_inside=false;
+    int workout_station=-1;float workout_t=0;
+    constexpr float workout_rep_seconds=1.6F;constexpr int workout_reps=10;
+    // The weights' stations in reach (0-3: the benches and rack, a press; 4-5: the pull-up bars), or -1.
+    const auto prison_station=[&](Vector3 feet)->int {
+        const Vector3 l=world::prison::to_local(world::layout::prison_center,world::layout::prison_yaw,feet);
+        for(std::size_t k=0;k<world::prison::benches.size()+world::prison::pullup_bars.size();++k) {
+            const Vector2 at=k<world::prison::benches.size() ? world::prison::benches[k] : world::prison::pullup_bars[k-world::prison::benches.size()];
+            if(std::hypot(l.x-at.x,l.z-at.y)<1.1F) return static_cast<int>(k);
+        }
+        return -1;
+    };          // sleeping off the sentence: the screen goes dark, then out the gate
     // An officer's first drop-off: the warden shows them round (a camera tour, a line at a time).
     struct PrisonTour { int line{-1}; float t{0}; Vector3 eye{}, look{}; } prison_tour;
     static const std::array<const char*,5> tour_lines{{
@@ -4899,7 +4914,7 @@ void Renderer::run() {
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
-                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0));
+                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
                     if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
@@ -8432,8 +8447,13 @@ void Renderer::run() {
                     // The bunk: sleep off the sentence. The snitch: a shank, and the SHU.
                     const int snitch=prison_yard.snitch();
                     const auto* mark=snitch>=0 ? prison_yard.find(snitch) : nullptr;
-                    if(Vector3Distance(feet,prison_bunk(in_shu))<2.2F) {
+                    if(workout_station>=0) {   // stop the set early
+                        workout_station=-1;input_system.player().interact=false;
+                        interaction_message="You rack the weight. Finish a set to build strength";interaction_remaining=3;
+                    } else if(Vector3Distance(feet,prison_bunk(in_shu))<2.2F) {
                         sleep_fade=0;input_system.player().interact=false;
+                    } else if(const int station=in_shu || prison_yard.player_fighting() ? -1 : prison_station(feet);station>=0) {
+                        workout_station=station;workout_t=0;input_system.player().interact=false;
                     } else if(mark && career.state().side==game::career::Side::Gang && !in_shu &&
                               Vector3Distance(feet,prison_yard.world(*mark))<2.6F) {
                         input_system.player().interact=false;
@@ -8448,6 +8468,19 @@ void Renderer::run() {
                     }
                 }
 #ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_JAIL=x,z: once the talk is done, at that spot in the prison's frame, and a
+                // yard fight soon after (to look at the yard's life).
+                if(const char* dev=std::getenv("OUTLAND_DEV_JAIL");dev && std::strchr(dev,',') && inside_line>=inside_lines.size() && !in_shu)
+                    if(static bool placed=false;!placed) {
+                        float x=0,z=0;
+                        if(std::sscanf(dev,"%f,%f",&x,&z)==2) {
+                            const Vector3 at=prison_at(x,z);
+                            player.position={at.x,at.y+1,at.z};player.vertical_velocity=0;
+                            player.yaw=world::layout::prison_yaw*DEG2RAD;
+                            prison_yard.fight_in(4);
+                        }
+                        placed=true;
+                    }
                 // OUTLAND_DEV_SHANK=1: once the talk is done, beside the snitch (to look at the shanking and the SHU).
                 if(const char* dev=std::getenv("OUTLAND_DEV_SHANK");dev && *dev && inside_line>=inside_lines.size() && !in_shu)
                     if(static bool moved=false;!moved) if(const auto* mark=prison_yard.snitch()>=0 ? prison_yard.find(prison_yard.snitch()) : nullptr) {
@@ -8461,6 +8494,52 @@ void Renderer::run() {
                     if(sleep_fade>=2.2F) {prison_until=match_time;sleep_fade=-1;}   // woken at the gate
                 }
                 weapons.holster();   // no guns inside
+                // A set at the weights: on the spot, facing the bar, rep after rep.
+                if(workout_station>=0) {
+                    const std::size_t k=static_cast<std::size_t>(workout_station);
+                    const Vector2 at=k<world::prison::benches.size() ? world::prison::benches[k] : world::prison::pullup_bars[k-world::prison::benches.size()];
+                    const Vector3 spot=prison_at(at.x,at.y);
+                    player.position.x=spot.x;player.position.z=spot.z;
+                    player.yaw=(world::layout::prison_yaw+90)*DEG2RAD;
+                    workout_t+=dt;
+                    if(workout_t>=workout_rep_seconds*workout_reps) {
+                        workout_station=-1;
+                        career.work_out(island_life.empty() ? 0 : island_life.clock().day());
+                        interaction_message=career.message();interaction_remaining=4;
+                    }
+                    if(prison_yard.player_fighting() || booking.stage==4) workout_station=-1;
+                }
+                // Fists: FIRE throws a punch (a right), damage by strength.
+                {
+                    const bool fire=controls.fire && !inventory_open;
+                    yard_punch_wait-=dt;
+                    if(yard_punch>=0) {yard_punch+=dt/.38F;if(yard_punch>=1) yard_punch=-1;}
+                    if(fire && !fire_was_inside && yard_punch<0 && yard_punch_wait<=0 && !in_shu && booking.stage<0 && sleep_fade<0 && workout_station<0) {
+                        yard_punch=0;yard_punch_wait=.55F;
+                        const float strength=career.state().strength;
+                        const auto hit=prison_yard.player_punch(feet,player.yaw*RAD2DEG,12*(1+strength/100));
+                        if(hit.bot>=0) {
+                            haptics.hit_taken(4);
+                            if(hit.knocked_out) {career.yard_win();interaction_message=career.message();interaction_remaining=4;}
+                        }
+                    }
+                    fire_was_inside=fire;
+                }
+                // Fists on you (strength takes some of it); at the end of your rope, he's done with you.
+                if(const float hurt=prison_yard.take_player_damage();hurt>0) {
+                    hurt_player(hurt*(1-career.state().strength/250));
+                    if(player_health.current()<game::player_max_health*.25F) {
+                        prison_yard.player_beaten();
+                        interaction_message="You're beaten. You'll live - stay down";interaction_remaining=4;
+                    }
+                }
+                // A guard broke it up: the SHU for fighting.
+                if(prison_yard.take_player_caught() && !in_shu) {
+                    workout_station=-1;
+                    in_shu=true;prison_until+=30;
+                    booking={0,0,0};booking.stage=4;
+                    interaction_message="Fighting in the yard: the guards drag you to the SHU (+30 s)";interaction_remaining=5;
+                }
                 // The snitch stops to see what the new man wants.
                 if(const int snitch=prison_yard.snitch();snitch>=0 && career.state().side==game::career::Side::Gang)
                     if(const auto* mark=prison_yard.find(snitch);mark && Vector3Distance(feet,prison_yard.world(*mark))<6) prison_yard.pause(snitch,2);
@@ -9468,6 +9547,10 @@ void Renderer::run() {
                             if(term.resident>=0) island_life.set_free(term.resident);
                             if(!who.empty()) tell("PRISON: "+who+" did the week and walked out of the gate",6,career.on_duty());
                         }
+                    }
+                    {
+                        const Vector3 me{player.position.x,player.position.y-1,player.position.z};
+                        prison_yard.set_player(me,prison_until>=0 && !in_shu && inside_prison(me));
                     }
                     prison_yard.update(dt,island_life.empty() ? 12.0F : island_life.clock().hour());
                     // La Verda Basballigo: the games, as the island clock runs.
@@ -11142,6 +11225,20 @@ void Renderer::run() {
         }
         character_renderer.draw_npcs(npcs, camera.position, &view,
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
+                // The prison's people: down, fists up, a punch, a lift, cheering a fight on.
+                if(actor.bot>=game::law::PrisonYard::first_bot && actor.bot<game::law::PrisonYard::first_bot+4096)
+                    if(const auto* who=prison_yard.find(actor.bot);who && !who->guard) {
+                        if(game::law::PrisonYard::downed(*who)) {body.downed=1;return;}
+                        using M=game::law::PrisonMove;
+                        switch(who->move) {
+                            case M::Guard:body.play=characters::BodyPlay::Guard;break;
+                            case M::Punch:body.play=characters::BodyPlay::Punch;body.play_phase=who->move_phase;break;
+                            case M::Press:body.play=characters::BodyPlay::Press;body.play_phase=who->move_phase;break;
+                            case M::PullUp:body.play=characters::BodyPlay::PullUp;body.play_phase=who->move_phase;break;
+                            case M::Cheer:body.play=characters::BodyPlay::Cheer;body.play_phase=who->move_phase;break;
+                            case M::None:break;
+                        }
+                    }
                 // Armilejo's clerks in the chain's fatigues.
                 if(actor.bot>=gun_clerk_bot && actor.bot<gun_clerk_bot+64 && outfits.clerk.id) body.outfit=outfits.clerk.id;
                 // The Verdans in their own clothes.
@@ -11240,9 +11337,19 @@ void Renderer::run() {
         }
         if ((player.third_person || boat_fish) && (!driving || boat_fish) && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
 
-            const Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
+            Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
 
             characters::BodyPose body;
+            // The yard: a set at the weights, a punch, fists up in a fight.
+            if(prison_until>=0 && !in_shu && booking.stage<0) {
+                if(workout_station>=0) {
+                    const bool bar=workout_station>=static_cast<int>(world::prison::benches.size());
+                    body.play=bar ? characters::BodyPlay::PullUp : characters::BodyPlay::Press;
+                    body.play_phase=std::fmod(workout_t/workout_rep_seconds,1.0F);
+                    if(bar) character_feet.y+=.12F+.42F*characters::pullup_rise(body.play_phase);
+                } else if(yard_punch>=0) {body.play=characters::BodyPlay::Punch;body.play_phase=yard_punch;}
+                else if(prison_yard.player_fighting()) body.play=characters::BodyPlay::Guard;
+            }
             crouch_blend+=((controls.crouch ? 1.0F : 0.0F)-crouch_blend)*(1.0F-std::exp(-dt*10.0F));
             body.crouch=crouch_blend;
             body.downed=player_health.downed() ? 1.0F : 0.0F;
@@ -12635,10 +12742,19 @@ void Renderer::run() {
                 if(prison_until>=0 && booking.stage<0 && inside_line>=inside_lines.size() && sleep_fade<0) {
                     const Vector3 me{player.position.x,player.position.y-1,player.position.z};
                     const char* prompt=nullptr;
-                    if(Vector3Distance(me,prison_bunk(in_shu))<2.2F) prompt="E - Lie down and sleep: do your time";
+                    std::string set_line;
+                    if(workout_station>=0) {
+                        set_line=TextFormat("REP %d / %d  ·  STRENGTH %d  ·  E - rack it",std::min(workout_reps,static_cast<int>(workout_t/workout_rep_seconds)+1),workout_reps,
+                                            static_cast<int>(career.state().strength));
+                        prompt=set_line.c_str();
+                    } else if(prison_yard.player_fighting()) prompt="FIGHT  ·  FIRE - punch  ·  walk away to stop";
+                    else if(Vector3Distance(me,prison_bunk(in_shu))<2.2F) prompt="E - Lie down and sleep: do your time";
+                    else if(const int station=in_shu ? -1 : prison_station(me);station>=0)
+                        prompt=station<static_cast<int>(world::prison::benches.size()) ? "E - Lift: a set of presses (strength)" : "E - A set of pull-ups (strength)";
                     else if(const auto* mark=prison_yard.snitch()>=0 ? prison_yard.find(prison_yard.snitch()) : nullptr;
                             mark && career.state().side==game::career::Side::Gang && !in_shu && Vector3Distance(me,prison_yard.world(*mark))<2.6F)
                         prompt="E - Shank the snitch";
+                    if(interaction_remaining>0 && workout_station<0) prompt=nullptr;   // the last word first (they share the line)
                     if(prompt) {
                         const float pw=MeasureTextEx(font,prompt,20,1).x;
                         DrawRectangle(static_cast<int>(screen_width/2-pw/2-12),screen_height-250,static_cast<int>(pw+24),32,Fade(BLACK,.6F));

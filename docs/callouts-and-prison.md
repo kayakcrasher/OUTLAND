@@ -49,7 +49,7 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 
 Ŝtata Malliberejo was rebuilt as a full compound: 95 x 99 m, flat ground, centre (1290, 1290), turned 45°. `tools/generate_city_kit.py` `state_prison()` builds it from the `PRISON_*` constants, which mirror `world::prison` in `include/outland/world/StatePrison.hpp`. The game code reads the header, so any change to the layout has to be made in both places. In the compound's own frame, x runs across and z runs from the gate (−) to the back (+).
 
-**Status:** the buildings stand and can be walked in, and the inmates and guards keep a daily routine (below). Workouts, yard fights, contraband and escapes are planned.
+**Status:** the buildings stand and can be walked in. The inmates and guards keep a daily routine, and there are workouts and yard fights (below). Contraband and escapes are planned.
 
 - **Outside:** a chain-link outer fence with open gate leaves, a guard booth beside the road, and the intake point at the gate, where officers drop prisoners off. The access road from La Ringa ends there.
 - **Wall and towers:** a 6.5 m perimeter wall and four corner towers with searchlights and ladders. The gatehouse is a drive-through.
@@ -77,10 +77,35 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - Not yet: the guards don't make the player keep the schedule.
 - Test: `tests/unit/law/test_prison_day.cpp` runs a whole day: everyone is in place for each phase, and nobody walks through a wall.
 
+## Yard life: workouts and fights
+
+**Workouts.** The weights pit has six stations: three benches and the squat rack (a press), and two pull-up bars.
+
+- Stand at one and USE for a set of 10 reps (about 16 s). You're held on the spot, and USE again racks it early, with no gain.
+- A finished set builds **STRENGTH** (0-100, saved with the career): +2.5 at first, less near the top, never under +0.3.
+- Five sets an island day; after that, "your arms are done for today".
+- Strength makes your punches harder (×1 at 0, ×2 at 100) and takes up to 40% off the punches you take.
+- Inmates work out too. A third of the yard's wanderers head for a station, unless you're on it.
+
+**Fights.**
+
+- Inside you're always unarmed, and FIRE throws a punch (a right, every 0.55 s).
+- Hit an inmate and he fights back: fists up, he closes in and swings (about 2 in 3 land, 6-12 damage before strength).
+- An inmate goes down after about 100 damage. He stays down for 25 s, then gets up and goes back to his day.
+- Putting one down counts as a yard win (saved; +2 respect for a gang member).
+- When you're down to a quarter of your health, he stops: "You're beaten".
+- Walk into another room and he lets you go.
+- About every 1-3 minutes of yard or free time, two inmates go at it. The other side's man is picked first: gang against non-gang.
+- The yard gathers round and cheers. Everyone in the same area within 18 m comes over, but not during count or lights out.
+- **The guards:** the nearest guard on his feet (the yard guard or the rover) runs over, through the doors.
+  - In an inmate fight he takes the one he reaches to the SHU: marched to the block door, then 150 s in the SHU's second cell. If one was knocked out, he goes for the one standing.
+  - If you threw the first punch, he comes for you: the SHU and +30 s on your sentence.
+  - He gives up after 35 s, or if you leave the walls.
+- Poses: `characters::BodyPlay` Guard, Punch, Press, PullUp (and Cheer for the crowd); the knocked-out lie as `downed`.
+- Dev: `OUTLAND_DEV_JAIL=x,z` puts you at that spot in the prison's frame once the guard's talk is done, and starts a yard fight 4 s later.
+
 ### Planned (not built yet)
 
-- Guards break up yard fights.
-- Workouts at the benches and bars, and fist fights in the yard.
 - Contraband: smuggled goods, cigarettes as money, cell searches, and the SHU if you're caught.
 - Escapes: the laundry truck, the drain to the culvert, guard keys. Getting out makes you wanted.
 

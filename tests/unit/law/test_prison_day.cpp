@@ -2,6 +2,8 @@
 // (into their cells at night, the mess hall at meals, the yard by day), through the doors only.
 #include "outland/game/law/PrisonYard.hpp"
 #include "outland/world/StatePrison.hpp"
+#include "outland/game/career/Career.hpp"
+#include <raymath.h>
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -59,6 +61,7 @@ int main() {
     game::law::PrisonYard yard;
     yard.start({0, 0, 0}, 0, 11, {}, 10);
     for (int k = 0; k < 5; ++k) yard.admit(k % 2 == 0, {});
+    yard.fight_in(1e9F);   // a quiet day (fights are below)
     check(yard.inmates() == 14, "fourteen inmates");
     for (const auto& p : yard.people())
         if (!p.guard) check(p.cell != player_cell && p.cell >= 0 && p.cell < cells, "a cell of his own, not the player's");
@@ -101,6 +104,105 @@ int main() {
     check(yard_ok, "everyone in the yard in the afternoon");
     check(rover_mess && rover_cells, "the rover follows them: the mess hall at meals, the cells at night");
     check(game::law::phase_name(PrisonPhase::Yard) == std::string("Yard time"), "names");
+
+    // A yard fight: two go at it, the yard gathers round, a guard breaks it up (or one goes down),
+    // and someone ends up in the SHU or on the ground. Nobody walks through a wall.
+    {
+        game::law::PrisonYard y;
+        y.start({0, 0, 0}, 0, 5, {}, 10);
+        for (int t = 0; t < 100; ++t) y.update(.1F, 10);   // settled
+        y.fight_in(0);
+        y.update(.1F, 10);
+        check(y.fight_on(), "a fight breaks out in the yard");
+        int watchers = 0;
+        for (const auto& p : y.people()) if (p.watching >= 0) ++watchers;
+        check(watchers >= 2, "the yard gathers round");
+        bool guard_coming = false;
+        for (const auto& p : y.people()) if (p.guard && p.responding != game::law::PrisonYard::no_foe) guard_coming = true;
+        check(guard_coming, "a guard comes running");
+        y.fight_in(1e9F);
+        bool punched = false, shu = false, walls = true;
+        for (int t = 0; t < 1200; ++t) {
+            std::vector<Vector3> before;
+            for (const auto& p : y.people()) before.push_back(p.local);
+            y.update(.1F, 10);
+            for (std::size_t i = 0; i < before.size(); ++i) {
+                const auto& p = y.people()[i];
+                if (p.move == game::law::PrisonMove::Punch) punched = true;
+                if (p.shu > 0) shu = true;
+                if (p.shu <= 0 && p.down <= 0 && !through_a_door(before[i], p.local) && Vector3Distance(before[i], p.local) < 2) walls = false;
+            }
+        }
+        check(punched, "punches thrown");
+        check(shu, "the guard takes someone to the SHU");
+        check(!y.fight_on(), "it's over");
+        check(walls, "nobody fights or runs through a wall");
+        bool lifting = false;
+        for (int t = 0; t < 3000 && !lifting; ++t) {
+            y.update(.1F, 10);
+            for (const auto& p : y.people()) if (p.move == game::law::PrisonMove::Press || p.move == game::law::PrisonMove::PullUp) lifting = true;
+        }
+        check(lifting, "someone works out at the weights");
+    }
+
+    // The player picks a fight: he fights back, and a guard comes for the player.
+    {
+        game::law::PrisonYard y;
+        y.start({0, 0, 0}, 0, 9, {}, 10);
+        y.fight_in(1e9F);
+        for (int t = 0; t < 100; ++t) y.update(.1F, 10);
+        const game::law::PrisonPerson* mark = nullptr;
+        for (const auto& p : y.people()) if (!p.guard && p.local.z < block_z0 && p.local.x < mess_x0) { mark = &p; break; }
+        check(mark != nullptr, "someone in the yard");
+        if (mark) {
+            const int bot = mark->bot;
+            const Vector3 me{mark->local.x - 1.0F, 0, mark->local.z};
+            y.set_player(me, true);
+            check(y.player_punch(me, 0, 10).bot < 0, "a punch at nobody");          // facing +z, he's to the east
+            const auto hit = y.player_punch(me, 90, 10);
+            check(hit.bot == bot && !hit.knocked_out, "the punch lands");
+            check(y.player_fighting(), "he fights back");
+            float hurt = 0;
+            bool caught = false;
+            for (int t = 0; t < 600 && !caught; ++t) {
+                y.update(.1F, 10);
+                hurt += y.take_player_damage();
+                caught = y.take_player_caught();
+            }
+            check(hurt > 0, "his punches land on the player");
+            check(caught, "a guard breaks it up and takes the player");
+            check(!y.player_fighting(), "and it's over");
+            // A knockout: enough punches put him down.
+            y.fight_in(1e9F);
+            const game::law::PrisonPerson* next = nullptr;
+            for (const auto& p : y.people()) if (!p.guard && p.down <= 0 && p.shu <= 0 && p.local.z < block_z0 && p.local.x < mess_x0) { next = &p; break; }
+            if (next) {
+                const Vector3 at{next->local.x - 1.0F, 0, next->local.z};
+                y.set_player(at, true);
+                bool out = false;
+                for (int k = 0; k < 10 && !out; ++k) out = y.player_punch(at, 90, 30).knocked_out;
+                check(out, "four hard punches put him down");
+                check(game::law::PrisonYard::downed(*y.find(next->bot)), "down");
+            }
+        }
+    }
+
+    // Strength at the weights: five sets a day, slower near the top, saved with the career.
+    {
+        game::career::Career c;
+        float total = 0;
+        for (int k = 0; k < 5; ++k) total += c.work_out(3);
+        check(total > 5 && c.state().strength > 5, "five sets build strength");
+        check(c.work_out(3) == 0, "done for the day");
+        check(c.work_out(4) > 0, "tomorrow, again");
+        c.yard_win();
+        game::career::Career back;
+        check(back.parse(c.serialise()) && std::fabs(back.state().strength - c.state().strength) < .01F && back.state().yard_wins == 1 &&
+              back.state().workout_sets == 1, "saved");
+        game::career::Career strong;
+        for (int d = 0; d < 400; ++d) for (int k = 0; k < 5; ++k) strong.work_out(d);
+        check(strong.state().strength <= game::career::Career::strength_max, "capped");
+    }
 
     if (failures) return 1;
     std::cout << "prison day ok\n";

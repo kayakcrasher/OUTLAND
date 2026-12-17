@@ -98,6 +98,9 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             twist=pp<.45F ? .4F*pp/.45F : .4F-1.1F*std::min(1.0F,(pp-.45F)/.3F);
             break;
         case BodyPlay::Cheer:play_lean=-.1F;play_crouch=.25F*std::abs(std::sin(pp*2*PI));break;
+        case BodyPlay::Guard:play_crouch=.14F;play_lean=.12F;twist=.12F+.04F*std::sin(time*2*PI*1.3F);break;   // bobbing
+        case BodyPlay::Punch:play_crouch=.14F;play_lean=.12F+.14F*std::sin(pp*PI);twist=.12F-.5F*std::sin(pp*PI);break;
+        case BodyPlay::Press:play_crouch=.06F*(.5F+.5F*std::cos(pp*2*PI));break;
         default:break;
     }
     const float crouch=dying ? 0 : std::clamp(std::max(body.crouch,play_crouch),0.0F,1.0F);
@@ -169,6 +172,21 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
                 const float wave=.15F*std::sin(pp*2*PI*2+(left_arm ? 0 : 1.5F));
                 dir=v(.1F,.95F,side*(.3F+wave));fore=.15F;return true;
             }
+            case BodyPlay::Guard:dir=v(.45F,-.4F,side*.22F);fore=2.1F;return true;   // fists up by the chin
+            case BodyPlay::Punch: {
+                const Vector3 guard=v(.45F,-.4F,side*.22F);
+                if(left_arm) {dir=guard;fore=2.1F;return true;}
+                const float out=std::sin(pp*PI);                                     // out and back
+                dir=blend(guard,v(1.0F,.1F,-.08F),out);fore=2.1F*(1-out)+.08F;return true;
+            }
+            case BodyPlay::Press: {
+                const float up_by=.5F-.5F*std::cos(pp*2*PI);                         // the bar at the shoulders, then locked out
+                dir=blend(v(.5F,-.6F,side*.4F),v(.06F,.98F,side*.2F),up_by);fore=2.3F*(1-up_by)+.08F;return true;
+            }
+            case BodyPlay::PullUp: {
+                const float up_by=pullup_rise(pp);
+                dir=v(.12F+.25F*up_by,.97F-.35F*up_by,side*.18F);fore=.08F+1.7F*up_by;return true;
+            }
             default:return false;
         }
     };
@@ -192,6 +210,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     }
     if(playing && body.play==BodyPlay::Throw) {left_thigh+=.45F*std::sin(pp*PI);right_flex+=.3F*std::sin(pp*PI);}
     if(playing && (body.play==BodyPlay::Stance || body.play==BodyPlay::Swing)) {left_thigh+=.14F;right_thigh-=.1F;}
+    if(playing && (body.play==BodyPlay::Guard || body.play==BodyPlay::Punch)) {left_thigh+=.2F;right_thigh-=.12F;}   // a boxer's stance
+    if(playing && body.play==BodyPlay::PullUp) {left_thigh+=.25F;right_thigh+=.25F;left_flex+=.9F;right_flex+=.9F;}   // knees bent, ankles crossed
     const bool seated=body.seated && !dying;
     if(seated) {
         // Sitting at a wheel: thighs level, shins down to the pedals, a slight lean back.

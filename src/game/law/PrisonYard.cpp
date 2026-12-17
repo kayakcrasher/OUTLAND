@@ -1,5 +1,6 @@
 #include "outland/game/law/PrisonYard.hpp"
 #include "outland/world/StatePrison.hpp"
+#include "outland/characters/SkeletalGait.hpp"
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -91,9 +92,10 @@ PrisonLeg PrisonYard::activity(const PrisonPerson& p, PrisonPhase phase) {
         if (r < .3F) {             // the weights: a bench, the rack or a bar
             const std::size_t k = static_cast<std::size_t>(random() * 6) % 6;
             const Vector2 at = k < benches.size() ? benches[k] : pullup_bars[k - benches.size()];
-            return {at, 8 + random() * 12};
+            const Vector3 me = player_local();
+            if (!player_here_ || std::hypot(me.x - at.x, me.z - at.y) > 1.6F) return {at, 10 + random() * 14};
         }
-        if (r < .55F) {            // a picnic table
+        if (r < .6F) {             // a picnic table
             const Vector2 t = tables[static_cast<std::size_t>(random() * 6) % tables.size()];
             return {{t.x + jitter(.9F), t.y + (random() < .5F ? -.9F : .9F)}, 8 + random() * 16};
         }
@@ -143,6 +145,8 @@ void PrisonYard::route_to(PrisonPerson& p, PrisonLeg goal, bool via_counter) {
 }
 
 void PrisonYard::plan(PrisonPerson& p, PrisonPhase phase) {
+    if (p.to_shu || p.shu > 0 || p.foe != no_foe || p.responding != no_foe || p.down > 0) return;   // busy
+    p.watching = -1;
     const bool changed = !p.phase_known || p.phase != phase;
     p.phase = phase;
     p.phase_known = true;
@@ -279,14 +283,332 @@ int PrisonYard::inmates() const {
     return static_cast<int>(std::count_if(people_.begin(), people_.end(), [](const PrisonPerson& p) { return !p.guard; }));
 }
 
+PrisonPerson* PrisonYard::person(int bot) {
+    for (auto& p : people_) if (p.bot == bot) return &p;
+    return nullptr;
+}
+
+Vector3 PrisonYard::player_local() const {
+    Vector3 l = world::prison::to_local(centre_, yaw_, player_);
+    l.y = 0;
+    return l;
+}
+
+bool PrisonYard::player_fighting() const {
+    return player_here_ && std::any_of(people_.begin(), people_.end(), [](const PrisonPerson& p) { return p.foe == player_foe; });
+}
+
+bool PrisonYard::fight_on() const {
+    return std::any_of(people_.begin(), people_.end(), [](const PrisonPerson& p) { return p.foe != no_foe; });
+}
+
+namespace {
+// Gather round: the crowd and the guard for a fight at `at` (local) that `fighter` is in.
+void stop_for(PrisonPerson& p) {
+    p.route.clear();
+    p.wait = 0;
+    p.walking = false;
+    p.move = PrisonMove::None;
+    p.local.y = 0;
+}
+}
+
+bool PrisonYard::start_fight(int a, int b) {
+    PrisonPerson* x = person(a);
+    PrisonPerson* y = b == player_foe ? nullptr : person(b);
+    const auto free = [](const PrisonPerson* p) { return p && !p->guard && p->foe == no_foe && p->down <= 0 && p->shu <= 0 && !p->to_shu; };
+    if (!free(x) || (b != player_foe && !free(y)) || a == b) return false;
+    const Vector3 at = y ? Vector3Lerp(x->local, y->local, .5F) : player_local();
+    for (PrisonPerson* f : {x, y}) {
+        if (!f) continue;
+        stop_for(*f);
+        f->foe = f == x ? b : a;
+        f->health = 100;
+        f->punch = -1;
+        f->punch_wait = .4F + random() * .8F;
+        f->watching = -1;
+    }
+    // The yard gathers round.
+    const Area where = area_of({at.x, at.z});
+    for (auto& p : people_) {
+        if (p.guard || p.foe != no_foe || p.down > 0 || p.shu > 0 || p.to_shu || p.watching >= 0 || p.held > 0) continue;
+        if (area_of({p.local.x, p.local.z}) != where || Vector3Distance(p.local, at) > 18) continue;
+        if (phase_ == PrisonPhase::LightsOut || phase_ == PrisonPhase::Count) continue;
+        stop_for(p);
+        p.watching = a;
+        const float t = random() * 2 * PI, r = 2.8F + random() * 1.4F;
+        route_to(p, {{at.x + std::cos(t) * r, at.z + std::sin(t) * r}, 0});
+    }
+    // The nearest guard on his feet comes to break it up.
+    PrisonPerson* guard = nullptr;
+    for (auto& p : people_)
+        if (p.guard && (p.rover || p.patrol_a.x != 0 || p.patrol_b.x != 0) && p.responding == no_foe && !p.to_shu &&
+            (!guard || Vector3Distance(p.local, at) < Vector3Distance(guard->local, at)))
+            guard = &p;
+    if (guard) {
+        stop_for(*guard);
+        guard->responding = a;
+        guard->chase = 0;
+    }
+    return true;
+}
+
+PrisonYard::Punch PrisonYard::player_punch(Vector3 w, float facing_degrees, float damage) {
+    const Vector3 me = player_local();
+    (void)w;
+    const float f = (facing_degrees - yaw_) * DEG2RAD;
+    const Vector3 ahead{std::sin(f), 0, std::cos(f)};
+    PrisonPerson* best = nullptr;
+    float best_d = punch_reach;
+    for (auto& p : people_) {
+        if (p.guard || p.down > 0 || p.shu > 0) continue;
+        Vector3 to = Vector3Subtract(p.local, me);
+        to.y = 0;
+        const float d = Vector3Length(to);
+        if (d > best_d || d < 1e-3F || Vector3DotProduct(Vector3Scale(to, 1 / d), ahead) < .55F) continue;
+        best = &p;
+        best_d = d;
+    }
+    if (!best) return {};
+    Punch hit{best->bot, false};
+    if (best->foe != player_foe) {
+        if (best->foe != no_foe) end_fight(best->bot, false);   // he was busy with someone else: now it's you
+        start_fight(best->bot, player_foe);
+        for (auto& g : people_) if (g.guard && g.responding == best->bot) g.responding = player_foe;   // you started it
+        for (auto& w : people_) if (w.watching == best->bot) w.watching = player_foe;
+    }
+    best->health -= damage;
+    best->punch = -1;
+    best->punch_wait = std::max(best->punch_wait, .35F);       // rocked
+    if (best->health <= 0) {
+        hit.knocked_out = true;
+        best->down = 25;
+        best->foe = no_foe;
+        best->move = PrisonMove::None;
+        best->route.clear();
+    }
+    return hit;
+}
+
+void PrisonYard::player_beaten() {
+    for (auto& p : people_)
+        if (p.foe == player_foe) {
+            p.foe = no_foe;
+            p.move = PrisonMove::None;
+            p.phase_known = false;
+            p.wait = 2;
+        }
+}
+
+void PrisonYard::end_fight(int bot, bool shu) {
+    PrisonPerson* p = person(bot);
+    if (!p) return;
+    const int foe = p->foe;
+    p->foe = no_foe;
+    p->move = PrisonMove::None;
+    p->punch = -1;
+    p->route.clear();
+    if (shu && p->down <= 0) {
+        p->to_shu = true;
+        route_to(*p, {{0, block_z0 + 1.5F}, 0});   // marched to the block, and on to the SHU
+    } else {
+        p->phase_known = false;
+    }
+    if (foe >= 0)
+        if (PrisonPerson* q = person(foe); q && q->foe == bot) {
+            q->foe = no_foe;
+            q->move = PrisonMove::None;
+            q->punch = -1;
+            q->phase_known = false;
+        }
+}
+
+void PrisonYard::fight_step(PrisonPerson& p, float dt) {
+    Vector3 there{};
+    PrisonPerson* other = nullptr;
+    if (p.foe == player_foe) {
+        there = player_local();
+        if (!player_here_ || area_of({there.x, there.z}) != area_of({p.local.x, p.local.z})) {   // you got away
+            p.foe = no_foe;
+            p.move = PrisonMove::None;
+            p.phase_known = false;
+            return;
+        }
+    } else {
+        other = person(p.foe);
+        if (!other || other->foe != p.bot || other->down > 0 || other->shu > 0) {
+            p.foe = no_foe;
+            p.move = PrisonMove::None;
+            p.phase_known = false;
+            return;
+        }
+        there = other->local;
+    }
+    Vector3 to = Vector3Subtract(there, p.local);
+    to.y = 0;
+    const float d = Vector3Length(to);
+    if (d > 1e-3F) p.yaw = std::atan2(to.x, to.z) * RAD2DEG;
+    if (d > 1.15F) {   // close in
+        const float step = std::min(d - 1.0F, 2.2F * dt);
+        p.local = Vector3Add(p.local, Vector3Scale(to, step / d));
+        p.walking = true;
+        p.move = PrisonMove::Guard;
+        p.punch = -1;
+        return;
+    }
+    p.walking = false;
+    if (p.punch < 0) {
+        p.punch_wait -= dt;
+        p.move = PrisonMove::Guard;
+        p.move_phase = 0;
+        if (p.punch_wait <= 0) p.punch = 0;
+        return;
+    }
+    const float was = p.punch;
+    p.punch += dt / .45F;
+    p.move = PrisonMove::Punch;
+    p.move_phase = std::min(p.punch, 1.0F);
+    if (was < .5F && p.punch >= .5F && d < punch_reach && random() < .65F) {   // it lands
+        const float hit = 8 + random() * 7;
+        if (!other) player_damage_ += hit * .8F;
+        else {
+            other->health -= hit;
+            other->punch_wait = std::max(other->punch_wait, .3F);
+            if (other->health <= 0) {   // down: the fight's over; the guard comes for the one standing
+                other->down = 25;
+                other->foe = no_foe;
+                other->move = PrisonMove::None;
+                other->punch = -1;
+                for (auto& g : people_) if (g.guard && g.responding == other->bot) g.responding = p.bot;
+                p.foe = no_foe;
+                p.move = PrisonMove::Guard;
+                p.punch = -1;
+                p.wait = 2;
+                p.phase_known = false;
+                return;
+            }
+        }
+    }
+    if (p.punch >= 1) {
+        p.punch = -1;
+        p.punch_wait = .7F + random() * 1.0F;
+    }
+}
+
 void PrisonYard::update(float dt, float hour) {
     if (!(dt > 0) || !std::isfinite(dt)) return;
     dt = std::min(dt, .25F);
+    clock_ += dt;
     phase_ = phase_at(hour);
+    // Now and then two inmates in the yard go at it.
+    if (phase_ == PrisonPhase::Yard || phase_ == PrisonPhase::FreeTime) {
+        next_fight_ -= dt;
+        if (next_fight_ <= 0) {
+            next_fight_ = fight_every_min + random() * (fight_every_max - fight_every_min);
+            std::vector<PrisonPerson*> yard;
+            for (auto& p : people_)
+                if (!p.guard && p.foe == no_foe && p.down <= 0 && p.shu <= 0 && !p.to_shu && p.watching < 0 &&
+                    area_of({p.local.x, p.local.z}) == Area::Yard && p.bot != snitch_)
+                    yard.push_back(&p);
+            if (yard.size() >= 2) {
+                PrisonPerson* a = yard[static_cast<std::size_t>(random() * static_cast<float>(yard.size())) % yard.size()];
+                PrisonPerson* b = nullptr;
+                float score = 1e9F;
+                for (PrisonPerson* q : yard) {
+                    if (q == a) continue;
+                    const float s = Vector3Distance(a->local, q->local) + (q->gang == a->gang ? 10.0F : 0.0F);   // the other side
+                    if (s < score) { score = s; b = q; }
+                }
+                if (b && Vector3Distance(a->local, b->local) < 24) start_fight(a->bot, b->bot);
+            }
+        }
+    }
     for (auto& p : people_) {
+        // In the SHU: out at the block door when the time's done.
+        if (p.shu > 0) {
+            p.shu -= dt;
+            if (p.shu <= 0) {
+                p.local = {0, 0, block_z0 + 1.5F};
+                p.phase_known = false;
+            }
+            continue;
+        }
+        if (p.down > 0) {   // out cold, then up and back to the day
+            p.down -= dt;
+            p.walking = false;
+            if (p.down <= 0) { p.health = 60; p.phase_known = false; p.wait = 1; }
+            continue;
+        }
+        if (p.foe != no_foe) { fight_step(p, dt); continue; }
+        // A guard on his way to a fight: run, and break it up when he gets there.
+        if (p.guard && p.responding != no_foe) {
+            p.chase += dt;
+            Vector3 there{};
+            PrisonPerson* who = p.responding == player_foe ? nullptr : person(p.responding);
+            const bool gone = p.responding == player_foe ? !player_here_ : (!who || who->shu > 0 || who->to_shu);
+            if (who) there = who->local; else there = player_local();
+            if (gone || p.chase > 35) { p.responding = no_foe; p.phase_known = false; continue; }
+            Vector3 to = Vector3Subtract(there, p.local);
+            to.y = 0;
+            const float d = Vector3Length(to);
+            if (d < 2.0F) {
+                if (!who) {
+                    player_caught_ = true;
+                    player_beaten();
+                    p.responding = no_foe;
+                    p.phase_known = false;
+                } else {
+                    end_fight(who->bot, true);   // to the SHU (he's marched off; the guard walks behind)
+                    p.responding = no_foe;
+                    p.route.clear();
+                    route_to(p, {{1.2F, block_z0 - 1.0F}, 3});
+                    p.phase_known = true;
+                }
+                continue;
+            }
+            // Another room: through the doors (the route's legs up to the last), then straight at them.
+            if (area_of({p.local.x, p.local.z}) != area_of({there.x, there.z})) {
+                if (p.route.size() < 2) route_to(p, {{there.x, there.z}, 0});
+                if (p.route.size() >= 2) {
+                    to = Vector3Subtract({p.route.front().at.x, 0, p.route.front().at.y}, p.local);
+                    to.y = 0;
+                    const float dl = Vector3Length(to);
+                    if (dl <= run_speed * dt) {
+                        p.local = {p.route.front().at.x, p.local.y, p.route.front().at.y};
+                        p.route.erase(p.route.begin());
+                        continue;
+                    }
+                    p.yaw = std::atan2(to.x, to.z) * RAD2DEG;
+                    p.local = Vector3Add(p.local, Vector3Scale(to, run_speed * dt / dl));
+                    p.walking = true;
+                    continue;
+                }
+            }
+            p.route.clear();
+            p.yaw = std::atan2(to.x, to.z) * RAD2DEG;
+            p.local = Vector3Add(p.local, Vector3Scale(to, std::min(d, run_speed * dt) / d));
+            p.walking = true;
+            continue;
+        }
+        // The crowd: cheering until it's over.
+        if (p.watching != -1) {
+            const PrisonPerson* f = p.watching == player_foe ? nullptr : find(p.watching);
+            const bool on = p.watching == player_foe ? player_fighting() : (f && f->foe != no_foe);
+            if (!on) { p.watching = -1; p.move = PrisonMove::None; p.phase_known = false; p.wait = random() * 2; }
+            else if (p.route.empty()) {
+                const Vector3 at = f ? f->local : player_local();
+                p.yaw = std::atan2(at.x - p.local.x, at.z - p.local.z) * RAD2DEG;
+                p.move = PrisonMove::Cheer;
+                p.move_phase = std::fmod(clock_ * .8F + static_cast<float>(p.slot) * .37F, 1.0F);
+                p.walking = false;
+                continue;
+            }
+        }
         const bool moves = !p.guard || p.rover || p.patrol_a.x != 0 || p.patrol_b.x != 0;
         if (!moves) continue;   // at a post
-        if (!p.phase_known || p.phase != phase_) {   // the bell: off to the next thing
+        if (!p.to_shu && (!p.phase_known || p.phase != phase_)) {   // the bell: off to the next thing
+            p.move = PrisonMove::None;
+            p.local.y = 0;
             plan(p, phase_);
             p.wait = std::min(p.wait, random() * 3);
         }
@@ -298,9 +620,22 @@ void PrisonYard::update(float dt, float hour) {
         if (p.wait > 0) {
             p.wait -= dt;
             p.walking = false;
+            // At the weights: reps.
+            if (p.move == PrisonMove::Press || p.move == PrisonMove::PullUp) {
+                p.move_phase = std::fmod(p.move_phase + dt / 2.2F, 1.0F);
+                p.local.y = p.move == PrisonMove::PullUp ? .12F + .42F * characters::pullup_rise(p.move_phase) : 0;
+            }
             continue;
         }
+        if (p.move != PrisonMove::None && p.watching == -1) { p.move = PrisonMove::None; p.local.y = 0; }
         if (p.route.empty()) {
+            if (p.to_shu) {   // through the block door and into the SHU
+                p.to_shu = false;
+                p.local = {shu_mid + 1.6F, 0, shu_front + 5.0F};
+                p.shu = shu_seconds;
+                p.phase_known = false;
+                continue;
+            }
             plan(p, phase_);
             if (p.route.empty()) continue;
         }
@@ -310,21 +645,27 @@ void PrisonYard::update(float dt, float hour) {
         to.y = 0;
         const float left = Vector3Length(to);
         // Late for the bell: a brisk walk.
-        const float speed = p.guard ? patrol_speed : (p.route.size() > 2 ? walk_speed * 1.35F : walk_speed);
+        const float speed = p.guard ? patrol_speed : (p.route.size() > 2 || p.watching != -1 ? walk_speed * 1.35F : walk_speed);
         const float step = speed * dt;
         if (left <= step) {
             p.local = {p.target.x, p.local.y, p.target.z};
             p.route.erase(p.route.begin());
             p.walking = false;
             p.wait = leg.dwell;
-            if (p.route.empty() && !p.guard) {   // arrived: face what he came for
+            if (p.route.empty() && !p.guard && p.watching == -1) {   // arrived: face what he came for
                 switch (p.phase) {
                 case PrisonPhase::Count: p.yaw = 180; break;
                 case PrisonPhase::Breakfast: case PrisonPhase::Lunch: case PrisonPhase::Dinner:
                     p.yaw = p.local.x < mess_tables[static_cast<std::size_t>(p.slot) % mess_tables.size()].x ? 90 : -90; break;
-                case PrisonPhase::Yard: case PrisonPhase::FreeTime:
+                case PrisonPhase::Yard: case PrisonPhase::FreeTime: {
                     if (p.gang && p.local.z < bleachers_z0) p.yaw = 180 + (random() * 2 - 1) * 60;
+                    const Vector2 at{p.local.x, p.local.z};
+                    for (const Vector2 b : benches)
+                        if (std::hypot(at.x - b.x, at.y - b.y) < .05F) { p.move = PrisonMove::Press; p.yaw = 90; p.move_phase = 0; }
+                    for (const Vector2 b : pullup_bars)
+                        if (std::hypot(at.x - b.x, at.y - b.y) < .05F) { p.move = PrisonMove::PullUp; p.yaw = 90; p.move_phase = 0; }
                     break;
+                }
                 default: break;
                 }
             }

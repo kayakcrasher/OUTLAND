@@ -1,6 +1,7 @@
 #include "outland/game/career/Career.hpp"
 #include <raymath.h>
 #include <algorithm>
+#include <cstdio>
 #include <cmath>
 #include <sstream>
 
@@ -245,6 +246,34 @@ void Career::shanked_snitch() {
     state_.notoriety = std::min(notoriety_max, state_.notoriety + notoriety_minor);
     say(state_.side == Side::Gang ? "You put in work for the gang: the snitch won't talk again (+8 respect). The guards drag you to the SHU"
                                   : "The snitch won't talk again. The guards drag you to the SHU");
+}
+
+float Career::work_out(int day) {
+    if (state_.workout_day != day) { state_.workout_day = day; state_.workout_sets = 0; }
+    if (state_.workout_sets >= sets_per_day) {
+        say("Your arms are done for today - rest, and come back tomorrow");
+        return 0;
+    }
+    ++state_.workout_sets;
+    // Easy to start, slow near the top.
+    const float gain = std::max(.3F, 2.5F * (1 - state_.strength / (strength_max * 1.15F)));
+    const float before = state_.strength;
+    state_.strength = std::min(strength_max, state_.strength + gain);
+    char line[96];
+    std::snprintf(line, sizeof line, "Set done: STRENGTH %d (+%.1f)  ·  %d of %d sets today", static_cast<int>(state_.strength),
+                  static_cast<double>(state_.strength - before), state_.workout_sets, sets_per_day);
+    say(line);
+    return state_.strength - before;
+}
+
+void Career::yard_win() {
+    ++state_.yard_wins;
+    if (state_.side == Side::Gang) {
+        gain(2);
+        say("You put him down. The yard saw it (+2 respect)");
+    } else {
+        say("You put him down. The yard saw it");
+    }
 }
 
 float Career::jailed() {
@@ -946,12 +975,13 @@ void Career::update(const CareerFrame& frame) {
 
 std::string Career::serialise() const {
     std::ostringstream out;
-    out << "career 10 " << static_cast<int>(state_.side) << ' ' << state_.gang << ' ' << state_.respect << ' '
+    out << "career 11 " << static_cast<int>(state_.side) << ' ' << state_.gang << ' ' << state_.respect << ' '
         << (state_.record ? 1 : 0) << ' ' << state_.jobs_done << ' ' << (state_.patrol_car.empty() ? "-" : state_.patrol_car) << ' '
         << static_cast<int>(state_.police_stage) << ' ' << (state_.honourable ? 1 : 0) << ' ' << state_.defended << ' ' << (state_.chief_dead ? 1 : 0) << ' ' << state_.notoriety << ' '
         << state_.callouts << ' ' << (state_.prison_toured ? 1 : 0) << ' ' << state_.inmate << ' ' << (state_.inside_told ? 1 : 0) << ' '
         << state_.authority << ' ' << state_.outposts_built << ' ' << state_.union_raise << ' ' << (state_.rig_issued ? 1 : 0) << ' '
-        << state_.routine_done << ' ' << (state_.task_force ? 1 : 0) << ' ' << (state_.bones ? 1 : 0) << ' ' << state_.scores << '\n';
+        << state_.routine_done << ' ' << (state_.task_force ? 1 : 0) << ' ' << (state_.bones ? 1 : 0) << ' ' << state_.scores << ' '
+        << state_.strength << ' ' << state_.workout_day << ' ' << state_.workout_sets << ' ' << state_.yard_wins << '\n';
     return out.str();
 }
 
@@ -960,7 +990,7 @@ bool Career::parse(const std::string& text) {
     std::string tag, car;
     int version = 0, side = 0, gang = -1, record = 0, jobs = 0;
     float respect = 0;
-    if (!(in >> tag >> version >> side >> gang >> respect >> record >> jobs >> car) || tag != "career" || version < 1 || version > 10 ||
+    if (!(in >> tag >> version >> side >> gang >> respect >> record >> jobs >> car) || tag != "career" || version < 1 || version > 11 ||
         side < 0 || side > 3 || !std::isfinite(respect))
         return false;
     // Officers from before the questline are already serving.
@@ -986,6 +1016,9 @@ bool Career::parse(const std::string& text) {
     int bones = 0, scores = 0;
     if (version >= 10 && (!(in >> bones >> scores) || scores < 0)) return false;
     if (version < 10 && side == static_cast<int>(Side::Gang) && jobs > 0) bones = 1;   // an old hand has killed for the gang
+    float strength = 0;
+    int workout_day = -1, workout_sets = 0, yard_wins = 0;
+    if (version >= 11 && (!(in >> strength >> workout_day >> workout_sets >> yard_wins) || !std::isfinite(strength) || yard_wins < 0)) return false;
     CareerState s;
     s.side = static_cast<Side>(side);
     s.rig_issued = issued != 0;
@@ -1010,6 +1043,10 @@ bool Career::parse(const std::string& text) {
     s.task_force = s.side == Side::Police && force != 0;
     s.bones = bones != 0;
     s.scores = scores;
+    s.strength = std::clamp(strength, 0.0F, strength_max);
+    s.workout_day = workout_day;
+    s.workout_sets = std::clamp(workout_sets, 0, sets_per_day);
+    s.yard_wins = yard_wins;
     if (s.side == Side::Gang && s.gang < 0) s = {};
     restore(s);
     next_offer_ = -1;

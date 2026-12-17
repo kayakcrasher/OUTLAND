@@ -147,6 +147,10 @@ struct CareerState {
     bool task_force{false};        // on the Gang Task Force: the gang work (raids, gang wars, the Chief's orders)
     bool bones{false};             // a gang member's first kill for the gang: they've earned their bones
     int scores{0};                 // a gang member's own work: stores robbed on their own account
+    float strength{0};             // 0-100: built at the prison's weights (harder punches, fists hurt less)
+    int workout_day{-1};           // the island day of the last set...
+    int workout_sets{0};           // ...and how many sets that day
+    int yard_wins{0};              // inmates put down in the yard
 };
 
 class Career {
@@ -231,6 +235,13 @@ public:
     void inside_told() { state_.inside_told = true; }
     // Inside: the player shanked a snitch for the gang (off to the SHU).
     void shanked_snitch();
+    // A set at the prison's weights on island `day`: strength gained (0: the muscles are done for
+    // the day). The career's message says how it went.
+    static constexpr int sets_per_day = 5;
+    static constexpr float strength_max = 100;
+    float work_out(int day);
+    // An inmate put down in the yard (a gang member earns a little respect for it).
+    void yard_win();
     // The player's prison number (given at the first booking, kept for good).
     [[nodiscard]] int inmate_number() const { return state_.inmate; }
     // The player was arrested (one star, caught): off to the state prison. The job in hand is off;
