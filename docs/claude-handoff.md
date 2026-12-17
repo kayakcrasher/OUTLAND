@@ -163,3 +163,21 @@ Check tonight:
 Check tonight: drive off a ring's embankment and land; drive into a retaining wall from the slip
 road (still a wall); lunchtime at Picolando Verda (people spread in the front room); that diners
 don't get stuck on the little tables.
+
+### Merged into claude/nifty-bell-8bcuw9 (December 17)
+
+The Policio, Picolando, interchange and Borda vojo branches and `main` were merged into
+`claude/nifty-bell-8bcuw9`, the map was rebuilt with `outland_build_world`, and all tests pass
+(142 in ctest, plus the world kit and navigation suites). Fixes made during the merge:
+- The map builder now has the new police models, so the HQ and garage sit at their bounds-shifted
+  positions (the same as the hand-mirrored lines).
+- Hospitalo de Verda lost its old lot to the HQ garage's bays and moved onto the garden quarter's
+  west row. It now keeps clear of the garden and Verdan quarters and stands at about (-124, -360).
+- Patrol cars leave a bay straight out before turning, and two cars from the same garage leave
+  3 s apart (side by side they turned into each other and stuck).
+- The retaining wall's top is now the ring's lower edge along each run, so a car on a climbing
+  ring passes over it.
+- No kerbed pavement is laid across a garage's open front.
+- The Borda vojo board moves along the road until it is clear of the lane that joins there.
+- A town station's sign is on its navy fascia.
+- The road audit probes a town street from street level, not from La Levita's deck above it.

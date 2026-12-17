@@ -254,6 +254,20 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
                 wall = {asset.position.x + facing.x * 7.1F, asset.position.y + 2.5F, asset.position.z + facing.z * 7.1F};
                 hanging = true;
             }
+        // A town's Policio station: its name on the navy fascia along the top of the front
+        // (civic/police_station.glb: the fascia's face 6.15 m in front of the design origin, 7.1-7.8 m
+        // up; the model's bounds, x -7.1..13 and z -7.2..6.05, are centred on the asset).
+        if (place.kind == PlaceKind::Police)
+            for (const auto& town : towns) for (const auto& asset : town.assets) {
+                if (hanging || !asset.model_path.ends_with("civic/police_station.glb") || flat(asset.position, place.door) > 20) continue;
+                const float a = asset.rotation_y * DEG2RAD;
+                facing = {-std::sin(a), 0, -std::cos(a)};
+                const float lx = -2.95F, lz = -5.575F;
+                const Vector3 face{asset.position.x + lx * std::cos(a) + lz * std::sin(a), 0, asset.position.z - lx * std::sin(a) + lz * std::cos(a)};
+                const Vector3 origin{face.x - facing.x * 6.15F, 0, face.z - facing.z * 6.15F};
+                wall = {face.x, world::terrain::TerrainHeight::sample(origin.x, origin.z) + 7.45F, face.z};
+                hanging = true;
+            }
         // La Ringo's name on the red board under the Ring on its tower (civic/la_ringo_*.glb: the
         // board's face 8.9 m in front of the bar's centre, 4.4-4.75 m up, 3.2 m wide).
         if (place.kind == PlaceKind::Pub)
@@ -270,7 +284,7 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         sign.position = {wall.x + facing.x * .11F, wall.y, wall.z + facing.z * .11F};
         sign.max_width = place.sealed ? 12.0F : marker ? 5.0F : std::clamp(place.building_size.x * .85F, 1.6F, 9.0F);
         if (parliament) sign.max_width = 20;
-        if (hanging) sign.max_width = 3.2F;   // the width of the canopy's mouth, between its posts
+        if (hanging) sign.max_width = place.kind == PlaceKind::Police ? 12.0F : 3.2F;   // (the fascia's length; else the canopy's mouth, between its posts)
         const float title = place.sealed ? .8F : parliament ? .9F : .5F;
         sign.front.push_back({text.title, title});
         if (!text.subtitle.empty() && !parliament) sign.front.push_back({text.subtitle, title * .45F});   // (the entablature takes one line)

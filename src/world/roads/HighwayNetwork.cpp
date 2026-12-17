@@ -498,7 +498,7 @@ void Network::islands() {
                     const Vector2 here = ring_point(side * t, lateral * (grade_flat + 1.6F));
                     if (high - low < .4F) {open = false; continue;}
                     // (Its top is the ring's edge, as drawn: a car on the ring drives - or flies - off it.)
-                    if (open) add_run({from, here, low_from, true, true, std::max(high_from, high) + .15F});
+                    if (open) add_run({from, here, low_from, true, true, std::min(high_from, high) + .15F});   // (its lower end: the ring climbs along it)
                     from = here; low_from = low; high_from = high; open = true;
                 }
             }

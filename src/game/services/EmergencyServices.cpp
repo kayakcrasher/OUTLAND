@@ -390,7 +390,25 @@ std::string EmergencyServices::character(bool police) {
 void EmergencyServices::dispatch(Unit& u, Vector3 target, bool siren, vehicles::VehicleSystem& cars) {
     const int v = cars.find(u.vehicle);
     if (v < 0) { u.state = UnitState::Out; return; }
-    u.route = roads_.route(cars.vehicles()[static_cast<std::size_t>(v)].position, target);
+    const auto& car = cars.vehicles()[static_cast<std::size_t>(v)];
+    u.route = roads_.route(car.position, target);
+    // Leaving its bay (the HQ garage's, a station's): straight out past the doorway first, not
+    // turning for the road between the piers.
+    if (std::hypot(car.position.x - u.home.x, car.position.z - u.home.z) < 4 && u.route.points.size() >= 2) {
+        const Vector3 forward = vehicles::VehicleSystem::world_point({0, 0, 1}, {}, car.yaw);
+        const Vector3 out{car.position.x + forward.x * 9, 0, car.position.z + forward.z * 9};
+        u.route.points.insert(u.route.points.begin() + 1, out);
+        u.route.lane.insert(u.route.lane.begin(), 0.0F);
+        // Out of a shared garage (the HQ's) one at a time: side by side they turned into each other.
+        u.hold = 0;
+        for (const auto& other : units_) {
+            if (&other == &u || other.state != UnitState::Responding || other.hold < 0) continue;
+            const int o = cars.find(other.vehicle);
+            if (o < 0 || std::hypot(other.home.x - u.home.x, other.home.z - u.home.z) > 15) continue;
+            const Vector3 at = cars.vehicles()[static_cast<std::size_t>(o)].position;
+            if (std::hypot(at.x - other.home.x, at.z - other.home.z) < 20) u.hold = std::max(u.hold, other.hold + 3.0F);
+        }
+    }
     u.progress = u.stuck = u.reverse = u.scene = u.unseen = 0;
     u.attempts = 0;
     u.replan = 3;
@@ -441,6 +459,13 @@ bool EmergencyServices::homeward(Unit& u, const ServicesFrame& frame, vehicles::
 
 bool EmergencyServices::drive(Unit& u, vehicles::VehicleSystem& cars, float dt) {
     if (!u.route.complete || u.route.points.size() < 2) return true;
+    if (u.hold > 0) {
+        u.hold -= dt;
+        vehicles::VehicleInput wait;
+        wait.parking = true;
+        cars.set_autopilot(u.vehicle, wait);
+        return false;
+    }
     ai::steer_along(u.route, u.progress, u.stuck, u.reverse, u.attempts, u.vehicle, cars, dt,
                     u.siren ? 21.0F : 14.0F, u.siren ? 9.0F : 7.0F);
     return u.route.length - u.progress < 6 || u.attempts > 6;

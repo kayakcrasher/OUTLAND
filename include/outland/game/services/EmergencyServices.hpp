@@ -71,6 +71,7 @@ struct Unit {
     float approach{0};         // ambulance: time spent driving straight at a patient off the roads
     int retries{0};            // going home: fresh routes tried
     int search{0};             // police: search points tried round where the suspect was last seen
+    float hold{0};             // leaving a shared garage: seconds to wait for the car ahead to clear the door
 };
 
 // Where the hurt are treated: Hospitalo de Verda and the towns' clinics.

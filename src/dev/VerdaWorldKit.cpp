@@ -2102,6 +2102,7 @@ bool civic_lot(Kit& kit, world::VerdaRegion& region, Vector3 near, float min_dis
             const float h = world::terrain::TerrainHeight::sample(q.x, q.z);
             lo = std::min(lo, h); hi = std::max(hi, h);
         }
+       
         if (hi - lo > level) continue;
         bool blocked = false;
         const float a = c.yaw * DEG2RAD;
@@ -2125,7 +2126,7 @@ bool civic_lot(Kit& kit, world::VerdaRegion& region, Vector3 near, float min_dis
         }
         if (blocked) continue;
         const CivicSpot spot{{c.origin.x, world::terrain::TerrainHeight::sample(c.origin.x, c.origin.z), c.origin.z}, c.yaw};
-        if ((accept && !accept(spot)) || !kit.claim(centre, half_x, half_z, c.yaw)) continue;
+        if ((accept && !accept(spot)) || !kit.claim(centre, half_x, half_z, c.yaw)) { continue; }
         out = spot;
         return true;
     }
@@ -2267,7 +2268,11 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
     if (!capital_found) return;
     auto* capital = settlement(region, "capital_verda");
     CivicSpot spot;
-    if (!capital || !civic_lot(kit, region, capital_station, 25, 320, -5, -1.5F, 24, 12.5F, 13, 4, spot)) return;
+    // (Not in the garden quarter's or the Verdan quarter's rows: their houses go up after it.)
+    const auto clear_of_quarters = [](const CivicSpot& at) {
+        return world::layout::garden_outside(at.origin.x, at.origin.z) > 30 && world::layout::verdan_outside(at.origin.x, at.origin.z) > 30;
+    };
+    if (!capital || !civic_lot(kit, region, capital_station, 25, 320, -5, -1.5F, 24, 12.5F, 13, 4, spot, clear_of_quarters)) return;
     if (!kit.put(hospital_model, spot.origin, spot.yaw)) return;
     kit.purpose(to_world(spot.origin, spot.yaw, 0, .35F, -8.5F), spot.yaw, world::BuildingPurpose::Clinic);
     // Along the kerb in front of the hospital, clear of its bounds (the bay is for show).
@@ -4241,13 +4246,25 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
     for (const auto& track : back::tracks()) {
         if (track.name != "Borda vojo") continue;
         for (const bool north : {true, false}) {
-            const float s = north ? 16 : track.length() - 16;
-            const Vector3 p = track.at(s), h = track.heading(s);
-            const Vector3 driving = north ? h : Vector3{-h.x, 0, -h.z}, right{-driving.z, 0, driving.x};
-            const float out = back::bed_half + 2.4F;
-            if (kit.put(country + "borda_vojo_sign.glb", ground({p.x + right.x * out, 0, p.z + right.z * out}),
-                        yaw_toward({-driving.x, 0, -driving.z})))
-                ++kit.report.backroad_signs;
+            // (16 m in, or further along if a lane joins there: never on another road.)
+            for (float in = 16; in <= 64; in += 8) {
+                const float s = north ? in : track.length() - in;
+                const Vector3 p = track.at(s), h = track.heading(s);
+                const Vector3 driving = north ? h : Vector3{-h.x, 0, -h.z}, right{-driving.z, 0, driving.x};
+                const float out = back::bed_half + 2.4F;
+                const Vector3 at{p.x + right.x * out, 0, p.z + right.z * out};
+                bool on_road = false;
+                for (const auto& owner : region.settlements())
+                    for (const auto& road : owner.roads) {
+                        const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, l2 = dx * dx + dz * dz;
+                        const float t = l2 > 0 ? std::clamp(((at.x - road.start.x) * dx + (at.z - road.start.z) * dz) / l2, 0.0F, 1.0F) : 0.0F;
+                        on_road |= std::hypot(at.x - road.start.x - dx * t, at.z - road.start.z - dz * t) < road.width * .5F + 2.0F;
+                    }
+                if (on_road) continue;
+                if (kit.put(country + "borda_vojo_sign.glb", ground(at), yaw_toward({-driving.x, 0, -driving.z})))
+                    ++kit.report.backroad_signs;
+                break;
+            }
         }
     }
     if (town->survivors > 0) town->survivors += homes * 4;   // (0: the town's homes are all lived in)
@@ -4843,6 +4860,10 @@ void town_pavements(Kit& kit, world::VerdaRegion& region) {
             // Lamps, posts, signs and bins stand on a pavement; fences and everything bigger keep it off.
             if (!building && a.size.x * a.size.z < 2.0F && a.model_path.find("Fences") == std::string::npos) continue;
             boxes.push_back({a.position, a.rotation_y, a.size.x * .5F, a.size.z * .5F, building});
+            // A garage's open front is a driveway: no kerbed pavement across it (the police HQ's
+            // patrol cars could not get out over one).
+            if (a.model_path.find("garage") != std::string::npos)
+                boxes.push_back({a.position, a.rotation_y, a.size.x * .5F + 4, a.size.z * .5F + 4, false});
         }
         for (const auto& h : town.buildings) boxes.push_back({h.position, h.rotation_y, h.size.x * .5F, h.size.z * .5F, true});
     }
