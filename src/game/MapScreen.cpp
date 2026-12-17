@@ -402,6 +402,7 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
         DrawLineEx({at.x - r, at.y - r}, {at.x + r, at.y + r}, 3 * s, Color{90, 150, 255, 255});
         DrawLineEx({at.x - r, at.y + r}, {at.x + r, at.y - r}, 3 * s, Color{90, 150, 255, 255});
     }
+    std::pair<const char*, Vector2> home_label{nullptr, {}};
     // Stela Turo: a gold house (a star while it is for sale) and its name.
     if (view.home) {
         const auto at = to_map(area, view.home->x, view.home->z);
@@ -411,7 +412,7 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
         DrawTriangle({at.x, at.y - r}, {at.x - r, at.y - r * .2F}, {at.x + r, at.y - r * .2F}, gold);
         DrawRectangleLinesEx({at.x - r * .75F, at.y - r * .2F, r * 1.5F, r}, 1.5F, gold);
         const char* label = view.home_owned ? "HOME - STELA TURO" : "STELA TURO (FOR SALE)";
-        DrawText(label, static_cast<int>(at.x + r * 1.2F), static_cast<int>(at.y - r * .6F), static_cast<int>(12 * s), gold);
+        home_label = {label, {at.x, at.y + r * 1.1F}};   // drawn last, over the icons
     }
     // Battle Royale: the safe circle.
     const auto to_pixels = [&](float metres) { return metres / (2 * extent) * area.width; };
@@ -513,6 +514,14 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
                 text(font, l->text.c_str(), p, l->size, l->colour);
             }
         }
+    }
+    // Stela Turo's name under its house, on a dark tab, over the town's icons (beside it, it ran
+    // over Verda City's own name).
+    if (home_label.first) {
+        const auto [label, at] = home_label;
+        const float w = measure(font, label, 12 * s);
+        DrawRectangleRounded({at.x - w / 2 - 4 * s, at.y, w + 8 * s, 16 * s}, .3F, 4, Fade(BLACK, .7F));
+        centred(font, label, {at.x, at.y + 8 * s}, 12 * s, Color{230, 186, 70, 255});
     }
     if (pin_) {
         const auto at = to_map(area, pin_->x, pin_->z);

@@ -20,6 +20,7 @@
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
+#include "outland/world/Policio.hpp"
 #include "outland/world/Supermarkets.hpp"
 #include "outland/world/Ranches.hpp"
 #include "outland/world/Zones.hpp"
@@ -2057,9 +2058,10 @@ void building_loot(Kit& kit, world::VerdaRegion& region) {
 }
 
 // ------------------------------------------------------------------ Policio and Hospitalo
-// A modular police station (city kit civic/police_station.glb) in every town (not the small
+// A police station (city kit civic/police_station.glb, two storeys) in every town (not the small
 // trailer hamlets by the highways), facing one of its streets on level ground near the centre,
-// with a patrol car in its carport (two in Verda City).
+// with its patrol car in its open garage. Verda City has the headquarters instead (police_hq.glb,
+// world::policio) and its garage with four patrol cars.
 // Verda City also gets Hospitalo de Verda near its station: the hospital with a drive-under
 // ambulance bay and three ambulances in it. Every other town gets a Kliniko near its centre,
 // with an ambulance at the kerb in front.
@@ -2189,6 +2191,31 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
         if (id.starts_with("hamlet_")) continue;   // a few trailers by the highway: no station
         const bool capital = id == "capital_verda";
         const Vector3 centre = town->center;
+        if (capital) {
+            // Verda City: the headquarters on its own lot (world::policio), its forecourt to the
+            // kerb of the south street, and its garage round the corner on the avenue west of it,
+            // the city's four patrol cars parked in its bays nose out.
+            namespace po = world::policio;
+            const Vector3 hq{po::hq_origin.x, world::terrain::TerrainHeight::sample(po::hq_origin.x, po::hq_origin.z), po::hq_origin.z};
+            const Vector3 garage{po::garage_origin.x, world::terrain::TerrainHeight::sample(po::garage_origin.x, po::garage_origin.z), po::garage_origin.z};
+            kit.claim(to_world(hq, po::hq_yaw, 0, 0, -5.84F), 14.2F, 16.4F, po::hq_yaw);
+            kit.claim(to_world(garage, po::garage_yaw, 0, 0, -2.2F), 11.3F, 10.5F, po::garage_yaw);
+            if (!kit.put(po::hq_model, hq, po::hq_yaw)) continue;
+            kit.purpose(to_world(hq, po::hq_yaw, 0, .35F, po::lobby_z), po::hq_yaw, world::BuildingPurpose::Police);
+            if (kit.put(po::garage_model, garage, po::garage_yaw)) {
+                auto* owner = settlement(region, id);
+                for (std::size_t k = 0; k < po::garage_bays.size(); ++k) {
+                    vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_" + std::to_string(k + 1),
+                                   to_world(garage, po::garage_yaw, po::garage_bays[k], 0, po::garage_bay_z), po::garage_yaw + 180);
+                    ++kit.report.police_cars;
+                }
+            }
+            // (The hospital finds its lot from where the old station stood, as it always has.)
+            capital_station = {-25, 0, -187};
+            capital_found = true;
+            ++kit.report.police_stations;
+            continue;
+        }
         // The station: 14 x 12 m with a 6 m carport on +X (model bounds x -7..13, z -6..6).
         CivicSpot spot;
         // The patrol cars park along the kerb in front; each needs a clear run ahead to pull out
@@ -2205,22 +2232,16 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
             }
             return true;
         };
-        if (!civic_lot(kit, region, centre, capital ? 60 : 15, capital ? 420 : 260, 3, 0, 10.5F, 7, 6, 5, spot, way_out)) continue;
+        if (!civic_lot(kit, region, centre, 15, 260, 3, 0, 10.5F, 7, 6, 5, spot, way_out)) continue;
         if (!kit.put(police_model, spot.origin, spot.yaw)) continue;
         kit.purpose(to_world(spot.origin, spot.yaw, 0, .35F, -4.8F), spot.yaw, world::BuildingPurpose::Police);
-        // The patrol car on the apron in front, along the kerb (vehicles treat a model's whole
-        // bounds as solid, so nothing parks under the carport roof); Verda City has a second.
+        // The patrol car in the open garage on the +X side, nose out to the street (a car meets
+        // a building's real shape, so it drives in and out between the pier and the wall).
         auto* owner = settlement(region, id);
-        vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_1", to_world(spot.origin, spot.yaw, 9, 0, -9.2F), spot.yaw + 90);
+        vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_1",
+                       to_world(spot.origin, spot.yaw, world::policio::station_bay.x, 0, world::policio::station_bay.y), spot.yaw + 180);
         ++kit.report.police_cars;
-        if (capital) {
-            vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_2", to_world(spot.origin, spot.yaw, -6, 0, -9.2F), spot.yaw + 90);
-            ++kit.report.police_cars;
-            capital_station = spot.origin;
-            capital_found = true;
-        }
         ++kit.report.police_stations;
-        if (capital) continue;
         // The town's clinic: 12 x 10 m with a 2 m canopy in front (model bounds x -6..6, z -7..5),
         // its ambulance along the kerb with a clear run to pull out.
         const auto ambulance_out = [&](const CivicSpot& at) {
@@ -3834,6 +3855,26 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
+// Picolando's fronts (added after the harbour, so every older piece keeps its id): before each
+// pizzeria, at its own design origin, the paved sidewalk, walkway and lay-by
+// (civic/pizzeria_forecourt.glb) where there was bare grass.
+void pizzeria_forecourts(Kit& kit, world::VerdaRegion& region) {
+    namespace pl = world::picolando;
+    const auto* mesh = world::physics::MeshCollisionLibrary::get(pl::model);
+    if (!mesh) return;
+    const float cx = (mesh->source_min.x + mesh->source_max.x) * .5F, cz = (mesh->source_min.z + mesh->source_max.z) * .5F;
+    std::vector<std::pair<Vector3, float>> shops;
+    for (const auto& town : region.settlements())
+        for (const auto& asset : town.assets) {
+            if (asset.model_path != pl::model) continue;
+            const float a = asset.rotation_y * DEG2RAD;
+            shops.push_back({{asset.position.x - (cx * std::cos(a) + cz * std::sin(a)), asset.position.y - mesh->source_min.y,
+                              asset.position.z - (-cx * std::sin(a) + cz * std::cos(a))}, asset.rotation_y});
+        }
+    for (const auto& [origin, yaw] : shops)
+        if (kit.put(pl::forecourt, origin, yaw, false, false)) ++kit.report.pizzeria_fronts;
+}
+
 // ------------------------------------------------------------------ Freŝa
 // The supermarket chain (world/Supermarkets.hpp): one in each of the three biggest cities - Verda
 // City, Roka, Porto Luma - facing a paved street near the middle of town on level ground (city
@@ -4975,6 +5016,7 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     home_garage(kit, region);
     boat_ramps(kit, region);
     lay_forecourts(kit, region);
+    pizzeria_forecourts(kit, region);
     // Then the pavements along every built-up street still without one.
     town_pavements(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree

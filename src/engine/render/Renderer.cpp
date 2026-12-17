@@ -33,6 +33,7 @@
 #include "outland/game/towing/Towing.hpp"
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
+#include "outland/world/Policio.hpp"
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
@@ -1002,7 +1003,7 @@ void Renderer::run() {
     bool career_dead=false;
     struct JoinOffer { int crew{-1}; std::string patrol_car; double until{-1}; } join_offer;
     // The police questline: Chief Marko Forta at Verda City HQ (a body in NpcSystem under his own
-    // id), the training camp's range outside the city, and the player's own car's lights.
+    // id), the range in HQ's basement, and the player's own car's lights.
     game::career::TrainingCamp police_camp;
     struct PoliceChief { Vector3 at{}; float yaw{0}; bool placed{false}; float health{100}; } chief;
     constexpr int chief_bot=910001;
@@ -1087,6 +1088,9 @@ void Renderer::run() {
     bool ron_pending_home=false;   // ...and then he drives the player home (the prison gate)
     struct UncleRon { Vector3 at{}; float yaw{0}; bool placed{false}; } uncle_ron;
     constexpr int uncle_ron_bot=940001;
+    constexpr int pizza_clerk_bot=940100;   // Picolando's counter clerks (one per pizzeria)
+    constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
+    float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
     int ron_home=-1;                 // index into homes_for_sale
     // Uncle Dario, Ron's brother, heads La Verda Mano from its Verda City bar: the nephew who joins
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
@@ -1330,6 +1334,37 @@ void Renderer::run() {
         DrawCube({0,.065F,.135F},.04F,.045F,.012F,gold);                 // the badge
         rlPopMatrix();
     };
+    // Picolando's cap: a red baseball cap, the front panel white with a little pizza on it, a red peak.
+    const auto draw_picolando_cap=[&](const characters::HeldGun& head) {
+        if(!head.hat) return;
+        const Vector3 up=Vector3Normalize(head.crown_up);
+        Vector3 forward=Vector3Subtract(head.crown_forward,Vector3Scale(up,Vector3DotProduct(head.crown_forward,up)));
+        if(Vector3Length(forward)<1e-3F) return;
+        forward=Vector3Normalize(forward);
+        const Vector3 right=Vector3CrossProduct(up,forward);
+        const Vector3 at=Vector3Subtract(Vector3Subtract(head.crown,Vector3Scale(up,.07F)),Vector3Scale(forward,.02F));
+        Matrix m=MatrixIdentity();
+        m.m0=right.x;m.m1=right.y;m.m2=right.z;m.m4=up.x;m.m5=up.y;m.m6=up.z;m.m8=forward.x;m.m9=forward.y;m.m10=forward.z;
+        m.m12=at.x;m.m13=at.y;m.m14=at.z;
+        rlPushMatrix();
+        rlMultMatrixf(MatrixToFloat(m));
+        const Color red{206,32,28,255},dark{150,22,20,255},white{244,242,236,255},cheese{255,210,70,255},pepperoni{168,34,28,255};
+        DrawCylinder({0,0,0},.113F,.11F,.045F,14,red);                  // the band
+        DrawCylinder({0,.045F,0},.11F,.075F,.045F,14,red);              // the crown, rounding over
+        DrawCylinder({0,.09F,0},.075F,.02F,.022F,14,red);
+        DrawSphere({0,.113F,0},.014F,dark);                             // the button on top
+        rlPushMatrix();rlTranslatef(0,.05F,.095F);rlRotatef(-18,1,0,0);
+        DrawCube({0,0,0},.11F,.075F,.012F,white);                       // the front panel
+        DrawCylinder({0,0,.007F},.022F,.022F,.004F,10,cheese);          // the pizza on it
+        DrawCube({-.008F,.006F,.01F},.007F,.007F,.003F,pepperoni);
+        DrawCube({.009F,-.005F,.01F},.007F,.007F,.003F,pepperoni);
+        rlPopMatrix();
+        rlPushMatrix();rlTranslatef(0,.008F,.13F);rlRotatef(-10,1,0,0);
+        DrawCube({0,0,0},.19F,.012F,.09F,red);                          // the peak
+        DrawCube({0,-.007F,0},.17F,.003F,.08F,dark);
+        rlPopMatrix();
+        rlPopMatrix();
+    };
     // The occupiers' steel helmet: an olive shell over the crown with a rim (built from parts).
     const auto draw_helmet=[&](const characters::HeldGun& head) {
         if(!head.hat) return;
@@ -1406,13 +1441,14 @@ void Renderer::run() {
     // foot soldiers' white shirt with the green hand, the officers' charcoal suit and green tie.
     // Every other gang in its own colours (gang_<n>_soldato/kapo): easy to pick out on the street.
     struct Outfits {
-        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{};   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
+        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{}, picolando{};   // picolando: the pizza clerks' red polo   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
         std::array<Texture2D,5> gang_soldato{},gang_kapo{};
         std::array<Texture2D,5> team{};   // La Verda Basballigo's jerseys (players and fans alike)
         ~Outfits() {
             if(soldato.id) UnloadTexture(soldato);
             if(occupier.id) UnloadTexture(occupier);
             if(clerk.id) UnloadTexture(clerk);
+            if(picolando.id) UnloadTexture(picolando);
             if(armo.id) UnloadTexture(armo);
             for(auto& t:team) if(t.id) UnloadTexture(t);
             if(kapo.id) UnloadTexture(kapo);
@@ -1431,6 +1467,7 @@ void Renderer::run() {
         outfits.kapo=load_outfit("assets/verda/characters/outfits/verda_mano_kapo.png");
         outfits.occupier=load_outfit("assets/verda/characters/outfits/rusa_soldato.png");   // the occupiers' camouflage
         outfits.clerk=load_outfit("assets/verda/characters/outfits/armilejo_clerk.png");
+        outfits.picolando=load_outfit("assets/verda/characters/outfits/picolando_clerk.png");
         outfits.armo=load_outfit("assets/verda/characters/outfits/armo_shirt.png");
         for(int k=0;k<5;++k) outfits.team[static_cast<std::size_t>(k)]=load_outfit(TextFormat("assets/verda/characters/outfits/team_%d_jersey.png",k));
         for(int g=1;g<5;++g) {
@@ -2457,7 +2494,7 @@ void Renderer::run() {
         return game::combat::BulletHit{hit.actor>=0 ? game::combat::HitKind::Npc : game::combat::HitKind::None,
             hit.fraction,hit.position,hit.normal,hit.actor,hit.headshot,hit.legs ? 2 : 0};
     },[&](int actor,float damage,Vector3 attacker) {damage_actor(actor,damage,attacker);});
-    // The training camp's pop-up targets take real bullets.
+    // The range's pop-up targets take real bullets.
     combat_world.bind_drill([&](Vector3 a,Vector3 b){return police_camp.trace(a,b);},[&](int target,bool head){police_camp.hit(target,head);});
     // Battle Royale bots see, walk and shoot through the same world as the player.
     game::ai::BotWorld bot_world;
@@ -3176,22 +3213,18 @@ void Renderer::run() {
                     }
 #endif
                     mafio.set_player_gang(career.state().side==game::career::Side::Gang ? career.state().gang : -1);
-                    // The Chief, at Verda City HQ: beside the capital's first patrol car, facing it.
+                    // The Chief, at Verda City HQ: in his office on the top floor, behind his desk, looking
+                    // at the door (world::policio).
                     chief={};chief_line.clear();chief_line_time=0;lights_car.clear();
-                    for(const auto& u:services.units()) {
-                        if(u.kind!=game::services::UnitKind::Police || u.vehicle.find("capital_verda")==std::string::npos) continue;
-                        const float r=u.home_yaw*DEG2RAD;
-                        const Vector3 side{std::cos(r),0,-std::sin(r)},ahead{std::sin(r),0,std::cos(r)};
-                        for(const Vector3 offset:{Vector3Scale(side,-3.2F),Vector3Scale(side,3.2F),Vector3Scale(ahead,-4.5F),Vector3Scale(ahead,4.5F)}) {
-                            const Vector3 at=Vector3Add(u.home,offset);
-                            const float top=u.home.y+2;
+                    for(const auto& town:verda_region.settlements())
+                        for(const auto& asset:town.assets) {
+                            if(asset.model_path!=world::policio::hq_model || chief.placed) continue;
+                            namespace po=world::policio;
+                            const Vector3 at=po::hq_point(po::chief_desk.x,po::level(2),po::chief_desk.y);
+                            const float top=at.y+1.2F;
                             const Vector3 feet{at.x,world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region),at.z};
-                            if(!std::isfinite(feet.y) || std::abs(feet.y-u.home.y)>1.2F || world::physics::WorldCollision::body_blocked(feet,feet.y,verda_region,.4F)) continue;
-                            chief={feet,std::atan2(u.home.x-feet.x,u.home.z-feet.z)*RAD2DEG,true};
-                            break;
+                            chief={std::isfinite(feet.y) ? feet : at,po::hq_yaw,true};
                         }
-                        if(chief.placed) break;
-                    }
                     if(career.state().chief_dead) chief.placed=false;   // hit in an earlier session: the office is empty
                     chief.health=100;
                     if(chief.placed) TraceLog(LOG_INFO,"OUTLAND police chief at %.1f %.1f facing %.0f",chief.at.x,chief.at.z,chief.yaw);
@@ -3223,6 +3256,17 @@ void Renderer::run() {
                             homes.push_back({"the "+family[i]+" household",place.door,-1});
                         }
                         pizza_world=game::pizza::make_world(world::picolando::find(verda_region),std::move(homes));
+                        // Behind each pizzeria's counter, across it from where you talk: the clerk, always there.
+                        {
+                            const auto shops=world::picolando::find(verda_region);
+                            for(std::size_t k=0;k<shops.size() && k<8;++k) {
+                                const int id=pizza_clerk_bot+static_cast<int>(k);
+                                const Vector3 at=floor_at(shops[k].at(-1.0F,0,1.15F));
+                                const float yaw=facing(at,shops[k].at(-1.0F,0,-1.2F));
+                                if(npcs.find_bot(id)>=0) {npcs.set_bot(id,at,yaw,100,characters::NpcState::Idle);continue;}
+                                npcs.spawn_bot(id,"character_07",at,yaw);   // the body the red polo is cut for
+                            }
+                        }
                         if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
                         if(pizza_fleet.build(verda_region,vehicles,pizza_world,&character_registry,session_seed)) pizza_fleet.start(verda_region,vehicles);
                         TraceLog(LOG_INFO,"OUTLAND Picolando: %d pizzerias, %d households, %d drivers",static_cast<int>(pizza_world.shops.size()),
@@ -3450,96 +3494,21 @@ void Renderer::run() {
                         TraceLog(LOG_INFO,"OUTLAND truckers' brotherhood: %d Kamionistoj (Ivo Kovach at %.0f %.0f)",static_cast<int>(kamionistoj.size()),
                                  kamionistoj.empty() ? 0.0F : kamionistoj.front().at.x,kamionistoj.empty() ? 0.0F : kamionistoj.front().at.z);
                     }
-                    // The training camp: open, level ground outside Verda City, downrange pointing away from it.
+                    // The training: the range in the basement of Verda City's headquarters (world::policio).
+                    // The firing line in the booths, downrange along the lanes to the backstop.
                     police_camp=game::career::TrainingCamp{};
                     {
-                        Vector3 centre{};
-                        for(const auto& town:verda_region.settlements()) if(town.id=="capital_verda") centre=town.center;
-                        // Clear of every road (and a margin) as well as of buildings, trees and props.
-                        const auto on_road=[&](float px,float pz) {
-                            for(const auto& town:verda_region.settlements())
-                                for(const auto& road:town.roads) {
-                                    const Vector2 a{road.start.x,road.start.z},b{road.end.x,road.end.z},p{px,pz};
-                                    const Vector2 ab=Vector2Subtract(b,a);
-                                    const float len=Vector2LengthSqr(ab);
-                                    const float t=len>0 ? std::clamp(Vector2DotProduct(Vector2Subtract(p,a),ab)/len,0.0F,1.0F) : 0;
-                                    if(Vector2Distance(p,Vector2Add(a,Vector2Scale(ab,t)))<road.width*.5F+4) return true;
-                                }
-                            return false;
-                        };
-                        bool placed=false;
-                        // First choice: right behind (or beside) Verda City's police HQ, downrange
-                        // pointing away from it - recruits walk out of the back door onto the range.
-                        {
-                            Vector3 hq{},front{0,0,-1};bool found=false;float best=1e9F;
-                            for(const auto& u:services.units()) {
-                                if(u.kind!=game::services::UnitKind::Police || u.vehicle.find("capital_verda")==std::string::npos) continue;
-                                for(const auto& place:island_life.places()) {
-                                    if(place.kind!=game::life::PlaceKind::Police) continue;
-                                    const float d=Vector3Distance(place.door,u.home);
-                                    if(d<best && d<60) {best=d;hq=place.interior;front=Vector3Subtract(place.door,place.interior);found=true;}
-                                }
-                                break;
-                            }
-                            front.y=0;
-                            if(found && Vector3Length(front)>.1F) {
-                                front=Vector3Normalize(front);
-                                const float behind=std::atan2(-front.x,-front.z);
-                                const Vector3 back{std::sin(behind),0,std::cos(behind)},side{std::cos(behind),0,-std::sin(behind)};
-                                // Behind it first, then stepping out to either side (clear of the highway
-                                // and the streets), the range always pointing away from the station.
-                                std::vector<Vector2> offsets;
-                                for(float along=20;along<=150;along+=6)
-                                    for(float across=0;across<=96;across+=8)
-                                        for(const float sign:{-1.0F,1.0F}) {
-                                            if(across==0 && sign>0) continue;
-                                            offsets.push_back({sign*across,along});
-                                        }
-                                std::stable_sort(offsets.begin(),offsets.end(),[](Vector2 a,Vector2 b){
-                                    return a.y+std::abs(a.x)*.8F<b.y+std::abs(b.x)*.8F;});
-                                for(std::size_t k=0;k<offsets.size() && !placed;++k) {
-                                        const float x=hq.x+back.x*offsets[k].y+side.x*offsets[k].x,z=hq.z+back.z*offsets[k].y+side.z*offsets[k].x;
-                                        const float yaw=behind*RAD2DEG;
-                                        const Vector3 right=side,ahead=back;
-                                        float low=1e9F,high=-1e9F;bool ok=true;
-                                        for(float lx=-22;lx<=22 && ok;lx+=4)
-                                            for(float lz=-12;lz<=40 && ok;lz+=4) {
-                                                const float px=x+right.x*lx+ahead.x*lz,pz=z+right.z*lx+ahead.z*lz;
-                                                const float g=world::terrain::TerrainHeight::sample(px,pz);
-                                                if(!std::isfinite(g) || on_road(px,pz) ||
-                                                   world::physics::WorldCollision::body_blocked({px,g,pz},g,verda_region,.8F)) ok=false;
-                                                low=std::min(low,g);high=std::max(high,g);
-                                            }
-                                        if(!ok || high-low>2.0F) continue;
-                                        police_camp.place({x,world::terrain::TerrainHeight::sample(x,z),z},yaw,
-                                            [](float px,float pz){return world::terrain::TerrainHeight::sample(px,pz);});
-                                        placed=true;
-                                        TraceLog(LOG_INFO,"OUTLAND police training camp by HQ at %.0f %.0f facing %.0f (%.0f m behind, %.0f m aside)",x,z,yaw,offsets[k].y,offsets[k].x);
-                                    }
-                            }
+                        namespace po=world::policio;
+                        const Vector3 stand=po::hq_point(po::range_stand.x,po::level(-1),po::range_stand.y);
+                        const Vector3 down=Vector3Subtract(po::hq_point(1,0,0),po::hq_point(0,0,0));
+                        const float yaw=std::atan2(down.x,down.z)*RAD2DEG,floor=stand.y;
+                        bool hq_here=false;
+                        for(const auto& town:verda_region.settlements())
+                            for(const auto& asset:town.assets) if(asset.model_path==po::hq_model) {hq_here=true;break;}
+                        if(hq_here) {
+                            police_camp.place(stand,yaw,[floor](float,float){return floor;});
+                            TraceLog(LOG_INFO,"OUTLAND police range in HQ's basement at %.1f %.1f %.1f facing %.0f",stand.x,stand.y,stand.z,yaw);
                         }
-                        for(float radius=320;radius<=980 && !placed;radius+=45)
-                            for(int k=0;k<28 && !placed;++k) {
-                                const float a=static_cast<float>(k)*2*PI/28+radius*.013F;
-                                const float x=centre.x+std::sin(a)*radius,z=centre.z+std::cos(a)*radius;
-                                const float yaw=std::atan2(x-centre.x,z-centre.z)*RAD2DEG;
-                                const float r=yaw*DEG2RAD;
-                                const Vector3 right{std::cos(r),0,-std::sin(r)},ahead{std::sin(r),0,std::cos(r)};
-                                float low=1e9F,high=-1e9F;bool ok=true;
-                                for(float lx=-22;lx<=22 && ok;lx+=4)
-                                    for(float lz=-12;lz<=40 && ok;lz+=4) {
-                                        const float px=x+right.x*lx+ahead.x*lz,pz=z+right.z*lx+ahead.z*lz;
-                                        const float g=world::terrain::TerrainHeight::sample(px,pz);
-                                        if(!std::isfinite(g) || g<world::layout::sea_level+2.5F || on_road(px,pz) ||
-                                           world::physics::WorldCollision::body_blocked({px,g,pz},g,verda_region,.8F)) ok=false;
-                                        low=std::min(low,g);high=std::max(high,g);
-                                    }
-                                if(!ok || high-low>3.0F) continue;
-                                police_camp.place({x,world::terrain::TerrainHeight::sample(x,z),z},yaw,
-                                    [](float px,float pz){return world::terrain::TerrainHeight::sample(px,pz);});
-                                placed=true;
-                                TraceLog(LOG_INFO,"OUTLAND police training camp at %.0f %.0f facing %.0f",x,z,yaw);
-                            }
                         if(career.on_duty() && career.police_stage()>=game::career::PoliceStage::Graduated) police_camp.restore(true);
                     }
                     // Who runs Verda: each crew's town (its county's gang to begin with) and each ranch.
@@ -3660,10 +3629,10 @@ void Renderer::run() {
                         }
                     }
                     island_ruled=player_gang()>=0 && territory.rules_island(player_gang());
-                    // A serving officer whose Interceptor went missing gets another at HQ.
+                    // A serving officer whose Interceptor went missing gets another at HQ's garage.
                     if(career.serving() && chief.placed && career.state().patrol_car.rfind("creator_vehicle_",0)==0 && vehicles.find(career.state().patrol_car)<0) {
                         std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                        if(vehicles.spawn(verda_region,chief.at,chief.yaw,"interceptor"))
+                        if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
                             for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                                 career.issue_car(v.id);vehicle_dirty=true;
                                 TraceLog(LOG_INFO,"OUTLAND Interceptor %s at %.1f %.1f",v.id.c_str(),v.position.x,v.position.z);break;
@@ -3700,6 +3669,8 @@ void Renderer::run() {
                     }
 #endif
                     story.start(campaign.stage);
+                    // Just off the ship, or at the family's: the gun stays in the bag until the story lets go.
+                    if(story.stage()!=game::campaign::Stage::Free) weapons.holster();
                     // Stella Maris waits alongside for a new arrival; mid-way through the first day she is gone.
                     ship_held=story.stage()==game::campaign::Stage::Arrival;
                     ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
@@ -4408,8 +4379,8 @@ void Renderer::run() {
                 // In the doorway, or anywhere inside up to the counter: not out on the kerb by the
                 // patrol car (USE there takes the car - nobody joins the force by stealing one).
                 if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
-                   (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<1.8F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<5.0F))
-                    return services.station_near(place.door,40);
+                   (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<4.5F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<5.0F))
+                    return services.station_near(place.door,60);   // (Verda City's cars are in HQ's garage round the corner)
             return nullptr;
         };
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
@@ -4486,7 +4457,7 @@ void Renderer::run() {
             current_shop=nearby_shop;shop_open=true;shop_status="Select supplies, equipment or furniture. BUY / SELL transfers one item.";
             play_ui.opened();input_system.cancel_controls();
         }
-        // The Chief (talk), and the training camp's stand (start the next drill).
+        // The Chief (talk), and the range's booths (start the next drill).
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
            game_mode==game::GameMode::Explore && !career_path.empty() && player_health.alive()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
@@ -4497,20 +4468,20 @@ void Renderer::run() {
             if(!campaign_path.empty() && story.talking() && (story.stage()!=game::campaign::Stage::Free || story.saying())) {
                 story.talk();input_system.player().interact=false;   // the next line
             } else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck &&
-                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F))) {
+                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) {
                 story.board();input_system.player().interact=false;  // off home with Uncle Ron
-            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F && story.stage()!=game::campaign::Stage::Ride) {
+            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range && story.stage()!=game::campaign::Stage::Ride) {
                 // He has something to say about the road the player took; otherwise a word.
                 if(!ron_pending.empty() && story.say(ron_pending,ron_pending_home)) {ron_pending.clear();ron_pending_home=false;}
                 else story.talk();
                 input_system.player().interact=false;
-            } else if(chief.placed && Vector3Distance(feet,chief.at)<2.4F) {
+            } else if(chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) {
                 bool issue=false;
                 chief_line=career.chief_talk(issue);chief_line_time=10;
                 if(issue) {
-                    // The Interceptor, out front.
+                    // The Interceptor, out on the HQ garage's apron.
                     std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                    if(vehicles.spawn(verda_region,chief.at,chief.yaw,"interceptor"))
+                    if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
                         for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                             career.issue_car(v.id);services.assign_player_car(v.id);vehicle_dirty=true;break;
                         }
@@ -4981,7 +4952,7 @@ void Renderer::run() {
                     here=true;
                     if(store_prompt.empty())
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
-                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the counter");
+                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
                     if(touch_ui && store_prompt.rfind("E - ",0)==0) store_prompt="USE - "+store_prompt.substr(4);
                 }
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !here) {
@@ -4999,9 +4970,9 @@ void Renderer::run() {
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
-                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<2.4F) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
-                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
+                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
                     (gate_pickup.active && Vector3Distance(feet,gate_pickup.at)<4.5F) ||
@@ -5009,16 +4980,16 @@ void Renderer::run() {
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
                     if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
-                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F)
+                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range)
                         store_prompt="E - Ride home with Uncle Ron";
-                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F) store_prompt="E - Talk to Uncle Ron";
+                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range) store_prompt="E - Talk to Uncle Ron";
                     else if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) store_prompt="E - Change his wheel";
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";
                     else if(arrestable(feet)>=0) store_prompt="E - Arrest him";
                     else if(const int counter=pizza.at_counter(feet,pizza_world);counter>=0)
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
-                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the counter");
+                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
                     else if(depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F)
                         store_prompt=!trucking.hired() ? "E - Ask the boss of Verda Transporto for work" :
                             trucking.job().stage==game::freight::HaulStage::Report ? "E - Report in for your pay" : "E - Talk to the boss";
@@ -7678,10 +7649,31 @@ void Renderer::run() {
             const float distance = 3.6F; // over the right shoulder, as PUBG and Fortnite frame it
             camera.position = Vector3Add(Vector3Subtract(head_position, Vector3Scale(look_direction,distance)),
                 Vector3Add(Vector3Scale(gun_right,-.7F), {0,.7F,0}));
-            const auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            if (obstruction.hit()) {
+                // Under an awning or a doorway's lintel: at shoulder height the way back is often clear.
+                // (Pulled in along the high line instead, the camera ended up nose to the shop's sign.)
+                const Vector3 low=Vector3Add(Vector3Subtract(head_position,Vector3Scale(look_direction,distance)),
+                    Vector3Add(Vector3Scale(gun_right,-.7F),{0,-.15F,0}));
+                const auto low_hit=combat_world.trace_segment(head_position,low,false,false);
+                if(!low_hit.hit() || low_hit.fraction>obstruction.fraction+.15F) {camera.position=low;obstruction=low_hit;}
+            }
             if (obstruction.hit()) {
                 camera.position=Vector3Lerp(head_position,camera.position,
                     std::max(0.0F,obstruction.fraction-.08F));
+            }
+            // Shop signs are boards on the facade, not in the collision: the camera stops in front of
+            // one instead of going through it (inside a shop, it showed the sign's back from 30 cm).
+            for(const auto& sign:sign_renderer.signage().signs) {
+                if(Vector3DistanceSqr(sign.position,head_position)>12*12) continue;
+                const Vector3 n{std::sin(sign.yaw),0,std::cos(sign.yaw)},side{n.z,0,-n.x};
+                const float d0=Vector3DotProduct(Vector3Subtract(head_position,sign.position),n);
+                const float d1=Vector3DotProduct(Vector3Subtract(camera.position,sign.position),n);
+                if((d0>0)==(d1>0) || std::abs(d0-d1)<1e-4F) continue;
+                const float t=d0/(d0-d1);
+                const Vector3 q=Vector3Lerp(head_position,camera.position,t);
+                if(std::abs(Vector3DotProduct(Vector3Subtract(q,sign.position),side))>sign.max_width*.5F+.3F || std::abs(q.y-sign.position.y)>1.2F) continue;
+                camera.position=Vector3Lerp(head_position,camera.position,std::max(0.0F,t-.12F));
             }
             camera.target=Vector3Add(head_position,Vector3Scale(look_direction,25.0F));
             if(ads_view_blend>0) {
@@ -9251,7 +9243,7 @@ void Renderer::run() {
                         }
                         // Walked off mid-word (or drove away): the talk is over.
                         if(story.stage()==game::campaign::Stage::Free && story.line() &&
-                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : 5.0F)))
+                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : ron_talk_range+2)))
                             story.hush();
                         story.update(dt);
                         if(story.take_teleport()) ron_home_now(true);
@@ -9455,8 +9447,9 @@ void Renderer::run() {
                         }
                         if(const int pay=pizza.take_pay();pay>0) {loot_session.economy().money+=pay;loot_session.changed();}
                     }
-                    // Street events: something up nearby now and then, off duty.
-                    if(game_mode==game::GameMode::Explore) {
+                    // Street events: muggings, car thieves, stranded drivers... for the Policio only (off
+                    // duty: on duty, the callouts), not sprung on everybody else as they roam.
+                    if(game_mode==game::GameMode::Explore && (street.active() || career.state().side==game::career::Side::Police)) {
                         game::street::StreetFrame sf;
                         sf.dt=dt;sf.now=match_time;sf.player=feet;sf.alive=player_health.alive();
                         sf.yaw=std::atan2(look_direction.x,look_direction.z);
@@ -11430,6 +11423,7 @@ void Renderer::run() {
         const auto draw_hat=[&](const characters::NpcInstance& actor,const characters::HeldGun& held) {
             if(actor.bot>=0 && ranches.vakero(actor.bot) && actor.state!=characters::NpcState::Dead) draw_cowboy_hat(held);
             if(actor.bot==chief_bot) draw_chief_cap(held);
+            if(actor.bot>=pizza_clerk_bot && actor.bot<pizza_clerk_bot+8 && actor.state!=characters::NpcState::Dead) draw_picolando_cap(held);
             if(actor.bot>=0 && endgame.soldier(actor.bot)) draw_helmet(held);
             if(actor.resident>=0 && actor.state!=characters::NpcState::Dead && services.trooper(actor.resident))
                 draw_cowboy_hat(held,"assets/verda/ranch/trooper_hat.glb");
@@ -11485,6 +11479,8 @@ void Renderer::run() {
                     }
                 // Armilejo's clerks in the chain's fatigues.
                 if(actor.bot>=gun_clerk_bot && actor.bot<gun_clerk_bot+64 && outfits.clerk.id) body.outfit=outfits.clerk.id;
+                // Picolando's clerks in the chain's red polo.
+                if(actor.bot>=pizza_clerk_bot && actor.bot<pizza_clerk_bot+8 && outfits.picolando.id) body.outfit=outfits.picolando.id;
                 // The Verdans in their own clothes.
                 if(actor.resident>=0 && actor.bot<0 && !island_life.empty()) {
                     const auto& people=island_life.island().residents;
@@ -11807,6 +11803,7 @@ void Renderer::run() {
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
             if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
         EndMode3D();
+        talk_lift=0;
         if(!direct_scene) {
             EndTextureMode();
             BeginDrawing();
@@ -12468,12 +12465,14 @@ void Renderer::run() {
             }
             // Uncle Ron: his name over his head; his words in a box; the goal of the moment.
             if(!campaign_path.empty()) {
-                if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16) {
+                // (Not when he is beside the player: the USE prompt names him, and the tag would hang far over his head.)
+                if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16 &&
+                   Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>=ron_talk_range) {
                     const Vector3 over{uncle_ron.at.x,uncle_ron.at.y+2.3F,uncle_ron.at.z};
                     if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
                         const Vector2 at=GetWorldToScreen(over,camera);
                         const char* title="Uncle Ron  ·  Onklo Ron";
-                        const char* sub=Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})<3.2F ? "USE to talk" : "Your uncle - born and raised in Verda City";
+                        const char* sub="Your uncle - born and raised in Verda City";
                         const float tw=MeasureTextEx(font,title,16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                         DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
                         DrawTextEx(font,title,{at.x-tw/2,at.y-16},16,1,Color{255,214,120,255});
@@ -12492,7 +12491,8 @@ void Renderer::run() {
                         word.clear();
                     }
                     if(!row.empty()) lines.push_back(row);
-                    const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height*.70F-h;
+                    const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
+                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                     DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{12,16,12,255},.82F));
                     DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),Color{255,214,120,255});
                     DrawTextEx(font,line->speaker,{x+18,y+10},18,1,Color{255,214,120,255});
@@ -12750,19 +12750,27 @@ void Renderer::run() {
                 const float max_w=std::min(420.0F,screen_width*.4F);
                 float w=std::max({MeasureTextEx(font,title.c_str(),17,1).x,MeasureTextEx(font,sub.c_str(),14,1).x,MeasureTextEx(font,timer.c_str(),15,1).x});
                 w=std::min(w+24,max_w);
-                while(sub.size()>4 && MeasureTextEx(font,sub.c_str(),14,1).x>w-24) {   // (cut to fit, at a whole UTF-8 letter)
-                    sub.pop_back();
-                    while(!sub.empty() && (static_cast<unsigned char>(sub.back())&0xC0)==0x80) sub.pop_back();
-                    if(!sub.empty() && static_cast<unsigned char>(sub.back())>=0xC0) sub.pop_back();
-                    if(MeasureTextEx(font,(sub+"...").c_str(),14,1).x<=w-24) {sub+="...";break;}
+                // The order wrapped onto as many lines as it needs (cut short, it lost the drink and the door).
+                std::vector<std::string> rows;{
+                    std::string row,word;
+                    for(std::size_t i=0;i<=sub.size();++i) {
+                        const char c=i<sub.size() ? sub[i] : ' ';
+                        if(c!=' ') {word+=c;continue;}
+                        const std::string trial=row.empty() ? word : row+" "+word;
+                        if(!row.empty() && MeasureTextEx(font,trial.c_str(),14,1).x>w-24) {rows.push_back(row);row=word;}
+                        else row=trial;
+                        word.clear();
+                    }
+                    if(!row.empty()) rows.push_back(row);
                 }
+                const float extra=17*static_cast<float>(std::max<std::size_t>(rows.size(),1)-1),h=62+extra;
                 const bool load=trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None;
                 const float x=screen_width-w-10,y=load ? 178.0F : 88.0F;
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),62,Fade(BLACK,.5F));
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,62,Color{214,34,30,255});
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.5F));
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),Color{214,34,30,255});
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{255,150,40,255});
-                DrawTextEx(font,sub.c_str(),{x+12,y+24},14,1,Color{240,232,214,255});
-                DrawTextEx(font,timer.c_str(),{x+12,y+41},15,1,tone);
+                for(std::size_t k=0;k<rows.size();++k) DrawTextEx(font,rows[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,Color{240,232,214,255});
+                DrawTextEx(font,timer.c_str(),{x+12,y+41+extra},15,1,tone);
             }
             if(pizza.message_time()>0) {
                 const float alpha=std::clamp(pizza.message_time(),0.0F,1.0F);
@@ -12836,13 +12844,13 @@ void Renderer::run() {
                 for(std::size_t i=0;i<lines.size();++i)
                     DrawTextEx(font,lines[i].c_str(),{screen_width/2-max_w/2,y+10+static_cast<float>(i)*24},18,1,Fade(i==0 ? Color{235,215,160,255} : RAYWHITE,alpha));
             }
-            // The training camp: its name and the drills, the drill in progress, the result.
-            if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<75) {
+            // The range: its name and the drills, the drill in progress, the result.
+            if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<30 && std::abs(player.position.y-1-police_camp.line().y)<2.5F) {   // (down on the range)
                 const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
                 const float x=screen_width-350.0F,y=screen_height*.235F;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),340,118,Fade(BLACK,.6F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,118,Color{90,150,255,255});
-                DrawTextEx(font,"POLICIO TRAINING CAMP",{x+14,y+6},18,1,Color{150,190,255,255});
+                DrawTextEx(font,"POLICIO RANGE - HQ BASEMENT",{x+14,y+6},18,1,Color{150,190,255,255});
                 for(int d=0;d<static_cast<int>(game::career::drills.size());++d) {
                     const bool ok=police_camp.qualified(d),now=police_camp.phase()!=game::career::CampPhase::Idle && police_camp.drill()==d;
                     const char* row=TextFormat("%s %s   best %d/%d, need %d",ok ? "[OK]" : "[  ]",game::career::drills[static_cast<std::size_t>(d)].name,
@@ -12871,18 +12879,20 @@ void Renderer::run() {
                     DrawTextEx(font,police_camp.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-161)},19,1,Fade(Color{150,200,255,255},alpha));
                 }
             }
-            // At a police station: how to sign up (or why not) - signing up is at the front desk.
-            bool at_police_desk=false;
-            for(const auto& place:island_life.places())
-                if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-(player.position.y-1))<2.0F &&
-                   (std::hypot(place.door.x-player.position.x,place.door.z-player.position.z)<1.8F ||
-                    std::hypot(place.interior.x-player.position.x,place.interior.z-player.position.z)<5.0F)) at_police_desk=true;
+            // At a police station: how to sign up (or why not).
+            // (In its doorway or inside up to the counter, as the desk: station_desk.)
+            const auto at_station=[&](Vector3 feet) {
+                for(const auto& place:island_life.places())
+                    if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
+                       (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<6.0F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<6.0F))
+                        return true;
+                return false;
+            };
             if(!career_path.empty() && !career.on_duty() && services.active() &&
-               services.station_near({player.position.x,player.position.y-1,player.position.z},14) && !vehicles.driver()) {
+               at_station({player.position.x,player.position.y-1,player.position.z}) && !vehicles.driver()) {
                 const char* line=career.state().chief_dead ? "POLICIO DE VERDA  ·  leaderless since the Chief was hit - no recruits" :
                                  career.state().record ? "POLICIO DE VERDA  ·  no criminals on the force - you have a record" :
                                  career.state().side==game::career::Side::Gang ? "POLICIO DE VERDA  ·  leave your gang before you sign up" :
-                                         !at_police_desk ? "POLICIO DE VERDA  ·  go in to the front desk to sign up" :
                                                          "POLICIO DE VERDA  ·  USE to join: a patrol car and radio calls";
                 const float lw=MeasureTextEx(font,line,17,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-246,static_cast<int>(lw+24),28,Fade(BLACK,.55F));
@@ -12962,7 +12972,8 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!row.empty()) rows.push_back(row);
-                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height*.70F-h;
+                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
+                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                 DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{10,14,20,255},.84F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),accent);
                 DrawTextEx(font,speaker.c_str(),{x+18,y+10},18,1,accent);
@@ -13119,27 +13130,27 @@ void Renderer::run() {
                 const float alpha=std::clamp(career.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,career.message().c_str(),19,1).x;
                 const Color tint=career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255};
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
-                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-201)},19,1,Fade(tint,alpha));
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-static_cast<int>(talk_lift)-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
+                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)},19,1,Fade(tint,alpha));
             }
             if(mafio.message_time()>0) {
                 const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,mafio.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
-                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-235)},18,1,Fade(Color{255,215,170,255},alpha));
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-static_cast<int>(talk_lift)-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
+                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)},18,1,Fade(Color{255,215,170,255},alpha));
             }
             if(at_table) {
                 const char* line="E / USE: PLAY POKER WITH LA VERDA MANO (buy-in up to 300 kr)";
-                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
-                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-170,18,Color{120,230,150,255});
+                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-static_cast<int>(talk_lift)-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
+                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-static_cast<int>(talk_lift)-170,18,Color{120,230,150,255});
             }
         }
         if(train_ride.riding() && !map_screen.is_open()) {
             const std::string line=train_ride.status(GetTime());
             const Font& font=sign_renderer.font();
             const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{255,200,120,255});
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{255,200,120,255});
         }
         if(bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size()) && !map_screen.is_open()) {
             const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
@@ -13148,8 +13159,8 @@ void Renderer::run() {
                 (bus.dwell>0 ? "USE to get off here" : "USE at a stop to get off");
             const Font& font=sign_renderer.font();
             const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{150,220,255,255});
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{150,220,255,255});
         }
         if (interaction_remaining > 0) {
             // Word-wrapped to most of the screen's width, the last line where a single one sits.
@@ -13167,11 +13178,11 @@ void Renderer::run() {
                 at=end+1;
             }
             if(!current.empty()) lines.push_back(current);
-            const int top=screen_height-205-static_cast<int>(lines.size()-1)*22;
-            // (On a dark strip, so it reads over a white wall or a sunlit counter too.)
+            const int top=screen_height-static_cast<int>(talk_lift)-205-static_cast<int>(lines.size()-1)*22;
             for(std::size_t i=0;i<lines.size();++i) {
+                // On a dark band: white words vanished against a white wall or the sky.
                 const float lw=MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-lw/2-8),top+static_cast<int>(i)*22-2,static_cast<int>(lw+16),22,Fade(BLACK,.45F));
+                DrawRectangle(static_cast<int>(screen_width/2-lw/2-10),top+static_cast<int>(i)*22-2,static_cast<int>(lw+20),22,Fade(BLACK,.5F));
                 DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-lw/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
             }
         }
@@ -13820,7 +13831,7 @@ void Renderer::run() {
                 }
                 for(const char* kind:{"general","medical","hardware","pub"}) {
                     std::vector<Vector3> doors;
-                    for(const auto& shop:economy.shops()) if(shop.kind==kind) doors.push_back(shop.door);
+                    for(const auto& shop:economy.shops()) if(shop.kind==kind && shop.name!="Picolando") doors.push_back(shop.door);   // a pizzeria is no pub to point at
                     const std::string k=kind;
                     nearest(Glyph::Shop,k=="medical" ? Color{240,120,140,255} : k=="hardware" ? Color{200,160,90,255} : k=="pub" ? Color{230,170,60,255} : Color{120,210,130,255},
                             k=="general" ? "GENERAL STORE" : k=="medical" ? "PHARMACY" : k=="hardware" ? "HARDWARE" : "PUB",450.0F,doors);
@@ -13870,7 +13881,7 @@ void Renderer::run() {
                     if(flat(patrol_posts[static_cast<std::size_t>(i)].at)<1400)
                         compass_marks.push_back({patrol_posts[static_cast<std::size_t>(i)].at,Glyph::Police,Color{214,170,100,255},"ŜOSEA PATROLO",false});
                 if(career.on_duty() && police_camp.placed())
-                    compass_marks.push_back({police_camp.line(),Glyph::Camp,Color{215,60,50,255},"TRAINING CAMP",false});
+                    compass_marks.push_back({police_camp.line(),Glyph::Camp,Color{215,60,50,255},"THE RANGE (HQ)",false});
             }
         }
         // The compass, in every circumstance: where the camera looks.

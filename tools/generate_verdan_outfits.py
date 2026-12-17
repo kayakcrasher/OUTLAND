@@ -77,7 +77,31 @@ def textures():
     # Uniforms (not Verdans): the same recolouring for a job's clothes.
     for name, body, tint in UNIFORMS:
         out[f"{name}.png"] = recolour(Image.open(ROOT / bodies[body]), tint)
+    out["picolando_clerk.png"] = picolando_polo(Image.open(ROOT / bodies["character_07"]))
     return out
+
+
+def picolando_polo(image):
+    """Picolando's counter clerks: Character_07's white polo dyed the chain's red (its folds and the
+    collar's dark trim kept), the jeans, skin and hair as they are, the white trainers left white
+    (they sit at the atlas's right edge, x >= 452)."""
+    red = (206, 32, 28)
+    th, ts, tv = colorsys.rgb_to_hsv(*(c / 255 for c in red))
+    image = image.convert("RGBA")
+    px = image.load()
+    w, h = image.size
+    for y in range(h):
+        for x in range(min(w, 452)):
+            r, g, b, a = px[x, y]
+            if a == 0 or is_skin(r, g, b) or (160 <= x <= 350 and 40 <= y <= 88):   # (the grey belt stays grey)
+                continue
+            _, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if s > .2 or v < .5:      # the jeans (blue), the trim and the shadows
+                continue
+            nv = min(1.0, v * .92)
+            nr, ng, nb = colorsys.hsv_to_rgb(th, ts * .9, nv)
+            px[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), a)
+    return image
 
 
 def encode(image):

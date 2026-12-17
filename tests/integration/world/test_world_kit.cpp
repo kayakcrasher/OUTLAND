@@ -123,12 +123,12 @@ int main() {
     }
     check(two_storey >= 30, "many multi-storey buildings: " + std::to_string(two_storey));
 
-    // The one-storey civic buildings with a front door - the police stations, the Ŝosea Patrolo
+    // The civic buildings with a front door - the police stations and headquarters, the Ŝosea Patrolo
     // outposts, the radio stations, the gun shops - walked into from the street through it (no
     // plinth step at the door too high to climb).
     {
         struct Door { const char* model; float x, d; };
-        const Door doors[]{{"civic/police_station.glb", 0, 6}, {"civic/patrol_outpost.glb", -2.8F, 3},
+        const Door doors[]{{"civic/police_station.glb", 0, 6}, {"civic/police_hq.glb", 0, 10}, {"civic/patrol_outpost.glb", -2.8F, 3},
                            {"civic/radio_station_", -3.9F, 4.5F}, {"civic/gun_shop.glb", 0, 4.5F}};
         int buildings = 0, entered = 0;
         for (const auto& settlement : region.settlements()) for (const auto& asset : settlement.assets)

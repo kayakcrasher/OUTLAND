@@ -29,6 +29,15 @@ Test: `outland_picolando_tests`.
   to your door").
 - **Inside:** the counter with its till and a pick-up shelf of hot boxes, two brick ovens glowing at
   the back, a prep table, and three little tables with stools.
+- **Behind the counter:** a clerk who is always there, facing where you stand to talk (the prompt
+  reads "Talk to the clerk"). They wear the chain's uniform: Character_07's polo dyed Picolando red
+  (`outfits/picolando_clerk.png`, made by `tools/generate_verdan_outfits.py`), their own jeans, and a
+  red baseball cap with a white front panel and a little pizza on it (drawn in code, like the Chief's
+  cap). Added in the December 2026 bug bash; not yet seen in a running build.
+- **Out front:** a paved front (`civic/pizzeria_forecourt.glb`, placed at the same origin): a raised
+  sidewalk along the shop with a granite kerb, a red-brick walkway from the street to the door, and an
+  asphalt lay-by with white bay lines for the Kurieroj. No grass grows on it. It replaced bare grass
+  (December 2026 bug bash).
 - **A place on the island:** each pizzeria is a pub-like place. People eat there and staff work there.
 - **On the map and the compass:** all four are on the map. The compass shows the nearest
   within 450 m, or from anywhere while you're delivering.

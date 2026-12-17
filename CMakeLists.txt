@@ -13,6 +13,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# A compiler cache, when the machine has one: rebuilding after a branch switch, a revert or a
+# clean build reuses what was compiled before (OUTLAND_CCACHE=OFF to build without it).
+option(OUTLAND_CCACHE "Use ccache when it is installed" ON)
+if(OUTLAND_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(OUTLAND_CCACHE_PROGRAM ccache)
+    if(OUTLAND_CCACHE_PROGRAM)
+        set(CMAKE_C_COMPILER_LAUNCHER "${OUTLAND_CCACHE_PROGRAM}")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${OUTLAND_CCACHE_PROGRAM}")
+    endif()
+endif()
+
 option(
     OUTLAND_BUILD_TESTS
     "Build OUTLAND automated tests"
@@ -289,6 +300,14 @@ add_library(
     src/input/NativeTouch.cpp
     src/input/TouchHUD.cpp
 )
+
+# For quicker iteration while developing (never for a release): Renderer.cpp holds the whole game
+# loop in one function, and the optimizer takes about 3 minutes over it at -O2 (about 1.5 at -O1,
+# 20 s at -O0). docs/architecture/renderer-map.md has the measurements and the plan to split it.
+option(OUTLAND_QUICK_RENDERER "Compile Renderer.cpp at -O1 for faster development builds" OFF)
+if(OUTLAND_QUICK_RENDERER AND NOT MSVC)
+    set_source_files_properties(src/engine/render/Renderer.cpp PROPERTIES COMPILE_OPTIONS "-O1")
+endif()
 
 if(Python3_Interpreter_FOUND)
     file(GLOB_RECURSE OUTLAND_VEHICLE_MODELS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/ggbot/*.glb")

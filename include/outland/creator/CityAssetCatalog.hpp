@@ -63,8 +63,14 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_main_street_dark_18m_3st", .name = "Main Street Dark Brick 18 m, 3 storeys (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/main_street/main_street_dark_18m_3st.glb", .thumbnail_path = "", .footprint = {18.00F, 20.00F, 11.70F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
-    (void)registry.add({.id = "city_police_station", .name = "Police Station (modular, enterable, carport)", .category = CreatorAssetCategory::Building,
-        .model_path = "assets/verda/city/civic/police_station.glb", .thumbnail_path = "", .footprint = {20.00F, 12.00F, 4.70F},
+    (void)registry.add({.id = "city_police_hq", .name = "Policio headquarters (Art Deco, 3 storeys and a basement range, enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/police_hq.glb", .thumbnail_path = "", .footprint = {28.00F, 32.00F, 22.60F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_police_garage", .name = "Policio garage (Art Deco, four bays, open)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/police_garage.glb", .thumbnail_path = "", .footprint = {22.00F, 21.00F, 11.00F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_police_station", .name = "Police Station (two storeys, enterable, open garage)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/police_station.glb", .thumbnail_path = "", .footprint = {20.00F, 12.00F, 9.40F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_patrol_outpost", .name = "Ŝosea Patrolo outpost (modular, enterable, carport)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/patrol_outpost.glb", .thumbnail_path = "", .footprint = {14.00F, 6.00F, 3.80F},
@@ -161,6 +167,9 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_armo_shirt", .name = "Armo shirt, folded", .category = CreatorAssetCategory::BuildingPart,
         .model_path = "assets/verda/city/props/armo_shirt.glb", .thumbnail_path = "", .footprint = {0.32F, 0.24F, 0.06F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_pizzeria_forecourt", .name = "Picolando - the front: sidewalk, walkway to the door, the delivery cars' lay-by", .category = CreatorAssetCategory::Road,
+        .model_path = "assets/verda/city/civic/pizzeria_forecourt.glb", .thumbnail_path = "", .footprint = {17.20F, 7.00F, 0.77F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_pizzeria", .name = "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/pizzeria.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 8.80F},

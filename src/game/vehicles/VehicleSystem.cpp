@@ -746,7 +746,10 @@ bool VehicleSystem::solid(const world::VerdaRegion &r, Vector3 p, float yaw,
     for (float x : {-d.width * .5F, 0.0F, d.width * .5F})
         for (float z : {-d.length * .5F, 0.0F, d.length * .5F}) {
             auto point = world_point({x, 0, z}, p, yaw, scale);
-            point.y = ground(point, p.y);
+            // At the car's own height when it's above the ground there (flying off an embankment,
+            // cresting a hill), so it can clear a wall's top or a guardrail rather than meet an
+            // invisible one standing on the ground below it.
+            point.y = std::max(ground(point, p.y), p.y);
             if (world::physics::WorldCollision::vehicle_blocked(point, r, .2F, ignore))
                 return true;
         }

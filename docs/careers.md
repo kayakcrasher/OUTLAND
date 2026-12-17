@@ -96,31 +96,30 @@ Every recruit, at any station, starts a Kadeto **in training**. There are no cal
 
 1. **Report to the Chief.**
    - **Ĉefo Marko Forta** heads the Policio de Verda; the Verda City HQ outranks every other police department.
-   - He stands beside the capital's first patrol car in a navy uniform, peaked cap and gold braid. His name and "USE to talk" show over his head.
-   - Press **USE** next to him and he sends you to the training camp. Nobody can shoot him.
-2. **Qualify at the training camp.**
-   - The camp is a fenced range on open, level ground right behind Verda City's police HQ, clear of the highway and the streets. Its downrange points away from the station. (On a map without room there, it sits on open ground 300–1000 m outside the city.)
-   - It has a gravel apron, a firing line with booth dividers and a lectern, distance posts at 10, 15 and 25 m, an earth berm, a range hut and a blue-and-white flag.
-   - Stand at the lectern and press **USE** to start the next drill. A 3 s countdown runs, then silhouette targets flip up one at a time and drop when hit or when their time runs out.
-   - Leaving the firing line stops the drill. Real bullets hit the targets (`CombatWorld::bind_drill`).
+   - He stands behind his desk in his office on the HQ's top floor, before the great window over the doors, in a navy uniform, peaked cap and gold braid. His name and "USE to talk" show over his head. You talk to him across the desk (3 m).
+   - Press **USE** next to him and he sends you down to the range in the basement. Nobody can shoot him.
+2. **Qualify on the range.**
+   - The range is in the basement of the HQ ([the Policio's buildings](policio.md)): take the stairs down from the ground floor's corridor. Five lanes, booths with a counter at the firing line, distance marks at 5, 10 and 15 m, baffles overhead and a sloped steel backstop 18 m downrange.
+   - Stand in the booths and press **USE** to start the next drill. A 3 s countdown runs, then silhouette targets flip up one at a time, a lane at a time, and drop when hit or when their time runs out.
+   - Leaving the booths stops the drill. Real bullets hit the targets (`CombatWorld::bind_drill`).
 
    | Drill | Targets | Up for | To qualify |
    |---|---|---|---|
    | PISTOL – 10 m | 10 | 2.6 s | 7 hits |
-   | RIFLE – 25 m | 10 | 2.2 s | 7 hits |
-   | MOVERS – 15 m | 8, sliding across the lanes | 3.4 s | 5 hits |
+   | RIFLE – 17 m | 10, down by the backstop | 2.2 s | 7 hits |
+   | MOVERS – 13 m | 8, sliding across the lanes | 3.4 s | 5 hits |
 
-   - The camp panel (right) lists the drills with your best score. During a drill it shows target, hits, shots and accuracy.
+   - The range panel (right, down on the range) lists the drills with your best score. During a drill it shows target, hits, shots and accuracy.
    - Qualify all three and you **graduate**. Officers can come back to practise.
 3. **Report back.**
    - The Chief promotes you to **Patrolano** (respect 15).
    - He hands over the **Interceptor**: a long, low pursuit sedan in black with white doors and roof and a gold pinstripe. It has a slim LED light bar, a push bar with flashers, a bonnet scoop and a boot spoiler.
-   - It is quicker than a patrol car (top speed 60, 220 health) and becomes your patrol car. Then the calls begin.
+   - It waits on the apron of the HQ's garage round the corner. It is quicker than a patrol car (top speed 60, 220 health) and becomes your patrol car. Then the calls begin.
 
 - **The uniform:** on the force you wear the Policio's navy uniform (the clothes you bought wait in the wardrobe for when you hand in the badge).
 - **Emergency lights:** at the wheel of any police car or the Interceptor, **L** (or the **LIGHTS** touch button above HAND) switches the light bar, grille flashers and siren on or off.
 - **Older saves:** officers from before the questline are already serving.
-- **Dev:** `OUTLAND_DEV_CAREER=police:training`, `police:graduated` or `police:serving` starts further along. Dev builds log where the camp, the Chief and the Interceptor are.
+- **Dev:** `OUTLAND_DEV_CAREER=police:training`, `police:graduated` or `police:serving` starts further along. Dev builds log where the range, the Chief and the Interceptor are.
 
 ## Police calls
 

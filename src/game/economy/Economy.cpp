@@ -65,8 +65,7 @@ void Economy::build(const std::vector<life::Place>& places) {
         default:continue;
         }
         if(shops_.size()>=256) break;
-        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string("Pub") :
-                         kind=="fishmarket" ? std::string("Fiŝmerkato") : kind+" store";
+        std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string(place.building_id.find("pizzeria")!=std::string::npos || place.model_id.find("pizzeria")!=std::string::npos ? "Picolando" : "Pub") : kind=="fishmarket" ? std::string("Fiŝmerkato") : kind+" store";
         name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
         shops_.push_back({place.id,name,kind,place.door,place.indoor ? place.interior : place.door});
         if(kind=="general" && place.model_id.find("harbour_row")!=std::string::npos) harbour.push_back(shops_.size()-1);

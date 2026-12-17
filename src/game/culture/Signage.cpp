@@ -220,7 +220,8 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         }
         Vector3 facing = flat_dir(place.interior, place.door);
         if (Vector3Length(facing) < .5F) continue;
-        const bool marker = place.building_size.x <= 3.01F && place.building_size.z <= 3.01F;
+        // (A marker place - or Picolando's front room, a marker's grown to the room: the same sign.)
+        const bool marker = (place.building_size.x <= 3.01F && place.building_size.z <= 3.01F) || (place.kind == PlaceKind::Pub && near_model("civic/pizzeria.glb"));
         Vector3 wall;
         if (procedural(region, place.building_id)) {
             // Procedural houses stand on the terrain at their centre; the front wall's outer face is

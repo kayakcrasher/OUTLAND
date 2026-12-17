@@ -43,17 +43,20 @@ int main() {
         check(car.vehicle.find("_police_") == std::string::npos && car.vehicle.find("_ambulance_") == std::string::npos, "residents don't drive the services' cars");
     characters::NpcSystem npcs;
 
-    // Every town has a station (not the small trailer hamlets); the capital two patrol cars; the
-    // hospital three ambulances.
+    // Every town has a station (not the small trailer hamlets) - Verda City the headquarters, its
+    // four patrol cars in the headquarters' garage; the hospital three ambulances.
+    const auto is_station = [](const world::WorldAsset& a) {
+        return a.model_path.ends_with("civic/police_station.glb") || a.model_path.ends_with("civic/police_hq.glb");
+    };
     int stations = 0;
     for (const auto& owner : region.settlements())
-        for (const auto& a : owner.assets) stations += a.model_path.ends_with("civic/police_station.glb");
+        for (const auto& a : owner.assets) stations += is_station(a);
     for (const auto& town : region.settlements()) {
         if (town.id.starts_with("ranch_")) continue; // the Vakeroj's ranches are not towns
         bool station = false;
         for (const auto& owner : region.settlements())
             for (const auto& a : owner.assets)
-                station |= a.model_path.ends_with("civic/police_station.glb") &&
+                station |= is_station(a) &&
                            std::hypot(a.position.x - town.center.x, a.position.z - town.center.z) < (town.id.starts_with("hamlet_") ? 150 : 450);
         if (town.id.starts_with("hamlet_")) check(!station, "no police station in the trailer hamlet " + town.name);
         else if (town.id.starts_with("beach_")) continue; // Espera Strando is policed from Espera
@@ -68,7 +71,7 @@ int main() {
     for (const auto& owner : region.settlements())
         for (const auto& a : owner.assets) clinics += a.model_path.ends_with("civic/clinic.glb");
     std::cout << clinics << " clinics\n";
-    check(units == police + ambulances && police == stations + 1 && ambulances == 3 + clinics, "a car per station (two in Verda City), three ambulances and one per clinic");
+    check(units == police + ambulances && police == stations + 3 && ambulances == 3 + clinics, "a car per station (four in Verda City), three ambulances and one per clinic");
     check(services.has_hospital(), "Hospitalo de Verda");
     // A clinic in every town but the capital (it has the hospital), each a place to be treated.
     for (const auto& town : region.settlements()) {
