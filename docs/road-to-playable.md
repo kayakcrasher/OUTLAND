@@ -15,27 +15,21 @@ A new player on Windows (or Android) can:
 4. tell us when something goes wrong, with the log attached.
 
 ## First: separate the engine from OUTLAND (started Dec 17)
-The player asked for this first. It also makes every later build faster, which saves usage on
-everything after it. The code is mostly split already (`src/engine`, `src/world`, `src/game`),
-apart from one knot: `src/engine/render/Renderer.cpp` (12,191 lines). It refers to game code
-1,163 times, because it holds the main loop, the menus, the HUD, the phone and the job boards as
-well as the drawing.
+**Dec 17: measured and mapped. The split itself waits for the player's go-ahead.**
+`Renderer.cpp`'s `run()` is one 11,600-line function with about 860 session variables and 4,900
+frame variables shared through lambdas. So the game parts can't simply be cut and pasted out:
+the state has to be gathered into a struct first. That step is mechanical but touches every
+system. See [renderer-map.md](architecture/renderer-map.md) for the measurements, the map and the
+step-by-step plan.
 
-Done in small steps on the branch. Each step builds, passes all 122 tests and is pushed:
-1. **Measure.** How long a one-line change in `Renderer.cpp` takes to rebuild, and whether a
-   compiler cache (ccache) is available, to see whether we've gained.
-2. **Map the file.** Find its sections: drawing, main loop, HUD, menus, phone, jobs, builder.
-   Record the map in `docs/architecture/`.
-3. **Move the game parts out**, one at a time, into `src/game/` (for example `game/ui/Hud.cpp`,
-   `game/ui/Menus.cpp`, `game/ui/Phone.cpp`). Behaviour stays exactly the same: pure moves,
-   nothing rewritten.
-4. **Leave `Renderer.cpp` drawing only**, called by an OUTLAND game loop.
-5. **Later:** move Verda's own terrain shaping (the quays, the town pads) out of
-   `src/world/terrain` into OUTLAND's content, and build the engine as its own library
-   (`outland_engine`).
+Done so far:
+- **ccache** is used automatically when installed.
+- **`OUTLAND_QUICK_RENDERER`** (development only): editing `Renderer.cpp` rebuilds in about
+  88 s instead of about 228 s.
 
-Rules: never change gameplay during the split. If a step breaks a test, revert it rather than
-patch over it. Bug reports from the player come before the next split step.
+Next, once agreed: move the file-scope helpers out, gather the session's state into
+`GameSession`, then pull out the HUD, the menus and the drawing one at a time. Each step is
+built, tested and pushed; play for 10 minutes after the state step.
 
 ## Then, ship what we have (about 30 minutes)
 - [ ] **Version number.** `CMakeLists.txt` still says `VERSION 0.3.0`, but the last release was

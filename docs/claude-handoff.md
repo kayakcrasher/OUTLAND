@@ -20,7 +20,8 @@ plan.
 - The player likes homemade (generated) assets more than downloaded ones. Bug reports come
   first, before planned work.
 
-## Today's job (Dec 17): separate the engine from OUTLAND
+## Today's job (Dec 17): separate the engine from OUTLAND (measured and mapped; the split waits for a go-ahead)
+Read `docs/architecture/renderer-map.md` first.
 See "First: separate the engine from OUTLAND" in `docs/road-to-playable.md`. In short:
 `src/engine/render/Renderer.cpp` (12,191 lines, 1,163 references to `game::`) holds the main
 loop, menus, HUD, phone and job boards as well as the drawing. Move the game parts out into
@@ -31,6 +32,11 @@ and push after each step. Revert a step that breaks something.
 - raylib 6: CMake fetches the pinned commit for the cross builds. The desktop builds here used a
   local install at `$S/raylib/install` (`S=/tmp/claude-0/s/949774981917/scratchpad`). If that's
   gone, build raylib 6 from source into it, or let CMake fetch it.
+- **ccache** is installed in the cloud machine (`apt-get install -y ccache` if it's gone).
+  CMake uses it automatically.
+- Configure the main build with **`-DOUTLAND_QUICK_RENDERER=ON`** for fast iteration:
+  `Renderer.cpp` builds at `-O1`, about 88 s instead of about 228 s per edit. Never use it for
+  release builds.
 - **Main build** (the tests): `$S/build`, Ninja, RelWithDebInfo, `OUTLAND_BUILD_TESTS=ON`,
   `OUTLAND_DEV_TOOLS=OFF`.
   - `timeout 590 cmake --build . -j4`, then `ctest -j4`: **122 tests, all passing** at commit
