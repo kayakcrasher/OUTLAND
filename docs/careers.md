@@ -27,7 +27,7 @@ retainer). See [life](life.md).
   - The turf panel says "talk to their boss at the door to join".
   - You can't join while that gang is shooting at you, nor while you wear the badge ("hand it in at a station first").
 - **The police:**
-  - Walk into any police station (the doors are level with the street now) and press **USE** at the front door or the desk. A menu opens: **Join the Policio**. If you can't join, the row says why (a record, a gang, the brotherhood). USE near its parked patrol car just gets you in the car.
+  - Walk into any police station (the doors are level with the street now) and press **USE** in the doorway or anywhere inside up to the desk. A menu opens: **Join the Policio**. If you can't join, the row says why (a record, a gang, the brotherhood). Outside, the banner says to go in to the front desk. USE by the parked patrol car only takes the car, and that is a crime: two stars.
   - An officer hands the badge back at any station's desk: **Hand in your badge**, then **Yes** on the confirm screen.
   - You are sworn in as a Kadeto and issued a pistol and two magazines, then sent to the Chief (the questline below).
   - That station's patrol car becomes yours until the Interceptor replaces it. It leaves the AI dispatch and nobody reports it stolen.

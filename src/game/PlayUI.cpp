@@ -6,6 +6,7 @@
 #include <cmath>
 #include <string>
 #include <sstream>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 namespace outland::game {
 namespace {
 float scale(int w,int h) { return std::max(.1F,std::min(w/900.0F,h/720.0F)); }

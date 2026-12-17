@@ -30,12 +30,23 @@ While the player is wanted:
 
 1. The nearest patrol cars drive out by road with lights and siren to where the player was last
    seen: one car per star, three at most.
-2. A car that sees the player driving gives chase, straight at them.
-3. When the player is on foot nearby, the car pulls up and its two officers get out. At one star
-   they come unarmed to make the arrest. From two stars they are armed and shoot.
-4. If the player drives off, the officers get back in and the chase resumes.
-5. When the search is called off (arrest, the police lose the player, or the player dies), the
+2. A car that sees the player driving (within 140 m), or running away from it on foot (40-90 m off),
+   gives chase, straight at them. Close in, it keeps pace with the player plus a little, so it
+   closes and rams rather than dropping back. It keeps after an unseen player for 8 s before going
+   back to the roads.
+3. A car that reaches where the player was last seen and finds nobody searches the streets
+   round about. Each try is a new point 45-95 m out, so the cars spread out. It does not park
+   and stand about in the road.
+4. When the player is on foot nearby (within 40 m, or 30 m once in a chase), the car pulls up and
+   its two officers get out. At one star they come unarmed to make the arrest. From two stars they
+   are armed and shoot. Once they lose sight of the player, they give up the search on foot after
+   12 s and drive on.
+5. If the player drives off, the officers get back in and the chase resumes.
+6. When the search is called off (arrest, the police lose the player, or the player dies), the
    cars drive home to their stations.
+
+Taking a patrol car, a Ŝosea Patrolo cruiser or an ambulance when you are not an officer on duty
+is a crime: at least two stars, with every patrol sent after you.
 
 Officers out of the cars count for Justice: they keep the trail warm and can make the arrest.
 Hurting one is reported at once, because they saw it.
@@ -46,7 +57,7 @@ Hospitalo de Verda has three ambulances. Every other town has a **Kliniko**, a t
 near its centre (`civic/clinic.glb`, 13 x 11 m). It has white render with blue ribbon windows
 upstairs, a green band between the floors, and a big red cross over a glazed entrance. A
 drop-off canopy with a red cross stands in front, with a bench and planters by the door and a
-cross sign on the roof. Inside are a reception desk, waiting chairs, three curtained beds behind
+cross sign on the roof. The KLINIKO · URĜA HELPO board hangs under the front edge of the canopy, over the way in. Inside are a reception desk, waiting chairs, three curtained beds behind
 a partition, and a treatment couch; only the ground floor can be entered. The clinic stands on a
 paved lot with a kerb (`ground/lot_clinic.glb`, 14 x 18.2 m), which runs from the back of the lot
 to the street. Its own ambulance waits at the kerb. The compass shows the nearest one

@@ -16,9 +16,9 @@ the Esperanto names and titles; the descriptions under them stay in English.
 
    | Boat | Price | What it's like |
    |---|---|---|
-   | Verda Remboato (rowing boat) | 1,500 kr | Oars: slow (about 9 km/h) and quiet. Never runs dry. |
-   | Verda Motorboato (motor dinghy) | 6,500 kr | An outboard: about 34 km/h, quick and nimble across the harbour. |
-   | Verda Fiŝŝipo (trawler) | 28,000 kr | A working boat: about 22 km/h, slow to turn, room on deck. |
+   | Verda Remboato (rowing boat) | 1,500 kr | Oars: slow (about 12 km/h) and quiet. Never runs dry. |
+   | Verda Motorboato (motor dinghy) | 6,500 kr | An outboard: about 61 km/h, quick and nimble across the harbour. |
+   | Verda Fiŝŝipo (trawler) | 28,000 kr | A working boat: about 45 km/h, slow to turn, room on deck. |
 
    The boat is delivered to a free slip in the marina. When every slip she fits is taken, take
    one of your boats out (or store her) first.

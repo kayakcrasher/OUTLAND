@@ -159,6 +159,7 @@
 #include <filesystem>
 #include <unordered_map>
 #include "outland/input/Prompts.hpp"
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::engine {
 
@@ -174,6 +175,10 @@ void keyed_draw_text_ex(Font font,const char* text,Vector2 at,float size,float s
 }
 int keyed_measure_text(const char* text,int size) {return MeasureText(input::prompts::with_keys(text),size);}
 Vector2 keyed_measure_text_ex(Font font,const char* text,float size,float spacing) {return MeasureTextEx(font,input::prompts::with_keys(text),size,spacing);}
+#undef DrawText
+#undef DrawTextEx
+#undef MeasureText
+#undef MeasureTextEx
 #define DrawText keyed_draw_text
 #define DrawTextEx keyed_draw_text_ex
 #define MeasureText keyed_measure_text
@@ -4296,9 +4301,10 @@ void Renderer::run() {
         const auto station_desk=[&](Vector3 feet) -> const game::services::Unit* {
             if(!services.active() || vehicles.driver() || game_mode!=game::GameMode::Explore || career_path.empty()) return nullptr;
             for(const auto& place:island_life.places())
-                // At the front door, or anywhere inside up to the counter.
+                // In the doorway, or anywhere inside up to the counter: not out on the kerb by the
+                // patrol car (USE there takes the car - nobody joins the force by stealing one).
                 if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
-                   (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<4.5F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<5.0F))
+                   (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<1.8F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<5.0F))
                     return services.station_near(place.door,40);
             return nullptr;
         };
@@ -8500,6 +8506,9 @@ void Renderer::run() {
                     jail_terms.book(inmate,resident,island_life.clock().minutes);
                     tell("HIT AND RUN: the police caught "+who+" - a week in Ŝtata Malliberejo",7,career.on_duty());
                 }
+                // Taking a patrol car, a cruiser or an ambulance off duty is a crime: two stars at least.
+                if(services.events().message.starts_with("You took") && !career.on_duty())
+                    justice.tip_off(std::max(2,justice.wanted()),frame.player,frame,island_life,"Stealing from the emergency services - every patrol is after you");
                 if(services.events().backup)   // a Ŝosea Patrolo cruiser found you: the Policio sends more
                     justice.tip_off(std::min(5,justice.wanted()+1),frame.player,frame,island_life,"The Ŝosea Patrolo radioed the Policio for backup");
             }
@@ -12511,12 +12520,18 @@ void Renderer::run() {
                     DrawTextEx(font,police_camp.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-161)},19,1,Fade(Color{150,200,255,255},alpha));
                 }
             }
-            // At a police station: how to sign up (or why not).
+            // At a police station: how to sign up (or why not) - signing up is at the front desk.
+            bool at_police_desk=false;
+            for(const auto& place:island_life.places())
+                if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-(player.position.y-1))<2.0F &&
+                   (std::hypot(place.door.x-player.position.x,place.door.z-player.position.z)<1.8F ||
+                    std::hypot(place.interior.x-player.position.x,place.interior.z-player.position.z)<5.0F)) at_police_desk=true;
             if(!career_path.empty() && !career.on_duty() && services.active() &&
                services.station_near({player.position.x,player.position.y-1,player.position.z},14) && !vehicles.driver()) {
                 const char* line=career.state().chief_dead ? "POLICIO DE VERDA  ·  leaderless since the Chief was hit - no recruits" :
                                  career.state().record ? "POLICIO DE VERDA  ·  no criminals on the force - you have a record" :
                                  career.state().side==game::career::Side::Gang ? "POLICIO DE VERDA  ·  leave your gang before you sign up" :
+                                         !at_police_desk ? "POLICIO DE VERDA  ·  go in to the front desk to sign up" :
                                                          "POLICIO DE VERDA  ·  USE to join: a patrol car and radio calls";
                 const float lw=MeasureTextEx(font,line,17,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-246,static_cast<int>(lw+24),28,Fade(BLACK,.55F));

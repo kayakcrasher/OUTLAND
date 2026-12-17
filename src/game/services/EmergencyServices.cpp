@@ -463,8 +463,11 @@ void EmergencyServices::chase(Unit& u, vehicles::VehicleSystem& cars, Vector3 ta
     const float error = std::remainder(want - car.yaw, 360.0F);
     input.steer = std::clamp(error / 20.0F, -1.0F, 1.0F);
     const float distance = flat(car.position, target);
-    float limit = std::clamp(distance * .9F, 5.0F, 28.0F);
-    if (std::abs(error) > 60) limit = std::min(limit, 7.0F);
+    // Up close it keeps pace with the suspect (and a little more, to close and ram), rather than
+    // easing off and dropping back; far off, flat out.
+    const float pace = std::hypot(velocity.x, velocity.z);
+    float limit = std::clamp(std::max(distance * .9F, pace + 4.0F), 5.0F, 34.0F);
+    if (std::abs(error) > 60) limit = std::min(limit, std::max(9.0F, pace * .6F));
     if (limit > 1 && std::abs(car.speed) < .3F) u.stuck += dt;
     else u.stuck = 0;
     if (u.stuck > 1.5F) { u.stuck = 0; u.reverse = 1.0F; }
@@ -546,22 +549,31 @@ void EmergencyServices::police(Unit& u, const ServicesFrame& frame, vehicles::Ve
         case UnitState::Responding: {
             u.unseen = visible ? 0 : u.unseen + frame.dt;
             const Vector3 target = visible ? frame.player : frame.last_known;
-            if (frame.player_driving && visible && distance < 90) { u.state = UnitState::Pursuit; return; }
+            // Seen: after them - in a car, or running off on foot further away than the crew would walk.
+            const bool running = std::hypot(frame.player_velocity.x, frame.player_velocity.z) > 3.0F;
+            if (visible && (frame.player_driving ? distance < 140 : running && distance > 40 && distance < 90)) { u.state = UnitState::Pursuit; u.unseen = 0; return; }
             u.replan -= frame.dt;
             if (u.replan <= 0 && flat(target, u.target) > 25) dispatch(u, target, true, cars);
             const bool done = drive(u, cars, frame.dt);
-            if ((!frame.player_driving && visible && distance < 40) || done || flat(car.position, target) < 18) {
+            if (!frame.player_driving && visible && distance < 40) {
                 halt(u, cars);
                 u.state = UnitState::OnScene;
                 u.scene = 0;
                 crew_out(u, 2, true, frame.wanted >= 2, cars, region, npcs);
+            } else if (done || flat(car.position, target) < 18) {
+                // At the last place they were seen and no sign of them: search the streets round
+                // about (a new point each time, cars spread out) rather than parking up and
+                // standing about in the road.
+                const float a = static_cast<float>(++u.search) * 2.4F + static_cast<float>(u.vehicle.size()) * .7F;
+                const float r = 45.0F + static_cast<float>(u.search % 3) * 25.0F;
+                dispatch(u, {frame.last_known.x + std::sin(a) * r, frame.last_known.y, frame.last_known.z + std::cos(a) * r}, true, cars);
             }
             break;
         }
         case UnitState::Pursuit:
             u.unseen = visible ? 0 : u.unseen + frame.dt;
-            if (u.unseen > 5) { dispatch(u, frame.last_known, true, cars); break; }
-            if (!frame.player_driving && distance < 40) {
+            if (u.unseen > 8) { dispatch(u, frame.last_known, true, cars); break; }
+            if (!frame.player_driving && distance < 30) {
                 halt(u, cars);
                 u.state = UnitState::OnScene;
                 u.scene = 0;
@@ -574,7 +586,7 @@ void EmergencyServices::police(Unit& u, const ServicesFrame& frame, vehicles::Ve
             halt(u, cars);
             u.scene += frame.dt;
             const bool gone = frame.player_driving && distance > 20;
-            const bool lost = !visible && u.scene > 30;
+            const bool lost = !visible && u.scene > 12;
             if (gone || lost) {
                 if (crew_back(u, cars, npcs, frame.dt, false)) {
                     if (gone && visible) u.state = UnitState::Pursuit;

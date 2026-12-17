@@ -70,6 +70,7 @@ struct Unit {
     Vector3 base{};            // ambulance: the door of its hospital or clinic, where patients go
     float approach{0};         // ambulance: time spent driving straight at a patient off the roads
     int retries{0};            // going home: fresh routes tried
+    int search{0};             // police: search points tried round where the suspect was last seen
 };
 
 // Where the hurt are treated: Hospitalo de Verda and the towns' clinics.

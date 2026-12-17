@@ -2,6 +2,7 @@
 #include "outland/game/autos/AutoMenu.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <algorithm>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::game::autos {
 namespace {

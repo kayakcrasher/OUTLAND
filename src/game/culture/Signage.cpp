@@ -242,11 +242,23 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
                 facing = {-std::sin(a), 0, -std::cos(a)};
                 wall = {asset.position.x + facing.x * 10.5F, asset.position.y + 12.6F, asset.position.z + facing.z * 10.5F};
             }
+        // A Kliniko's sign hangs under the front of its drop-off canopy (civic/clinic.glb: the green
+        // fascia 7.16 m in front of the model's centre, its underside 3 m up), over the way in.
+        bool hanging = false;
+        if (place.kind == PlaceKind::Clinic)
+            for (const auto& town : towns) for (const auto& asset : town.assets) {
+                if (hanging || !asset.model_path.ends_with("civic/clinic.glb") || flat(asset.position, place.door) > 20) continue;
+                const float a = asset.rotation_y * DEG2RAD;
+                facing = {-std::sin(a), 0, -std::cos(a)};
+                wall = {asset.position.x + facing.x * 7.1F, asset.position.y + 2.5F, asset.position.z + facing.z * 7.1F};
+                hanging = true;
+            }
         sign.kind = SignKind::Shopfront;
         sign.yaw = yaw_of(facing);
         sign.position = {wall.x + facing.x * .11F, wall.y, wall.z + facing.z * .11F};
         sign.max_width = place.sealed ? 12.0F : marker ? 5.0F : std::clamp(place.building_size.x * .85F, 1.6F, 9.0F);
         if (parliament) sign.max_width = 20;
+        if (hanging) sign.max_width = 3.2F;   // the width of the canopy's mouth, between its posts
         const float title = place.sealed ? .8F : parliament ? .9F : .5F;
         sign.front.push_back({text.title, title});
         if (!text.subtitle.empty() && !parliament) sign.front.push_back({text.subtitle, title * .45F});   // (the entablature takes one line)

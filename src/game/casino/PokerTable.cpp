@@ -4,6 +4,7 @@
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::game::casino {
 

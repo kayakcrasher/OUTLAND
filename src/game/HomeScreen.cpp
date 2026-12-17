@@ -6,6 +6,7 @@
 #include "outland/platform/Runtime.hpp"
 #include <algorithm>
 #include <array>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 namespace outland::game {
 namespace {
 #ifdef OUTLAND_DEV_TOOLS
