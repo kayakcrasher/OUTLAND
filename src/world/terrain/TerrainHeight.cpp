@@ -450,7 +450,9 @@ float TerrainHeight::land(
             const float top=std::max(6.0F,large_hills(port.x,port.z)+rolling_ground(port.x,port.z)+small_variation(port.x,port.z));
             const float dz=std::abs(world_z-layout::cargo_z);
             if (world_x<=layout::cargo_quay_x1) {
-                const float d=std::hypot(std::max(layout::cargo_ramp_x1-world_x,0.0F),std::max({layout::quay_z0-world_z,world_z-layout::quay_z1,0.0F}));
+                // (The fishers' end reaches 12 m further inland: its lot, and the pavement past it, on the level.)
+                const float inland=12.0F*std::clamp((world_z-(layout::cargo_z+layout::cargo_quay_half-12))/10.0F,0.0F,1.0F);
+                const float d=std::hypot(std::max(layout::cargo_ramp_x1-inland-world_x,0.0F),std::max({layout::quay_z0-world_z,world_z-layout::quay_z1,0.0F}));
                 const float w=1-smooth(d/25.0F);
                 height=height+(layout::cargo_quay_height-height)*w;
             } else if (dz<layout::cargo_quay_half+40) {
@@ -460,7 +462,9 @@ float TerrainHeight::land(
             // (The ramps last: their grade stays even right down to the quay.)
             if (world_x<layout::cargo_ramp_x1)
                 for (const float ramp_z : {layout::cargo_z, layout::fish_z}) {
-                    const float t=(world_x-layout::cargo_ramp_x0)/(layout::cargo_ramp_x1-layout::cargo_ramp_x0);
+                    // (The fishers' ramp is down 12 m sooner, where that end's level reaches inland.)
+                    const float x1=layout::cargo_ramp_x1-(ramp_z==layout::fish_z?12.0F:0.0F);
+                    const float t=std::min(1.0F,(world_x-layout::cargo_ramp_x0)/(x1-layout::cargo_ramp_x0));
                     const float ramp=top+(layout::cargo_quay_height-top)*t;
                     const float w=1-smooth((std::abs(world_z-ramp_z)-layout::cargo_ramp_half)/22.0F);
                     height=height+(ramp-height)*w;

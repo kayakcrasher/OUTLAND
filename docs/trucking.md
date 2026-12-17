@@ -60,7 +60,11 @@ The cargo end is where the island gets its supplies. The same quay runs on south
   the quay, so you can walk or drive straight on. Two trawlers lie alongside and a third at its end, with a
   rowing boat, fish boxes, nets, lobster pots and a fish stall at the land end
   (`civic/fishers_jetty.glb`). The smugglers land here too, after dark (see [gangs.md](gangs.md)).
-- **A paved parking area** behind the jetty, for the locals.
+- **A paved parking area** behind the jetty, for the locals. The level ground of the quay reaches
+  12 m further inland at this end, so the whole lot lies flat.
+- **A pavement with a kerb** runs down the quay's landward edge, along both the cargo apron and the
+  fishers' lot, where the quay meets the bank. It breaks only where the two ramps come down. The
+  container stacks beside the terminal ramp stand fully on the apron. *Status: built (Dec 2026).*
 - **The fishers' ramp** climbs from the quay at z = -360 back up to the quay road, on the street
   that runs into the town at Porto Luma's z + 40.
 - **The lane** runs the whole length of the quay and joins the two ramps.

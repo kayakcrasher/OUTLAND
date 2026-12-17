@@ -2651,9 +2651,22 @@ void cargo_terminal(Kit& kit, world::VerdaRegion& region) {
     for (const float cz : {z - 22, z})
         kit.put(city + "civic/harbour_crane.glb", {L::cargo_quay_x1 - 8.5F, quay, cz}, 0, false, true);
     // Containers waiting on the quay, either side of the ramp's mouth (the cattle pen north).
-    kit.put(city + "civic/container_stack.glb", {lane - 23, quay, z - 33}, 0, false);
-    kit.put(city + "civic/container_stack.glb", {lane - 36, quay, z - 33}, 0, false);
-    kit.put(city + "civic/container_stack.glb", {lane - 36, quay, z + 27}, 180, false);   // (clear of the 12 m lane down the ramp)
+    // (All on the apron: its landward edge is at ramp_x1, 6 m inside the west stacks' far side.)
+    kit.put(city + "civic/container_stack.glb", {lane - 17.5F, quay, z - 33}, 0, false);
+    kit.put(city + "civic/container_stack.glb", {lane - 30, quay, z - 33}, 0, false);
+    kit.put(city + "civic/container_stack.glb", {lane - 30, quay, z + 27}, 180, false);   // (clear of the 12 m lane down the ramp)
+    // A pavement down the quay's landward edge, apron and fishers' lot, so it meets the bank on a
+    // kerb, not a strip of sand; broken where the two ramps come down.
+    const auto quay_edge = [&](float x, float z0, float z1) {
+        for (float c = z0 + 2; c + 2 <= z1; c += 4) {
+            if (std::abs(c - z) < L::cargo_ramp_half + 2.5F || std::abs(c - L::fish_z) < L::cargo_ramp_half + 2.5F) continue;
+            float y = quay + .01F;
+            for (const float u : {-2.0F, 0.0F, 2.0F}) y = std::max(y, world::terrain::TerrainHeight::sample(x, c + u));
+            if (kit.put(city + "ground/sidewalk_strip_4.glb", {x, y, c}, 90, false)) ++kit.report.pavements;
+        }
+    };
+    quay_edge(L::cargo_ramp_x1 - 1.25F, L::quay_z0, L::cargo_z + L::cargo_quay_half);                 // the apron
+    quay_edge(L::cargo_quay_x1 - 68 - 1.25F, L::cargo_z + L::cargo_quay_half, L::quay_z1);           // the fishers' lot
     // The cattle quay.
     const rr::Frame f(rr::cattle_quay_gate, rr::cattle_quay_up);
     fence_box(kit, f, rr::cattle_quay_pen, 9700, {{0, rr::cattle_quay_chute.x - 2, rr::cattle_quay_chute.x + 2}, {3, 10, 14}});
