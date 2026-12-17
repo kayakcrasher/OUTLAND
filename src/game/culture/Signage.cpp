@@ -253,6 +253,17 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
                 wall = {asset.position.x + facing.x * 7.1F, asset.position.y + 2.5F, asset.position.z + facing.z * 7.1F};
                 hanging = true;
             }
+        // La Ringo's name on the red board under the Ring on its tower (civic/la_ringo_*.glb: the
+        // board's face 8.9 m in front of the bar's centre, 4.4-4.75 m up, 3.2 m wide).
+        if (place.kind == PlaceKind::Pub)
+            for (const auto& rest : world::highways::rest_areas()) {
+                if (hanging || flat(place.door, rest.building) > 20) continue;
+                const float a = rest.building_yaw * DEG2RAD;
+                facing = {-std::sin(a), 0, -std::cos(a)};
+                const float base = world::terrain::TerrainHeight::sample(rest.building.x, rest.building.z);
+                wall = {rest.building.x + facing.x * 8.9F, base + 4.58F, rest.building.z + facing.z * 8.9F};
+                hanging = true;
+            }
         sign.kind = SignKind::Shopfront;
         sign.yaw = yaw_of(facing);
         sign.position = {wall.x + facing.x * .11F, wall.y, wall.z + facing.z * .11F};

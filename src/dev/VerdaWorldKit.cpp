@@ -3169,8 +3169,26 @@ void ring_roadhouses(Kit& kit, world::VerdaRegion& region) {
         const auto paving = [](Vector3 p) { return Vector3{p.x, world::terrain::TerrainHeight::sample(p.x, p.z) - .13F, p.z}; };
         kit.put(city + "ground/parking_lot_68.glb", paving(rest.lot), rest.lot_yaw, false, false);
         kit.put(city + "ground/truck_park.glb", paving(rest.truck_park), rest.truck_park_yaw, false, false);
-        modular_building(kit, rest.building, rest.building_yaw, 8, 4, rest.inside ? "brick" : "stuco", 1,
-                         rest.inside ? 9101U : 9102U, world::BuildingPurpose::Pub);
+        // The bar and grill (tools/generate_city_kit.py la_ringo): Verdan Art Deco, its forecourt
+        // out to the car park's kerb and its terrace on the truck park's side.
+        {
+            Vector3 o = rest.building;
+            o.y = world::terrain::TerrainHeight::sample(o.x, o.z);
+            if (kit.claim(to_world(o, rest.building_yaw, 3.6F, 0, -3.6F), 18.0F, 13.0F, rest.building_yaw) &&
+                kit.put(city + "civic/la_ringo_" + (rest.inside ? "oriento" : "okcidento") + ".glb", o, rest.building_yaw, false)) {
+                ++kit.report.buildings;
+                kit.purpose(to_world(o, rest.building_yaw, 0, .4F, -6.4F), rest.building_yaw, world::BuildingPurpose::Pub);
+                dev::KitBuilding inside;
+                inside.origin = o;
+                inside.yaw = rest.building_yaw;
+                inside.width = 26;
+                inside.depth = 17.2F;   // (out to the tower's jambs: walking in from there ends inside the door)
+                inside.storeys = 1;
+                inside.door_x = 0;
+                inside.ground_floor = .3F;
+                kit.report.enterable.push_back(inside);
+            }
+        }
         kit.put(city + "civic/diesel_island.glb", rest.diesel, rest.diesel_yaw);
         const Vector3 out{rest.centre.x / std::hypot(rest.centre.x, rest.centre.z) * (rest.inside ? -1.0F : 1.0F), 0,
                           rest.centre.z / std::hypot(rest.centre.x, rest.centre.z) * (rest.inside ? -1.0F : 1.0F)};

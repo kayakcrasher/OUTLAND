@@ -291,6 +291,12 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_verdan_insula_domo_sky", .name = "Insula Domo (sky) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/verdan/insula_domo_sky.glb", .thumbnail_path = "", .footprint = {12.40F, 13.65F, 10.10F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_la_ringo_okcidento", .name = "La Ringo Okcidento - Verdan Art Deco bar and grill, forecourt and terrace (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/la_ringo_okcidento.glb", .thumbnail_path = "", .footprint = {34.80F, 24.80F, 13.90F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
+    (void)registry.add({.id = "city_la_ringo_oriento", .name = "La Ringo Oriento - Verdan Art Deco bar and grill, forecourt and terrace (enterable)", .category = CreatorAssetCategory::Building,
+        .model_path = "assets/verda/city/civic/la_ringo_oriento.glb", .thumbnail_path = "", .footprint = {34.80F, 24.80F, 13.90F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_verdan_arkada_bloko_a", .name = "Arkada Bloko (a) - Verdan housing block: arcade, terraces, balconies, green roof, belvederes (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/verdan/arkada_bloko_a.glb", .thumbnail_path = "", .footprint = {31.50F, 15.45F, 20.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});

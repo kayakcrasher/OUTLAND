@@ -4214,6 +4214,281 @@ def arkada_flight_z(flight, heights):
     return ARKADA_STAIR_Z0, ARKADA_STAIR_Z0 + run
 
 
+LA_RINGO_W, LA_RINGO_D = 13.0, 8.0     # the bar's half width and half depth (front -Z); keep in step with world::highways
+LA_RINGO_FLOOR = .3                    # the bar's floor (base 0.1 + the 0.2 m slab), a step up from the forecourt
+
+
+def la_ringo(walls, seed):
+    """La Ringo: the ring road's bar and grill, the truckers' brotherhood's home - Verdan Art Deco
+    (front -Z, 26 x 16 m, one tall storey, enterable, its windows real openings). Lime-render walls on a plinth of
+    green star tiles, rounded corner drums, fluted pilasters, three green speed lines and a stepped
+    parapet; over the door a stepped tower with fins and the ring itself, and a deco canopy. Inside:
+    the bar along the back with its stools and back bar, booths down the west wall, a pool table, a
+    jukebox, the grill behind a half wall, and the brotherhood's long table. Out in front a paved
+    forecourt (a sunburst of green tile from the door, planters, benches, deco lamps and the Ring on
+    its plinth); off the east side an open terrace with picnic tables, a barbecue drum and lights on
+    poles, for the rigs' drivers."""
+    b = Builder()
+    w, d, base, slab = LA_RINGO_W, LA_RINGO_D, .1, NORTH_SLAB
+    floor_y, top = base + slab, 5.2
+    b.material("render", flat(walls, 4), 2, 2)
+    b.material("plaster", flat((228, 220, 204), 4), 3, 3)
+    b.material("roof", gravel_roof(), 3, 3)
+    b.material("checker", deco_floor(seed), 1.2, 1.2)
+    b.material("kaheloj", verdan_tiles(seed + 1), 1.0, 1.0)
+    b.material("green", flat(VERDAN_GREEN, 3), 1, 1)
+    b.material("trim", flat((246, 242, 230), 3), 1, 1)
+    b.material("gold", flat((214, 172, 70), 4), 1, 1)
+    b.material("neon", flat((255, 226, 120), 1), 1, 1)
+    b.material("red_neon", flat((236, 60, 52), 1), 1, 1)
+    b.material("pavers", pavers(), 2, 2)
+    b.material("stone", flat((206, 196, 176), 6), 1, 1)
+    b.material("dark_wood", flat((86, 54, 34), 6), 1, 1)
+    b.material("wood", wood(), 2, 2)
+    b.material("leather", flat((150, 36, 40), 6), 1, 1)
+    b.material("felt", flat((22, 110, 64), 6), 1, 1)
+    b.material("steel", flat((150, 152, 150), 4), 1, 1)
+    b.material("iron", flat((40, 44, 42), 3), 1, 1)
+    b.material("soil", flat((92, 70, 50), 10), 1, 1)
+    b.material("leaf", flat((60, 120, 56), 10), 1, 1)
+    b.material("bottle_a", flat((60, 130, 70), 6), 1, 1)
+    b.material("bottle_b", flat((150, 90, 40), 6), 1, 1)
+    b.material("lamp", flat((255, 236, 170), 2), 1, 1)
+
+    # ---- the walls: open windows (real openings, to look out of and shoot out of) between the
+    # pilasters on the front and both sides; the back wall solid behind the bar and the grill.
+    sill, head = floor_y + 1.1, floor_y + 3.0
+    front_w = [(x0, x1, sill, head) for x0, x1 in ((-12.2, -10.2), (-9.0, -6.5), (6.5, 9.0), (10.2, 12.2))]
+    west_w = [(z0, z1, sill, head) for z0, z1 in ((-7.0, -4.6), (-3.4, -.8), (.8, 3.4), (4.6, 7.0))]
+    east_w = [(z0, z1, sill, head) for z0, z1 in ((-7.0, -4.6), (-3.4, -1.5), (1.5, 3.0), (4.6, 7.0))]
+    walk_in(b, w, d, [top - floor_y], base, ("render",) * 4, "plaster", "checker", (-1.2, 1.2),
+            back_door=(8.6, 10.0), openings=front_w, side_openings=west_w,
+            east_openings=east_w + [(-1.0, 1.0, floor_y, floor_y + 2.4)])
+    opening_trim(b, 'x', -d, -1, front_w, "green")
+    opening_trim(b, 'z', -w, -1, west_w, "green")
+    opening_trim(b, 'z', w, 1, east_w, "green")
+    o = .26   # just proud of the walls
+    # Plinth of star tiles to 1 m, round the walls, gapped at the doors.
+    for x0, x1 in ((-w, -1.2), (1.2, w)):
+        b.box((x0, 0, -d - o), (x1, 1.0, -d), {'-z': "kaheloj", '+y': "green"})
+    for x0, x1 in ((-w, 8.6), (10.0, w)):
+        b.box((x0, 0, d), (x1, 1.0, d + o), {'+z': "kaheloj", '+y': "green"})
+    b.box((-w - o, 0, -d), (-w, 1.0, d), {'-x': "kaheloj", '+y': "green"})
+    for z0, z1 in ((-d, -1.0), (1.0, d)):
+        b.box((w, 0, z0), (w + o, 1.0, z1), {'+x': "kaheloj", '+y': "green"})
+    # Three green speed lines round the front and the sides, a gold one under them.
+    for k, y in enumerate((3.6, 3.95, 4.3)):
+        m = "green"
+        b.box((-w - .12, y, -d - .12), (w + .12, y + .16, -d), {'-z': m, '+y': m, '-y': m})
+        b.box((-w - .12, y, -d), (-w, y + .16, d), {'-x': m, '+y': m, '-y': m})
+        b.box((w, y, -d), (w + .12, y + .16, d), {'+x': m, '+y': m, '-y': m})
+    b.box((-w - .08, 3.3, -d - .08), (w + .08, 3.4, -d), {'-z': "gold", '-y': "gold"})
+    # Stepped parapet with a cream coping all round; higher over the corners.
+    b.box((-w, top, -d), (w, top + .7, -d + .25), {'-z': "render", '+z': "render", '+y': "trim"})
+    b.box((-w, top, d - .25), (w, top + .7, d), {'+z': "render", '-z': "render", '+y': "trim"})
+    for x in (-w, w - .25):
+        b.box((x, top, -d), (x + .25, top + .7, d), {'+x': "render", '-x': "render", '+y': "trim"})
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cx, cz = sx * w, sz * d
+            # Rounded corner drums, a band of green near the top, a stepped cap.
+            b.ring("render", cx, cz, .7, .7, 0, top + 1.2, 20)
+            b.ring("kaheloj", cx, cz, .72, .72, 0, 1.0, 20)
+            b.ring("green", cx, cz, .74, .74, 3.6, 4.46, 20)
+            b.ring("trim", cx, cz, .78, .55, top + 1.2, top + 1.5, 20, top_cap=True)
+    # Fluted pilasters down the front and the sides, each with a stepped cap over the parapet.
+    def pilaster(x, z, axis, outward):
+        for k, off in enumerate((-.22, 0, .22)):
+            h = top + .9 + (.25 if k == 1 else 0)
+            if axis == 'x':
+                lo, hi = (x + off - .08, 1.0, z - (.18 if outward < 0 else 0)), (x + off + .08, h, z + (.18 if outward > 0 else 0))
+            else:
+                lo, hi = (x - (.18 if outward < 0 else 0), 1.0, z + off - .08), (x + (.18 if outward > 0 else 0), h, z + off + .08)
+            b.solid(lo, hi, "trim")
+    for x in (-9.5, -6.0, 6.0, 9.5):
+        pilaster(x, -d, 'x', -1)
+        pilaster(x, d, 'x', 1)
+    for z in (-4.0, 4.0):
+        pilaster(-w, z, 'z', -1)
+        pilaster(w, z, 'z', 1) if abs(z) > 1.5 else None
+
+    # ---- the entrance tower over the door: stepped, finned, the Ring on its face
+    tw, tz0, tz1 = 3.2, -d - .6, -d + 3.0
+    b.box((-tw, 3.3, tz0), (tw, top, -d), {'-z': "render", '+x': "render", '-x': "render", '-y': "render"})
+    for k, (half, y0, y1) in enumerate(((tw, top, 10.2), (tw - .8, 10.2, 11.4), (tw - 1.6, 11.4, 12.5))):
+        z0 = tz0 + k * .35
+        b.box((-half, y0, z0), (half, y1, tz1 - k * .4), {s: "render" for s in ('-z', '+z', '+x', '-x')} | {'+y': "trim"})
+    b.box((-.35, 12.5, tz0 + .7), (.35, 13.6, tz0 + 1.3), {s: "gold" for s in ALL_SIDES})   # the finial
+    # Fins up the tower's face, either side of the Ring.
+    for x in (-2.7, -2.25, 2.25, 2.7):
+        b.box((x - .09, 3.3, tz0 - .28), (x + .09, 10.6, tz0), {'-z': "trim", '+x': "trim", '-x': "trim", '+y': "trim"})
+    # Door jambs: stepped piers of star tiles and green.
+    for sx in (-1, 1):
+        b.box((sx * 1.2 if sx > 0 else -2.2, 0, tz0), (2.2 if sx > 0 else -1.2, 3.3, -d), {'-z': "kaheloj", '+x': "kaheloj", '-x': "kaheloj"})
+        b.box((sx * 2.2 if sx > 0 else -tw, 0, tz0 + .2), (tw if sx > 0 else -2.2, 3.3, -d), {'-z': "green", '+x': "green", '-x': "green"})
+    # The Ring: a green and gold hoop on the tower, neon inside it.
+    cy, r0, r1, n = 7.5, 1.35, 1.75, 28
+    for k in range(n):
+        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        pts = lambda r, a: (r * math.cos(a), cy + r * math.sin(a))
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = pts(r0, a0), pts(r0, a1), pts(r1, a1), pts(r1, a0)
+        zf = tz0 - .3
+        b.raw("green" if k % 2 else "gold", [(x0, y0, zf), (x1, y1, zf), (x2, y2, zf), (x3, y3, zf)], (0, 0, -1), [(0, 0), (1, 0), (1, 1), (0, 1)])
+        b.raw("neon", [(x0 * .8, cy + (y0 - cy) * .8, zf + .02), (x1 * .8, cy + (y1 - cy) * .8, zf + .02),
+                       (x1 * .92, cy + (y1 - cy) * .92, zf + .02), (x0 * .92, cy + (y0 - cy) * .92, zf + .02)], (0, 0, -1), [(0, 0), (1, 0), (1, 1), (0, 1)])
+    b.box((-1.6, 4.4, tz0 - .3), (1.6, 4.75, tz0), {'-z': "red_neon", '+y': "trim", '-y': "trim"})   # under the Ring: the name board (its words: Signage)
+    # The canopy over the door: a deco slab with rounded ends, green fascia, lit underneath.
+    cz0 = -d - 2.6
+    b.box((-2.6, 3.0, cz0), (2.6, 3.22, tz0), {'+y': "trim", '-y': "lamp", '-z': "green", '+x': "green", '-x': "green"})
+    for sx in (-1, 1):
+        b.ring("green", sx * 2.6, (cz0 + tz0) / 2, 1.0, 1.0, 3.0, 3.22, 16, top_cap=True)
+    for x in (-1.8, 0, 1.8):
+        b.box((x - .5, 2.96, cz0 + .4), (x + .5, 3.0, cz0 + 1.2), {'-y': "neon"})
+
+    # ---- inside
+    fy = floor_y
+    # The bar along the back: a dark wood counter with a gold rail and a cream top, stools before it.
+    bx0, bx1, bz = -11.0, -1.0, 4.0
+    b.box((bx0, fy, bz), (bx1, fy + 1.1, bz + .7), {'-z': "dark_wood", '+x': "dark_wood", '-x': "dark_wood", '+y': "trim"})
+    b.box((bx0, fy + .2, bz - .12), (bx1, fy + .26, bz), {'-z': "gold", '+y': "gold"})
+    for i in range(9):
+        x = bx0 + .8 + i * 1.1
+        b.ring("steel", x, bz - .55, .05, .05, fy, fy + .72, 8)
+        b.ring("leather", x, bz - .55, .22, .22, fy + .72, fy + .82, 12, top_cap=True)
+    # The back bar: shelves of bottles against the back wall, a mirror band of gold.
+    b.box((bx0, fy, d - .75), (bx1, fy + .9, d - .25), {'-z': "dark_wood", '+y': "trim", '+x': "dark_wood", '-x': "dark_wood"})
+    for k, y in enumerate((fy + 1.5, fy + 2.1)):
+        b.box((bx0, y, d - .5), (bx1, y + .06, d - .25), {'+y': "dark_wood", '-z': "dark_wood", '-y': "dark_wood"})
+        for i in range(24):
+            x = bx0 + .25 + i * .41
+            b.solid((x, y + .06, d - .44), (x + .12, y + .4 + (i % 3) * .04, d - .32), "bottle_a" if (i + k) % 3 else "bottle_b")
+    b.box((bx0, fy + 2.7, d - .27), (bx1, fy + 3.1, d - .25), {'-z': "gold"})
+    # Booths down the west wall: high red benches back to back, a table between.
+    for zc in (-6.0, -3.0, 0.0):
+        for zb in (zc - .85, zc + .85):
+            b.box((-w + .25, fy, zb - .3), (-w + 2.3, fy + .48, zb + .3), {s: "leather" for s in ('+y', '-z', '+z', '+x')})
+            back_z = zb - .3 if zb < zc else zb + .1
+            b.box((-w + .25, fy, back_z), (-w + 2.3, fy + 1.3, back_z + .2), {s: "leather" for s in ('+y', '-z', '+z', '+x')})
+        b.box((-w + .25, fy + .72, zc - .45), (-w + 1.9, fy + .78, zc + .45), {s: "dark_wood" for s in ALL_SIDES})
+        b.ring("steel", -w + 1.2, zc, .05, .05, fy, fy + .72, 8)
+    # The pool table, the lamp over it.
+    px, pz = 1.0, -2.0
+    b.box((px - 1.35, fy + .62, pz - .75), (px + 1.35, fy + .82, pz + .75), {'+y': "felt", '-z': "dark_wood", '+z': "dark_wood", '+x': "dark_wood", '-x': "dark_wood"})
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.solid((px + sx * 1.15 - .09, fy, pz + sz * .55 - .09), (px + sx * 1.15 + .09, fy + .62, pz + sz * .55 + .09), "dark_wood")
+    b.box((px - .9, top - 1.6, pz - .2), (px + .9, top - 1.45, pz + .2), {'-y': "lamp", '+y': "green", '-z': "green", '+z': "green"})
+    # The jukebox by the door: a rounded top, the neon arch.
+    jx, jz = -4.5, -d + .7
+    b.box((jx - .5, fy, jz - .35), (jx + .5, fy + 1.3, jz + .35), {'+z': "dark_wood", '-z': "dark_wood", '+x': "dark_wood", '-x': "dark_wood"})
+    b.box((jx - .42, fy + .6, jz + .35), (jx + .42, fy + 1.25, jz + .37), {'+z': "red_neon"})
+    b.ring("gold", jx, jz, .5, .5, fy + 1.3, fy + 1.45, 14, top_cap=True)
+    # The grill behind a half wall in the back corner (the back door out of it).
+    b.box((1.0, fy, 3.2), (w - .25, fy + 1.15, 3.45), {s: "kaheloj" for s in ('-z', '+z', '-x')} | {'+y': "trim"})
+    b.box((4.0, fy, d - 1.0), (8.0, fy + .95, d - .25), {'-z': "steel", '+y': "iron", '+x': "steel", '-x': "steel"})
+    b.box((4.2, fy + 2.4, d - 1.1), (7.8, fy + 3.0, d - .25), {'-z': "steel", '-y': "steel", '+x': "steel", '-x': "steel"})
+    b.box((11.0, fy, d - 1.0), (w - .25, fy + 1.9, d - .25), {'-z': "steel", '-x': "steel", '+y': "steel"})   # the fridge
+    # The brotherhood's long table by the terrace door, benches both sides, their plates on the wall.
+    tx0, tx1, tzc = 4.0, 11.0, -5.2
+    b.box((tx0, fy + .72, tzc - .5), (tx1, fy + .8, tzc + .5), {s: "wood" for s in ALL_SIDES})
+    for x in (tx0 + .3, tx1 - .3):
+        b.solid((x - .1, fy, tzc - .4), (x + .1, fy + .72, tzc + .4), "dark_wood")
+    for zb in (tzc - .95, tzc + .95):
+        b.box((tx0, fy, zb - .2), (tx1, fy + .45, zb + .2), {s: "wood" for s in ('+y', '-z', '+z', '+x', '-x')})
+    for i in range(10):
+        x = 3.2 + i * .9
+        b.box((x, fy + 3.3 + (i % 2) * .4, -d + .25), (x + .62, fy + 3.62 + (i % 2) * .4, -d + .27),
+              {'+z': ("gold", "green", "red_neon", "trim")[i % 4]})
+    # Deco lamps along the ceiling.
+    for x in (-9.0, -4.5, 4.5, 9.0):
+        for z in (-4.0, 1.5):
+            b.box((x - .45, top - .35, z - .45), (x + .45, top - .25, z + .45), {'-y': "lamp", '-z': "gold", '+z': "gold", '+x': "gold", '-x': "gold"})
+
+    # ---- the forecourt: paving from the bar to the car park's kerb
+    fz0, fz1, fx0, fx1 = -16.0, -d, -w - .8, w + 8.0
+    b.box((fx0, -.3, fz0), (fx1, .15, fz1 - .3), {'+y': "pavers", '-z': "stone", '+x': "stone", '-x': "stone"})
+    b.box((fx0, -.3, fz1 - .3), (-w, .15, d), {'+y': "pavers", '-x': "stone", '+z': "stone"})   # round the west end
+    # A sunburst of green tile from the door, a ring of it round the sunburst's foot.
+    for k in range(9):
+        a = math.pi * (k + .5) / 9
+        ux, uz = math.cos(a), -math.sin(a)
+        for r in range(4):
+            rr = 2.4 + r * 1.3
+            if rr * abs(uz) > 7.4:
+                break
+            cx, cz = ux * rr, -d - .6 + uz * rr
+            b.box((cx - .18, .15, cz - .18), (cx + .18, .155, cz + .18), {'+y': "green"})
+    for x0, x1 in ((fx0 + .4, -1.4), (1.4, fx1 - .4)):
+        b.box((x0, .15, fz0 + .4), (x1, .155, fz0 + .7), {'+y': "kaheloj"})
+    # Planters (green-tiled drums with shrubs), benches facing the door, deco lamp posts.
+    for x in (-7.5, 7.5):
+        b.ring("kaheloj", x, -12.0, 1.2, 1.2, .15, .75, 20)
+        b.ring("trim", x, -12.0, 1.3, 1.3, .75, .85, 20, top_cap=False)
+        b.box((x - 1.05, .7, -13.05), (x + 1.05, .8, -10.95), {'+y': "soil"})
+        b.ring("leaf", x, -12.0, 1.0, .2, .8, 2.2, 12)
+        for side in (-1, 1):
+            bx = x + side * 2.4
+            b.box((bx - .9, .15, -12.25), (bx + .9, .6, -11.75), {s: "wood" for s in ('+y', '-z', '+z', '+x', '-x')})
+            b.solid((bx - .9, .6, -11.75), (bx + .9, 1.05, -11.65), "wood")
+    for x in (-3.2, 3.2, -11.5, 11.5, 19.5):
+        b.ring("iron", x, -15.3, .12, .09, .15, 3.8, 10)
+        b.ring("gold", x, -15.3, .2, .2, 3.8, 3.9, 12)
+        b.ring("lamp", x, -15.3, .28, .28, 3.9, 4.4, 12, top_cap=True)
+        b.ring("gold", x, -15.3, .3, .05, 4.4, 4.7, 12)
+    # The Ring on its plinth by the car park: the brotherhood's mark, three metres across.
+    rx, rz = -10.0, -12.2
+    b.box((rx - .9, .15, rz - .6), (rx + .9, 1.1, rz + .6), {s: "kaheloj" for s in ('-z', '+z', '+x', '-x')} | {'+y': "trim"})
+    for k in range(32):
+        a0, a1 = 2 * math.pi * k / 32, 2 * math.pi * (k + 1) / 32
+        for zz, nz in ((rz - .2, -1), (rz + .2, 1)):
+            q = [(1.5 * math.cos(a0) + rx, 2.65 + 1.5 * math.sin(a0), zz), (1.5 * math.cos(a1) + rx, 2.65 + 1.5 * math.sin(a1), zz),
+                 (1.15 * math.cos(a1) + rx, 2.65 + 1.15 * math.sin(a1), zz), (1.15 * math.cos(a0) + rx, 2.65 + 1.15 * math.sin(a0), zz)]
+            b.raw("steel" if k % 4 else "gold", q if nz > 0 else q[::-1], (0, 0, nz), [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+    # ---- the terrace off the east side: open, for the drivers off the rigs
+    ex0, ex1, ez0, ez1 = w, w + 8.0, -d, d
+    b.box((ex0, -.3, ez0), (ex1, floor_y, ez1), {'+y': "wood", '+x': "stone", '+z': "stone"})
+    # A low deco balustrade round it, open to the forecourt in the middle.
+    for z0, z1 in ((ez0 + 2.2, ez1 - .1),):
+        b.box((ex1 - .2, floor_y, z0), (ex1, floor_y + .9, z1), {s: "trim" for s in ALL_SIDES})
+    b.box((ex0 + .7, floor_y, ez1 - .2), (ex1, floor_y + .9, ez1), {s: "trim" for s in ALL_SIDES})
+    b.box((ex0 + .7, floor_y, ez0), (ex0 + 2.8, floor_y + .9, ez0 + .2), {s: "trim" for s in ALL_SIDES})
+    b.box((ex0 + 5.2, floor_y, ez0), (ex1, floor_y + .9, ez0 + .2), {s: "trim" for s in ALL_SIDES})
+    for k in range(3):   # the steps down to the forecourt, in the gap
+        b.box((ex0 + 2.8, floor_y - (k + 1) * .1 - .1, ez0 - .3 * (k + 1)), (ex0 + 5.2, floor_y - (k + 1) * .1, ez0 - .3 * k), {'+y': "stone", '-z': "stone"})
+    # Picnic tables, a barbecue drum, lights strung on poles.
+    for zc in (-4.5, -.5, 3.5):
+        xc = ex0 + 4.6
+        b.box((xc - 1.0, floor_y + .72, zc - .4), (xc + 1.0, floor_y + .78, zc + .4), {s: "wood" for s in ALL_SIDES})
+        for zb in (zc - .75, zc + .75):
+            b.box((xc - 1.0, floor_y + .42, zb - .15), (xc + 1.0, floor_y + .46, zb + .15), {s: "wood" for s in ALL_SIDES})
+        for sx in (-1, 1):
+            b.solid((xc + sx * .8 - .05, floor_y, zc - .9), (xc + sx * .8 + .05, floor_y + .74, zc + .9), "dark_wood")
+    b.ring("iron", ex1 - 1.0, ez1 - 1.2, .45, .45, floor_y + .6, floor_y + 1.1, 14, top_cap=True)
+    for sx in (-1, 1):
+        b.solid((ex1 - 1.0 + sx * .3 - .03, floor_y, ez1 - 1.23), (ex1 - 1.0 + sx * .3 + .03, floor_y + .6, ez1 - 1.17), "iron")
+    poles = [(ex1 - .3, ez0 + 2.4), (ex1 - .3, ez1 - .3), (ex0 + 1.0, ez1 - .3)]
+    for x, z in poles:
+        b.ring("iron", x, z, .07, .07, floor_y, floor_y + 3.6, 8)
+    for (xa, za), (xb, zb) in zip(poles, poles[1:]):
+        for t in range(1, 9):
+            f = t / 9
+            x, z = xa + (xb - xa) * f, za + (zb - za) * f
+            y = floor_y + 3.5 - math.sin(f * math.pi) * .5
+            b.solid((x - .07, y - .14, z - .07), (x + .07, y, z + .07), "lamp")
+    return b
+
+
+def deco_floor(seed):
+    """The bar's floor: black and cream tiles in a check, a green border to each."""
+    c = Canvas(color=(30, 32, 30), seed=seed)
+    for ty in range(0, TEX, 32):
+        for tx in range(0, TEX, 32):
+            light = ((tx + ty) // 32) % 2 == 0
+            c.rect(tx + 1, ty + 1, tx + 31, ty + 31, (232, 226, 206) if light else (34, 36, 34), 5)
+    return c
+
+
 def arkada_bloko(scheme, seed):
     """Arkada Bloko: the Verdan housing block (front -Z, 30.6 x 12 m, four storeys, enterable). Two
     stairwells' worth of flats, each half rendered in its own colour, over an arcade - ten square
@@ -7951,6 +8226,12 @@ def kit():
     for colour in INSULA_COLOURS:
         add(f"verdan/insula_domo_{colour}.glb", insula_domo(colour, 790 + len(colour)), f"city_verdan_insula_domo_{colour}",
             f"Insula Domo ({colour}) - Verdan island house: loggia of arches, star tiles, green shutters, belvedere (enterable)", "Building", 12.4, 13.65, 10.1)
+    # La Ringo, the ring road's bar and grills: lime render at Okcidento (the brotherhood's), a
+    # warm sand at Oriento.
+    add("civic/la_ringo_okcidento.glb", la_ringo((236, 226, 196), 1301), "city_la_ringo_okcidento",
+        "La Ringo Okcidento - Verdan Art Deco bar and grill, forecourt and terrace (enterable)", "Building", 34.8, 24.8, 13.9)
+    add("civic/la_ringo_oriento.glb", la_ringo((226, 196, 160), 1311), "city_la_ringo_oriento",
+        "La Ringo Oriento - Verdan Art Deco bar and grill, forecourt and terrace (enterable)", "Building", 34.8, 24.8, 13.9)
     for scheme in ARKADA_SCHEMES:
         add(f"verdan/arkada_bloko_{scheme}.glb", arkada_bloko(scheme, 800 + ord(scheme)), f"city_verdan_arkada_bloko_{scheme}",
             f"Arkada Bloko ({scheme}) - Verdan housing block: arcade, terraces, balconies, green roof, belvederes (enterable)", "Building", 31.5, 15.45, 20.6)

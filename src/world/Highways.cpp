@@ -459,10 +459,13 @@ const std::vector<RestArea>& rest_areas() {
             r.brotherhood = name == "Okcidento";
             // Off before it (upstream: traffic runs `way`), on after it; the same lead-in clear of
             // the median as an interchange's slip roads.
-            const float laterals[]{0, 4.6F, slow_lane, 18, 32, 38};
-            const float alongs[]{150, 144, 128, 90, 60, 40};
-            for (int k = 0; k < 6; ++k) r.off.push_back(point(-way * alongs[k], laterals[k]));
-            for (int k = 5; k >= 0; --k) r.on.push_back(point(way * alongs[k], laterals[k]));
+            // (Its last 12 m run straight along the aisle's line, so the slip road and the aisle meet
+            // end to end, square, with no notch of grass or overlap at the join.)
+            const float laterals[]{0, 4.6F, slow_lane, 18, 33, 38, 38};
+            const float alongs[]{150, 144, 128, 90, 64, 52, 40};
+            constexpr int n = 7;
+            for (int k = 0; k < n; ++k) r.off.push_back(point(-way * alongs[k], laterals[k]));
+            for (int k = n - 1; k >= 0; --k) r.on.push_back(point(way * alongs[k], laterals[k]));
             r.aisle_from = r.off.back();
             r.aisle_to = r.on.front();
             out.push_back(std::move(r));
@@ -486,8 +489,9 @@ Vector3 local_to_world(Vector3 origin, float yaw_degrees, float x, float z) {
 }
 
 Vector3 RestArea::front_door(float out, float side) const {
-    // The bar is 8 x 4 modules (24 x 12 m), its door in the front (-z) wall at x = 1.5.
-    return local_to_world(building, building_yaw, 1.5F - side, -6 - out);
+    // The bar (civic/la_ringo_*.glb) is 26 x 16 m, its door in the middle of the front (-z) wall,
+    // between the tower's jambs 8.6 m out from its centre.
+    return local_to_world(building, building_yaw, -side, -8.6F - out);
 }
 
 Vector3 RestArea::bay(int k) const {
@@ -731,7 +735,23 @@ float gore_at(Vector3 centre, Vector3 heading, float half, float& side) {
     return gap;
 }
 
+bool rest_paving(float x, float z) {
+    const auto within = [&](Vector3 c, float yaw, float x0, float x1, float z0, float z1) {
+        const float a = yaw * pi / 180, dx = x - c.x, dz = z - c.z;
+        const float lx = dx * std::cos(a) - dz * std::sin(a), lz = dx * std::sin(a) + dz * std::cos(a);
+        return lx > x0 && lx < x1 && lz > z0 && lz < z1;
+    };
+    for (const auto& rest : rest_areas()) {
+        if (std::abs(x - rest.centre.x) > 140 || std::abs(z - rest.centre.z) > 140) continue;
+        if (within(rest.lot, rest.lot_yaw, -34.5F, 34.5F, -34.5F, 34.5F)) return true;   // the car park
+        if (within(rest.truck_park, rest.truck_park_yaw, -42, 42, -16, 16)) return true;   // the truck park
+        if (within(rest.building, rest.building_yaw, -14.5F, 21.5F, -16.5F, 9.5F)) return true;   // La Ringo, its forecourt and terrace
+    }
+    return false;
+}
+
 bool paved_ground(float x, float z) {
+    if (rest_paving(x, z)) return true;
     const auto inside = [&](const std::vector<Vector3>& line) {
         for (std::size_t k = 0; k + 1 < line.size(); ++k) {
             const Vector3 a = line[k], b = line[k + 1];
