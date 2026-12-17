@@ -278,6 +278,7 @@ void BusLine::stop(world::VerdaRegion& region, vehicles::VehicleSystem& vehicles
     running_ = false;
     for (auto& bus : buses_) {
         vehicles.release(bus.vehicle);
+        vehicles.set_boardable(bus.vehicle, false);
         bus.running = false;
         if (const auto* asset = vehicles.asset(region, bus.vehicle))
             if (!asset->vehicle.destroyed) vehicles.place(region, bus.vehicle, asset->vehicle.home, asset->vehicle.home_yaw);
@@ -309,6 +310,7 @@ void BusLine::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         if (!asset || asset->vehicle.destroyed || (taken && taken->id == bus.vehicle)) {
             // Wrecked, or the player has it: off the line.
             vehicles.release(bus.vehicle);
+            vehicles.set_boardable(bus.vehicle, false);
             bus.running = false;
             continue;
         }
@@ -354,11 +356,15 @@ void BusLine::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         // Ease to a stop with the nose a couple of metres short of them.
         if (bus.blocked) limit = std::min(limit, std::sqrt(2 * config_.brake * std::max(0.0F, nearest - 8.5F)));
         if (bus.dwell > 0) {
-            bus.dwell -= dt;
+            // The player beside it at the stop: the driver holds the doors (up to half a minute more).
+            const bool waiting_for_you = !bus.player && flat(bus.position, player) < 12 && bus.held < 30;
+            if (waiting_for_you && bus.dwell < 1) bus.held += dt;
+            else bus.dwell -= dt;
             limit = 0;
             if (bus.dwell <= 0) bus.next_stop = (bus.next_stop + 1) % static_cast<int>(stops_.size());
         } else if (to_stop < .6F && bus.speed < .4F) {
             bus.dwell = config_.dwell;
+            bus.held = 0;
             call_at(bus, bus.next_stop);
         }
         // Throttle and brakes; harder braking when something is close.
@@ -370,7 +376,12 @@ void BusLine::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         pose(bus, bus.position, bus.yaw, steering);
         if (!vehicles.glide(region, bus.vehicle, bus.position, bus.yaw, bus.speed, steering, dt)) {
             vehicles.release(bus.vehicle);
+            vehicles.set_boardable(bus.vehicle, false);
             bus.running = false;
+        } else {
+            // Stopped between stops (held up, or someone in the road): the driver can be pulled out.
+            // (At a stop the door is for riders: aboard for the fare.)
+            vehicles.set_boardable(bus.vehicle, bus.speed < 1 && bus.dwell <= 0 && !bus.player);
         }
     }
 }

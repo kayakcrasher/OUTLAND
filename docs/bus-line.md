@@ -57,7 +57,11 @@ It's a full vehicle type (`bus` in `vehicle_manifest.tsv`): 12.3 m long, 2.55 m 
 - **Spacing:** buses start evenly round the loop, about 25 minutes apart.
 - **At night** they run with headlights.
 - **The map** shows each bus as a green marker.
-- **Leaving the line:** a wrecked bus leaves the line. A running bus can't be entered.
+- **Leaving the line:** a wrecked bus leaves the line. A bus under way can't be entered.
+- **Taking a bus:** a bus stopped between stops (held up in traffic, or by someone standing in
+  its lane) opens its door, and USE pulls the driver out, like any carjacking (assault and car
+  theft). The bus then leaves the line and you drive it. At a stop the door is for riders: USE
+  buys a ticket instead. *Status: built (Dec 2026).*
 - **Other modes:** in Battle Royale the buses wait at Verda's depot on the north highway, where anyone can drive one.
 
 ## Riders
@@ -78,8 +82,9 @@ The buses carry people:
 
 In Explore and the campaign, the player can ride too:
 
-- Walk up to a bus standing at a stop and press USE ("E - Board Linio 1 (5 kr)"). The fare is
-  5 Verdan kronoj (`game::transit::bus_fare`), any distance. A full bus has no room.
+- Walk up to a bus standing at a stop (within 12 m of its middle, anywhere along its side) and press USE ("E - Board Linio 1 (5 kr)"). The fare is
+  5 Verdan kronoj (`game::transit::bus_fare`), any distance. A full bus has no room. A bus waits
+  12 s at a stop, and holds its doors up to 30 s more while you are beside it.
 - At a stop with no bus there, the prompt says roughly when the next one comes
   (`BusLine::next_bus_in`: the way round at town pace plus a wait at each stop on the way).
 - With a waypoint set on the map (M), the bus lets you off at the stop nearest it
@@ -101,7 +106,7 @@ In Explore and the campaign, the player can ride too:
   - every bus calls at every stop, pulling up at the kerb;
   - buses keep to the road (within 2.5 m on tight corners) and the speed limit;
   - a bus stops short of a person in its lane and goes on when they move;
-  - running buses can't be entered, and a wreck leaves the line;
+  - buses under way can't be entered, one held up between stops can, and a wreck leaves the line;
   - stopping the line parks the buses at the depot;
   - islanders queue, board and get off at their own stops, a bus never holds more than 40, and
     long queues walk;

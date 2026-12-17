@@ -4945,7 +4945,7 @@ void Renderer::run() {
                     if(bus.player_stop>=0) store_prompt="Linio 1 - getting off at "+stops[static_cast<std::size_t>(bus.player_stop)].town;
                     else if(bus.dwell>0) store_prompt=std::string(touch_ui ? "USE" : "E")+" - Get off here ("+stops[static_cast<std::size_t>(bus.next_stop)].town+")";
                     else store_prompt=std::string(touch_ui ? "USE" : "E")+" - Ring the bell (next stop: "+stops[static_cast<std::size_t>(bus.next_stop)].town+")";
-                } else if(const int b=bus_line.bus_at_stop(feet,9);b>=0) {
+                } else if(const int b=bus_line.bus_at_stop(feet,12);b>=0) {
                     store_prompt=std::string(touch_ui ? "USE - " : "E - ")+"Board Linio 1 ("+std::to_string(tr::bus_fare)+" kr)";
                 } else if(const int stop=bus_line.nearest_stop(feet);stop>=0 && Vector3Distance(feet,bus_line.stops()[static_cast<std::size_t>(stop)].shelter)<6) {
                     const float wait=bus_line.next_bus_in(stop);
@@ -6496,7 +6496,7 @@ void Renderer::run() {
                     vehicle=-1;
                 }
                 // At a bus standing at its stop: on board, for the fare.
-                else if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,9) : -1;b>=0) {
+                else if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,12) : -1;b>=0) {
                     constexpr int fare=game::transit::bus_fare;
                     if(loot_session.economy().money<fare) interaction_message="The bus fare is "+std::to_string(fare)+" kr";
                     else if(!bus_line.board(b)) interaction_message="The bus is full - wait for the next one";
@@ -6548,7 +6548,9 @@ void Renderer::run() {
                     if(game::rules_for(game_mode).civilian_life) {
                         const auto taken=island_life.take_car(id);
                         const bool rig=std::any_of(freight.rigs().begin(),freight.rigs().end(),[&](const auto& r){return r.vehicle==id && r.running;});
+                        const bool bus=std::any_of(bus_line.buses().begin(),bus_line.buses().end(),[&](const auto& b){return b.vehicle==id && b.running;});
                         if(rig) {crimes.push_back({game::law::CrimeKind::Assault,-1});crimes.push_back({game::law::CrimeKind::CarTheft,-1});interaction_message="You pulled the trucker out - the rig and its load are yours";}
+                        else if(bus) {crimes.push_back({game::law::CrimeKind::Assault,-1});crimes.push_back({game::law::CrimeKind::CarTheft,-1});interaction_message="You threw the driver off - Linio 1 is a bus short now";}
                         else if(taken.occupied) {crimes.push_back({game::law::CrimeKind::Assault,taken.owner});interaction_message="You pulled the driver out - carjacking";}
                         else if(taken.owner>=0) crimes.push_back({game::law::CrimeKind::CarTheft,-1});
                     }
