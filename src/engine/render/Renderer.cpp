@@ -966,6 +966,7 @@ void Renderer::run() {
     bool ron_pending_home=false;   // ...and then he drives the player home (the prison gate)
     struct UncleRon { Vector3 at{}; float yaw{0}; bool placed{false}; } uncle_ron;
     constexpr int uncle_ron_bot=940001;
+    constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
     int ron_home=-1;                 // index into homes_for_sale
     // Uncle Dario, Ron's brother, heads La Verda Mano from its Verda City bar: the nephew who joins
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
@@ -3450,6 +3451,8 @@ void Renderer::run() {
                     }
 #endif
                     story.start(campaign.stage);
+                    // Just off the ship, or at the family's: the gun stays in the bag until the story lets go.
+                    if(story.stage()!=game::campaign::Stage::Free) weapons.holster();
                     // Stella Maris waits alongside for a new arrival; mid-way through the first day she is gone.
                     ship_held=story.stage()==game::campaign::Stage::Arrival;
                     ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
@@ -4239,9 +4242,9 @@ void Renderer::run() {
             if(!campaign_path.empty() && story.talking() && (story.stage()!=game::campaign::Stage::Free || story.saying())) {
                 story.talk();input_system.player().interact=false;   // the next line
             } else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck &&
-                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F))) {
+                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) {
                 story.board();input_system.player().interact=false;  // off home with Uncle Ron
-            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F && story.stage()!=game::campaign::Stage::Ride) {
+            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range && story.stage()!=game::campaign::Stage::Ride) {
                 // He has something to say about the road the player took; otherwise a word.
                 if(!ron_pending.empty() && story.say(ron_pending,ron_pending_home)) {ron_pending.clear();ron_pending_home=false;}
                 else story.talk();
@@ -4725,16 +4728,16 @@ void Renderer::run() {
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
                 here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<2.4F) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
-                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
+                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
                     (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
                     if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
-                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F)
+                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range)
                         store_prompt="E - Ride home with Uncle Ron";
-                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F) store_prompt="E - Talk to Uncle Ron";
+                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range) store_prompt="E - Talk to Uncle Ron";
                     else if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) store_prompt="E - Change his wheel";
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";
@@ -7718,7 +7721,7 @@ void Renderer::run() {
                         }
                         // Walked off mid-word (or drove away): the talk is over.
                         if(story.stage()==game::campaign::Stage::Free && story.line() &&
-                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : 5.0F)))
+                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : ron_talk_range+2)))
                             story.hush();
                         story.update(dt);
                         if(story.take_teleport()) ron_home_now(true);
@@ -10573,12 +10576,14 @@ void Renderer::run() {
             }
             // Uncle Ron: his name over his head; his words in a box; the goal of the moment.
             if(!campaign_path.empty()) {
-                if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16) {
+                // (Not when he is beside the player: the USE prompt names him, and the tag would hang far over his head.)
+                if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16 &&
+                   Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>=ron_talk_range) {
                     const Vector3 over{uncle_ron.at.x,uncle_ron.at.y+2.3F,uncle_ron.at.z};
                     if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
                         const Vector2 at=GetWorldToScreen(over,camera);
                         const char* title="Uncle Ron  ·  Onklo Ron";
-                        const char* sub=Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})<3.2F ? "USE to talk" : "Your uncle - born and raised in Verda City";
+                        const char* sub="Your uncle - born and raised in Verda City";
                         const float tw=MeasureTextEx(font,title,16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                         DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
                         DrawTextEx(font,title,{at.x-tw/2,at.y-16},16,1,Color{255,214,120,255});
@@ -10597,7 +10602,7 @@ void Renderer::run() {
                         word.clear();
                     }
                     if(!row.empty()) lines.push_back(row);
-                    const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height*.70F-h;
+                    const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
                     DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{12,16,12,255},.82F));
                     DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),Color{255,214,120,255});
                     DrawTextEx(font,line->speaker,{x+18,y+10},18,1,Color{255,214,120,255});
@@ -11052,7 +11057,7 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!row.empty()) rows.push_back(row);
-                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height*.70F-h;
+                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
                 DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{10,14,20,255},.84F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),accent);
                 DrawTextEx(font,speaker.c_str(),{x+18,y+10},18,1,accent);
