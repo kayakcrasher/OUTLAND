@@ -49,7 +49,7 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 
 Ŝtata Malliberejo was rebuilt as a full compound: 95 x 99 m, flat ground, centre (1290, 1290), turned 45°. `tools/generate_city_kit.py` `state_prison()` builds it from the `PRISON_*` constants, which mirror `world::prison` in `include/outland/world/StatePrison.hpp`. The game code reads the header, so any change to the layout has to be made in both places. In the compound's own frame, x runs across and z runs from the gate (−) to the back (+).
 
-**Status:** the buildings stand and can be walked in. The inmates and guards keep a daily routine, and there are workouts and yard fights (below). Contraband and escapes are planned.
+**Status:** the buildings stand and can be walked in. The inmates and guards keep a daily routine, and there are workouts, yard fights and contraband (below). Escapes are planned.
 
 - **Outside:** a chain-link outer fence with open gate leaves, a guard booth beside the road, and the intake point at the gate, where officers drop prisoners off. The access road from La Ringa ends there.
 - **Wall and towers:** a 6.5 m perimeter wall and four corner towers with searchlights and ladders. The gatehouse is a drive-through.
@@ -104,9 +104,30 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - Poses: `characters::BodyPlay` Guard, Punch, Press, PullUp (and Cheer for the crowd); the knocked-out lie as `downed`.
 - Dev: `OUTLAND_DEV_JAIL=x,z` puts you at that spot in the prison's frame once the guard's talk is done, and starts a yard fight 4 s later.
 
+## Contraband
+
+`game::law::Contraband` (`include/outland/game/law/Contraband.hpp`).
+
+- **Cigarettes are the money inside.** They're saved with the career and kept between stays. Your first stay starts with 4 (what was in your pockets), and every man you put down gives you his 3.
+- **The dealer** is a gang inmate, marked DEALER on the compass while you're inside. He's never the snitch, and he never starts yard fights. Walk up and he stops. **R** shows his next deal, and **USE** buys it:
+
+| Deal | Price | |
+|---|---|---|
+| A pack of cigarettes (5) | 250 kr | "money on your books", through his cousin outside |
+| Painkillers | 3 cigarettes | +40 health, taken on the spot |
+| A shank | 6 cigarettes | your punches hurt 2.5x; contraband |
+| A file | 10 cigarettes | for the drain's grate (escapes, planned); contraband |
+
+- **Your cell's shelf:** USE there to stash the shank and file, or take them back.
+- **Shakedowns:** every 50-110 s while you're inside (not in the SHU), the nearest guard on his feet walks over ("SHAKEDOWN" on the HUD).
+  - When he reaches you: "Hands on the wall". Contraband on you is confiscated, and it's the SHU (+30 s).
+  - Three times in ten they toss your cell too, and a stash there means the same.
+  - Clean: "Move along".
+- Out the gate, everything but the cigarettes stays behind.
+- Saved: `career 12` adds the cigarettes (`career 11` added strength, the day's sets and yard wins).
+
 ### Planned (not built yet)
 
-- Contraband: smuggled goods, cigarettes as money, cell searches, and the SHU if you're caught.
 - Escapes: the laundry truck, the drain to the culvert, guard keys. Getting out makes you wanted.
 
 ## A week inside (NPCs)

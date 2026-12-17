@@ -8,6 +8,7 @@
 namespace outland::game::law {
 namespace {
 using namespace world::prison;
+void stop_for(PrisonPerson& p);
 
 enum class Area { Yard, Mess, Block, Cell };
 Area area_of(Vector2 at) {
@@ -213,6 +214,34 @@ void PrisonYard::start(Vector3 centre, float yaw, std::uint64_t seed, const Choo
     }
     // The yard's own: law breakers, and a few gangsters already doing time.
     for (int k = 0; k < 9; ++k) admit(k % 3 == 0, choose);
+    pick_dealer();
+}
+
+void PrisonYard::pick_dealer() {
+    if (dealer_ >= 0 && find(dealer_)) return;
+    dealer_ = -1;
+    for (const auto& p : people_)
+        if (!p.guard && p.gang && p.bot != snitch_) { dealer_ = p.bot; return; }
+}
+
+bool PrisonYard::shakedown_coming() const {
+    return std::any_of(people_.begin(), people_.end(), [](const PrisonPerson& p) { return p.guard && p.search && p.responding == player_foe; });
+}
+
+bool PrisonYard::shakedown_player() {
+    if (!player_here_ || shakedown_coming()) return false;
+    const Vector3 me = player_local();
+    PrisonPerson* guard = nullptr;
+    for (auto& p : people_)
+        if (p.guard && (p.rover || p.patrol_a.x != 0 || p.patrol_b.x != 0) && p.responding == no_foe &&
+            (!guard || Vector3Distance(p.local, me) < Vector3Distance(guard->local, me)))
+            guard = &p;
+    if (!guard) return false;
+    stop_for(*guard);
+    guard->responding = player_foe;
+    guard->search = true;
+    guard->chase = 0;
+    return true;
 }
 
 int PrisonYard::admit(bool gang, const Chooser& choose) {
@@ -241,6 +270,7 @@ int PrisonYard::recruit(int bot, const Chooser& choose) {
     for (auto& p : people_) {
         if (p.bot != bot || p.guard) continue;
         if (snitch_ == bot) snitch_ = -1;
+        if (dealer_ == bot) dealer_ = -1;
         p.bot = next_bot_++;
         p.gang = true;
         p.character = choose ? choose(false, true, seed_ + static_cast<std::uint64_t>(p.bot) * 31ULL) : std::string();
@@ -271,6 +301,7 @@ bool PrisonYard::remove(int bot) {
     const auto before = people_.size();
     std::erase_if(people_, [&](const PrisonPerson& p) { return p.bot == bot && !p.guard; });
     if (bot == snitch_) snitch_ = -1;
+    if (bot == dealer_) { dealer_ = -1; pick_dealer(); }
     return people_.size() != before;
 }
 
@@ -303,7 +334,7 @@ bool PrisonYard::fight_on() const {
 }
 
 namespace {
-// Gather round: the crowd and the guard for a fight at `at` (local) that `fighter` is in.
+// Stop what he's doing (a fight, a search, a crowd to join).
 void stop_for(PrisonPerson& p) {
     p.route.clear();
     p.wait = 0;
@@ -508,7 +539,7 @@ void PrisonYard::update(float dt, float hour) {
             std::vector<PrisonPerson*> yard;
             for (auto& p : people_)
                 if (!p.guard && p.foe == no_foe && p.down <= 0 && p.shu <= 0 && !p.to_shu && p.watching < 0 &&
-                    area_of({p.local.x, p.local.z}) == Area::Yard && p.bot != snitch_)
+                    area_of({p.local.x, p.local.z}) == Area::Yard && p.bot != snitch_ && p.bot != dealer_)
                     yard.push_back(&p);
             if (yard.size() >= 2) {
                 PrisonPerson* a = yard[static_cast<std::size_t>(random() * static_cast<float>(yard.size())) % yard.size()];
@@ -547,12 +578,18 @@ void PrisonYard::update(float dt, float hour) {
             PrisonPerson* who = p.responding == player_foe ? nullptr : person(p.responding);
             const bool gone = p.responding == player_foe ? !player_here_ : (!who || who->shu > 0 || who->to_shu);
             if (who) there = who->local; else there = player_local();
-            if (gone || p.chase > 35) { p.responding = no_foe; p.phase_known = false; continue; }
+            if (gone || p.chase > (p.search ? 60.0F : 35.0F)) { p.responding = no_foe; p.search = false; p.phase_known = false; continue; }
             Vector3 to = Vector3Subtract(there, p.local);
             to.y = 0;
             const float d = Vector3Length(to);
             if (d < 2.0F) {
-                if (!who) {
+                if (!who && p.search) {   // hands on the wall
+                    player_searched_ = true;
+                    p.search = false;
+                    p.responding = no_foe;
+                    p.phase_known = false;
+                    p.wait = 2;
+                } else if (!who) {
                     player_caught_ = true;
                     player_beaten();
                     p.responding = no_foe;
@@ -573,20 +610,21 @@ void PrisonYard::update(float dt, float hour) {
                     to = Vector3Subtract({p.route.front().at.x, 0, p.route.front().at.y}, p.local);
                     to.y = 0;
                     const float dl = Vector3Length(to);
-                    if (dl <= run_speed * dt) {
+                    const float pace = p.search ? patrol_speed * 1.3F : run_speed;
+                    if (dl <= pace * dt) {
                         p.local = {p.route.front().at.x, p.local.y, p.route.front().at.y};
                         p.route.erase(p.route.begin());
                         continue;
                     }
                     p.yaw = std::atan2(to.x, to.z) * RAD2DEG;
-                    p.local = Vector3Add(p.local, Vector3Scale(to, run_speed * dt / dl));
+                    p.local = Vector3Add(p.local, Vector3Scale(to, pace * dt / dl));
                     p.walking = true;
                     continue;
                 }
             }
             p.route.clear();
             p.yaw = std::atan2(to.x, to.z) * RAD2DEG;
-            p.local = Vector3Add(p.local, Vector3Scale(to, std::min(d, run_speed * dt) / d));
+            p.local = Vector3Add(p.local, Vector3Scale(to, std::min(d, (p.search ? patrol_speed * 1.3F : run_speed) * dt) / d));
             p.walking = true;
             continue;
         }

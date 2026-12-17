@@ -151,6 +151,7 @@ struct CareerState {
     int workout_day{-1};           // the island day of the last set...
     int workout_sets{0};           // ...and how many sets that day
     int yard_wins{0};              // inmates put down in the yard
+    int cigarettes{0};             // the prison's money (kept between stays)
 };
 
 class Career {
@@ -242,6 +243,7 @@ public:
     float work_out(int day);
     // An inmate put down in the yard (a gang member earns a little respect for it).
     void yard_win();
+    int& cigarettes() { return state_.cigarettes; }
     // The player's prison number (given at the first booking, kept for good).
     [[nodiscard]] int inmate_number() const { return state_.inmate; }
     // The player was arrested (one star, caught): off to the state prison. The job in hand is off;

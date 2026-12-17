@@ -3,6 +3,7 @@
 #include "outland/game/law/PrisonYard.hpp"
 #include "outland/world/StatePrison.hpp"
 #include "outland/game/career/Career.hpp"
+#include "outland/game/law/Contraband.hpp"
 #include <raymath.h>
 #include <cmath>
 #include <iostream>
@@ -199,9 +200,49 @@ int main() {
         game::career::Career back;
         check(back.parse(c.serialise()) && std::fabs(back.state().strength - c.state().strength) < .01F && back.state().yard_wins == 1 &&
               back.state().workout_sets == 1, "saved");
+        check(back.state().cigarettes == 3, "his cigarettes are yours, and saved");
         game::career::Career strong;
         for (int d = 0; d < 400; ++d) for (int k = 0; k < 5; ++k) strong.work_out(d);
         check(strong.state().strength <= game::career::Career::strength_max, "capped");
+    }
+
+    // Contraband: the dealer's deals, the shelf, shakedowns, and out the gate.
+    {
+        using namespace game::law;
+        Contraband c;
+        int cigs = 4;
+        std::int64_t kr = 300;
+        check(!c.buy(deals[2], cigs, kr) && cigs == 4 && c.shank == 0, "a shank costs six cigarettes");
+        check(c.buy(deals[0], cigs, kr) && cigs == 9 && kr == 50, "cigarettes for kroner");
+        check(!c.buy(deals[0], cigs, kr) && kr == 50, "the books are empty");
+        check(c.buy(deals[2], cigs, kr) && cigs == 3 && c.shank == 1 && c.carrying(), "a shank");
+        check(c.buy(deals[1], cigs, kr) && cigs == 0, "painkillers");
+        check(c.shakedown(false) == Contraband::Found::OnYou && !c.carrying(), "found on you, taken");
+        c.shank = 1;
+        c.stash();
+        check(!c.carrying() && c.stashed(), "on the shelf");
+        check(c.shakedown(false) == Contraband::Found::Nothing && c.stashed(), "a search of you alone misses the shelf");
+        check(c.shakedown(true) == Contraband::Found::InCell && !c.stashed(), "a cell toss finds it");
+        c.file = 1;
+        c.stash();
+        c.take();
+        check(c.file == 1 && !c.stashed(), "off the shelf again");
+        c.released();
+        check(!c.carrying() && !c.stashed(), "nothing leaves with you");
+
+        PrisonYard y;
+        y.start({0, 0, 0}, 0, 4, {}, 10);
+        y.fight_in(1e9F);
+        check(y.dealer() >= 0 && y.find(y.dealer())->gang && y.dealer() != y.mark_snitch(), "a gang man deals, and he isn't the snitch");
+        const int dealer = y.dealer();
+        check(y.remove(dealer) && y.dealer() >= 0 && y.dealer() != dealer, "a new dealer when he's gone");
+        for (int t = 0; t < 50; ++t) y.update(.1F, 10);
+        y.set_player({0, 0, -10}, true);
+        check(y.shakedown_player() && y.shakedown_coming(), "a guard comes over to search you");
+        bool searched = false;
+        for (int t = 0; t < 900 && !searched; ++t) { y.update(.1F, 10); searched = y.take_player_searched(); }
+        check(searched && !y.shakedown_coming(), "hands on the wall");
+        check(!y.take_player_caught(), "a search isn't a fight");
     }
 
     if (failures) return 1;

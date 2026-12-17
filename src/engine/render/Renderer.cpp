@@ -24,6 +24,7 @@
 #include "outland/game/law/HitAndRun.hpp"
 #include "outland/game/law/JailTerms.hpp"
 #include "outland/game/law/PrisonYard.hpp"
+#include "outland/game/law/Contraband.hpp"
 #include "outland/game/career/TrainingCamp.hpp"
 #include "outland/game/career/CampRenderer.hpp"
 #include "outland/game/life/WalkingMan.hpp"
@@ -944,6 +945,22 @@ void Renderer::run() {
     float yard_punch=-1,yard_punch_wait=0;
     bool fire_was_inside=false;
     int workout_station=-1;float workout_t=0;
+    // Contraband (game::law::Contraband): what you carry and stash, the dealer's offer in view, the
+    // next shakedown.
+    game::law::Contraband contraband;
+    std::size_t deal_pick=0;
+    float shakedown_wait=game::law::shakedown_max;
+    // Your cell's shelf (where you stash), and the dealer in reach.
+    const auto at_shelf=[&](Vector3 feet) {
+        using namespace world::prison;
+        const float x0=cell_x0+static_cast<float>(player_cell)*cell_w;
+        return Vector3Distance(feet,prison_at(x0+.8F,cell_back-1.1F))<1.2F;
+    };
+    const auto near_dealer=[&](Vector3 feet)->const game::law::PrisonPerson* {
+        if(prison_yard.dealer()<0) return nullptr;
+        const auto* d=prison_yard.find(prison_yard.dealer());
+        return d && Vector3Distance(feet,prison_yard.world(*d))<2.6F ? d : nullptr;
+    };
     constexpr float workout_rep_seconds=1.6F;constexpr int workout_reps=10;
     // The weights' stations in reach (0-3: the benches and rack, a press; 4-5: the pull-up bars), or -1.
     const auto prison_station=[&](Vector3 feet)->int {
@@ -4914,7 +4931,7 @@ void Renderer::run() {
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
-                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0));
+                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet)));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
                     if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
@@ -8365,7 +8382,10 @@ void Renderer::run() {
             if(busted && game_mode==game::GameMode::Explore && !career_path.empty() && prison_until<0 && booking.stage<0 && player_health.alive()) {
                 // Busted: cuffed, into the back of a police car, and off to the state prison (a fade),
                 // then the booking photo. The sentence starts once the photo is taken.
+                const bool first_stay=career.state().inmate==0;
                 booking={0,0,career.jailed()+hit_and_run.busted()};   // a hit and run is mandatory time
+                if(first_stay) career.cigarettes()+=4;   // what was in your pockets
+                contraband.released();shakedown_wait=game::law::shakedown_max;deal_pick=0;
                 stats.busted();
                 if(backup.active()) backup.dismiss(br_bots,match_time);
                 Vector3 exit{};
@@ -8420,6 +8440,7 @@ void Renderer::run() {
                     player.position={out.x,out.y+1,out.z};player.vertical_velocity=0;
                     prison_until=-1;
                     career.released();
+                    contraband.released();   // nothing but cigarettes leaves with you
                     interaction_message=career.message();interaction_remaining=5;
                     // The campaign: Uncle Ron comes for the player - the first time, and only then.
                     if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free && !campaign.kicked_out) {
@@ -8452,6 +8473,22 @@ void Renderer::run() {
                         interaction_message="You rack the weight. Finish a set to build strength";interaction_remaining=3;
                     } else if(Vector3Distance(feet,prison_bunk(in_shu))<2.2F) {
                         sleep_fade=0;input_system.player().interact=false;
+                    } else if(!in_shu && near_dealer(feet)) {
+                        const auto& deal=game::law::deals[deal_pick%game::law::deals.size()];
+                        auto& wallet=loot_session.economy();
+                        input_system.player().interact=false;
+                        if(contraband.buy(deal,career.cigarettes(),wallet.money)) {
+                            if(deal.kroner>0) loot_session.changed();
+                            if(deal.goods==game::law::Goods::Painkillers) player_health.heal(game::law::painkillers_heal);
+                            interaction_message=std::string("\"Pleasure.\" You got ")+deal.name+
+                                (deal.goods==game::law::Goods::Shank || deal.goods==game::law::Goods::File ? ". Contraband: stash it before a shakedown" : "");
+                        } else interaction_message=deal.kroner>0 ? "\"Your books are empty, friend.\" Not enough kronoj" : "\"Come back with cigarettes.\"";
+                        interaction_remaining=4;
+                    } else if(!in_shu && at_shelf(feet) && (contraband.carrying() || contraband.stashed())) {
+                        input_system.player().interact=false;
+                        if(contraband.carrying()) {contraband.stash();interaction_message="Stashed on the shelf, behind the soap";}
+                        else {contraband.take();interaction_message="You take it off the shelf";}
+                        interaction_remaining=3;
                     } else if(const int station=in_shu || prison_yard.player_fighting() ? -1 : prison_station(feet);station>=0) {
                         workout_station=station;workout_t=0;input_system.player().interact=false;
                     } else if(mark && career.state().side==game::career::Side::Gang && !in_shu &&
@@ -8517,7 +8554,8 @@ void Renderer::run() {
                     if(fire && !fire_was_inside && yard_punch<0 && yard_punch_wait<=0 && !in_shu && booking.stage<0 && sleep_fade<0 && workout_station<0) {
                         yard_punch=0;yard_punch_wait=.55F;
                         const float strength=career.state().strength;
-                        const auto hit=prison_yard.player_punch(feet,player.yaw*RAD2DEG,12*(1+strength/100));
+                        const float shank=contraband.shank>0 ? game::law::shank_damage : 1.0F;
+                        const auto hit=prison_yard.player_punch(feet,player.yaw*RAD2DEG,12*(1+strength/100)*shank);
                         if(hit.bot>=0) {
                             haptics.hit_taken(4);
                             if(hit.knocked_out) {career.yard_win();interaction_message=career.message();interaction_remaining=4;}
@@ -8531,6 +8569,33 @@ void Renderer::run() {
                     if(player_health.current()<game::player_max_health*.25F) {
                         prison_yard.player_beaten();
                         interaction_message="You're beaten. You'll live - stay down";interaction_remaining=4;
+                    }
+                }
+                // The dealer stops for you; R shows his next deal.
+                if(!in_shu && booking.stage<0)
+                    if(const auto* d=near_dealer(feet)) {
+                        prison_yard.pause(d->bot,2);
+                        if(controls.reload) {deal_pick=(deal_pick+1)%game::law::deals.size();input_system.player().reload=false;}
+                    }
+                // Shakedowns: now and then a guard comes over to search you (your cell, too, sometimes).
+                if(!in_shu && booking.stage<0 && sleep_fade<0 && inside_line>=inside_lines.size()) {
+                    shakedown_wait-=dt;
+                    if(shakedown_wait<=0) {
+                        shakedown_wait=game::law::shakedown_min+static_cast<float>(GetRandomValue(0,1000))/1000.0F*(game::law::shakedown_max-game::law::shakedown_min);
+                        if(prison_yard.shakedown_player()) {interaction_message="A guard's coming over: \"Shakedown, inmate.\"";interaction_remaining=4;}
+                    }
+                }
+                if(prison_yard.take_player_searched()) {
+                    using Found=game::law::Contraband::Found;
+                    const Found found=contraband.shakedown(static_cast<float>(GetRandomValue(0,1000))/1000.0F<game::law::cell_toss_chance);
+                    if(found==Found::Nothing) {interaction_message="\"Hands on the wall.\" ... \"Clean. Move along.\"";interaction_remaining=4;}
+                    else if(!in_shu) {
+                        workout_station=-1;
+                        in_shu=true;prison_until+=30;
+                        booking={0,0,0};booking.stage=4;
+                        interaction_message=found==Found::OnYou ? "Shakedown: they found it on you. Confiscated - the SHU (+30 s)" :
+                                                                   "They tossed your cell and found the stash. Confiscated - the SHU (+30 s)";
+                        interaction_remaining=5;
                     }
                 }
                 // A guard broke it up: the SHU for fighting.
@@ -12694,8 +12759,11 @@ void Renderer::run() {
                 const float lw=MeasureTextEx(font,line.c_str(),18,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-292,static_cast<int>(lw+24),28,Fade(BLACK,.6F));
                 DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-287)},18,1,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255});
-                if(prison_until>=0 && !in_shu) {   // the prison's day: where everyone is now
-                    const std::string when=std::string("NOW: ")+game::law::phase_name(prison_yard.phase());
+                if(prison_until>=0 && !in_shu) {   // the prison's day: where everyone is now; your cigarettes and contraband
+                    std::string when=std::string("NOW: ")+game::law::phase_name(prison_yard.phase())+TextFormat("  ·  %d cigarettes",career.state().cigarettes);
+                    if(contraband.shank>0) when+="  ·  SHANK";
+                    if(contraband.file>0) when+="  ·  FILE";
+                    if(prison_yard.shakedown_coming()) when+="  ·  SHAKEDOWN";
                     const float ww=MeasureTextEx(font,when.c_str(),16,1).x;
                     DrawRectangle(static_cast<int>(screen_width/2-ww/2-10),screen_height-318,static_cast<int>(ww+20),24,Fade(BLACK,.5F));
                     DrawTextEx(font,when.c_str(),{screen_width/2-ww/2,static_cast<float>(screen_height-314)},16,1,Color{220,220,200,255});
@@ -12749,6 +12817,13 @@ void Renderer::run() {
                         prompt=set_line.c_str();
                     } else if(prison_yard.player_fighting()) prompt="FIGHT  ·  FIRE - punch  ·  walk away to stop";
                     else if(Vector3Distance(me,prison_bunk(in_shu))<2.2F) prompt="E - Lie down and sleep: do your time";
+                    else if(!in_shu && near_dealer(me)) {
+                        const auto& deal=game::law::deals[deal_pick%game::law::deals.size()];
+                        set_line=deal.kroner>0 ? TextFormat("E - Buy %s: %d kr  ·  R - next deal",deal.name,deal.kroner) :
+                                                 TextFormat("E - Buy %s: %d cigarettes (you have %d)  ·  R - next deal",deal.name,deal.cigarettes,career.state().cigarettes);
+                        prompt=set_line.c_str();
+                    } else if(!in_shu && at_shelf(me) && contraband.carrying()) prompt="E - Stash it on the shelf";
+                    else if(!in_shu && at_shelf(me) && contraband.stashed()) prompt="E - Take your stash off the shelf";
                     else if(const int station=in_shu ? -1 : prison_station(me);station>=0)
                         prompt=station<static_cast<int>(world::prison::benches.size()) ? "E - Lift: a set of presses (strength)" : "E - A set of pull-ups (strength)";
                     else if(const auto* mark=prison_yard.snitch()>=0 ? prison_yard.find(prison_yard.snitch()) : nullptr;
@@ -13499,6 +13574,8 @@ void Renderer::run() {
                     if(const auto* mark=prison_yard.snitch()>=0 && career.state().side==game::career::Side::Gang && !in_shu ? prison_yard.find(prison_yard.snitch()) : nullptr)
                         compass_marks.push_back({prison_yard.world(*mark),Glyph::Objective,Color{255,90,80,255},"SNITCH",true});
                     compass_marks.push_back({prison_bunk(in_shu),Glyph::Home,Color{230,180,90,255},"BUNK",false});
+                    if(const auto* d=!in_shu && prison_yard.dealer()>=0 ? prison_yard.find(prison_yard.dealer()) : nullptr)
+                        compass_marks.push_back({prison_yard.world(*d),Glyph::Objective,Color{140,220,140,255},"DEALER",false});
                 }
                 if(career.custody()>0) compass_marks.push_back({prison_intake,Glyph::Objective,Color{90,150,255,255},"PRISON",true});
                 else if(!callouts.escorts().empty()) compass_marks.push_back({prison_intake,Glyph::Police,Color{90,150,255,255},"PRISON",false});

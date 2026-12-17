@@ -65,6 +65,7 @@ struct PrisonPerson {
     int watching{-1};             // a fight he's gathered round (the fighter's bot, or player_foe)
     int responding{-2};           // a guard on his way to break up a fight (a fighter, or player_foe)
     float chase{0};               // ...for how long (he gives up on a runner)
+    bool search{false};           // ...not a fight: a shakedown (he walks)
     PrisonMove move{PrisonMove::None};
     float move_phase{0};          // 0..1 through a rep or a punch
 };
@@ -107,6 +108,13 @@ public:
     bool take_player_caught() { const bool c = player_caught_; player_caught_ = false; return c; }
     // Someone is fighting the player now.
     [[nodiscard]] bool player_fighting() const;
+    // The dealer: a gang man in the yard who sells contraband (his bot id, or -1).
+    [[nodiscard]] int dealer() const { return dealer_; }
+    // A shakedown: a guard on his feet walks over to search the player. False if none is free.
+    bool shakedown_player();
+    // The guard has reached the player for the search (once).
+    bool take_player_searched() { const bool c = player_searched_; player_searched_ = false; return c; }
+    [[nodiscard]] bool shakedown_coming() const;
     // The player has had enough (low on health): whoever is on them stops.
     void player_beaten();
     // Down (knocked out), for the pose.
@@ -159,6 +167,9 @@ private:
     bool player_here_{false};
     float player_damage_{0};
     bool player_caught_{false};
+    bool player_searched_{false};
+    int dealer_{-1};
+    void pick_dealer();
     float next_fight_{120};
     float clock_{0};
     Vector3 centre_{};

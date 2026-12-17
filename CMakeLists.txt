@@ -209,6 +209,7 @@ add_library(
     src/game/life/LifeTraffic.cpp
     src/game/law/Justice.cpp
     src/game/law/PrisonYard.cpp
+    src/game/law/Contraband.cpp
     src/game/culture/Esperanto.cpp
     src/game/culture/Faith.cpp
     src/game/culture/Gossip.cpp
