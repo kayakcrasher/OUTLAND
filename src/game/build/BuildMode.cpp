@@ -238,11 +238,11 @@ void BuildMode::draw_world(float time_seconds) const {
     rlPopMatrix();
 }
 
-void BuildMode::draw_hud(const PlayerBuilds& builds, int width, int height) const {
+void BuildMode::draw_hud(const PlayerBuilds& builds, int width, int height, bool touch_ui) const {
     // BUILD toggle beside MAP.
     const auto toggle = toggle_button(width, height);
     DrawRectangleRec(toggle, active_ ? Color{40, 120, 60, 220} : Fade(BLACK, .6F));
-    DrawText("BUILD · K", static_cast<int>(toggle.x) + 12, static_cast<int>(toggle.y) + 10, 14, RAYWHITE);
+    DrawText(touch_ui ? "BUILD" : "BUILD · K", static_cast<int>(toggle.x) + 12, static_cast<int>(toggle.y) + 10, 14, RAYWHITE);
     if (note_time_ > 0 && !note_.empty()) {
         const int w = MeasureText(note_.c_str(), 18);
         const float alpha = std::clamp(note_time_ * 2, 0.0F, 1.0F);

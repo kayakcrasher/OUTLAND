@@ -4782,11 +4782,31 @@ def pad(size, kind):
     return b
 
 
+def street_markings(width):
+    """One 68 m block, along Z. Crossings stay between the two sidewalks."""
+    b = Builder()
+    b.material("paint", flat((222, 222, 208), 4), 1, 1)
+    def paint(x, z, w, d):
+        b.box((x - w/2, 0, z - d/2), (x + w/2, .01, z + d/2), {'+y': "paint", '-y': "paint"})
+    # Half-metre bars with a clear gutter. Set the stop line back on the
+    # incoming lane only (right-hand traffic, +Z is south).
+    for end in (-1, 1):
+        for i in range(1, width):
+            paint(i - width/2, end * 31.5, .5, 3)
+        paint(-end * 1.9, end * 28.5, 3.5, .32)
+        if width == 16:
+            # Delineate curbside space on the wider downtown avenues.
+            paint(end * 5.45, 0, .12, 52)
+    for z in range(-24, 25, 6):
+        paint(0, z, .14, 3)
+    return b
+
+
 def intersection(size):
     """Asphalt plate with zebra crosswalks on all four approaches (sits 2 cm over the road ribbons)."""
     b = Builder()
     b.material("asphalt", asphalt(), 3, 3)
-    b.material("zebra", stripes((228, 226, 216), (70, 72, 71), width=8), 1.0, 1.0)
+    b.material("zebra", stripes((228, 226, 216), (70, 72, 71), width=TEX // 2), 1.0, 1.0)
     h = size / 2
     y0, y1 = .07, .09
     b.box((-h, y0, -h), (h, y1, h), {'+y': "asphalt"})
@@ -4795,7 +4815,7 @@ def intersection(size):
         b.box(lo, hi, {'+y': "zebra"})
     # East/west crossings: stripes must run the other way, so swap UV axes by building them as +x faces? Keep
     # it simple: rotate by using a second material tiled along z.
-    b.material("zebra_ns", stripes((228, 226, 216), (70, 72, 71), width=8, seed=43), 1.0, 1.0)
+    b.material("zebra_ns", stripes((228, 226, 216), (70, 72, 71), width=TEX // 2, seed=43), 1.0, 1.0)
     for lo, hi in (((-h, y1, -h + walk), (-h + walk, y1 + .005, h - walk)), ((h - walk, y1, -h + walk), (h, y1 + .005, h - walk))):
         positions_before = len(b.prims.get("zebra_ns", ([], [], [], []))[0])
         b.box(lo, hi, {'+y': "zebra_ns"})
@@ -5217,6 +5237,9 @@ def kit():
     add("ground/courthouse_square_68.glb", pad(68, "park"), "city_courthouse_square_68", "Courthouse Square Park 68 m", "BuildingPart", 68, 68, 4.6)
     add("ground/parking_lot_68.glb", pad(68, "parking"), "city_parking_lot_68", "Parking Lot 68 m", "BuildingPart", 68, 68, .15)
     add("ground/truck_park.glb", truck_park(), "city_truck_park", "Truck Park - 18 drive-in rig bays (84 x 32 m)", "BuildingPart", 84, 32, .16)
+    for width in (12, 16):
+        add(f"ground/street_markings_{width}.glb", street_markings(width), f"city_street_markings_{width}",
+            f"Crosswalks and lane markings for {width} m street", "Road", width - 1.5, 66, .01)
     add("ground/intersection_12.glb", intersection(12), "city_intersection_12", "Street Intersection 12 m (crosswalks)", "Road", 12, 12, .1)
     add("ground/intersection_16.glb", intersection(16), "city_intersection_16", "Street Intersection 16 m (crosswalks)", "Road", 16, 16, .1)
     # The north beach (Espera Strando) and Altverdo's backroads.

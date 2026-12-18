@@ -405,14 +405,12 @@ void downtown(Kit& kit, world::VerdaRegion& region) {
     if (!capital) return;
     const float ground = world::terrain::TerrainHeight::sample(0, 0);
     // Streets: four avenues and five streets, 16 m wide (the highway is the fifth avenue, x = 0),
-    // and crosswalk plates where two streets cross (the highway lays its own apron).
+    // with crossings on the approaches between paved blocks.
     for (const float x : dt_street_x)
         if (x != 0) capital->roads.push_back({{x, 0, -grid_edge_z}, {x, 0, grid_edge_z}, dt_street, world::RoadType::Asphalt});
     // (z = 0 is the east-west highway: the city's main avenue, a boulevard.)
     for (const float z : dt_street_z)
         if (z != 0) capital->roads.push_back({{-grid_edge_x, 0, z}, {grid_edge_x, 0, z}, dt_street, world::RoadType::Asphalt});
-    for (const float x : dt_street_x) for (const float z : dt_street_z)
-        if (x != 0 && z != 0) kit.put(city + "ground/intersection_16.glb", {x, ground, z}, 0, false);
     // Sixteen blocks, each a 68 m pad (sidewalks included). Inner/outer by column and row.
     enum class Zone { Tower, Square, MainStreet, Mixed, Parking };
     const auto zone = [](float bx, float bz) {
@@ -459,11 +457,16 @@ void downtown(Kit& kit, world::VerdaRegion& region) {
                 row(bx, bz, inner_x ? toward_x : toward_z, seed);
                 row(bx, bz, inner_x ? (toward_x + 2) % 4 : (toward_z + 2) % 4, seed + 7);
                 break;
-            case Zone::Mixed:
-                row(bx, bz, inner_x || (!inner_z && !inner_x) ? toward_x : toward_z, seed);
+            case Zone::Mixed: {
+                // Corner blocks face the X axis too. Offset the office behind the row.
+                const bool faces_x = inner_x || !inner_z;
+                row(bx, bz, faces_x ? toward_x : toward_z, seed);
+                const float dx = faces_x ? std::copysign(12.0F, bx) : 0.0F;
+                const float dz = faces_x ? 0.0F : std::copysign(12.0F, bz);
                 kit.put(city + "towers/" + (seed % 2 ? "brick_midrise" : "concrete_office") + ".glb",
-                    at(bx + (bx > 0 ? 12 : -12) * (inner_x ? 1.0F : 0.0F), bz + (bz > 0 ? 12 : -12) * (inner_x ? 0.0F : 1.0F)), 0, false);
+                    at(bx + dx, bz + dz), 0, false);
                 break;
+            }
             case Zone::Square:
                 // Courthouse square: lawn, crossing paths and a monument; trees round the edge.
                 for (int i = 0; i < 4; ++i) for (const float t : {-22.0F, 22.0F}) {
@@ -552,7 +555,6 @@ void downtown_south(Kit& kit, world::VerdaRegion& region) {
     roads.push_back({{-grid_edge_x, 0, south}, {grid_edge_x, 0, south}, dt_street, world::RoadType::Asphalt});
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float x : {-171.0F, -87.0F, 87.0F, 171.0F}) kit.put(city + "ground/intersection_16.glb", {x, ground, south}, 0, false);
     const auto home_marker = [&](Vector3 p, float yaw) { kit.purpose({p.x, ground + .3F, p.z}, yaw, world::BuildingPurpose::Home); };
     const auto dress = [&](float bx, float bz) {
         kit.put(city + "ground/sidewalk_block_68.glb", {bx, ground, bz}, 0, false);
@@ -778,7 +780,6 @@ void north_quarter(Kit& kit, world::VerdaRegion& region) {
     for (const float z : nq::streets) roads.push_back({{-grid_edge_x, 0, z}, {grid_edge_x, 0, z}, dt_street, world::RoadType::Asphalt});
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float x : nq::avenues) for (const float z : nq::streets) kit.put(city + "ground/intersection_16.glb", {x, ground, z}, 0, false);
     ChicagoRows rows{kit, *capital, ground, "norda"};
     std::vector<std::pair<float, float>> blocks;
     for (const float bx : dt_block_x) for (const float bz : nq::rows)
@@ -891,8 +892,6 @@ void roka_city(Kit& kit, world::VerdaRegion& region) {
     roka->roads.push_back({{c.x - 120, 0, c.z}, {c.x - 196, 0, c.z}, 10, world::RoadType::Asphalt});
     kit.add_roads(roka->roads);
     kit.add_roads(capital->roads);
-    for (const float i : {-120.0F, -40.0F, 40.0F, 120.0F}) for (const float j : {-120.0F, -40.0F, 40.0F, 120.0F})
-        kit.put(city + "ground/intersection_12.glb", {c.x + i, ground, c.z + j}, 0, false);
     const auto at = [&](float x, float z) { return Vector3{c.x + x, ground + pad_top, c.z + z}; };
     int parked = 0, trucks = 0;
     const auto truck = [&](Vector3 p, float yaw) {
@@ -1337,8 +1336,6 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
         town->roads.push_back({{c.x - edge, 0, c.z + o}, {c.x + edge, 0, c.z + o}, street, world::RoadType::Asphalt});
     }
     kit.add_roads(town->roads);
-    for (const float i : {-120.0F, -40.0F, 40.0F, 120.0F}) for (const float j : {-120.0F, -40.0F, 40.0F, 120.0F})
-        kit.put(city + "ground/intersection_12.glb", {c.x + i, ground, c.z + j}, 0, false);
     const auto at = [&](float x, float z) { return Vector3{c.x + x, ground + pad_top, c.z + z}; };
     const auto home_marker = [&](Vector3 p, float yaw) { kit.purpose({p.x, ground + .3F, p.z}, yaw, world::BuildingPurpose::Home); };
     int parked = 0, block = 0;
@@ -1704,8 +1701,6 @@ void porto_luma_city(Kit& kit, world::VerdaRegion& region) {
     port->roads.push_back({{c.x + 196, 0, c.z - 110}, {c.x + 196, 0, c.z + 110}, truck_road, world::RoadType::Asphalt}); // (between the quay's ramps)
     kit.add_roads(port->roads);
     kit.add_roads(capital->roads);
-    for (const float i : {-120.0F, -40.0F, 40.0F, 120.0F}) for (const float j : {-120.0F, -40.0F, 40.0F, 120.0F})
-        kit.put(city + "ground/intersection_12.glb", {c.x + i, ground, c.z + j}, 0, false);
     const auto at = [&](float x, float z) { return Vector3{c.x + x, ground + pad_top, c.z + z}; };
     int parked = 0;
     for (const float bx : {-80.0F, 0.0F, 80.0F}) for (const float bz : {-80.0F, 0.0F, 80.0F}) {
@@ -2654,8 +2649,10 @@ void cargo_terminal(Kit& kit, world::VerdaRegion& region) {
     kit.put(city + "civic/quay_apron.glb", {(L::cargo_ramp_x1 + L::cargo_quay_x1) * .5F, quay + .02F, z}, 0, false, false);
     // The fishers' quay: paved (a parking area behind the jetty, for the locals), the jetty off its
     // face with the trawlers alongside.
-    const float fish_mid = (L::cargo_z + L::cargo_quay_half + L::quay_z1) * .5F;
-    kit.put(city + "ground/parking_lot_68.glb", {L::cargo_quay_x1 - 34, quay + .01F, fish_mid}, 0, false, false);
+    // Meet the cargo apron at arrivals. Leave the spare 4 m at the far end of the quay.
+    constexpr float lot_half = 34.0F;
+    constexpr float fish_mid = L::cargo_z + L::cargo_quay_half + lot_half;
+    kit.put(city + "ground/parking_lot_68.glb", {L::cargo_quay_x1 - lot_half, quay + .01F, fish_mid}, 0, false, false);
     kit.put(city + "civic/fishers_jetty.glb", {L::fishers_jetty.x + 22, quay - 10, L::fishers_jetty.z}, 90, false);   // (solid: walk out on it)
     for (int i = 0; i < 4; ++i) {
         const auto r = hash(9300U + static_cast<std::uint32_t>(i));
@@ -3700,7 +3697,6 @@ void east_blocks(Kit& kit, world::VerdaRegion& region) {
     };
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float z : {mid_z, far_z}) kit.put(city + "ground/intersection_12.glb", {avenue_x, ground, z}, 0, false);
     ChicagoRows rows{kit, *capital, ground, "norda_oriento"};
     // The whole block, between the two streets (its west edge on the avenue's).
     const float bx = avenue_x + street * .5F + pad_size * .5F, bz = (mid_z + far_z) * .5F;
@@ -3835,8 +3831,6 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
     for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F}) roads.push_back({{x, 0, back_z}, {x, 0, prom_z}, street, world::RoadType::Asphalt});
     for (const auto& road : roads) town->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F})
-        for (const float z : {back_z, prom_z}) kit.put(city + "ground/intersection_12.glb", {x, ground, z}, 0, false);
     // Linio 1's stop, on Strandvojo above the town: on the east kerb, the side a bus coming down
     // from Espera keeps to, and past it a turnaround off to the east, where the bus turns back up
     // for Espera (game::transit::BusLine finds both).
@@ -4350,6 +4344,39 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
         }
 }
 
+// Use the actual sidewalks as crossing endpoints. A junction plate would also
+// paint the missing arms of T junctions and put the stripes in the turning area.
+static void mark_city_streets(Kit& kit, const world::VerdaRegion& region) {
+    std::vector<Vector3> blocks;
+    for (const auto& town : region.settlements()) for (const auto& asset : town.assets) {
+        if (asset.rotation_y == 0 && asset.model_path.find("/city/ground/") != std::string::npos &&
+            asset.model_path.ends_with("_68.glb")) blocks.push_back(asset.position);
+    }
+    for (const auto& town : region.settlements()) for (const auto& road : town.roads) {
+        if (road.type != world::RoadType::Asphalt || (road.width != street && road.width != dt_street)) continue;
+        const bool ns = road.start.x == road.end.x;
+        if (!ns && road.start.z != road.end.z) continue;
+        const auto along = [ns](Vector3 p) { return ns ? p.z : p.x; };
+        const auto across = [ns](Vector3 p) { return ns ? p.x : p.z; };
+        const float offset = (pad_size + road.width) * .5F;
+        const auto [lo, hi] = std::minmax({along(road.start), along(road.end)});
+        for (const auto a : blocks) {
+            if (std::abs(across(a) + offset - across(road.start)) > .01F ||
+                along(a) - pad_size * .5F < lo || along(a) + pad_size * .5F > hi) continue;
+            if (!std::any_of(blocks.begin(), blocks.end(), [&](Vector3 b) {
+                return std::abs(across(b) - offset - across(road.start)) < .01F &&
+                       std::abs(along(b) - along(a)) < .01F && std::abs(a.y - b.y) < .01F;
+            })) continue;
+            Vector3 centre = a;
+            if (ns) centre.x = road.start.x;
+            else centre.z = road.start.z;
+            centre.y += .08F; // road surface at +.06, sidewalk at +.15
+            kit.put(city + (road.width == street ? "ground/street_markings_12.glb" : "ground/street_markings_16.glb"),
+                    centre, ns ? 0 : 90, false, false);
+        }
+    }
+}
+
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
@@ -4434,6 +4461,24 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     kit.report.cleared += kit.report.under_line;
     kit.report.crowded_trees = crowded_trees(region);
     kit.report.cleared += kit.report.crowded_trees;
+    // A lamp placed at terrain height on a paved block sinks into its sidewalk.
+    // Use the finished surface, including the raised parking lot at arrivals.
+    std::vector<const world::WorldAsset*> pads;
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets)
+        if (a.model_path.ends_with("/parking_lot_68.glb") || a.model_path.ends_with("/sidewalk_block_68.glb"))
+            pads.push_back(&a);
+    for (auto& town : region.runtime_settlements()) for (auto& a : town.assets) {
+        if (a.model_path.find("/street_light") == std::string::npos) continue;
+        for (const auto* pad : pads) {
+            const float angle = pad->rotation_y * DEG2RAD;
+            const float dx = a.position.x - pad->position.x, dz = a.position.z - pad->position.z;
+            if (std::abs(dx * std::cos(angle) - dz * std::sin(angle)) >= pad->size.x * .5F ||
+                std::abs(dx * std::sin(angle) + dz * std::cos(angle)) >= pad->size.z * .5F) continue;
+            const float surface = pad->position.y + pad->size.y;
+            if (a.position.y < surface && a.position.y >= pad->position.y - .02F) a.position.y = surface;
+        }
+    }
+    mark_city_streets(kit, region);
     return kit.report;
 }
 }

@@ -33,7 +33,7 @@ public:
     Result update(world::VerdaRegion& region, PlayerBuilds& builds, Vector3 camera, Vector3 look, Vector3 feet,
                   int width, int height, bool focused);
     void draw_world(float time_seconds) const;
-    void draw_hud(const PlayerBuilds& builds, int width, int height) const;
+    void draw_hud(const PlayerBuilds& builds, int width, int height, bool touch_ui) const;
     // A message shown for a few seconds whether or not the bar is open ("The Kovac family moved in").
     void notify(std::string text, float seconds = 5);
     void tick(float dt) { if (note_time_ > 0) note_time_ -= dt; }

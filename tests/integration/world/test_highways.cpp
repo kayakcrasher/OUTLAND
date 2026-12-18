@@ -48,6 +48,22 @@ int main() {
         if (line.name == "east-west") check(line.city_from < line.city_to && line.city_to - line.city_from > 900, "it is a boulevard from one side of Verda City to the other");
     for (const auto& line : lines) {
         const auto n = line.points.size();
+        if (line.name == "north-south") {
+            for (const auto& point : line.points) {
+                if (std::abs(point.z - line.points.front().z) <= 6)
+                    check(std::abs(point.x - line.points.front().x) < .01F, "Espera entrance meets its edge street squarely");
+                if (std::abs(point.z - line.points.back().z) <= 6)
+                    check(std::abs(point.x - line.points.back().x) < .01F, "Suda Haveno entrance meets its edge street squarely");
+            }
+        }
+        if (line.name == "east-west") {
+            for (const auto& point : line.points) {
+                if (std::abs(point.x - line.points.front().x) <= 6)
+                    check(std::abs(point.z - line.points.front().z) < .01F, "Porto Luma entrance aligns with the street");
+                if (std::abs(point.x - line.points.back().x) <= 6)
+                    check(std::abs(point.z - line.points.back().z) < .01F, "Roka entrance aligns with the street");
+            }
+        }
         for (std::size_t i = 0; i + (line.loop ? 0 : 1) < n; ++i) {
             const Vector3 a = line.points[i], b = line.points[(i + 1) % n];
             check(flat(a, b) <= 66, std::string(line.name) + ": pieces at most 65 m");

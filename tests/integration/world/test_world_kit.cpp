@@ -412,9 +412,15 @@ int main() {
         check(report.cargo_terminal && report.freight_depot, "the cargo terminal and the trucking depot are built");
         int ships = 0, cranes = 0, depots = 0, rigs = 0, stock = 0;
         Vector3 ship{};
+        bool arrivals_paved = false;
         for (const auto& town : region.settlements()) {
             for (const auto& a : town.assets) {
                 if (a.model_path.ends_with("civic/cargo_ship.glb")) { ++ships; ship = a.position; }
+                if (a.model_path.ends_with("ground/parking_lot_68.glb") &&
+                    std::abs(a.position.x + a.size.x * .5F - world::layout::cargo_quay_x1) < .01F) {
+                    const float apron_end = world::layout::cargo_z + world::layout::cargo_quay_half;
+                    arrivals_paved |= std::abs(a.position.z - a.size.z * .5F - apron_end) < .01F;
+                }
                 cranes += a.model_path.ends_with("civic/harbour_crane.glb");
                 depots += a.model_path.ends_with("civic/truck_depot.glb");
             }
@@ -423,6 +429,7 @@ int main() {
                 stock += m.id.find("vehicle_spawn_semi_depot_cattle_") != std::string::npos;
             }
         }
+        check(arrivals_paved, "arrivals pavement meets the cargo apron");
         check(ships == 1 && cranes == 2 && depots == 1, "a ship at the berth, two cranes, the depot");
         check(rigs == 4 && stock == 1, "four company rigs for hire, one with the stock trailer");
         // The ship floats: deep water under her and along the quay face; the quay stands over the sea.
@@ -532,6 +539,21 @@ int main() {
                                                                                  !a.model_path.ends_with("stela_turo.glb") &&
                                                                                  !a.model_path.ends_with("kristala_turo.glb")) {
         ++towers;
+        if (a.model_path.ends_with("/concrete_office.glb") || a.model_path.ends_with("/brick_midrise.glb")) {
+            // Downtown uses quarter turns. Compare footprints in world coordinates.
+            const auto footprint = [](const auto& asset) {
+                return std::abs(std::sin(asset.rotation_y * DEG2RAD)) > .5F
+                    ? Vector2{asset.size.z, asset.size.x} : Vector2{asset.size.x, asset.size.z};
+            };
+            const auto office = footprint(a);
+            for (const auto& shop : s.assets) {
+                if (shop.model_path.find("/city/main_street/") == std::string::npos) continue;
+                const auto storefront = footprint(shop);
+                check(std::abs(a.position.x - shop.position.x) + .01F >= (office.x + storefront.x) * .5F ||
+                      std::abs(a.position.z - shop.position.z) + .01F >= (office.y + storefront.y) * .5F,
+                      "office footprint stays clear of Main Street buildings");
+            }
+        }
         // Towers are solid cover: walking at one from the street stops at its wall.
         Vector3 p{a.position.x + std::max(a.size.x, a.size.z) * .5F + 3, a.position.y, a.position.z};
         for (int i = 0; i < 400; ++i) {

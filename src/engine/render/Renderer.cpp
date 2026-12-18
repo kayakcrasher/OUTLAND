@@ -10997,9 +10997,9 @@ void Renderer::run() {
         if(game_mode!=game::GameMode::DevLab) {
             const auto map_button=game::MapScreen::map_button(screen_width,screen_height);
             DrawRectangleRec(map_button,Fade(BLACK,.60F));
-            DrawText("MAP · M",static_cast<int>(map_button.x)+14,53,14,RAYWHITE);
+            DrawText(touch_ui ? "MAP" : "MAP · M",static_cast<int>(map_button.x)+14,53,14,RAYWHITE);
             if(game::rules_for(game_mode).civilian_life && !map_screen.is_open() && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()))
-                build_mode.draw_hud(player_builds,screen_width,screen_height);
+                build_mode.draw_hud(player_builds,screen_width,screen_height,touch_ui);
             // Entering a zone: its name, what it means, and what it is like.
             const int here=static_cast<int>(world::zones::zone_at(player.position));
             if(here!=shown_zone) {shown_zone=here;zone_banner=4.5F;}

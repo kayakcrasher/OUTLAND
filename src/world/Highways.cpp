@@ -71,6 +71,26 @@ std::vector<Line> make_lines() {
     // East to west, Porto Luma to Roka, straight through Verda City on z = 0: the city's main avenue
     // from the east suburbs' edge to the west suburbs' (the corners just outside them).
     Line east_west{"east-west", rounded({{1624, -440}, {1138, -260}, {612, -140}, {city_corner, 0}, {-city_corner, 0}, {-612, 158}, {-1138, 292}, {-1624, 410}}), false};
+    // Match the final street axis before entering town. Keep all upstream
+    // points fixed so the interchanges and rural access roads stay connected.
+    const auto align = [](std::vector<Vector3>& points, bool at_end, bool north_south) {
+        if (at_end) std::reverse(points.begin(), points.end());
+        const auto town = points[0], outer = points[1];
+        std::vector<Vector3> approach;
+        for (int i = 1; i < 32; ++i) {
+            const float t = i / 32.0F;
+            // Straight for one eighth, then a cubic matching the original tangent.
+            const float u = std::max(0.0F, (t - .125F) / .875F);
+            const float blend = u * u * (2.125F - 1.125F * u);
+            approach.push_back({town.x + (outer.x - town.x) * (north_south ? blend : t), 0,
+                                town.z + (outer.z - town.z) * (north_south ? t : blend)});
+        }
+        points.insert(points.begin() + 1, approach.begin(), approach.end());
+        if (at_end) std::reverse(points.begin(), points.end());
+    };
+    align(lines.front().points, true, true);  // Suda Haveno. Espera already runs due north.
+    align(east_west.points, false, false);
+    align(east_west.points, true, false);
     // A break exactly where it enters and leaves the city, so the city's pieces are the boulevard's.
     for (std::size_t i = 0; i + 1 < east_west.points.size(); ++i) {
         const Vector3 a = east_west.points[i], b = east_west.points[i + 1];

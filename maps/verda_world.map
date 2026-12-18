@@ -365,22 +365,84 @@ ROAD -1842.89941 0 -608.789001 -1843.04065 0 -602.802979 5 0
 ROAD -1843.04065 0 -602.802979 -1844.51624 0 -596.999084 5 0
 ROAD -1844.51624 0 -596.999084 -1848.55115 0 -587.852661 5 0
 ROAD -1848.55115 0 -587.852661 -1850.06128 0 -583.67157 5 0
-ASSET "creator_city_intersection_16_kit1" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 -168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit2" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 -84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit3" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit4" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit5" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 -168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit6" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 -84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit7" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit8" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit9" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 -168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit10" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 -84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit11" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit12" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit13" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 -168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit14" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 -84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit15" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 84 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit16" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 168 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit1" 5 "assets/verda/city/ground/street_markings_12.glb" -40 6.07999992 -1880 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit2" 5 "assets/verda/city/ground/street_markings_12.glb" -40 6.07999992 -1800 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit3" 5 "assets/verda/city/ground/street_markings_12.glb" -40 6.07999992 -1720 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit4" 5 "assets/verda/city/ground/street_markings_12.glb" -80 6.07999992 -1840 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit5" 5 "assets/verda/city/ground/street_markings_12.glb" 0 6.07999992 -1840 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit6" 5 "assets/verda/city/ground/street_markings_12.glb" 80 6.07999992 -1840 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit7" 5 "assets/verda/city/ground/street_markings_12.glb" 40 6.07999992 -1880 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit8" 5 "assets/verda/city/ground/street_markings_12.glb" 40 6.07999992 -1800 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit9" 5 "assets/verda/city/ground/street_markings_12.glb" 40 6.07999992 -1720 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit10" 5 "assets/verda/city/ground/street_markings_12.glb" -80 6.07999992 -1760 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit11" 5 "assets/verda/city/ground/street_markings_12.glb" 0 6.07999992 -1760 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit12" 5 "assets/verda/city/ground/street_markings_12.glb" 80 6.07999992 -1760 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit1" 5 "assets/verda/city/ground/street_markings_16.glb" -87 0.0799999982 -126 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit2" 5 "assets/verda/city/ground/street_markings_16.glb" -87 0.0799999982 -42 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit3" 5 "assets/verda/city/ground/street_markings_16.glb" -87 0.0799999982 42 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit4" 5 "assets/verda/city/ground/street_markings_16.glb" -87 0.0799999982 126 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit5" 5 "assets/verda/city/ground/street_markings_16.glb" 87 0.0799999982 -126 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit6" 5 "assets/verda/city/ground/street_markings_16.glb" 87 0.0799999982 -42 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit7" 5 "assets/verda/city/ground/street_markings_16.glb" 87 0.0799999982 42 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit8" 5 "assets/verda/city/ground/street_markings_16.glb" 87 0.0799999982 126 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit9" 5 "assets/verda/city/ground/street_markings_16.glb" -129 0.0799999982 -168 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit10" 5 "assets/verda/city/ground/street_markings_16.glb" 129 0.0799999982 -168 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit11" 5 "assets/verda/city/ground/street_markings_16.glb" -129 0.0799999982 -84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit12" 5 "assets/verda/city/ground/street_markings_16.glb" -45 0.0799999982 -84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit13" 5 "assets/verda/city/ground/street_markings_16.glb" 45 0.0799999982 -84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit14" 5 "assets/verda/city/ground/street_markings_16.glb" 129 0.0799999982 -84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit15" 5 "assets/verda/city/ground/street_markings_16.glb" -129 0.0799999982 84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit16" 5 "assets/verda/city/ground/street_markings_16.glb" -45 0.0799999982 84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit17" 5 "assets/verda/city/ground/street_markings_16.glb" 45 0.0799999982 84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit18" 5 "assets/verda/city/ground/street_markings_16.glb" 129 0.0799999982 84 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit19" 5 "assets/verda/city/ground/street_markings_16.glb" -129 0.0799999982 168 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit20" 5 "assets/verda/city/ground/street_markings_16.glb" -45 0.0799999982 168 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit21" 5 "assets/verda/city/ground/street_markings_16.glb" 129 0.0799999982 168 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit22" 5 "assets/verda/city/ground/street_markings_16.glb" -87 0.0799999982 210 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit23" 5 "assets/verda/city/ground/street_markings_16.glb" -87 0.0799999982 -294 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit24" 5 "assets/verda/city/ground/street_markings_16.glb" 87 0.0799999982 -294 14.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit25" 5 "assets/verda/city/ground/street_markings_16.glb" -129 0.0799999982 -252 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_16_kit26" 5 "assets/verda/city/ground/street_markings_16.glb" 129 0.0799999982 -252 14.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit13" 5 "assets/verda/city/ground/street_markings_12.glb" 1710 6.07999992 -480 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit14" 5 "assets/verda/city/ground/street_markings_12.glb" 1710 6.07999992 -400 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit15" 5 "assets/verda/city/ground/street_markings_12.glb" 1710 6.07999992 -320 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit16" 5 "assets/verda/city/ground/street_markings_12.glb" 1670 6.07999992 -440 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit17" 5 "assets/verda/city/ground/street_markings_12.glb" 1750 6.07999992 -440 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit18" 5 "assets/verda/city/ground/street_markings_12.glb" 1830 6.07999992 -440 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit19" 5 "assets/verda/city/ground/street_markings_12.glb" 1790 6.07999992 -480 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit20" 5 "assets/verda/city/ground/street_markings_12.glb" 1790 6.07999992 -400 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit21" 5 "assets/verda/city/ground/street_markings_12.glb" 1790 6.07999992 -320 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit22" 5 "assets/verda/city/ground/street_markings_12.glb" 1670 6.07999992 -360 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit23" 5 "assets/verda/city/ground/street_markings_12.glb" 1750 6.07999992 -360 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit24" 5 "assets/verda/city/ground/street_markings_12.glb" 1830 6.07999992 -360 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit25" 5 "assets/verda/city/ground/street_markings_12.glb" 260 6.07999992 1720 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit26" 5 "assets/verda/city/ground/street_markings_12.glb" 260 6.07999992 1800 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit27" 5 "assets/verda/city/ground/street_markings_12.glb" 260 6.07999992 1880 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit28" 5 "assets/verda/city/ground/street_markings_12.glb" 220 6.07999992 1760 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit29" 5 "assets/verda/city/ground/street_markings_12.glb" 300 6.07999992 1760 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit30" 5 "assets/verda/city/ground/street_markings_12.glb" 380 6.07999992 1760 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit31" 5 "assets/verda/city/ground/street_markings_12.glb" 340 6.07999992 1720 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit32" 5 "assets/verda/city/ground/street_markings_12.glb" 340 6.07999992 1800 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit33" 5 "assets/verda/city/ground/street_markings_12.glb" 340 6.07999992 1880 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit34" 5 "assets/verda/city/ground/street_markings_12.glb" 220 6.07999992 1840 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit35" 5 "assets/verda/city/ground/street_markings_12.glb" 300 6.07999992 1840 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit36" 5 "assets/verda/city/ground/street_markings_12.glb" 380 6.07999992 1840 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit37" 5 "assets/verda/city/ground/street_markings_12.glb" -1790 14.1373663 370 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit38" 5 "assets/verda/city/ground/street_markings_12.glb" -1790 14.1373663 450 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit39" 5 "assets/verda/city/ground/street_markings_12.glb" -1790 14.1373663 530 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit40" 5 "assets/verda/city/ground/street_markings_12.glb" -1830 14.1373663 410 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit41" 5 "assets/verda/city/ground/street_markings_12.glb" -1750 14.1373663 410 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit42" 5 "assets/verda/city/ground/street_markings_12.glb" -1670 14.1373663 410 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit43" 5 "assets/verda/city/ground/street_markings_12.glb" -1710 14.1373663 370 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit44" 5 "assets/verda/city/ground/street_markings_12.glb" -1710 14.1373663 450 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit45" 5 "assets/verda/city/ground/street_markings_12.glb" -1710 14.1373663 530 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit46" 5 "assets/verda/city/ground/street_markings_12.glb" -1830 14.1373663 490 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit47" 5 "assets/verda/city/ground/street_markings_12.glb" -1750 14.1373663 490 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit48" 5 "assets/verda/city/ground/street_markings_12.glb" -1670 14.1373663 490 10.5 0.00999999978 66 90 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit49" 5 "assets/verda/city/ground/street_markings_12.glb" -120 -21.9200001 -2438 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit50" 5 "assets/verda/city/ground/street_markings_12.glb" -40 -21.9200001 -2438 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit51" 5 "assets/verda/city/ground/street_markings_12.glb" 40 -21.9200001 -2438 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_street_markings_12_kit52" 5 "assets/verda/city/ground/street_markings_12.glb" 120 -21.9200001 -2438 10.5 0.00999999978 66 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_parking_lot_68_kit1" 4 "assets/verda/city/ground/parking_lot_68.glb" -129 0 -126 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_parking_garage_kit1" 0 "assets/verda/city/civic/parking_garage.glb" -129 0.150000006 -125.699997 38.5999985 20.2000008 32.5999985 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_1" 6 "" -145 0.150000006 -158.399994 1 7 1 0 255 255 255 255 80 80 80 255 1
@@ -441,7 +503,7 @@ ASSET "creator_city_main_street_tan_12m_2st_kit1" 0 "assets/verda/city/main_stre
 ASSET "creator_city_main_street_red_12m_3st_kit3" 0 "assets/verda/city/main_street/main_street_red_12m_3st.glb" -108.199997 0.150000006 126 12 11.6999998 20 270 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_main_street_dark_12m_2st_kit3" 0 "assets/verda/city/main_street/main_street_dark_12m_2st.glb" -108.199997 0.150000006 138 12 8.10000038 20 270 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_main_street_dark_12m_2st_kit4" 0 "assets/verda/city/main_street/main_street_dark_12m_2st.glb" -108.199997 0.150000006 150 12 8.10000038 20 270 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_concrete_office_kit2" 0 "assets/verda/city/towers/concrete_office.glb" -129 0.150000006 138 30 34.2999992 22 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_concrete_office_kit2" 0 "assets/verda/city/towers/concrete_office.glb" -141 0.150000006 126 30 34.2999992 22 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_25" 6 "" -145 0.150000006 93.5999985 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_26" 6 "" -113 0.150000006 93.5999985 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit13" 9 "assets/verda/urban/Traffic lights/street_light.glb" -129 0.150000006 93.5999985 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
@@ -634,7 +696,7 @@ ASSET "creator_city_main_street_cream_12m_2st_kit6" 0 "assets/verda/city/main_st
 ASSET "creator_city_main_street_brown_12m_2st_kit7" 0 "assets/verda/city/main_street/main_street_brown_12m_2st.glb" 108.199997 0.150000006 -114 12 8.10000038 20 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_main_street_brown_18m_3st_kit3" 0 "assets/verda/city/main_street/main_street_brown_18m_3st.glb" 108.775002 0.150000006 -129 18 11.6999998 20 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_main_street_tan_12m_2st_kit4" 0 "assets/verda/city/main_street/main_street_tan_12m_2st.glb" 108.199997 0.150000006 -144 12 8.10000038 20 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_concrete_office_kit6" 0 "assets/verda/city/towers/concrete_office.glb" 129 0.150000006 -138 30 34.2999992 22 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_city_concrete_office_kit6" 0 "assets/verda/city/towers/concrete_office.glb" 141 0.150000006 -126 30 34.2999992 22 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_127" 6 "" 113 0.150000006 -158.399994 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_128" 6 "" 145 0.150000006 -158.399994 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit49" 9 "assets/verda/urban/Traffic lights/street_light.glb" 129 0.150000006 -158.399994 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
@@ -781,10 +843,6 @@ ASSET "creator_kit_tree_189" 6 "" 10.3999996 0.25 113.400002 1 7 1 0 255 255 255
 ASSET "creator_kit_tree_190" 6 "" 10.3999996 0.25 138.600006 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_highway_gantry_kit1" 4 "assets/verda/city/civic/highway_gantry.glb" 0 0 -190.149994 27 7.63999987 2.4000001 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_highway_gantry_kit2" 4 "assets/verda/city/civic/highway_gantry.glb" 0 0 189.850006 27 7.63999987 2.4000001 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit17" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit18" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit19" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit20" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_sidewalk_block_68_kit14" 4 "assets/verda/city/ground/sidewalk_block_68.glb" -129 0 210 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_191" 6 "" -145 0.150000006 177.600006 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_192" 6 "" -113 0.150000006 177.600006 1 7 1 0 255 255 255 255 80 80 80 255 1
@@ -845,14 +903,6 @@ ASSET "creator_city_main_street_tan_12m_2st_kit6" 0 "assets/verda/city/main_stre
 ASSET "creator_urban_buildings_prebuild_flat_lshape_brick_kit1" 0 "assets/verda/urban/Buildings Prebuild/flat_Lshape_brick.glb" 114 0.150000006 227 21.0000076 13 27.0000076 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_buildings_prebuild_flat_square_concrete_kit2" 0 "assets/verda/urban/Buildings Prebuild/flat_square_concrete.glb" 144 0.150000006 227 17.0000076 17 17.0000076 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_parliament_kit1" 0 "assets/verda/city/civic/parliament.glb" 40.3650017 0 210 48 29.6000004 33 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_16_kit21" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 -252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit22" 5 "assets/verda/city/ground/intersection_16.glb" -171 0.0900000036 -336 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit23" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 -252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit24" 5 "assets/verda/city/ground/intersection_16.glb" -87 0.0900000036 -336 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit25" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 -252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit26" 5 "assets/verda/city/ground/intersection_16.glb" 87 0.0900000036 -336 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit27" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 -252 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_16_kit28" 5 "assets/verda/city/ground/intersection_16.glb" 171 0.0900000036 -336 16 0.100000001 16 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_alley_block_68_kit1" 4 "assets/verda/city/ground/alley_block_68.glb" -129 0 -210 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_walkup_brown_mural_verda_kit1" 0 "assets/verda/city/north/walkup_brown_mural_verda.glb" -150.850006 0.150000006 -231.429993 16.2999992 21 19.1399994 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_three_flat_grey_1_kit1" 0 "assets/verda/city/north/three_flat_grey_1.glb" -138.699997 0.150000006 -230.5 7.80000019 12.1499996 22.6000004 0 255 255 255 255 80 80 80 255 1
@@ -1332,22 +1382,6 @@ ASSET "creator_city_north_l_station_kit7" 4 "assets/verda/city/north/l_station.g
 ASSET "creator_city_north_l_station_kit8" 4 "assets/verda/city/north/l_station.glb" -149.999878 0 300 16.6000004 11.1000004 40 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_l_station_kit9" 4 "assets/verda/city/north/l_station.glb" -330 0 126 16.6000004 11.1000004 40 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_kristala_turo_kit1" 0 "assets/verda/city/towers/kristala_turo.glb" 52 0 -209 36 118.699997 40 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_12_kit1" 5 "assets/verda/city/ground/intersection_12.glb" -1870 14.1473665 330 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit2" 5 "assets/verda/city/ground/intersection_12.glb" -1870 14.1473665 410 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit3" 5 "assets/verda/city/ground/intersection_12.glb" -1870 14.1473665 490 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit4" 5 "assets/verda/city/ground/intersection_12.glb" -1870 14.1473665 570 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit5" 5 "assets/verda/city/ground/intersection_12.glb" -1790 14.1473665 330 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit6" 5 "assets/verda/city/ground/intersection_12.glb" -1790 14.1473665 410 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit7" 5 "assets/verda/city/ground/intersection_12.glb" -1790 14.1473665 490 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit8" 5 "assets/verda/city/ground/intersection_12.glb" -1790 14.1473665 570 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit9" 5 "assets/verda/city/ground/intersection_12.glb" -1710 14.1473665 330 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit10" 5 "assets/verda/city/ground/intersection_12.glb" -1710 14.1473665 410 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit11" 5 "assets/verda/city/ground/intersection_12.glb" -1710 14.1473665 490 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit12" 5 "assets/verda/city/ground/intersection_12.glb" -1710 14.1473665 570 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit13" 5 "assets/verda/city/ground/intersection_12.glb" -1630 14.1473665 330 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit14" 5 "assets/verda/city/ground/intersection_12.glb" -1630 14.1473665 410 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit15" 5 "assets/verda/city/ground/intersection_12.glb" -1630 14.1473665 490 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit16" 5 "assets/verda/city/ground/intersection_12.glb" -1630 14.1473665 570 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_sidewalk_block_68_kit17" 4 "assets/verda/city/ground/sidewalk_block_68.glb" -1830 14.0573664 370 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_buildings_prebuild_flat_square_brick_kit2" 0 "assets/verda/urban/Buildings Prebuild/flat_square_brick.glb" -1845 14.207366 355 17.0000076 17 17.0000076 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_buildings_prebuild_flat_square_concrete_kit3" 0 "assets/verda/urban/Buildings Prebuild/flat_square_concrete.glb" -1845 14.207366 385 17.0000076 17 17.0000076 90 255 255 255 255 80 80 80 255 1
@@ -2404,22 +2438,6 @@ ASSET "creator_industrial_chainlink_fence_kit261" 4 "assets/verda/industrial/sha
 ASSET "creator_industrial_chainlink_fence_kit262" 4 "assets/verda/industrial/shacks/Chainlink Fence.glb" -1808.0625 13.2198811 142 2.46079993 2.5 0.119999997 -180 255 255 255 255 80 80 80 255 1
 ASSET "creator_industrial_chainlink_fence_kit263" 4 "assets/verda/industrial/shacks/Chainlink Fence.glb" -1810.4375 13.2198811 142 2.46079993 2.5 0.119999997 -180 255 255 255 255 80 80 80 255 1
 ASSET "creator_industrial_chainlink_fence_kit264" 4 "assets/verda/industrial/shacks/Chainlink Fence.glb" -1812.8125 13.2198811 142 2.46079993 2.5 0.119999997 -180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_12_kit17" 5 "assets/verda/city/ground/intersection_12.glb" 180 6.09000015 1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit18" 5 "assets/verda/city/ground/intersection_12.glb" 180 6.09000015 1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit19" 5 "assets/verda/city/ground/intersection_12.glb" 180 6.09000015 1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit20" 5 "assets/verda/city/ground/intersection_12.glb" 180 6.09000015 1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit21" 5 "assets/verda/city/ground/intersection_12.glb" 260 6.09000015 1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit22" 5 "assets/verda/city/ground/intersection_12.glb" 260 6.09000015 1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit23" 5 "assets/verda/city/ground/intersection_12.glb" 260 6.09000015 1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit24" 5 "assets/verda/city/ground/intersection_12.glb" 260 6.09000015 1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit25" 5 "assets/verda/city/ground/intersection_12.glb" 340 6.09000015 1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit26" 5 "assets/verda/city/ground/intersection_12.glb" 340 6.09000015 1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit27" 5 "assets/verda/city/ground/intersection_12.glb" 340 6.09000015 1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit28" 5 "assets/verda/city/ground/intersection_12.glb" 340 6.09000015 1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit29" 5 "assets/verda/city/ground/intersection_12.glb" 420 6.09000015 1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit30" 5 "assets/verda/city/ground/intersection_12.glb" 420 6.09000015 1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit31" 5 "assets/verda/city/ground/intersection_12.glb" 420 6.09000015 1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit32" 5 "assets/verda/city/ground/intersection_12.glb" 420 6.09000015 1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_parking_lot_68_kit6" 4 "assets/verda/city/ground/parking_lot_68.glb" 220 6 1720 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit163" 9 "assets/verda/urban/Traffic lights/street_light.glb" 220 6.1500001 1687.59998 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit164" 9 "assets/verda/urban/Traffic lights/street_light.glb" 252.399994 6.1500001 1720 2.06061006 6.6078372 0.706260979 270 255 255 255 255 80 80 80 255 1
@@ -2645,22 +2663,6 @@ ASSET "creator_urban_traffic_lights_traffic_light_kit31" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_traffic_light_kit32" 9 "assets/verda/urban/Traffic lights/traffic_light.glb" 332.799988 6.1500001 1767.19995 1.06959903 5.66429281 0.803224981 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_traffic_light_kit33" 9 "assets/verda/urban/Traffic lights/traffic_light.glb" 347.200012 6.1500001 1832.80005 1.06959903 5.66429281 0.803224981 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_traffic_light_kit34" 9 "assets/verda/urban/Traffic lights/traffic_light.glb" 332.799988 6.1500001 1847.19995 1.06959903 5.66429281 0.803224981 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_12_kit33" 5 "assets/verda/city/ground/intersection_12.glb" -120 6.09000015 -1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit34" 5 "assets/verda/city/ground/intersection_12.glb" -120 6.09000015 -1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit35" 5 "assets/verda/city/ground/intersection_12.glb" -120 6.09000015 -1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit36" 5 "assets/verda/city/ground/intersection_12.glb" -120 6.09000015 -1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit37" 5 "assets/verda/city/ground/intersection_12.glb" -40 6.09000015 -1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit38" 5 "assets/verda/city/ground/intersection_12.glb" -40 6.09000015 -1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit39" 5 "assets/verda/city/ground/intersection_12.glb" -40 6.09000015 -1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit40" 5 "assets/verda/city/ground/intersection_12.glb" -40 6.09000015 -1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit41" 5 "assets/verda/city/ground/intersection_12.glb" 40 6.09000015 -1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit42" 5 "assets/verda/city/ground/intersection_12.glb" 40 6.09000015 -1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit43" 5 "assets/verda/city/ground/intersection_12.glb" 40 6.09000015 -1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit44" 5 "assets/verda/city/ground/intersection_12.glb" 40 6.09000015 -1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit45" 5 "assets/verda/city/ground/intersection_12.glb" 120 6.09000015 -1920 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit46" 5 "assets/verda/city/ground/intersection_12.glb" 120 6.09000015 -1840 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit47" 5 "assets/verda/city/ground/intersection_12.glb" 120 6.09000015 -1760 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit48" 5 "assets/verda/city/ground/intersection_12.glb" 120 6.09000015 -1680 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_sidewalk_block_68_kit29" 4 "assets/verda/city/ground/sidewalk_block_68.glb" -80 6 -1880 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_buildings_prebuild_flat_square_brick_kit5" 0 "assets/verda/urban/Buildings Prebuild/flat_square_brick.glb" -95 6.1500001 -1895 17.0000076 17 17.0000076 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_buildings_prebuild_flat_square_concrete_kit6" 0 "assets/verda/urban/Buildings Prebuild/flat_square_concrete.glb" -95 6.1500001 -1865 17.0000076 17 17.0000076 90 255 255 255 255 80 80 80 255 1
@@ -3769,22 +3771,6 @@ ASSET "creator_verda_kit_roof_slab_kit259" 4 "assets/verda/kit/roof_slab_3x3.glb
 ASSET "creator_verda_kit_roof_slab_kit260" 4 "assets/verda/kit/roof_slab_3x3.glb" -409.5 3 18.5 3 0.100000001 3 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_verda_kit_roof_slab_kit261" 4 "assets/verda/kit/roof_slab_3x3.glb" -409.5 3 21.5 3 0.100000001 3 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_verda_kit_roof_slab_kit262" 4 "assets/verda/kit/roof_slab_3x3.glb" -409.5 3 24.5 3 0.100000001 3 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_12_kit49" 5 "assets/verda/city/ground/intersection_12.glb" 1630 6.09000015 -520 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit50" 5 "assets/verda/city/ground/intersection_12.glb" 1630 6.09000015 -440 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit51" 5 "assets/verda/city/ground/intersection_12.glb" 1630 6.09000015 -360 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit52" 5 "assets/verda/city/ground/intersection_12.glb" 1630 6.09000015 -280 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit53" 5 "assets/verda/city/ground/intersection_12.glb" 1710 6.09000015 -520 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit54" 5 "assets/verda/city/ground/intersection_12.glb" 1710 6.09000015 -440 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit55" 5 "assets/verda/city/ground/intersection_12.glb" 1710 6.09000015 -360 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit56" 5 "assets/verda/city/ground/intersection_12.glb" 1710 6.09000015 -280 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit57" 5 "assets/verda/city/ground/intersection_12.glb" 1790 6.09000015 -520 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit58" 5 "assets/verda/city/ground/intersection_12.glb" 1790 6.09000015 -440 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit59" 5 "assets/verda/city/ground/intersection_12.glb" 1790 6.09000015 -360 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit60" 5 "assets/verda/city/ground/intersection_12.glb" 1790 6.09000015 -280 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit61" 5 "assets/verda/city/ground/intersection_12.glb" 1870 6.09000015 -520 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit62" 5 "assets/verda/city/ground/intersection_12.glb" 1870 6.09000015 -440 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit63" 5 "assets/verda/city/ground/intersection_12.glb" 1870 6.09000015 -360 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit64" 5 "assets/verda/city/ground/intersection_12.glb" 1870 6.09000015 -280 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_sidewalk_block_68_kit36" 4 "assets/verda/city/ground/sidewalk_block_68.glb" 1670 6 -480 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_main_street_dark_18m_3st_kit10" 0 "assets/verda/city/main_street/main_street_dark_18m_3st.glb" 1690.80005 6.1500001 -501 18 11.6999998 20 270 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_main_street_cream_18m_3st_kit7" 0 "assets/verda/city/main_street/main_street_cream_18m_3st.glb" 1690.22498 6.1500001 -483 18 11.6999998 20 270 255 255 255 255 80 80 80 255 1
@@ -6535,7 +6521,7 @@ ASSET "creator_verda_kit_roof_slab_kit490" 4 "assets/verda/kit/roof_slab_3x3.glb
 ASSET "creator_city_state_prison_kit1" 0 "assets/verda/city/civic/state_prison.glb" 1290 6 1290 84 11.5 64 45 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_smugglers_jetty_kit1" 4 "assets/verda/city/civic/smugglers_jetty.glb" 340 -39.7999992 2177 18 19 44 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_quay_apron_kit1" 4 "assets/verda/city/civic/quay_apron.glb" 2208.25 -41.9799995 -470 60.5 14 112 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_parking_lot_68_kit9" 4 "assets/verda/city/ground/parking_lot_68.glb" 2204 -27.9899998 -378 68 0.150000006 68 0 255 255 255 255 80 80 80 255 0
+ASSET "creator_city_parking_lot_68_kit9" 4 "assets/verda/city/ground/parking_lot_68.glb" 2204 -27.9899998 -380 68 0.150000006 68 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_fishers_jetty_kit1" 4 "assets/verda/city/civic/fishers_jetty.glb" 2266.30005 -38 -360.850006 18 19 56 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_industrial_barrel_kit55" 9 "assets/verda/industrial/shacks/Barrel.glb" 2233 -28 -378 0.800000012 0.899999976 0.692799985 143 255 255 255 255 80 80 80 255 1
 ASSET "creator_industrial_pallet_kit51" 9 "assets/verda/industrial/shacks/Pallet.glb" 2235 -28 -380.5 0.899999976 0.100000001 1.20000005 357 255 255 255 255 80 80 80 255 0
@@ -6564,15 +6550,15 @@ ASSET "creator_city_arrival_hall_kit1" 0 "assets/verda/city/civic/arrival_hall.g
 ASSET "creator_city_crosswalk_14_kit1" 5 "assets/verda/city/ground/crosswalk_14.glb" 2214 -27.9650002 -409 14 0.0299999993 3.5 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_pickup_bay_kit1" 5 "assets/verda/city/ground/pickup_bay.glb" 2194 -27.9750004 -400 16 0.0199999996 6 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_waiting_shelter_kit1" 4 "assets/verda/city/civic/waiting_shelter.glb" 2191 -28 -411.299988 5.19999981 2.5999999 2 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_clean_kit34" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2203 -28 -412 2.06061006 6.6078372 0.706260979 270 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit34" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2203 -27.8400002 -412 2.06061006 6.6078372 0.706260979 270 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_787" 6 "" 2185 -28 -412 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_port_gantry_kit1" 4 "assets/verda/city/civic/port_gantry.glb" 1928 6 -467.549988 23.5 7.5999999 4.4000001 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit35" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -520 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit36" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -495 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit37" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -470 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit38" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -445 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_clean_kit39" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -395 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_clean_kit40" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -370 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit39" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -27.8400002 -395 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_clean_kit40" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -27.8400002 -370 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit41" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 2236 -28 -345 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_cones_barriers_bollards_square_bollard_kit29" 9 "assets/verda/urban/Cones & Barriers/Bollards/square_bollard.glb" 2237.3999 -28 -518 0.181769997 1.35214102 0.181769997 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_cones_barriers_bollards_square_bollard_kit30" 9 "assets/verda/urban/Cones & Barriers/Bollards/square_bollard.glb" 2237.3999 -28 -510 0.181769997 1.35214102 0.181769997 0 255 255 255 255 80 80 80 255 1
@@ -6605,10 +6591,10 @@ ASSET "creator_industrial_barrel_kit58" 9 "assets/verda/industrial/shacks/Barrel
 ASSET "creator_industrial_pallet_kit54" 9 "assets/verda/industrial/shacks/Pallet.glb" -582 0 -46.4000015 0.899999976 0.100000001 1.20000005 113 255 255 255 255 80 80 80 255 0
 ASSET "creator_industrial_barrel_kit59" 9 "assets/verda/industrial/shacks/Barrel.glb" -583.599976 0 -46.4000015 0.800000012 0.899999976 0.692799985 91 255 255 255 255 80 80 80 255 1
 ASSET "creator_industrial_pallet_kit55" 9 "assets/verda/industrial/shacks/Pallet.glb" -585.200012 0 -46.4000015 0.899999976 0.100000001 1.20000005 17 255 255 255 255 80 80 80 255 0
-ASSET "creator_urban_traffic_lights_street_light_kit313" 9 "assets/verda/urban/Traffic lights/street_light.glb" -500 0 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit314" 9 "assets/verda/urban/Traffic lights/street_light.glb" -540 0 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit315" 9 "assets/verda/urban/Traffic lights/street_light.glb" -580 0 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit316" 9 "assets/verda/urban/Traffic lights/street_light.glb" -620 0 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit313" 9 "assets/verda/urban/Traffic lights/street_light.glb" -500 0.150000006 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit314" 9 "assets/verda/urban/Traffic lights/street_light.glb" -540 0.150000006 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit315" 9 "assets/verda/urban/Traffic lights/street_light.glb" -580 0.150000006 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit316" 9 "assets/verda/urban/Traffic lights/street_light.glb" -620 0.150000006 -92.4000015 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_diesel_island_kit2" 4 "assets/verda/city/civic/diesel_island.glb" -612 0 -72 4 8.60000038 12 90 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_radio_station_popolko_kit1" 0 "assets/verda/city/civic/radio_station_popolko.glb" 21.1499996 0 -184.11499 18 34.3499985 11.1999998 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_radio_station_kantrio_kit1" 0 "assets/verda/city/civic/radio_station_kantrio.glb" -1801.7251 13.8896255 233.75 18 28.3500004 13.3999996 -90 255 255 255 255 80 80 80 255 1
@@ -6756,11 +6742,11 @@ ASSET "creator_urban_traffic_lights_street_light_kit409" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit410" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1386.74365 0.995186865 -618.415405 2.06061006 6.6078372 0.706260979 -179.47998 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit411" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1397.02051 1.52695262 -599.338013 2.06061006 6.6078372 0.706260979 -5.78508043 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit412" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1399.84277 3.58553314 -571.480591 2.06061006 6.6078372 0.706260979 -5.78508043 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit413" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1360.50854 6 -730.260071 2.06061006 6.6078372 0.706260979 -27.000082 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit413" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1360.50854 6.01999998 -730.260071 2.06061006 6.6078372 0.706260979 -27.000082 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit414" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1355.63782 6 -712.065674 2.06061006 6.6078372 0.706260979 152.999908 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit415" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1373.22034 6 -705.31189 2.06061006 6.6078372 0.706260979 -27.000082 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit415" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1373.22034 6.01999998 -705.31189 2.06061006 6.6078372 0.706260979 -27.000082 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit416" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1368.34961 6 -687.117493 2.06061006 6.6078372 0.706260979 152.999908 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit417" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1385.93201 6 -680.36377 2.06061006 6.6078372 0.706260979 -27.000082 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit417" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1385.93201 6.01999998 -680.36377 2.06061006 6.6078372 0.706260979 -27.000082 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit418" 9 "assets/verda/urban/Traffic lights/street_light.glb" -1381.0614 6 -662.169312 2.06061006 6.6078372 0.706260979 152.999908 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit419" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1402.76855 -1.41701853 492.524597 2.06061006 6.6078372 0.706260979 -37.1495857 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit420" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1374.922 1.80000341 539.135986 2.06061006 6.6078372 0.706260979 133.477646 255 255 255 255 80 80 80 255 1
@@ -6768,11 +6754,11 @@ ASSET "creator_urban_traffic_lights_street_light_kit421" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit422" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1320.36597 3.0304544 672.3573 2.06061006 6.6078372 0.706260979 178.522522 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit423" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1309.07263 3.10776329 689.836182 2.06061006 6.6078372 0.706260979 -10.8505259 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit424" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1303.80176 3.84150457 717.335571 2.06061006 6.6078372 0.706260979 -10.8505259 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit425" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1341.97473 6 563.571594 2.06061006 6.6078372 0.706260979 -23.9999695 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit426" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1347.79114 6 581.486145 2.06061006 6.6078372 0.706260979 156.000031 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit427" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1330.58618 6 589.150879 2.06061006 6.6078372 0.706260979 -23.9999695 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit428" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1336.40259 6 607.06543 2.06061006 6.6078372 0.706260979 156.000031 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit429" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1319.19751 6 614.730164 2.06061006 6.6078372 0.706260979 -23.9999695 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit425" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1341.97473 6.01999998 563.571594 2.06061006 6.6078372 0.706260979 -23.9999695 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit426" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1347.79114 6.01999998 581.486145 2.06061006 6.6078372 0.706260979 156.000031 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit427" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1330.58618 6.01999998 589.150879 2.06061006 6.6078372 0.706260979 -23.9999695 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit428" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1336.40259 6.01999998 607.06543 2.06061006 6.6078372 0.706260979 156.000031 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit429" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1319.19751 6.01999998 614.730164 2.06061006 6.6078372 0.706260979 -23.9999695 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit430" 9 "assets/verda/urban/Traffic lights/street_light.glb" -180.300003 0 -154 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit431" 9 "assets/verda/urban/Traffic lights/street_light.glb" -180.300003 0 -126 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit432" 9 "assets/verda/urban/Traffic lights/street_light.glb" -180.300003 0 -98 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
@@ -7011,11 +6997,11 @@ ASSET "creator_urban_traffic_lights_street_light_kit686" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit687" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2080 -13.3859634 -367.799988 2.06061006 6.6078372 0.706260979 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit688" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2108 -17.5614033 -367.799988 2.06061006 6.6078372 0.706260979 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit689" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2164 -25.912281 -367.799988 2.06061006 6.6078372 0.706260979 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit690" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2178 -28 -352.200012 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit691" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2192 -28 -367.799988 2.06061006 6.6078372 0.706260979 -90 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit692" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2206 -28 -352.200012 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit693" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2222.30005 -28 -388 2.06061006 6.6078372 0.706260979 -180 255 255 255 255 80 80 80 255 1
-ASSET "creator_urban_traffic_lights_street_light_kit694" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2205.69995 -28 -374 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit690" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2178 -27.8400002 -352.200012 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit691" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2192 -27.8400002 -367.799988 2.06061006 6.6078372 0.706260979 -90 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit692" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2206 -27.8400002 -352.200012 2.06061006 6.6078372 0.706260979 90 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit693" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2222.30005 -27.8400002 -388 2.06061006 6.6078372 0.706260979 -180 255 255 255 255 80 80 80 255 1
+ASSET "creator_urban_traffic_lights_street_light_kit694" 9 "assets/verda/urban/Traffic lights/street_light.glb" 2205.69995 -27.8400002 -374 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit695" 9 "assets/verda/urban/Traffic lights/street_light.glb" 1635.30005 6 -268 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit696" 9 "assets/verda/urban/Traffic lights/street_light.glb" 172.699997 6 1710 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit697" 9 "assets/verda/urban/Traffic lights/street_light.glb" 172.699997 6 1738 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
@@ -7622,8 +7608,6 @@ ASSET "creator_urban_traffic_lights_street_light_kit824" 9 "assets/verda/urban/T
 ASSET "creator_urban_traffic_lights_street_light_kit825" 9 "assets/verda/urban/Traffic lights/street_light.glb" 222 0 -259.800018 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit826" 9 "assets/verda/urban/Traffic lights/street_light.glb" 246 0 -259.800018 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_kit827" 9 "assets/verda/urban/Traffic lights/street_light.glb" 268 0 -259.800018 2.06061006 6.6078372 0.706260979 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_12_kit65" 5 "assets/verda/city/ground/intersection_12.glb" 366 0.0900000036 -280 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit66" 5 "assets/verda/city/ground/intersection_12.glb" 366 0.0900000036 -364 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_alley_block_68_kit7" 4 "assets/verda/city/ground/alley_block_68.glb" 406 0 -322 68 0.150000006 68 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_walkup_brown_mural_verda_kit2" 0 "assets/verda/city/north/walkup_brown_mural_verda.glb" 384.149994 0.150000006 -343.429993 16.2999992 21 19.1399994 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_north_three_flat_grey_1_kit12" 0 "assets/verda/city/north/three_flat_grey_1.glb" 396.299988 0.150000006 -342.5 7.80000019 12.1499996 22.6000004 0 255 255 255 255 80 80 80 255 1
@@ -7672,18 +7656,6 @@ ASSET "creator_kit_tree_885" 6 "" 450 0.150000006 -314 1 7 1 0 255 255 255 255 8
 ASSET "creator_kit_tree_886" 6 "" 462 0.150000006 -314 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_887" 6 "" 450 0.150000006 -302 1 7 1 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_kit_tree_888" 6 "" 462 0.150000006 -302 1 7 1 0 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_intersection_12_kit67" 5 "assets/verda/city/ground/intersection_12.glb" -200 -21.9099998 -2398 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit68" 5 "assets/verda/city/ground/intersection_12.glb" -200 -21.9099998 -2478 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit69" 5 "assets/verda/city/ground/intersection_12.glb" -120 -21.9099998 -2398 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit70" 5 "assets/verda/city/ground/intersection_12.glb" -120 -21.9099998 -2478 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit71" 5 "assets/verda/city/ground/intersection_12.glb" -40 -21.9099998 -2398 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit72" 5 "assets/verda/city/ground/intersection_12.glb" -40 -21.9099998 -2478 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit73" 5 "assets/verda/city/ground/intersection_12.glb" 40 -21.9099998 -2398 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit74" 5 "assets/verda/city/ground/intersection_12.glb" 40 -21.9099998 -2478 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit75" 5 "assets/verda/city/ground/intersection_12.glb" 120 -21.9099998 -2398 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit76" 5 "assets/verda/city/ground/intersection_12.glb" 120 -21.9099998 -2478 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit77" 5 "assets/verda/city/ground/intersection_12.glb" 200 -21.9099998 -2398 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
-ASSET "creator_city_intersection_12_kit78" 5 "assets/verda/city/ground/intersection_12.glb" 200 -21.9099998 -2478 12 0.100000001 12 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_transit_bus_stop_kit5" 9 "assets/verda/transit/bus_stop.glb" 49.2999992 -15.1621656 -2330 4.17000008 3.19000006 1.36000001 -90 255 255 255 255 80 80 80 255 1
 ASSET "creator_transit_concrete_kit13" 5 "assets/verda/transit/concrete.glb" 47.2000008 -15.0353413 -2327.8999 2 0.0599999987 0.810000002 -90 255 255 255 255 80 80 80 255 0
 ASSET "creator_transit_concrete_kit14" 5 "assets/verda/transit/concrete.glb" 47.2000008 -15.3302612 -2332.1001 2 0.0599999987 0.810000002 -90 255 255 255 255 80 80 80 255 0
@@ -21525,8 +21497,70 @@ ROAD 230.61145 0 1342.96985 242.176208 0 1399.14148 18.7999992 3
 ROAD 242.176208 0 1399.14148 250.251617 0 1438.36487 18.7999992 3
 ROAD 266.38385 0 1516.72156 276.870483 0 1567.65662 18.7999992 3
 ROAD 276.870483 0 1567.65662 288.435242 0 1623.82837 18.7999992 3
-ROAD 288.435242 0 1623.82837 300 0 1680 18.7999992 3
-ROAD 1624 0 -440 1571.63281 0 -420.604767 18.7999992 3
+ROAD 288.435242 0 1623.82837 288.814484 0 1625.58374 18.7999992 3
+ROAD 288.814484 0 1625.58374 289.227051 0 1627.33911 18.7999992 3
+ROAD 289.227051 0 1627.33911 289.669373 0 1629.09448 18.7999992 3
+ROAD 289.669373 0 1629.09448 290.137939 0 1630.84985 18.7999992 3
+ROAD 290.137939 0 1630.84985 290.62912 0 1632.60522 18.7999992 3
+ROAD 290.62912 0 1632.60522 291.139404 0 1634.3606 18.7999992 3
+ROAD 291.139404 0 1634.3606 291.665253 0 1636.11597 18.7999992 3
+ROAD 291.665253 0 1636.11597 292.203064 0 1637.87134 18.7999992 3
+ROAD 292.203064 0 1637.87134 292.749298 0 1639.62659 18.7999992 3
+ROAD 292.749298 0 1639.62659 293.300415 0 1641.38196 18.7999992 3
+ROAD 293.300415 0 1641.38196 293.852875 0 1643.13733 18.7999992 3
+ROAD 293.852875 0 1643.13733 294.403076 0 1644.8927 18.7999992 3
+ROAD 294.403076 0 1644.8927 294.947479 0 1646.64807 18.7999992 3
+ROAD 294.947479 0 1646.64807 295.482513 0 1648.40344 18.7999992 3
+ROAD 295.482513 0 1648.40344 296.004669 0 1650.15881 18.7999992 3
+ROAD 296.004669 0 1650.15881 296.510345 0 1651.91418 18.7999992 3
+ROAD 296.510345 0 1651.91418 296.996002 0 1653.66956 18.7999992 3
+ROAD 296.996002 0 1653.66956 297.458099 0 1655.42493 18.7999992 3
+ROAD 297.458099 0 1655.42493 297.893036 0 1657.1803 18.7999992 3
+ROAD 297.893036 0 1657.1803 298.297302 0 1658.93567 18.7999992 3
+ROAD 298.297302 0 1658.93567 298.667328 0 1660.69104 18.7999992 3
+ROAD 298.667328 0 1660.69104 298.999573 0 1662.44641 18.7999992 3
+ROAD 298.999573 0 1662.44641 299.290436 0 1664.20178 18.7999992 3
+ROAD 299.290436 0 1664.20178 299.536407 0 1665.95703 18.7999992 3
+ROAD 299.536407 0 1665.95703 299.733887 0 1667.7124 18.7999992 3
+ROAD 299.733887 0 1667.7124 299.879364 0 1669.46777 18.7999992 3
+ROAD 299.879364 0 1669.46777 299.969238 0 1671.22314 18.7999992 3
+ROAD 299.969238 0 1671.22314 300 0 1672.97852 18.7999992 3
+ROAD 300 0 1672.97852 300 0 1674.73389 18.7999992 3
+ROAD 300 0 1674.73389 300 0 1676.48926 18.7999992 3
+ROAD 300 0 1676.48926 300 0 1678.24463 18.7999992 3
+ROAD 300 0 1678.24463 300 0 1680 18.7999992 3
+ROAD 1624 0 -440 1622.36353 0 -440 18.7999992 3
+ROAD 1622.36353 0 -440 1620.72705 0 -440 18.7999992 3
+ROAD 1620.72705 0 -440 1619.09058 0 -440 18.7999992 3
+ROAD 1619.09058 0 -440 1617.4541 0 -440 18.7999992 3
+ROAD 1617.4541 0 -440 1615.81763 0 -439.948425 18.7999992 3
+ROAD 1615.81763 0 -439.948425 1614.18115 0 -439.797668 18.7999992 3
+ROAD 1614.18115 0 -439.797668 1612.54468 0 -439.553711 18.7999992 3
+ROAD 1612.54468 0 -439.553711 1610.9082 0 -439.222504 18.7999992 3
+ROAD 1610.9082 0 -439.222504 1609.27173 0 -438.809998 18.7999992 3
+ROAD 1609.27173 0 -438.809998 1607.63525 0 -438.322174 18.7999992 3
+ROAD 1607.63525 0 -438.322174 1605.99878 0 -437.765015 18.7999992 3
+ROAD 1605.99878 0 -437.765015 1604.3623 0 -437.14444 18.7999992 3
+ROAD 1604.3623 0 -437.14444 1602.72583 0 -436.466431 18.7999992 3
+ROAD 1602.72583 0 -436.466431 1601.08936 0 -435.736969 18.7999992 3
+ROAD 1601.08936 0 -435.736969 1599.45288 0 -434.962006 18.7999992 3
+ROAD 1599.45288 0 -434.962006 1597.81641 0 -434.147491 18.7999992 3
+ROAD 1597.81641 0 -434.147491 1596.17993 0 -433.299438 18.7999992 3
+ROAD 1596.17993 0 -433.299438 1594.54346 0 -432.423737 18.7999992 3
+ROAD 1594.54346 0 -432.423737 1592.90698 0 -431.526398 18.7999992 3
+ROAD 1592.90698 0 -431.526398 1591.27051 0 -430.613373 18.7999992 3
+ROAD 1591.27051 0 -430.613373 1589.63403 0 -429.690643 18.7999992 3
+ROAD 1589.63403 0 -429.690643 1587.99756 0 -428.76416 18.7999992 3
+ROAD 1587.99756 0 -428.76416 1586.36108 0 -427.839874 18.7999992 3
+ROAD 1586.36108 0 -427.839874 1584.72461 0 -426.923767 18.7999992 3
+ROAD 1584.72461 0 -426.923767 1583.08813 0 -426.02179 18.7999992 3
+ROAD 1583.08813 0 -426.02179 1581.45166 0 -425.139923 18.7999992 3
+ROAD 1581.45166 0 -425.139923 1579.81519 0 -424.284119 18.7999992 3
+ROAD 1579.81519 0 -424.284119 1578.17871 0 -423.460327 18.7999992 3
+ROAD 1578.17871 0 -423.460327 1576.54224 0 -422.67453 18.7999992 3
+ROAD 1576.54224 0 -422.67453 1574.90576 0 -421.932709 18.7999992 3
+ROAD 1574.90576 0 -421.932709 1573.26929 0 -421.240784 18.7999992 3
+ROAD 1573.26929 0 -421.240784 1571.63281 0 -420.604767 18.7999992 3
 ROAD 1571.63281 0 -420.604767 1519.26562 0 -401.209503 18.7999992 3
 ROAD 1519.26562 0 -401.209503 1489.33447 0 -390.12384 18.7999992 3
 ROAD 1414.31445 0 -362.338684 1362.16418 0 -343.023773 18.7999992 3
@@ -21655,7 +21689,38 @@ ROAD -1354.72961 0 344.621613 -1408.58374 0 357.697266 18.7999992 3
 ROAD -1408.58374 0 357.697266 -1414.80969 0 359.208923 18.7999992 3
 ROAD -1492.55115 0 378.084412 -1516.29187 0 383.848633 18.7999992 3
 ROAD -1516.29187 0 383.848633 -1570.14587 0 396.924316 18.7999992 3
-ROAD -1570.14587 0 396.924316 -1624 0 410 18.7999992 3
+ROAD -1570.14587 0 396.924316 -1571.82886 0 397.353119 18.7999992 3
+ROAD -1571.82886 0 397.353119 -1573.51172 0 397.81958 18.7999992 3
+ROAD -1573.51172 0 397.81958 -1575.1947 0 398.319702 18.7999992 3
+ROAD -1575.1947 0 398.319702 -1576.87769 0 398.849457 18.7999992 3
+ROAD -1576.87769 0 398.849457 -1578.56055 0 399.404816 18.7999992 3
+ROAD -1578.56055 0 399.404816 -1580.24353 0 399.981781 18.7999992 3
+ROAD -1580.24353 0 399.981781 -1581.92651 0 400.576324 18.7999992 3
+ROAD -1581.92651 0 400.576324 -1583.60938 0 401.184387 18.7999992 3
+ROAD -1583.60938 0 401.184387 -1585.29236 0 401.802002 18.7999992 3
+ROAD -1585.29236 0 401.802002 -1586.97534 0 402.42514 18.7999992 3
+ROAD -1586.97534 0 402.42514 -1588.6582 0 403.049744 18.7999992 3
+ROAD -1588.6582 0 403.049744 -1590.34119 0 403.671814 18.7999992 3
+ROAD -1590.34119 0 403.671814 -1592.02417 0 404.287354 18.7999992 3
+ROAD -1592.02417 0 404.287354 -1593.70703 0 404.892303 18.7999992 3
+ROAD -1593.70703 0 404.892303 -1595.39001 0 405.482666 18.7999992 3
+ROAD -1595.39001 0 405.482666 -1597.073 0 406.054413 18.7999992 3
+ROAD -1597.073 0 406.054413 -1598.75586 0 406.603546 18.7999992 3
+ROAD -1598.75586 0 406.603546 -1600.43884 0 407.126007 18.7999992 3
+ROAD -1600.43884 0 407.126007 -1602.1217 0 407.617767 18.7999992 3
+ROAD -1602.1217 0 407.617767 -1603.80469 0 408.07486 18.7999992 3
+ROAD -1603.80469 0 408.07486 -1605.48767 0 408.493225 18.7999992 3
+ROAD -1605.48767 0 408.493225 -1607.17053 0 408.868866 18.7999992 3
+ROAD -1607.17053 0 408.868866 -1608.85352 0 409.197723 18.7999992 3
+ROAD -1608.85352 0 409.197723 -1610.5365 0 409.47583 18.7999992 3
+ROAD -1610.5365 0 409.47583 -1612.21936 0 409.699127 18.7999992 3
+ROAD -1612.21936 0 409.699127 -1613.90234 0 409.863586 18.7999992 3
+ROAD -1613.90234 0 409.863586 -1615.58533 0 409.96524 18.7999992 3
+ROAD -1615.58533 0 409.96524 -1617.26819 0 410 18.7999992 3
+ROAD -1617.26819 0 410 -1618.95117 0 410 18.7999992 3
+ROAD -1618.95117 0 410 -1620.63416 0 410 18.7999992 3
+ROAD -1620.63416 0 410 -1622.31702 0 410 18.7999992 3
+ROAD -1622.31702 0 410 -1624 0 410 18.7999992 3
 ROAD 1500 0 0 1498.57239 0 65.4290848 18.7999992 3
 ROAD 1498.57239 0 65.4290848 1494.29211 0 130.733612 18.7999992 3
 ROAD 1494.29211 0 130.733612 1487.16736 0 195.789307 18.7999992 3
