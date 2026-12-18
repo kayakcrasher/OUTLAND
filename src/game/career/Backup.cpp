@@ -39,9 +39,9 @@ bool Backup::officer(int bot) const {
 std::string Backup::call(Vector3 player, double now, Vector3 station, float yaw, ai::BattleRoyaleBots& bots, ai::BotDrivers& drivers,
                          vehicles::VehicleSystem& cars, world::VerdaRegion& region) {
     if (ids_.empty()) return line("Dispatch: no units to send", "CB: nobody on the channel");
-    if (phase_ == BackupPhase::Driving) return line("Dispatch: backup is on its way - hold on", "CB: the brothers are rolling - hold on");
+    if (phase_ == BackupPhase::Driving) return line("Dispatch: backup is on its way - hold your position", "CB: the brothers are rolling - hold on");
     if (phase_ == BackupPhase::OnScene) return line("Backup is with you", "The brothers are with you");
-    if (now < ready_at_) return line("Dispatch: no units free - ", "CB: everyone's on a run - ") + std::to_string(static_cast<int>(std::ceil(ready_at_ - now))) + " s";
+    if (now < ready_at_) return line("Dispatch: all units committed - next free in ", "CB: everyone's on a run - ") + std::to_string(static_cast<int>(std::ceil(ready_at_ - now))) + " s";
     // On their feet at the station...
     for (std::size_t k = 0; k < ids_.size(); ++k) {
         const Vector3 at = ground(Vector3Add(station, {static_cast<float>(k) * 1.2F, 0, 0}), region);
@@ -66,9 +66,9 @@ std::string Backup::call(Vector3 player, double now, Vector3 station, float yaw,
     last_moved_ = now;
     last_seen_ = {1e9F, 0, 1e9F};
     until_ = now + stay;
-    if (driving) return line("Dispatch: backup rolling from the station - two officers", "CB: \"Breaker one-nine, a brother in trouble\" - two Kamionistoj rolling from the truck stop");
+    if (driving) return line("Dispatch: officer needs assistance - two units rolling from the station", "CB: \"Breaker one-nine, a brother in trouble\" - two Kamionistoj rolling from the truck stop");
     on_foot(player, station, bots, region);
-    return line("Dispatch: two officers on foot, right round the corner", "CB: two brothers on foot, right round the corner");
+    return line("Dispatch: two officers on foot nearby - they're coming to you", "CB: two brothers on foot, right round the corner");
 }
 
 void Backup::on_foot(Vector3 player, Vector3 from, ai::BattleRoyaleBots& bots, const world::VerdaRegion& region) {
@@ -93,7 +93,7 @@ std::string Backup::update(Vector3 player, double now, bool player_alive, bool f
         if (bot && bot->alive()) ++standing;
         if (drivers.ride_of(id)) riding = true;
     }
-    if (standing == 0) { dismiss(bots, now); return line("Your backup is down - dispatch will send more when it can", "The brothers are down - the CB will find more when it can"); }
+    if (standing == 0) { dismiss(bots, now); return line("Officers down - dispatch is sending medics and more units as soon as they're free", "The brothers are down - the CB will find more when it can"); }
     std::string said;
     if (phase_ == BackupPhase::Driving) {
         if (riding) {
@@ -127,7 +127,7 @@ std::string Backup::update(Vector3 player, double now, bool player_alive, bool f
         // Out of the car: on the scene.
         phase_ = BackupPhase::OnScene;
         until_ = now + stay;
-        said = line("Backup is here", "The brothers are here - truckers stick together");
+        said = line("Backup on scene: \"We've got you - tell us where you need us.\"", "The brothers are here - truckers stick together");
     }
     // The area they were called to. On foot there, the player has them at their side; a player
     // who drives off leaves them to it - they hold the area (one squad car to the area, that's it).
@@ -146,7 +146,7 @@ std::string Backup::update(Vector3 player, double now, bool player_alive, bool f
     } else {
         left_at_ = 0;
     }
-    if (now >= until_) { dismiss(bots, now); return line("Backup heads back to the station", "The brothers head back to the road"); }
+    if (now >= until_) { dismiss(bots, now); return line("Backup clears the scene: \"Good work. Radio us any time.\"", "The brothers head back to the road"); }
     return said;
 }
 

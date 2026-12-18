@@ -8,6 +8,8 @@
 #include "outland/engine/audio/GunAudio.hpp"
 #include "outland/game/combat/Grenades.hpp"
 #include "outland/game/combat/Sights.hpp"
+#include "outland/game/combat/Armour.hpp"
+#include "outland/game/cheats/CheatCodes.hpp"
 #include "outland/game/build/BuildMode.hpp"
 #include "outland/game/hud/Instruments.hpp"
 #include "outland/game/ai/BotDrivers.hpp"
@@ -596,6 +598,7 @@ void Renderer::run() {
 #endif
     bool inventory_open = false;
     std::string interaction_message;
+    game::cheats::CheatCodes cheat_codes;   // typed while playing (Explore)
     float interaction_remaining = 0.0F;
 
     game::HomeScreen home_screen;
@@ -1306,7 +1309,7 @@ void Renderer::run() {
     // foot soldiers' white shirt with the green hand, the officers' charcoal suit and green tie.
     // Every other gang in its own colours (gang_<n>_soldato/kapo): easy to pick out on the street.
     struct Outfits {
-        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{}, picolando{};   // picolando: the pizza clerks' red polo   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
+        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{}, picolando{}, super_cop{};   // picolando: the pizza clerks' red polo   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
         std::array<Texture2D,5> gang_soldato{},gang_kapo{};
         std::array<Texture2D,5> team{};   // La Verda Basballigo's jerseys (players and fans alike)
         ~Outfits() {
@@ -1334,6 +1337,7 @@ void Renderer::run() {
         outfits.clerk=load_outfit("assets/verda/characters/outfits/armilejo_clerk.png");
         outfits.picolando=load_outfit("assets/verda/characters/outfits/picolando_clerk.png");
         outfits.armo=load_outfit("assets/verda/characters/outfits/armo_shirt.png");
+        outfits.super_cop=load_outfit("assets/verda/characters/outfits/super_cop_suit.png");   // tools/generate_super_cop_suit.py
         for(int k=0;k<5;++k) outfits.team[static_cast<std::size_t>(k)]=load_outfit(TextFormat("assets/verda/characters/outfits/team_%d_jersey.png",k));
         for(int g=1;g<5;++g) {
             outfits.gang_soldato[static_cast<std::size_t>(g)]=load_outfit(TextFormat("assets/verda/characters/outfits/gang_%d_soldato.png",g));
@@ -1376,6 +1380,7 @@ void Renderer::run() {
         if(outfit=="verda_mano_soldato") return outfits.soldato.id;
         if(outfit=="verda_mano_kapo") return outfits.kapo.id;
         if(outfit=="armo_shirt") return outfits.armo.id;
+        if(outfit=="super_cop_suit") return outfits.super_cop.id;
         return 0U;
     };
     std::size_t signed_world=static_cast<std::size_t>(-1);
@@ -1858,17 +1863,20 @@ void Renderer::run() {
         if(everything) ok=(loot_session.save(weapons) || !loot_session.can_persist()) && ok;
         return ok;
     };
-    // Armour from the bag: the best vest carried soaks part of every bullet, blast and bite.
+    // Armour (game::combat::Armour): the best vest carried soaks part of every bullet, blast and
+    // bite; an officer on duty wears body armour; the Super Cop suit, worn, beats them all.
+    const auto super_cop_on=[&]{
+        return game_mode==game::GameMode::Explore && loot_session.economy().wearing==game::wardrobe::super_cop_look;
+    };
     const auto armour_level=[&]{
         if(game_mode==game::GameMode::DevLab) return 0;
         const auto& bag=loot_session.inventory();
-        if(game_mode==game::GameMode::Explore && career.on_duty()) return 2;   // an officer on duty wears body armour
-        return bag.count("vest_heavy")>0 ? 2 : bag.count("vest_light")>0 ? 1 : 0;
+        return game::combat::armour_level(bag.count("vest_light")>0,bag.count("vest_heavy")>0,bag.count("vest_tactical")>0,
+                                          game_mode==game::GameMode::Explore && career.on_duty(),super_cop_on());
     };
     const auto hurt_player=[&](float amount){
-        static constexpr float soak[]{0.0F,.30F,.45F};
         if(amount<=0) return;
-        player_health.damage(amount*(1-soak[armour_level()]));
+        player_health.damage(amount*(1-game::combat::armour_soak(armour_level())));
         if(amount>=1 && hurt_sound_wait<=0) {gun_audio.hurt(armour_level()>0);hurt_sound_wait=.15F;}
         haptics.hit_taken(amount);
     };
@@ -5617,6 +5625,31 @@ void Renderer::run() {
             loot_session.update(mode_session.terminal() ? 0.0F : dt,verda_region,loot_feet,weapons);
             if(game_mode==game::GameMode::Explore) {
                 if(economy.update(loot_session.economy(),dt,vehicle_paused)) loot_session.changed();
+                // Cheat codes (game::cheats): the letters typed, as they go by. The Windows PC game
+                // only (and the developers' builds, to test them).
+#if defined(_WIN32) || defined(OUTLAND_DEV_TOOLS)
+                for(int code=GetCharPressed();code!=0;code=GetCharPressed()) {
+                    const auto cheat=cheat_codes.type(code);
+                    // The code's letters are keys too (I opens the bag): a code that counts closes it.
+                    if(cheat!=game::cheats::Cheat::None && inventory_open) {inventory_open=false;input_system.cancel_controls();}
+                    switch(cheat) {
+                    case game::cheats::Cheat::SuperCop:
+                        if(wardrobe_catalogue.look(game::wardrobe::super_cop_look)) {
+                            game::wardrobe::give(loot_session.economy(),wardrobe_catalogue,game::wardrobe::super_cop_look);
+                            game::wardrobe::take_off_hat(loot_session.economy());
+                            loot_session.changed();
+                            interaction_message="CHEAT: SUPER COP - the suit is on (armour IV, -90%)";interaction_remaining=5;
+                        }
+                        break;
+                    case game::cheats::Cheat::Million:
+                        loot_session.economy().money+=game::cheats::million;
+                        loot_session.changed();
+                        interaction_message="CHEAT: MILIONULO - +1,000,000 kr";interaction_remaining=5;
+                        break;
+                    case game::cheats::Cheat::None: break;
+                    }
+                }
+#endif
                 if(store_open) {
                     const auto action=store_ui.input(wardrobe_catalogue,screen_width,screen_height,IsWindowFocused());
                     auto& state=loot_session.economy();
@@ -8063,6 +8096,17 @@ void Renderer::run() {
                         }
                     }
                     career.update(work);
+                    // Serĝento, halfway up the ranks: the Policio issues the Super Cop suit (once; the
+                    // officer's to keep, on or off the force).
+                    if(career.on_duty() && career.rank()>=game::wardrobe::super_cop_rank && wardrobe_catalogue.look(game::wardrobe::super_cop_look)
+                       && !game::wardrobe::owns(loot_session.economy(),wardrobe_catalogue,game::wardrobe::super_cop_look)) {
+                        game::wardrobe::give(loot_session.economy(),wardrobe_catalogue,game::wardrobe::super_cop_look);
+                        game::wardrobe::take_off_hat(loot_session.economy());
+                        loot_session.changed();
+                        interaction_message=std::string(game::career::chief_name)+": \"Congratulations, Serĝento. The Super Cop suit is yours - "
+                            "armour IV, VERDA POLICO on your back. Change at any Vestaĵejo Verda.\"";
+                        interaction_remaining=9;
+                    }
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_STRIKE=1: a brother calls a strike as soon as the depot is known.
                     if(static bool dev_strike=[]{const char* v=std::getenv("OUTLAND_DEV_STRIKE");return v && *v=='1';}();dev_strike && career.trucker() && work.depot_known) {
@@ -9318,7 +9362,7 @@ void Renderer::run() {
                 if(asset && type && asset->vehicle.mods[9]<2) {
                     auto seat=car_hips(*asset,*type);
                     const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
-                    const bool uniform=game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
+                    const bool uniform=game_mode==game::GameMode::Explore && career.on_duty() && !super_cop_on() && character_registry.find(police_uniform);
                     character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
                     characters::BodyPose body;body.seated=true;
                     astride(mine,*asset,*type,seat,body);
@@ -9831,7 +9875,7 @@ void Renderer::run() {
                 if(const auto* outfit=game::royale::cosmetic(br_progress.loadout.outfit))
                     if(const auto* l=wardrobe_catalogue.look(outfit->ref)) look=l;
             // On the force: the Policio's uniform, whatever is in the wardrobe.
-            const bool uniform=!store_open && game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
+            const bool uniform=!store_open && game_mode==game::GameMode::Explore && career.on_duty() && !super_cop_on() && character_registry.find(police_uniform);
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
             if(stand_seat.on) body.seated=true;   // in the stands
@@ -10186,8 +10230,12 @@ void Renderer::run() {
                 DrawText(held,24,screen_height-94+(19-size)/2,size,RAYWHITE);
             }
             DrawText(TextFormat("NADES %d",grenades.count()),222,screen_height-68,16,grenades.count()>0 ? Color{190,220,150,255} : GRAY);
-            if(const int armour=armour_level(); armour>0)
-                DrawText(armour==2 ? "ARMOUR II  -45%" : "ARMOUR I  -30%",200,screen_height-112,14,game::inventory::LootUI::rarity_color(armour==2 ? game::inventory::Rarity::Epic : game::inventory::Rarity::Rare));
+            if(const int armour=armour_level(); armour>0) {
+                const auto& tier=game::combat::armour_tiers[static_cast<std::size_t>(armour)];
+                DrawText(TextFormat("%s  -%d%%",tier.label,static_cast<int>(tier.soak*100+.5F)),200,screen_height-112,14,
+                         armour>=game::combat::super_cop_armour ? Color{90,220,120,255} :
+                         game::inventory::LootUI::rarity_color(armour>=2 ? game::inventory::Rarity::Epic : game::inventory::Rarity::Rare));
+            }
             if(weapons.available()) DrawText(game::combat::sight_info(sight).name,
                 200,screen_height-92,14,sight==game::combat::Sight::Iron ? GRAY : Color{235,120,110,255});
             if (weapons.unlimited()) DrawText("AMMO UNLIMITED - DEV LAB",24,screen_height-68,18,YELLOW);

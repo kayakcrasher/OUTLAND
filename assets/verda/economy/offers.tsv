@@ -37,6 +37,7 @@ general_scope_2x	general	scope_2x	90	36	3
 general_scope_4x	general	scope_4x	150	60	2
 general_vest_light	general	vest_light	120	48	2
 general_vest_heavy	general	vest_heavy	260	100	1
+general_vest_tactical	general	vest_tactical	2200	700	1
 general_backpack	general	backpack	70	30	4
 general_battery	general	battery	10	4	20
 general_lantern	general	lantern	40	15	5
@@ -189,6 +190,7 @@ guns_taser_cartridges	guns	taser_cartridges	40	15	20
 guns_frag_grenade	guns	frag_grenade	60	25	12
 guns_vest_light	guns	vest_light	300	120	4
 guns_vest_heavy	guns	vest_heavy	750	300	2
+guns_vest_tactical	guns	vest_tactical	1800	700	1
 guns_armo_plush	guns	armo_plush	45	15	10
 guns_armo_shirt	guns	armo_shirt	150	0	6
 grocery_water	grocery	water	6	2	60

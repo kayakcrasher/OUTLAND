@@ -193,9 +193,9 @@ bool RoutineCalls::dispatch(const Frame& frame, const std::vector<CallScene>& sc
             }
             if (kind == RoutineKind::TrafficStop) lesson_.push_back({novak, "Pulled over: walk up to him and USE - write the ticket, and he's on his way."});
             lesson_.push_back({novak, "Hands up? Walk up and USE to cuff him. Runs? Catch him - or wound him and he gives up."});
-            lesson_.push_back({novak, "If he pulls a gun, you may use lethal force. A suspect down is a suspect stopped."});
+            lesson_.push_back({novak, "If he pulls a gun, you may use lethal force - your safety and the public's come first. Mind the bystanders."});
             lesson_.push_back({novak, "Cuffed, he walks with you. Get in the car close by and he climbs in the back - the call's done."});
-            lesson_.push_back({novak, "Ten calls like this and the Chief will want you on the Gang Task Force."});
+            lesson_.push_back({novak, "Ten calls like this and the Chief will want you on the Gang Task Force. Any questions on the way, just ask me."});
         }
         return true;
     }

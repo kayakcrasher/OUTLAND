@@ -120,7 +120,7 @@ std::vector<int> Crew::update(const Frame& frame, ai::BattleRoyaleBots& bots, co
             partner_on_ = false;
             std::erase(aboard_, partner_);
             bots.set_hidden(partner_, true);
-            said = "Your partner is down - the desk will give you another";
+            said = "Officer down - your partner is in the medics' hands. The desk will pair you with another";
         }
     }
     if (!frame.alive) {

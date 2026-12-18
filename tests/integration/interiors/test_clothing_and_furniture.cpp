@@ -180,13 +180,13 @@ int main() {
         wardrobe::Catalogue catalogue;
         catalogue.build(registry);
         const auto civilians = registry.pool(outland::characters::CharacterPool::Civilian).size();
-        check(catalogue.looks().size() == civilians + 3, "every civilian body's clothes, the Green Hand's two and the Armo shirt");
+        check(catalogue.looks().size() == civilians + 4, "every civilian body's clothes, the Green Hand's two, the Armo shirt and the Super Cop suit");
         check(catalogue.hats().size() == 2, "the cattleman's hat and the campaign hat");
         std::set<std::string> ids;
         bool priced = true;
         for (const auto& look : catalogue.looks()) {
             ids.insert(look.id);
-            priced = priced && (look.id == catalogue.own_clothes() ? look.price == 0 : look.price >= 150);
+            priced = priced && (look.id == catalogue.own_clothes() || look.police ? look.price == 0 : look.price >= 150);
             check(registry.find(look.character) != nullptr, "every look is a real body");
             if (!look.outfit.empty()) check(std::filesystem::exists(std::string(OUTLAND_SOURCE_DIR) + "/" + wardrobe::outfit_path(look.outfit)), "outfit textures exist");
         }
@@ -228,6 +228,14 @@ int main() {
               state.money == before, "bought at Armilejo: yours and on");
         check(wardrobe::buy(state, catalogue, wardrobe::armo_shirt_look, false).starts_with("You put on"), "once yours, Vestaĵejo lets you wear it");
         check(wardrobe::give(state, catalogue, "look_nonsense").empty(), "nothing to give for an unknown look");
+        // The Super Cop suit: the Policio's, never sold; issued (given) at Serĝento, or by the cheat.
+        const auto* suit = catalogue.look(wardrobe::super_cop_look);
+        check(suit && suit->police && suit->character == wardrobe::super_cop_body && suit->outfit == "super_cop_suit", "the Super Cop suit is in the catalogue");
+        const auto cash = state.money;
+        check(wardrobe::buy(state, catalogue, wardrobe::super_cop_look, false).find("Serĝento") != std::string::npos &&
+              state.money == cash && !wardrobe::owns(state, catalogue, wardrobe::super_cop_look), "the suit is not for sale");
+        check(wardrobe::give(state, catalogue, wardrobe::super_cop_look).starts_with("You put on") &&
+              state.wearing == wardrobe::super_cop_look && state.money == cash, "issued: yours and on");
     }
     if (failures) return 1;
     std::cout << "[PASS] furniture in pubs and some homes; Vestaĵejo Verda and the wardrobe\n";

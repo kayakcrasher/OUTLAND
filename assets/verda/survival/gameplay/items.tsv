@@ -18,6 +18,7 @@ scope_2x	2x scope	utility	assets/verda/combat/scope_2x.glb	3	0.15	none	0		0		0	0
 scope_4x	4x scope	utility	assets/verda/combat/scope_4x.glb	3	0.18	none	0		0		0	0
 vest_light	Light vest (armour I)	utility	assets/verda/combat/vest_light.glb	1	0.74	none	0		0		0	0
 vest_heavy	Plate carrier (armour II)	utility	assets/verda/combat/vest_heavy.glb	1	0.78	none	0		0		0	0
+vest_tactical	Tactical armour (armour III)	utility	assets/verda/combat/vest_tactical.glb	1	0.86	none	0		0		0	0
 smg	VK45 SMG	weapon		1	0.6	equip	0	smg	0		0	0
 shotgun	VS12 shotgun	weapon		1	1	equip	0	shotgun	0		0	0
 sniper	VP7 sniper rifle	weapon		1	1.2	equip	0	sniper	0		0	0

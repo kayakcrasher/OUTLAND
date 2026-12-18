@@ -48,3 +48,35 @@ Status: generated, placed in the map, syntax-checked. **Not yet built or played*
 - **Downstairs.** The lobby and the public counter. Behind it the office (two desks, the radio set, the gun locker), two barred cells and a back door.
 - **Upstairs.** The squad room, the sergeant's office, lockers and a kitchenette, reached by the same kind of stair as the HQ's: two flights and a half landing.
 - **The garage**, open on the +X side: a flat roof on the station's wall, a back wall and a corner pier, a door through to the office. **The town's patrol car parks in it**, nose out to the street.
+
+## Armour and the Super Cop suit
+
+Status: in the game (game::combat::Armour, game::wardrobe::super_cop_look).
+
+| Tier | What | Soaks |
+|---|---|---|
+| I | Light vest (`vest_light`) | 30% |
+| II | Plate carrier (`vest_heavy`); every officer on duty wears one | 45% |
+| III | Tactical armour (`vest_tactical`): free at the station armory from Serĝento, 1,800 kr at Armilejo, 1,600 kr from a gang's gun man at rank 3 | 60% |
+| IV | The Super Cop suit, whenever it is worn | 90% |
+
+- **The Super Cop suit** (Superpolica kostumo) is an armoured body suit in deep navy on the uniformed officer's body (tools/generate_super_cop_suit.py).
+  - It has chest and back plates, a Verdan green stripe down each side and gloved hands.
+  - POLICO is on the chest; VERDA over POLICO and the Verdan flag are across the back.
+- **Unlocking it.** The Policio issues the suit when an officer makes Serĝento (rank 2 of the five, halfway up). The Chief hands it over, and it goes straight on.
+- **Keeping it.** It is the player's to keep. Vestaĵejo Verda lists it but never sells it. Worn on duty, it replaces the uniform.
+
+## Cheat codes (Explore, Windows PC only)
+
+The Windows PC game only; developer builds have them too, for testing. Type a code on the keyboard while playing. No box needs opening, and case doesn't matter (game::cheats::CheatCodes).
+
+- `SUPERPOLICO`: unlocks the Super Cop suit and puts it on at once.
+- `MILIONULO`: adds 1,000,000 kr.
+
+## How the Policio talks
+
+Officers are professional and helpful to the player, and to each other:
+- The Chief explains what to do next.
+- Dispatch says who is coming.
+- Backup checks in on arrival and on leaving.
+- Novak teaches by the book.

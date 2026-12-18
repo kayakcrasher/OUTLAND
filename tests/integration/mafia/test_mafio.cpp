@@ -256,7 +256,7 @@ int main() {
         backup.update(player, now, true, false, bots, drivers, cars, region);
     }
     backup.dismiss(bots, now);
-    check(!backup.active() && bots.hidden(officer->id()) && backup.call(player, now, station, 0, bots, drivers, cars, region).find("no units") != std::string::npos,
+    check(!backup.active() && bots.hidden(officer->id()) && backup.call(player, now, station, 0, bots, drivers, cars, region).find("all units committed") != std::string::npos,
           "home again, and dispatch needs a while before the next");
 
     // A patrol officer's routine calls (before the Gang Task Force): a domestic or a pharmacy

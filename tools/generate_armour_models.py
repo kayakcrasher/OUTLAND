@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the armour vests found as loot (assets/verda/combat/vest_light.glb, vest_heavy.glb):
-a light police-style vest and a heavy plate carrier with pouches and a collar. Vertex colours,
+"""Generate the armour vests found as loot (assets/verda/combat/vest_light.glb, vest_heavy.glb,
+vest_tactical.glb): a light police-style vest, a heavy plate carrier with pouches and a collar,
+and the tactical armour (armour III): ceramic plates front and back, shoulder guards, a groin
+flap, a high collar and a Verdan green band. Vertex colours,
 metres, lying flat as they would on the ground (front up). Used for pickups; the game applies
 the protection (game::combat::armour_reduction).
 
@@ -51,7 +53,33 @@ def vest_heavy():
     return m
 
 
-MODELS = {"vest_light": vest_light, "vest_heavy": vest_heavy}
+BLACK = (24, 28, 36, 255)
+CERAMIC = (64, 72, 88, 255)
+GREEN = (0, 140, 56, 255)
+
+
+def vest_tactical():
+    m = kit.Mesh()
+    m.box(-.27, .27, 0, .07, -.34, .08, BLACK)
+    m.box(-.25, .25, 0, .06, .10, .48, BLACK)
+    # The ceramic plates, raised on the front and back.
+    m.box(-.18, .18, .07, .10, -.24, .05, CERAMIC)
+    m.box(-.18, .18, .06, .09, .16, .42, CERAMIC)
+    for x in (-.19, .19):
+        m.box(x - .055, x + .055, .06, .085, .04, .14, STRAP)
+        m.box(x - .09, x + .09, .02, .07, .14, .24, BLACK)          # shoulder guards
+    for i in range(4):
+        x = -.165 + i * .11
+        m.box(x - .045, x + .045, .10, .14, -.31, -.20, STRAP)       # magazine pouches
+    m.box(-.10, .10, 0, .05, -.44, -.34, BLACK)                     # groin flap
+    m.box(-.15, .15, .07, .11, .00, .07, BLACK)                     # high collar
+    m.box(-.27, .27, .071, .08, -.19, -.17, GREEN)                  # the Verdan green band
+    for x in (-.29, .29):
+        m.box(x - .02, x + .02, 0, .07, -.30, .0, BLACK)
+    return m
+
+
+MODELS = {"vest_light": vest_light, "vest_heavy": vest_heavy, "vest_tactical": vest_tactical}
 
 if __name__ == "__main__":
     stale = []

@@ -261,7 +261,7 @@ bool ItemRegistry::load(const std::string &item_path, const std::string &table_p
 
 Rarity rarity_of(const std::string& item) {
     static const std::vector<std::pair<std::string_view, Rarity>> tiers{
-        {"sniper", Rarity::Epic}, {"scope_4x", Rarity::Epic}, {"vest_heavy", Rarity::Epic},
+        {"sniper", Rarity::Epic}, {"scope_4x", Rarity::Epic}, {"vest_heavy", Rarity::Epic}, {"vest_tactical", Rarity::Epic},
         {"smg", Rarity::Rare}, {"shotgun", Rarity::Rare}, {"scope_2x", Rarity::Rare}, {"vest_light", Rarity::Rare},
         {"antibiotics", Rarity::Rare}, {"backpack", Rarity::Rare},
         {"pistol", Rarity::Uncommon}, {"hunting_rifle", Rarity::Uncommon}, {"red_dot_sight", Rarity::Uncommon},

@@ -44,6 +44,11 @@ void Catalogue::build(const characters::CharacterRegistry& registry) {
         looks_.push_back({"look_verda_mano_kapo", "Kostumo de la Verda Mano", std::string(green_hand_body), "verda_mano_kapo", 2500, true});
         looks_.push_back({std::string(armo_shirt_look), "Ĉemizo de Armo", std::string(green_hand_body), "armo_shirt", 150, false, true});
     }
+    if (registry.find(std::string(super_cop_body))) {
+        Look suit{std::string(super_cop_look), "Superpolica kostumo", std::string(super_cop_body), "super_cop_suit", 0};
+        suit.police = true;
+        looks_.push_back(suit);
+    }
     hats_.push_back({"hat_cowboy", "Vakera ĉapelo", "assets/verda/ranch/cowboy_hat.glb", 150});
     hats_.push_back({"hat_campaign", "Kampanja ĉapelo", "assets/verda/ranch/trooper_hat.glb", 300});
 }
@@ -106,6 +111,7 @@ std::string buy(economy::EconomyState& state, const Catalogue& catalogue, std::s
     }
     if (look && look->green_hand && !green_hand_member) return "Only La Verda Mano wear the green hand";
     if (look && look->armilejo) return name + " is sold at Armilejo, the gun shops";
+    if (look && look->police) return name + " is issued by the Policio to its Serĝentoj";
     const int price = look ? look->price : hat->price;
     if (state.money < price) return "Not enough kronoj for " + name;
     if (state.wardrobe.size() >= 256) return "Your wardrobe is full";

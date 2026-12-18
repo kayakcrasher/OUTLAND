@@ -126,8 +126,9 @@ void StoreUI::draw(const Catalogue& catalogue, const economy::EconomyState& stat
     text(TextFormat("VESTOJ  %d / %d", look_ + 1, static_cast<int>(catalogue.looks().size())), 16, 100, 16, LIGHTGRAY, w, h);
     text(look.name.c_str(), 16, 124, 24, WHITE, w, h);
     const char* price = owned ? (on && on->id == look.id ? "You have it on" : "Yours") :
-        look.green_hand && !member ? "La Verda Mano only" : TextFormat("%d kr", look.price);
-    text(price, 16, 158, 20, owned ? Color{140, 220, 150, 255} : look.green_hand && !member ? Color{230, 120, 110, 255} : GOLD, w, h);
+        look.police ? "Policio - earned at Serĝento" : look.green_hand && !member ? "La Verda Mano only" : TextFormat("%d kr", look.price);
+    const bool barred = !owned && (look.police || (look.green_hand && !member));
+    text(price, 16, 158, 20, owned ? Color{140, 220, 150, 255} : barred ? Color{230, 120, 110, 255} : GOLD, w, h);
     label(button(0, w, h), "<", Color{40, 50, 44, 255}, WHITE);
     label(button(1, w, h), ">", Color{40, 50, 44, 255}, WHITE);
     label(button(2, w, h), owned ? "WEAR / ENTER" : "BUY / ENTER", green, WHITE);

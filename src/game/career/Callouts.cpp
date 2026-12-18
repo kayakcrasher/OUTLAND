@@ -136,14 +136,14 @@ bool Callouts::dispatch(const Frame& frame, const std::vector<CallScene>& scenes
             partner_wanted_ = true;
             const std::string what = scene.shop ? "a robbery at " + scene.place + " in " + scene.town : "shots fired at a house in " + scene.town;
             lesson_ = {
-                {"Officer Novak", "Our first call, partner - " + what + ". Two " + gang_name + ". Let's go."},
+                {"Officer Novak", "Our first call, partner - " + what + ". Two " + gang_name + ". Stay with me and we'll do it by the book."},
                 {"Officer Novak", "Look for the shirts: the " + gang_name + " wear " + shirts(gang) + ". And the car - a " + look_ + ", plate " + plate_ + "."},
                 {"Officer Novak", "It's on the compass. When they see us coming they'll run for it."},
                 {"Officer Novak", "Get on their bumper with the lights on (L) and stay there - they'll pull over."},
                 {"Officer Novak", "Out of the car, most of them put their hands up. Walk up and USE to cuff them."},
                 {"Officer Novak", "One runs? Chase him down - catch him and he gives up. Don't shoot unless they do."},
                 {"Officer Novak", "Cuffed, they walk with you. Get in the car with them close and they climb in the back."},
-                {"Officer Novak", "Then the state prison: drive up to the gate and the guards take them. Easy."},
+                {"Officer Novak", "Then the state prison: drive up to the gate and the guards take them from there. I've got your back the whole way."},
             };
         }
         return true;

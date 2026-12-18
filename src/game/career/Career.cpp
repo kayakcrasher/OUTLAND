@@ -342,7 +342,7 @@ std::string Career::chief_talk(bool& issue) {
                        "Every garrison, every town. Drive them into the sea.";
     }
     if (state_.side != Side::Police) {
-        if (state_.record) return chief + "I know your record. Get out of my station before I remember your face.";
+        if (state_.record) return chief + "I've seen your record, and I can't put a badge on anyone with a crime on file. If you need help, the front desk is open to every Verdan.";
         return chief + "Our people are becoming lawless. Verda needs officers - sign up at any station, then come and see me.";
     }
     switch (state_.police_stage) {
@@ -353,7 +353,8 @@ std::string Career::chief_talk(bool& issue) {
                            "our sovereignty is at stake. Nobody wears my badge until they can shoot straight - "
                            "the range is downstairs, in the basement. Qualify on all three drills, then report back.";
         case PoliceStage::Training:
-            return chief + "Not yet. Three drills on the range downstairs, all qualified. Pistol, rifle, then the movers.";
+            return chief + "Not yet, Kadeto. Three drills on the range downstairs, all qualified: pistol, rifle, then the movers. "
+                           "The range officer will talk you through them - ask her anything.";
         case PoliceStage::Graduated: {
             state_.police_stage = PoliceStage::Serving;
             job_ = {};
@@ -361,7 +362,8 @@ std::string Career::chief_talk(bool& issue) {
             issue = true;
             if (state_.respect < 15) gain(15 - state_.respect);
             return chief + "The range says you'll do. Patrolano now - and you get the Interceptor out front. "
-                           "L works the lights. The radio is yours.";
+                           "L works the lights, and the radio is yours. Nobody here works alone: "
+                           "call for backup whenever you need it, and answer when a colleague needs you.";
         }
         case PoliceStage::Serving: break;
     }
@@ -376,7 +378,8 @@ std::string Career::chief_talk(bool& issue) {
         }
         const int left = task_force_calls - state_.routine_done;
         return chief + "The Gang Task Force takes officers who've done the ordinary work first. Patrols, domestics, drunk drivers, "
-                       "pharmacy jobs - " + std::to_string(left) + (left == 1 ? " more call" : " more calls") + ", then come and see me.";
+                       "pharmacy jobs - " + std::to_string(left) + (left == 1 ? " more call" : " more calls") + ", then come and see me. "
+                       "Take a partner from the desk if you want one; Officer Novak knows the work.";
     }
     if (verda_clean_) return chief + "The gangs are gone. Verda is free, and it stays ours - you did that. Komisaro suits you.";
     if (campaign_left_ > 0) {
@@ -389,9 +392,9 @@ std::string Career::chief_talk(bool& issue) {
     }
     if (campaign_left_ == 0) return chief + "The towns are clean. Now Verda City: bring them down, every one. Then Verda is a nation again.";
     if (rank() >= 3) return chief + "Leŭtenanto. Verda sleeps better with you on the street. Keep it that way.";
-    if (job_.kind != JobKind::None) return chief + "You have a call. Why are you standing in my office?";
+    if (job_.kind != JobKind::None) return chief + "You have a call waiting - it's on your compass. If it gets heavy, radio for backup; someone will come.";
     if (talk % 2 == 1) return chief + "Every gang town is a door left open to whoever wants this island. We keep them shut.";
-    return chief + "Keep your radio on, and keep your nose clean. One crime on duty and the badge is mine.";
+    return chief + "Keep your radio on and look out for each other out there. And remember: a crime on duty costs you the badge.";
 }
 
 std::string Career::boss_talk(int gang, bool member, bool ruled, bool occupied, int line) {
