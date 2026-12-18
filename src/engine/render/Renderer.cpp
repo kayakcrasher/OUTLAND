@@ -114,6 +114,7 @@
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/foliage/FoliageSystem.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/physics/StaticGeometry.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 
 #include "outland/game/culture/SignRenderer.hpp"
@@ -338,6 +339,59 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
     });
 }
 
+// The island's model-backed static assets in a compact list (about 20,000 on Verda): the frame's
+// distance and view tests read 32 bytes each instead of whole WorldAssets with their strings, and
+// the harbour's timetabled pieces and the vehicles (they move) are never in it. Same order as the
+// region, so models are drawn in the order they always were. Rebuilt when the region's vectors
+// change or on WorldCollision::invalidate_index(); a rolling check (an eighth a frame) catches
+// anything moved or reshaped in place without it.
+class DrawableAssets {
+public:
+    struct Item { Vector3 position; Vector3 size; bool wall; const world::WorldAsset* asset; };
+    const std::vector<Item>& items(const world::VerdaRegion& region) {
+        if (region_ != &region || signature_ != signature_of(region) || generation_ != world::physics::static_geometry_generation())
+            rebuild(region);
+        else if (!items_.empty()) {
+            const std::size_t n = std::max<std::size_t>(256, items_.size() / 8);
+            for (std::size_t k = 0; k < n; ++k, ++cursor_) {
+                if (cursor_ >= items_.size()) cursor_ = 0;
+                if (!matches(items_[cursor_])) {rebuild(region); break;}
+            }
+        }
+        return items_;
+    }
+private:
+    static bool drawable(const world::WorldAsset& asset) {
+        if (!asset.vehicle.definition.empty() || asset.model_path.empty()) return false;
+        // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
+        return !(asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
+                 asset.model_path.ends_with("civic/cattle_gangway.glb"));
+    }
+    static bool matches(const Item& item) {
+        const auto& a = *item.asset;
+        return a.position.x == item.position.x && a.position.y == item.position.y && a.position.z == item.position.z &&
+               a.size.x == item.size.x && a.size.y == item.size.y && a.size.z == item.size.z &&
+               (a.type == world::AssetType::Wall) == item.wall && drawable(a);
+    }
+    static std::size_t signature_of(const world::VerdaRegion& region) {
+        std::size_t h = region.settlements().size();
+        for (const auto& town : region.settlements())
+            h = (h * 1000003 + town.assets.size()) * 31 + reinterpret_cast<std::uintptr_t>(town.assets.data());
+        return h;
+    }
+    void rebuild(const world::VerdaRegion& region) {
+        region_ = &region; signature_ = signature_of(region); generation_ = world::physics::static_geometry_generation();
+        items_.clear(); cursor_ = 0;
+        for (const auto& town : region.settlements())
+            for (const auto& asset : town.assets)
+                if (drawable(asset)) items_.push_back({asset.position, asset.size, asset.type == world::AssetType::Wall, &asset});
+    }
+    const world::VerdaRegion* region_{nullptr};
+    std::size_t signature_{0}, cursor_{0};
+    unsigned generation_{0};
+    std::vector<Item> items_;
+};
+
 void draw_model_backed_world_assets(
     const world::VerdaRegion& region,
     const Vector3& camera_position,
@@ -347,68 +401,28 @@ void draw_model_backed_world_assets(
 ) {
     // `reach` stretches the distance for buildings (high above the island in the drop).
     const float max_distance = 320.0F * std::clamp(reach, 1.0F, 3.0F);
-    const float max_distance_sq =
-        max_distance * max_distance;
-
-    for (
-        const world::Settlement& settlement :
-        region.settlements()
-    ) {
-        for (
-            const world::WorldAsset& asset :
-            settlement.assets
-        ) {
-            if (!asset.vehicle.definition.empty() || asset.model_path.empty()) {
-                continue;
-            }
-            // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
-            if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
-                asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
-
-            const float dx =
-                asset.position.x - camera_position.x;
-
-            const float dy =
-                asset.position.y - camera_position.y;
-
-            const float dz =
-                asset.position.z - camera_position.z;
-
-            const float distance_sq =
-                dx * dx +
-                dy * dy +
-                dz * dz;
-
-            // Small props fade out early (a phone cannot afford a draw call per distant bollard);
-            // building pieces keep long range so a modular building never comes apart at a distance.
-            const float extent = std::max({asset.size.x, asset.size.y, asset.size.z});
-            const float reach = asset.type == world::AssetType::Wall || extent > 8.0F ? max_distance :
-                std::clamp(55.0F + extent * 12.0F, 55.0F, max_distance);
-            if (distance_sq > max_distance_sq || distance_sq > reach * reach) {
-                continue;
-            }
-
-            if(!view.sphere({asset.position.x,asset.position.y+asset.size.y*.5F,asset.position.z},
-                std::max(2.0F,Vector3Length(asset.size)))) continue;
-            Model* model =
-                get_world_asset_model(
-                    asset.model_path, registry
-                );
-
-            if (model == nullptr) {
-                continue;
-            }
-
-            ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
-            DrawModelEx(
-                *model,
-                asset.position,
-                {0.0F, 1.0F, 0.0F},
-                asset.rotation_y + (registry.find_model(asset.model_path) ? registry.find_model(asset.model_path)->facing_degrees : 0.0F),
-                {1.0F, 1.0F, 1.0F},
-                WHITE
-            );
-        }
+    const float max_distance_sq = max_distance * max_distance;
+    static DrawableAssets drawables;
+    for (const auto& item : drawables.items(region)) {
+        const float dx = item.position.x - camera_position.x;
+        const float dy = item.position.y - camera_position.y;
+        const float dz = item.position.z - camera_position.z;
+        const float distance_sq = dx * dx + dy * dy + dz * dz;
+        if (distance_sq > max_distance_sq) continue;
+        // Small props fade out early (a phone cannot afford a draw call per distant bollard);
+        // building pieces keep long range so a modular building never comes apart at a distance.
+        const float extent = std::max({item.size.x, item.size.y, item.size.z});
+        const float near = item.wall || extent > 8.0F ? max_distance : std::clamp(55.0F + extent * 12.0F, 55.0F, max_distance);
+        if (distance_sq > near * near) continue;
+        if (!view.sphere({item.position.x, item.position.y + item.size.y * .5F, item.position.z},
+                         std::max(2.0F, Vector3Length(item.size)))) continue;
+        const world::WorldAsset& asset = *item.asset;
+        Model* model = get_world_asset_model(asset.model_path, registry);
+        if (model == nullptr) continue;
+        ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
+        const auto* character = registry.find_model(asset.model_path);
+        DrawModelEx(*model, asset.position, {0.0F, 1.0F, 0.0F},
+                    asset.rotation_y + (character ? character->facing_degrees : 0.0F), {1.0F, 1.0F, 1.0F}, WHITE);
     }
 }
 

@@ -1,4 +1,5 @@
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/physics/StaticGeometry.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 
@@ -121,7 +122,6 @@ struct AssetIndex {
     std::vector<const WorldAsset*> moving;
     static std::int64_t key(int x, int z) { return (static_cast<std::int64_t>(x) << 32) ^ static_cast<std::uint32_t>(z); }
 };
-unsigned index_generation = 1;
 std::size_t signature_of(const VerdaRegion& region) {
     std::size_t signature = region.settlements().size();
     for (const auto& town : region.settlements()) {
@@ -134,8 +134,8 @@ std::size_t signature_of(const VerdaRegion& region) {
 AssetIndex& asset_index(const VerdaRegion& region) {
     static AssetIndex index;
     const auto signature = signature_of(region);
-    if (index.region == &region && index.signature == signature && index.generation == index_generation) return index;
-    index.region = &region; index.signature = signature; index.generation = index_generation;
+    if (index.region == &region && index.signature == signature && index.generation == static_geometry_generation()) return index;
+    index.region = &region; index.signature = signature; index.generation = static_geometry_generation();
     index.cells.clear(); index.moving.clear();
     for (const auto& town : region.settlements()) for (const auto& asset : town.assets) {
         if (!asset.vehicle.definition.empty()) {index.moving.push_back(&asset); continue;}
@@ -189,8 +189,7 @@ Post post_of(const WorldAsset& asset) {
 }
 }
 
-void WorldCollision::invalidate_index() { ++::outland::world::physics::index_generation; }
-unsigned WorldCollision::index_generation() { return ::outland::world::physics::index_generation; }
+void WorldCollision::invalidate_index() { ++static_geometry_generation(); }
 
 bool WorldCollision::vehicle_footprint_blocked(
     const Vector3 centre,

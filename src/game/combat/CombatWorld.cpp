@@ -1,7 +1,7 @@
 #include "outland/game/combat/CombatWorld.hpp"
 #include "outland/world/assets/VerdaGeometry.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
-#include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/physics/StaticGeometry.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
 #include <cmath>
@@ -154,7 +154,7 @@ struct CombatWorld::SegmentIndex {
 
     void rebuild(const world::VerdaRegion& from) {
         region = &from; signature = signature_of(from); stale = false; cursor = 0;
-        generation = world::physics::WorldCollision::index_generation();
+        generation = world::physics::static_geometry_generation();
         entries.clear(); squares.clear(); always.clear(); items.clear(); offsets.clear();
         float lo_x = std::numeric_limits<float>::max(), lo_z = lo_x, hi_x = -lo_x, hi_z = -lo_x;
         const auto& towns = from.settlements();
@@ -197,7 +197,7 @@ struct CombatWorld::SegmentIndex {
         }
     }
     void ensure(const world::VerdaRegion& from) {
-        if (region != &from || stale || signature != signature_of(from) || generation != world::physics::WorldCollision::index_generation()) {
+        if (region != &from || stale || signature != signature_of(from) || generation != world::physics::static_geometry_generation()) {
             rebuild(from); checked_epoch = epoch; return;
         }
         if (checked_epoch != epoch) {checked_epoch = epoch; verify_slice(); if (stale) rebuild(from);}

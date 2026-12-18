@@ -5,6 +5,7 @@
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
+#include <string_view>
 namespace outland::game::vehicles {
 enum class VehicleZone { Body, Window, Engine, Tire0, Tire1, Tire2, Tire3, Occupant };
 struct VehicleInput {
@@ -100,11 +101,11 @@ class VehicleSystem {
     // Its controls are applied every update until cleared; it never sleeps while set.
     void set_autopilot(std::string_view id, VehicleInput input) { autopilot_[std::string(id)] = input; }
     void clear_autopilot(std::string_view id) { autopilot_.erase(std::string(id)); }
-    bool autopiloted(std::string_view id) const { return autopilot_.contains(std::string(id)); }
+    bool autopiloted(std::string_view id) const { return autopilot_.contains(id); }
     // What an autopiloted vehicle's driver is asking for (nullptr: nobody), and what the player
     // asked for at the last update (the engine's sound follows the throttle).
     const VehicleInput *autopilot(std::string_view id) const {
-        const auto it = autopilot_.find(std::string(id));
+        const auto it = autopilot_.find(id);
         return it == autopilot_.end() ? nullptr : &it->second;
     }
     const VehicleInput &driver_input() const { return input_; }
@@ -112,7 +113,7 @@ class VehicleSystem {
     // Pulled over (the police have a driver stopped): an autopiloted vehicle brakes and stays put
     // whatever its driver asks for, until released.
     void hold(std::string_view id, bool on) { if (on) held_.insert(std::string(id)); else held_.erase(std::string(id)); }
-    bool held(std::string_view id) const { return held_.contains(std::string(id)); }
+    bool held(std::string_view id) const { return held_.contains(id); }
     // A no-entry rule for a move (vehicle id, from, to, yaw): true refuses it, as a wall would.
     void bind_barrier(std::function<bool(std::string_view, Vector3, Vector3, float)> barrier) { barrier_ = std::move(barrier); }
     // What a car drives on at (x, z), coming from height `from`: the terrain unless something says
@@ -136,7 +137,7 @@ class VehicleSystem {
     bool glide(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw,
                float speed, float steering, float dt);
     void release(std::string_view id) { kinematic_.erase(std::string(id)); }
-    bool kinematic(std::string_view id) const { return kinematic_.contains(std::string(id)); }
+    bool kinematic(std::string_view id) const { return kinematic_.contains(id); }
     void bind_occupant_damage(std::function<void(float)> damage) {
         occupant_damage_ = std::move(damage);
     }
@@ -172,14 +173,16 @@ class VehicleSystem {
     // The vehicles' assets by id: pointers into the settlements' asset lists. Anything that adds
     // or erases assets elsewhere (a build, the patrol outposts) moves them, so the lists' layout
     // when it was made is kept and the index is made again when it no longer matches.
-    mutable std::unordered_map<std::string, world::WorldAsset *> assets_;
+    // (Looked up by string_view without building a std::string each time.)
+    struct IdHash { using is_transparent = void; std::size_t operator()(std::string_view id) const { return std::hash<std::string_view>{}(id); } };
+    mutable std::unordered_map<std::string, world::WorldAsset *, IdHash, std::equal_to<>> assets_;
     mutable std::vector<std::pair<const void *, std::size_t>> asset_layout_;
     void index_assets(world::VerdaRegion &region) const;
     [[nodiscard]] bool index_current(const world::VerdaRegion &region) const;
-    std::unordered_map<std::string, VehicleInput> autopilot_;
+    std::unordered_map<std::string, VehicleInput, IdHash, std::equal_to<>> autopilot_;
     VehicleInput input_{};
-    std::unordered_set<std::string> kinematic_;
-    std::unordered_set<std::string> held_;
+    std::unordered_set<std::string, IdHash, std::equal_to<>> kinematic_;
+    std::unordered_set<std::string, IdHash, std::equal_to<>> held_;
     std::function<bool(std::string_view, Vector3, Vector3, float)> barrier_;
     std::function<float(Vector3, float)> surface_;
 };

@@ -18,9 +18,8 @@ public:
 
     // The static-asset spatial index rebuilds itself when assets are added or removed; call this
     // after moving or reshaping assets in place (Creator move/rotate, undo, load).
+    // (Bumps static_geometry_generation(), which CombatWorld's and the renderer's indexes follow.)
     static void invalidate_index();
-    // Bumped by invalidate_index(): other static-geometry indexes (CombatWorld's) follow it.
-    static unsigned index_generation();
 
     // Shared occupancy query for collision and vegetation exclusion.
     static bool blocked(

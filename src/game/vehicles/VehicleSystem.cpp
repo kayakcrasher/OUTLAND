@@ -75,10 +75,10 @@ static bool still_there(const world::VerdaRegion &region, const world::WorldAsse
 world::WorldAsset *VehicleSystem::asset(world::VerdaRegion &r, std::string_view id) const {
     if (owner_ == &r && !index_current(r)) index_assets(r);
     if (owner_ == &r) {
-        auto found = assets_.find(std::string(id));
+        auto found = assets_.find(id);
         if (found != assets_.end() && !still_there(r, found->second, id)) {
             index_assets(r);
-            found = assets_.find(std::string(id));
+            found = assets_.find(id);
         }
         return found == assets_.end() ? nullptr : found->second;
     }
@@ -92,10 +92,10 @@ const world::WorldAsset *VehicleSystem::asset(const world::VerdaRegion &r,
                                               std::string_view id) const {
     if (owner_ == &r && !index_current(r)) index_assets(*owner_);
     if (owner_ == &r) {
-        auto found = assets_.find(std::string(id));
+        auto found = assets_.find(id);
         if (found != assets_.end() && !still_there(r, found->second, id)) {
             index_assets(*owner_);
-            found = assets_.find(std::string(id));
+            found = assets_.find(id);
         }
         return found == assets_.end() ? nullptr : found->second;
     }
