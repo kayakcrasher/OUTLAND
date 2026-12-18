@@ -201,6 +201,7 @@ add_library(
     src/game/life/LifeTypes.cpp
     src/game/life/LifePopulation.cpp
     src/game/life/WalkingMan.cpp
+    src/game/life/Roadhouse.cpp
     src/game/life/Verdans.cpp
     src/game/ranch/Ranches.cpp
     src/game/freight/Freight.cpp
@@ -951,6 +952,10 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_campaign_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_campaign_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_campaign_tests COMMAND outland_campaign_tests)
+    add_executable(outland_roadhouse_tests tests/unit/life/test_roadhouse.cpp src/game/life/Roadhouse.cpp)
+    target_include_directories(outland_roadhouse_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+    target_compile_options(outland_roadhouse_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_roadhouse_tests COMMAND outland_roadhouse_tests)
     add_executable(outland_chapters_tests tests/unit/campaign/test_chapters.cpp src/game/campaign/Campaign.cpp src/game/campaign/Chapters.cpp)
     target_include_directories(outland_chapters_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_chapters_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

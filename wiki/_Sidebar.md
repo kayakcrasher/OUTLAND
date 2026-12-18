@@ -31,6 +31,7 @@
 - [[Supra Sovaĝejo|Supra-Sovagejo]]
 - [[Borda Vojo|Borda-Vojo]]
 - [[Fajrejo]]
+- [[La Ringo|La-Ringo]]
 
 **National History and Brotherhoods**
 
@@ -48,6 +49,7 @@
 - [[Verdan Culture|Verdan-Culture]]
 - [[La Lumturistoj|La-Lumturistoj]]
 - [[Verdan Architecture|Verdan-Architecture]]
+- [[Flag of Verda|Flag-of-Verda]]
 - [[Armo]]
 
 ---

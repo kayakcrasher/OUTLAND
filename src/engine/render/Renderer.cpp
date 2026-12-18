@@ -28,6 +28,7 @@
 #include "outland/game/career/TrainingCamp.hpp"
 #include "outland/game/career/CampRenderer.hpp"
 #include "outland/game/life/WalkingMan.hpp"
+#include "outland/game/life/Roadhouse.hpp"
 #include "outland/game/ranch/Ranches.hpp"
 #include "outland/game/freight/Freight.hpp"
 #include "outland/game/towing/Towing.hpp"
@@ -786,6 +787,12 @@ void Renderer::run() {
     // The street under the line (read once the island is laid out).
     const auto levita_street=[]{static const float street=world::terrain::TerrainHeight::sample(0,0);return street;};
     characters::AnimationController bus_rider_pose;   // the people sitting on the buses
+    // La Ringo's staff and diners, one bar and grill a rest area (game::life::Roadhouse): run only
+    // while you are near, from the hour you get there.
+    std::vector<game::life::Roadhouse> roadhouses;
+    std::vector<bool> roadhouse_open;
+    std::vector<std::vector<characters::AnimationController>> roadhouse_gaits;
+    characters::AnimationController roadhouse_sit_pose;
     characters::AnimationController train_rider_pose; // and on La Levita's platforms and trains
     // Ŝtata Malliberejo, the state prison (world::layout::prison_*): a point in its frame (x across,
     // z from the gate (-) to the back), on the ground; and the time an inmate gets out (-1: free).
@@ -10523,6 +10530,52 @@ void Renderer::run() {
             const auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,scale);
             characters::BodyPose sitting;sitting.seated=true;
             character_renderer.draw(bus.driver,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&bus_drivers[i],sitting);
+        }
+        // La Ringo: the bartenders, the cooks, the waitresses and the diners (game::life::Roadhouse).
+        if(!island_life.empty() && game_mode==game::GameMode::Explore) {
+            const auto& rests=world::highways::rest_areas();
+            if(roadhouses.size()!=rests.size()) {roadhouses.assign(rests.size(),{});roadhouse_open.assign(rests.size(),false);roadhouse_gaits.assign(rests.size(),{});}
+            roadhouse_sit_pose.advance(characters::AnimationAction::Idle,dt,0);
+            const float hour=island_life.clock().hour();
+            for(std::size_t r=0;r<rests.size();++r) {
+                const auto& rest=rests[r];
+                const float far=Vector3DistanceSqr({rest.building.x,camera.position.y,rest.building.z},camera.position);
+                if(far>260*260) {roadhouse_open[r]=false;continue;}   // (out of sight: it starts afresh when you come back)
+                auto& house=roadhouses[r];
+                if(!roadhouse_open[r]) {house.start(1301U+static_cast<std::uint32_t>(island_life.clock().day())*31U+static_cast<std::uint32_t>(r)*7919U,hour);roadhouse_open[r]=true;roadhouse_gaits[r].clear();}
+                house.update(vehicle_paused ? 0.0F : dt,hour);
+                if(far>140*140) continue;
+                const float a=rest.building_yaw*DEG2RAD,ca=std::cos(a),sa=std::sin(a);
+                const float base=world::terrain::TerrainHeight::sample(rest.building.x,rest.building.z);
+                const auto world_at=[&](Vector3 l){return Vector3{rest.building.x+l.x*ca+l.z*sa,base+l.y,rest.building.z-l.x*sa+l.z*ca};};
+                const auto& actors=house.actors();
+                auto& gaits=roadhouse_gaits[r];
+                if(gaits.size()<actors.size()) gaits.resize(actors.size()+8);
+                const auto plate=[&](Vector3 at,float eaten){
+                    DrawCylinder(at,.15F,.15F,.02F,12,Color{240,238,230,255});
+                    if(eaten<1) DrawCylinder({at.x,at.y+.02F,at.z},.1F*(1-eaten*.8F),.09F*(1-eaten*.8F),.04F,8,Color{150,92,52,255});
+                };
+                for(std::size_t k=0;k<actors.size();++k) {
+                    const auto& p=actors[k];
+                    const Vector3 at=world_at(p.at);
+                    if(Vector3DistanceSqr(at,camera.position)>90*90 || !view.sphere(Vector3Add(at,{0,1,0}),1.3F)) continue;
+                    const auto* who=character_registry.choose(characters::CharacterPool::Civilian,p.seed*2654435761ULL+(static_cast<std::uint64_t>(p.role)<<40));
+                    if(!who) continue;
+                    const float yaw=rest.building_yaw+p.yaw;
+                    characters::BodyPose pose;
+                    if(p.motion==game::life::RoadhouseMotion::Sit) {
+                        pose.seated=true;pose.lap=true;
+                        character_renderer.draw(who->id,{at.x,at.y+.1F-.92F,at.z},yaw,1,&roadhouse_sit_pose,pose);
+                    } else {
+                        const bool walking=p.motion==game::life::RoadhouseMotion::Walk;
+                        gaits[k].advance(walking ? characters::AnimationAction::Walk : characters::AnimationAction::Idle,dt,walking ? p.speed : 0.0F);
+                        character_renderer.draw(who->id,at,yaw,1,&gaits[k],pose);
+                    }
+                    if(p.carrying) plate(world_at({p.at.x+std::sin(p.yaw*DEG2RAD)*.4F,1.35F,p.at.z+std::cos(p.yaw*DEG2RAD)*.4F}),0);
+                    if(p.plate && p.seat>=0) plate(world_at(game::life::Roadhouse::seats()[static_cast<std::size_t>(p.seat)].plate),p.eaten);
+                }
+                for(int k=0;k<house.pass_plates();++k) plate(world_at(game::life::Roadhouse::pass_plate(k)),0);
+            }
         }
         // The people on the buses (seated, two by two down the aisle) and those waiting at the stops.
         if(bus_line.running()) {

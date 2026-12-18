@@ -51,7 +51,7 @@ services boards and a red pole sign for the bar and grills, "LA RINGO / TRINKEJO
 
 **The flag** (green and white stripes, white hoist triangle, green star) flies:
 - on a pole on every town square, with a tall one on the capital's courthouse square;
-- the square carries the plaque "PLACO DE LA RESPUBLIKO / FONDITA 1961";
+- the square carries the plaque "PLACO DE LA RESPUBLIKO / FONDITA 1946";
 - from a staff beside the sign on police stations and town halls;
 - from the roofs of the tallest towers.
 

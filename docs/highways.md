@@ -165,9 +165,23 @@ Two roadhouses stand beside the ring (`highways::rest_areas()`), each serving on
 - **The truck park** behind it (`ground/truck_park.glb`): 84 × 32 m, an aisle along the car park
   and 18 drive-in bays for big rigs (4.6 m wide, 20 m deep: a tractor and its trailer), marked in
   yellow. Rigs stand in the bays, nose out: seven at Okcidento, three at Oriento.
-- **The bar and grill** (a one-storey pub, brick at Oriento, stucco at Okcidento) stands on the car
-  park's upstream side, its door toward it. It's a working pub: two staff and twenty-odd regulars
-  from the nearby hamlet (Pinejo, Vojrando).
+- **The bar and grill** (`civic/la_ringo_okcidento.glb`, `civic/la_ringo_oriento.glb`, the same
+  building in two colours) stands on the car park's upstream side, its door toward it. It is in
+  the Verdan style ([verdan-style.md](verdan-style.md)): an entrance tower with the Ring on it and
+  the red LA RINGO board, open windows, corner drums and green speed lines. Inside are the bar with
+  nine stools, booths down the west wall, a pool table, a jukebox, the grill behind a half wall and
+  the brotherhood's long table. In front is a paved forecourt with a sunburst of green tile, planters,
+  benches, deco lamps and the steel Ring on its plinth. Off the east side, facing the rigs, is an
+  open terrace with picnic tables. The life sim also counts it as a pub: two staff and twenty-odd
+  regulars from the nearby hamlet (Pinejo, Vojrando).
+- **Its people** (`game::life::Roadhouse`, a light scripted routine rather than full AI; it runs
+  only while you are within 260 m). Two bartenders work behind the bar, two cooks at the grill and
+  the fridge, and two waitresses at the pass. Diners walk in from the car park and sit at a stool, a
+  booth, the long table or the terrace, and order. A cook grills up to three orders at once and puts
+  them out on the pass. The waitresses carry plates to the tables and the terrace; the bartenders
+  serve the stools. The food goes down as they eat, and after a few minutes they get up and walk back
+  out. It is busiest at breakfast, lunch and supper and quiet in the small hours (`Roadhouse::busy`).
+  The brotherhood's table and the terrace fill a little more often. Tested in `test_roadhouse`.
 - **Level ground.** All of it stands on one level pad (`rest_area_flat`, 68 m round, easing back to
   the land over `rest_area_blend`).
 - **Signs.** A blue services board 1 km before and another at the slip road: "LA RINGO /

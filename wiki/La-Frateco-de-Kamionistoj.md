@@ -34,6 +34,12 @@ brotherhoods.
 Its identity is occupational rather
 than based upon a single county.
 
+## Home
+
+The brotherhood's home is
+[[La Ringo|La-Ringo]] Okcidento, the bar
+and grill on the ring road's west side.
+
 ## Historical details
 
 Its founding date, original leadership
@@ -42,6 +48,7 @@ under development.
 
 ## Related articles
 
+- [[La Ringo|La-Ringo]]
 - [[Careers]]
 - [[Verda Transporto|Verda-Transporto]]
 - [[Verdan Culture|Verdan-Culture]]

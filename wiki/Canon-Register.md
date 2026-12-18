@@ -62,6 +62,12 @@ campaign outcome rather than fixed history.
   AK and a Verdan flag, is the mascot of
   Armilejo, Verda's national gun shop
   chain. See [[Armo]].
+- The flag of Verda has Cuba's layout in
+  Esperanto green and white. See
+  [[Flag of Verda|Flag-of-Verda]].
+- The Verdan style (Art Deco, made Verdan)
+  is the base for Verda's new buildings.
+  See [[Verdan Architecture|Verdan-Architecture]].
 
 ## Established Southern History
 
