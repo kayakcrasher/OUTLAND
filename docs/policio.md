@@ -12,9 +12,13 @@ Status: generated, placed in the map, syntax-checked. **Not yet built or played*
 - **The forecourt.** Granite steps up to the doors under a bronze canopy with two blue lamps. A paved plaza with hedged planters and benches, two Art Deco lamp standards, Verda's flag at the corner and bollards along the kerb.
 - **The stairs.** One stairwell, in the back left corner, from the basement to the top floor. It is built like a real one: two flights a storey with a half landing between them, 0.2 m risers and 0.28 m treads, a balustrade up the spine and guard rails round each well. A small window lights each landing.
 - **The basement: the range.**
-  - Five lanes with booths and a counter at the firing line.
-  - Distance marks at 5, 10 and 15 m, baffles overhead and a sloped steel backstop 18 m downrange.
-  - A range officer's booth, ear defenders on hooks and the score board.
+  - Five padded booths, numbered 1-5 on the hood over the line, each with a counter, a brass lip and the target carrier's control box. A red waiting line behind the booths, a yellow firing line at the counters.
+  - Perforated acoustic panels down both walls and on the ceiling, strip lights between three timber-faced steel baffles, a target-carrier track down each lane.
+  - Distance marks at 5, 10 and 15 m. The backstop 18 m downrange: a rubber berm under two sloped steel deflector plates, with lane numbers on the header.
+  - RANGE HOT: red lamps on the hood and over the backstop, and a lit HOT sign over the door from the corridor.
+  - The range office behind the line, with an open window onto the booths, the console and the PA. The **range officer** stands at it (no name yet): USE at the window for the range rules.
+  - Ear defenders and glasses on hooks, the range rules and the score board on the wall, a bench and a brass bin. Spent brass on the floor by the booths.
+  - A drill starts with USE in a booth (between the waiting line and just past the counters).
   - Behind it the armoury (gun racks, the ammunition cabinet, the cleaning bench) and a gym (mats, a punch bag, benches).
   - The recruits' drills are shot here: see [careers](careers.md#the-police-questline).
 - **The ground floor.**

@@ -19,7 +19,10 @@ Vector3 TrainingCamp::local(float x, float z) const {
 }
 
 bool TrainingCamp::at_line(Vector3 feet) const {
-    return placed_ && std::hypot(feet.x - line_.x, feet.z - line_.z) < line_radius && std::abs(feet.y - line_.y) < line_rise;
+    if (!placed_ || std::abs(feet.y - line_.y) >= line_rise) return false;
+    const Vector3 off{feet.x - line_.x, 0, feet.z - line_.z};
+    const float down = Vector3DotProduct(off, forward_of(yaw_)), across = Vector3DotProduct(off, right_of(yaw_));
+    return down > -line_back && down < line_front && std::abs(across) < line_half;
 }
 
 bool TrainingCamp::start(int drill) {

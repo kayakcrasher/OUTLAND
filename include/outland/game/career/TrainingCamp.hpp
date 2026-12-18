@@ -41,7 +41,9 @@ enum class CampPhase : std::uint8_t { Idle, Countdown, Running, Result };
 
 class TrainingCamp {
 public:
-    static constexpr float line_radius = 5;               // the player must stay this close to the stand (the booths)
+    // The player must stay in the booths: up to the waiting line behind them, a little past the
+    // counters, across the five lanes (not back in the range office, nor at its window).
+    static constexpr float line_back = 1.4F, line_front = 1.6F, line_half = 4.95F;
     static constexpr float line_rise = 2.5F;              // ... and on its floor (not the one above)
     static constexpr int slots = 5;                       // target positions across the range: one a lane
     static constexpr float lane = 1.86F;                  // the lanes' width (world::policio::range_lane)

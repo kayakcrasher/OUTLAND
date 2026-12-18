@@ -39,6 +39,7 @@ int main() {
     camp.place({100, 5, 200}, 90, [](float, float) { return 5.0F; });   // downrange is +x
     check(camp.placed() && std::abs(camp.local(0, 10).x - 110) < .01F && std::abs(camp.local(0, 10).z - 200) < .01F, "downrange along the yaw");
     check(camp.at_line({101, 5, 201}) && !camp.at_line({120, 5, 200}), "the firing line");
+    check(camp.at_line({100, 5, 204.5F}) && !camp.at_line({98, 5, 200}) && !camp.at_line({100, 5, 206}), "in the booths: not behind the waiting line, nor past the lanes");
     const Vector3 eye{100, 6.6F, 200};
 
     // A drill: no target before the countdown ends, then a real hit drops it.

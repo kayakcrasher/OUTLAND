@@ -229,6 +229,22 @@ def limestone(color, seed=47):
     return c
 
 
+def perforated(color, hole, holes=12, seed=53, rim=None):
+    """An acoustic panel: a sheet with rows of small holes, a darker rim round its edge."""
+    c = Canvas(color=color, seed=seed)
+    c.noise(3)
+    step = TEX // holes
+    for j in range(holes):
+        for i in range(holes):
+            x, y = i * step + step // 2, j * step + step // 2
+            c.rect(x - 1, y - 1, x + 2, y + 2, hole)
+    edge = rim or tuple(max(0, v - 18) for v in color)
+    for k in (0, TEX - 3):
+        c.rect(k, 0, k + 3, TEX, edge)
+        c.rect(0, k, TEX, k + 3, edge)
+    return c
+
+
 def checker(a, b, cells=4, seed=53):
     """Terrazzo / marble floor: a checkerboard of two stones with a brass strip between."""
     c = Canvas(color=a, seed=seed)
@@ -942,6 +958,54 @@ def police_partition(b, axis, fixed, a0, a1, y, doors=(), mat="plaster", h=None,
                        mat, mat, +1, base=y)
 
 
+def slope_plate(b, mat, x0, y0, x1, y1, z0, z1, thick=.06):
+    """A flat plate leaning in the x-y plane from (x0, y0) to (x1, y1), across z0..z1: a range's
+    deflector or baffle. Both faces drawn (seen from below and above)."""
+    import math
+    lx, ly = x1 - x0, y1 - y0
+    length = math.hypot(lx, ly)
+    nx, ny = -ly / length, lx / length
+    ox, oy = -nx * thick, -ny * thick
+    top = [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)]
+    bottom = [(x + ox, y + oy, z) for x, y, z in top]
+    uv = [(0, 0), (length, 0), (length, z1 - z0), (0, z1 - z0)]
+    b.raw(mat, top, (nx, ny, 0), uv)
+    b.raw(mat, top[::-1], (-nx, -ny, 0), uv[::-1])
+    b.raw(mat, bottom, (nx, ny, 0), uv)
+    b.raw(mat, bottom[::-1], (-nx, -ny, 0), uv[::-1])
+    for a, c in ((0, 1), (2, 3)):                       # the long edges
+        quad = [top[a], top[c], bottom[c], bottom[a]]
+        b.raw(mat, quad, (0, 0, 1), [(0, 0), (1, 0), (1, .1), (0, .1)])
+        b.raw(mat, quad[::-1], (0, 0, -1), [(0, .1), (1, .1), (1, 0), (0, 0)])
+
+
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
+            "7": "abc", "8": "abcdefg", "9": "abcdfg", "H": "bcefg", "O": "abcdef", "T": "aT"}
+
+
+def segment_text(b, text, origin, right, face, mat, h=.5, w=.3, s=.07, gap=.12):
+    """Painted-on characters in seven segments (digits, H, O, T) on a wall. `origin` is the bottom-left
+    of the first character on the wall's face; `right` the reading direction ('+x', '-x', '+z', '-z');
+    `face` the way the face looks ('+x', '-x', '+z', '-z'). The strokes stand 1 cm proud."""
+    axis = {'x': 0, 'z': 2}
+    ra, rs = axis[right[1]], (1 if right[0] == '+' else -1)
+    fa, fs = axis[face[1]], (1 if face[0] == '+' else -1)
+    boxes = {'a': (0, w, h - s, h), 'b': (w - s, w, h / 2, h), 'c': (w - s, w, 0, h / 2), 'd': (0, w, 0, s),
+             'e': (0, s, 0, h / 2), 'f': (0, s, h / 2, h), 'g': (0, w, h / 2 - s / 2, h / 2 + s / 2),
+             'T': (w / 2 - s / 2, w / 2 + s / 2, 0, h)}
+    for i, ch in enumerate(text):
+        start = i * (w + gap)
+        for seg in SEGMENTS.get(ch, ""):
+            u0, u1, v0, v1 = boxes[seg]
+            lo, hi = list(origin), list(origin)
+            a, c = origin[ra] + rs * (start + u0), origin[ra] + rs * (start + u1)
+            lo[ra], hi[ra] = min(a, c), max(a, c)
+            lo[1], hi[1] = origin[1] + v0, origin[1] + v1
+            d0, d1 = origin[fa], origin[fa] + fs * .01
+            lo[fa], hi[fa] = min(d0, d1), max(d0, d1)
+            b.solid(tuple(lo), tuple(hi), mat)
+
+
 def police_flag(b, x, z, y, colour, face=+1):
     """A flag on a gold pole, as stood in an office: the cloth hangs toward +X."""
     b.solid((x - .15, y, z - .15), (x + .15, y + .06, z + .15), "gold")
@@ -1011,6 +1075,15 @@ def police_hq():
     b.material("blue", flat((70, 130, 255), 0, seed=898), 1, 1)
     b.material("books", stripes((120, 40, 36), (40, 60, 96), 6, 875), .6, .6)
     b.material("cork", flat((170, 128, 80), 8, seed=899), 1, 1)
+    b.material("acoustic", perforated((72, 78, 92), (40, 44, 52), 12, 913), 1.15, 1.15)  # the range's perforated panels
+    b.material("foam", perforated((44, 50, 66), (30, 34, 46), 8, 914), .6, .6)           # the booths' padding
+    b.material("plate", flat((92, 96, 102), 4, seed=915), 1, 1)                          # armour plate
+    b.material("deflector", stripes((58, 62, 70), (40, 43, 50), 6, 922), 1.2, 1.2)        # the backstop's plates, seams between
+    b.material("berm", flat((26, 26, 28), 16, seed=916), 1, 1)                           # rubber granules
+    b.material("rangefloor", flat((104, 106, 108), 7, seed=917), 3, 3)
+    b.material("redlight", flat((255, 46, 34), 0, seed=918), 1, 1)
+    b.material("greenlight", flat((70, 235, 100), 0, seed=919), 1, 1)
+    b.material("brass", flat((206, 166, 70), 3, seed=920), 1, 1)
     F, S, t = POLICE_FLOOR, POLICE_SLAB, .3
     W, D, storeys = POLICE_HQ_W, POLICE_HQ_D, 3
     roof = storeys * F
@@ -1147,40 +1220,137 @@ def police_hq():
     y = level[0]
     fire_x, back_x, rz0, rz1 = POLICE_HQ_RANGE
     police_partition(b, 'x', rz1, -iw, iw, y, doors=[(-9.6, -8.4)], mat="concrete")
+    top = y + F - S                                           # the ceiling (the ground floor's slab above)
     lanes = 5
     lane = (rz1 - rz0) / lanes
-    for k in range(lanes + 1):                                                   # booths
-        z = rz0 + k * lane
-        b.solid((fire_x - 1.1, y, z - .04), (fire_x, y + 1.9, z + .04), "concrete")
-    b.solid((fire_x - .05, y + .95, rz0), (fire_x + .35, y + 1.0, rz1), "desk")    # the counter
+    # The floor: sealed concrete downrange, the waiting line (red) behind the booths, the firing line
+    # (yellow) at the counters, the 5/10/15 m marks.
+    b.solid((fire_x - 1.15, y, rz0), (back_x, y + .004, rz1), "rangefloor")
+    b.solid((fire_x - 2.45, y + .004, rz0 + .1), (fire_x - 2.35, y + .008, rz1 - .1), "red")
+    b.solid((fire_x + .38, y + .004, rz0), (fire_x + .46, y + .008, rz1), "yellow")
     for k in range(lanes):
         z = rz0 + (k + .5) * lane
-        b.solid((fire_x + .12, y + 1.0, z - .12), (fire_x + .28, y + 1.04, z + .12), "yellow")
-        b.solid((fire_x, y + F - .75, z - .02), (back_x, y + F - .7, z + .02), "steel")     # target carriers
-        b.solid((fire_x + .4, y + .001, z - .02), (back_x, y + .005, z + .02), "white")       # lane lines
         for dist in (5.0, 10.0, 15.0):
-            b.solid((fire_x + dist - .03, y + .001, z - .5), (fire_x + dist + .03, y + .006, z + .5), "yellow")
-    for x in (fire_x + 2.5, fire_x + 7.0, fire_x + 11.5, fire_x + 16.0):              # baffles
-        b.solid((x - .7, y + F - 1.2, rz0), (x + .7, y + F - 1.0, rz1), "dark")
-    b.solid((fire_x - 1.1, y + 2.2, rz0), (fire_x + .6, y + F - S, rz1), "concrete")   # the booths' hood
-    b.solid((back_x, y, rz0), (iw, y + 1.2, rz1), "dark")                              # the backstop
-    b.solid((back_x + .5, y + 1.2, rz0), (iw, y + 2.4, rz1), "steel")
-    b.solid((back_x + 1.0, y + 2.4, rz0), (iw, y + F - S, rz1), "dark")
-    for x in (fire_x + 4.5, fire_x + 9.0, fire_x + 13.5):
-        for z in (rz0 + 1.0, rz1 - 1.0):
-            b.solid((x - .6, y + F - S - .06, z - .12), (x + .6, y + F - S, z + .12), "lamp")
-    police_partition(b, 'z', fire_x - 3.6, rz0, rz0 + 3.0, y, doors=[(rz0 + 2.0, rz0 + 2.9)], mat="concrete")
-    b.solid((fire_x - 3.6, y + 1.1, rz0 + .3), (fire_x - 3.48, y + 2.1, rz0 + 1.7), "frame")   # booth's window (open)
-    b.solid((-iw + .1, y, rz0 + .2), (fire_x - 3.7, y + .78, rz0 + .8), "desk")             # range officer's desk
-    police_chair(b, -iw + 1.4, rz0 + 1.25, y, facing=-1)
-    police_partition(b, 'x', rz0 + 3.0, -iw, fire_x - 3.6, y, mat="concrete")
-    b.solid((-iw + .1, y, -5.2), (-iw + .55, y + .45, -1.0), "desk")                       # the bench
-    for k in range(7):                                                                      # ear defenders
+            b.solid((fire_x + dist - .03, y + .004, z - .45), (fire_x + dist + .03, y + .008, z + .45), "yellow")
+    # The walls down the range: perforated acoustic panels on steel channels, a kick plate below.
+    for zf, inward in ((rz0 + .02, +1), (rz1 - .02, -1)):
+        za, zb = sorted((zf, zf + inward * .05))
+        b.solid((fire_x + .6, y, za), (back_x, y + .6, zb), "plate")
+        x = fire_x + .7
+        while x + 1.15 <= back_x - .1:
+            b.solid((x, y + .7, za), (x + 1.15, y + top - y - .35, zb), "acoustic")
+            x += 1.25
+        za2, zb2 = sorted((zf, zf + inward * .07))
+        for xc in [fire_x + .65 + 1.25 * k for k in range(15) if fire_x + .65 + 1.25 * k < back_x]:
+            b.solid((xc - .03, y + .6, za2), (xc + .03, top - .3, zb2), "steel")
+    # The ceiling: acoustic tiles on a grid.
+    b.box((fire_x - 1.2, top - .03, rz0), (back_x, top - .01, rz1), {'-y': "acoustic"})
+    # The booths: padded stalls, a counter and a brass lip, the target-carrier control on each one's
+    # right-hand post (a green and a red button), the lane's number on the hood above.
+    for k in range(lanes + 1):
+        z = rz0 + k * lane
+        z0, z1 = max(rz0, z - .05), min(rz1, z + .05)
+        b.solid((fire_x - 1.2, y, z0), (fire_x + .15, y + 2.0, z1), "foam")
+        b.solid((fire_x + .1, y, z0 - .02), (fire_x + .2, y + 2.05, z1 + .02), "steel")       # the stall's post
+        b.solid((fire_x - 1.25, y, z0 - .02), (fire_x - 1.15, y + 2.05, z1 + .02), "steel")
+        b.solid((fire_x - 1.25, y + 2.0, z0 - .02), (fire_x + .2, y + 2.05, z1 + .02), "steel")
+    for k in range(lanes):
+        z = rz0 + (k + .5) * lane
+        za, zb = rz0 + k * lane + .05, rz0 + (k + 1) * lane - .05
+        b.solid((fire_x - .1, y + .95, za), (fire_x + .35, y + 1.0, zb), "desk")                # the counter
+        b.solid((fire_x + .33, y + 1.0, za), (fire_x + .37, y + 1.06, zb), "steel")              # its lip
+        b.solid((fire_x - .1, y + .2, za), (fire_x - .05, y + .95, zb), "plate")                 # its front
+        b.solid((fire_x - .45, y + 1.25, zb - .09), (fire_x - .2, y + 1.55, zb - .05), "dark")   # carrier control
+        b.solid((fire_x - .4, y + 1.45, zb - .1), (fire_x - .34, y + 1.51, zb - .09), "greenlight")
+        b.solid((fire_x - .31, y + 1.45, zb - .1), (fire_x - .25, y + 1.51, zb - .09), "redlight")
+        b.solid((fire_x - .02, y + 1.0, z - .12), (fire_x + .14, y + 1.04, z + .12), "yellow")   # the ear-defender hook's tag
+    # The hood over the booths (the line's roof: lights, and nothing fired up into the slab).
+    b.box((fire_x - .9, y + 2.65, rz0), (fire_x + .7, top, rz1), {'-y': "acoustic", '-x': "navy", '+x': "dark"})
+    for k in range(lanes):
+        z = rz0 + (k + .5) * lane
+        segment_text(b, str(k + 1), (fire_x - .91, y + 2.85, z - .13), '+z', '-x', "white", h=.45, w=.26, s=.06)
+        b.solid((fire_x - .8, y + 2.63, z - .5), (fire_x + .5, y + 2.65, z + .5), "lamp")          # over each booth
+    # The target carriers: a steel track down each lane from the hood to the backstop, a motor box at
+    # the far end, the trolley parked by the booth (its clip bar empty: the drill hangs the target).
+    for k in range(lanes):
+        z = rz0 + (k + .5) * lane
+        b.solid((fire_x + .7, top - .28, z - .04), (back_x - .3, top - .2, z + .04), "steel")
+        for x in range(int(fire_x + 3), int(back_x), 4):
+            b.solid((x - .02, top - .2, z - .02), (x + .02, top, z + .02), "steel")              # its hangers
+        b.solid((back_x - .7, top - .45, z - .18), (back_x - .3, top - .15, z + .18), "dark")    # the motor
+        b.solid((fire_x + 1.0, top - .45, z - .14), (fire_x + 1.4, top - .28, z + .14), "dark")  # the trolley
+        b.solid((fire_x + 1.18, top - .95, z - .01), (fire_x + 1.22, top - .45, z + .01), "steel")
+        b.solid((fire_x + 1.17, top - 1.0, z - .3), (fire_x + 1.23, top - .95, z + .3), "steel")  # the clip bar
+    # Baffles overhead: angled armour plate faced with timber, staggered so nothing fired from the
+    # line reaches the slab; strip lights between them.
+    for bx in (fire_x + 3.5, fire_x + 8.5, fire_x + 13.5):
+        slope_plate(b, "plate", bx - 1.3, top - 1.05, bx + .6, top - .15, rz0 + .05, rz1 - .05, .05)
+        slope_plate(b, "desk", bx - 1.3 + .02, top - 1.05 - .06, bx + .6 + .02, top - .15 - .06, rz0 + .05, rz1 - .05, .03)
+        b.solid((bx + .6, top - .2, rz0), (bx + .7, top, rz1), "steel")
+    for x0, x1 in ((fire_x + 1.0, fire_x + 2.0), (fire_x + 4.3, fire_x + 7.0), (fire_x + 9.3, fire_x + 12.0), (fire_x + 14.3, back_x - 1.0)):
+        for k in range(lanes + 1):
+            z = rz0 + k * lane
+            z0, z1 = max(rz0 + .05, z - .07), min(rz1 - .05, z + .07)
+            b.solid((x0, top - .07, z0), (x1, top - .03, z1), "lamp")
+    # The backstop: a rubber berm at the foot, the deflector plate leaning back over it, a second
+    # plate above to the ceiling, steel wings at the sides; the target line's frames in front.
+    for i in range(6):
+        b.solid((back_x + i * .25, y, rz0), (iw, y + .2 + i * .18, rz1), "berm")
+    slope_plate(b, "deflector", back_x + .15, y + 1.2, iw - .25, top - 1.0, rz0, rz1, .08)
+    slope_plate(b, "deflector", iw - .25, top - 1.0, back_x + .4, top, rz0, rz1, .08)
+    b.solid((iw - .25, y, rz0), (iw, top, rz1), "dark")
+    for zw, za, zb in ((rz0, rz0, rz0 + .35), (rz1, rz1 - .35, rz1)):
+        b.solid((back_x - .2, y, za), (iw, top, zb), "plate")
+    b.solid((back_x - .15, top - .3, rz0), (back_x + .05, top, rz1), "dark")                 # the header
+    for k in range(lanes):
+        z = rz0 + (k + .5) * lane
+        segment_text(b, str(k + 1), (back_x - .16, top - .28, z - .1), '+z', '-x', "white", h=.25, w=.15, s=.04, gap=.05)
+    # RANGE HOT: red lamps on the hood's ends and over the backstop (lit while anyone fires), the
+    # sign over the door from the corridor.
+    for z in (rz0 + .2, rz1 - .2):
+        b.solid((fire_x + .7, y + 2.75, z - .12), (fire_x + .85, y + 3.0, z + .12), "redlight")
+        b.solid((back_x - .1, top - .55, z - .15), (back_x + .05, top - .35, z + .15), "redlight")
+    b.solid((-9.9, y + 2.35, rz1 + .12), (-8.1, y + 2.95, rz1 + .16), "redlight")
+    segment_text(b, "HOT", (-9.62, y + 2.45, rz1 + .16), '+x', '+z', "white", h=.4, w=.26, s=.06, gap=.12)
+    # The range office (back left, behind the line): an open window onto the booths, the console
+    # (the carriers, the lights, the PA), a chair for the range officer, the logbook.
+    ox = fire_x - 3.6
+    wall_with_openings(b, 'z', ox + .06, (rz0, rz0 + 3.0), y + F - S, .12,
+                       [(rz0 + .3, rz0 + 1.8, y + 1.0, y + 2.15), (rz0 + 2.0, rz0 + 2.9, y, y + 2.2)], "concrete", "concrete", +1, base=y)
+    for zm in (rz0 + .3, rz0 + 1.05, rz0 + 1.8):
+        b.solid((ox - .04, y + 1.0, zm - .03), (ox + .16, y + 2.15, zm + .03), "frame")       # the window's frame
+    b.solid((ox - .04, y + .96, rz0 + .3), (ox + .2, y + 1.02, rz0 + 1.8), "frame")
+    b.solid((ox - .04, y + 2.12, rz0 + .3), (ox + .16, y + 2.18, rz0 + 1.8), "frame")
+    b.solid((ox - .7, y, rz0 + .25), (ox - .05, y + .9, rz0 + 1.85), "desk")                  # the console
+    b.solid((ox - .6, y + .9, rz0 + .35), (ox - .1, y + .93, rz0 + 1.75), "dark")
+    for zc in (rz0 + .55, rz0 + 1.05, rz0 + 1.55):
+        b.solid((ox - .55, y + .93, zc - .18), (ox - .5, y + 1.25, zc + .18), "screen")
+    for zc in [rz0 + .45 + .14 * k for k in range(10)]:
+        b.solid((ox - .3, y + .93, zc - .04), (ox - .22, y + .96, zc + .04), "greenlight" if zc < rz0 + 1.1 else "redlight")
+    b.solid((ox - .25, y + .93, rz0 + 1.62), (ox - .22, y + 1.2, rz0 + 1.65), "steel")        # the PA microphone
+    police_chair(b, ox - 1.2, rz0 + 1.05, y, facing=+1)
+    b.solid((-iw + .1, y, rz0 + .15), (-iw + .6, y + 1.9, rz0 + 1.2), "locker")               # a cabinet
+    police_partition(b, 'x', rz0 + 3.0, -iw, ox, y, mat="concrete")
+    # Behind the line: the bench, the ear defenders and the glasses on their hooks, the rules and the
+    # scores on the wall, a bin for the brass.
+    b.solid((-iw + .1, y, -5.2), (-iw + .55, y + .45, -1.0), "desk")
+    for k in range(7):
         z = -5.0 + k * .55
         b.solid((-iw, y + 1.55, z - .12), (-iw + .14, y + 1.8, z + .12), "red")
+        b.solid((-iw, y + 1.3, z - .08), (-iw + .1, y + 1.38, z + .08), "dark")
     b.solid((fire_x - 3.5, y + 1.2, rz1 - .1), (fire_x - 1.4, y + 2.4, rz1 - .02), "cork")   # the scores
     for k in range(4):
         b.solid((fire_x - 3.3, y + 1.4 + k * .25, rz1 - .12), (fire_x - 1.6, y + 1.45 + k * .25, rz1 - .1), "white")
+    b.solid((-iw, y + 1.2, -6.4), (-iw + .03, y + 2.4, -5.4), "white")                       # the range rules
+    for k in range(6):
+        b.solid((-iw + .03, y + 2.2 - k * .17, -6.3), (-iw + .04, y + 2.26 - k * .17, -5.5), "dark")
+    b.solid((-iw + .03, y + 2.28, -6.3), (-iw + .04, y + 2.36, -5.5), "red")
+    b.solid((fire_x - 2.0, y, rz1 - .6), (fire_x - 1.6, y + .7, rz1 - .2), "steel")           # the brass bin
+    import random
+    rnd = random.Random(921)
+    for _ in range(26):                                                                       # spent brass
+        bx, bz = fire_x + .45 + rnd.random() * 1.4, rz0 + .3 + rnd.random() * (rz1 - rz0 - .6)
+        b.solid((bx - .04, y + .004, bz - .008), (bx + .04, y + .02, bz + .008), "brass")
     # The armoury (right): racks along the back wall, a cage, the ammunition cabinet.
     police_partition(b, 'z', 2.0, rz1, idz, y, doors=[(.6, 1.8)], mat="concrete")
     for k in range(4):

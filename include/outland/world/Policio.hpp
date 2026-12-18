@@ -45,6 +45,10 @@ inline constexpr int range_lanes = 5;
 inline constexpr float range_lane = (range_z1 - range_z0) / range_lanes;
 // Where a recruit stands to shoot: in the booths, behind the counter, in the middle lane.
 inline constexpr Vector2 range_stand{range_line_x - .55F, (range_z0 + range_z1) * .5F};
+// The range officer: in the range office behind the line, at the console, looking out through its
+// open window at the booths (local +X, downrange).
+inline constexpr Vector2 range_officer{-11.55F, -8.0F};
+inline constexpr float range_officer_turn = 90;   // added to hq_yaw
 // The Ĉefo, standing behind his desk (beside his chair) before the great window, looking at the
 // door (+Z); you talk to him across the desk, from a little further than anyone else.
 inline constexpr Vector2 chief_desk{.9F, -6.8F};

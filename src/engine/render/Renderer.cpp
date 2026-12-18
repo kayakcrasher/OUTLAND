@@ -900,6 +900,10 @@ void Renderer::run() {
     // id), the range in HQ's basement, and the player's own car's lights.
     game::career::TrainingCamp police_camp;
     struct PoliceChief { Vector3 at{}; float yaw{0}; bool placed{false}; float health{100}; } chief;
+    // The range officer, in the range office in HQ's basement (no name of their own yet).
+    PoliceChief range_officer;
+    constexpr int range_officer_bot=910002;
+    int range_officer_talks=0;
     constexpr int chief_bot=910001;
     constexpr const char* chief_character="character_22_police";
     constexpr const char* police_uniform="character_17_police";   // the player's, on duty
@@ -2559,11 +2563,11 @@ void Renderer::run() {
                 // Dev builds: OUTLAND_DEV_SPAWN="x,z,yaw_degrees[,height]" starts every mode at that spot
                 // (screenshots, checking a far corner of the island without a long walk).
                 if(const char* spawn=std::getenv("OUTLAND_DEV_SPAWN")) {
-                    // An optional fourth value: look for the floor below that height (an upper storey).
+                    // An optional fourth value: look for the floor below that height (an upper storey, a basement).
                     float x=0,z=0,yaw_degrees=0,height=-1e9F;
                     if(std::sscanf(spawn,"%f,%f,%f,%f",&x,&z,&yaw_degrees,&height)>=3 && std::isfinite(x) && std::isfinite(z) && std::isfinite(yaw_degrees)) {
                         const float ground=world::terrain::TerrainHeight::sample(x,z);
-                        const float probe=std::isfinite(height) && height>ground ? height : ground+.5F;
+                        const float probe=std::isfinite(height) && height>-1e8F ? height : ground+.5F;   // (a basement too)
                         player.position={x,world::physics::WorldCollision::ground_height({x,probe,z},probe,verda_region)+1.0F,z};
                         player.yaw=yaw_degrees*DEG2RAD;explicit_spawn=true;
                     }
@@ -3016,6 +3020,21 @@ void Renderer::run() {
                     if(chief.placed) {
                         const std::string character=character_registry.find(chief_character) ? chief_character : "bot";
                         npcs.spawn_bot(chief_bot,character,chief.at,chief.yaw);
+                    }
+                    // The range officer at the console in the range office, looking out at the booths.
+                    range_officer={};range_officer_talks=0;
+                    for(const auto& town:verda_region.settlements())
+                        for(const auto& asset:town.assets) {
+                            if(asset.model_path!=world::policio::hq_model || range_officer.placed) continue;
+                            namespace po=world::policio;
+                            const Vector3 at=po::hq_point(po::range_officer.x,po::level(-1),po::range_officer.y);
+                            const float top=at.y+1.2F;
+                            const float floor=world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region);
+                            range_officer={{at.x,std::isfinite(floor) ? floor : at.y,at.z},po::hq_yaw+po::range_officer_turn,true};
+                        }
+                    if(range_officer.placed) {
+                        constexpr const char* officer_character="character_18_female_police";
+                        npcs.spawn_bot(range_officer_bot,character_registry.find(officer_character) ? officer_character : "bot",range_officer.at,range_officer.yaw);
                     }
                     career.seed(session_seed);   // which jobs come up: different every session
                     // Verda Transporto: the boss at the depot door, the places loads go, the player's trucking.
@@ -4258,6 +4277,16 @@ void Renderer::run() {
                 else if(career.police_stage()==game::career::PoliceStage::Report) {interaction_message=std::string("Report to ")+game::career::chief_name+" at Verda City HQ first";interaction_remaining=4;}
                 else police_camp.start(police_camp.next_drill());
                 input_system.player().interact=false;
+            } else if(range_officer.placed && Vector3Distance(feet,range_officer.at)<world::policio::chief_talk) {
+                // The range officer, through the office window: the rules, the drills, how you're doing.
+                static constexpr const char* rules[]{
+                    "Range officer: \"Eyes and ears on before you pass the red line. Muzzle downrange, finger off the trigger till you're on target.\"",
+                    "Range officer: \"Pistol at ten metres, rifle at seventeen, movers at thirteen. Step into any booth and I'll run your drill.\"",
+                    "Range officer: \"When that red lamp's lit the range is hot. Nobody goes forward of the yellow line.\""};
+                if(career.on_duty() && police_camp.graduated()) chief_line="Range officer: \"Qualified on all three. Come down and keep your eye in whenever you like.\"";
+                else chief_line=rules[range_officer_talks++%3];
+                chief_line_time=8;
+                input_system.player().interact=false;
             }
         }
         // Front doors open by themselves as anyone walks up (the player, residents, bots) and swing
@@ -4694,7 +4723,7 @@ void Renderer::run() {
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
-                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || (range_officer.placed && Vector3Distance(feet,range_officer.at)<world::policio::chief_talk) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
@@ -7596,6 +7625,7 @@ void Renderer::run() {
                     for(const auto& t:haul_world.towns) if(t.name!="Verda") work.yards.push_back({t.name,t.point});
                     // The Chief stands at his post; the range runs its drill (counting the shots fired).
                     if(chief.placed) npcs.set_bot(chief_bot,chief.at,chief.yaw,100,characters::NpcState::Idle);
+                    if(range_officer.placed) npcs.set_bot(range_officer_bot,range_officer.at,range_officer.yaw,100,characters::NpcState::Idle);
                     for(std::size_t i=0;i<kamionistoj.size();++i)
                         npcs.set_bot(kamionisto_bot+static_cast<int>(i),kamionistoj[i].at,kamionistoj[i].yaw,100,characters::NpcState::Idle);
                     // The picket line: out at the gate while a strike is on, signs planted beside them.
@@ -10536,6 +10566,19 @@ void Renderer::run() {
                 DrawTextEx(font,sub.c_str(),{x+15,y+24},14,1,Fade(Color{220,226,206,255},alpha));
             }
             // The Chief: his name over his head, and what he says.
+            // The range officer: a title over their head (no name of their own yet).
+            if(range_officer.placed && Vector3Distance(range_officer.at,camera.position)<12) {
+                const Vector3 over{range_officer.at.x,range_officer.at.y+2.2F,range_officer.at.z};
+                if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
+                    const Vector2 at=GetWorldToScreen(over,camera);
+                    const char* title="Range Officer  ·  Policio de Verda";
+                    const char* sub=Vector3Distance(range_officer.at,{player.position.x,player.position.y-1,player.position.z})<world::policio::chief_talk ? "USE to talk" : "Runs the range";
+                    const float tw=MeasureTextEx(font,title,15,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
+                    DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
+                    DrawTextEx(font,title,{at.x-tw/2,at.y-16},15,1,Color{170,200,255,255});
+                    DrawTextEx(font,sub,{at.x-sw/2,at.y+2},13,1,Color{220,226,206,255});
+                }
+            }
             if(chief.placed && Vector3Distance(chief.at,camera.position)<14) {
                 const Vector3 over{chief.at.x,chief.at.y+2.3F,chief.at.z};
                 if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
@@ -10962,9 +11005,11 @@ void Renderer::run() {
                         police_camp.best(d),game::career::drills[static_cast<std::size_t>(d)].count,game::career::drills[static_cast<std::size_t>(d)].pass);
                     DrawTextEx(font,row,{x+14,y+32+static_cast<float>(d)*20},15,1,ok ? Color{140,230,140,255} : now ? Color{255,226,140,255} : Color{205,212,196,255});
                 }
+                const bool live=police_camp.phase()==game::career::CampPhase::Countdown || police_camp.phase()==game::career::CampPhase::Running;
                 const char* hint=police_camp.graduated() ? "Qualified on every drill" :
+                    live ? "Range is hot - eyes on your lane" :
                     police_camp.at_line(feet) ? TextFormat("USE at the line: %s",game::career::drills[static_cast<std::size_t>(police_camp.next_drill())].name) :
-                    "Stand at the firing line (the lectern) to begin";
+                    "Step into a booth at the firing line to begin";
                 DrawTextEx(font,hint,{x+14,y+96},14,1,Color{220,226,206,255});
                 if(police_camp.phase()==game::career::CampPhase::Countdown) {
                     const char* count=TextFormat("%d",static_cast<int>(std::ceil(police_camp.clock())));
