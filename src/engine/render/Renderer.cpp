@@ -793,6 +793,7 @@ void Renderer::run() {
     std::vector<bool> roadhouse_open;
     std::vector<std::vector<characters::AnimationController>> roadhouse_gaits;
     characters::AnimationController roadhouse_sit_pose;
+    characters::AnimationController fresa_cashier_pose;   // Freŝa's cashier at the first till
     characters::AnimationController train_rider_pose; // and on La Levita's platforms and trains
     // Ŝtata Malliberejo, the state prison (world::layout::prison_*): a point in its frame (x across,
     // z from the gate (-) to the back), on the ground; and the time an inmate gets out (-1: free).
@@ -10575,6 +10576,17 @@ void Renderer::run() {
                     if(p.plate && p.seat>=0) plate(world_at(game::life::Roadhouse::seats()[static_cast<std::size_t>(p.seat)].plate),p.eaten);
                 }
                 for(int k=0;k<house.pass_plates();++k) plate(world_at(game::life::Roadhouse::pass_plate(k)),0);
+            }
+        }
+        // Freŝa: a cashier at the first till of each supermarket, facing the belt.
+        if(!fresa_stores.empty() && game_mode==game::GameMode::Explore) {
+            fresa_cashier_pose.advance(characters::AnimationAction::Idle,dt,0);
+            for(const auto& store:fresa_stores) {
+                Vector3 at=store.at(-9.25F,0,-7.4F);
+                if(Vector3DistanceSqr(at,camera.position)>80*80 || !view.sphere(Vector3Add(at,{0,1,0}),1.3F)) continue;
+                at.y=world::terrain::TerrainHeight::sample(store.origin.x,store.origin.z)+.15F;   // the shop floor
+                if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,0xF2E5AULL+static_cast<std::uint64_t>(store.index)*7919ULL))
+                    character_renderer.draw(who->id,at,store.yaw+90,1,&fresa_cashier_pose,{});
             }
         }
         // The people on the buses (seated, two by two down the aisle) and those waiting at the stops.

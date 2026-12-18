@@ -246,6 +246,21 @@ def checker(a, b, cells=4, seed=53):
     return c
 
 
+def vinyl_tiles(a, b, cells=4, seed=59):
+    """A shop's vinyl tile floor: two close greys in a checkerboard, thin pale joints."""
+    c = Canvas(color=a, seed=seed)
+    size = TEX // cells
+    for j in range(cells):
+        for i in range(cells):
+            if (i + j) % 2:
+                c.rect(i * size, j * size, (i + 1) * size, (j + 1) * size, b, 3)
+    c.noise(2)
+    for k in range(0, TEX, size):
+        c.rect(k, 0, k + 1, TEX, (206, 208, 204))
+        c.rect(0, k, TEX, k + 1, (206, 208, 204))
+    return c
+
+
 # ---------------------------------------------------------------- mesh builder
 class Builder:
     """Boxes with per-face materials. UVs are in tile units (REPEAT), so textures stay 1:1 with metres."""
@@ -3970,8 +3985,8 @@ def pizzeria_forecourt():
 
 def supermarket():
     """Freŝa, the island's supermarket chain (modular, one tall storey, enterable; front -Z):
-    white cladding over a green plinth, a green fascia with an orange stripe, a tall glass
-    shopfront with sliding doors on the left, and on the right the loading bay - a roller shutter
+    white cladding over a green plinth, a green fascia with an orange stripe, an open
+    shopfront (real openings, no glass) with sliding doors on the left, open windows all round, and on the right the loading bay - a roller shutter
     over a raised concrete dock with rubber bumpers and yellow-and-black edges, where the trucks
     unload. On the roof the chain's mark, a big green apple with a leaf, facing the street. Out
     front a forecourt with parking bays and a trolley shelter. Inside: produce crates by the
@@ -3984,8 +3999,7 @@ def supermarket():
     b.material("plinth", flat((24, 120, 62), 4), 3, 1)
     b.material("green", flat((30, 150, 74), 3), 2, 1)
     b.material("orange", flat((246, 146, 30), 3), 1, 1)
-    b.material("glass", flat((96, 140, 160), 2), 1, 1)
-    b.material("floor", checker((228, 228, 222), (206, 208, 204), 6, 711), 2, 2)
+    b.material("floor", vinyl_tiles((232, 232, 228), (220, 222, 218), 4, 711), 2, 2)
     b.material("roof", gravel_roof(), 3, 3)
     b.material("steel", flat((150, 154, 160), 3), 2, 2)
     b.material("dark", flat((40, 42, 46), 3), 1, 1)
@@ -4013,14 +4027,22 @@ def supermarket():
     front = [(-13.6, -10.4, slab, 2.7),          # the sliding doors
              (-14.6, -13.8, .5, 4.4), (-10.2, 6.8, .5, 4.4),   # the glass
              (9.0, 13.6, 1.2, 5.0)]               # the loading bay (its shutter, over the dock)
+    # Every window is a real opening (no glass), to look out of and shoot out of, as at La Ringo:
+    # the shopfront's, high ones along the west side over the produce and the bakery, clerestories
+    # over the fridges at the back, and the stockroom's on the east side and at the back.
+    west_w = [(z0, z1, 1.9, 4.4) for z0, z1 in ((-9.6, -6.6), (-5.0, -1.4), (.2, 3.8), (5.4, 9.6))]
+    back_w = [(x0, x1, 2.9, 4.6) for x0, x1 in ((-12.4, -8.0), (-3.6, .4), (2.2, 6.4))] + [(12.0, 14.2, 1.3, 3.4)]
+    east_w = [(z0, z1, 1.3, 3.4) for z0, z1 in ((-7.6, -4.2), (-1.6, 1.6), (4.2, 7.6))]
     wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "cladding", "plaster", -1)
-    wall_with_openings(b, 'x', d, (-w, w), height, t, [(-6.0, -4.8, slab, 2.3), (10.0, 11.2, slab, 2.3)], "cladding", "plaster", +1)
-    wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, [], "cladding", "plaster", -1)
-    wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, [], "cladding", "plaster", +1)
-    for x0, x1 in ((-14.6, -13.8), (-10.2, 6.8)):
-        b.solid((x0, .5, -d + .08), (x1, 4.4, -d + .12), "glass")
-    for x in range(-9, 7, 2):                                                    # mullions
-        b.solid((x - .05, .5, -d - .02), (x + .05, 4.4, -d + .02), "dark")
+    wall_with_openings(b, 'x', d, (-w, w), height, t, [(-6.0, -4.8, slab, 2.3), (10.0, 11.2, slab, 2.3)] + back_w, "cladding", "plaster", +1)
+    wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, west_w, "cladding", "plaster", -1)
+    wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, east_w, "cladding", "plaster", +1)
+    opening_trim(b, 'x', -d, -1, [o for o in front if o[3] < 4.5 and o[2] > .3], "green")
+    opening_trim(b, 'x', d, 1, back_w, "green")
+    opening_trim(b, 'z', -w, -1, west_w, "green")
+    opening_trim(b, 'z', w, 1, east_w, "green")
+    for x in (-8.0, -4.6, -1.2, 2.2, 5.0):                                        # slim posts in the open shopfront
+        b.solid((x - .06, .5, -d - .02), (x + .06, 4.4, -d + t), "green")
     b.solid((9.0, 1.2, -d + .1), (13.6, 5.0, -d + .16), "shutter")                # the shutter, down
     # The stockroom wall, a doorway through it at the back.
     wall_with_openings(b, 'z', store_x, (-d + t, d - t), height, .2, [(6.4, 8.2, slab, 2.4)], "plaster", "plaster", +1)
@@ -4130,14 +4152,26 @@ def supermarket():
             y = .5 + level * .55
             b.solid((x0 + .15, y, d - t - .8), (x1 - .15, y + .3, d - t - .2), goods[(k + level * 2) % len(goods)])
         b.solid((x0, 2.3, d - t - .95), (x1, 2.6, d - t), "green")
-    # Three checkouts in front of the aisles: a counter with a belt, a till, a bag shelf.
-    for cx in (-8.4, -4.8, -1.2):
+    # Three checkouts in front of the aisles: a counter with a belt and a bagging well, the cashier's
+    # side to the west (a screen facing her, a card reader facing the customer), the lane's number
+    # on a slim post.
+    b.material("screen", flat((30, 40, 52), 2), 1, 1)
+    for n, cx in enumerate((-8.4, -4.8, -1.2)):
         b.solid((cx - .45, slab, -8.4), (cx + .45, .9, -5.4), "cladding")
-        b.solid((cx - .4, .9, -7.0), (cx + .4, .95, -5.5), "dark")                 # the belt
-        b.solid((cx - .2, .95, -8.2), (cx + .2, 1.35, -7.8), "dark")               # the till
-        b.solid((cx - .05, .95, -8.0), (cx + .05, 1.6, -7.9), "steel")
-        b.solid((cx - .2, 1.6, -8.05), (cx + .2, 1.75, -7.85), "orange")           # its lane light
-        b.solid((cx - .45, .9, -8.4), (cx + .45, .95, -7.4), "steel")
+        b.solid((cx - .46, .86, -8.42), (cx + .46, .9, -5.38), "green")              # its edge band
+        b.solid((cx - .38, .9, -6.9), (cx + .38, .93, -5.5), "dark")                # the belt
+        b.solid((cx - .38, .93, -7.0), (cx + .38, .97, -6.94), "steel")             # the divider bar
+        b.solid((cx - .4, .9, -8.35), (cx + .4, .92, -7.6), "steel")                # the bagging well
+        b.solid((cx - .42, .92, -8.35), (cx - .38, 1.02, -7.6), "steel")
+        b.solid((cx + .38, .92, -8.35), (cx + .42, 1.02, -7.6), "steel")
+        b.solid((cx - .3, .9, -7.55), (cx - .1, 1.0, -7.25), "steel")               # the till's base
+        b.solid((cx - .22, 1.0, -7.42), (cx - .18, 1.18, -7.38), "steel")           # its stand
+        b.solid((cx - .26, 1.12, -7.62), (cx - .22, 1.38, -7.18), "screen")         # the screen, to the cashier
+        b.solid((cx + .12, .9, -7.5), (cx + .28, 1.02, -7.38), "dark")              # the card reader
+        b.solid((cx + .14, 1.02, -7.48), (cx + .26, 1.04, -7.4), "screen")
+        b.solid((cx + .36, .9, -5.48), (cx + .4, 2.0, -5.44), "steel")              # the lane's post
+        b.solid((cx + .24, 2.0, -5.52), (cx + .52, 2.24, -5.4), "orange")           # its number
+        b.solid((cx + .34, 2.06, -5.53), (cx + .42, 2.18, -5.52), "white")
     # The stockroom: pallets stacked with boxes, roll cages, a desk.
     for px, pz in ((9.4, -6.5), (12.2, -6.5), (9.4, -2.5), (12.2, -2.5), (12.6, 3.0)):
         b.solid((px - .6, slab, pz - .5), (px + .6, slab + .14, pz + .5), "wood")

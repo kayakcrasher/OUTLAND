@@ -4,7 +4,9 @@
 // civic/supermarket.glb - the green apple on the roof). Each is a Shop place (the grocery
 // counter: food, drink and household things) and has a loading bay on the front right, a raised
 // dock under a roller shutter, where Verda Transporto's trucks bring its stock: the player's
-// SUPERMARKET loads (game::freight::Trucking) and the company's own supply rig.
+// SUPERMARKET loads (game::freight::Trucking) and the company's own supply rig. Its windows are
+// real openings (no glass) all round, to look and shoot through; in Explore a cashier stands at the
+// first till (the Renderer).
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include <raylib.h>
