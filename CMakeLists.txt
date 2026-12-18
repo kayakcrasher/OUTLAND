@@ -42,8 +42,10 @@ if(ANDROID OR EMSCRIPTEN OR WIN32)
     if(CMAKE_VERSION VERSION_LESS 3.25)
         message(FATAL_ERROR "Android/Web/Windows raylib 6 builds require CMake 3.25 or newer.")
     endif()
-    if(OUTLAND_DEV_TOOLS OR OUTLAND_BUILD_TESTS)
-        message(FATAL_ERROR "Platform releases require OUTLAND_DEV_TOOLS=OFF and OUTLAND_BUILD_TESTS=OFF; run shared tests on desktop.")
+    # Tests run on the desktop only. DEV tools (the map builder) are allowed on Windows alone, for
+    # the separate "OUTLAND Dev" download (tools/build_windows.sh --dev); phones and the web never get them.
+    if(OUTLAND_BUILD_TESTS OR (OUTLAND_DEV_TOOLS AND NOT WIN32))
+        message(FATAL_ERROR "Platform releases require OUTLAND_BUILD_TESTS=OFF (and OUTLAND_DEV_TOOLS=OFF except the Windows Dev build); run shared tests on desktop.")
     endif()
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
     include(FetchContent)
@@ -374,6 +376,7 @@ if(OUTLAND_DEV_TOOLS)
             src/creator/CreatorController.cpp
             src/creator/CreatorSession.cpp
             src/creator/CreatorTouchUI.cpp
+            src/creator/MapEdits.cpp
     )
 
     target_compile_definitions(
@@ -1163,6 +1166,11 @@ if(OUTLAND_BUILD_TESTS)
         target_compile_options(outland_building_purpose_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         target_compile_definitions(outland_building_purpose_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
         add_test(NAME outland_building_purpose_tests COMMAND outland_building_purpose_tests)
+        add_executable(outland_map_edits_tests tests/integration/creator/test_map_edits.cpp)
+        target_link_libraries(outland_map_edits_tests PRIVATE outland_render)
+        target_compile_options(outland_map_edits_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_map_edits_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_map_edits_tests COMMAND outland_map_edits_tests)
 
         add_executable(outland_dev_travel_tests tests/integration/vehicles/test_dev_travel.cpp)
         target_link_libraries(outland_dev_travel_tests PRIVATE outland_render)

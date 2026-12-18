@@ -54,6 +54,8 @@ public:
     void set_look(const Look& look) { look_ = look; }
     void set_bindings(const Bindings& bindings) { bindings_ = bindings; }
     [[nodiscard]] const Bindings& bindings() const { return bindings_; }
+    // The builder's inspector slides things with the arrow keys: while it does, they don't move you.
+    void set_arrows_reserved(bool reserved) { arrows_reserved_ = reserved; }
     // On-screen touch controls: when on, a mouse click works them like a finger (as before);
     // when off the game plays like a PC shooter. Touches always reach the touch controls.
     void set_touch_controls(bool on) { touch_controls_ = on; }
@@ -108,6 +110,7 @@ private:
     Vector2 mouse_origin_{}, mouse_last_{};
     Look look_{};
     Bindings bindings_{Bindings::defaults()};
+    bool arrows_reserved_{false};
     bool touch_controls_{true}, mouse_look_{false}, look_stick_{false};
     Vector2 mouse_motion_{};
     float button_size_{1.0F};

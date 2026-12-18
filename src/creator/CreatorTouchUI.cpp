@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cctype>
 #include <string>
+#include <vector>
 #include <rlgl.h>
 #include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
@@ -1241,6 +1242,28 @@ void CreatorTouchUI::draw_hotbar(
                 DrawText(slot_text,static_cast<int>(rectangle.x+4),static_cast<int>(rectangle.y+3),11,active ? BLACK : RAYWHITE);
                 continue;
             }
+            // No picture (the buildings drawn by code, or one still loading): the name, word by word.
+            std::vector<std::string> lines;
+            std::string word,line;
+            const float room=rectangle.width-6;
+            for(std::size_t i=0;i<=asset.name.size();++i) {
+                if(i<asset.name.size() && asset.name[i]!=' ' && asset.name[i]!='-') {word+=asset.name[i];continue;}
+                if(word.empty()) continue;
+                const std::string joined=line.empty() ? word : line+" "+word;
+                if(!line.empty() && MeasureText(joined.c_str(),10)>room) {lines.push_back(line);line=word;}
+                else line=joined;
+                word.clear();
+            }
+            if(!line.empty()) lines.push_back(line);
+            if(lines.size()>3) {lines.resize(3);lines[2]+="..";}
+            const float top=rectangle.y+16+(rectangle.height-18-static_cast<float>(lines.size())*11)*.5F;
+            for(std::size_t i=0;i<lines.size();++i) {
+                std::string text=lines[i];
+                while(text.size()>2 && MeasureText(text.c_str(),10)>room) text.pop_back();
+                DrawText(text.c_str(),static_cast<int>(rectangle.x+(rectangle.width-static_cast<float>(MeasureText(text.c_str(),10)))*.5F),
+                         static_cast<int>(top+static_cast<float>(i)*11),10,active ? BLACK : RAYWHITE);
+            }
+            continue;
         }
 
         char abbreviation[3]{

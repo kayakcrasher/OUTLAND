@@ -308,7 +308,11 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     }
     read_gamepad(gameplay);
     if (look_.invert_y) { player_.look_dy = -player_.look_dy; player_.look_y = -player_.look_y; }
-    const auto& b = bindings_;
+    Bindings unarrowed = bindings_;
+    if (arrows_reserved_)
+        for (const auto action : {Action::Forward, Action::Back, Action::Left, Action::Right})
+            for (auto& code : unarrowed[action]) if (code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT || code == KEY_RIGHT) code = 0;
+    const auto& b = arrows_reserved_ ? unarrowed : bindings_;
     if (b.down(Action::Forward, mouse_buttons)) player_.move_y -= 1;
     if (b.down(Action::Back, mouse_buttons)) player_.move_y += 1;
     if (b.down(Action::Left, mouse_buttons)) player_.move_x -= 1;

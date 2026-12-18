@@ -2,9 +2,11 @@
 // published world map (maps/verda_world.map by default). Keep editing it in MAP BUILDER.
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
+#include "outland/creator/MapEdits.hpp"
 #include "outland/dev/VerdaWorldKit.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 
 int main(int argc, char** argv) {
@@ -20,6 +22,19 @@ int main(int argc, char** argv) {
     const auto report = outland::dev::build_verda_towns(region, catalog);
     for (const auto& path : report.missing) std::cerr << "missing from catalog: " << path << '\n';
     if (!report.missing.empty()) return 1;
+    // People's edits from the builder (docs/map-edits.md), replayed on top of the generated towns.
+    if (std::ifstream edits_file(root + "/maps/verda_edits.txt"); edits_file) {
+        std::vector<outland::creator::map_edits::Edit> edits;
+        std::string error;
+        if (!outland::creator::map_edits::read(edits_file, edits, error)) {
+            std::cerr << "maps/verda_edits.txt " << error << '\n';
+            return 1;
+        }
+        const auto applied = outland::creator::map_edits::apply(region, edits);
+        std::cout << "maps/verda_edits.txt: " << applied.added << " added, " << applied.removed << " removed, "
+                  << applied.roads << " road changes, " << applied.land << " land points\n";
+        for (const auto& miss : applied.missed) std::cout << "  edit no longer matches (skipped): " << miss << '\n';
+    }
     if (!outland::creator::CreatorMapIO::save(region, output)) {
         std::cerr << "cannot write " << output << '\n';
         return 1;

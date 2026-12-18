@@ -1,6 +1,7 @@
 # Creative builder (DEV) on a PC
 
-Choose **CREATIVE BUILDER (DEV)** on the home screen (a DEV build: `-DOUTLAND_DEV_TOOLS=ON`).
+Choose **CREATIVE BUILDER (DEV)** on the home screen (a DEV build: `-DOUTLAND_DEV_TOOLS=ON`, or
+the **OUTLAND-Dev-windows-x64** download, built by `tools/build_windows.sh --dev`).
 On a PC it plays like a creative mode: you fly, the mouse looks round, and a green ghost of what's
 in your hand sits wherever the crosshair lands. On a phone the touch toolbar described in
 [creative-builder-handoff.md](creative-builder-handoff.md) is unchanged.
@@ -25,6 +26,16 @@ in your hand sits wherever the crosshair lands. On a phone the touch toolbar des
 | Save (it also saves itself) | CTRL+S or F5 |
 | Publish to the game's map | F6 |
 | DEV tools (travel, drive, spawn a car) | F1 |
+| Inspector: what the crosshair is on (model, id, town, place, turn, size, who made it) | I |
+| With the inspector open: slide it 0.1 m the way you face / sideways | ARROWS (ALT: 1 m) |
+| Lift / lower it 0.1 m | PAGE UP / PAGE DOWN (ALT: 1 m) |
+| Turn it 5° | , and . (ALT: 45°) |
+
+The inspector stays on the thing it shows until you move the mouse, so you can slide one of two
+things that stand in the same place. While it holds something, the arrow keys don't move you.
+
+**F6 also writes your map edits** (`verda_edits.txt`, next to the game in the Windows Dev build):
+see [map-edits.md](map-edits.md).
 
 **T** changes the tool: **BUILD** (models, above), **TERRAIN** (shape and paint the land) and
 **ROAD** (draw roads). The three chips over the bottom of the screen show which is in hand.
@@ -102,8 +113,13 @@ To put your work into the game for everybody, press **F6** while running the gam
 project folder (or its build folder). It writes the project's `maps/verda_world.map`, the
 world every fresh install starts from. The status line says **PUBLISHED**. Then commit and push
 that file, or ask Claude to. The cars the game parks at its spawn markers aren't published (each
-game spawns its own), and cars you place yourself are. Away from a checkout, F6 writes
-`exports/verda_world.map` beside your save, for copying into `maps/` by hand.
+game spawns its own), and cars you place yourself are. It also adds your new edits to
+`maps/verda_edits.txt`, so they survive the next time the world is regenerated.
+
+Away from a checkout (the Windows Dev download), F6 writes `verda_edits.txt` next to the game.
+That small text file is what to send in; see [map-edits.md](map-edits.md). F6 still writes the
+whole map to `exports/verda_world.map` beside your save, but a whole map is overwritten the next
+time the world is regenerated, so the edits file is the one that counts.
 
 Your own copy always wins over the published map on your machine. To see the published world
 after pulling someone else's map changes, publish your own first (F6), or move your copy aside.

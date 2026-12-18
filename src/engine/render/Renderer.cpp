@@ -648,6 +648,7 @@ void Renderer::run() {
     creator::CreatorController creator_controller;
     creator::CreatorTouchUI creator_touch_ui;
     std::string builder_note;float builder_note_time=0;   // the PC builder's own notes (picked, blocked)
+    bool builder_inspect=false;   // I: the inspector panel (what the crosshair is on; nudge and turn it)
     AssetThumbnails asset_thumbnails;
     creator_touch_ui.set_thumbnails([&](const creator::CreatorAssetDefinition& asset) { return asset_thumbnails.get(asset); });
 #endif
@@ -697,6 +698,20 @@ void Renderer::run() {
             }
             if(!creator_session.publish_path().empty()) break;
         }
+        // F6 also writes the map edits (docs/map-edits.md): in a checkout, added to the project's
+        // maps/verda_edits.txt; otherwise every edit since the shipped world, in verda_edits.txt
+        // next to the game (OUTLAND-Dev on Windows), to send in.
+        if(!creator_session.publish_path().empty()) {
+            const fs::path published(creator_session.publish_path());
+            creator_session.set_edits(published.string(),(published.parent_path()/"verda_edits.txt").string(),true);
+        } else {
+            for(const fs::path shipped:{fs::path("maps/verda_world.map"),fs::path(GetApplicationDirectory())/"maps/verda_world.map"})
+                if(fs::is_regular_file(shipped,error)) {
+                    creator_session.set_edits(shipped.string(),(fs::path(GetApplicationDirectory())/"verda_edits.txt").string(),false);
+                    break;
+                }
+        }
+        if(!creator_session.edits_path().empty()) TraceLog(LOG_INFO,"Builder: F6 writes map edits to %s",creator_session.edits_path().c_str());
     }
 #endif
     const std::string character_manifest = "assets/verda/characters/character_manifest.tsv";
@@ -7803,6 +7818,7 @@ void Renderer::run() {
 
 #ifdef OUTLAND_DEV_TOOLS
         {
+            if(!creator_active) input_system.set_arrows_reserved(false);
             if (creator_active) {
                 const bool desktop_build=!touch_ui && mouse_captured && !creator_touch_ui.inventory_open() && !dev_modal && IsWindowFocused();
                 creator_controller.update(
@@ -7905,8 +7921,35 @@ void Renderer::run() {
                     if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && creator_controller.select_target(verda_region,aim.position,aim.direction))
                         desktop_edit=creator_session.edit(verda_region,[&]{return creator_controller.delete_selected(verda_region);});
                     // Keep the thing under the crosshair outlined, so a left click is no surprise.
-                    if(!desktop_edit) creator_controller.select_target(verda_region,aim.position,aim.direction);
+                    // (The inspector holds on to what it shows until the mouse moves, so sliding one
+                    // of two things in the same place doesn't jump to the other.)
+                    const bool held=builder_inspect && creator_controller.selection().valid() && Vector2Length(GetMouseDelta())<.5F;
+                    if(!desktop_edit) {if(!held) creator_controller.select_target(verda_region,aim.position,aim.direction);}
                     else creator_controller.clear_selection();
+                    // The inspector: I shows what the crosshair is on; the arrows slide it (the way
+                    // you face), PAGE UP / DOWN lift it, , and . turn it. ALT: bigger steps.
+                    if(IsKeyPressed(KEY_I)) builder_inspect=!builder_inspect;
+                    input_system.set_arrows_reserved(builder_inspect && creator_controller.selection().valid());
+                    if(builder_inspect && creator_controller.selection().valid()) {
+                        const bool big=IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);   // (SHIFT flies down)
+                        const float step=big ? 1.0F : .1F;
+                        Vector3 forward{camera_direction.x,0,camera_direction.z};
+                        if(std::fabs(forward.x)>std::fabs(forward.z)) forward={forward.x>0 ? 1.0F : -1.0F,0,0};
+                        else forward={0,0,forward.z>0 ? 1.0F : -1.0F};
+                        const Vector3 right{-forward.z,0,forward.x};
+                        Vector3 by{};
+                        if(IsKeyPressed(KEY_UP)) by=Vector3Scale(forward,step);
+                        if(IsKeyPressed(KEY_DOWN)) by=Vector3Scale(forward,-step);
+                        if(IsKeyPressed(KEY_RIGHT)) by=Vector3Scale(right,-step);
+                        if(IsKeyPressed(KEY_LEFT)) by=Vector3Scale(right,step);
+                        if(IsKeyPressed(KEY_PAGE_UP)) by.y=step;
+                        if(IsKeyPressed(KEY_PAGE_DOWN)) by.y=-step;
+                        bool changed=false;
+                        if(Vector3Length(by)>0) changed=creator_session.edit(verda_region,[&]{return creator_controller.nudge_selected(verda_region,by);});
+                        const float turn=IsKeyPressed(KEY_PERIOD) ? 1.0F : IsKeyPressed(KEY_COMMA) ? -1.0F : 0.0F;
+                        if(turn!=0) changed=creator_session.edit(verda_region,[&]{return creator_controller.rotate_selected(verda_region,turn*(big ? 45.0F : 5.0F));});
+                        if(changed) {foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();}
+                    }
                     if(desktop_edit) {foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();}
                 }
 
@@ -10294,7 +10337,9 @@ void Renderer::run() {
         // ====================================================
 
 #ifdef OUTLAND_DEV_TOOLS
-        if (game_mode == game::GameMode::DevLab && creator_touch_ui.inventory_open()) asset_thumbnails.render_pending(character_registry);
+        // The pictures for the asset drawer and the hotbar (the hotbar needs its eight from the start,
+        // or it shows only the names).
+        if (game_mode == game::GameMode::DevLab) asset_thumbnails.render_pending(character_registry, creator_touch_ui.inventory_open() ? 2 : 1);
 #endif
         // ----------------------------------------------------
         // TIME OF DAY
@@ -12270,6 +12315,18 @@ void Renderer::run() {
             const int cx=screen_width/2,cy=screen_height/2;
             DrawRectangle(cx-10,cy-2,20,4,Fade(BLACK,.6F));DrawRectangle(cx-2,cy-10,4,20,Fade(BLACK,.6F));
             DrawRectangle(cx-9,cy-1,18,2,WHITE);DrawRectangle(cx-1,cy-9,2,18,WHITE);
+        }
+        if(creator_active && builder_inspect && !creator_touch_ui.inventory_open() && !dev_lab.tools_open()) {
+            auto lines=creator_controller.describe_selected(verda_region);
+            if(lines.empty()) lines={"INSPECT","aim at something"};
+            lines.push_back("ARROWS slide 0.1 m  PG UP/DN lift  , . turn 5  ALT x10/45  DEL remove  I close");
+            int width=0;
+            for(const auto& line:lines) width=std::max(width,MeasureText(line.c_str(),18));
+            const int x=16,y=96,h=static_cast<int>(lines.size())*22+14;
+            DrawRectangle(x,y,width+24,h,Fade(BLACK,.72F));
+            DrawRectangleLines(x,y,width+24,h,Fade(GOLD,.8F));
+            for(std::size_t i=0;i<lines.size();++i)
+                DrawText(lines[i].c_str(),x+12,y+8+static_cast<int>(i)*22,18,i==0 ? GOLD : i+1==lines.size() ? LIGHTGRAY : RAYWHITE);
         }
         if (
             game_mode ==
