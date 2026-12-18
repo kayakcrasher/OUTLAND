@@ -209,6 +209,7 @@ Production builds exclude DEV tools.
 | Vehicles and editor | [Vehicle and Creator handoff](docs/vehicles-creator-raylib6-handoff.md) |
 | Multiplayer | [LAN play](docs/lan-play.md) |
 | Platforms | [Multiplatform builds](docs/multiplatform-build.md) |
+| Performance | [Engine benchmark and optimisation](docs/engine-performance.md) |
 
 ## Encyclopedia
 
