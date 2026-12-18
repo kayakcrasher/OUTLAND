@@ -32,11 +32,12 @@ int main() {
     // Cheats: typed as they go, any case, inside other typing.
     cheats::CheatCodes codes;
     check(type(codes, "SUPERPOLICO") == cheats::Cheat::SuperCop, "SUPERPOLICO: the Super Cop suit");
-    check(type(codes, "milionulo") == cheats::Cheat::Million, "milionulo, lower case: a million");
-    check(type(codes, "wasdwwMILIONULO") == cheats::Cheat::Million, "a code typed in the middle of walking about");
-    check(type(codes, "MILIONUL") == cheats::Cheat::None && codes.type('X') == cheats::Cheat::None, "one letter wrong: nothing");
+    for (const auto& c : cheats::codes) check(c.code.find('M') == std::string_view::npos, "no code has an M (M closes the map they are typed on)");
+    check(type(codes, "trezoro") == cheats::Cheat::Million, "trezoro, lower case: a million");
+    check(type(codes, "wasdwwTREZORO") == cheats::Cheat::Million, "a code typed in the middle of walking about");
+    check(type(codes, "TREZOR") == cheats::Cheat::None && codes.type('X') == cheats::Cheat::None, "one letter wrong: nothing");
     check(type(codes, "SUPER POLICO") == cheats::Cheat::None, "a space breaks it");
-    check(type(codes, "MILIONULO") == cheats::Cheat::Million && codes.type('O') == cheats::Cheat::None, "a code counts once");
+    check(type(codes, "TREZORO") == cheats::Cheat::Million && codes.type('O') == cheats::Cheat::None, "a code counts once");
     check(cheats::million == 1000000, "a million kronoj");
     if (failures) return EXIT_FAILURE;
     std::cout << "armour and cheats: ok\n";

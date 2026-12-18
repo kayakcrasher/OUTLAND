@@ -237,6 +237,8 @@ public:
     [[nodiscard]] int turf_at(Vector3 feet, float radius = turf_radius) const;
     [[nodiscard]] const std::string& message() const { return message_; }
     [[nodiscard]] float message_time() const { return message_time_; }
+    // The message is the gangs' own news (a gang war started, a drive-by), for gang members' and the police's ears only.
+    [[nodiscard]] bool message_gang_news() const { return message_gang_news_; }
     void set_next_war(double at) { next_war_ = at; }
     [[nodiscard]] double next_war() const { return next_war_; }
     // How safe Verda has become (the law's share, 0..1): gang wars come that much less often.
@@ -251,7 +253,7 @@ public:
 private:
     float calm_{0};
     Member* member(int bot);
-    void say(std::string text) { message_ = std::move(text); message_time_ = 6; }
+    void say(std::string text, bool gang_news = false) { message_ = std::move(text); message_time_ = 6; message_gang_news_ = gang_news; }
     float random();
     void plan_war(const MafioFrame& frame, ai::BattleRoyaleBots& bots, ai::BotDrivers& drivers,
                   vehicles::VehicleSystem& cars, world::VerdaRegion& region);
@@ -269,6 +271,7 @@ private:
     double next_war_{0};
     std::uint64_t rng_{0x51ed2701f3a5c3b9ULL}, seed_{0};
     std::string message_;
+    bool message_gang_news_{false};
     float message_time_{0};
     std::function<bool(int, int, double)> outsiders_;
     int player_gang_{-1};

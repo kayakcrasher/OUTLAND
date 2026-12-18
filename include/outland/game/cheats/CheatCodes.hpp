@@ -4,12 +4,12 @@
 #include <string_view>
 
 // Cheat codes (Explore, the Windows PC game only; developers' builds have them too, for testing):
-// typed on the keyboard while playing, no box to open - the letters are read
-// as they go by, whatever else they do, and a code counts the moment its last letter is typed.
-// Case doesn't matter.
+// typed on the keyboard with the pause menu (ESC) or the map (M) open, where letters do nothing
+// else (no code has an M: M closes the map); a code
+// counts the moment its last letter is typed. Case doesn't matter.
 //
 //   SUPERPOLICO   the Super Cop suit, unlocked and put on at once (game::wardrobe::super_cop_look)
-//   MILIONULO     a million kronoj ("milionulo": a millionaire)
+//   TREZORO       a million kronoj ("trezoro": treasure)
 namespace outland::game::cheats {
 
 enum class Cheat : unsigned char { None, SuperCop, Million };
@@ -17,7 +17,7 @@ struct CheatCode {
     std::string_view code;
     Cheat cheat;
 };
-inline constexpr std::array<CheatCode, 2> codes{{{"SUPERPOLICO", Cheat::SuperCop}, {"MILIONULO", Cheat::Million}}};
+inline constexpr std::array<CheatCode, 2> codes{{{"SUPERPOLICO", Cheat::SuperCop}, {"TREZORO", Cheat::Million}}};
 inline constexpr long long million = 1'000'000;
 
 class CheatCodes {

@@ -367,7 +367,7 @@ bool Mafio::send_hit_squad(int from, int target, ai::BattleRoyaleBots& bots, ai:
     war.until = now + 240;
     wars_.push_back(std::move(war));
     say(std::string(gangs[static_cast<std::size_t>(home.gang)].name) + " are driving on " +
-        std::string(gangs[static_cast<std::size_t>(victim.gang)].name) + " in " + victim.town);
+        std::string(gangs[static_cast<std::size_t>(victim.gang)].name) + " in " + victim.town, true);
     return true;
 }
 
@@ -529,7 +529,7 @@ void Mafio::update(const MafioFrame& frame, ai::BattleRoyaleBots& bots, ai::BotW
             const auto& victim = crews_[static_cast<std::size_t>(war.target)];
             if (flat(victim.door, frame.player_feet) < 350)
                 say("Drive-by! " + std::string(gangs[static_cast<std::size_t>(war.attackers)].name) + " hit " +
-                    std::string(gangs[static_cast<std::size_t>(war.defenders)].name) + " in " + victim.town);
+                    std::string(gangs[static_cast<std::size_t>(war.defenders)].name) + " in " + victim.town, true);
         }
         if (!standing && war.arrived) war.until = std::min(war.until, now);
     }

@@ -68,10 +68,10 @@ Status: in the game (game::combat::Armour, game::wardrobe::super_cop_look).
 
 ## Cheat codes (Explore, Windows PC only)
 
-The Windows PC game only; developer builds have them too, for testing. Type a code on the keyboard while playing. No box needs opening, and case doesn't matter (game::cheats::CheatCodes).
+The Windows PC game only; developer builds have them too, for testing. Press ESC to open the pause menu (or M for the map), then type the code; a message says when it took. Codes have no M, since M closes the map. Case doesn't matter (game::cheats::CheatCodes).
 
 - `SUPERPOLICO`: unlocks the Super Cop suit and puts it on at once.
-- `MILIONULO`: adds 1,000,000 kr.
+- `TREZORO` ("treasure"): adds 1,000,000 kr.
 
 ## How the Polico talks
 

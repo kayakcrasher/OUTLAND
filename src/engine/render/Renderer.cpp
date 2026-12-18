@@ -977,6 +977,15 @@ void Renderer::run() {
     constexpr int pizza_clerk_bot=940100;   // Picolando's counter clerks (one per pizzeria)
     constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
     float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
+    // The messages across the middle of the screen (the news lines, the prompts and the status
+    // rows): gathered through the frame and drawn together at its end, stacked upward from just
+    // above the bottom prompts (and above a talk box), so no two ever lie over each other.
+    // `order`: lower sits lower - what to do here first, then the player's own news, then the island's.
+    struct Banner { std::string text; float size{18}; Color ink{RAYWHITE}, band{0,0,0,255}; float band_alpha{.6F}, alpha{1}; int order{0}; };
+    std::vector<Banner> banners;
+    const auto banner=[&](std::string text,float size,Color ink,Color band,float band_alpha,float alpha,int order) {
+        if(!text.empty() && alpha>0) banners.push_back({std::move(text),size,ink,band,band_alpha,alpha,order});
+    };
     int ron_home=-1;                 // index into homes_for_sale
     // Uncle Dario, Ron's brother, heads La Verda Mano from its Verda City bar: the nephew who joins
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
@@ -1977,8 +1986,8 @@ void Renderer::run() {
     // What reaches the news line on the screen (SETTINGS > Messages): the player's own business
     // (their race, their load, their turf, their job) unless messages are off; the island's
     // goings-on (feasts, the league) only on AUTO, and only once they've played a while - a
-    // newcomer isn't told what's going on round Verda. Faction news (`tell`: gang raids, prison,
-    // hit-and-runs, ballpark riots) shows only to those it concerns (a gang member, the police).
+    // newcomer isn't told what's going on round Verda. Faction news (`tell`): the gangs' (raids, turf, gang wars, the
+    // gangs in prison) only to gang members and the police; the police's (hit-and-runs, riots) only to officers on duty.
     // What isn't shown goes round as gossip.
     const auto show=[&](std::string text,float seconds,bool island=false,bool gossip=true) {
         const bool wanted=settings.news!=game::GameSettings::News::Off &&
@@ -2187,7 +2196,7 @@ void Renderer::run() {
         if(involved) show(std::move(text),seconds);
         else quiet_news=std::move(text);
     };
-    const auto underworld=[&]{return player_gang()>=0 || career.on_duty();};
+    const auto underworld=[&]{return player_gang()>=0 || career.on_duty();};   // gang members and the police: the gangs' colours, turf and news
     // Who a body fights for: a gang (its crew), a ranching family, or -1.
     const auto faction_of=[&](int bot) -> int {
         if(bot<0) return -1;
@@ -3775,6 +3784,33 @@ void Renderer::run() {
             map_screen.open();input_system.cancel_controls();
         }
         if(map_screen.is_open() && mode_session.terminal()) map_screen.close();
+        // Cheat codes (game::cheats): typed with the pause menu (ESC) or the map (M) open, where
+        // the letters do nothing else (no code has an M, which closes the map). The Windows PC
+        // game only (and the developers' builds, to test them).
+#if defined(_WIN32) || defined(OUTLAND_DEV_TOOLS)
+        if(game_mode==game::GameMode::Explore) {
+            if(!pause_menu.is_open() && !map_screen.is_open()) cheat_codes.clear();
+            else for(int code=GetCharPressed();code!=0;code=GetCharPressed()) {
+                const auto cheat=cheat_codes.type(code);
+                switch(cheat) {
+                case game::cheats::Cheat::SuperCop:
+                    if(wardrobe_catalogue.look(game::wardrobe::super_cop_look)) {
+                        game::wardrobe::give(loot_session.economy(),wardrobe_catalogue,game::wardrobe::super_cop_look);
+                        game::wardrobe::take_off_hat(loot_session.economy());
+                        loot_session.changed();
+                        interaction_message="CHEAT: SUPER COP - the suit is on (armour IV, -90%)";interaction_remaining=5;
+                    }
+                    break;
+                case game::cheats::Cheat::Million:
+                    loot_session.economy().money+=game::cheats::million;
+                    loot_session.changed();
+                    interaction_message="CHEAT: TREZORO - +1,000,000 kr";interaction_remaining=5;
+                    break;
+                case game::cheats::Cheat::None: break;
+                }
+            }
+        }
+#endif
         // The equipment panel is modal: BAG closes it and GUN changes equipment.
         if(pause_menu.is_open()) {
             input_system.update(screen_width,screen_height,true,true,[](Vector2){return true;});
@@ -5625,31 +5661,6 @@ void Renderer::run() {
             loot_session.update(mode_session.terminal() ? 0.0F : dt,verda_region,loot_feet,weapons);
             if(game_mode==game::GameMode::Explore) {
                 if(economy.update(loot_session.economy(),dt,vehicle_paused)) loot_session.changed();
-                // Cheat codes (game::cheats): the letters typed, as they go by. The Windows PC game
-                // only (and the developers' builds, to test them).
-#if defined(_WIN32) || defined(OUTLAND_DEV_TOOLS)
-                for(int code=GetCharPressed();code!=0;code=GetCharPressed()) {
-                    const auto cheat=cheat_codes.type(code);
-                    // The code's letters are keys too (I opens the bag): a code that counts closes it.
-                    if(cheat!=game::cheats::Cheat::None && inventory_open) {inventory_open=false;input_system.cancel_controls();}
-                    switch(cheat) {
-                    case game::cheats::Cheat::SuperCop:
-                        if(wardrobe_catalogue.look(game::wardrobe::super_cop_look)) {
-                            game::wardrobe::give(loot_session.economy(),wardrobe_catalogue,game::wardrobe::super_cop_look);
-                            game::wardrobe::take_off_hat(loot_session.economy());
-                            loot_session.changed();
-                            interaction_message="CHEAT: SUPER COP - the suit is on (armour IV, -90%)";interaction_remaining=5;
-                        }
-                        break;
-                    case game::cheats::Cheat::Million:
-                        loot_session.economy().money+=game::cheats::million;
-                        loot_session.changed();
-                        interaction_message="CHEAT: MILIONULO - +1,000,000 kr";interaction_remaining=5;
-                        break;
-                    case game::cheats::Cheat::None: break;
-                    }
-                }
-#endif
                 if(store_open) {
                     const auto action=store_ui.input(wardrobe_catalogue,screen_width,screen_height,IsWindowFocused());
                     auto& state=loot_session.economy();
@@ -8178,8 +8189,8 @@ void Renderer::run() {
                             for(std::size_t i=0;i<territory.turfs().size();++i)
                                 if(territory.turfs()[i].crew==done.crew) territory.clear_town(static_cast<int>(i));
                             banner_key.clear();
-                            show("The Polico broke up the "+gang_name(mafio.crews()[static_cast<std::size_t>(done.crew)].gang)+" in "+
-                                 mafio.crews()[static_cast<std::size_t>(done.crew)].town,8);
+                            tell("The Polico broke up the "+gang_name(mafio.crews()[static_cast<std::size_t>(done.crew)].gang)+" in "+
+                                 mafio.crews()[static_cast<std::size_t>(done.crew)].town,8,underworld());
                         }
                     }
                     if(const int mine=player_gang();mine>=0 && !island_ruled && territory.rules_island(mine)) {
@@ -10070,6 +10081,7 @@ void Renderer::run() {
             if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
         EndMode3D();
         talk_lift=0;
+        banners.clear();
         if(!direct_scene) {
             EndTextureMode();
             BeginDrawing();
@@ -10587,18 +10599,10 @@ void Renderer::run() {
                 const float time=row==0 ? ranches.message_time() : freight.message_time();
                 if(row==1 && !career.trucker() && !trucking.hired()) continue;   // the rigs' news is truckers' business
                 if(time<=0) continue;
-                const float alpha=std::clamp(time,0.0F,1.0F);
-                const float mw=MeasureTextEx(font,text.c_str(),18,1).x;
-                const int y=screen_height-(row==0 ? 312 : 348);
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),y-5,static_cast<int>(mw+24),28,Fade(Color{40,30,10,255},.65F*alpha));
-                DrawTextEx(font,text.c_str(),{screen_width/2-mw/2,static_cast<float>(y)},18,1,Fade(Color{240,214,150,255},alpha));
+                banner(text,18,Color{240,214,150,255},Color{40,30,10,255},.65F,std::clamp(time,0.0F,1.0F),6);
             }
-            if(walking_man.message_time()>0) {
-                const float alpha=std::clamp(walking_man.message_time(),0.0F,1.0F);
-                const float mw=MeasureTextEx(font,walking_man.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-276,static_cast<int>(mw+24),28,Fade(Color{40,30,10,255},.65F*alpha));
-                DrawTextEx(font,walking_man.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-271)},18,1,Fade(Color{255,226,160,255},alpha));
-            }
+            if(walking_man.message_time()>0)
+                banner(walking_man.message(),18,Color{255,226,160,255},Color{40,30,10,255},.65F,std::clamp(walking_man.message_time(),0.0F,1.0F),5);
             // Whose turf: a few seconds on arriving, or while you stand at their door.
             const int turf=mafio.turf_at({player.position.x,player.position.y-1,player.position.z},30);
             if(turf!=banner_turf) {banner_turf=turf;banner_time=5;}
@@ -10977,10 +10981,7 @@ void Renderer::run() {
                 DrawTextEx(font,timer.c_str(),{x+12,y+41+extra},15,1,tone);
             }
             if(pizza.message_time()>0) {
-                const float alpha=std::clamp(pizza.message_time(),0.0F,1.0F);
-                const float mw=MeasureTextEx(font,pizza.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-425,static_cast<int>(mw+24),28,Fade(Color{70,20,10,255},.7F*alpha));
-                DrawTextEx(font,pizza.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-420)},18,1,Fade(Color{255,214,150,255},alpha));
+                banner(pizza.message(),18,Color{255,214,150,255},Color{70,20,10,255},.7F,std::clamp(pizza.message_time(),0.0F,1.0F),2);
             }
             if(trucking.message_time()>0) {
                 const float alpha=std::clamp(trucking.message_time(),0.0F,1.0F);
@@ -11078,12 +11079,8 @@ void Renderer::run() {
                     DrawRectangle(static_cast<int>(screen_width/2-lw/2-14),static_cast<int>(screen_height*.18F),static_cast<int>(lw+28),32,Fade(BLACK,.6F));
                     DrawTextEx(font,line,{screen_width/2-lw/2,screen_height*.18F+6},20,1,RAYWHITE);
                 }
-                if(police_camp.message_time()>0) {
-                    const float alpha=std::clamp(police_camp.message_time(),0.0F,1.0F);
-                    const float mw=MeasureTextEx(font,police_camp.message().c_str(),19,1).x;
-                    DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-166,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
-                    DrawTextEx(font,police_camp.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-161)},19,1,Fade(Color{150,200,255,255},alpha));
-                }
+                if(police_camp.message_time()>0)
+                    banner(police_camp.message(),19,Color{150,200,255,255},BLACK,.6F,std::clamp(police_camp.message_time(),0.0F,1.0F),1);
             }
             // At a police station: how to sign up (or why not).
             // (In its doorway or inside up to the counter, as the desk: station_desk.)
@@ -11100,9 +11097,7 @@ void Renderer::run() {
                                  career.state().record ? "POLICO DE VERDA  ·  no criminals on the force - you have a record" :
                                  career.state().side==game::career::Side::Gang ? "POLICO DE VERDA  ·  leave your gang before you sign up" :
                                                          "POLICO DE VERDA  ·  USE to join: a patrol car and radio calls";
-                const float lw=MeasureTextEx(font,line,17,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-246,static_cast<int>(lw+24),28,Fade(BLACK,.55F));
-                DrawTextEx(font,line,{screen_width/2-lw/2,static_cast<float>(screen_height-241)},17,1,career.state().record ? Color{255,140,120,255} : Color{150,190,255,255});
+                banner(line,17,career.state().record ? Color{255,140,120,255} : Color{150,190,255,255},BLACK,.55F,1,0);
             }
             // The turf you stand on: its holder and their hold (gang members); the underworld's news.
             if(player_gang()>=0) {
@@ -11126,12 +11121,8 @@ void Renderer::run() {
                     DrawTextEx(font,line.c_str(),{x+16,y+4},15,1,held ? Color{170,240,170,255} : faction_color(holder));
                 }
             }
-            if(gang_news_time>0 && !gang_news.empty()) {
-                const float alpha=std::clamp(gang_news_time,0.0F,1.0F);
-                const float mw=MeasureTextEx(font,gang_news.c_str(),19,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-384,static_cast<int>(mw+28),30,Fade(Color{30,10,10,255},.7F*alpha));
-                DrawTextEx(font,gang_news.c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-379)},19,1,Fade(Color{255,190,140,255},alpha));
-            }
+            if(gang_news_time>0 && !gang_news.empty())
+                banner(gang_news,19,Color{255,190,140,255},Color{30,10,10,255},.7F,std::clamp(gang_news_time,0.0F,1.0F),7);
             if(society.open && !(island_ruled && player_gang()>=0)) {
                 const char* crown="VERDA IS SECURE";
                 const float cw=MeasureTextEx(font,crown,18,1).x;
@@ -11152,9 +11143,7 @@ void Renderer::run() {
                 const int left=static_cast<int>(std::ceil(std::max(0.0,prison_until-match_time)));
                 const std::string line=prison_until>=0 ? TextFormat("ŜTATA MALLIBEREJO  ·  inmate No. %05d%s  ·  %d:%02d to go",career.inmate_number(),in_shu ? "  ·  SHU" : "",left/60,left%60) :
                     TextFormat("IN CUSTODY: %d  ·  drive them to the state prison in a police car",career.custody());
-                const float lw=MeasureTextEx(font,line.c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-292,static_cast<int>(lw+24),28,Fade(BLACK,.6F));
-                DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-287)},18,1,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255});
+                banner(line,18,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255},BLACK,.6F,1,0);
             }
             // A line of talk in a box (the partner, a guard, the warden): who, what, and how to go on.
             const auto speech_box=[&](const std::string& speaker,const std::string& text,Color accent,const std::string& footer) {
@@ -11203,9 +11192,7 @@ void Renderer::run() {
                             mark && career.state().side==game::career::Side::Gang && !in_shu && Vector3Distance(me,prison_yard.world(*mark))<2.6F)
                         prompt="E - Shank the snitch";
                     if(prompt) {
-                        const float pw=MeasureTextEx(font,prompt,20,1).x;
-                        DrawRectangle(static_cast<int>(screen_width/2-pw/2-12),screen_height-250,static_cast<int>(pw+24),32,Fade(BLACK,.6F));
-                        DrawTextEx(font,prompt,{screen_width/2-pw/2,static_cast<float>(screen_height-245)},20,1,Color{255,214,120,255});
+                        banner(prompt,20,Color{255,214,120,255},BLACK,.6F,1,0);
                     }
                 }
                 // Busted: the ride in (black), the booking photo; sleeping; dragged to the SHU.
@@ -11282,66 +11269,24 @@ void Renderer::run() {
                     }
                 }
             }
-            if(career.message_time()>0) {
-                const float alpha=std::clamp(career.message_time(),0.0F,1.0F);
-                const float mw=MeasureTextEx(font,career.message().c_str(),19,1).x;
-                const Color tint=career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255};
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-static_cast<int>(talk_lift)-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
-                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)},19,1,Fade(tint,alpha));
-            }
-            if(mafio.message_time()>0) {
-                const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
-                const float mw=MeasureTextEx(font,mafio.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-static_cast<int>(talk_lift)-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
-                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)},18,1,Fade(Color{255,215,170,255},alpha));
-            }
-            if(at_table) {
-                const char* line="E / USE: PLAY POKER WITH LA VERDA MANO (buy-in up to 300 kr)";
-                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-static_cast<int>(talk_lift)-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
-                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-static_cast<int>(talk_lift)-170,18,Color{120,230,150,255});
-            }
+            if(career.message_time()>0)
+                banner(career.message(),19,career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255},BLACK,.6F,std::clamp(career.message_time(),0.0F,1.0F),3);
+            if(mafio.message_time()>0 && (!mafio.message_gang_news() || underworld()))   // the gangs' news: gangsters and cops only
+                banner(mafio.message(),18,Color{255,215,170,255},Color{60,10,10,255},.65F,std::clamp(mafio.message_time(),0.0F,1.0F),4);
+            if(at_table) banner("E / USE: PLAY POKER WITH LA VERDA MANO (buy-in up to 300 kr)",18,Color{120,230,150,255},BLACK,.5F,1,0);
         }
         if(train_ride.riding() && !map_screen.is_open()) {
             const std::string line=train_ride.status(GetTime());
-            const Font& font=sign_renderer.font();
-            const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{255,200,120,255});
+            banner(line,16,Color{255,200,120,255},BLACK,.55F,1,0);
         }
         if(bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size()) && !map_screen.is_open()) {
             const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
             const std::string line=std::string(bus.dwell>0 ? "LINIO 1  ·  at " : "LINIO 1  ·  next stop: ")+
                 bus_line.stops()[static_cast<std::size_t>(bus.next_stop)].town+TextFormat("  ·  %d aboard  ·  ",bus_line.aboard(bus_ride))+
                 (bus.dwell>0 ? "USE to get off here" : "USE at a stop to get off");
-            const Font& font=sign_renderer.font();
-            const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{150,220,255,255});
+            banner(line,16,Color{150,220,255,255},BLACK,.55F,1,0);
         }
-        if (interaction_remaining > 0) {
-            // Word-wrapped to most of the screen's width, the last line where a single one sits.
-            std::vector<std::string> lines;
-            std::string current;
-            const int room=static_cast<int>(screen_width*.82F);
-            std::size_t at=0;
-            while(at<interaction_message.size()) {
-                std::size_t end=interaction_message.find(' ',at);
-                if(end==std::string::npos) end=interaction_message.size();
-                const std::string word=interaction_message.substr(at,end-at);
-                const std::string tried=current.empty() ? word : current+" "+word;
-                if(!current.empty() && MeasureTextEx(sign_renderer.font(),tried.c_str(),18,1).x>room) {lines.push_back(current);current=word;}
-                else current=tried;
-                at=end+1;
-            }
-            if(!current.empty()) lines.push_back(current);
-            const int top=screen_height-static_cast<int>(talk_lift)-205-static_cast<int>(lines.size()-1)*22;
-            for(std::size_t i=0;i<lines.size();++i) {
-                // On a dark band: white words vanished against a white wall or the sky.
-                const float lw=MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-lw/2-10),top+static_cast<int>(i)*22-2,static_cast<int>(lw+20),22,Fade(BLACK,.5F));
-                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-lw/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
-            }
-        }
+        if (interaction_remaining > 0) banner(interaction_message,18,RAYWHITE,BLACK,.5F,1,1);
 
         // MENU (pause, settings, controls, save, quit); N still mutes.
         DrawRectangleRec(audio_button, Fade(BLACK, 0.60F));
@@ -11478,10 +11423,7 @@ void Renderer::run() {
                     const bool owned=game::economy::owns(loot_session.economy(),*home_here);
                     const std::string line=!owned ? home_here->name+" - FOR SALE "+std::to_string(home_here->price)+" kr   USE: BUY" :
                         "Home: "+home_here->name+" - USE by the bed: SLEEP";
-                    const Font& font=sign_renderer.font();
-                    const float tw=MeasureTextEx(font,line.c_str(),20,1).x;
-                    DrawRectangle(static_cast<int>(screen_width/2-tw/2-14),screen_height-252,static_cast<int>(tw+28),32,Fade(BLACK,.6F));
-                    DrawTextEx(font,line.c_str(),{screen_width/2-tw/2,static_cast<float>(screen_height-246)},20,1,owned ? Color{140,220,150,255} : GOLD);
+                    banner(line,20,owned ? Color{140,220,150,255} : GOLD,BLACK,.6F,1,0);
                 }
                 // La Verda Basballigo's scoreboard at a park with a game on (sitting in the stands: the table too).
                 if(game::rules_for(game_mode).civilian_life && !league.fixtures().empty()) {
@@ -11559,9 +11501,7 @@ void Renderer::run() {
                         !owned ? TextFormat("PENTHOUSE FOR SALE - %lld kronoj (terrace and pool)   E / USE: BUY",static_cast<long long>(game::economy::SkyPenthouse::price)) :
                         by_bed ? "E / USE: SLEEP UNTIL MORNING" : nullptr;
                     if(line) {
-                        const int tw=MeasureText(line,22);
-                        DrawRectangle(screen_width/2-tw/2-14,screen_height-252,tw+28,34,Fade(BLACK,.6F));
-                        DrawText(line,screen_width/2-tw/2,screen_height-246,22,GOLD);
+                        banner(line,20,GOLD,BLACK,.6F,1,0);
                     }
                 }
                 if(garage_here && !vehicles.driver() && garage_site.in_mansion(loot_feet)) {
@@ -11571,9 +11511,7 @@ void Renderer::run() {
                     const char* line=!owned ? TextFormat("MANSION FOR SALE - %lld kronoj (with its own parking bay)   E / USE: BUY",static_cast<long long>(game::economy::SkyMansion::price)) :
                         by_bed ? "E / USE: SLEEP UNTIL MORNING" : nullptr;
                     if(line) {
-                        const int tw=MeasureText(line,22);
-                        DrawRectangle(screen_width/2-tw/2-14,screen_height-252,tw+28,34,Fade(BLACK,.6F));
-                        DrawText(line,screen_width/2-tw/2,screen_height-246,22,GOLD);
+                        banner(line,20,GOLD,BLACK,.6F,1,0);
                     }
                 }
                 if(penthouse.inside(loot_feet)) {
@@ -11581,14 +11519,44 @@ void Renderer::run() {
                     const char* line=!owned ? TextFormat("PENTHOUSE FOR SALE - %lld kronoj   E / USE: BUY",static_cast<long long>(game::economy::Penthouse::price)) :
                         penthouse.near_bed(loot_feet) ? "E / USE: SLEEP UNTIL MORNING" : nullptr;
                     if(line) {
-                        const int tw=MeasureText(line,22);
-                        DrawRectangle(screen_width/2-tw/2-14,screen_height-252,tw+28,34,Fade(BLACK,.6F));
-                        DrawText(line,screen_width/2-tw/2,screen_height-246,22,GOLD);
+                        banner(line,20,GOLD,BLACK,.6F,1,0);
                     }
                 }
             }
         }
         if(store_open) store_ui.draw(wardrobe_catalogue,loot_session.economy(),mafio.player_gang()==0,store_status,screen_width,screen_height);
+        // The middle of the screen's messages, stacked (see Banner): the lowest order nearest the
+        // bottom, each word-wrapped to most of the screen's width; what no longer fits under the
+        // top HUD waits its turn (the island's news first).
+        if(!banners.empty()) {
+            const Font& font=sign_renderer.font();
+            std::stable_sort(banners.begin(),banners.end(),[](const Banner& a,const Banner& b){return a.order<b.order;});
+            const float room=screen_width*.82F;
+            float bottom=static_cast<float>(screen_height)-talk_lift-176;
+            for(const auto& b:banners) {
+                std::vector<std::string> lines;std::string current;
+                for(std::size_t at=0;at<=b.text.size();) {
+                    std::size_t end=b.text.find(' ',at);
+                    if(end==std::string::npos) end=b.text.size();
+                    const std::string word=b.text.substr(at,end-at);
+                    const std::string tried=current.empty() ? word : current+" "+word;
+                    if(!current.empty() && MeasureTextEx(font,tried.c_str(),b.size,1).x>room) {lines.push_back(current);current=word;}
+                    else current=tried;
+                    at=end+1;
+                }
+                if(!current.empty()) lines.push_back(current);
+                const float step=b.size+5,height=step*static_cast<float>(lines.size())+7;
+                const float top=bottom-height;
+                if(top<std::max(118.0F,screen_height*.24F)) break;   // (clear of the goal line under the compass)
+                for(std::size_t i=0;i<lines.size();++i) {
+                    const float lw=MeasureTextEx(font,lines[i].c_str(),b.size,1).x,y=top+4+step*static_cast<float>(i);
+                    DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),static_cast<int>(y-4),static_cast<int>(lw+24),static_cast<int>(step+(i+1==lines.size() ? 3 : 0)),
+                                  Fade(b.band,b.band_alpha*b.alpha));
+                    DrawTextEx(font,lines[i].c_str(),{screen_width/2-lw/2,y},b.size,1,Fade(b.ink,b.alpha));
+                }
+                bottom=top-4;
+            }
+        }
         if(motor_menu.is_open()) motor_menu.draw(static_cast<long long>(loot_session.economy().money),screen_width,screen_height);
         if(gear_menu.is_open()) gear_menu.draw(static_cast<long long>(loot_session.economy().money),screen_width,screen_height);
         else if(!store_prompt.empty() && !inventory_open && !(shop_open||poker_open)) {

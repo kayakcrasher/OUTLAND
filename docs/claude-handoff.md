@@ -162,3 +162,22 @@ Check tonight:
 Check tonight: drive off a ring's embankment and land; drive into a retaining wall from the slip
 road (still a wall); lunchtime at Picolando Verda (people spread in the front room); that diners
 don't get stuck on the little tables.
+
+## The message stack (no more overlapping news lines)
+The news lines, prompts and status rows across the middle of the screen used to sit at fixed heights. Because of that, the gang news, the career CALL line, cheat and story messages lay over each other and over talk boxes.
+
+They are now gathered through the frame (`Banner`, `banner(...)` in Renderer.cpp) and drawn together at its end:
+- **Placement:** they stack upward from just above the bottom prompts, and above a talk box.
+- **Wrapping:** each line wraps to most of the screen's width.
+- **Order, lowest first:**
+  1. Prompts and status (desk, prison, home, bus/train, poker).
+  2. Your own messages.
+  3. Pizza.
+  4. Career.
+  5. Mafio.
+  6. Walking man.
+  7. Ranch/freight news.
+  8. Gang news.
+- **Overflow:** a message that doesn't fit under the top HUD waits its turn.
+
+Gang news (raids, turf, gang wars, the gangs in prison) reaches gang members and on-duty police only. The gang system's war and drive-by announcements are marked `message_gang_news()`.
