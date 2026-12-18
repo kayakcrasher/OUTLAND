@@ -459,6 +459,95 @@ def tower(style, width, depth, floors, setback=0, setback_at=0, crown=True):
     return b
 
 
+def stair_flight(b, x0, x1, start, foot, height, count, reverse, tread_mat, riser_mat,
+                 *, free_span=False, wall=True):
+    """Use finished floor heights. The last tread meets the landing, including on descent."""
+    pitch = .28
+    rise = height / count
+    end = start + count * pitch
+    direction = -1 if reverse else 1
+    low, high = (end, start) if reverse else (start, end)
+    landing = foot + height
+    if "stair_iron" not in b.materials:
+        b.material("stair_iron", flat((47, 54, 57), 3), 1, 1)
+        b.material("stair_oak", flat((143, 82, 42), 7), 1, 1)
+        b.material("stair_edge", flat((211, 172, 101), 4), 1, 1)
+    for k in range(count):
+        z = start + (count - 1 - k if reverse else k) * pitch
+        y = foot + (k + 1) * rise
+        # Keep the tower's underside clear. Other buildings have enclosed space beneath.
+        bottom = y - rise if free_span else foot
+        front = "+z" if reverse else "-z"
+        faces = {"+x": riser_mat, "-x": riser_mat, front: riser_mat}
+        if free_span:
+            faces["-y"] = riser_mat
+        if k == count - 1 or free_span:
+            faces["-z" if reverse else "+z"] = riser_mat
+        b.box((x0, bottom, z), (x1, y, z + pitch), faces)
+        nose = z + pitch - .036 if reverse else z
+        deck = z if reverse else z + .036
+        b.box((x0, bottom, deck), (x1, y, deck + pitch - .036), {"+y": tread_mat})
+        b.box((x0, bottom, nose), (x1, y, nose + .036), {"+y": "stair_edge"})
+
+    def rail(x, h, slope, material):
+        # Shear the beam in Y so it follows the treads, transforming face normals too.
+        first = len(b.prims[material][0]) if material in b.prims else 0
+        b.solid((x - .036, h, start), (x + .036, h + .066, end), material)
+        pos, normals, _, _ = b.prims[material]
+        for i in range(first, len(pos)):
+            px, py, pz = pos[i]
+            pos[i] = (px, py + slope * (pz - low), pz)
+            nx, ny, nz = normals[i]
+            nz -= slope * ny
+            length = math.hypot(nx, ny, nz)
+            normals[i] = (nx / length, ny / length, nz / length)
+
+    # Posts terminate inside the rail and step. Skip both hidden caps, keeping
+    # the tower under the 16-bit mesh index limit.
+    sides = {side: "stair_iron" for side in ("+x", "-x", "+z", "-z")}
+    # Keep both landings open to the next flight. The guard on the floor above
+    # follows the long edge of the opening and returns only across the low end.
+    for x in ([x0 + .055] if wall else [x0 + .055, x1 - .055]):
+        # A continuous stringer ties the uprights to the tread ends. The upper
+        # guard sits on a return fixed to the slab, not over the empty shaft.
+        rail(x, foot + .135, direction * rise / pitch, "stair_oak")
+        b.solid((x - .065, landing - .14, start), (x + .065, landing + .015, end), "stair_oak")
+        rail(x, foot + .96, direction * rise / pitch, "stair_oak")
+        rail(x, foot + .54, direction * rise / pitch, "stair_iron")
+        rail(x, landing + .96, 0, "stair_oak")
+        rail(x, landing + .51, 0, "stair_iron")
+        for k in range(count):
+            z = low + direction * (k + .5) * pitch
+            y = foot + (k + 1) * rise
+            b.box((x - .019, y, z - .019), (x + .019, y + .87, z + .019), sides)
+            b.box((x - .019, landing, z - .019), (x + .019, landing + .96, z + .019), sides)
+        b.solid((x - .039, landing, high - .039), (x + .039, landing + 1.05, high + .039), "stair_iron")
+    b.solid((x0, landing - .14, low - .05), (x1, landing + .015, low + .05), "stair_oak")
+    for offset, material in ((.51, "stair_iron"), (.96, "stair_oak")):
+        b.solid((x0, landing + offset, low - .036), (x1, landing + offset + .066, low + .036), material)
+    for i in range(6):
+        x = x0 + .055 + i * (x1 - x0 - .11) / 5
+        b.solid((x - .024, landing, low - .024), (x + .024, landing + .96, low + .024), "stair_iron")
+
+
+def party_wall_trim(b, half_width, half_depth, levels):
+    """Low timber panels on the two solid side walls. Keep storefronts and doors clear."""
+    b.material("wainscot", flat((109, 77, 57), 5), 1, 1)
+    b.material("moulding", flat((70, 49, 40), 4), 1, 1)
+    bays = round(half_depth * 2 / 1.25)
+    for y in levels:
+        for side in (-1, 1):
+            def strip(lo, hi, depth, z0, z1, material):
+                x0, x1 = sorted((side * half_width, side * (half_width - depth)))
+                b.solid((x0, y + lo, z0), (x1, y + hi, z1), material)
+            strip(0, .83, .012, -half_depth, half_depth, "wainscot")
+            strip(0, .105, .033, -half_depth, half_depth, "moulding")
+            strip(.82, .875, .045, -half_depth, half_depth, "moulding")
+            for i in range(1, bays):
+                z = half_depth * (2 * i / bays - 1)
+                strip(.105, .82, .024, z - .023, z + .023, "moulding")
+
+
 def main_street(width, depth, storeys, brick_color, trim_color, awning, seed):
     """Enterable attached commercial building. Front (storefront) faces -Z; party walls on +-X."""
     b = Builder()
@@ -520,9 +609,8 @@ def main_street(width, depth, storeys, brick_color, trim_color, awning, seed):
     for s in range(storeys - 1):
         base = s * FLOOR + slab
         x0, x1 = lane(s)
-        for k in range(steps):
-            z0 = sz0 + k * .28 if s % 2 == 0 else sz0 + run - (k + 1) * .28
-            b.solid((x0, base, z0), (x1, base + (k + 1) * .2 - (slab if k == steps - 1 else 0), z0 + .28), "frame")
+        stair_flight(b, x0, x1, sz0, base, FLOOR, steps, s % 2, "floor", "frame", wall=s % 2 == 0)
+    party_wall_trim(b, w - t, d - t, [s * FLOOR + slab for s in range(storeys)])
     # Stone lintels and sills frame every upper window.
     for cx, base in lintels:
         b.solid((cx - .8, base + 2.75, -d - .08), (cx + .8, base + 2.98, -d), "trim")
@@ -739,25 +827,8 @@ def stela_turo():
         for s in stela_flights(core):
             base = s * FLOOR + slab
             x0, x1 = stela_lane(core, s)
-            for k in range(steps):
-                z0 = STELA_STAIR_Z0 + k * tread if s % 2 == 0 else STELA_STAIR_Z0 + (steps - k - 1) * tread
-                top_y = base + (k + 1) * .2 - (slab if k == steps - 1 else 0)
-                b.solid((x0, top_y - .2 if k else base - .01, z0), (x1, top_y, z0 + tread), "frame")
-    # Bronze guard rails round each floor's stair hole: along the core's inner side, and across the
-    # end of the hole you do not step off at.
-    for level in range(1, STELA_FLOORS + 1):
-        y = level * FLOOR + slab
-        for core in ('L', 'R'):
-            if level - 1 not in stela_flights(core):
-                continue
-            x0, x1 = stela_lane(core, level - 1)
-            lanes = stela_lane(core, level - 1), stela_lane(core, level)
-            inner_x = min(l[0] for l in lanes) if core == 'R' else max(l[1] for l in lanes)
-            zs0, zs1 = STELA_STAIR_Z0, STELA_STAIR_Z0 + steps * tread
-            rx = (inner_x - .06, inner_x) if core == 'R' else (inner_x, inner_x + .06)
-            b.solid((rx[0], y, zs0), (rx[1], y + 1.0, zs1), "bronze")
-            end = zs0 if (level - 1) % 2 == 0 else zs1      # an even flight arrives at the +Z end
-            b.solid((x0, y, end - .03), (x1, y + 1.0, end + .03), "bronze")
+            stair_flight(b, x0, x1, STELA_STAIR_Z0, base, FLOOR, steps, s % 2, "terrazzo", "frame",
+                         free_span=True, wall=False)
     # ---- the roof: stair house over the right core, a stepped crown and the spire
     rx0, rx1 = stela_lane('R', STELA_FLOORS - 1)
     zs0, zs1 = STELA_STAIR_Z0, STELA_STAIR_Z0 + steps * tread
@@ -1662,9 +1733,7 @@ def parking_garage():
     lanes = ((ix1 - 1.4, ix1), (ix1 - 2.9, ix1 - 1.5))
     for floor, (lx0, lx1) in enumerate(lanes):
         base = roof + floor * st
-        for k in range(steps):
-            z0 = sz0 + k * tread if floor == 0 else sz0 + (steps - k - 1) * tread
-            b.solid((lx0, base, z0), (lx1, base + (k + 1) * .2 - (.2 if k == steps - 1 else 0), z0 + tread), "dark")
+        stair_flight(b, lx0, lx1, sz0, base, st, steps, floor % 2, "parquet", "dark", wall=floor == 0)
     for floor in (1, 2):
         lx0, lx1 = lanes[floor - 1]
         y = roof + floor * st
@@ -3795,11 +3864,10 @@ def walk_in(b, w, d, heights, base, faces, inner, floor_mat, door, back_door=Non
     for f in range(len(heights) - 1):
         x0, x1 = lane(f)
         n = int(round(heights[f] / .2))
-        rise, run = heights[f] / n, runs[f]
-        foot = levels[f] + slab
-        for k in range(n):
-            z0 = sz0 + k * .28 if f % 2 == 0 else sz0 + run - (k + 1) * .28
-            b.solid((x0, foot, z0), (x1, foot + (k + 1) * rise - (slab if k == n - 1 else 0), z0 + .28), "stair")
+        stair_flight(b, x0, x1, sz0, levels[f] + slab, heights[f], n, f % 2, floor_mat, "stair",
+                     wall=f % 2 == 0)
+    if len(heights) > 1:
+        party_wall_trim(b, w - t, d - t, [y + slab for y in levels[:-1]])
     return (sum(lane(0)) / 2, sz0, runs[0], [y + slab for y in levels[:-1]])
 
 
