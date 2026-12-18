@@ -6226,6 +6226,10 @@ void Renderer::run() {
             }
         }
 
+        if(static const bool trace=[]{const char* v=std::getenv("OUTLAND_DEV_TRACE");return v && *v=='1';}();trace) {
+            static float next_trace=0; next_trace-=dt;
+            if(next_trace<=0){next_trace=.5F;TraceLog(LOG_INFO,"TRACE player %.2f %.2f %.2f grounded %d",player.position.x,player.position.y,player.position.z,player.grounded?1:0);}
+        }
         const float movement_amount =
             std::clamp(
                 std::sqrt(

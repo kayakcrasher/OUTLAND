@@ -909,13 +909,13 @@ def police_stair(b, x0, x1, z0, level, tread="stair", rail="rail", nosing="dark"
         top = level + (k + 1) * POLICE_RISE
         za = z0 + k * POLICE_TREAD
         b.solid((x0, max(level, top - .42), za), (mid, top, za + POLICE_TREAD), tread)
-        b.solid((x0, top - .02, za), (mid, top + .005, za + .05), nosing)
+        b.solid((x0, top - .02, za), (mid, top + .01, za + .05), nosing)
     b.solid((x0, landing - POLICE_SLAB, zl), (x1, landing, zl + 1.4), tread)
     for k in range(n):                        # flight two, up -Z
         top = landing + (k + 1) * POLICE_RISE
         za = zl - (k + 1) * POLICE_TREAD
         b.solid((mid, top - .42, za), (x1, top, za + POLICE_TREAD), tread)
-        b.solid((mid, top - .02, za + POLICE_TREAD - .05), (x1, top + .005, za + POLICE_TREAD), nosing)
+        b.solid((mid, top - .02, za + POLICE_TREAD - .05), (x1, top + .01, za + POLICE_TREAD), nosing)
     # The spine balustrade: one rail for each flight, either side of the spine.
     for k in range(n):
         za = z0 + k * POLICE_TREAD
@@ -1200,15 +1200,19 @@ def police_hq():
     b.box((-iw, roof - S, -idz), (iw, roof, idz), {'+y': "roof", '-y': "plaster"})
     b.box((-iw, -F, -idz), (iw, -F + S, idz), {'+y': "rubber", '-y': "concrete"})
     mats = {0: "marble", 1: "floor", 2: "carpet"}
+    # Each floor is cut round the whole well, both flights and the landing (sx0..sx1, sz0..zend), as
+    # in a real switchback: the flight up from a floor starts at the well's front edge, and nothing
+    # hangs over the flights below. (Once the first flight's lane stayed floored over, and climbing
+    # it you met the slab with your head on its top steps - stuck at the landing's edge.)
     for s in range(storeys):
         y = s * F
-        well = [(smid, sx1, sz0, zl), (sx0, sx1, zl, zend)]
+        well = [(sx0, sx1, sz0, zend)]
         slab_with_holes(b, -iw, iw, -idz, idz, y, S, well, mats[s], "plaster")
         top = y + S
         police_balustrade(b, 'x', zend + .03, sx0, sx1, top)
-        if s == storeys - 1:                              # no flight on up: rail the flight below too
-            police_balustrade(b, 'z', smid - .03, sz0, zl, top)
-            police_balustrade(b, 'x', zl - .03, sx0, smid, top)
+        if s == storeys - 1:                              # no flight on up: rail the well's edge and the spine
+            police_balustrade(b, 'x', sz0 - .03, sx0, smid, top)
+            police_balustrade(b, 'z', smid, sz0, zend, top)
     for s in range(-1, storeys - 1):
         police_stair(b, sx0, sx1, sz0, level[s + 1])
     for s in range(-1, storeys):                          # the well's wall on the rooms' side
@@ -1338,14 +1342,15 @@ def police_hq():
         z = -5.0 + k * .55
         b.solid((-iw, y + 1.55, z - .12), (-iw + .14, y + 1.8, z + .12), "red")
         b.solid((-iw, y + 1.3, z - .08), (-iw + .1, y + 1.38, z + .08), "dark")
-    b.solid((fire_x - 3.5, y + 1.2, rz1 - .1), (fire_x - 1.4, y + 2.4, rz1 - .02), "cork")   # the scores
+    # (The scores and the bin stand by the bench, clear of the doorway to the gym and the armoury.)
+    b.solid((-iw + .4, y + 1.2, rz1 - .1), (-iw + 2.5, y + 2.4, rz1 - .02), "cork")          # the scores
     for k in range(4):
-        b.solid((fire_x - 3.3, y + 1.4 + k * .25, rz1 - .12), (fire_x - 1.6, y + 1.45 + k * .25, rz1 - .1), "white")
+        b.solid((-iw + .6, y + 1.4 + k * .25, rz1 - .12), (-iw + 2.3, y + 1.45 + k * .25, rz1 - .1), "white")
     b.solid((-iw, y + 1.2, -6.4), (-iw + .03, y + 2.4, -5.4), "white")                       # the range rules
     for k in range(6):
         b.solid((-iw + .03, y + 2.2 - k * .17, -6.3), (-iw + .04, y + 2.26 - k * .17, -5.5), "dark")
     b.solid((-iw + .03, y + 2.28, -6.3), (-iw + .04, y + 2.36, -5.5), "red")
-    b.solid((fire_x - 2.0, y, rz1 - .6), (fire_x - 1.6, y + .7, rz1 - .2), "steel")           # the brass bin
+    b.solid((-iw + .9, y, rz1 - .6), (-iw + 1.3, y + .7, rz1 - .2), "steel")                  # the brass bin
     import random
     rnd = random.Random(921)
     for _ in range(26):                                                                       # spent brass
@@ -1381,8 +1386,10 @@ def police_hq():
     for x in (-2.0, 0.0, 2.0):
         police_chair(b, x, -3.0, y, facing=-1)
         b.solid((x - .25, y + 1.16, -3.72), (x + .25, y + 1.48, -3.68), "screen")
-    b.solid((-1.3, y + 1.7, -1.32), (1.3, y + 3.5, -1.26), "navy")
-    b.solid((-.8, y + 2.1, -1.34), (.8, y + 3.1, -1.32), "gold")
+    # The seal over the doorway to the back offices (above its 2.2 m head: once it hung down into
+    # the doorway and stopped anyone walking through).
+    b.solid((-1.3, y + 2.3, -1.32), (1.3, y + 3.6, -1.26), "navy")
+    b.solid((-.8, y + 2.45, -1.34), (.8, y + 3.45, -1.32), "gold")
     for x in (-4.3, 3.9):
         b.solid((x, y, -9.3), (x + .45, y + .45, -6.2), "desk")
     police_flag(b, -3.4, -1.75, y, "green")
@@ -1449,7 +1456,7 @@ def police_hq():
     b.solid((1.2, y + .72, 3.6), (3.2, y + .76, 5.0), "desk")
     for x, z, f in ((1.6, 3.1, 1), (2.8, 3.1, 1), (1.6, 5.5, -1), (2.8, 5.5, -1)):
         police_chair(b, x, z, y, facing=f)
-    police_partition(b, 'z', 7.8, 1.2, idz, y, doors=[(7.2, 8.2)])
+    police_partition(b, 'z', 7.8, 1.2, idz, y, doors=[(8.55, 9.55)])                   # (clear of the mirror)
     police_partition(b, 'x', 5.5, 7.8, iw, y)
     for z in (3.35, 7.6):
         b.solid((9.3, y + .72, z - .45), (11.3, y + .76, z + .45), "steel")
@@ -1752,11 +1759,13 @@ def police_station():
     b.solid((-w + .7, top + 3.4, d - 2.1), (-w + 1.5, top + 3.5, d - 1.7), "steel")
     # ---- the floors and the stair
     b.box((-iw, 0, -idz), (iw, S, idz), {'+y': "floor", '-y': "plaster"})
-    slab_with_holes(b, -iw, iw, -idz, idz, F, S, [(smid, sx1, sz0, zl), (sx0, sx1, zl, zend)], "lino", "plaster")
+    # (The upper floor is cut round the whole well, so nothing hangs over the first flight: you
+    # climb it with your head clear. Rails round the well's three open sides and down the spine.)
+    slab_with_holes(b, -iw, iw, -idz, idz, F, S, [(sx0, sx1, sz0, zend)], "lino", "plaster")
     police_stair(b, sx0, sx1, sz0, level[0])
     police_balustrade(b, 'x', zend + .03, sx0, sx1, level[1])
-    police_balustrade(b, 'z', smid - .03, sz0, zl, level[1])
-    police_balustrade(b, 'x', zl - .03, sx0, smid, level[1])
+    police_balustrade(b, 'x', sz0 - .03, sx0, smid, level[1])
+    police_balustrade(b, 'z', smid, sz0, zend, level[1])
     police_balustrade(b, 'z', sx1 + .03, sz0, zend, level[1])
     # ================= GROUND =================
     y = level[0]

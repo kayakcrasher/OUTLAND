@@ -130,6 +130,44 @@ int main() {
             best = std::max(best, highest - stairs.y);
         }
         check(best > .8F, "climb the stairs: " + std::to_string(best));
+    }
+    {
+        // The Polico's switchback stairs: a walker (the player's body probes - spheres of 0.32 m at
+        // 0.85, 1.3 and 1.7 m over the feet; a step of up to 0.5 m) climbs every flight, basement to
+        // the top floor, and walks through the doorways that once had a board hung in them.
+        // (Model frames: the HQ's ground floor at y 0 and its basement 4 m under, centred 5.84 m off
+        // its z; the station's centred 2.95 m off its x and 0.575 m off its z.)
+        struct Frame { const char* model; float ox, oy, oz; };
+        const auto walk = [&](const Frame& f, float x, float z, float feet, float dx, float dz, int steps) {
+            const auto* mesh = MeshCollisionLibrary::get(f.model);
+            check(mesh != nullptr, std::string("loads: ") + f.model);
+            feet += f.oy;
+            for (int i = 0; i < steps; ++i) {
+                const float nx = x + dx * .05F, nz = z + dz * .05F;
+                bool blocked = false;
+                for (const float h : {.85F, 1.3F, 1.7F}) blocked |= mesh->sphere_blocked({nx + f.ox, feet + h, nz + f.oz}, .32F);
+                if (blocked) break;
+                x = nx; z = nz;
+                float floor = 0;
+                if (mesh->floor_below(x + f.ox, z + f.oz, feet + .5F, floor)) feet = floor;
+            }
+            return Vector3{x, feet - f.oy, z};
+        };
+        const Frame hq{"assets/verda/city/civic/police_hq.glb", 0, 4, 5.84F};
+        for (const float level : {-3.75F, .25F, 4.25F}) {
+            const auto landing = walk(hq, -12, 1.5F, level, 0, 1, 80);           // flight one, up +Z
+            check(std::abs(landing.y - (level + 2)) < .05F, "HQ: up the first flight to the landing from " + std::to_string(level) + ": " + std::to_string(landing.y));
+            const auto up = walk(hq, -10.6F, 5.2F, level + 2, 0, -1, 90);      // flight two, back -Z
+            check(std::abs(up.y - (level + 4)) < .05F && up.z < 1, "HQ: up the second flight to the floor above " + std::to_string(level) + ": " + std::to_string(up.y));
+        }
+        check(walk(hq, -12, 1.0F, 8.25F, 0, 1, 30).z < 1.8F, "HQ: the top floor's rail keeps you out of the well");
+        check(walk(hq, 0, -2.2F, .25F, 0, 1, 60).z > 0, "HQ: through the lobby's back doorway, under the seal");
+        check(walk(hq, -9, 1, -3.75F, 0, -1, 40).z < -1, "HQ: through the range's door");
+        check(walk(hq, 6.5F, 9.05F, 4.25F, 1, 0, 40).x > 8, "HQ: into the second interview room");
+        const Frame station{"assets/verda/city/civic/police_station.glb", -2.95F, 0, .575F};
+        check(std::abs(walk(station, -6, -.5F, .25F, 0, 1, 80).y - 2.25F) < .05F, "station: up the first flight");
+        const auto top = walk(station, -4.6F, 3.2F, 2.25F, 0, -1, 90);
+        check(std::abs(top.y - 4.25F) < .05F && top.z < 0, "station: up the second flight");
         const auto gantry = place("assets/verda/industrial/shacks/Metal Gantry Floor.glb", 540, 400, 0);
         check(std::abs(WorldCollision::ground_height(gantry, gantry.y + .05F, region) - (gantry.y + .05F)) < .02F, "stand on a floor");
         check(WorldCollision::ground_height(gantry, gantry.y - 2, region) <= gantry.y + .001F, "floors above the head are not ground");

@@ -62,6 +62,9 @@ and push after each step. Revert a step that breaks something.
   Then: wait 20 s, click at (640, 390) with xdotool to start, wait about 2 minutes,
   `import -window root shot.png`, and `pkill -f devbuild/outland`.
 - On foot, the same command without `OUTLAND_DEV_EYE` (press `m` for the map).
+- `OUTLAND_DEV_SPAWN="x,z,yaw,height"`: the height picks the floor under it (upper storeys, the basement). Yaw 0 faces south (+z), 90 east, 180 north.
+- `OUTLAND_DEV_TRACE=1` logs the player's position twice a second (`TRACE player x y z grounded`): walk with `xdotool keydown w` and read where you got to.
+- The Polico HQ's model frame: world x = -28 - local x, world z = -198 - local z, ground floor at local y 0.25. The stair foot (first flight) is world (-16, -199.3), facing north.
 
 ## The world map: an important gotcha
 `maps/verda_world.map` (the shipped world) is **not** regenerated from the world builder: the

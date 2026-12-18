@@ -27,8 +27,11 @@ public:
     // Use a consistent preparation policy for each path within a cache instance.
     // The pointer remains valid until another load() evicts it or clear() runs.
     [[nodiscard]] Model* load(const std::string& path, const std::function<bool(Model&)>& prepare = {}, bool animations = false);
-    // Budget only new GPU models; hot cache hits remain available immediately.
-    void begin_frame(int loads) { remaining_loads_=std::max(0,loads); }
+    // Budget only new GPU models; hot cache hits remain available immediately. A cache that is
+    // given frames never evicts a model drawn this frame or the last: with more models in view
+    // than `capacity`, it grows (up to four times) instead of throwing out what is on screen,
+    // which used to make whole buildings blink out and back in, frame after frame.
+    void begin_frame(int loads) { remaining_loads_=std::max(0,loads); previous_frame_=frame_start_; frame_start_=sequence_; framed_=true; }
     bool deferred() const { return deferred_; }
     std::span<const ModelAnimation> animations(const Model* model) const;
     bool posed(const Model* model) const;
@@ -44,6 +47,8 @@ private:
     std::uint64_t sequence_{0};
     int remaining_loads_{std::numeric_limits<int>::max()};
     bool deferred_{false};
+    std::uint64_t frame_start_{0}, previous_frame_{0};
+    bool framed_{false};
 };
 
 } // namespace outland::assets

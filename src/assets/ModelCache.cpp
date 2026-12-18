@@ -84,9 +84,14 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
     model.transform = MatrixMultiply(model.transform, MatrixTranslate(
         -(bounds.min.x + bounds.max.x) * .5F, -bounds.min.y,
         -(bounds.min.z + bounds.max.z) * .5F));
+    auto oldest = entries_.end();
     if (entries_.size() >= capacity_) {
-        auto oldest = std::min_element(entries_.begin(), entries_.end(),
+        oldest = std::min_element(entries_.begin(), entries_.end(),
             [](const auto& a, const auto& b) { return a.second.last_used < b.second.last_used; });
+        // (Still on screen - drawn this frame or the last: keep it, and hold one more.)
+        if (framed_ && oldest->second.last_used > previous_frame_ && entries_.size() < capacity_ * 4) oldest = entries_.end();
+    }
+    if (oldest != entries_.end()) {
         if(oldest->second.clips) UnloadModelAnimations(oldest->second.clips,oldest->second.clip_count);
         release(oldest->second.model);
         std::erase_if(resolved_paths_,[&](const auto& alias){return alias.second==oldest->first;});
