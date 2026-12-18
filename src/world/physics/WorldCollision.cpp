@@ -189,7 +189,8 @@ Post post_of(const WorldAsset& asset) {
 }
 }
 
-void WorldCollision::invalidate_index() { ++index_generation; }
+void WorldCollision::invalidate_index() { ++::outland::world::physics::index_generation; }
+unsigned WorldCollision::index_generation() { return ::outland::world::physics::index_generation; }
 
 bool WorldCollision::vehicle_footprint_blocked(
     const Vector3 centre,

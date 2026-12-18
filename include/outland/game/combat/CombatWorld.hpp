@@ -3,6 +3,7 @@
 #include "outland/world/VerdaRegion.hpp"
 #include <array>
 #include <functional>
+#include <memory>
 
 namespace outland::game::combat {
 
@@ -48,8 +49,17 @@ public:
     // where it is wanted; downtown's main intersection is at the origin in the played modes.
     void set_training_range(bool enabled) { training_range_=enabled; }
     [[nodiscard]] bool training_range() const { return training_range_; }
+    // Static geometry the segment index knows (buildings and assets with collision), for tests.
+    [[nodiscard]] std::size_t indexed_entries() const;
+    // Tests: trace against every building and asset (the scan the index replaces), for comparison.
+    void set_exhaustive(bool on) { exhaustive_=on; }
 private:
+    struct SegmentIndex;
+    // A uniform grid over the island's buildings and static assets, so a trace tests the few
+    // near its line instead of every one (shared by copies: they look at the same region).
+    std::shared_ptr<SegmentIndex> index_;
     bool training_range_{true};
+    bool exhaustive_{false};
     std::function<BulletHit(Vector3,Vector3,bool)> vehicle_trace_;
     std::function<void(const BulletHit&,float)> vehicle_damage_;
     std::function<BulletHit(Vector3,Vector3)> actor_trace_;

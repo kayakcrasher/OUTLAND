@@ -1,5 +1,6 @@
 #include "outland/platform/Runtime.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
+#include "outland/engine/render/FrameBench.hpp"
 #include "outland/engine/render/Renderer.hpp"
 #include "outland/engine/audio/EnvironmentAudio.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
@@ -562,6 +563,14 @@ void Renderer::run() {
 
     PlayerState player;
     FrameTimings perf;
+    // OUTLAND_BENCH: straight into a mode, a slow camera turn, a percentile report, then quit.
+    FrameBench bench=FrameBench::from_environment();
+    float bench_yaw=0;bool bench_yaw_set=false;double bench_last_swap=0;
+    if(bench.enabled()) {
+        perf.enable();
+        if(bench.uncapped()) SetTargetFPS(0);
+        TraceLog(LOG_INFO,"BENCH: %s mode, uncapped %d",bench.royale() ? "royale":"explore",bench.uncapped() ? 1:0);
+    }
     RenderScale render_scale;
     float last_submit_seconds=0;
     StaticWorld static_world;
@@ -2267,6 +2276,7 @@ void Renderer::run() {
     constexpr float jump_speed =
         8.5F;
 
+    if(bench.enabled()) queued_mode=bench.royale() ? game::GameMode::BattleRoyale : game::GameMode::Explore;
     while (!WindowShouldClose()) {
         platform::begin_frame();
         if(platform::save_requested() && game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab) {
@@ -8559,6 +8569,13 @@ void Renderer::run() {
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
         }
 
+        if(bench.enabled()) {
+            bench.start();
+            if(bench.recording()) {
+                if(!bench_yaw_set) {bench_yaw=player.yaw;bench_yaw_set=true;}
+                player.yaw=bench.yaw(bench_yaw);
+            }
+        }
         if(perf.enabled()) perf.mark(FrameStage::Simulation,GetTime());
         // The world is drawn at a scaled resolution and stretched to the screen; the HUD stays sharp.
         // The scale follows the frame rate unless OUTLAND_RENDER_SCALE fixes it.
@@ -11919,7 +11936,22 @@ void Renderer::run() {
             }
         }
         last_submit_seconds=static_cast<float>(GetTime()-frame_start);
+        const double bench_hud_ms=bench.enabled() ? std::max(0.0,GetTime()-perf.last_mark())*1000:0;
         EndDrawing();
+        if(bench.enabled()) {
+            const double now=GetTime();
+            if(bench_last_swap>0) bench.frame(now-bench_last_swap,{perf.last(FrameStage::Simulation),perf.last(FrameStage::Terrain),
+                perf.last(FrameStage::Foliage),perf.last(FrameStage::World),perf.last(FrameStage::Characters),bench_hud_ms});
+            bench_last_swap=now;
+            if(bench.finished()) {
+                const std::string report=bench.report(TextFormat("%s %dx%d scale %.2f (%s)",bench.royale() ? "royale":"explore",
+                    GetRenderWidth(),GetRenderHeight(),render_scale.scale(),platform::version_label()));
+                std::fputs(report.c_str(),stdout);std::fflush(stdout);
+                const std::string path=(save_dir.empty() ? std::string(".") : save_dir)+"/outland_bench.txt";
+                if(SaveFileText(path.c_str(),report.c_str())) TraceLog(LOG_INFO,"BENCH: report written to %s",path.c_str());
+                break;
+            }
+        }
     }
     if(scene_target.id!=0) UnloadRenderTexture(scene_target);
     static_world.invalidate();
