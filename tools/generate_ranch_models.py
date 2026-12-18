@@ -41,6 +41,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vehicle_panels import shell
 import generate_drop_models as drop  # noqa: E402  (Mesh with quads and blocks)
 import generate_truck_model as truck  # noqa: E402  (glb writer)
 
@@ -164,13 +165,16 @@ def side_by_side():
     m.box(-.55, .55, .28, .42, -1.35, 1.25, DARK)
     m.box(-W + .05, W - .05, .42, .48, -.55, .75, DARK)                        # floor pan
     # Front: short sloped hood with headlights, fenders over the front wheels, brush guard.
-    m.block([(-W, .62, .9), (W, .62, .9), (W, .62, 1.45), (-W, .62, 1.45),
-             (-W + .05, 1.0, .75), (W - .05, 1.0, .75), (W - .1, .88, 1.38), (-W + .1, .88, 1.38)], SXS_RED)
-    m.box(-W + .02, W - .02, .48, .62, .78, 1.42, SXS_RED_DARK)
+    shell(m.data(), [(.48,.62,.74,1.36,.13), (.66,.77,.65,1.46,.16),
+                     (.89,.69,.68,1.38,.17), (1.02,.45,.72,1.13,.12)], SXS_RED)
+    m.box(-.38,.38,.59,.82,1.445,1.47,BLACK)
+    for y in (.63,.7,.77):
+        m.box(-.34,.34,y,y+.017,1.47,1.49,ALU_DARK)
     for side in (-1, 1):
-        m.box(side * .45, side * .66, .74, .84, 1.38, 1.46, LAMP)               # headlights
-        m.box(side * (W - .02), side * (W + .06), .62, .78, .6, 1.42, SXS_RED)  # front fender flare
-        m.box(side * (W - .02), side * (W + .06), .62, .78, -1.35, -.55, SXS_RED)  # rear fender flare
+        m.box(side*.42,side*.60,.71,.81,1.36,1.45,LAMP)
+        for z in (1,-.95):
+            shell(m.data(), [(.63,.145,z-.45,z+.45,.075),(.72,.18,z-.35,z+.35,.11),
+                             (.81,.12,z-.21,z+.21,.09)], SXS_RED_DARK, side*.685)
     m.box(-.6, .6, .5, .56, 1.5, 1.56, BLACK)                                   # bumper bar
     for x in (-.45, .45):
         m.tube((x, .5, 1.53), (x, .95, 1.5), .03, BLACK)                         # brush guard uprights
@@ -186,7 +190,10 @@ def side_by_side():
     m.box(-.1, .1, .48, .9, -.4, .55, DARK)                                     # console
     # Half doors.
     for side in (-1, 1):
-        m.box(side * (W - .02), side * (W + .02), .48, .95, -.5, .55, SXS_RED)
+        shell(m.data(), [(.48,.035,-.52,.55,.025),(.65,.065,-.56,.59,.046),
+                         (.89,.047,-.50,.40,.035)], SXS_RED, side*.746)
+        m.tube((side*.81,.63,-.44),(side*.81,.84,.35),.018,AMBER)
+        m.tube((side*.72,1.73,-.55),(side*.72,1.08,-1.36),.035,CAGE)
     # Roll cage with a roof.
     for side in (-1, 1):
         x = side * (W - .04)
@@ -226,9 +233,9 @@ def semi_tractor():
     m.box(-.5, .5, .7, .86, -3.5, 3.4, DARK)
     m.box(-.8, .8, 1.08, 1.18, FIFTH_WHEEL - .75, FIFTH_WHEEL + .75, DARK)       # fifth wheel plate
     m.box(-.62, .62, .92, 1.08, FIFTH_WHEEL - .6, FIFTH_WHEEL + .6, BLACK)
-    # Long square hood and grille.
-    m.box(-.98, .98, 1.15, 2.12, 1.25, 3.42, SEMI_PAINT)                         # hood
-    m.box(-.9, .9, 2.12, 2.18, 1.3, 3.38, SEMI_PAINT_DARK)
+    # The long bonnet narrows towards the grille.
+    shell(m.data(), [(1.08,.85,1.16,3.39,.15),(1.58,1.0,1.15,3.49,.20),
+                     (2.04,.94,1.16,3.45,.14),(2.25,.71,1.20,3.33,.12)], SEMI_PAINT)
     m.box(-.82, .82, 1.0, 2.28, 3.42, 3.56, CHROME)                              # grille surround
     for i in range(9):
         y = 1.12 + i * .13
@@ -252,22 +259,21 @@ def semi_tractor():
         # Rear mud flaps and lights.
         m.box(side * .9, side * 1.3, .3, .95, -3.5, -3.45, BLACK)
         m.box(side * .7, side * .95, .92, 1.02, -3.56, -3.5, TAIL)
-    # Cab and sleeper.
-    m.box(-W, W, 1.15, 2.95, .25, 1.25, SEMI_PAINT)                              # cab lower / cowl
-    m.box(-W, W, 2.95, 3.35, .55, 1.25, GLASS)                                   # windscreen (flat, upright)
-    m.box(-W + .05, W - .05, 2.0, 2.15, 1.0, 1.26, SEMI_PAINT_DARK)              # dash line
-    m.box(-W, W, 1.15, 3.55, -.15, .55, SEMI_PAINT)                              # cab back / doors
-    for side in (-1, 1):
-        m.box(side * (W - .01), side * (W + .01), 2.35, 3.25, -.05, .5, GLASS)   # side windows
-    m.box(-W, W, 3.35, 3.55, .55, 1.3, SEMI_PAINT)                               # visor / roof front
-    m.box(-W, W, 3.55, 3.62, -.15, 1.3, SEMI_PAINT_DARK)                         # roof
-    m.box(-W, W, 1.15, 3.7, -1.85, -.15, SEMI_PAINT)                             # sleeper
-    m.box(-W + .02, W - .02, 3.7, 3.78, -1.85, -.2, SEMI_PAINT_DARK)
-    for side in (-1, 1):
-        m.box(side * (W - .01), side * (W + .02), 1.75, 1.85, -1.8, 1.25, SEMI_STRIPE)  # stripe
-        m.box(side * (W - .01), side * (W + .01), 2.6, 3.0, -1.4, -.95, GLASS)  # sleeper window
-    for x in (-.6, -.2, .2, .6):
-        m.box(x - .07, x + .07, 3.62, 3.7, 1.15, 1.25, AMBER)                    # cab marker lights
+    # Raked windshield, painted pillars, tapered sleeper and roof fairing.
+    shell(m.data(), [(1.15,1.10,-1.8,1.20,.18),(1.51,W,-1.83,1.27,.19),
+                     (2.33,W,-1.83,1.27,.18)], SEMI_PAINT)
+    shell(m.data(), [(2.33,W,-1.83,-.06,.15),(3.51,W,-1.83,-.09,.17),
+                     (3.94,1.04,-1.76,-.29,.21)], SEMI_PAINT)
+    shell(m.data(), [(2.33,1.21,-.12,1.23,.17),(3.35,1.12,-.12,.91,.15)], GLASS)
+    shell(m.data(), [(3.35,1.23,-.45,1.10,.15),(3.49,1.24,-.52,1.05,.18),
+                     (3.94,1.04,-.71,-.24,.16)], SEMI_PAINT)
+    for side in (-1,1):
+        m.tube((side*1.09,2.33,1.17),(side*1,3.36,.86),.065,SEMI_PAINT)
+        m.box(side*1.245,side*1.265,1.75,1.85,-1.63,1.09,SEMI_STRIPE)
+        m.box(side*1.245,side*1.26,2.61,3.12,-1.32,-.55,GLASS)
+        m.box(side*1.25,side*1.29,2.12,2.19,.07,.32,CHROME)
+    for x in (-.75,-.38,0,.38,.75):
+        m.box(x-.07,x+.07,3.38,3.46,1.08,1.12,AMBER)
     # The tandem's second drive axle: static duals (the first drive axle and the steer axle are
     # the game's turning wheels).
     for side in (-1, 1):

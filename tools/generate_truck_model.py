@@ -22,10 +22,10 @@ BODY = ROOT / "assets/verda/vehicles/runtime/truck_body.glb"
 WHEEL = ROOT / "assets/verda/vehicles/runtime/truck_wheel.glb"
 
 
-def wheel():
+def wheel(classic=False):
     """A 1 m tyre (x -0.25..0.25) with a hub, tread at y = 0, axle along X through y = 0.5."""
     positions, normals, colours, indices = [], [], [], []
-    segments = 24
+    segments = 32 if classic else 24
 
     def ring(radius, x, colour, outward):
         start = len(positions)
@@ -53,6 +53,21 @@ def wheel():
         band(.465, .245, (47, 48, 51), .335, .25, tyre)
         band(.335, .25, lip, .292, .253, alloy)
         band(.292, .253, recess, .105, .246, recess)
+        if classic:
+            # Recessed steel rim and a convex chrome hubcap on the compact and city bus.
+            band(.29, .255, lip, .24, .253, alloy)
+            band(.24, .253, alloy, .20, .261, (94, 104, 121))
+            band(.20, .261, lip, .16, .280, alloy)
+            band(.16, .280, alloy, .075, .292, lip)
+            cap = ring(.075, sign*.292, lip, False)
+            centre = len(positions)
+            positions.append((sign*.296, .5, 0))
+            normals.append((sign, 0, 0))
+            colours.append(alloy + (255,))
+            for i in range(segments):
+                a, b = cap+i, cap+(i+1)%segments
+                indices.extend([centre, a, b] if sign > 0 else [centre, b, a])
+            continue
         # Six tapered spokes, a dark centre boss and a bright axle cap.
         inner = ring(.095, sign*.255, alloy, False)
         outer = ring(.30, sign*.255, lip, False)
@@ -68,6 +83,8 @@ def wheel():
         for i in range(segments):
             a, b = cap+i, cap+(i+1)%segments
             indices.extend([centre, a, b] if sign > 0 else [centre, b, a])
+    if classic:
+        positions = [(x*.74, y, z) for x, y, z in positions]
     return positions, normals, colours, indices
 
 

@@ -10,10 +10,14 @@ front, Y is up, metres. Wheels are drawn separately by the game.
     python3 tools/generate_bus_model.py            # write the model
     python3 tools/generate_bus_model.py --check    # fail if the committed model is stale
 """
+import math
 import json
 import struct
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vehicle_panels import shell, panel
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/verda/vehicles/runtime/bus_body.glb"
@@ -53,12 +57,8 @@ def build():
     box(.2, 1.2, 1.30, 1.95, 5.35, 5.9, DARK)                      # dashboard (driver on the left, +X)
     box(.6, .9, 1.75, 2.05, 5.2, 5.28, DARK)                       # wheel
     # Body: green skirt, white stripe, glazed band, white upper body, roof and its air unit.
-    box(-W, W, .32, 1.15, -6, 6, GREEN)
-    box(-W, W, 1.15, 1.28, -6, 6, STRIPE)
-    box(-W + .03, W - .03, 1.30, 2.45, -5.95, 5.95, GLASS)
-    box(-W, W, 2.45, 3.02, -6, 6, WHITE)
-    box(-W + .05, W - .05, 3.02, 3.12, -5.9, 5.9, GREY)
-    box(-.8, .8, 3.12, 3.42, -1.4, 1.6, GREY)
+    box(-W+.40, W-.40, .32, 1.14, -5.84, 5.84, DARK)
+    box(-W+.03, W-.03, 1.30, 2.45, -5.83, 5.83, GLASS)
     # Window pillars down both sides, leaving the doors clear on the kerb side.
     z = -5.5
     while z < 5.6:
@@ -87,10 +87,35 @@ def build():
         box(side * .85, side * 1.2, .6, 1.0, -6.04, -5.99, RED)
     box(-.7, .7, .6, 1.05, -6.04, -6.0, DARK)
     box(-W, W, .30, .55, -6.14, -6.0, DARK)
-    # Wheel arches over the axles (front +3.5, rear -3.0).
-    for z_axle in (3.5, -3.0):
-        for side in (-1, 1):
-            box(side * (W - .01), side * (W + .02), .32, 1.08, z_axle - .62, z_axle + .62, DARK)
+    for side in (-1,1):
+        box(side*(W-.08),side*W,1.28,2.45,5.79,5.94,GREEN)
+        box(side*(W-.08),side*W,1.28,2.45,-5.95,-5.79,GREEN)
+
+
+def coach(data):
+    w = HALF_W
+    shell(data,[(1.11,w,-6,6,.145),(1.28,w,-6,6,.145)],STRIPE)
+    shell(data,[(2.45,w,-6,6,.145),(2.90,w,-6,6,.17),
+                (3.03,w-.072,-5.95,5.95,.19),(3.12,w-.24,-5.78,5.78,.21)],WHITE)
+    shell(data,[(3.11,.86,-1.57,1.75,.18),(3.37,.76,-1.37,1.52,.16),
+                (3.42,.66,-1.32,1.47,.12)],GREY)
+    # Recess the green skirts around the actual tire envelopes.
+    arc = [(-5.855,.32)]
+    for z in (-3,3.5):
+        arc.append((z-.59,.32))
+        arc.extend((z-.59*math.cos(a*math.pi/16),.5+.59*math.sin(a*math.pi/16)) for a in range(17))
+        arc.append((z+.59,.32))
+    arc.append((5.855,.32))
+    for s in (-1,1):
+        for (z,y),(zz,yy) in zip(arc,arc[1:]):
+            panel(data,[(s*w,y,z),(s*w,yy,zz),(s*(w-.40),yy,zz),(s*(w-.40),y,z)],
+                  DARK,(0,-(zz-z),yy-y))
+            if zz>z:
+                panel(data,[(s*w,y,z),(s*w,yy,zz),(s*w,1.11,zz),(s*w,1.11,z)],GREEN,(s,0,0))
+        for sign in (-1,1):
+            panel(data,[(s*w,.32,sign*5.855),(s*(w-.145),.32,sign*6),
+                        (s*(w-.145),1.11,sign*6),(s*w,1.11,sign*5.855)],(0,101,46),(s,0,sign))
+        panel(data,[(x,y,s*6) for x,y in ((-1.13,.32),(1.13,.32),(1.13,1.11),(-1.13,1.11))],GREEN,(0,0,s))
 
 
 def mesh():
@@ -125,8 +150,10 @@ def mesh():
 
 
 def glb():
+    boxes.clear()
     build()
     positions, normals, colours, indices = mesh()
+    coach((positions,normals,colours,indices))
     blob = bytearray()
 
     def view(data, target):
@@ -139,7 +166,7 @@ def glb():
     pos = b"".join(struct.pack("<3f", *p) for p in positions)
     nor = b"".join(struct.pack("<3f", *n) for n in normals)
     col = b"".join(struct.pack("<4B", *c) for c in colours)
-    idx = b"".join(struct.pack("<I", i) for i in indices)
+    idx = b"".join(struct.pack("<H", i) for i in indices)
     views = [view(pos, 34962), view(nor, 34962), view(col, 34962), view(idx, 34963)]
     lo = [min(p[i] for p in positions) for i in range(3)]
     hi = [max(p[i] for p in positions) for i in range(3)]
@@ -154,7 +181,7 @@ def glb():
             {"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3", "min": lo, "max": hi},
             {"bufferView": 1, "componentType": 5126, "count": len(normals), "type": "VEC3"},
             {"bufferView": 2, "componentType": 5121, "normalized": True, "count": len(colours), "type": "VEC4"},
-            {"bufferView": 3, "componentType": 5125, "count": len(indices), "type": "SCALAR"},
+            {"bufferView": 3, "componentType": 5123, "count": len(indices), "type": "SCALAR"},
         ],
         "bufferViews": views,
         "buffers": [{"byteLength": len(blob)}],
