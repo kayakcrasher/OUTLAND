@@ -113,5 +113,17 @@ int main() {
         for (int k=0; k<12; ++k) assert(cache.load("many_"+std::to_string(k)+".glb"));
         assert(cache.size()==8);                                       // the ceiling: four times capacity
     }
+    {
+        // loaded() never loads; grant() lifts the frame's budget for the loads the world chooses.
+        outland::assets::ModelCache cache(4);
+        cache.begin_frame(0);
+        const int before=loads;
+        assert(!cache.loaded("pick_a.glb") && loads==before);
+        assert(!cache.load("pick_a.glb") && cache.deferred());
+        cache.grant(1);
+        auto* a=cache.load("pick_a.glb");
+        assert(a && loads==before+1 && cache.loaded("pick_a.glb")==a);
+        assert(!cache.load("pick_b.glb") && cache.deferred());   // the grant was one load
+    }
     std::cout << "[PASS] GPU cache hits, LRU eviction, texture ownership, ground pivots and cleanup\n";
 }

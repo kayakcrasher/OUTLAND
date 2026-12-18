@@ -44,6 +44,15 @@ BoundingBox transformed_model_bounds(const Model& model) {
 ModelCache::ModelCache(std::size_t capacity) : capacity_(std::max<std::size_t>(1, capacity)) {}
 ModelCache::~ModelCache() { clear(); }
 
+Model* ModelCache::loaded(const std::string& path) {
+    const auto known=resolved_paths_.find(path);
+    if(known==resolved_paths_.end()) return nullptr;
+    const auto found=entries_.find(known->second);
+    if(found==entries_.end()) return nullptr;
+    found->second.last_used=++sequence_;
+    return &found->second.model;
+}
+
 Model* ModelCache::load(const std::string& path, const std::function<bool(Model&)>& prepare, bool animations) {
     deferred_=false;
     if (path.empty()) return nullptr;

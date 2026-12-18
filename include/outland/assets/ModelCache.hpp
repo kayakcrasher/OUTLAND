@@ -33,6 +33,11 @@ public:
     // which used to make whole buildings blink out and back in, frame after frame.
     void begin_frame(int loads) { remaining_loads_=std::max(0,loads); previous_frame_=frame_start_; frame_start_=sequence_; framed_=true; }
     bool deferred() const { return deferred_; }
+    // A model already loaded (and counted as drawn), or nullptr - never loads, never waits on the
+    // filesystem. The world's draw pass asks this first, then loads what it is missing in order
+    // of how much of the screen each fills (grant() lifts the frame's budget for those).
+    [[nodiscard]] Model* loaded(const std::string& path);
+    void grant(int loads) { loads=std::max(0,loads); remaining_loads_=remaining_loads_>std::numeric_limits<int>::max()-loads ? std::numeric_limits<int>::max() : remaining_loads_+loads; }
     std::span<const ModelAnimation> animations(const Model* model) const;
     bool posed(const Model* model) const;
     void mark_posed(const Model* model,bool value);

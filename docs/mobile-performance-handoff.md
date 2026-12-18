@@ -69,9 +69,16 @@ OUTLAND_PERF=1 bash tools/run_termux.sh dev
 5. Verify Explore stores/loot, BR shooting, NPCs, vehicles and saves. The normal launcher uses OUTLAND_PERF=0/default to hide the panel.
 6. If FPS is still poor, share phone model, mode, timing-panel screenshot and the existing graphics driver setup. CPU submission timings cannot distinguish every GPU stall. Software OpenGL, display resolution, thermal throttling and GPU driver support can still dominate.
 
+## World models: what loads first, what stays (December 18)
+
+- **The panel.** `OUTLAND_PERF=1`, or **F3** in any build (Windows too), shows the timing panel. Its blue line shows: the world models drawn, their meshes (each mesh is one draw call), the models loaded, and how many are waiting to load and loaded this frame. The log line every two seconds carries the same numbers (`models`, `meshes`, `cached`, `waiting`).
+- **Nothing on screen is evicted.** A model drawn this frame or the last stays loaded; past the cache's 64 the cache grows, up to four times. *(Fixed: downtown Verda City has more than 64 models in view, and the cache used to throw out models still on screen and reload them a frame later, so buildings flickered.)*
+- **Biggest first, by time.** The world's draw pass draws only models already loaded and lists the missing ones. It then loads them in order of how much of the view each fills, so the building you stand in comes before a bollard down the street. It loads as many as fit in about 2 ms a frame, or about 12 ms when more than 16 are waiting (a spawn, a teleport, the drop), so a new street arrives in a few frames. A model that fails to load is not retried.
+- **Measured** in the headless software-rendered build: at the HQ's front, 130 models drawn = 894 draw calls. In the lobby looking west, 283 models = 1,016 draw calls; on the very first frame only the HQ (41 meshes) is drawn, and nothing is waiting after about 8 s. Draw calls, not models, are now the cost. The next step is to put each generated building's materials into one texture atlas: the HQ's 41 meshes become 1-3.
+
 ## Limits / next inspection
 
-Model uploads are bounded in count, not duration: a single large GLB/texture can still hitch. Existing vehicle/pickup model loaders are unchanged. Initial models, grass and terrain appear progressively; collision/saves are independent. Foliage exclusions reflect parked vehicles when cells are evaluated; moving-vehicle grass patches refresh on local cache eviction/invalidation. Existing cache capacities are retained; unusually diverse visible assets may still cause LRU churn. Large texture atlases/instancing and GPU/driver-specific tuning need device evidence. A headless benchmark is not a guarantee of 60 FPS on a phone.
+World model uploads are bounded by time (above), but a single large GLB/texture can still hitch. Existing vehicle/pickup model loaders are unchanged. Initial models, grass and terrain appear progressively; collision/saves are independent. Foliage exclusions reflect parked vehicles when cells are evaluated; moving-vehicle grass patches refresh on local cache eviction/invalidation. Large texture atlases/instancing and GPU/driver-specific tuning need device evidence. A headless benchmark is not a guarantee of 60 FPS on a phone.
 
 ## Desktop pass (Dec 2026)
 - **The woods thinned.** `island_wilds` (`VerdaWorldKit.cpp`) plants about half as many trees:

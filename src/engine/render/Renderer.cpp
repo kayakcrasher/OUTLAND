@@ -269,7 +269,7 @@ void double_sided(Model& model) {
     }
 }
 
-struct WorldDrawStats { int models{0}, meshes{0}; double region{0}, assets{0}, cars{0}, signs{0}, bots{0}, npcs{0}, vehicles{0}; };
+struct WorldDrawStats { int models{0}, meshes{0}, waiting{0}, loaded{0}, cached{0}; double region{0}, assets{0}, cars{0}, signs{0}, bots{0}, npcs{0}, vehicles{0}; };
 WorldDrawStats& world_draw_stats() { static WorldDrawStats stats; return stats; }
 Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry);
 
@@ -348,12 +348,17 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
 // facing is resolved once per model path.
 struct WorldDrawCache {
     struct Item { Vector3 position; float centre_y, radius, reach_sq, yaw; int model; };
-    struct Path { std::string path; float facing{0}; };   // (models are not held: the cache evicts and loads a few a frame)
+    struct Path { std::string path; float facing{0}; bool failed{false}; };   // (failed: missing or broken, never retried)   // (models are not held: the cache evicts and loads a few a frame)
     static constexpr float cell = 64;
     std::unordered_map<std::uint64_t, std::vector<Item>> cells;
     std::vector<Path> paths;
     std::size_t signature{static_cast<std::size_t>(-1)};
     double built{-1e9};
+    // This frame's models still to load (by path index), how much of the view each fills, and the
+    // pieces that wait on them.
+    std::vector<int> waiting;
+    std::vector<float> waiting_fill;
+    std::vector<const Item*> waiting_items;
     static std::uint64_t key(int x, int z) { return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x)) << 32) | static_cast<std::uint32_t>(z); }
 };
 WorldDrawCache& world_draw_cache() { static WorldDrawCache cache; return cache; }
@@ -415,12 +420,52 @@ void draw_model_backed_world_assets(
                 if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
                 if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
                 const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
-                Model* model = get_world_asset_model(path.path, registry);
-                if (model == nullptr) continue;
-                ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
-                DrawModelEx(*model, item.position, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+                if (path.failed) continue;
+                if (Model* model = world_asset_model_cache().loaded(path.path)) {
+                    ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
+                    DrawModelEx(*model, item.position, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+                    continue;
+                }
+                // Not loaded yet: how much of the view it fills (its size over its distance).
+                const float fill = item.radius * item.radius / std::max(1.0F, distance_sq);
+                if (cache.waiting_fill.size() <= static_cast<std::size_t>(item.model)) cache.waiting_fill.resize(cache.paths.size(), 0);
+                float& best = cache.waiting_fill[static_cast<std::size_t>(item.model)];
+                if (best == 0) cache.waiting.push_back(item.model);
+                best = std::max(best, fill);
+                cache.waiting_items.push_back(&item);
             }
         }
+    // The models still to load, the ones that fill most of the screen first (the building you are
+    // standing in before a bollard down the street), as many as fit in ~2 ms - more when a whole
+    // street is waiting (a spawn, a teleport, the drop), so the world arrives in a few frames.
+    // A slow model still loads alone; one is always loaded when any is waiting.
+    world_draw_stats().waiting = static_cast<int>(cache.waiting.size());
+    world_draw_stats().loaded = 0;
+    if (!cache.waiting.empty()) {
+        std::sort(cache.waiting.begin(), cache.waiting.end(), [&](int a, int b) {
+            return cache.waiting_fill[static_cast<std::size_t>(a)] > cache.waiting_fill[static_cast<std::size_t>(b)];
+        });
+        const double start = GetTime(), budget = cache.waiting.size() > 16 ? .012 : .002;
+        for (const int index : cache.waiting) {
+            if (world_draw_stats().loaded > 0 && GetTime() - start > budget) break;
+            world_asset_model_cache().grant(1);
+            auto& path = cache.paths[static_cast<std::size_t>(index)];
+            if (get_world_asset_model(path.path, registry)) ++world_draw_stats().loaded;
+            else if (!world_asset_model_cache().deferred()) path.failed = true;
+        }
+        // Draw what just arrived (this frame, not the next).
+        for (const auto* item : cache.waiting_items) {
+            const auto& path = cache.paths[static_cast<std::size_t>(item->model)];
+            Model* model = world_asset_model_cache().loaded(path.path);
+            if (model == nullptr) continue;
+            ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
+            DrawModelEx(*model, item->position, {0.0F, 1.0F, 0.0F}, item->yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+        }
+        for (const int index : cache.waiting) cache.waiting_fill[static_cast<std::size_t>(index)] = 0;
+        cache.waiting.clear();
+        cache.waiting_items.clear();
+    }
+    world_draw_stats().cached = static_cast<int>(world_asset_model_cache().size());
 }
 
 #ifdef OUTLAND_DEV_TOOLS
@@ -2429,6 +2474,7 @@ void Renderer::run() {
         }
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
         // F11: fullscreen (borderless, on the monitor the window is on) and back, as in other PC games.
+        if (IsKeyPressed(KEY_F3) && game_mode!=game::GameMode::DevLab) perf.toggle();   // the performance panel (also OUTLAND_PERF=1)
         if (IsKeyPressed(KEY_F11)) {
             settings.display=settings.display==game::GameSettings::Display::Fullscreen ? game::GameSettings::Display::Windowed
                                                                                        : game::GameSettings::Display::Fullscreen;
@@ -12231,19 +12277,21 @@ void Renderer::run() {
         if(dev_fps || settings.show_fps) DrawFPS(screen_width - 90, 10);
 
         if(perf.enabled()) {
-            DrawRectangle(8,screen_height-102,std::min(screen_width-16,670),70,Fade(BLACK,.8F));
+            DrawRectangle(8,screen_height-102,std::min(screen_width-16,720),92,Fade(BLACK,.8F));
             DrawText(TextFormat("CPU ms: sim %.1f | terrain %.1f | grass %.1f | world %.1f | bodies %.1f",
                 perf.average(FrameStage::Simulation),perf.average(FrameStage::Terrain),perf.average(FrameStage::Foliage),
                 perf.average(FrameStage::World),perf.average(FrameStage::Characters)),16,screen_height-94,14,RAYWHITE);
             DrawText(TextFormat("peak ms: %.1f / %.1f / %.1f / %.1f / %.1f | terrain %d | grass work %d (max 24)",
                 perf.peak(FrameStage::Simulation),perf.peak(FrameStage::Terrain),perf.peak(FrameStage::Foliage),
                 perf.peak(FrameStage::World),perf.peak(FrameStage::Characters),terrain_world.chunk_count(),foliage_system.evaluations_last_frame()),16,screen_height-70,14,GOLD);
-            DrawText("Submission timings only; compare FPS on device. OUTLAND_PERF=0 hides this panel.",16,screen_height-48,12,LIGHTGRAY);
+            DrawText(TextFormat("world models drawn %d (%d meshes = draw calls) | models loaded %d | waiting %d, loaded this frame %d",
+                world_draw_stats().models,world_draw_stats().meshes,world_draw_stats().cached,world_draw_stats().waiting,world_draw_stats().loaded),16,screen_height-46,14,SKYBLUE);
+            DrawText("Submission timings only; compare FPS on device. F3 hides this panel.",16,screen_height-26,12,LIGHTGRAY);
             // The same numbers in the log every two seconds, for runs nobody is watching.
             static double next_log=0;
             if(GetTime()>=next_log) {
                 next_log=GetTime()+2;
-                TraceLog(LOG_INFO,"PERF fps %d frame %.1f ms scale %.2f models %d meshes %d [region %.2f assets %.2f cars %.2f signs %.2f] {bots %.2f npcs %.2f vehicles %.2f} | sim %.2f terrain %.2f grass %.2f world %.2f bodies %.2f",GetFPS(),GetFrameTime()*1000,render_scale.scale(),world_draw_stats().models,world_draw_stats().meshes,world_draw_stats().region,world_draw_stats().assets,world_draw_stats().cars,world_draw_stats().signs,world_draw_stats().bots,world_draw_stats().npcs,world_draw_stats().vehicles,
+                TraceLog(LOG_INFO,"PERF fps %d frame %.1f ms scale %.2f models %d meshes %d cached %d waiting %d [region %.2f assets %.2f cars %.2f signs %.2f] {bots %.2f npcs %.2f vehicles %.2f} | sim %.2f terrain %.2f grass %.2f world %.2f bodies %.2f",GetFPS(),GetFrameTime()*1000,render_scale.scale(),world_draw_stats().models,world_draw_stats().meshes,world_draw_stats().cached,world_draw_stats().waiting,world_draw_stats().region,world_draw_stats().assets,world_draw_stats().cars,world_draw_stats().signs,world_draw_stats().bots,world_draw_stats().npcs,world_draw_stats().vehicles,
                     perf.average(FrameStage::Simulation),perf.average(FrameStage::Terrain),perf.average(FrameStage::Foliage),
                     perf.average(FrameStage::World),perf.average(FrameStage::Characters));
             }

@@ -9,6 +9,7 @@ class FrameTimings {
 public:
     FrameTimings() { const auto* s=std::getenv("OUTLAND_PERF");enabled_=s && *s=='1'; }
     bool enabled() const { return enabled_; }
+    void toggle() { enabled_=!enabled_; }   // (F3)
     void begin(double now) { last_=now; }
     void mark(FrameStage stage,double now) {
         if(!enabled_) return;
