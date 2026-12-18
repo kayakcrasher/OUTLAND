@@ -20,6 +20,9 @@ void shading_shutdown();
 // Give a freshly loaded model the lit shader (or the haze one, if a mesh has no normals) and
 // mipmapped, trilinear-filtered textures, so distant surfaces don't shimmer.
 void shade_model(Model& model);
+// Give a mesh with no vertex colours a white colour buffer (see WorldShading.cpp: some drivers
+// read the missing attribute as transparent). shade_model does this for every mesh it shades.
+void ensure_vertex_colours(Mesh& mesh);
 // The haze-only shader for a material drawn without normals.
 void shade_flat(Material& material);
 // Once a frame, before the world is drawn: the sky now and where the eye is.

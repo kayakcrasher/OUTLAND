@@ -66,7 +66,13 @@ The highways were checked the same way: the 2 m grid under them follows their ro
   scene, and is built again a few seconds later (`TerrainWorld::update`). A land height that could
   not be worked out lies at sea level instead of taking the chunk's triangles with it.
 
-**Open:** a player reported (Windows, Dec 2026) the land missing in whole 128 m squares near
-Sovaĝejo's tracks, showing the pale sky colour with the roads floating over it. It does not
-happen on the Linux build. The changes above guard against the causes found; outland.log will say
-if a chunk failed to upload.
+**Fixed: the missing land on Windows.**
+
+- **The report (Dec 2026):** on Windows, whole 128 m squares of land were missing near Sovaĝejo's tracks. The pale sky colour showed through, with the roads floating over it.
+- **The cause:** most terrain chunks and many models carry no vertex colours of their own.
+  - For those, raylib gives the shader's `vertexColor` a "default" white instead. Its own source warns this can be undefined behaviour on some GPUs.
+  - Some Windows drivers read that default as transparent black. The lit shader takes its alpha from the vertex colour, so the mesh is drawn fully transparent.
+- **The fix:** `shade_model` now gives every mesh without colours a real white colour buffer, on the GPU only (`engine::render::ensure_vertex_colours`). `mesh.colors` stays empty, so a car's repaint still treats a textured body as textured.
+- **Testing it:** `OUTLAND_DEV_ZERO_COLOUR=1` (dev builds) acts like such a driver.
+  - Before the fix, the land and the trailer homes vanished at the reported spot, as in the report.
+  - After it, everything draws.

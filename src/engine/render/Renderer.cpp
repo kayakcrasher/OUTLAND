@@ -8967,6 +8967,14 @@ void Renderer::run() {
 
         const ViewFrustum view(camera,static_cast<float>(screen_width)/std::max(1,screen_height));
         terrain_world.update(camera.position);
+#ifdef OUTLAND_DEV_TOOLS
+        // OUTLAND_DEV_ZERO_COLOUR=1: act like the GPU drivers that read a mesh's missing vertex
+        // colours as transparent black (WorldShading's ensure_vertex_colours guards against them).
+        if(static const bool zero=[]{const char* v=std::getenv("OUTLAND_DEV_ZERO_COLOUR");return v && *v=='1';}();zero) {
+            const float none[4]{0,0,0,0};
+            rlSetVertexAttributeDefault(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR,none,SHADER_ATTRIB_VEC4,4);
+        }
+#endif
         terrain_world.draw(&view);
         if(perf.enabled()) perf.mark(FrameStage::Terrain,GetTime());
 

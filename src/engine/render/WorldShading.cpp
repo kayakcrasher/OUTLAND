@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <string>
 #include <unordered_set>
+#include <vector>
 #include <rlgl.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -283,7 +284,29 @@ void shading_shutdown() {
 
 bool shading_enabled() { return state().ready; }
 
+void ensure_vertex_colours(Mesh& mesh) {
+    // A mesh with no colours of its own is drawn with a "default" white for the shader's
+    // vertexColor, which raylib itself warns is undefined behaviour on some GPUs: some Windows
+    // drivers read it as zero, alpha and all, and the mesh comes out fully transparent (whole
+    // squares of land gone, the sky colour showing through, the roads floating over it). So
+    // every shaded mesh carries real white colours.
+    // (Only on the GPU: mesh.colors stays empty, so code that reads a mesh's own colours, such
+    // as a car's repaint, still sees it has none.)
+    if (mesh.colors || mesh.vertexCount <= 0 || mesh.vboId == nullptr || (mesh.vaoId == 0 && mesh.vboId[0] == 0) ||
+        mesh.vboId[RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR] != 0) return;
+    const std::vector<unsigned char> white(static_cast<std::size_t>(mesh.vertexCount) * 4, 255);
+    const bool vao = rlEnableVertexArray(mesh.vaoId);
+    mesh.vboId[RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR] = rlLoadVertexBuffer(white.data(), static_cast<int>(white.size()), false);
+    if (vao) {
+        rlSetVertexAttribute(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, 4, RL_UNSIGNED_BYTE, true, 0, 0);
+        rlEnableVertexAttribute(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR);
+        rlDisableVertexArray();
+    }
+    rlDisableVertexBuffer();
+}
+
 void shade_model(Model& model) {
+    for (int i = 0; i < model.meshCount; ++i) ensure_vertex_colours(model.meshes[i]);   // (the default shader reads them too)
     auto& s = state();
     if (!s.ready) return;
     bool normals = true;
