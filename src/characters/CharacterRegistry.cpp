@@ -63,6 +63,7 @@ bool CharacterRegistry::load(const std::string& path, std::string& error) {
             (category==CharacterPool::Arms && fields[3]!="first_person" && fields[3]!="legacy_first_person")) return fail("incompatible role/category");
         CharacterDefinition asset{fields[0],fields[1],fields[2],fields[3],fields[4],runtime_path(fields[4]),fields[5],fields[6],category};
         asset.z_up=asset.source=="elbolilloduro_characters_psx";
+        asset.skinless=asset.z_up && asset.texture_path.empty();
         asset.facing_degrees=asset.z_up ? -90.0F : 0.0F;
         auto duplicate=std::find_if(parsed.begin(),parsed.end(),[&](const auto& existing){return existing.id==asset.id;});
         if (duplicate!=parsed.end()) {
@@ -90,11 +91,11 @@ const CharacterDefinition* CharacterRegistry::find_model(const std::string& path
 }
 std::vector<const CharacterDefinition*> CharacterRegistry::pool(CharacterPool category) const {
     std::vector<const CharacterDefinition*> result;
-    for (const auto& asset:assets_) if (asset.pool==category && asset.role=="npc") result.push_back(&asset);
+    for (const auto& asset:assets_) if (asset.pool==category && asset.role=="npc" && !asset.skinless) result.push_back(&asset);
     return result;
 }
 const CharacterDefinition* CharacterRegistry::choose(CharacterPool category,std::uint64_t seed) const {
-    const auto matches=[&](const auto& asset){return asset.pool==category && asset.role=="npc";};
+    const auto matches=[&](const auto& asset){return asset.pool==category && asset.role=="npc" && !asset.skinless;};
     const auto count=std::count_if(assets_.begin(),assets_.end(),matches);
     if (count==0) return nullptr;
     auto remaining=seed%static_cast<std::uint64_t>(count);
