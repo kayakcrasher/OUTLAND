@@ -8,7 +8,7 @@
 // The pause menu, as in other games: ESC (or the MENU button) stops play and offers RESUME,
 // SETTINGS (look sensitivity, aiming, touch controls, sound, graphics), CONTROLS (every key and
 // mouse button, rebindable), SAVE GAME, RESTART (tap twice: saves, then starts the mode afresh),
-// QUIT TO MENU and, on a PC, QUIT GAME. In Explore, a member of a gang, the Policio or the
+// QUIT TO MENU and, on a PC, QUIT GAME. In Explore, a member of a gang, the Polico or the
 // truckers' brotherhood also gets a LEAVE button (tap twice, like RESTART).
 namespace outland::game {
 

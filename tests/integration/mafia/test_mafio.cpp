@@ -181,7 +181,7 @@ int main() {
     if (!back->alive()) step(95, false, {});
     check(bots.find(victim)->alive() && bots.find(victim)->health() >= 99, "respawned");
     check(Vector3Distance(bots.find(victim)->position(), mafio.members()[static_cast<std::size_t>(victim - 1)].post) < 6, "at the hideout");
-    // Under siege (the Policio's CLEAN UP): the dead stay down until it is over.
+    // Under siege (the Polico's CLEAN UP): the dead stay down until it is over.
     int casino_crew = -1;
     for (std::size_t c = 0; c < mafio.crews().size(); ++c) if (mafio.crews()[c].casino) casino_crew = static_cast<int>(c);
     game::mafia::MafioFrame siege;

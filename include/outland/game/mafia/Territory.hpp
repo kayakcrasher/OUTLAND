@@ -20,7 +20,7 @@
 // the rest pay. A ranch allied with your gang, or paying it, counts as yours.
 //
 // The goal for a gangster: every town your gang's, every family allied with you or paying you.
-// The goal for the Policio: every crew broken up - a town it clears is nobody's turf for good.
+// The goal for the Polico: every crew broken up - a town it clears is nobody's turf for good.
 // A gang that keeps its honour (game::career) holds its towns more easily: their hold comes back
 // faster, and every raider taken down on its own turf shores it up.
 namespace outland::game::mafia {
@@ -42,7 +42,7 @@ struct Turf {
     int owner{0};                  // faction
     float hold{100};               // the owner's grip, 0..100
     std::array<float, faction_count> pressure{};   // what each challenger has put in since the last flip
-    bool cleared{false};           // the Policio broke up its crew: nobody's turf any more
+    bool cleared{false};           // the Polico broke up its crew: nobody's turf any more
 };
 
 struct Family {
@@ -59,7 +59,7 @@ struct Tag {
 };
 
 struct Flip { int turf{-1}, from{-1}, to{-1}; };
-// Verda's yin and yang: how much of the island the law has won back (towns the Policio cleared)
+// Verda's yin and yang: how much of the island the law has won back (towns the Polico cleared)
 // and how much the player's crew runs (towns its gang holds), each 0..1 of the towns.
 struct Balance { float law{0}, crime{0}; };
 struct Raid { int attacker{-1}, turf{-1}; };
@@ -89,7 +89,7 @@ public:
     int tag(Vector3 position, Vector3 normal, int gang);
     void delivered(int turf, int gang);                  // contraband run home to `gang`'s turf
     void defended(int turf, int gang);                   // a raider taken down on `gang`'s own turf
-    void clear_town(int turf);                           // the Policio broke up the crew there
+    void clear_town(int turf);                           // the Polico broke up the crew there
     // The Chief is dead: `gang` takes every town (cleared ones too) and every family rides with it.
     void take_island(int gang);
     // Lean on a family for `gang`. True if they pay now; false if they fight first (fierce, or
@@ -111,8 +111,8 @@ public:
     [[nodiscard]] int towns_of(int faction) const;
     [[nodiscard]] int ranches_with(int gang) const;
     [[nodiscard]] bool controls(int turf, int gang) const;   // a town it owns or a ranch with it
-    [[nodiscard]] bool rules_island(int gang) const;     // every turf the Policio has not cleared
-    [[nodiscard]] int cleared() const;                   // towns the Policio cleared
+    [[nodiscard]] bool rules_island(int gang) const;     // every turf the Polico has not cleared
+    [[nodiscard]] int cleared() const;                   // towns the Polico cleared
     [[nodiscard]] Balance balance(int player_gang) const;
     // Gangs and families, biggest first (towns, then ranches).
     [[nodiscard]] std::vector<int> ranking() const;

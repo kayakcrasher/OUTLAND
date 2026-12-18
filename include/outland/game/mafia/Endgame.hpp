@@ -14,7 +14,7 @@ namespace outland::game::ai { class BattleRoyaleBots; }
 //   Hand. The parliament's guard holds the steps; take them down and walk into the hall.
 //   (Any other gang that wins skips this: they take the island, not the nation.)
 //
-//   The occupation. With the Policio broken and the parliament fallen, Russian troops come ashore
+//   The occupation. With the Polico broken and the parliament fallen, Russian troops come ashore
 //   "to restore order" and garrison the five county seats. They fight anyone not wearing their
 //   uniform - the player, every gang, the police - and the dead stay dead. Clear a garrison and
 //   that town is free; clear all five and Verda is free.

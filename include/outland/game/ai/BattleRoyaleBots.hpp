@@ -107,7 +107,7 @@ public:
     [[nodiscard]] bool asleep(int bot) const;
     // Back on its feet at `feet`, full health and a fresh mind (a crew member's respawn).
     void respawn(int bot, Vector3 feet, float yaw, std::uint64_t seed);
-    // Out of the game without a fight (a crew the Policio broke up in an earlier session).
+    // Out of the game without a fight (a crew the Polico broke up in an earlier session).
     void retire(int bot);
     // Gone from sight: no body drawn (arrested and taken away, officers back at the station).
     // A respawn brings them back into view.

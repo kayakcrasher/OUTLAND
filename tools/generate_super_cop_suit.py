@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Policio's Super Cop suit (assets/verda/characters/outfits/super_cop_suit.png).
+"""Generate the Polico's Super Cop suit (assets/verda/characters/outfits/super_cop_suit.png).
 
 A repaint of Character_17_Police's texture (the uniformed officer, the player's own on duty), worn
 on that body (game::wardrobe::super_cop_look): the uniform becomes one armoured body suit.

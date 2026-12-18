@@ -47,7 +47,7 @@ of the life the player builds:
   to *A pillar of Verda*;
 - milestones on every career (Picolando,
   Verda Transporto, the brotherhood, the
-  Policio, the gangs, the street), each paid once;
+  Polico, the gangs, the street), each paid once;
 - a payday every island morning: wages,
   a gang's cut, the brotherhood's retainer
   and rent from homes let out.

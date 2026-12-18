@@ -1,6 +1,6 @@
 #pragma once
-// The Policio's buildings (the city kit's civic/police_*.glb, tools/generate_city_kit.py):
-//   police_hq.glb       Ĉefejo de la Policio, Verda City's headquarters - Art Deco, three storeys
+// The Polico's buildings (the city kit's civic/police_*.glb, tools/generate_city_kit.py):
+//   police_hq.glb       Ĉefejo de la Polico, Verda City's headquarters - Art Deco, three storeys
 //                       and a basement with the shooting range (the recruits' training: game::career::
 //                       TrainingCamp), the Ĉefo's office on the top floor. Its forecourt runs to the kerb.
 //   police_garage.glb   the headquarters' motor pool round the corner: four bays, the city's patrol
@@ -14,7 +14,7 @@
 #include <array>
 #include <cmath>
 
-namespace outland::world::policio {
+namespace outland::world::polico {
 
 inline constexpr const char* hq_model = "assets/verda/city/civic/police_hq.glb";
 inline constexpr const char* garage_model = "assets/verda/city/civic/police_garage.glb";
@@ -89,4 +89,4 @@ inline constexpr float interceptor_yaw = garage_yaw + 180;
 // ---- a town's station: its patrol car in the open garage, nose out to the street
 inline constexpr Vector2 station_bay{10.0F, -.5F};
 
-} // namespace outland::world::policio
+} // namespace outland::world::polico

@@ -57,7 +57,7 @@ int main() {
     check(again.number() == 3, "and restore to chapter three");
     // Chapter three, then the road's own end.
     p.race_wins = 1;
-    p.street = 3;   // street events are the Policio's: they don't count on the trucker's road
+    p.street = 3;   // street events are the Polico's: they don't count on the trucker's road
     p.loads = 24;
     p.homes = 1;
     p.rank = 2;
@@ -86,7 +86,7 @@ int main() {
     // Changing road changes the last chapter's goals.
     Progress cop = p;
     cop.road = Road::Cop;
-    check(again.current(cop).goals[0].text == "Join the Gang Task Force", "a cop's last chapter is the Policio's");
+    check(again.current(cop).goals[0].text == "Join the Gang Task Force", "a cop's last chapter is the Polico's");
     Progress none = p;
     none.road = Road::None;
     check(again.current(none).goals.size() == 1 && !again.current(none).goals[0].done, "no road: choose one again");

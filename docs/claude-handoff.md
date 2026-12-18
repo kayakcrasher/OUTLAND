@@ -104,7 +104,7 @@ Done and pushed:
 - Campaign opening: the player arrives unarmed. Uncle Ron talks from 4.5 m. Talk boxes sit low on
   the screen, and the message rows move up to clear them. Pop-up messages have a dark band.
 - Map: town names and the Stela Turo label are drawn on top of the icons.
-- Street events (muggings, stranded drivers and the rest) come up for the Policio only. Chapter 3's
+- Street events (muggings, stranded drivers and the rest) come up for the Polico only. Chapter 3's
   street goal is "Do 25 jobs" for everyone else.
 - Picolando:
   - named as itself, not "Pub";
@@ -121,13 +121,13 @@ Seen, still open:
 - The gang news line can overlap other messages.
 - The pizza delivery drive itself is untested (too slow under software rendering here).
 
-### The Policio redesign (December 17, not built yet)
+### The Polico redesign (December 17, not built yet)
 
-See [policio.md](policio.md). New and changed:
+See [polico.md](polico.md). New and changed:
 - Models: `civic/police_hq.glb` (Art Deco, three storeys and a basement range),
   `civic/police_garage.glb` (the HQ's four-bay garage) and `civic/police_station.glb` (now two
   storeys with an open garage, same bounds as before).
-- `world::policio` (`include/outland/world/Policio.hpp`) holds the HQ's and garage's positions and
+- `world::polico` (`include/outland/world/Polico.hpp`) holds the HQ's and garage's positions and
   the points in them.
 - The world kit puts the HQ and garage in Verda City and the towns' cars in their garages. The map
   lines were mirrored **by hand**: run `outland_build_world` tonight and diff the police lines

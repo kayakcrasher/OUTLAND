@@ -228,7 +228,7 @@ int main() {
               state.money == before, "bought at Armilejo: yours and on");
         check(wardrobe::buy(state, catalogue, wardrobe::armo_shirt_look, false).starts_with("You put on"), "once yours, Vestaĵejo lets you wear it");
         check(wardrobe::give(state, catalogue, "look_nonsense").empty(), "nothing to give for an unknown look");
-        // The Super Cop suit: the Policio's, never sold; issued (given) at Serĝento, or by the cheat.
+        // The Super Cop suit: the Polico's, never sold; issued (given) at Serĝento, or by the cheat.
         const auto* suit = catalogue.look(wardrobe::super_cop_look);
         check(suit && suit->police && suit->character == wardrobe::super_cop_body && suit->outfit == "super_cop_suit", "the Super Cop suit is in the catalogue");
         const auto cash = state.money;

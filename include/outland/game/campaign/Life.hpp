@@ -11,14 +11,14 @@
 // from the same snapshot (Progress), never counted twice:
 //
 // - Five PILLARS of a Verdan life, each 0-100: WORK (how far up a career's ladder: the gang, the
-//   Policio, the brotherhood, Picolando or Verda Transporto - the best of them), HOME (homes owned
+//   Polico, the brotherhood, Picolando or Verda Transporto - the best of them), HOME (homes owned
 //   and what they are worth), WHEELS (cars of the player's own, and the miles), SAVINGS (kronoj in
 //   hand) and NAME (the races, the help given on the street, and what the island makes of you:
 //   respect on your road, or notoriety).
 // - A LIFE STAGE from their average, from "Just off the boat" to "A pillar of Verda"; the family
 //   has a word the first time each one is reached.
 // - MILESTONES on every career, each paid once by whoever is pleased with you (Picolando, Verda
-//   Transporto, the brotherhood, the Policio, the gang, the street). Met once, met for good.
+//   Transporto, the brotherhood, the Polico, the gang, the street). Met once, met for good.
 // - PAYDAY each island morning (07:00): an officer's wage, a gangster's cut of the towns the gang
 //   holds, the brotherhood's retainer, and rent from every home but the one the player lives in
 //   (the dearest).
@@ -32,7 +32,7 @@ const char* pillar_name(Pillar pillar);       // "WORK"
 const char* pillar_esperanto(Pillar pillar);  // "Laboro"
 
 // The careers a milestone belongs to.
-enum class LifePath : std::uint8_t { Picolando, Transporto, Brotherhood, Policio, Gang, Street };
+enum class LifePath : std::uint8_t { Picolando, Transporto, Brotherhood, Polico, Gang, Street };
 inline constexpr int path_count = 6;
 const char* path_name(LifePath path);             // "PICOLANDO"
 const char* path_payer(LifePath path);            // who pays its milestones ("Picolando")

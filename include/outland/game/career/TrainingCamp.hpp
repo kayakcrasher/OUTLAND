@@ -5,8 +5,8 @@
 #include <cstdint>
 #include <string>
 
-// The Policio's training: the shooting range in the basement of Verda City's headquarters
-// (world::policio, the city kit's police_hq.glb), where a recruit qualifies before the Chief
+// The Polico's training: the shooting range in the basement of Verda City's headquarters
+// (world::polico, the city kit's police_hq.glb), where a recruit qualifies before the Chief
 // gives them a badge and a car. Three drills, each started from the firing
 // line with USE: silhouette targets pop up downrange one at a time and drop when hit (or when
 // their time is up). Hit enough and the drill is qualified; qualify all three to graduate.
@@ -46,7 +46,7 @@ public:
     static constexpr float line_back = 1.4F, line_front = 1.6F, line_half = 4.95F;
     static constexpr float line_rise = 2.5F;              // ... and on its floor (not the one above)
     static constexpr int slots = 5;                       // target positions across the range: one a lane
-    static constexpr float lane = 1.86F;                  // the lanes' width (world::policio::range_lane)
+    static constexpr float lane = 1.86F;                  // the lanes' width (world::polico::range_lane)
     static constexpr float countdown = 3, gap = .7F, rise_seconds = .25F, slide_span = 3.6F, slide_speed = 2.4F;
     static constexpr float target_width = .6F, target_height = 1.7F, head_from = 1.42F;
 

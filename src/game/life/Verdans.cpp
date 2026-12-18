@@ -132,7 +132,7 @@ std::string verdan_says(const Verdan& v, const TalkContext& context) {
         switch (v.temper) {
             case Temper::Gruff: return quote("Not now. Somebody's shooting. Get down or get lost.");
             case Temper::Shy: return quote("I - I can't. Did you hear that? I'm going home.");
-            case Temper::Proud: return quote("In MY town? Someone call the Policio. Now.");
+            case Temper::Proud: return quote("In MY town? Someone call the Polico. Now.");
             case Temper::Wry: return quote("Lovely weather for a gunfight. Excuse me while I'm elsewhere.");
             default: return quote("Did you hear the shots? Stay off the street, please, stay safe.");
         }

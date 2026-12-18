@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 namespace outland::game::inventory {
-// A quest in hand, for the bag's QUESTS section (the story's goal, the gang's or the Policio's job,
+// A quest in hand, for the bag's QUESTS section (the story's goal, the gang's or the Polico's job,
 // the load for Verda Transporto): the HUD shows only a line; the whole brief is here.
 struct QuestNote {
     std::string title;      // "KILL RIVALS  ·  La Verda Mano"

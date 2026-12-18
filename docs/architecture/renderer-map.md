@@ -46,7 +46,7 @@ functions. That would also make it an engine and a game instead of one thing.
 | 2383–3575 | The home screen (main menu, slots, settings, campaign start) |
 | 3576–3728 | The pause menu and returning home |
 | 3729–4771 | Input, and everything USE does: shops, robbery, poker, arrests, the truckers, joining sides, the crew, the Chief, doors, island life (gossip, Sundays, races), churches, the car dealer |
-| 4772–5032 | The Policio's desk and armory, the gangs' gun men |
+| 4772–5032 | The Polico's desk and armory, the gangs' gun men |
 | 5033–5877 | The motor trade (pumps, Meĥanikejo, the car lot) and driving: lights, hitching, the radio, CB backup, throttle, getting unstuck |
 | 5878–5908 | The Dev Lab |
 | 5909–6309 | View mode, sights, camera look, movement, window vault, terrain follow, jump and gravity, the ballpark stands, the parachute drop |

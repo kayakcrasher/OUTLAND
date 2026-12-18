@@ -105,7 +105,7 @@ std::string Delivery::talk(int shop, bool cop, double now, const PizzaWorld& wor
     if (shop < 0 || shop >= static_cast<int>(world.shops.size())) return {};
     const auto& here = world.shops[static_cast<std::size_t>(shop)];
     if (!hired_) {
-        if (cop) return "\"Not in uniform, officer - we can't have the Policio delivering pizza. Come back off duty.\"";
+        if (cop) return "\"Not in uniform, officer - we can't have the Polico delivering pizza. Come back off duty.\"";
         Order o = next_order(shop, world);
         if (o.stage == Stage::None) return "\"Quiet night - no orders. Try another Picolando.\"";
         const bool back = deliveries_ > 0;

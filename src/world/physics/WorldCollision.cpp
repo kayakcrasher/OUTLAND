@@ -1,5 +1,5 @@
 #include "outland/world/physics/WorldCollision.hpp"
-#include "outland/world/Policio.hpp"
+#include "outland/world/Polico.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 
@@ -635,9 +635,9 @@ float WorldCollision::ground_height(
     const float step
 ) {
     float ground = terrain::TerrainHeight::sample(position.x, position.z);
-    // Under the Policio's headquarters the land is dug out for the basement: its floors hold you
+    // Under the Polico's headquarters the land is dug out for the basement: its floors hold you
     // (below), down to the range; the land's surface there is under the ground floor's slab.
-    if (policio::in_cellar(position.x, position.z)) ground = policio::cellar_floor() - .5F;
+    if (polico::in_cellar(position.x, position.z)) ground = polico::cellar_floor() - .5F;
     // A ring bridge's deck, for someone up on it.
     if (float deck = 0; highways::deck(position.x, position.z, deck) && feet_y + step >= deck - .3F) ground = std::max(ground, deck);
     // The drawn houses, shops and warehouses (VerdanArchitecture::draw_house) stand on a 0.44 m

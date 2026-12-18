@@ -1,4 +1,4 @@
-// The Policio and Hospitalo de Verda: a patrol car at every station and three ambulances; cars
+// The Polico and Hospitalo de Verda: a patrol car at every station and three ambulances; cars
 // go out for a wanted player (one per star), pull up and their officers get out, armed from two
 // stars, and go home when the search is off; an ambulance collects a wounded resident and brings
 // them to the hospital, where island life keeps them until they are discharged.

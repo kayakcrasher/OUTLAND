@@ -19,7 +19,7 @@ namespace outland::world { class VerdaRegion; }
 //
 // After that the island is the player's to cross. Verda City is ground zero (the most infected,
 // nobody's land). Holed up elsewhere: gangs still running whole towns, the Ĉefo with the last of
-// the Policio behind the prison walls, Esperantist families in the forest, and the surviving
+// the Polico behind the prison walls, Esperantist families in the forest, and the surviving
 // truckers of the Brotherhood keeping a camp in Verda City - nobody knows who pays their bills.
 // The black tower downtown with no windows and no doors belongs to the company behind it all.
 // The map is red except where the player is (and the places they have made safe or found).
@@ -41,7 +41,7 @@ const char* stage_name(Stage stage);
 
 struct Line { const char* speaker; const char* text; };
 
-// Who is holed up where. Gangs still run their towns; the Policio and the families have walls
+// Who is holed up where. Gangs still run their towns; the Polico and the families have walls
 // or forest; the Brotherhood keeps a camp in Verda City.
 enum class SiteKind : std::uint8_t { Town, Prison, Depot };
 struct HoldoutSpec {
@@ -78,8 +78,8 @@ inline constexpr std::array<HoldoutSpec, 7> holdouts{{
      {"Bonvenon, if you're alive. We're families - Esperantists, mostly. We keep to the trees.",
       "The children are safe here. Don't bring noise. Noise brings them.",
       "My husband worked security downtown. The black tower. He never said for who."}},
-    {"policio", "Ŝtata Malliberejo - the last of the Policio", "Policio de Verda", "Ĉefo Marko Forta", "", SiteKind::Prison, -1, {70, 110, 220, 255}, 90, 4,
-     {"The last of the Policio. We held the prison because it was built to keep people in - it keeps them out just as well.",
+    {"polico", "Ŝtata Malliberejo - the last of the Polico", "Polico de Verda", "Ĉefo Marko Forta", "", SiteKind::Prison, -1, {70, 110, 220, 255}, 90, 4,
+     {"The last of the Polico. We held the prison because it was built to keep people in - it keeps them out just as well.",
       "Verda City is gone. Ground zero. The first calls came from downtown, round the square.",
       "That black tower. We had no warrant for it. Never could get one. Now I know why."}},
     {"frateco", "The Brotherhood's camp", "The Trucking Brotherhood", "Ivo Kovač", "capital_verda", SiteKind::Depot, -1, {226, 150, 40, 255}, 70, 3,

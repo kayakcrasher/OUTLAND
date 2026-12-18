@@ -67,7 +67,7 @@ struct Crew {
     bool casino{false};        // the poker table (Verda City only)
     Vector3 table{};
     bool base{false};          // the gang's main base: its county's main town (fixed, the same every game)
-    bool disbanded{false};     // broken up by the Policio: nobody comes back to it
+    bool disbanded{false};     // broken up by the Polico: nobody comes back to it
     bool house{false};         // a plain house (every gang but the Green Hand)
     Vector3 tag{}, tag_normal{}; // the gang's tag on the front wall, beside the door (house only)
 };
@@ -83,7 +83,7 @@ struct Member {
     bool held{false};          // hands up or cuffed: stands where the game puts him, asleep
 };
 
-// A crime the Policio is called to (game::career's callouts): two of a crew with a getaway car.
+// A crime the Polico is called to (game::career's callouts): two of a crew with a getaway car.
 // They are at the scene (a robbery at a shop, a drive-by at a house) until an officer comes
 // near, then run for the hideout in the car. Stopped - the car wrecked or stuck, or pulled over
 // by a police car on their bumper with the lights on - they get out: most put their hands up, the
@@ -163,10 +163,10 @@ public:
     void provoke_gang(int gang, double now, const std::string& why);
     // A town changed hands (game::mafia::Territory): the crew there wears its new gang's colours.
     void set_crew_gang(int crew, int gang);
-    // The Policio broke this crew up (game::career's campaign): its dead stay dead, it sends no
+    // The Polico broke this crew up (game::career's campaign): its dead stay dead, it sends no
     // hit squads and nobody attacks it any more.
     void disband(int crew);
-    // The Policio is breaking `crew` up (a CLEAN UP call; -1: nobody): its dead stay down and its
+    // The Polico is breaking `crew` up (a CLEAN UP call; -1: nobody): its dead stay down and its
     // hit squads come home.
     void besiege(int crew, ai::BattleRoyaleBots& bots, const MafioFrame& frame);
     [[nodiscard]] int besieged() const { return besieged_; }

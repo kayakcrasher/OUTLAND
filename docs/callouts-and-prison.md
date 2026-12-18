@@ -1,6 +1,6 @@
 # Callouts and prison
 
-Crimes in progress for the Policio to answer, an easier arrest, and what happens to the player who gets busted.
+Crimes in progress for the Polico to answer, an easier arrest, and what happens to the player who gets busted.
 
 ## Callouts (police)
 
@@ -34,12 +34,12 @@ USE skips a line. After the tour the guards take the prisoners.
 
 You're arrested at one star when an officer reaches you and you're calm. You're also arrested at any level when you're on foot with **no gun in hand** and an officer is within 9 m (cycle weapons to UNARMED to give up).
 
-1. **The ride:** "BUSTED", then black: "In the back of a Policio car - to Ŝtata Malliberejo".
+1. **The ride:** "BUSTED", then black: "In the back of a Polico car - to Ŝtata Malliberejo".
 2. **Booking:** a card with your **mugshot** in front of the height chart, holding a board with your **prison number**. The number is yours for good and is saved with the career. The card also shows your affiliation, the charge, the sentence and your notoriety. USE takes you to your cell, and the sentence starts.
 3. **Inside:** your cell is on the cell block's back row. The first time, a guard tells you how it works.
    - **Sleep it off:** USE at the bunk. The screen goes dark and you wake up at the gate, released.
    - **Do the time awake:** walk the block and the yard until your number's up. Guns stay holstered inside. Leave the walls and you're put back.
-4. **The snitch (gang members):** a cellmate passes on the gang's word. A law breaker in the yard talked to the Policio, and he's marked **SNITCH** (and on the compass).
+4. **The snitch (gang members):** a cellmate passes on the gang's word. A law breaker in the yard talked to the Polico, and he's marked **SNITCH** (and on the compass).
    - You have a shank: USE beside him (he stops when you come close).
    - **Put in work:** +8 respect with the gang. It also adds a record and some notoriety.
    - Then the guards drag you to the **SHU**: a solitary cell behind a steel door, with +30 s on the sentence. There's nothing to do there but lie down on the bunk and sleep out your time.
@@ -56,7 +56,7 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 
 ## A week inside (NPCs)
 
-- Anyone the Policio books in does **one game week** (7 island days) in Ŝtata Malliberejo. That covers a hit-and-run driver pulled over by the police and a Krimulo an officer brings to the gate. They stand in the yard with the other inmates, and a resident is off the street while inside.
+- Anyone the Polico books in does **one game week** (7 island days) in Ŝtata Malliberejo. That covers a hit-and-run driver pulled over by the police and a Krimulo an officer brings to the gate. They stand in the yard with the other inmates, and a resident is off the street while inside.
 - Within the first two days, inmates who aren't in a gang face a choice. Most (60%) **join one of the five gangs** for protection; they change into its colours in the yard.
 - The rest get **shanked** in the yard: taken to the hospital, treated, and let out from there (not back to prison).
 - Gangsters booked in are with their gang already. When the week is up, everyone left walks out of the prison gate back into their life.

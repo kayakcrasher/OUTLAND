@@ -4,7 +4,7 @@
 #include "outland/game/culture/Esperanto.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/world/Highways.hpp"
-#include "outland/world/Policio.hpp"
+#include "outland/world/Polico.hpp"
 #include "outland/world/Harbour.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/MountainRoad.hpp"
@@ -229,13 +229,13 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         } else {
             const float base = ground(region, place.door, place.door.y);
             float lift = place.sealed ? 4.4F : std::clamp(place.building_size.y * .45F, 2.7F, 3.5F);
-            // The Policio's own boards: a station's navy fascia under its roof (7.1-7.8 m), and the
+            // The Polico's own boards: a station's navy fascia under its roof (7.1-7.8 m), and the
             // gold panel on the headquarters' lintel (below). Their doorways stand taller than a
             // shop's sign.
             if (place.kind == PlaceKind::Police && near_model("civic/police_station.glb")) lift = 7.45F;
             wall = facade(region, place, facing, base + lift);
             if (place.kind == PlaceKind::Police && near_model("civic/police_hq.glb")) {
-                namespace po = world::policio;
+                namespace po = world::polico;
                 wall = po::hq_point(po::hq_name_board.x, po::hq_name_board.y, po::hq_name_board.z);
             }
         }

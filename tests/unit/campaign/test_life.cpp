@@ -53,7 +53,7 @@ int main() {
     for (const auto& c : careers) check(c.milestones >= 3, std::string(path_name(c.path)) + " has milestones");
     check(careers[0].started && careers[0].milestones_met == 3 && careers[0].next == "Make Ĉefliveranto (30 / 50)",
           "Picolando's next: " + careers[0].next);
-    check(!careers[3].started && careers[3].standing.find("desk") != std::string::npos, "the Policio not started yet");
+    check(!careers[3].started && careers[3].standing.find("desk") != std::string::npos, "the Polico not started yet");
 
     // Ids: only the ledger's own are kept.
     Life loaded;

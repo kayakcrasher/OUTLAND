@@ -368,7 +368,7 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
         DrawRectangleRounded({at.x + 15 * s, at.y - 9 * s, w + 8 * s, 17 * s}, .3F, 4, Fade(BLACK, .6F));
         text(font, label.c_str(), {at.x + 19 * s, at.y - 7 * s}, 13 * s, base.color);
     }
-    // Broken up by the Policio: a blue cross where the hideout was.
+    // Broken up by the Polico: a blue cross where the hideout was.
     for (const auto& where : view.cleared) {
         const auto at = to_map(area, where.x, where.z);
         const float r = 6 * s;

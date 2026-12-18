@@ -35,7 +35,7 @@ public:
         std::vector<std::pair<Vector3, Color>> turf;    // Mafio hideouts: where, and the gang's colour
         struct Base { Vector3 at{}; Color color{}; std::string name; bool plain{false}; };   // plain: no " - BAZO"
         std::vector<Base> bases;                        // each gang's main base (its county's main town)
-        std::vector<Vector3> cleared;                   // hideouts the Policio broke up
+        std::vector<Vector3> cleared;                   // hideouts the Polico broke up
         // Verda's yin and yang (Explore): the law's share of the towns and the player's crew's,
         // drawn as the emblem with a ring showing each share. law < 0: not shown.
         float law{-1}, crime{0};

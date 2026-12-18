@@ -9,7 +9,7 @@ These points come from the game's creator.
 - **Verda was founded in 1946 as a joint American-Soviet experimental settlement following the Second World War.** Esperanto was adopted as a neutral common language. As relations between the founding powers deteriorated, the experiment was abandoned. Its inhabitants survived independently and developed their own national identity.
 - **The island is strange.** That strangeness is why everything happens here: the battle royales, the zombies, and an everyday life that carries on as if neither were unusual.
 - **The flag looks like Cuba's but is green like the Esperanto flag.**
-- **The law is slipping.** Verda's people are becoming lawless, and the Policio knows what that means: if the gangs win, the island's sovereignty goes with them. A broken Verda is an open door, and Russia is waiting on the other side of it.
+- **The law is slipping.** Verda's people are becoming lawless, and the Polico knows what that means: if the gangs win, the island's sovereignty goes with them. A broken Verda is an open door, and Russia is waiting on the other side of it.
 - **La Verda Mano are Esperantista Loyalists.** The Green Hand are a gang of nationalists. Verda's people are drifting apart, and the Green Hand believe they are the only gang capable of uniting them (and of reaping the rewards). Once they hold every town, they march on the parliament.
 
 ## The flag
@@ -26,10 +26,10 @@ The green is Esperanto green, `#009900`. The flag is drawn by `game::culture::fl
 
 Both careers argue over the same question: who holds Verda together.
 
-- **The Policio (Ĉefo Marko Forta):** "Our people are becoming lawless. If we do not get our act together, our sovereignty is at stake." Let the gangs take Verda and Moscow will send troops "to restore order", and the island will never be Verda's again.
+- **The Polico (Ĉefo Marko Forta):** "Our people are becoming lawless. If we do not get our act together, our sovereignty is at stake." Let the gangs take Verda and Moscow will send troops "to restore order", and the island will never be Verda's again.
 - **The gangs:** "Our people are drifting apart." Green Hand bosses say only the Green Hand can unite them. The other gangs want their share first.
 - **If the gangs win:** the Green Hand lay siege to the parliament, Registaro de Verda. Then the Russians land, as the Chief warned, and the winners have to kill them too, town by town. See [gangs](gangs.md#how-it-ends).
-- **If the Policio wins:** a secure Verda. The officers build up their authority and, with it, the Ŝosea Patrolo on the ring. At the very end the Green Hand stop being a gang and become a cultural society, La Verda Mano Kultura Societo.
+- **If the Polico wins:** a secure Verda. The officers build up their authority and, with it, the Ŝosea Patrolo on the ring. At the very end the Green Hand stop being a gang and become a cultural society, La Verda Mano Kultura Societo.
 - **The truckers:** La Frateco de Kamionistoj. Verda's trucking is a tough grind, so the truckers stick together: Esperantistoj, working class, in every town, holding out for higher pay. Outlaws when they need to be.
 
 ## Working details

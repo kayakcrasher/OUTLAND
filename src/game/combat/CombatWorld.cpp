@@ -1,5 +1,5 @@
 #include "outland/game/combat/CombatWorld.hpp"
-#include "outland/world/Policio.hpp"
+#include "outland/world/Polico.hpp"
 #include "outland/world/assets/VerdaGeometry.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -232,10 +232,10 @@ BulletHit CombatWorld::trace_segment(Vector3 start, Vector3 end,bool actors,bool
     // Sample each swept segment, then bisect first ground contact.
     const float length=std::sqrt(dot(delta,delta));
     const int samples=std::max(1,static_cast<int>(std::ceil(length*best.fraction/.5F)));
-    // (Under the Policio's headquarters the ground is the basement's floor: world::policio.)
+    // (Under the Polico's headquarters the ground is the basement's floor: world::polico.)
     const auto clearance=[&](float f) {
         const auto p=add(start,mul(delta,f));
-        if(world::policio::in_cellar(p.x,p.z)) return p.y-world::policio::cellar_floor();
+        if(world::polico::in_cellar(p.x,p.z)) return p.y-world::polico::cellar_floor();
         return p.y-world::terrain::TerrainHeight::sample(p.x,p.z);
     };
     if(clearance(0)<=0)record(HitKind::Ground,0,{0,1,0});

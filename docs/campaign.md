@@ -21,7 +21,7 @@ Verda City, and several of his family are in **La Verda Mano**, the Green Hand.
    then she casts off and sails, and Ron watches her go ("She's in every Monday morning... miss
    her and you wait a week"). See [the harbour](harbour.md). Ron is a working-class *Esperantisto*, proud his nephew is
    home: "You still remember Esperanto? Ahaha!" His talk on the quay is a short tour of the island
-   and a quick tutorial: the port and Verda Transporto, the towns, the ranchers, the Policio, the
+   and a quick tutorial: the port and Verda Transporto, the towns, the ranchers, the Polico, the
    map and USE.
 2. **The drive home.** "Get in Uncle Ron's truck": USE beside the truck (or Ron). The screen fades
    ("Uncle Ron drives you home to Verda City...") and comes back at his house in **Okcidenta
@@ -39,7 +39,7 @@ he phones ("Come home...") and has his say the next time they USE beside him at 
 
 - **Trucker** (hired by Verda Transporto): he is happy. Honest work, good money, and he wants
   to hear about every run.
-- **Cop** (sworn in at a Policio station): he is over the moon. He always wanted someone in the
+- **Cop** (sworn in at a Polico station): he is over the moon. He always wanted someone in the
   family on the right side of the law.
 - **Gang** (joined Dario's Green Hand): he is very disappointed. He doesn't shout; he says he
   expected better.
@@ -86,7 +86,7 @@ takes nothing back), and goals met early count when their chapter comes round.
 | Chapter | Goals | Reward |
 | --- | --- | --- |
 | 1 · **Bonvenon hejmen** (Welcome home) | do 3 jobs (pizzas, loads or career jobs); earn 1,000 kr; buy something to wear; drive 10 km | 1,500 kr, and Uncle Ron |
-| 2 · **La vivo** (Making a living) | choose a road (the truckers, the Policio or the Green Hand); earn its second rank; buy a car; have 10,000 kr in hand | 5,000 kr, and Dario |
+| 2 · **La vivo** (Making a living) | choose a road (the truckers, the Polico or the Green Hand); earn its second rank; buy a car; have 10,000 kr in hand | 5,000 kr, and Dario |
 | 3 · **Nomo sur Verda** (A name on Verda) | win a street race; lend a hand on the street 3 times ([street events](street-events.md)); buy a home of your own (Ron's house and Dario's flat don't count); earn the third rank; earn 50,000 kr in all | 15,000 kr, and Uncle Ron |
 | 4 · **La fino de la vojo** (The end of the road) | the player's own road, to its end: **trucker** - a rig from the brotherhood, 25 loads, Reĝo de la Vojo; **cop** - the Gang Task Force, a Ŝosea Patrolo outpost, Leŭtenanto; **gang** - hold 3 towns, rule Verda, drive out the occupiers | 50,000 kr: THE END OF THE ROAD |
 
@@ -127,7 +127,7 @@ minutes, then one an hour of real play at most). The phone rings, USE answers an
 calls end with a waypoint on the map. Each topic is said once and saved with the slot (`calls=`).
 In order of priority:
 - **Ron, what people say:** the island is gossiping about something the player did.
-- **Dario, the badge:** the player joined the Policio.
+- **Dario, the badge:** the player joined the Polico.
 - **Ron, a feast tomorrow:** come to the Orthodox church.
 - **Dario, Sunday chapel** (Sunday morning, not a cop): waypoint to the Baptist chapel.
 - **Ron, Sunday** (Saturday evening or Sunday morning): church with him.

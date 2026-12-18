@@ -21,7 +21,7 @@ int main() {
     check(Gossip::as_talk("THE CHIEF IS DEAD - LA VERDA MANO TAKE VERDA") == "the chief is dead, la verda mano take verda", "shouting in sentence case");
     check(Gossip::car("Racing red", "Verda Tempesto") == "a racing red Verda Tempesto" && Gossip::car("", "Verda Sedano") == "a Verda Sedano" &&
           Gossip::car("", "Old hatchback") == "an Old hatchback", "the player's car, described");
-    check(Gossip::as_talk("The Policio broke up the Frogs") == "the Policio broke up the Frogs", "a sentence's first word goes small");
+    check(Gossip::as_talk("The Polico broke up the Frogs") == "the Polico broke up the Frogs", "a sentence's first word goes small");
 
     Gossip gossip;
     check(gossip.tell(0, "west_roka", 1, "Nice weather.") == "Nice weather.", "nothing new: small talk");

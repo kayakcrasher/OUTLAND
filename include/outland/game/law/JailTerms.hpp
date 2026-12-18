@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <vector>
 
-// Time inside Ŝtata Malliberejo for the island's people (Explore). Anyone the Policio books in -
+// Time inside Ŝtata Malliberejo for the island's people (Explore). Anyone the Polico books in -
 // a hit-and-run driver pulled over, a Krimulo an officer brings to the gate - does one game week.
 // Inside there are two ways it goes: an inmate joins one of the gangs for protection, or he
 // doesn't, and somebody puts a shank in him. A shanked inmate goes to the hospital and is let out

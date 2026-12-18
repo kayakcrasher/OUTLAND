@@ -5,7 +5,7 @@
 //
 //   I    Light vest (vest_light)                     30%
 //   II   Plate carrier (vest_heavy); an officer on duty wears one   45%
-//   III  Tactical armour (vest_tactical): the Policio's, from Serĝento, or Armilejo's   60%
+//   III  Tactical armour (vest_tactical): the Polico's, from Serĝento, or Armilejo's   60%
 //   IV   The Super Cop suit (game::wardrobe::super_cop_look), whenever it is worn          90%
 namespace outland::game::combat {
 

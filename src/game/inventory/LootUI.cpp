@@ -169,7 +169,7 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
         write("QUESTS", static_cast<int>(qx) + 12, 148, 20, Color{185, 202, 139, 255});
         const float top = 174, bottom = 140 + qh - 8;
         float y = top + 2 - quest_scroll_;
-        if (quests_.empty()) write("Nothing in hand. Talk to people: a boss, the Policio, Verda Transporto.", static_cast<int>(qx) + 12, static_cast<int>(y), 14, GRAY);
+        if (quests_.empty()) write("Nothing in hand. Talk to people: a boss, the Polico, Verda Transporto.", static_cast<int>(qx) + 12, static_cast<int>(y), 14, GRAY);
         // Clipped to the panel: what doesn't fit is a scroll away.
         BeginScissorMode(static_cast<int>(qx * s), static_cast<int>(top * s), static_cast<int>(qw * s), static_cast<int>((bottom - top) * s));
         for (const auto& quest : quests_) {

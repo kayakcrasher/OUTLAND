@@ -3,7 +3,7 @@
 
 Original, light models built from boxes with vertex colours, like the pickup truck:
 
-  police     a four-door sedan in the Policio's navy and white: navy body, white doors and roof,
+  police     a four-door sedan in the Polico's navy and white: navy body, white doors and roof,
              a blue-and-white chequered band along the sides, a push bar, a roof light bar
              (red and blue lenses; the game makes them flash), see-through glass, seats and a cage.
   interceptor  the Chief's upgrade for a qualified officer: a long, low pursuit sedan in black with
@@ -181,7 +181,7 @@ def interceptor():
     kit.box(-W - .02, W + .02, .26, .4, FRONT, FRONT + .08, BLACK)
     kit.box(-W - .02, W + .02, .26, .4, REAR - .08, REAR, BLACK)
     kit.box(-.25, .25, .46, .58, REAR - .09, REAR - .08, (226, 224, 214))
-    # The Policio's star on the doors (gold) and on the boot.
+    # The Polico's star on the doors (gold) and on the boot.
     for side in (-1, 1):
         kit.box(side * W, side * (W + .012), .55, .7, .1, .25, GOLD)
     kit.box(-.08, .08, .66, .74, REAR - .1, REAR - .09, GOLD)

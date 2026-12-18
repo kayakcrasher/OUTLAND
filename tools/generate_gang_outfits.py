@@ -10,7 +10,7 @@ worn on that body by the Green Hand's crews (the game swaps the texture in when 
                           with lapels over a white shirt and a green tie, a small green hand
                           on the lapel and a green pocket square.
 
-and every other gang's colours, so the Policio can tell them apart at a glance:
+and every other gang's colours, so the Polico can tell them apart at a glance:
 
   gang_<n>_soldato.png    the foot soldiers of gang n (1 Montaj Lupoj, 2 La Ora Ankro, 3 Marĉaj
                           Ranoj, 4 Feraj Hundoj): the shirt in the gang's colour, a dark band

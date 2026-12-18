@@ -8,7 +8,7 @@
 
 // The people of Ŝtata Malliberejo, the state prison (world::layout::prison_*): armed guards in the
 // four corner towers and at the gate, two more walking the yard, and the inmates - the island's law
-// breakers and the gang members the Policio has put away - milling about the exercise yard. Every
+// breakers and the gang members the Polico has put away - milling about the exercise yard. Every
 // prisoner an officer books in at the gate joins them (admit()), up to a full yard.
 //
 // They are NpcSystem bot bodies with ids from first_bot up (like the Chief): the game spawns a body
@@ -42,7 +42,7 @@ public:
     int admit(bool gang, const Chooser& choose);
     void update(float dt);
 
-    // The snitch (a law breaker who talked to the Policio): someone a jailed gang member can put
+    // The snitch (a law breaker who talked to the Polico): someone a jailed gang member can put
     // in work on. Picks one from the yard (his bot id), or -1 when there's nobody.
     int mark_snitch();
     [[nodiscard]] int snitch() const { return snitch_; }

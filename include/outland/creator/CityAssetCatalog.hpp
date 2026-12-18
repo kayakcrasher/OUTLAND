@@ -63,10 +63,10 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "city_main_street_dark_18m_3st", .name = "Main Street Dark Brick 18 m, 3 storeys (enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/main_street/main_street_dark_18m_3st.glb", .thumbnail_path = "", .footprint = {18.00F, 20.00F, 11.70F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
-    (void)registry.add({.id = "city_police_hq", .name = "Policio headquarters (Art Deco, 3 storeys and a basement range, enterable)", .category = CreatorAssetCategory::Building,
+    (void)registry.add({.id = "city_police_hq", .name = "Polico headquarters (Art Deco, 3 storeys and a basement range, enterable)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/police_hq.glb", .thumbnail_path = "", .footprint = {28.00F, 32.00F, 22.60F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
-    (void)registry.add({.id = "city_police_garage", .name = "Policio garage (Art Deco, four bays, open)", .category = CreatorAssetCategory::Building,
+    (void)registry.add({.id = "city_police_garage", .name = "Polico garage (Art Deco, four bays, open)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/police_garage.glb", .thumbnail_path = "", .footprint = {22.00F, 21.00F, 11.00F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_police_station", .name = "Police Station (two storeys, enterable, open garage)", .category = CreatorAssetCategory::Building,

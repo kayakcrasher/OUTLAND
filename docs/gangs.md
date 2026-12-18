@@ -1,6 +1,6 @@
 # Gang wars: who runs Verda
 
-A gangster's goal in Explore is to make their gang the biggest on the island, then the only one: every town in its colours and every ranching family riding with it or paying it. Any of the five gangs can be joined (see [careers](careers.md)); the rest fight back, and the Policio chases everyone.
+A gangster's goal in Explore is to make their gang the biggest on the island, then the only one: every town in its colours and every ranching family riding with it or paying it. Any of the five gangs can be joined (see [careers](careers.md)); the rest fight back, and the Polico chases everyone.
 
 Logic: `game::mafia::Territory` (turf, hold, families, tags). Tags are drawn by `game::mafia::GangLogos`. Wiring: `Renderer.cpp`.
 
@@ -148,7 +148,7 @@ A turf strip on the HUD shows the town you're in, who holds it and their hold. G
 
 ## Yin and yang
 
-Verda is in the balance between the law and your crew. The map (M) shows it as a yin-yang emblem with a ring: **LEĜO** (the law) is the share of towns the Policio has cleared, and **KRIMO** (crime) is the share your gang runs.
+Verda is in the balance between the law and your crew. The map (M) shows it as a yin-yang emblem with a ring: **LEĜO** (the law) is the share of towns the Polico has cleared, and **KRIMO** (crime) is the share your gang runs.
 
 - **The law grows** as you play the police campaign. Verda gets safer: with every town cleared, AI gang wars and raids come further apart (up to 4 times as rare), and cleared towns stay gang-free.
 - **Your crew grows** as you play the criminal questline. In your gang's towns, witnesses keep quiet: a crime there goes unreported with a chance equal to KRIMO ("Your crew's town - nobody saw a thing").
@@ -159,7 +159,7 @@ Late in the gang questline, once you are a **Leŭtenanto** (70 respect) *and* yo
 - He can only be shot while that order stands, and taking him down is a crime: a record, and +30 notoriety (the gang keeps your honour).
 - **The payoff:** 500 000 kronoj, flat. Your gang takes the whole island: every town (even ones the police had cleared), every crew in your colours, and every ranching family riding with you.
 - **The price:** every officer on the island comes for you.
-- **Afterwards:** the Chief stays dead for good. The Policio is leaderless and takes no more recruits.
+- **Afterwards:** the Chief stays dead for good. The Polico is leaderless and takes no more recruits.
 
 ## What the bosses say
 
@@ -192,7 +192,7 @@ The Ĉefo warned it would come to this (`game::mafia::Endgame`).
 
 Shooting during the siege or the liberation is nobody's crime. Going down doesn't cancel the orders. The endgame's progress is saved beside the territory (`<profile>.endgame`): a garrison not yet cleared is back at full strength next session.
 
-## If the Policio wins
+## If the Polico wins
 
 The cop's ending is a **secure Verda**: every crew broken up, the Ŝosea Patrolo on every stretch of the ring. La Verda Mano are the last to go, and instead of disappearing they become **La Verda Mano Kultura Societo**, a cultural society at their old Verda City bar. They keep the language, the songs and the flag, and give up the guns. See [careers](careers.md#the-campaign-rid-verda-of-the-gangs).
 

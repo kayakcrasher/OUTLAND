@@ -20,7 +20,7 @@ made of.
 
 | Pillar | Made of |
 |---|---|
-| **WORK** (Laboro) | The best ladder you stand on: a gang, the Policio, the brotherhood, Picolando or Verda Transporto. Starting a ladder is worth 20, and every grade up adds 20 (Verda Transporto's four grades top out at 80). |
+| **WORK** (Laboro) | The best ladder you stand on: a gang, the Polico, the brotherhood, Picolando or Verda Transporto. Starting a ladder is worth 20, and every grade up adds 20 (Verda Transporto's four grades top out at 80). |
 | **HOME** (Hejmo) | Uncle Ron's roof is 10. A home of your own is 40, and every other one adds 15, up to 70. On top of that comes what they cost, up to 30 more. |
 | **WHEELS** (Radoj) | With no car, the km driven (up to 20). A car of your own is 40, and every other one adds 15, up to 80. The miles add up to 20 more. |
 | **SAVINGS** (Ŝparaĵoj) | Kronoj in hand: a quarter of the way for every tenfold. 100 kr is 0, 1,000 kr is 25, 100,000 kr is 75 and a million is 100. |
@@ -54,7 +54,7 @@ started are listed under **OTHER ROADS**, with where to begin.
 | **Picolando** | first delivery (100); Liveranto (250), Rapidulo (500), Ĉefliveranto (1,000), Stelo de Picolando (2,000); 10 hot in a row (750); 10 party orders (1,000) |
 | **Verda Transporto** | first load (150); Ŝoforo (400), Sperta ŝoforo (1,600), Ĉefŝoforo (3,600); 100 loads (5,000) |
 | **La Frateco** | join (500); a rig of your own (500); a raise won on strike (750); Ŝosea Lupo (2,500); every raise the union can win (2,000) |
-| **Policio de Verda** | join (300); Patrolano (750); the Gang Task Force (1,500); 25 prisoners booked (2,500); a Ŝosea Patrolo outpost (2,000); Komisaro (6,000) |
+| **Polico de Verda** | join (300); Patrolano (750); the Gang Task Force (1,500); 25 prisoners booked (2,500); a Ŝosea Patrolo outpost (2,000); Komisaro (6,000) |
 | **La Mafio** | join a gang (300); earn your bones (500); Kapo (1,500); hold a town (2,000); Estro (6,000); rule Verda (10,000) |
 | **The street** | a street race won (500); 10 races won (3,000); 10 good turns on the street (1,500) |
 
@@ -69,7 +69,7 @@ what tomorrow's will be.
 
 | From | Pay a day |
 |---|---|
-| **The Policio** | a wage by rank: 300 / 450 / 650 / 900 / 1,200 kr. A Gang Task Force officer gets 150 kr more. |
+| **The Polico** | a wage by rank: 300 / 450 / 650 / 900 / 1,200 kr. A Gang Task Force officer gets 150 kr more. |
 | **A gang** | the family's cut: 140 kr for every town the gang holds, +25% a rank. No turf, no cut. |
 | **La Frateco** | the brotherhood's retainer by rank: 100 / 175 / 250 / 350 / 500 kr |
 | **Rent** | Every home you bought, except the dearest (the one you live in), is let out. Each pays 2% of what it cost every day. |

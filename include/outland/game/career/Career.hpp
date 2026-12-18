@@ -8,14 +8,14 @@
 //
 // The player can walk into a gang's hideout and join it, or into a police station and sign up.
 // Either way they earn RESPECT (0-100) doing the work - a gang sends them to kill rivals, rob
-// the big rigs and go on drive-bys; the Policio gives them a patrol car and radio calls (patrols,
+// the big rigs and go on drive-bys; the Polico gives them a patrol car and radio calls (patrols,
 // raids on the Krimuloj, breaking up gang wars). Respect raises their rank and their pay; failing
 // a job, dying or betraying their own costs it.
 //
 // Honour and notoriety: a gang that kills other gangsters and defends its towns is HONOURABLE.
 // A gang member who hurts the people of Verda or its police (reported: assault, murder) keeps his
 // honour with the gang - but the crime goes on his record for good, and his NOTORIETY (0-100)
-// rises: the island learns his name (and a stint in prison grows with it). The Policio never takes a player with a record, nor one still
+// rises: the island learns his name (and a stint in prison grows with it). The Polico never takes a player with a record, nor one still
 // running with a gang (they leave first), and no gang takes a cop (the badge goes back first).
 // A crime on duty puts an officer off the force for good.
 //
@@ -24,7 +24,7 @@
 // town is clean; then the capital, and Verda is free.
 //
 // The other road's summit: a gang member who reaches Leŭtenanto may get the boss's order to kill
-// the Chief himself - late in the game, once the gang runs at least three quarters of the island. Do it and the gang takes the whole island (and 500 000 kronoj); the Policio
+// the Chief himself - late in the game, once the gang runs at least three quarters of the island. Do it and the gang takes the whole island (and 500 000 kronoj); the Polico
 // is left without a head and takes no more recruits.
 //
 // The cops' road also builds AUTHORITY (0-100): every job done, every prisoner booked, every town
@@ -60,7 +60,7 @@ struct CrewSpot {                // a gang crew's hideout
     std::string town;
     int alive{0};                // members standing
     bool capital{false};         // Verda City's (the Chief leaves it for last)
-    bool cleared{false};         // broken up by the Policio for good
+    bool cleared{false};         // broken up by the Polico for good
 };
 struct RigSpot { std::string vehicle; Vector3 position{}; std::string name; };
 struct WarSpot { int attackers{-1}, defenders{-1}; Vector3 where{}; std::string town; };
@@ -127,11 +127,11 @@ struct CareerState {
     Side side{Side::Civilian};
     int gang{-1};
     float respect{0};
-    bool record{false};            // a crime on file: the Policio will not have them
+    bool record{false};            // a crime on file: the Polico will not have them
     bool honourable{true};         // the gang's honour (crimes against the people no longer take it)
     float notoriety{0};            // 0-100: how much the island fears the name (crimes, the big hit)
     int defended{0};               // raiders taken down on the gang's own turf
-    bool chief_dead{false};        // the Chief was hit (for good): the Policio is leaderless
+    bool chief_dead{false};        // the Chief was hit (for good): the Polico is leaderless
     int jobs_done{0};
     std::string patrol_car;        // the officer's car (vehicle id)
     PoliceStage police_stage{PoliceStage::Report};
@@ -164,7 +164,7 @@ public:
     // `km_driven` on the player's wheels (game::player::PlayerStats), at least brotherhood_km.
     static constexpr double brotherhood_miles = 50, brotherhood_km = brotherhood_miles * 1.609344;
     bool join_truckers(std::string& why, double km_driven = brotherhood_km);
-    // The Policio's Gang Task Force: an officer starts on routine calls (patrols, domestic
+    // The Polico's Gang Task Force: an officer starts on routine calls (patrols, domestic
     // disputes, drunk drivers, pharmacy robberies); after task_force_calls of them the Chief takes
     // them onto the task force, and the gang work begins (raids, gang wars, the Chief's orders,
     // gang robberies and drive-bys).

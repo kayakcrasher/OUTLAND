@@ -4,7 +4,7 @@
 
 // What the sides arm themselves with (Explore).
 //
-// The Policio's armory, at every station's desk: the best kit on the island, and all of it free -
+// The Polico's armory, at every station's desk: the best kit on the island, and all of it free -
 // but a Kadeto draws a sidearm and a vest, and the heavier guns come with rank. An officer on duty
 // wears body armour, and every police car carries a pump shotgun.
 //

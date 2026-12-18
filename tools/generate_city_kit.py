@@ -842,7 +842,7 @@ def plinth_skirt(b, w, d, height, material, front_doors=(), back_doors=(), side_
         b.solid((w, 0, z0), (w + e, height, z1), material)
 
 
-# ---------------------------------------------------------------- the Policio: headquarters and stations
+# ---------------------------------------------------------------- the Polico: headquarters and stations
 POLICE_FLOOR = 4.0       # storey height in the police buildings, slab to slab
 POLICE_SLAB = .25
 POLICE_RISE, POLICE_TREAD = .2, .28
@@ -1021,7 +1021,7 @@ POLICE_HQ_CHIEF = (0.0, -6.75, 180.0)          # where the Ĉefo stands, behind 
 
 
 def police_hq():
-    """Ĉefejo de la Policio, Verda City's police headquarters (front -Z; 26 x 20 m; three storeys and
+    """Ĉefejo de la Polico, Verda City's police headquarters (front -Z; 26 x 20 m; three storeys and
     a basement). Art Deco: pale limestone over a black granite plinth, a tall bay of open window
     between every pair of fluted pilasters, bronze chevron spandrels between the storeys, a gold
     band under a stepped parapet. Over the doors a frontispiece - stone piers, bronze fins and
@@ -1034,7 +1034,7 @@ def police_hq():
       basement  the range (five lanes, booths, 18 m to a sloped steel backstop, baffles overhead,
                 a range officer's booth, the ear defenders and the score board); the armoury
                 (gun racks, an ammunition cabinet); a gym (mats, a punch bag)
-      ground    the lobby (a marble floor, the bronze front desk, the Policio seal, flags, benches),
+      ground    the lobby (a marble floor, the bronze front desk, the Polico seal, flags, benches),
                 the report room, dispatch (radio consoles, the map of the island), booking (the
                 counter, the height chart, the camera) and three barred cells; a back door
       first     the squad room (desks in rows, a whiteboard, the wanted board), the locker room, the
@@ -1568,11 +1568,11 @@ def police_hq():
 
 
 def police_garage():
-    """Garaĝo de la Policio, the headquarters' motor pool (front -Z; 22 x 16 m, one tall storey):
+    """Garaĝo de la Polico, the headquarters' motor pool (front -Z; 22 x 16 m, one tall storey):
     Art Deco to match the headquarters round the corner - pale limestone over a granite plinth, four
     tall bays between fluted piers, each with a bronze frame and a chevron spandrel over it, a band of
     open clerestory windows along the sides, a stepped parapet and over the middle a pylon with bronze
-    fins and a gold crown, the Policio's name on it. Open bays (no doors): the city's patrol cars park
+    fins and a gold crown, the Polico's name on it. Open bays (no doors): the city's patrol cars park
     nose out, one a bay, on a concrete floor with painted bay lines. Inside along the back: the
     workbench and tool wall, a tyre rack, a parts shelf, fuel drums, a hose reel, a light bar on its
     crate, and the sergeant's booth in the back corner with a door out to the yard. A concrete apron
@@ -1677,7 +1677,7 @@ def police_garage():
 
 
 def police_station():
-    """A town's Policio station (front -Z; 14 x 12 m, two storeys, enterable), modest beside the
+    """A town's Polico station (front -Z; 14 x 12 m, two storeys, enterable), modest beside the
     headquarters: white render over a navy plinth, a navy band between the storeys and a navy
     fascia for the sign, a canopy and the blue lamp over the doors, every window open (no glass),
     a radio mast on the roof. On the +X side an open garage, 6 m wide: a flat roof on the station's
@@ -7298,8 +7298,8 @@ def kit():
             seed += 1
             add(f"main_street/{ident}.glb", main_street(width, 20, storeys, brick_color, trim, awning if seed % 3 else None, seed),
                 "city_" + ident, f"Main Street {color.title()} Brick {width} m, {storeys} storeys (enterable)", "Building", width, 20, storeys * FLOOR + .9)
-    add("civic/police_hq.glb", police_hq(), "city_police_hq", "Policio headquarters (Art Deco, 3 storeys and a basement range, enterable)", "Building", 28, 32, 22.6)
-    add("civic/police_garage.glb", police_garage(), "city_police_garage", "Policio garage (Art Deco, four bays, open)", "Building", 22, 21, 11.0)
+    add("civic/police_hq.glb", police_hq(), "city_police_hq", "Polico headquarters (Art Deco, 3 storeys and a basement range, enterable)", "Building", 28, 32, 22.6)
+    add("civic/police_garage.glb", police_garage(), "city_police_garage", "Polico garage (Art Deco, four bays, open)", "Building", 22, 21, 11.0)
     add("civic/police_station.glb", police_station(), "city_police_station", "Police Station (two storeys, enterable, open garage)", "Building", 20, 12, 9.4)
     add("civic/patrol_outpost.glb", patrol_outpost(), "city_patrol_outpost", "Ŝosea Patrolo outpost (modular, enterable, carport)", "Building", 14, 6, 3.8)
     add("civic/state_prison.glb", state_prison(), "city_state_prison", "Ŝtata Malliberejo - walled state prison, towers, cell block, yard", "Building", 84, 64, 11.5)

@@ -74,8 +74,8 @@ bool Career::join_gang(int gang, const std::string& gang_name, std::string& why)
 }
 
 bool Career::join_police(const std::string& patrol_car, std::string& why) {
-    if (state_.chief_dead) { why = "The Policio has no head since the Chief was hit - the gangs run Verda"; return false; }
-    if (state_.record) { why = "The Policio checked your record: no criminals on the force"; return false; }
+    if (state_.chief_dead) { why = "The Polico has no head since the Chief was hit - the gangs run Verda"; return false; }
+    if (state_.record) { why = "The Polico checked your record: no criminals on the force"; return false; }
     if (state_.side == Side::Gang) { why = "You still run with a gang - leave them first"; return false; }
     if (state_.side == Side::Police) { why = "You are already on the force"; return false; }
     if (state_.side == Side::Trucker) { why = "You ride with the outlaw truckers - leave the brotherhood first"; return false; }
@@ -121,7 +121,7 @@ void Career::build_authority(float amount) {
     const int before = static_cast<int>(state_.authority) / 25;
     state_.authority = std::min(authority_max, state_.authority + amount);
     if (static_cast<int>(state_.authority) / 25 > before)
-        say("AUTHORITY " + std::to_string(static_cast<int>(state_.authority)) + " - Verda listens to the Policio again");
+        say("AUTHORITY " + std::to_string(static_cast<int>(state_.authority)) + " - Verda listens to the Polico again");
 }
 
 void Career::quit() {
@@ -285,7 +285,7 @@ void Career::crime(bool serious) {
     state_.record = true;
     state_.patrol_car.clear();
     job_ = {};
-    say("A crime on duty: the Policio takes your badge. You have a record now");
+    say("A crime on duty: the Polico takes your badge. You have a record now");
 }
 
 void Career::stray_round(bool killed) {
@@ -295,7 +295,7 @@ void Career::stray_round(bool killed) {
     if (++strays_ >= stray_limit) {
         strays_ = 0;
         crime(true);
-        say("Too many bystanders dead by your gun: that's murder. The Policio takes your badge");
+        say("Too many bystanders dead by your gun: that's murder. The Polico takes your badge");
         return;
     }
     say("A bystander died in the crossfire");
@@ -595,7 +595,7 @@ void Career::offer(const CareerFrame& frame) {
         const auto home = [&]() { return home_of(frame); };
         // Rival towns, weakest hold first (the next one to take).
         std::vector<const TurfSpot*> rival_towns;
-        // (A town the Policio cleared is nobody's to take.)
+        // (A town the Polico cleared is nobody's to take.)
         for (const auto& t : frame.turfs) if (t.owner != state_.gang && t.owner >= 0 && t.owner < 5 && !t.cleared) rival_towns.push_back(&t);
         std::sort(rival_towns.begin(), rival_towns.end(), [&](auto* a, auto* b) {
             return a->hold + flat(a->centre, frame.player) * .02F < b->hold + flat(b->centre, frame.player) * .02F; });

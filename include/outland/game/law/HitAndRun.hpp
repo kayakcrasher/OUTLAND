@@ -5,7 +5,7 @@
 // HIT AND RUN (Explore). A driver who hits a pedestrian has to pull over and wait for the
 // ambulance and the police: stay near the scene (stopped, or out of the car) for `wait_seconds`
 // and it was an accident. Drive off instead and it's a hit and run - wanted, one star - and if
-// the Policio catch you for it, prison time is mandatory (`sentence` on top of the rest).
+// the Polico catch you for it, prison time is mandatory (`sentence` on top of the rest).
 //
 // An officer with the lights on is exempt: a pedestrian who doesn't get out of the way of a
 // police car running with its lights is at fault (game::law, the Renderer's dodge).

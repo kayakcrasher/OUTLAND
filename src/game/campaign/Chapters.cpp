@@ -39,7 +39,7 @@ Goal flag(std::string id, std::string text, std::string hint, bool met) {
 const char* road_name(Road r) {
     switch (r) {
     case Road::Trucker: return "La Frateco de Kamionistoj";
-    case Road::Cop: return "the Policio";
+    case Road::Cop: return "the Polico";
     case Road::Gang: return "the family business";
     default: return "";
     }
@@ -93,7 +93,7 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
         c.subtitle = "A name on Verda";
         c.goals = {
             counted("ch3_race", "Win a street race", "Fulmo's meet on the ring road, in the evenings", p.race_wins, 1),
-            // Muggings, car thieves and stranded drivers come up for the Policio only (game::street).
+            // Muggings, car thieves and stranded drivers come up for the Polico only (game::street).
             p.road == Road::Cop
                 ? counted("ch3_street", "Lend a hand on the street 3 times", "Muggings, car thieves, stranded drivers: they come up as you patrol",
                           p.street, 3)
@@ -125,7 +125,7 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
             c.goals = {
                 flag("ch4_cop_force", "Join the Gang Task Force", "Ten calls answered, and the Ĉefo sends you after the gangs", p.task_force),
                 flag("ch4_cop_patrol", "Open a Ŝosea Patrolo outpost", "Authority builds the highway patrol", p.outposts > 0),
-                flag("ch4_cop_rank", "Make Leŭtenanto", "Fourth on the Policio's ladder", p.rank >= 3),
+                flag("ch4_cop_rank", "Make Leŭtenanto", "Fourth on the Polico's ladder", p.rank >= 3),
             };
             c.word = "Leŭtenanto! In this family! I'm putting your picture on the wall, right next to the boat. Verda is safer with you in it.";
             c.caller = "Uncle Ron";
@@ -138,7 +138,7 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
             c.word = "Verda is ours, and it is free. Nobody - nobody - will ever take this island from this family again. Saluton, Estro.";
             c.caller = "Dario";
         } else {
-            c.goals = {flag("ch4_road", "Choose your road again", "The truckers, the Policio or the Green Hand", false)};
+            c.goals = {flag("ch4_road", "Choose your road again", "The truckers, the Polico or the Green Hand", false)};
         }
         c.reward = 50000;
         break;

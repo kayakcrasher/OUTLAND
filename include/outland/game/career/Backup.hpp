@@ -40,7 +40,7 @@ public:
     // The two officers, added once a session (after the Mafio's crews): out of the game until called.
     void start(ai::BattleRoyaleBots& bots, Vector3 park, std::uint64_t seed);
     void clear() { ids_.clear(); phase_ = BackupPhase::Idle; car_.clear(); ready_at_ = 0; }
-    // The brotherhood on the CB instead of the Policio's dispatch: their pickup ("truck"), their words.
+    // The brotherhood on the CB instead of the Polico's dispatch: their pickup ("truck"), their words.
     void set_truckers() { truckers_ = true; vehicle_ = "truck"; }
     [[nodiscard]] bool truckers() const { return truckers_; }
     // Reuse a squad car left from an earlier session (a "police" vehicle the call spawned).

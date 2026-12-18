@@ -13,7 +13,7 @@
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
-#include "outland/world/Policio.hpp"
+#include "outland/world/Polico.hpp"
 #include "outland/world/Supermarkets.hpp"
 #include "outland/world/Ranches.hpp"
 #include "outland/world/Zones.hpp"
@@ -2045,11 +2045,11 @@ void building_loot(Kit& kit, world::VerdaRegion& region) {
     }
 }
 
-// ------------------------------------------------------------------ Policio and Hospitalo
+// ------------------------------------------------------------------ Polico and Hospitalo
 // A police station (city kit civic/police_station.glb, two storeys) in every town (not the small
 // trailer hamlets by the highways), facing one of its streets on level ground near the centre,
 // with its patrol car in its open garage. Verda City has the headquarters instead (police_hq.glb,
-// world::policio) and its garage with four patrol cars.
+// world::polico) and its garage with four patrol cars.
 // Verda City also gets Hospitalo de Verda near its station: the hospital with a drive-under
 // ambulance bay and three ambulances in it. Every other town gets a Kliniko near its centre,
 // with an ambulance at the kerb in front.
@@ -2181,10 +2181,10 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
         const bool capital = id == "capital_verda";
         const Vector3 centre = town->center;
         if (capital) {
-            // Verda City: the headquarters on its own lot (world::policio), its forecourt to the
+            // Verda City: the headquarters on its own lot (world::polico), its forecourt to the
             // kerb of the south street, and its garage round the corner on the avenue west of it,
             // the city's four patrol cars parked in its bays nose out.
-            namespace po = world::policio;
+            namespace po = world::polico;
             const Vector3 hq{po::hq_origin.x, world::terrain::TerrainHeight::sample(po::hq_origin.x, po::hq_origin.z), po::hq_origin.z};
             const Vector3 garage{po::garage_origin.x, world::terrain::TerrainHeight::sample(po::garage_origin.x, po::garage_origin.z), po::garage_origin.z};
             kit.claim(to_world(hq, po::hq_yaw, 0, 0, -5.84F), 14.2F, 16.4F, po::hq_yaw);
@@ -2231,7 +2231,7 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
         // a building's real shape, so it drives in and out between the pier and the wall).
         auto* owner = settlement(region, id);
         vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_1",
-                       to_world(spot.origin, spot.yaw, world::policio::station_bay.x, 0, world::policio::station_bay.y), spot.yaw + 180);
+                       to_world(spot.origin, spot.yaw, world::polico::station_bay.x, 0, world::polico::station_bay.y), spot.yaw + 180);
         ++kit.report.police_cars;
         ++kit.report.police_stations;
         // The town's clinic: 12 x 10 m with a 2 m canopy in front (model bounds x -6..6, z -7..5),

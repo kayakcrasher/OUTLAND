@@ -39,7 +39,7 @@ games are unchanged (no story).
   | Suda Haveno | Marĉaj Ranoj (gang) | Jakobo Ranulo |
   | Roka | Feraj Hundoj (gang) | Maks Ferro |
   | Sovaĝejo, in the forest | La Verda Stelo (Esperantist families) | Klara Zamen |
-  | Ŝtata Malliberejo | the last of the Policio | Ĉefo Marko Forta |
+  | Ŝtata Malliberejo | the last of the Polico | Ĉefo Marko Forta |
   | Verda Transporto's depot, Verda City | the Trucking Brotherhood | Ivo Kovač |
 
 - **The Brotherhood** keeps its camp in Verda City and has two rigs on the road, driving from

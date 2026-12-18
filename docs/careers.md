@@ -1,6 +1,6 @@
 # Careers: the gangs, the police and the outlaw truckers
 
-In Explore, a player can join one of La Mafio's gangs or the Policio de Verda. Each side gives work, pays for it, and keeps score in **respect**. Logic: `game::career::Career`. Wiring: `Renderer.cpp`.
+In Explore, a player can join one of La Mafio's gangs or the Polico de Verda. Each side gives work, pays for it, and keeps score in **respect**. Logic: `game::career::Career`. Wiring: `Renderer.cpp`.
 
 **Leaving from the menu:** any time in Explore (out of prison), the pause menu (ESC / MENU) has a red button at the bottom: **LEAVE THE GANG**, **HAND IN YOUR BADGE** or **LEAVE THE BROTHERHOOD**. Tap it twice ("TAP AGAIN TO ...") to leave. You don't have to go back to the boss, the desk or Ivo.
 
@@ -27,7 +27,7 @@ retainer). See [life](life.md).
   - The turf panel says "talk to their boss at the door to join".
   - You can't join while that gang is shooting at you, nor while you wear the badge ("hand it in at a station first").
 - **The police:**
-  - Walk into any police station (the doors are level with the street now) and press **USE** at the front door or the desk. A menu opens: **Join the Policio**. If you can't join, the row says why (a record, a gang, the brotherhood). USE near its parked patrol car just gets you in the car.
+  - Walk into any police station (the doors are level with the street now) and press **USE** at the front door or the desk. A menu opens: **Join the Polico**. If you can't join, the row says why (a record, a gang, the brotherhood). USE near its parked patrol car just gets you in the car.
   - An officer hands the badge back at any station's desk: **Hand in your badge**, then **Yes** on the confirm screen.
   - You are sworn in as a Kadeto and issued a pistol and two magazines, then sent to the Chief (the questline below).
   - That station's patrol car becomes yours until the Interceptor replaces it. It leaves the AI dispatch and nobody reports it stolen.
@@ -37,7 +37,7 @@ retainer). See [life](life.md).
   - The more notorious you are, the longer you do in prison (+0.6 s a point).
   - An honourable gang's towns win back their hold twice as fast. Every rival gangster you take down on your own gang's turf counts as defending the town: +2 respect and +4 hold.
   - **Talking to your boss is safe.** USE beside him opens **Talk** and **Leave the gang**. Leaving asks again on a confirm screen (**Yes, I'm out** / **No**), so you can't quit by accident.
-  - The Policio turns away anyone with a record ("no criminals on the force"), and anyone still running with a gang.
+  - The Polico turns away anyone with a record ("no criminals on the force"), and anyone still running with a gang.
 - **No gang takes a cop:** an officer hands in the badge first. A crime on duty (assaulting or killing a resident, or attacking an officer) ends the career on the force and leaves a record. Bystanders hit in a gunfight with a gang (on a gang's turf, or while a gang is shooting) are crossfire: expected, and no crime, no wanted level, no lost respect (`Career::stray_round`). Murder is another story: three bystanders dead by your gun before your next job is done, and the badge goes. Outside a gang fight, hurting a resident is a crime as before.
 - Joining a different gang starts your respect again from zero.
 - **Trucking** is open to anyone but a serving officer, gang members included: sign on with the boss at Verda Transporto's depot and drive loads for pay by the trip. See [trucking](trucking.md).
@@ -84,7 +84,7 @@ A job comes a few seconds after joining, then 12 s after each one ends. A column
 | **ROB THE RIG** | Hijack the supply or cattle rig (`game::freight`) and drive it to your crew's hideout (15 min) | 900 | 12 |
 
 - **Jobs that can't be finished are never offered or left hanging:**
-  - TAKE TURF never targets a town the Policio has cleared, and gives 30 minutes.
+  - TAKE TURF never targets a town the Polico has cleared, and gives 30 minutes.
   - ROB THE RIG (15 minutes) and SMUGGLE are only offered while your gang has a hideout standing to deliver to. If the last one is broken up mid-job, the job is called off.
 - **On rival turf:** within 45 m of a rival hideout, a member gets a warning ("they know your colours"). Stay 5 s more and that gang opens fire.
 - **Your own crew:** they don't mind your gunfire near them. Only a real hit turns them.
@@ -95,11 +95,11 @@ A job comes a few seconds after joining, then 12 s after each one ends. A column
 Every recruit, at any station, starts a Kadeto **in training**. There are no calls until they graduate. The panel shows ORDERS and a light column marks the next place to go.
 
 1. **Report to the Chief.**
-   - **Ĉefo Marko Forta** heads the Policio de Verda; the Verda City HQ outranks every other police department.
+   - **Ĉefo Marko Forta** heads the Polico de Verda; the Verda City HQ outranks every other police department.
    - He stands behind his desk in his office on the HQ's top floor, before the great window over the doors, in a navy uniform, peaked cap and gold braid. His name and "USE to talk" show over his head. You talk to him across the desk (3 m).
    - Press **USE** next to him and he sends you down to the range in the basement. Nobody can shoot him.
 2. **Qualify on the range.**
-   - The range is in the basement of the HQ ([the Policio's buildings](policio.md)): take the stairs down from the ground floor's corridor. Five lanes, booths with a counter at the firing line, distance marks at 5, 10 and 15 m, baffles overhead and a sloped steel backstop 18 m downrange.
+   - The range is in the basement of the HQ ([the Polico's buildings](polico.md)): take the stairs down from the ground floor's corridor. Five lanes, booths with a counter at the firing line, distance marks at 5, 10 and 15 m, baffles overhead and a sloped steel backstop 18 m downrange.
    - Stand in the booths and press **USE** to start the next drill. A 3 s countdown runs, then silhouette targets flip up one at a time, a lane at a time, and drop when hit or when their time runs out.
    - Leaving the booths stops the drill. Real bullets hit the targets (`CombatWorld::bind_drill`).
 
@@ -116,7 +116,7 @@ Every recruit, at any station, starts a Kadeto **in training**. There are no cal
    - He hands over the **Interceptor**: a long, low pursuit sedan in black with white doors and roof and a gold pinstripe. It has a slim LED light bar, a push bar with flashers, a bonnet scoop and a boot spoiler.
    - It waits on the apron of the HQ's garage round the corner. It is quicker than a patrol car (top speed 60, 220 health) and becomes your patrol car. Then the calls begin.
 
-- **The uniform:** on the force you wear the Policio's navy uniform (the clothes you bought wait in the wardrobe for when you hand in the badge).
+- **The uniform:** on the force you wear the Polico's navy uniform (the clothes you bought wait in the wardrobe for when you hand in the badge).
 - **Emergency lights:** at the wheel of any police car or the Interceptor, **L** (or the **LIGHTS** touch button above HAND) switches the light bar, grille flashers and siren on or off.
 - **Older saves:** officers from before the questline are already serving.
 - **Dev:** `OUTLAND_DEV_CAREER=police:training`, `police:graduated` or `police:serving` starts further along. Dev builds log where the range, the Chief and the Interceptor are.
@@ -125,7 +125,7 @@ Every recruit, at any station, starts a Kadeto **in training**. There are no cal
 
 ### Routine calls, then the Gang Task Force
 
-A new officer starts on routine work. Gang work (raids, gang wars, the Chief's orders, gang robberies and drive-bys) belongs to the **Gang Task Force**, and the Chief only takes officers onto it after **10 routine calls**. The bag's POLICIO panel counts them ("routine calls 4/10 for the Gang Task Force"). After the tenth, the radio tells you to see the Chief at Verda City HQ; talk to him (USE) and you're on the task force from then on. Officers from older saves with 10 jobs done are already on it.
+A new officer starts on routine work. Gang work (raids, gang wars, the Chief's orders, gang robberies and drive-bys) belongs to the **Gang Task Force**, and the Chief only takes officers onto it after **10 routine calls**. The bag's POLICO panel counts them ("routine calls 4/10 for the Gang Task Force"). After the tenth, the radio tells you to see the Chief at Verda City HQ; talk to him (USE) and you're on the task force from then on. Officers from older saves with 10 jobs done are already on it.
 
 | Routine call | What | Pay | Respect |
 |---|---|---|---|
@@ -194,7 +194,7 @@ The law on Verda's highways, and above all the giant ring road round the island.
   - Each outpost has a cruiser and two troopers.
   - The map shows every outpost (tan shield); the compass shows them within 1.4 km.
 - **On the beat:** each cruiser drives round and round the ring road.
-- **Backup:** a cruiser that spots a wanted player close by joins the chase and radios the Policio for backup (+1 star, at most every 30 s).
+- **Backup:** a cruiser that spots a wanted player close by joins the chase and radios the Polico for backup (+1 star, at most every 30 s).
 - **Guarding the ranchers:** when a ranching family is in trouble (the player provoked it), the nearest cruiser rides out with its lights on, and the law is told (at least 1 star).
 - **At the outposts:** the two troopers stand their post, and draw on a player with two stars or more within 70 m.
 - **Tech:** placement, the beat and the art are in `game::services::HighwayPatrol`; the cars and troopers are driven by `EmergencyServices` (`UnitKind::Highway`). The cruiser comes from `tools/generate_emergency_vehicles.py` (`highway_patrol`) and the hat from `tools/generate_ranch_models.py` (`trooper_hat.glb`). Dev: `OUTLAND_DEV_PATROL=5` opens every outpost.
@@ -221,11 +221,11 @@ The goal of the police questline is to get rid of the gangs. Once you serve, abo
   - La Verda Mano, the last of the gangs, lay down their guns. Their Verda City bar becomes **La Verda Mano Kultura Societo**, a cultural society: four of them stand outside under the banner, in their colours, unarmed. The mural stays.
   - Talk to them (USE): Esperanto classes, the old songs and the flag, "a pen, not a pistol".
   - "VERDA IS SECURE" shows at the top of the screen from then on.
-- This is the law's side of Verda's yin and yang (see [gang wars](gangs.md#yin-and-yang)): every town you clean up makes the island safer. On the other side, a gang Leŭtenanto whose gang runs at least 75% of the island may be ordered to kill the Chief (THE BIG HIT). If that happens, the Policio is left without a head and takes no more recruits.
+- This is the law's side of Verda's yin and yang (see [gang wars](gangs.md#yin-and-yang)): every town you clean up makes the island safer. On the other side, a gang Leŭtenanto whose gang runs at least 75% of the island may be ordered to kill the Chief (THE BIG HIT). If that happens, the Polico is left without a head and takes no more recruits.
 
 ## The outlaw truckers: La Frateco de Kamionistoj
 
-Verda's trucking is a tough grind, so the truckers stick together. They are Esperantistoj, working class, in every town on the island, and they hold out for a higher rate. The brotherhood is the third road, beside the gangs and the Policio.
+Verda's trucking is a tough grind, so the truckers stick together. They are Esperantistoj, working class, in every town on the island, and they hold out for a higher rate. The brotherhood is the third road, beside the gangs and the Polico.
 
 - **Home: La Ringo.** The brotherhood's home is La Ringo Okcidento, the bar and grill on the ring road's west side, with its truck park full of brothers' rigs (marked on the map: LA FRATECO - LA RINGO). See [highways](highways.md#la-ringo-the-rings-bar-and-grills).
 - **Joining:** talk to **Ivo Kovač**, at La Ringo's door (USE opens a menu: **Join** or **Talk**). A brother has **50 miles (80 km) driven** before he joins - the bag's YOUR STATS shows KM DRIVEN, and Ivo says how many miles are still to go. Anyone but a cop or a gangster can join (they leave their side first, and a brother leaves the brotherhood before joining one). A brother's menu has **Talk**, **Call a strike**, **A contraband run** and **Leave the brotherhood** (which asks again before you go).
@@ -259,7 +259,7 @@ A strike under way doesn't time out. Once you've won all five raises (+25%), Ivo
 - **The trailer:** the shed only takes a rig without its trailer. A rig with its trailer hitched is stopped at the doors ("drop it out here first"). With the rig stopped, J (touch: HITCH) drops the trailer where it stands. Back the rig up to it, lined up, and J again to hitch it. A load only counts with the trailer on.
 - **The roof gun:** at the wheel of a rig with one fitted, look to aim and fire (LMB / FIRE). It fires rifle rounds along your view. Its rounds (like a drive-by's) pass through the vehicle you are in, so a shot over the bonnet never hits your own cab. Everyone else's rounds still hit it (`VehicleSystem::set_trace_ignore`).
 - **Hijackers:** gangs sometimes send two or three men in a car after a loaded rig. A plated rig with a roof gun is the answer.
-- **Outlaws:** a crime goes on a brother's record and raises his notoriety, like a gangster's. The Policio won't take him with a record.
+- **Outlaws:** a crime goes on a brother's record and raises his notoriety, like a gangster's. The Polico won't take him with a record.
 - **If the gangs win**, the brothers fight the occupiers like anyone else (LIBERATION orders, see [gangs](gangs.md#how-it-ends)).
 
 ## Your crew
@@ -300,13 +300,13 @@ saved: recruit again after loading a game.
 
 ## The armory and the gun man
 
-- **The Policio's armory** is at every station's desk (USE on duty: partner, armory, badge). It is the best kit on the island, and all of it is free, but restricted by rank: a Kadeto draws a pistol and a plate carrier, the shotgun, VM9, VR6 revolver and VL30 lever rifle come at the next rank, rifles and grenades after that, the sniper, the auto shotgun and the VM14 marksman rifle later, the rocket launcher and the VL60 machine gun only for a Komisaro.
+- **The Polico's armory** is at every station's desk (USE on duty: partner, armory, badge). It is the best kit on the island, and all of it is free, but restricted by rank: a Kadeto draws a pistol and a plate carrier, the shotgun, VM9, VR6 revolver and VL30 lever rifle come at the next rank, rifles and grenades after that, the sniper, the auto shotgun and the VM14 marksman rifle later, the rocket launcher and the VL60 machine gun only for a Komisaro.
 - **An officer on duty wears body armour** (level II), and every police car carries a pump shotgun: get in one for the first time and you take it with 10 shells.
 - **The gang's GUN MAN** stands by the door of each gang's main base, in its colours. He sells to family only: guns cheaper than the Armilejo, the heavier ones for those of higher rank. Code: `game::career::armory` (`include/outland/game/career/Armory.hpp`).
 
 ## Saving
 
-The career is saved beside the Explore loot profile (`<profile>.career`): side, gang, respect, record, honour, notoriety, towns defended, jobs done and the patrol car. The towns the Policio has cleared are saved with the territory. A job in progress is not saved; a new one comes after loading.
+The career is saved beside the Explore loot profile (`<profile>.career`): side, gang, respect, record, honour, notoriety, towns defended, jobs done and the patrol car. The towns the Polico has cleared are saved with the territory. A job in progress is not saved; a new one comes after loading.
 
 ## Dev and tests
 

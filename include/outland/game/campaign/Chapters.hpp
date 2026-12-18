@@ -7,7 +7,7 @@
 // house, the rest of the island is theirs - and the chapters are the shape of it. Each is a few
 // goals across what Verda offers (work, a car, a home, the street races, a career and how far it
 // goes); finish them all and the chapter closes with money in hand and a word from the family. The
-// last chapter is the player's own road's: the truckers, the Policio or the Green Hand, each to its
+// last chapter is the player's own road's: the truckers, the Polico or the Green Hand, each to its
 // end.
 //
 // The game takes a snapshot of the slot (Progress) now and then; a goal, once met, stays met (it is

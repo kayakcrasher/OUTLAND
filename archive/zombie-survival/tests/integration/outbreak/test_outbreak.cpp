@@ -61,7 +61,7 @@ int main() {
     state.position = {12.5F, 3, -40};
     state.yaw = 90;
     state.truck = "creator_vehicle_7";
-    state.found = {"lupoj", "policio"};
+    state.found = {"lupoj", "polico"};
     state.talks = 3;
     state.tower_seen = true;
     draw_fuel(state, 2, {10, 0, 20}, .4F);
@@ -103,7 +103,7 @@ int main() {
     check(tower.found && flat(tower.centre, capital) < 200 && tower.size.y > 60, "the black tower downtown");
     // The red map: clear round the player, the hideout (once it is) and holdouts found.
     OutbreakState seen;
-    seen.found = {"policio"};
+    seen.found = {"polico"};
     auto clear = clearings(seen, capital, {0, 0, -600}, sites);
     check(clear.size() == 2 && clear.front().radius == sight_radius, "round the player and the one holdout found");
     seen.stage = Stage::Free;

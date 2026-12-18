@@ -115,7 +115,7 @@ int main() {
         quick.update(30, 1, 0, 2);
         check(quick.turfs()[0].hold > slow.turfs()[0].hold, "an honourable gang's hold comes back faster");
     }
-    // The Policio clears a town: nobody's turf, out of every count, saved.
+    // The Polico clears a town: nobody's turf, out of every count, saved.
     {
         auto p = island();
         p.clear_town(1);

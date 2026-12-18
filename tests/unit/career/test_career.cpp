@@ -239,7 +239,7 @@ int main() {
             check(robbery && tag_up, "both new jobs come up");
             check(!r.robbed(), "no robbery on: nothing to take");
         }
-        // A town the Policio cleared is nobody's to take; a load with no hideout left to go to is off.
+        // A town the Polico cleared is nobody's to take; a load with no hideout left to go to is off.
         Career d;
         d.join_gang(0, "La Verda Mano", why);
         bool cleared_turf = false, lost_home = false;
@@ -511,7 +511,7 @@ int main() {
         Career back;
         check(back.parse(c.serialise()) && back.state().chief_dead, "the Chief stays dead");
         back.quit();
-        check(!back.join_police("car", why) && why.find("no head") != std::string::npos, "the Policio takes nobody now");
+        check(!back.join_police("car", why) && why.find("no head") != std::string::npos, "the Polico takes nobody now");
         // Below Leŭtenanto: never ordered.
         Career low;
         low.join_gang(1, "Montaj Lupoj", why);

@@ -136,7 +136,7 @@ const std::vector<Line>& Story::port_lines() {
         {uncle, "Verda's not big. Verda City in the middle - the capital, Parliament, the shops. Espera up north with the farms, "
                 "Suda Haveno on the south coast, Roka out west with the factories, and the ring road round the whole island."},
         {uncle, "The ranchers - the Vakeroj - keep to themselves. Don't touch their cattle, and they won't touch you. "
-                "The Policio are hiring too, if you want a uniform. They take good people."},
+                "The Polico are hiring too, if you want a uniform. They take good people."},
         {uncle, "Lost? Open the map (M). Money buys food, clothes, a car's worth of trouble... ahaha! "
                 "USE talks to people and opens doors - you'll get the hang of it."},
         {uncle, "Come on, my truck's right here. Let's get you home to Verda City."},
@@ -166,7 +166,7 @@ const std::vector<Line>& Story::idle_lines() {
         {uncle, "Verda Transporto pays fair. Tell Tomaso I sent you."},
         {uncle, "Stay away from that corner bar downtown. Please. For your mother's sake."},
         {uncle, "Saluton! Did you see the ship come in this morning? Big one."},
-        {uncle, "If you join the Policio, at least I'll sleep at night. Ahaha!"},
+        {uncle, "If you join the Polico, at least I'll sleep at night. Ahaha!"},
         {uncle, "Dario called. He asked about you. I told him you're tired."},
         {uncle, "You still remember Esperanto? 'Ĝis revido' - see you later! Ahaha!"},
     };
@@ -181,7 +181,7 @@ const std::vector<Line>& Story::idle_lines(Path path, bool kicked_out) {
         {uncle, "Soup on the stove, and a cold one in the fridge for my working man."},
     };
     static const std::vector<Line> cop{
-        {uncle, "Officer! Ahaha! I still can't believe it. My nephew, in the Policio!"},
+        {uncle, "Officer! Ahaha! I still can't believe it. My nephew, in the Polico!"},
         {uncle, "I told the whole street. Mrs Kovač cried. I nearly did too."},
         {uncle, "Be careful out there, eh? Come home safe. That's all I ask."},
         {uncle, "A cop in the family. Maybe Verda has a chance after all."},
@@ -212,8 +212,8 @@ const std::vector<Line>& Story::reaction_lines(Path path) {
         {uncle, "I'm happy for you. Truly. Now go and earn your keep!"},
     };
     static const std::vector<Line> cop{
-        {uncle, "The Policio?! YOU? A badge? Ahaha! Let me look at you - the uniform!"},
-        {uncle, "My nephew, an officer of the Policio de Verda. Wait till I tell the whole street. Wait till I tell your mother!"},
+        {uncle, "The Polico?! YOU? A badge? Ahaha! Let me look at you - the uniform!"},
+        {uncle, "My nephew, an officer of the Polico de Verda. Wait till I tell the whole street. Wait till I tell your mother!"},
         {uncle, "Do you know what this means to me? After everything with Dario... one of us on the right side."},
         {uncle, "I'm so proud, nevo. So proud. Be careful. And go and clean up this island."},
     };

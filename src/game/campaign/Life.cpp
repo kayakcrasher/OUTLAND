@@ -72,7 +72,7 @@ const char* path_name(LifePath path) {
     case LifePath::Picolando: return "PICOLANDO";
     case LifePath::Transporto: return "VERDA TRANSPORTO";
     case LifePath::Brotherhood: return "LA FRATECO";
-    case LifePath::Policio: return "POLICIO DE VERDA";
+    case LifePath::Polico: return "POLICO DE VERDA";
     case LifePath::Gang: return "LA MAFIO";
     case LifePath::Street: return "THE STREET";
     }
@@ -83,7 +83,7 @@ const char* path_payer(LifePath path) {
     case LifePath::Picolando: return "Picolando";
     case LifePath::Transporto: return "Verda Transporto";
     case LifePath::Brotherhood: return "The brotherhood";
-    case LifePath::Policio: return "The Policio";
+    case LifePath::Polico: return "The Polico";
     case LifePath::Gang: return "The family";
     case LifePath::Street: return "Word on the street";
     }
@@ -106,7 +106,7 @@ LifeSummary summarise(const Progress& p) {
     int work = 0;
     std::string best = "no work yet";
     const auto consider = [&](int v, std::string what) { if (v > work) { work = v; best = std::move(what); } };
-    if (cop) consider(ladder(true, p.rank), std::string("Policio, ") + police_ranks[std::clamp(p.rank, 0, 4)]);
+    if (cop) consider(ladder(true, p.rank), std::string("Polico, ") + police_ranks[std::clamp(p.rank, 0, 4)]);
     if (gang) consider(ladder(true, p.rank), std::string("La Mafio, ") + gang_ranks[std::clamp(p.rank, 0, 4)]);
     if (brother) consider(ladder(true, p.rank), std::string("La Frateco, ") + trucker_ranks[std::clamp(p.rank, 0, 4)]);
     if (p.pizzas > 0) consider(ladder(true, p.pizza_grade), std::string("Picolando, ") + pizza::pizza_grades[std::clamp(p.pizza_grade, 0, pizza::pizza_grade_count - 1)].name);
@@ -181,13 +181,13 @@ std::vector<Milestone> Life::milestones(const Progress& p) const {
     m.push_back(flag("life_frat_raise", LifePath::Brotherhood, "Win a raise on strike", 750, p.union_raise > 0));
     m.push_back(flag("life_frat_lupo", LifePath::Brotherhood, "Make Ŝosea Lupo", 2500, brother && p.rank >= 3));
     m.push_back(flag("life_frat_full", LifePath::Brotherhood, "Win every raise the union can", 2000, p.union_raise >= .249F));
-    // The Policio.
-    m.push_back(flag("life_cop_join", LifePath::Policio, "Join the Policio", 300, cop));
-    m.push_back(flag("life_cop_badge", LifePath::Policio, "Make Patrolano", 750, cop && p.rank >= 1));
-    m.push_back(flag("life_cop_force", LifePath::Policio, "Join the Gang Task Force", 1500, cop && p.task_force));
-    m.push_back(counted("life_cop_arrests", LifePath::Policio, "Book 25 prisoners", 2500, p.arrests, 25));
-    m.push_back(flag("life_cop_post", LifePath::Policio, "Open a Ŝosea Patrolo outpost", 2000, cop && p.outposts > 0));
-    m.push_back(flag("life_cop_top", LifePath::Policio, "Make Komisaro", 6000, cop && p.rank >= 4));
+    // The Polico.
+    m.push_back(flag("life_cop_join", LifePath::Polico, "Join the Polico", 300, cop));
+    m.push_back(flag("life_cop_badge", LifePath::Polico, "Make Patrolano", 750, cop && p.rank >= 1));
+    m.push_back(flag("life_cop_force", LifePath::Polico, "Join the Gang Task Force", 1500, cop && p.task_force));
+    m.push_back(counted("life_cop_arrests", LifePath::Polico, "Book 25 prisoners", 2500, p.arrests, 25));
+    m.push_back(flag("life_cop_post", LifePath::Polico, "Open a Ŝosea Patrolo outpost", 2000, cop && p.outposts > 0));
+    m.push_back(flag("life_cop_top", LifePath::Polico, "Make Komisaro", 6000, cop && p.rank >= 4));
     // A gang of La Mafio.
     m.push_back(flag("life_gang_join", LifePath::Gang, "Join a gang", 300, gang));
     m.push_back(flag("life_gang_bones", LifePath::Gang, "Earn your bones", 500, gang && p.bones));
@@ -235,7 +235,7 @@ std::vector<CareerLine> Life::careers(const Progress& p) const {
                                                    std::to_string(static_cast<int>(std::lround((.25 + p.union_raise) * 100))) + "%" :
                          p.brotherhood ? "out of the brotherhood" : "put the miles in, then see Ivo";
             break;
-        case LifePath::Policio:
+        case LifePath::Polico:
             c.started = p.road == Road::Cop;
             c.standing = c.started ? std::string(police_ranks[std::clamp(p.rank, 0, 4)]) + ", " + std::to_string(p.arrests) + " booked" :
                                      "a clean record and any station's desk";
@@ -292,7 +292,7 @@ Payday Life::payday(const Progress& p, const std::vector<std::int64_t>& homes) {
         pay.lines.push_back({std::move(what), amount});
     };
     if (p.road == Road::Cop) {
-        add(std::string("Policio wage (") + police_ranks[rank] + ")", police_wage[static_cast<std::size_t>(rank)]);
+        add(std::string("Polico wage (") + police_ranks[rank] + ")", police_wage[static_cast<std::size_t>(rank)]);
         if (p.task_force) add("Task force allowance", task_force_allowance);
     } else if (p.road == Road::Gang) {
         add("The family's cut of " + std::to_string(p.towns) + (p.towns == 1 ? " town" : " towns"),
@@ -348,7 +348,7 @@ std::string remark(const Progress& p, std::uint32_t seed) {
     std::vector<std::string> said;
     const int rank = std::clamp(p.rank, 0, 4);
     if (p.road == Road::Cop) {
-        said.push_back(rank >= 3 ? std::string("Good day, ") + police_ranks[rank] + ". My boy wants to join the Policio, because of you."
+        said.push_back(rank >= 3 ? std::string("Good day, ") + police_ranks[rank] + ". My boy wants to join the Polico, because of you."
                                  : "Officer. Thank you for keeping the streets quiet - mostly.");
         if (p.task_force) said.push_back("You're on the Gang Task Force? Be careful. Those boys don't play by any rules.");
     }

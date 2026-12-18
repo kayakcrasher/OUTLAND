@@ -12,7 +12,7 @@ namespace outland::characters { class NpcSystem; class CharacterRegistry; }
 namespace outland::game::vehicles { class VehicleSystem; }
 namespace outland::game::life { class LifeSimulation; }
 
-// Verda's emergency services in Explore: the Policio's patrol cars (one at every town's police
+// Verda's emergency services in Explore: the Polico's patrol cars (one at every town's police
 // station, two in Verda City) and Hospitalo de Verda's three ambulances.
 //
 // Police: while the player is wanted (game::law::Justice) the nearest patrol cars - one per star,
@@ -32,7 +32,7 @@ namespace outland::game::life { class LifeSimulation; }
 //
 // The Ŝosea Patrolo (game::services::HighwayPatrol): tan cruisers the game adds one per outpost.
 // They drive the ring road's beat round and round; one that finds a wanted player close by joins
-// the chase and radios the Policio for backup (events().backup); guard() sends the nearest to a
+// the chase and radios the Polico for backup (events().backup); guard() sends the nearest to a
 // ranch in trouble. Two troopers stand at each outpost, and turn on a dangerous player near it.
 //
 // Hit and run (game::law::HitAndRun): somebody else's car that hits a pedestrian and drives on is

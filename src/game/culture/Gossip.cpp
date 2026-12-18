@@ -37,7 +37,7 @@ std::string Gossip::as_talk(std::string_view headline) {
     }
     // " - " is a pause in a headline; in talk, a comma.
     for (std::size_t at = text.find(" - "); at != std::string::npos; at = text.find(" - ", at)) text.replace(at, 3, ", ");
-    // A sentence's first word goes small in the middle of talk ("the Policio", "a car"); names keep theirs.
+    // A sentence's first word goes small in the middle of talk ("the Polico", "a car"); names keep theirs.
     for (const char* word : {"The ", "A ", "An ", "You ", "Your ", "Somebody ", "Someone "})
         if (text.rfind(word, 0) == 0) { text[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(text[0]))); break; }
     while (!text.empty() && (text.back() == '.' || text.back() == ' ')) text.pop_back();

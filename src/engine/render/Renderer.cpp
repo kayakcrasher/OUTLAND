@@ -33,7 +33,7 @@
 #include "outland/game/freight/Freight.hpp"
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
-#include "outland/world/Policio.hpp"
+#include "outland/world/Polico.hpp"
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
@@ -835,7 +835,7 @@ void Renderer::run() {
         }
         return found;
     };
-    // Who wears which body there: guards in the Policio's navy, gangsters, the island's law breakers.
+    // Who wears which body there: guards in the Polico's navy, gangsters, the island's law breakers.
     const auto prison_body=[&](bool guard,bool gang,std::uint64_t seed) -> std::string {
         if(guard) return seed%2 ? "character_18_police" : "character_21_police";
         const auto* d=character_registry.choose(gang ? characters::CharacterPool::Hostile : characters::CharacterPool::Civilian,seed);
@@ -1090,7 +1090,7 @@ void Renderer::run() {
     game::casino::PokerTable poker_table;
     bool poker_open=false;
     int poker_buy_in=0; // the wallet changes only when the player leaves (by the net win or loss)
-    // Explore: the Policio's patrol cars and Hospitalo de Verda's ambulances.
+    // Explore: the Polico's patrol cars and Hospitalo de Verda's ambulances.
     game::services::EmergencyServices services;
     bool respawn_at_hospital=false; // the player died in Explore: the ambulance took them in
     Vector3 death_at{};             // ...from here, to the nearest clinic or the hospital
@@ -1697,7 +1697,7 @@ void Renderer::run() {
     // A rig's roof gun (the depot's fit-out): a machine gun of its own, fed from the rig.
     game::combat::WeaponSystem roof_gun;
     bool roof_gun_ready=false,roof_gun_on=false;
-    // The Policio's desk and armory, and the gangs' gun men (game::career::Armory): one list on screen.
+    // The Polico's desk and armory, and the gangs' gun men (game::career::Armory): one list on screen.
     enum class GearScreen{None,Desk,Armory,GunMan,Talk,Confirm};
     // Talking to a gang's boss, Ivo or a station's front desk opens a short menu: what you can do
     // there, and leaving (a gang, the brotherhood, the force) only ever behind a second "yes".
@@ -1706,7 +1706,7 @@ void Renderer::run() {
     TalkWith talk_with=TalkWith::None;
     Pending pending=Pending::None;
     int talk_crew=-1;                 // the boss's crew
-    std::string talk_car;             // the station's patrol car (joining the Policio)
+    std::string talk_car;             // the station's patrol car (joining the Polico)
     bool talk_open=false;             // asked for this frame
     GearScreen gear_screen=GearScreen::None;
     game::autos::AutoMenu gear_menu;
@@ -2758,7 +2758,7 @@ void Renderer::run() {
                     for(const auto& crew:mafio.crews()) TraceLog(LOG_INFO,"OUTLAND crew %s at %s: door %.1f %.1f yaw %.0f",
                         std::string(game::mafia::gangs[static_cast<std::size_t>(crew.gang)].name).c_str(),crew.town.c_str(),crew.door.x,crew.door.z,crew.yaw);
 #endif
-                    // Where crimes happen for the Policio's calls: shops and pubs (robberies) and houses (drive-bys).
+                    // Where crimes happen for the Polico's calls: shops and pubs (robberies) and houses (drive-bys).
                     call_scenes.clear();callouts.reset();pharmacy_scenes.clear();
                     {
                         int homes=0;
@@ -2911,7 +2911,7 @@ void Renderer::run() {
                             out=Vector3Length(out)>.1F ? Vector3Normalize(out) : Vector3{0,0,1};
                             const auto steps=open_ground(Vector3Add(hall->door,Vector3Scale(out,7)));
                             endgame.start(br_bots,steps.value_or(hall->door),hall->interior,std::atan2(out.x,out.z)*RAD2DEG,posts,towns,session_seed);
-                            // The guard in the Policio's uniform, the troops in theirs (on the body the outfits fit).
+                            // The guard in the Polico's uniform, the troops in theirs (on the body the outfits fit).
                             for(const auto& bot:br_bots.bots()) {
                                 if(endgame.guard(bot.id())) npcs.spawn_bot(bot.id(),bot.id()%2 ? "character_18_police" : "character_21_police",bot.position(),0);
                                 else if(endgame.soldier(bot.id()) && character_registry.find(outfit_body)) npcs.spawn_bot(bot.id(),outfit_body,bot.position(),0);
@@ -3011,12 +3011,12 @@ void Renderer::run() {
 #endif
                     mafio.set_player_gang(career.state().side==game::career::Side::Gang ? career.state().gang : -1);
                     // The Chief, at Verda City HQ: in his office on the top floor, behind his desk, looking
-                    // at the door (world::policio).
+                    // at the door (world::polico).
                     chief={};chief_line.clear();chief_line_time=0;lights_car.clear();
                     for(const auto& town:verda_region.settlements())
                         for(const auto& asset:town.assets) {
-                            if(asset.model_path!=world::policio::hq_model || chief.placed) continue;
-                            namespace po=world::policio;
+                            if(asset.model_path!=world::polico::hq_model || chief.placed) continue;
+                            namespace po=world::polico;
                             const Vector3 at=po::hq_point(po::chief_desk.x,po::level(2),po::chief_desk.y);
                             const float top=at.y+1.2F;
                             const Vector3 feet{at.x,world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region),at.z};
@@ -3033,8 +3033,8 @@ void Renderer::run() {
                     range_officer={};range_officer_talks=0;
                     for(const auto& town:verda_region.settlements())
                         for(const auto& asset:town.assets) {
-                            if(asset.model_path!=world::policio::hq_model || range_officer.placed) continue;
-                            namespace po=world::policio;
+                            if(asset.model_path!=world::polico::hq_model || range_officer.placed) continue;
+                            namespace po=world::polico;
                             const Vector3 at=po::hq_point(po::range_officer.x,po::level(-1),po::range_officer.y);
                             const float top=at.y+1.2F;
                             const float floor=world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region);
@@ -3276,11 +3276,11 @@ void Renderer::run() {
                         TraceLog(LOG_INFO,"OUTLAND truckers' brotherhood: %d Kamionistoj (Ivo Kovach at %.0f %.0f)",static_cast<int>(kamionistoj.size()),
                                  kamionistoj.empty() ? 0.0F : kamionistoj.front().at.x,kamionistoj.empty() ? 0.0F : kamionistoj.front().at.z);
                     }
-                    // The training: the range in the basement of Verda City's headquarters (world::policio).
+                    // The training: the range in the basement of Verda City's headquarters (world::polico).
                     // The firing line in the booths, downrange along the lanes to the backstop.
                     police_camp=game::career::TrainingCamp{};
                     {
-                        namespace po=world::policio;
+                        namespace po=world::polico;
                         const Vector3 stand=po::hq_point(po::range_stand.x,po::level(-1),po::range_stand.y);
                         const Vector3 down=Vector3Subtract(po::hq_point(1,0,0),po::hq_point(0,0,0));
                         const float yaw=std::atan2(down.x,down.z)*RAD2DEG,floor=stand.y;
@@ -3337,7 +3337,7 @@ void Renderer::run() {
                         if(!territory_loaded) TraceLog(LOG_WARNING,"Territory: unreadable %s",territory_path.c_str());
                         UnloadFileText(text);
                     }
-                    // Crews wear the colours of whoever holds their town now; the ones the Policio
+                    // Crews wear the colours of whoever holds their town now; the ones the Polico
                     // broke up are gone.
                     retired_bots.clear();
                     for(const auto& t:territory.turfs()) if(t.crew>=0 && t.ranch<0) {
@@ -3409,7 +3409,7 @@ void Renderer::run() {
                     // A serving officer whose Interceptor went missing gets another at HQ's garage.
                     if(career.serving() && chief.placed && career.state().patrol_car.rfind("creator_vehicle_",0)==0 && vehicles.find(career.state().patrol_car)<0) {
                         std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                        if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
+                        if(vehicles.spawn(verda_region,world::polico::interceptor_at(),world::polico::interceptor_yaw,"interceptor"))
                             for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                                 career.issue_car(v.id);vehicle_dirty=true;
                                 TraceLog(LOG_INFO,"OUTLAND Interceptor %s at %.1f %.1f",v.id.c_str(),v.position.x,v.position.z);break;
@@ -4115,7 +4115,7 @@ void Renderer::run() {
             return who+lines[line%3];
         };
         // Joining: a gang by talking to its boss (the man by the door of the hideout); the
-        // Policio at a station's front door - where a recruit signs up and an officer hands in the
+        // Polico at a station's front door - where a recruit signs up and an officer hands in the
         // badge. USE twice. (A cop never joins a gang: the badge goes back first.)
         const auto boss_near=[&](Vector3 feet) -> int {
             if(!mafio.active() || vehicles.driver() || game_mode!=game::GameMode::Explore || career_path.empty()) return -1;
@@ -4244,13 +4244,13 @@ void Renderer::run() {
                 if(!ron_pending.empty() && story.say(ron_pending,ron_pending_home)) {ron_pending.clear();ron_pending_home=false;}
                 else story.talk();
                 input_system.player().interact=false;
-            } else if(chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) {
+            } else if(chief.placed && Vector3Distance(feet,chief.at)<world::polico::chief_talk) {
                 bool issue=false;
                 chief_line=career.chief_talk(issue);chief_line_time=10;
                 if(issue) {
                     // The Interceptor, out on the HQ garage's apron.
                     std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                    if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
+                    if(vehicles.spawn(verda_region,world::polico::interceptor_at(),world::polico::interceptor_yaw,"interceptor"))
                         for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                             career.issue_car(v.id);services.assign_player_car(v.id);vehicle_dirty=true;break;
                         }
@@ -4281,11 +4281,11 @@ void Renderer::run() {
                 input_system.player().interact=false;
             } else if(police_camp.placed() && police_camp.at_line(feet) &&
                       police_camp.phase()!=game::career::CampPhase::Countdown && police_camp.phase()!=game::career::CampPhase::Running) {
-                if(!career.on_duty()) {interaction_message="The range is for Policio recruits - sign up at any police station";interaction_remaining=4;}
+                if(!career.on_duty()) {interaction_message="The range is for Polico recruits - sign up at any police station";interaction_remaining=4;}
                 else if(career.police_stage()==game::career::PoliceStage::Report) {interaction_message=std::string("Report to ")+game::career::chief_name+" at Verda City HQ first";interaction_remaining=4;}
                 else police_camp.start(police_camp.next_drill());
                 input_system.player().interact=false;
-            } else if(range_officer.placed && Vector3Distance(feet,range_officer.at)<world::policio::chief_talk) {
+            } else if(range_officer.placed && Vector3Distance(feet,range_officer.at)<world::polico::chief_talk) {
                 // The range officer, through the office window: the rules, the drills, how you're doing.
                 static constexpr const char* rules[]{
                     "Range officer: \"Eyes and ears on before you pass the red line. Muzzle downrange, finger off the trigger till you're on target.\"",
@@ -4731,7 +4731,7 @@ void Renderer::run() {
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
-                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || (range_officer.placed && Vector3Distance(feet,range_officer.at)<world::policio::chief_talk) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::polico::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || (range_officer.placed && Vector3Distance(feet,range_officer.at)<world::polico::chief_talk) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
                     (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
@@ -4763,7 +4763,7 @@ void Renderer::run() {
                     else if(const int crew=boss_near(feet);crew>=0) {
                         const std::string name(game::mafia::gangs[static_cast<std::size_t>(mafio.crews()[static_cast<std::size_t>(crew)].gang)].name);
                         store_prompt=career.in_gang(mafio.crews()[static_cast<std::size_t>(crew)].gang) ? "E - Talk to your boss" : "E - Talk to the boss of "+name;
-                    } else if(station_desk(feet)) store_prompt=!career.on_duty() ? "E - Sign up with the Policio de Verda" :
+                    } else if(station_desk(feet)) store_prompt=!career.on_duty() ? "E - Sign up with the Polico de Verda" :
                         "E - The desk: partner, armory, badge";
                 }
             }
@@ -4778,7 +4778,7 @@ void Renderer::run() {
             use_available=here && !creator_active && player_health.alive() && !player_health.downed();
         }
         // ====================================================
-        // THE POLICIO'S DESK AND ARMORY, AND THE GANGS' GUN MEN (game::career::Armory)
+        // THE POLICO'S DESK AND ARMORY, AND THE GANGS' GUN MEN (game::career::Armory)
         // ====================================================
         {
             using game::autos::MenuRow;
@@ -4791,13 +4791,13 @@ void Renderer::run() {
                 const auto& bag=loot_session.inventory();
                 switch(screen) {
                 case GearScreen::Desk:
-                    title="POLICIO DE VERDA";subtitle="The desk";back="LEAVE";
+                    title="POLICO DE VERDA";subtitle="The desk";back="LEAVE";
                     rows.push_back({"Partner",player_crew.partner()>=0 ? "Officer Novak rides with you" : "ask for one to ride with you","",player_crew.partner()<0});
                     rows.push_back({"Armory","free kit - the heavier guns come with rank",""});
-                    rows.push_back({"Hand in your badge","leave the Policio de Verda",""});
+                    rows.push_back({"Hand in your badge","leave the Polico de Verda",""});
                     break;
                 case GearScreen::Armory:
-                    title="ARMILEJO DE LA POLICIO";subtitle=std::string("Free - ")+career.rank_name()+"'s issue";
+                    title="ARMILEJO DE LA POLICO";subtitle=std::string("Free - ")+career.rank_name()+"'s issue";
                     for(std::size_t i=0;i<armory::armory.size();++i) {
                         const auto& a=armory::armory[i];
                         const bool may=armory::police_may_draw(career.rank(),i);
@@ -4845,8 +4845,8 @@ void Renderer::run() {
                             career.state().side==game::career::Side::Gang ? "you still run with a gang - tell your boss you're out first" :
                             career.trucker() ? "you ride with the brotherhood - leave it first" : "a patrol car, a sidearm and radio calls";
                         const bool may=!career.state().record && career.state().side==game::career::Side::Civilian;
-                        title="POLICIO DE VERDA";subtitle="The front desk";
-                        rows.push_back({"Join the Policio de Verda",why,"",may});
+                        title="POLICO DE VERDA";subtitle="The front desk";
+                        rows.push_back({"Join the Polico de Verda",why,"",may});
                         break;
                     }
                     default: return;
@@ -4858,7 +4858,7 @@ void Renderer::run() {
                     subtitle=pending==Pending::LeaveGang ? "Walk away from "+gang_name(talk_crew>=0 ? mafio.crews()[static_cast<std::size_t>(talk_crew)].gang : 0) :
                              pending==Pending::LeaveBrotherhood ? std::string("Leave La Frateco de Kamionistoj") : std::string("Hand in your badge");
                     rows.push_back({pending==Pending::HandInBadge ? "Yes - hand in my badge" : "Yes - I'm out",
-                                    pending==Pending::HandInBadge ? "your car and calls go back to the Policio" : "you can come back another day",""});
+                                    pending==Pending::HandInBadge ? "your car and calls go back to the Polico" : "you can come back another day",""});
                     break;
                 case GearScreen::GunMan:
                     title="PAFILISTO";subtitle=gang_name(gear_gang)+" - for the family, no questions";back="LEAVE";
@@ -4983,10 +4983,10 @@ void Renderer::run() {
                                 auto& bag=loot_session.edit_inventory();
                                 if(!bag.owns_weapon(item_registry,game::combat::WeaponId::Pistol)) bag.add(item_registry,"pistol",1);
                                 bag.add(item_registry,"pistol_ammo",30);
-                                // ...and a taser: the Policio takes most of them alive.
+                                // ...and a taser: the Polico takes most of them alive.
                                 if(!bag.owns_weapon(item_registry,game::combat::WeaponId::Taser)) bag.add(item_registry,"taser",1);
                                 bag.add(item_registry,"taser_cartridges",8);loot_session.changed();
-                                chief_line="Desk sergeant: \"Welcome to the Policio de Verda. Your car's out front - report to "+std::string(game::career::chief_name)+" at Verda City HQ.\"";
+                                chief_line="Desk sergeant: \"Welcome to the Polico de Verda. Your car's out front - report to "+std::string(game::career::chief_name)+" at Verda City HQ.\"";
                                 chief_line_time=9;done();
                             } else gear_menu.set_status(why);
                             break;
@@ -7201,7 +7201,7 @@ void Renderer::run() {
                 if(vehicles.driver()) vehicles.exit(verda_region,exit,true);
                 weapons.holster();
                 in_shu=false;inside_lines.clear();inside_line=0;
-                interaction_message="BUSTED - cuffed and in the back of a Policio car";interaction_remaining=3;
+                interaction_message="BUSTED - cuffed and in the back of a Polico car";interaction_remaining=3;
             }
             if(booking.stage>=0 && booking.stage<4) {
                 booking.t+=dt;
@@ -7229,7 +7229,7 @@ void Renderer::run() {
                     if(career.state().side==game::career::Side::Gang) {
                         if(prison_yard.mark_snitch()>=0) {
                             const std::string gang(game::mafia::gangs[static_cast<std::size_t>(std::max(0,career.state().gang))].name);
-                            inside_lines.push_back(Line{"A cellmate","Word from "+gang+": there's a snitch in the yard - he talked to the Policio. He's marked."});
+                            inside_lines.push_back(Line{"A cellmate","Word from "+gang+": there's a snitch in the yard - he talked to the Polico. He's marked."});
                             inside_lines.push_back(Line{"A cellmate","You've got a shank in your sock. Put in work for the gang (USE on him) - or keep your head down. Your call."});
                         }
                     }
@@ -7349,8 +7349,8 @@ void Renderer::run() {
                     jail_terms.book(inmate,resident,island_life.clock().minutes);
                     tell("HIT AND RUN: the police caught "+who+" - a week in Ŝtata Malliberejo",7,career.on_duty());
                 }
-                if(services.events().backup)   // a Ŝosea Patrolo cruiser found you: the Policio sends more
-                    justice.tip_off(std::min(5,justice.wanted()+1),frame.player,frame,island_life,"The Ŝosea Patrolo radioed the Policio for backup");
+                if(services.events().backup)   // a Ŝosea Patrolo cruiser found you: the Polico sends more
+                    justice.tip_off(std::min(5,justice.wanted()+1),frame.player,frame,island_life,"The Ŝosea Patrolo radioed the Polico for backup");
             }
         }
         crimes.clear();
@@ -7738,7 +7738,7 @@ void Renderer::run() {
                                 chief_line=std::string("Uncle Ron (phone): ")+phone;chief_line_time=7;
                             };
                             react(campaign.heard_trucker,Path::Trucker,"\"Verda Transporto? Come home - I want to hear everything!\"");
-                            react(campaign.heard_cop,Path::Cop,"\"THE POLICIO?! Come home this minute, I have to see you!\"");
+                            react(campaign.heard_cop,Path::Cop,"\"THE POLICO?! Come home this minute, I have to see you!\"");
                             react(campaign.heard_gang,Path::Gang,"\"...Dario called. Come home. We need to talk.\"");
                             // The ultimatum: out of the gang in time, or out of his house.
                             if(campaign.ultimatum && !campaign.kicked_out) {
@@ -7873,7 +7873,7 @@ void Renderer::run() {
                                 static constexpr const char* hello[]{
                                     "Bonvenon, patrioto! Every gun in here is Verdan-made, Verdan-tested and Verdan-proud!",
                                     "Freedom isn't free, friend - but today it's on special!",
-                                    "That flag out front? My grandmother stitched it. She could out-shoot the whole Policio, too.",
+                                    "That flag out front? My grandmother stitched it. She could out-shoot the whole Polico, too.",
                                     "Protect your family, your island and your kronoj. Mostly your kronoj!",
                                     "Somebody across the sea is watching Verda. Let's give them something to look at!",
                                     "Ammo's on the shelves, pride's on the house!",
@@ -7934,7 +7934,7 @@ void Renderer::run() {
                         }
                         if(const int pay=pizza.take_pay();pay>0) {loot_session.economy().money+=pay;loot_session.changed();}
                     }
-                    // Street events: muggings, car thieves, stranded drivers... for the Policio only (off
+                    // Street events: muggings, car thieves, stranded drivers... for the Polico only (off
                     // duty: on duty, the callouts), not sprung on everybody else as they roam.
                     if(game_mode==game::GameMode::Explore && (street.active() || career.state().side==game::career::Side::Police)) {
                         game::street::StreetFrame sf;
@@ -8096,7 +8096,7 @@ void Renderer::run() {
                         }
                     }
                     career.update(work);
-                    // Serĝento, halfway up the ranks: the Policio issues the Super Cop suit (once; the
+                    // Serĝento, halfway up the ranks: the Polico issues the Super Cop suit (once; the
                     // officer's to keep, on or off the force).
                     if(career.on_duty() && career.rank()>=game::wardrobe::super_cop_rank && wardrobe_catalogue.look(game::wardrobe::super_cop_look)
                        && !game::wardrobe::owns(loot_session.economy(),wardrobe_catalogue,game::wardrobe::super_cop_look)) {
@@ -8178,7 +8178,7 @@ void Renderer::run() {
                             for(std::size_t i=0;i<territory.turfs().size();++i)
                                 if(territory.turfs()[i].crew==done.crew) territory.clear_town(static_cast<int>(i));
                             banner_key.clear();
-                            show("The Policio broke up the "+gang_name(mafio.crews()[static_cast<std::size_t>(done.crew)].gang)+" in "+
+                            show("The Polico broke up the "+gang_name(mafio.crews()[static_cast<std::size_t>(done.crew)].gang)+" in "+
                                  mafio.crews()[static_cast<std::size_t>(done.crew)].town,8);
                         }
                     }
@@ -9874,7 +9874,7 @@ void Renderer::run() {
             if(game_mode==game::GameMode::BattleRoyale)
                 if(const auto* outfit=game::royale::cosmetic(br_progress.loadout.outfit))
                     if(const auto* l=wardrobe_catalogue.look(outfit->ref)) look=l;
-            // On the force: the Policio's uniform, whatever is in the wardrobe.
+            // On the force: the Polico's uniform, whatever is in the wardrobe.
             const bool uniform=!store_open && game_mode==game::GameMode::Explore && career.on_duty() && !super_cop_on() && character_registry.find(police_uniform);
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
@@ -10426,7 +10426,7 @@ void Renderer::run() {
             if(career.state().side!=game::career::Side::Civilian) {
                 const bool cop=career.on_duty(),trucker=career.trucker();
                 const Color tint=cop ? Color{110,160,255,255} : trucker ? Color{230,150,60,255} : game::mafia::gangs[static_cast<std::size_t>(std::max(0,career.state().gang))].color;
-                const std::string who=cop ? std::string("POLICIO DE VERDA") : trucker ? std::string("LA FRATECO DE KAMIONISTOJ") :
+                const std::string who=cop ? std::string("POLICO DE VERDA") : trucker ? std::string("LA FRATECO DE KAMIONISTOJ") :
                     std::string(game::mafia::gangs[static_cast<std::size_t>(std::max(0,career.state().gang))].name);
                 const auto& job=career.job();
                 if(job.kind!=game::career::JobKind::None) {
@@ -10619,8 +10619,8 @@ void Renderer::run() {
                 const Vector3 over{range_officer.at.x,range_officer.at.y+2.2F,range_officer.at.z};
                 if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
                     const Vector2 at=GetWorldToScreen(over,camera);
-                    const char* title="Range Officer  ·  Policio de Verda";
-                    const char* sub=Vector3Distance(range_officer.at,{player.position.x,player.position.y-1,player.position.z})<world::policio::chief_talk ? "USE to talk" : "Runs the range";
+                    const char* title="Range Officer  ·  Polico de Verda";
+                    const char* sub=Vector3Distance(range_officer.at,{player.position.x,player.position.y-1,player.position.z})<world::polico::chief_talk ? "USE to talk" : "Runs the range";
                     const float tw=MeasureTextEx(font,title,15,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                     DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
                     DrawTextEx(font,title,{at.x-tw/2,at.y-16},15,1,Color{170,200,255,255});
@@ -10631,7 +10631,7 @@ void Renderer::run() {
                 const Vector3 over{chief.at.x,chief.at.y+2.3F,chief.at.z};
                 if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
                     const Vector2 at=GetWorldToScreen(over,camera);
-                    const std::string title=std::string(game::career::chief_name)+"  ·  Policio de Verda";
+                    const std::string title=std::string(game::career::chief_name)+"  ·  Polico de Verda";
                     const char* sub=Vector3Distance(chief.at,{player.position.x,player.position.y-1,player.position.z})<3.2F ? "USE to talk" : "Head of every police department on Verda";
                     const float tw=MeasureTextEx(font,title.c_str(),16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                     DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
@@ -10853,7 +10853,7 @@ void Renderer::run() {
                 if(prison_until>=0 && !in_shu && career.state().side==game::career::Side::Gang)
                     if(const auto* mark=prison_yard.snitch()>=0 ? prison_yard.find(prison_yard.snitch()) : nullptr) {
                         const Vector3 w=prison_yard.world(*mark);
-                        tag({w.x,w.y+2.25F,w.z},"SNITCH","he talked to the Policio",Color{255,90,80,255},45);
+                        tag({w.x,w.y+2.25F,w.z},"SNITCH","he talked to the Polico",Color{255,90,80,255},45);
                     }
             }
             // Every other crew's boss, by his door: who to talk to about joining.
@@ -11046,7 +11046,7 @@ void Renderer::run() {
                 const float x=screen_width-350.0F,y=screen_height*.235F;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),340,118,Fade(BLACK,.6F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,118,Color{90,150,255,255});
-                DrawTextEx(font,"POLICIO RANGE - HQ BASEMENT",{x+14,y+6},18,1,Color{150,190,255,255});
+                DrawTextEx(font,"POLICO RANGE - HQ BASEMENT",{x+14,y+6},18,1,Color{150,190,255,255});
                 for(int d=0;d<static_cast<int>(game::career::drills.size());++d) {
                     const bool ok=police_camp.qualified(d),now=police_camp.phase()!=game::career::CampPhase::Idle && police_camp.drill()==d;
                     const char* row=TextFormat("%s %s   best %d/%d, need %d",ok ? "[OK]" : "[  ]",game::career::drills[static_cast<std::size_t>(d)].name,
@@ -11088,10 +11088,10 @@ void Renderer::run() {
             };
             if(!career_path.empty() && !career.on_duty() && services.active() &&
                at_station({player.position.x,player.position.y-1,player.position.z}) && !vehicles.driver()) {
-                const char* line=career.state().chief_dead ? "POLICIO DE VERDA  ·  leaderless since the Chief was hit - no recruits" :
-                                 career.state().record ? "POLICIO DE VERDA  ·  no criminals on the force - you have a record" :
-                                 career.state().side==game::career::Side::Gang ? "POLICIO DE VERDA  ·  leave your gang before you sign up" :
-                                                         "POLICIO DE VERDA  ·  USE to join: a patrol car and radio calls";
+                const char* line=career.state().chief_dead ? "POLICO DE VERDA  ·  leaderless since the Chief was hit - no recruits" :
+                                 career.state().record ? "POLICO DE VERDA  ·  no criminals on the force - you have a record" :
+                                 career.state().side==game::career::Side::Gang ? "POLICO DE VERDA  ·  leave your gang before you sign up" :
+                                                         "POLICO DE VERDA  ·  USE to join: a patrol car and radio calls";
                 const float lw=MeasureTextEx(font,line,17,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-246,static_cast<int>(lw+24),28,Fade(BLACK,.55F));
                 DrawTextEx(font,line,{screen_width/2-lw/2,static_cast<float>(screen_height-241)},17,1,career.state().record ? Color{255,140,120,255} : Color{150,190,255,255});
@@ -11107,7 +11107,7 @@ void Renderer::run() {
                     const int holder=t.ranch>=0 ? (territory.families()[static_cast<std::size_t>(t.ranch)].gang>=0 &&
                         territory.families()[static_cast<std::size_t>(t.ranch)].stance!=game::mafia::Stance::Independent ?
                         territory.families()[static_cast<std::size_t>(t.ranch)].gang : t.owner) : t.owner;
-                    const std::string line=t.cleared ? t.name+"  ·  cleared by the Policio - nobody's turf" :
+                    const std::string line=t.cleared ? t.name+"  ·  cleared by the Polico - nobody's turf" :
                         t.ranch>=0 ? t.name+"  ·  "+faction_name(t.owner)+(held ? "  ·  WITH YOU" : "") :
                         t.name+"  ·  "+gang_name(t.owner)+(held ? "  ·  YOURS" : "")+TextFormat("  ·  HOLD %d",static_cast<int>(t.hold));
                     const float lw=MeasureTextEx(font,line.c_str(),15,1).x;
@@ -11209,7 +11209,7 @@ void Renderer::run() {
                     }
                 };
                 if(booking.stage==0) black(booking.t/1.4F,"BUSTED");
-                if(booking.stage==1) black(1,"In the back of a Policio car - to Ŝtata Malliberejo");
+                if(booking.stage==1) black(1,"In the back of a Polico car - to Ŝtata Malliberejo");
                 if(booking.stage==4) black(booking.t/1.0F,"The guards drag you off to the SHU");
                 if(sleep_fade>=0) black(sleep_fade/1.6F,"You sleep off the rest of your sentence...");
                 if(booking.stage==2) {
@@ -11249,7 +11249,7 @@ void Renderer::run() {
                     const float cw=920*s,ch=470*s,cx=screen_width/2-cw/2,cy=screen_height/2-ch/2;
                     DrawRectangleRounded({cx,cy,cw,ch},.03F,8,Color{232,228,214,255});
                     DrawRectangle(static_cast<int>(cx),static_cast<int>(cy),static_cast<int>(cw),static_cast<int>(54*s),Color{40,46,60,255});
-                    DrawTextEx(font,"POLICIO DE VERDA  ·  BOOKING",{cx+20*s,cy+14*s},26*s,1,WHITE);
+                    DrawTextEx(font,"POLICO DE VERDA  ·  BOOKING",{cx+20*s,cy+14*s},26*s,1,WHITE);
                     const Rectangle photo{cx+24*s,cy+74*s,370*s,370*s};
                     DrawTexturePro(mugshot.target.texture,{0,0,512,-512},photo,{0,0},0,WHITE);
                     DrawRectangleLinesEx(photo,2,Color{40,46,60,255});
@@ -11264,7 +11264,7 @@ void Renderer::run() {
                     const auto& st=career.state();
                     row("AFFILIATION",st.side==game::career::Side::Gang ? std::string(game::mafia::gangs[static_cast<std::size_t>(std::max(0,st.gang))].name) :
                         st.side==game::career::Side::Trucker ? std::string("La Frateco de Kamionistoj") : std::string("none known"),ink);
-                    row("CHARGE",justice.reports()>0 ? std::string("Wanted - taken in by the Policio") : std::string("Resisting arrest"),ink);
+                    row("CHARGE",justice.reports()>0 ? std::string("Wanted - taken in by the Polico") : std::string("Resisting arrest"),ink);
                     const int sentence=static_cast<int>(booking.sentence);
                     row("SENTENCE",TextFormat("%d min %02d s  ·  Ŝtata Malliberejo",sentence/60,sentence%60),ink);
                     row("NOTORIETY",TextFormat("%d / 100",static_cast<int>(st.notoriety)),ink);
@@ -11686,7 +11686,7 @@ void Renderer::run() {
             }
         } else gt_stolen=false;
         // The Ŝosea Patrolo grows with the law: an outpost more for every quarter of the towns the
-        // Policio has cleared (all five once Verda is clean), each with its cruiser and two troopers.
+        // Polico has cleared (all five once Verda is clean), each with its cruiser and two troopers.
         if(game::rules_for(game_mode).civilian_life && services.active() && !territory.turfs().empty() && !patrol_posts.empty()) {
             const float law=territory.balance(-1).law;
             int want=std::min(static_cast<int>(patrol_posts.size()),
@@ -12133,7 +12133,7 @@ void Renderer::run() {
             for(const auto& stop:bus_line.stops()) view.stops.push_back(stop.shelter);
             if(bus_line.running()) for(const auto& bus:bus_line.buses()) if(bus.running) view.buses.push_back({bus.position,bus.yaw});
             // The underworld only on a map that is its business: a cop knows every hideout and what
-            // the Policio cleared; a gangster their own gang's; nobody else any of it.
+            // the Polico cleared; a gangster their own gang's; nobody else any of it.
             for(const auto& crew:mafio.crews()) {
                 const auto& gang=game::mafia::gangs[static_cast<std::size_t>(crew.gang)];
                 const bool known=career.on_duty() || crew.gang==player_gang();
@@ -12159,7 +12159,7 @@ void Renderer::run() {
                         const std::string holder=family.name+(family.stance==game::mafia::Stance::Allied ? " - with "+gang_name(family.gang) :
                             family.stance==game::mafia::Stance::Extorted ? " - pays "+gang_name(family.gang) : family.fierce ? " - fiercely independent" : " - independent");
                         view.territory.push_back({t.centre,t.radius,tied ? faction_color(family.gang) : faction_color(t.owner),t.name,holder,100,held,true});
-                    } else if(t.cleared) view.territory.push_back({t.centre,t.radius,Color{90,150,255,255},t.name,"cleared by the Policio",0,false,false});
+                    } else if(t.cleared) view.territory.push_back({t.centre,t.radius,Color{90,150,255,255},t.name,"cleared by the Polico",0,false,false});
                     else view.territory.push_back({t.centre,t.radius,faction_color(t.owner),t.name,gang_name(t.owner),t.hold,held,false});
                 }
                 for(const auto& tag:territory.tags()) view.tags.push_back({tag.position,faction_color(tag.gang)});

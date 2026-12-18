@@ -1,4 +1,4 @@
-# Policio and Hospitalo de Verda
+# Polico and Hospitalo de Verda
 
 Explore's emergency services.
 
@@ -10,8 +10,8 @@ Explore's emergency services.
   street on level ground near the centre. Island life staffs it as a police place, so it carries
   the POLICO sign and flag. Its patrol car is parked in its open garage, nose out to the street.
 - **Verda City** has the **headquarters** instead, and its four patrol cars are parked in the HQ's
-  own garage round the corner. Both, and the stations, are described in [the Policio's
-  buildings](policio.md).
+  own garage round the corner. Both, and the stations, are described in [the Polico's
+  buildings](polico.md).
 - **Hospitalo de Verda** (city kit `civic/hospital.glb`), behind Verda City's police
   headquarters. It has three storeys in white with blue ribbon windows and red crosses, an enterable
   ground-floor hall with reception and beds, and a drive-under ambulance bay with a canopy. Its

@@ -111,7 +111,7 @@ std::string buy(economy::EconomyState& state, const Catalogue& catalogue, std::s
     }
     if (look && look->green_hand && !green_hand_member) return "Only La Verda Mano wear the green hand";
     if (look && look->armilejo) return name + " is sold at Armilejo, the gun shops";
-    if (look && look->police) return name + " is issued by the Policio to its Serĝentoj";
+    if (look && look->police) return name + " is issued by the Polico to its Serĝentoj";
     const int price = look ? look->price : hat->price;
     if (state.money < price) return "Not enough kronoj for " + name;
     if (state.wardrobe.size() >= 256) return "Your wardrobe is full";

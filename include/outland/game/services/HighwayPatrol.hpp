@@ -5,10 +5,10 @@
 
 // La Ŝosea Patrolo, Verda's highway patrol: the law on the ring road round the island. Troopers in
 // tan shirts and tan campaign hats, tan cruisers with the orange star and "ŜOSEA PATROLO" on the
-// doors. They patrol the loop, radio the Policio for backup when they find a wanted man, and ride
+// doors. They patrol the loop, radio the Polico for backup when they find a wanted man, and ride
 // out to any ranch in trouble.
 //
-// They start with one small outpost on the highway just out of Verda City. As the Policio wins the island
+// They start with one small outpost on the highway just out of Verda City. As the Polico wins the island
 // back (game::mafia::Territory::balance, the law's share), the patrol grows: an outpost more for
 // every quarter of the towns cleared, five when Verda is clean.
 //

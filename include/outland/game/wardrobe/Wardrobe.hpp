@@ -23,7 +23,7 @@ struct Look {
     int price{0};            // kronoj
     bool green_hand{false};  // sold only to La Verda Mano
     bool armilejo{false};    // merchandise sold at Armilejo, the gun shops (the Armo shirt), not here
-    bool police{false};      // issued by the Policio (the Super Cop suit), never sold
+    bool police{false};      // issued by the Polico (the Super Cop suit), never sold
 };
 struct Hat {
     std::string id, name, model;
@@ -35,7 +35,7 @@ inline constexpr std::string_view green_hand_body = "character_05";
 // the wardrobe as this look (on the dress-shirt body, the shirt Verdan green with Armo's face).
 inline constexpr std::string_view armo_shirt_look = "look_armo_shirt";
 inline constexpr std::string_view armo_shirt_item = "armo_shirt";
-// The Super Cop suit: the Policio's armoured body suit, on the uniformed officer's body, VERDA
+// The Super Cop suit: the Polico's armoured body suit, on the uniformed officer's body, VERDA
 // POLICO and a Verdan flag across the back. Issued to an officer who makes Serĝento (police rank
 // super_cop_rank, halfway up the five), never sold; it is the best armour on the island
 // (game::combat::super_cop_armour) whenever it is worn.
