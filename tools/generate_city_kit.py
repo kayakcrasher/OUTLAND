@@ -78,8 +78,10 @@ class Canvas:
     def __init__(self, w=TEX, h=TEX, color=(128, 128, 128), seed=1):
         self.w, self.h, self.rng = w, h, random.Random(seed)
         self.px = [color] * (w * h)
+        self.plain = None     # flat(): its colour, while nothing is painted on it (see Builder.glb)
 
     def rect(self, x0, y0, x1, y1, color, noise=0):
+        self.plain = None
         for y in range(max(0, y0), min(self.h, y1)):
             for x in range(max(0, x0), min(self.w, x1)):
                 self.px[y * self.w + x] = shade(color, self.rng.randint(-noise, noise)) if noise else color
@@ -104,7 +106,33 @@ def brick(base, mortar=(196, 188, 172), seed=3):
 def flat(color, noise=6, seed=5):
     c = Canvas(color=color, seed=seed)
     c.noise(noise)
+    c.plain = tuple(color)
     return c
+
+
+# Every plain-coloured material in a model (flat(): one colour and a little noise) is drawn as one:
+# its colour goes on the vertices, over one shared near-white noise texture. A model costs one draw
+# call per material, so the police HQ went from 41 to a handful. (Patterned materials - brick,
+# stone, chevrons, checkers, wood - keep their own textures; so does any material named for glass
+# or a fake interior, which the game's collision knocks out of walls by name.)
+PLAIN = "plain"
+PLAIN_WHITE = 250            # the shared texture's middle grey; vertex colours are scaled up to match
+
+
+def plain_texture():
+    c = Canvas(color=(PLAIN_WHITE,) * 3, seed=999)
+    c.px = [(min(255, max(0, PLAIN_WHITE + d)),) * 3 for d in (c.rng.randint(-5, 5) for _ in c.px)]
+    return c
+
+
+def mergeable(name, canvas):
+    lowered = name.lower()
+    if canvas.plain is not None and not hasattr(canvas, "checked"):
+        # (Painted on pixel by pixel after flat()? Then it has a pattern: keep its texture.)
+        canvas.checked = True
+        if any(abs(a - b) > 24 for px in canvas.px for a, b in zip(px, canvas.plain)):
+            canvas.plain = None
+    return canvas.plain is not None and "glass" not in lowered and "fakeinterior" not in lowered and "fake_interior" not in lowered
 
 
 def wood():
@@ -362,15 +390,36 @@ class Builder:
                 quad = [quad[1], quad[0], quad[3], quad[2]]
             self.raw(material, quad, n, [(0, 0), (length / tu, 0), (length / tu, depth / tv), (0, depth / tv)])
 
+    def merged_prims(self):
+        """The model's primitives: one per patterned material, and the plain ones gathered into one
+        (several, if one would pass 65,535 vertices), each vertex carrying its material's colour."""
+        out = []                                 # (material name, canvas, positions, normals, uvs, indices, colours)
+        plain = None
+        for m in self.materials:
+            if m not in self.prims:
+                continue
+            canvas = self.materials[m][0]
+            positions, normals, uvs, indices = self.prims[m]
+            if not mergeable(m, canvas):
+                out.append((m, canvas, positions, normals, uvs, indices, None))
+                continue
+            if plain is None or len(plain[2]) + len(positions) >= 65536:
+                plain = (PLAIN if plain is None else PLAIN + str(len(out)), plain_texture(), [], [], [], [], [])
+                out.append(plain)
+            base = len(plain[2])
+            colour = tuple(min(255, round(c * 255 / PLAIN_WHITE)) for c in canvas.plain) + (255,)
+            plain[2].extend(positions); plain[3].extend(normals); plain[4].extend(uvs)
+            plain[5].extend(i + base for i in indices)
+            plain[6].extend([colour] * len(positions))
+        return out
+
     def glb(self, name):
-        names = [m for m in self.materials if m in self.prims]
         blobs, views, accessors, primitives, images, textures, materials = [], [], [], [], [], [], []
         def add(blob, target=None):
             views.append({"buffer": 0, "byteLength": len(blob), **({"target": target} if target else {})})
             blobs.append(blob)
             return len(views) - 1
-        for index, m in enumerate(names):
-            positions, normals, uvs, indices = self.prims[m]
+        for index, (m, canvas, positions, normals, uvs, indices, colours) in enumerate(self.merged_prims()):
             assert len(positions) < 65536, (name, m)
             lo = [min(p[i] for p in positions) for i in range(3)]
             hi = [max(p[i] for p in positions) for i in range(3)]
@@ -385,12 +434,16 @@ class Builder:
                 {"bufferView": add(b"".join(struct.pack("<H", i) for i in indices), 34963), "componentType": 5123,
                  "count": len(indices), "type": "SCALAR"},
             ]
-            images.append({"bufferView": add(self.materials[m][0].encode()), "mimeType": "image/png"})
+            images.append({"bufferView": add(canvas.encode()), "mimeType": "image/png"})
             textures.append({"sampler": 0, "source": index})
             materials.append({"name": m, "pbrMetallicRoughness": {"baseColorTexture": {"index": index},
                                                                    "metallicFactor": 0, "roughnessFactor": 1}})
-            primitives.append({"attributes": {"POSITION": a, "NORMAL": a + 1, "TEXCOORD_0": a + 2},
-                               "indices": a + 3, "material": index})
+            attributes = {"POSITION": a, "NORMAL": a + 1, "TEXCOORD_0": a + 2}
+            if colours:
+                attributes["COLOR_0"] = len(accessors)
+                accessors.append({"bufferView": add(b"".join(struct.pack("<4B", *c) for c in colours), 34962),
+                                  "componentType": 5121, "normalized": True, "count": len(colours), "type": "VEC4"})
+            primitives.append({"attributes": attributes, "indices": a + 3, "material": index})
         binary = b""
         for view, blob in zip(views, blobs):
             binary += b"\x00" * ((-len(binary)) % 4)
