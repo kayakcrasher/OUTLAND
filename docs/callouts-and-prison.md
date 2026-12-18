@@ -80,8 +80,9 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - Each inmate has a cell (two to a cell when the house is full), never the player's cell 6.
 - They walk between places through the doors: their cell's doorway, the cell block's yard door and the mess hall's door. When the bell goes they walk briskly; one stopped by the player (the snitch) waits first.
 - Guards: the towers, the gate and the block's desk stay at their posts. One guard walks the yard all day. The other, the rover, follows the inmates: the yard, the mess hall at meals, and the cell fronts at count, free time and lights out.
+- Kept light (background actors): at each bell an inmate walks to one spot for the phase and stays there until the next bell: his reps at a bench, a seat at a table, a place on the bleachers. Only the dealer and the snitch move about mid-phase, and only the two in a fight and the guard who comes for them act.
 - Not yet: the guards don't make the player keep the schedule.
-- Test: `tests/unit/law/test_prison_day.cpp` runs a whole day: everyone is in place for each phase, and nobody walks through a wall.
+- Test: `tests/unit/law/test_prison_day.cpp` runs a whole day: everyone is in place for each phase, nobody walks through a wall, and the background inmates hold their spots mid-phase.
 
 ## Yard life: workouts and fights
 
@@ -91,7 +92,7 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - A finished set builds **STRENGTH** (0-100, saved with the career): +2.5 at first, less near the top, never under +0.3.
 - Five sets an island day; after that, "your arms are done for today".
 - Strength makes your punches harder (×1 at 0, ×2 at 100) and takes up to 40% off the punches you take.
-- Inmates work out too. A third of the yard's wanderers head for a station, unless you're on it.
+- Inmates work out too. About a third of the yard take a station for the phase, unless you're on it.
 
 **Fights.**
 
@@ -101,13 +102,13 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
 - Putting one down counts as a yard win (saved; +2 respect for a gang member).
 - When you're down to a quarter of your health, he stops: "You're beaten".
 - Walk into another room and he lets you go.
-- About every 1-3 minutes of yard or free time, two inmates go at it. The other side's man is picked first: gang against non-gang.
-- The yard gathers round and cheers. Everyone in the same area within 18 m comes over, but not during count or lights out.
+- About every 4-8 minutes of yard or free time, two inmates go at it. The other side's man is picked first: gang against non-gang.
+- No crowd: the rest of the yard carries on.
 - **The guards:** the nearest guard on his feet (the yard guard or the rover) runs over, through the doors.
   - In an inmate fight he takes the one he reaches to the SHU: marched to the block door, then 150 s in the SHU's second cell. If one was knocked out, he goes for the one standing.
   - If you threw the first punch, he comes for you: the SHU and +30 s on your sentence.
   - He gives up after 35 s, or if you leave the walls.
-- Poses: `characters::BodyPlay` Guard, Punch, Press, PullUp (and Cheer for the crowd); the knocked-out lie as `downed`.
+- Poses: `characters::BodyPlay` Guard, Punch, Press, PullUp (Cheer is unused now); the knocked-out lie as `downed`.
 - Dev: `OUTLAND_DEV_JAIL=x,z` puts you at that spot in the prison's frame once the guard's talk is done, and starts a yard fight 4 s later.
 
 ## Contraband

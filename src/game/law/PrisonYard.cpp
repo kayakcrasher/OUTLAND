@@ -175,7 +175,11 @@ void PrisonYard::plan(PrisonPerson& p, PrisonPhase phase) {
         return;
     }
     const bool meal = phase == PrisonPhase::Breakfast || phase == PrisonPhase::Lunch || phase == PrisonPhase::Dinner;
-    route_to(p, activity(p, phase), meal && changed);
+    // Background: most inmates take one spot for the phase and keep it until the bell (a bench, a
+    // table, the bleachers); only the dealer and the snitch move about between them.
+    PrisonLeg goal = activity(p, phase);
+    if (p.bot != dealer_ && p.bot != snitch_) goal.dwell = settle_seconds;
+    route_to(p, goal, meal && changed);
 }
 
 void PrisonYard::start(Vector3 centre, float yaw, std::uint64_t seed, const Chooser& choose, float hour) {
@@ -365,17 +369,6 @@ bool PrisonYard::start_fight(int a, int b) {
         f->punch = -1;
         f->punch_wait = .4F + random() * .8F;
         f->watching = -1;
-    }
-    // The yard gathers round.
-    const Area where = area_of({at.x, at.z});
-    for (auto& p : people_) {
-        if (p.guard || p.foe != no_foe || p.down > 0 || p.shu > 0 || p.to_shu || p.watching >= 0 || p.held > 0) continue;
-        if (area_of({p.local.x, p.local.z}) != where || Vector3Distance(p.local, at) > 18) continue;
-        if (phase_ == PrisonPhase::LightsOut || phase_ == PrisonPhase::Count) continue;
-        stop_for(p);
-        p.watching = a;
-        const float t = random() * 2 * PI, r = 2.8F + random() * 1.4F;
-        route_to(p, {{at.x + std::cos(t) * r, at.z + std::sin(t) * r}, 0});
     }
     // The nearest guard on his feet comes to break it up.
     PrisonPerson* guard = nullptr;

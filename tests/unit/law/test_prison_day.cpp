@@ -106,7 +106,32 @@ int main() {
     check(rover_mess && rover_cells, "the rover follows them: the mess hall at meals, the cells at night");
     check(game::law::phase_name(PrisonPhase::Yard) == std::string("Yard time"), "names");
 
-    // A yard fight: two go at it, the yard gathers round, a guard breaks it up (or one goes down),
+    // Kept light: in the middle of yard time the background inmates hold their spots (only the
+    // dealer and the snitch walk about).
+    {
+        game::law::PrisonYard y;
+        y.start({0, 0, 0}, 0, 7, {}, 9.9F);
+        for (int k = 0; k < 4; ++k) y.admit(k % 2 == 0, {});
+        y.fight_in(1e9F);
+        for (int t = 0; t < 3000; ++t) y.update(.1F, 10);   // five minutes: everyone has got there
+        std::vector<Vector3> was;
+        for (const auto& p : y.people()) was.push_back(p.local);
+        int walking = 0, moved = 0, background = 0;
+        for (int t = 0; t < 3000; ++t) {
+            y.update(.1F, 10.5F);
+            for (const auto& p : y.people()) if (!p.guard && p.walking && p.bot != y.dealer() && p.bot != y.snitch()) ++walking;
+        }
+        for (std::size_t i = 0; i < was.size(); ++i) {
+            const auto& p = y.people()[i];
+            if (p.guard || p.bot == y.dealer() || p.bot == y.snitch()) continue;
+            ++background;
+            if (std::hypot(p.local.x - was[i].x, p.local.z - was[i].z) > .1F) ++moved;
+        }
+        check(background >= 8 && moved == 0, "background inmates stay at their spots through a phase");
+        check(walking == 0, "...and don't wander");
+    }
+
+    // A yard fight: two go at it, a guard breaks it up (or one goes down),
     // and someone ends up in the SHU or on the ground. Nobody walks through a wall.
     {
         game::law::PrisonYard y;
@@ -117,7 +142,7 @@ int main() {
         check(y.fight_on(), "a fight breaks out in the yard");
         int watchers = 0;
         for (const auto& p : y.people()) if (p.watching >= 0) ++watchers;
-        check(watchers >= 2, "the yard gathers round");
+        check(watchers == 0, "no crowd: the rest of the yard carries on");
         bool guard_coming = false;
         for (const auto& p : y.people()) if (p.guard && p.responding != game::law::PrisonYard::no_foe) guard_coming = true;
         check(guard_coming, "a guard comes running");
@@ -149,7 +174,7 @@ int main() {
     // The player picks a fight: he fights back, and a guard comes for the player.
     {
         game::law::PrisonYard y;
-        y.start({0, 0, 0}, 0, 9, {}, 10);
+        y.start({0, 0, 0}, 0, 21, {}, 10);
         y.fight_in(1e9F);
         for (int t = 0; t < 100; ++t) y.update(.1F, 10);
         const game::law::PrisonPerson* mark = nullptr;

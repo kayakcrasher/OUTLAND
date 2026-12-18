@@ -18,6 +18,10 @@
 // rest work out, sit at the tables or walk. One guard walks the yard; the other follows the inmates
 // (the mess hall at meals, the cell fronts at count and lights out).
 //
+// They are kept light: at each bell an inmate walks to one spot for the phase and stays there (his
+// reps at the weights, a seat at a table, a place on the bleachers) until the next bell. Only the
+// dealer and the snitch wander, and only the two in a fight and the guard who comes for them act.
+//
 // They are NpcSystem bot bodies with ids from first_bot up (like the Chief): the game spawns a body
 // for each and moves it to where update() says; nobody here can be hurt or fights back.
 namespace outland::game::law {
@@ -76,7 +80,9 @@ public:
     static constexpr float run_speed = 3.4F;
     static constexpr float punch_reach = 1.5F;
     // A yard fight: the next one starts this long (seconds) after the last, during yard and free time.
-    static constexpr float fight_every_min = 70, fight_every_max = 160;
+    static constexpr float fight_every_min = 240, fight_every_max = 480;
+    // An inmate in the background stays this long at his spot (the bell moves him sooner).
+    static constexpr float settle_seconds = 1e6F;
     static constexpr float shu_seconds = 150;
     static constexpr int first_bot = 920001;
     static constexpr int max_inmates = 16;
@@ -172,7 +178,7 @@ private:
     bool player_searched_{false};
     int dealer_{-1};
     void pick_dealer();
-    float next_fight_{120};
+    float next_fight_{240};
     float clock_{0};
     Vector3 centre_{};
     float yaw_{0};
