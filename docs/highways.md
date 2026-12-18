@@ -53,7 +53,7 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
 - **The roundabout.** Under the bridge, at the crossing highway's level, a roundabout 40 m across
   its lane (`roundabout_radius`, an 8 m lane), anticlockwise on the map: traffic keeps right and
   turns right into it and out of it. Inside the lane, a 4 m cobbled truck apron (`island_apron`),
-  then the island: a low, mountable kerb and a lawn - a car cutting the corner or a rig's trailer
+  then the island: a low, mountable kerb round the land's own grass - a car cutting the corner or a rig's trailer
   rolls over them instead of hitting a wall. The bridge's two piers on the island (`pier_along`, 20 m
   either side of the crossing) are solid. The crossing highway runs
   into it from both sides, narrowing over its last 50 m to the entry and exit lanes.
@@ -79,8 +79,16 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   gravel shoulder each side on the level roadbed. Near the highways and interchanges the land is
   drawn on a 2 m grid (`TerrainWorld::kRoadResolution`, 64 cells to a 128 m chunk, within 45 m
   of a highway, a slip road, a roundabout or a rest area; elsewhere the usual 5 m), so the land's
-  triangles follow the roadbed's edge instead of cutting up over the asphalt. The retaining walls
-  between the climbing ring and the slip roads run as one continuous sloped wall.
+  triangles follow the roadbed's edge instead of cutting up over the asphalt.
+- **Solid concrete, no grass on it.** The bank between the climbing ring and each slip road is
+  faced in concrete from the ring's verge to the slip road's shoulder, cast in 4 m panels with a
+  coping along the top. Under each end of the bridge the embankment's end is slope-paved in
+  concrete, and wing walls carry the abutment's face out to the slip roads. All of it follows the
+  land as drawn (the highest corner of each 2 m cell: at the foot of a steep bank the drawn
+  triangles stand well above the true height), so no grass shows through, and no grass tufts grow
+  on it (`highways::paved_ground`). The concrete, kerbs and white lines are drawn untextured:
+  raylib's `rlSetTexture(0)` keeps the last texture (the asphalt), which had made them dark brown,
+  so `HighwayRender.cpp` sets the plain white texture instead (`plain_or`).
 - **No grass where a car goes.** Where a slip road tapers into or out of the ring, the gore
   between its edge and the ring's verge is paved (`highways::gore_at`, while the gap is under
   `gore_gap`, 7 m), so the merge is one sheet of asphalt. Grass tufts keep off every carriageway,

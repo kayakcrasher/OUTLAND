@@ -778,6 +778,14 @@ bool paved_ground(float x, float z) {
     for (const auto& i : interchanges()) {
         const float d = std::hypot(x - i.at.x, z - i.at.z);
         if (d >= island_radius && d <= roundabout_radius + roundabout_width * .5F + 1.5F) return true;   // the lane and its apron
+        // The concrete-faced banks between the climbing ring and the slip roads beside it.
+        if (d < slip_reach) {
+            const float lateral = std::abs(r - ring_radius);
+            const float a = std::atan2(z, x) - std::atan2(i.at.z, i.at.x);
+            const float along = std::abs(std::remainder(a, 2 * PI)) * ring_radius;
+            if (along >= roundabout_pad && along <= slip_reach - 10 && lateral >= paved_half + verge - .3F &&
+                lateral <= slip_offset - slip_width * .5F) return true;
+        }
         if (d < slip_reach + 40) for (const auto& slip : i.slips) if (inside(slip.points)) return true;
     }
     for (const auto& rest : rest_areas())
