@@ -175,7 +175,7 @@ inline void register_city_assets(CreatorAssetRegistry& registry) {
         .model_path = "assets/verda/city/civic/pizzeria.glb", .thumbnail_path = "", .footprint = {12.20F, 9.20F, 8.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_supermarket", .name = "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", .category = CreatorAssetCategory::Building,
-        .model_path = "assets/verda/city/civic/supermarket.glb", .thumbnail_path = "", .footprint = {30.80F, 30.60F, 11.80F},
+        .model_path = "assets/verda/city/civic/supermarket.glb", .thumbnail_path = "", .footprint = {39.20F, 36.20F, 11.80F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "city", "downtown"}});
     (void)registry.add({.id = "city_radio_station_popolko", .name = "Radio station - Verda Popolko 98.1 (modular studio, transmitter mast)", .category = CreatorAssetCategory::Building,
         .model_path = "assets/verda/city/civic/radio_station_popolko.glb", .thumbnail_path = "", .footprint = {18.00F, 11.20F, 34.35F},

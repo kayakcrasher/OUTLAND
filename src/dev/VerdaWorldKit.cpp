@@ -2072,12 +2072,14 @@ const std::string clinic_model = "assets/verda/city/civic/clinic.glb";
 
 bool civic_lot(Kit& kit, world::VerdaRegion& region, Vector3 near, float min_distance, float max_distance, float lot_x, float lot_z,
                float half_x, float half_z, float front, float apron, CivicSpot& out,
-               const std::function<bool(const CivicSpot&)>& accept = {}, bool dirt = false, float level = 1.2F) {
+               const std::function<bool(const CivicSpot&)>& accept = {}, bool dirt = false, float level = 1.2F, bool quiet = false) {
     struct Candidate { float score; Vector3 origin; float yaw; };
     std::vector<Candidate> candidates;
     for (const auto& town : region.settlements())
         for (const auto& road : town.roads) {
             if (road.type == world::RoadType::Dirt && !dirt) continue;
+            // quiet: a town street, never a highway, a slip road or a roundabout (a rig backs in off it).
+            if (quiet && (road.type == world::RoadType::Highway || road.type == world::RoadType::Ramp || road.type == world::RoadType::Roundabout)) continue;
             const float length = Vector3Distance(road.start, road.end);
             if (length < 20) continue;
             const Vector3 along = Vector3Normalize(Vector3Subtract(road.end, road.start));
@@ -3883,8 +3885,8 @@ void pizzeria_forecourts(Kit& kit, world::VerdaRegion& region) {
 // ------------------------------------------------------------------ Freŝa
 // The supermarket chain (world/Supermarkets.hpp): one in each of the three biggest cities - Verda
 // City, Roka, Porto Luma - facing a paved street near the middle of town on level ground (city
-// kit civic/supermarket.glb: the shop, its forecourt in front, the loading bay on the front
-// right), a Shop place. The lot must leave the forecourt's mouth clear of parked cars, so a
+// kit civic/supermarket.glb: the shop, its forecourt in front, a driveway down the east side to
+// the loading bay), on a quiet street (a rig backs down the driveway off it), a Shop place. The lot must leave the forecourt's mouth clear of parked cars, so a
 // truck can stand on the street at the loading bay. Built after everything but the woods, so
 // every older piece keeps its id.
 void supermarkets(Kit& kit, world::VerdaRegion& region) {
@@ -3894,8 +3896,8 @@ void supermarkets(Kit& kit, world::VerdaRegion& region) {
         if (!town) continue;
         const bool capital = i == 0;
         CivicSpot spot;
-        if (!civic_lot(kit, region, town->center, capital ? 60 : 20, capital ? 650 : 320, 0, sm::lot_z, sm::lot_half_x, sm::lot_half_z,
-                       sm::front, sm::apron, spot))
+        if (!civic_lot(kit, region, town->center, capital ? 60 : 20, capital ? 650 : 320, sm::lot_x, sm::lot_z, sm::lot_half_x, sm::lot_half_z,
+                       sm::front, sm::apron, spot, {}, false, 1.2F, true))
             continue;
         if (!kit.put(sm::model, spot.origin, spot.yaw)) continue;
         kit.purpose(to_world(spot.origin, spot.yaw, sm::door.x, .3F, sm::door.y), spot.yaw, world::BuildingPurpose::Shop);

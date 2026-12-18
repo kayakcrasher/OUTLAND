@@ -3986,9 +3986,9 @@ def pizzeria_forecourt():
 def supermarket():
     """Freŝa, the island's supermarket chain (modular, one tall storey, enterable; front -Z):
     white cladding over a green plinth, a green fascia with an orange stripe, an open
-    shopfront (real openings, no glass) with sliding doors on the left, open windows all round, and on the right the loading bay - a roller shutter
-    over a raised concrete dock with rubber bumpers and yellow-and-black edges, where the trucks
-    unload. On the roof the chain's mark, a big green apple with a leaf, facing the street. Out
+    shopfront (real openings, no glass) with sliding doors on the left, open windows all round, and round the east side a driveway to the loading
+    bay - a roller shutter over a raised concrete dock in an annex on the stockroom's back, facing
+    the street, so a rig backs straight down the driveway onto it. On the roof the chain's mark, a big green apple with a leaf, facing the street. Out
     front a forecourt with parking bays and a trolley shelter. Inside: produce crates by the
     door, a bakery counter, four double-sided aisles of shelves, a wall of fridges at the back,
     three checkouts with belts and tills; behind a wall on the right, the stockroom off the
@@ -4026,15 +4026,15 @@ def supermarket():
     # fire door at the back of the shop and one out of the stockroom.
     front = [(-13.6, -10.4, slab, 2.7),          # the sliding doors
              (-14.6, -13.8, .5, 4.4), (-10.2, 6.8, .5, 4.4),   # the glass
-             (9.0, 13.6, 1.2, 5.0)]               # the loading bay (its shutter, over the dock)
+             (9.6, 13.4, 1.3, 3.4)]               # the stockroom's window
     # Every window is a real opening (no glass), to look out of and shoot out of, as at La Ringo:
     # the shopfront's, high ones along the west side over the produce and the bakery, clerestories
     # over the fridges at the back, and the stockroom's on the east side and at the back.
     west_w = [(z0, z1, 1.9, 4.4) for z0, z1 in ((-9.6, -6.6), (-5.0, -1.4), (.2, 3.8), (5.4, 9.6))]
-    back_w = [(x0, x1, 2.9, 4.6) for x0, x1 in ((-12.4, -8.0), (-3.6, .4), (2.2, 6.4))] + [(12.0, 14.2, 1.3, 3.4)]
+    back_w = [(x0, x1, 2.9, 4.6) for x0, x1 in ((-12.4, -8.0), (-3.6, .4), (2.2, 6.4))]
     east_w = [(z0, z1, 1.3, 3.4) for z0, z1 in ((-7.6, -4.2), (-1.6, 1.6), (4.2, 7.6))]
     wall_with_openings(b, 'x', -d, (-w, w), height, t, front, "cladding", "plaster", -1)
-    wall_with_openings(b, 'x', d, (-w, w), height, t, [(-6.0, -4.8, slab, 2.3), (10.0, 11.2, slab, 2.3)] + back_w, "cladding", "plaster", +1)
+    wall_with_openings(b, 'x', d, (-w, w), height, t, [(-6.0, -4.8, slab, 2.3), (12.0, 14.2, slab, 2.6)] + back_w, "cladding", "plaster", +1)
     wall_with_openings(b, 'z', -w, (-d + t, d - t), height, t, west_w, "cladding", "plaster", -1)
     wall_with_openings(b, 'z', w, (-d + t, d - t), height, t, east_w, "cladding", "plaster", +1)
     opening_trim(b, 'x', -d, -1, [o for o in front if o[3] < 4.5 and o[2] > .3], "green")
@@ -4043,12 +4043,11 @@ def supermarket():
     opening_trim(b, 'z', w, 1, east_w, "green")
     for x in (-8.0, -4.6, -1.2, 2.2, 5.0):                                        # slim posts in the open shopfront
         b.solid((x - .06, .5, -d - .02), (x + .06, 4.4, -d + t), "green")
-    b.solid((9.0, 1.2, -d + .1), (13.6, 5.0, -d + .16), "shutter")                # the shutter, down
     # The stockroom wall, a doorway through it at the back.
     wall_with_openings(b, 'z', store_x, (-d + t, d - t), height, .2, [(6.4, 8.2, slab, 2.4)], "plaster", "plaster", +1)
     b.box((-w + t, 0, -d + t), (w - t, slab, d - t), {'+y': "floor", '-y': "plaster"})
     b.box((-w - .3, height - .25, -d - .3), (w + .3, height, d + .3), {'+y': "roof", '-y': "plaster", '+x': "green", '-x': "green", '+z': "green", '-z': "green"})
-    plinth_skirt(b, w, d, .45, "plinth", front_doors=[(-13.6, -10.4)], back_doors=[(-6.0, -4.8), (10.0, 11.2)])
+    plinth_skirt(b, w, d, .45, "plinth", front_doors=[(-13.6, -10.4)], back_doors=[(-6.0, -4.8), (12.0, 14.2)])
     # The fascia: green, an orange stripe along its foot, a parapet over it.
     b.solid((-w - .35, height - 1.3, -d - .35), (w + .35, height - .25, -d - .3), "green")
     b.solid((-w - .4, height - 1.45, -d - .42), (w + .4, height - 1.3, -d - .3), "orange")
@@ -4077,16 +4076,40 @@ def supermarket():
     b.solid((-.07, cy + r * .78, cz - .02), (.07, cy + r + .5, cz + .1), "card")      # the stalk
     b.solid((.1, cy + r + .2, cz - .02), (1.1, cy + r + .55, cz + .1), "leaf")       # the leaf
     b.solid((-1.3, cy + .6, cz - .03), (-.6, cy + 1.2, cz), "white")                 # the shine
-    # The loading bay: a concrete dock under the shutter, bumpers, hazard edges, a lamp over it.
-    dz0 = -d - 2.4
-    b.box((8.6, 0, dz0), (14.0, 1.2, -d), {'+y': "concrete", '-z': "hazard", '+x': "concrete", '-x': "concrete", '+z': "concrete", '-y': "concrete"})
-    for x in (9.4, 13.2):
-        b.solid((x - .25, .3, dz0 - .2), (x + .25, 1.0, dz0), "dark")
-    b.solid((8.75, 1.2, -d - .02), (9.0, 5.0, -d + .02), "hazard")
-    b.solid((13.6, 1.2, -d - .02), (13.85, 5.0, -d + .02), "hazard")
-    b.solid((10.9, 5.2, -d - .5), (11.7, 5.4, -d), "light")
+    # The loading bay, round the side: a driveway down the east side from the street to a dock at
+    # its far end, in a loading annex on the stockroom's back, its shutter facing the street - a
+    # rig pulls past on the street and backs straight down the driveway onto the dock.
+    ax0, ax1, az0, az1, ah = 9.0, 23.6, d, d + 6.0, 5.4
+    wall_with_openings(b, 'x', az0, (w, ax1), ah, t, [(16.4, 22.4, 1.2, 5.0)], "cladding", "plaster", -1)
+    wall_with_openings(b, 'z', ax1, (az0, az1), ah, t, [(13.2, 15.4, 1.4, 3.4)], "cladding", "plaster", +1)
+    wall_with_openings(b, 'x', az1, (ax0, ax1), ah, t, [], "cladding", "plaster", +1)
+    wall_with_openings(b, 'z', ax0, (az0 + t, az1), ah, t, [], "cladding", "plaster", -1)
+    opening_trim(b, 'z', ax1, 1, [(13.2, 15.4, 1.4, 3.4)], "green")
+    b.box((ax0, 0, az0), (ax1, slab, az1), {'+y': "concrete", '-y': "plaster"})
+    b.box((ax0 - .2, ah - .25, az0 - .2), (ax1 + .2, ah, az1 + .2), {'+y': "roof", '-y': "plaster", '+x': "green", '-x': "green", '+z': "green", '-z': "green"})
+    b.solid((w, ah - 1.0, az0 - .35), (ax1 + .2, ah - .25, az0 - .3), "green")          # its fascia
+    b.solid((w, ah - 1.12, az0 - .42), (ax1 + .2, ah - 1.0, az0 - .3), "orange")
+    b.solid((ax0, 0, az0), (ax1, .45, az0 + .05), "plinth")
+    b.solid((16.4, 1.2, az0 + .1), (22.4, 5.0, az0 + .16), "shutter")               # the shutter, down
+    b.solid((16.2, 1.2, az0 - .02), (16.4, 5.0, az0 + .02), "hazard")
+    b.solid((22.4, 1.2, az0 - .02), (22.6, 5.0, az0 + .02), "hazard")
+    b.solid((18.9, 5.05, az0 - .5), (19.9, 5.2, az0), "light")                      # the dock lamp
+    b.box((16.4, 0, az0 + .3), (22.4, 1.2, az0 + 3.0), {'+y': "concrete", '-z': "concrete", '+x': "concrete", '-x': "concrete", '+z': "concrete", '-y': "concrete"})   # the loading floor inside
+    dz0 = az0 - 2.4
+    b.box((16.0, 0, dz0), (22.8, 1.2, az0), {'+y': "concrete", '-z': "hazard", '+x': "concrete", '-x': "concrete", '+z': "concrete", '-y': "concrete"})   # the dock
+    b.solid((16.4, 1.2, dz0), (22.4, 1.23, dz0 + 1.2), "steel")                     # the leveller plate
+    for x in (17.0, 21.8):                                                        # rubber bumpers
+        b.solid((x - .3, .3, dz0 - .25), (x + .3, 1.05, dz0), "dark")
     for k in range(4):                                                            # steps up onto the dock
-        b.solid((14.0, 0, dz0 + .2 + k * .0), (14.9, .3 * (k + 1), -d - .2 - k * .45), "concrete")
+        b.solid((22.8, 0, dz0 + .2 + k * .45), (23.5, .3 * (k + 1), az0), "concrete")
+    # The driveway: asphalt from the street to the dock, a white edge line, yellow guide lines to
+    # back down between, and a hatched box in front of the dock.
+    fz0 = -d - 8.0
+    b.solid((w, 0, fz0), (ax1, .05, dz0), "asphalt")
+    b.solid((ax1 - .3, .05, fz0 + .3), (ax1 - .18, .06, dz0), "line")
+    for x in (16.2, 22.6):
+        b.solid((x - .08, .05, fz0 + 4.0), (x + .08, .06, dz0 - .3), "yellow")
+    b.solid((16.2, .05, dz0 - 4.0), (22.6, .055, dz0 - .3), "hazard")
     # The forecourt: asphalt, parking bays nose to the shop, a walk along the front.
     fz = -d - 8.0
     b.solid((-w, 0, fz), (w, .05, -d), "asphalt")
@@ -9090,7 +9113,7 @@ def kit():
     add("props/armo_shirt.glb", armo_shirt_folded(), "city_armo_shirt", "Armo shirt, folded", "BuildingPart", .32, .24, .06)
     add("civic/pizzeria_forecourt.glb", pizzeria_forecourt(), "city_pizzeria_forecourt", "Picolando - the front: sidewalk, walkway to the door, the delivery cars' lay-by", "Road", 17.2, 7.0, .77)
     add("civic/pizzeria.glb", pizzeria(), "city_pizzeria", "Picolando - pizzeria (modular, enterable, the giant pizza on the roof)", "Building", 12.2, 9.2, 8.8)
-    add("civic/supermarket.glb", supermarket(), "city_supermarket", "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", "Building", 30.8, 30.6, 11.8)
+    add("civic/supermarket.glb", supermarket(), "city_supermarket", "Freŝa - supermarket (modular, enterable, loading bay, the apple on the roof)", "Building", 39.2, 36.2, 11.8)
     for style, name in (("popolko", "Verda Popolko 98.1"), ("kantrio", "Radio Sovaĝejo 102.5"), ("roko", "Espera Roko 105.9"), ("disko", "Luma Disko 94.3")):
         mast = RADIO_STYLES[style]["mast"]
         add(f"civic/radio_station_{style}.glb", radio_station(style), f"city_radio_station_{style}",

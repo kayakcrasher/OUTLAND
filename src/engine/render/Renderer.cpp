@@ -3369,10 +3369,10 @@ void Renderer::run() {
                                     if(m.id=="freight_yard_"+town.id) at=m.position;
                                 haul_world.towns.push_back({town.name,graph.nearest(at).point,-1});
                             }
-                            // Freŝa's supermarkets: the drop is on the street at the loading bay.
+                            // Freŝa's supermarkets: the drop is in the driveway, backed onto the loading dock.
                             fresa_stores=world::supermarkets::find(verda_region);
                             for(const auto& store:fresa_stores)
-                                haul_world.supermarkets.push_back({store.name,graph.nearest(store.unload_point()).point,-1,store.index});
+                                haul_world.supermarkets.push_back({store.name,store.unload_point(),-1,store.index});
                             for(std::size_t i=0;i<ranches.ranches().size();++i) {
                                 const auto& r=ranches.ranches()[i];
                                 haul_world.ranches.push_back({std::string(r.spec->name),graph.nearest(world::ranches::load_frame(r.frame).at(world::ranches::chute.x,-3)).point,static_cast<int>(i)});
