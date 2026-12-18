@@ -193,6 +193,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     if(seated) {
         // Sitting at a wheel: thighs level, shins down to the pedals, a slight lean back.
         left_thigh=right_thigh=1.45F;left_flex=right_flex=1.4F;
+        // Feet reach the pedals ahead of the knees. Passengers keep their feet below them.
+        if(!body.lap && !body.ride) {left_thigh=right_thigh=1.87F;left_flex=right_flex=1.15F;}
         lean=-.08F;
         // Astride a motorcycle: the thighs angled down along the tank, the shins back to the pegs,
         // leaning forward over the bars.

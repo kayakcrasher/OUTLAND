@@ -1,3 +1,4 @@
+#include "outland/game/vehicles/Cabin.hpp"
 #include "outland/game/vehicles/VehicleRenderer.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include <algorithm>
@@ -242,9 +243,16 @@ void VehicleRenderer::camera(Camera3D &camera, const VehicleSystem &system,
         // From the driver's eyes: over the seat, a hand forward of it; the look controls turn the
         // head (orbit) and tip it (pitch). The body's own faces are back-facing from inside, so the
         // cab doesn't block the windscreen.
-        const float heading = v->yaw * DEG2RAD, yaw = (v->yaw + orbit) * DEG2RAD;
+        const float yaw = (v->yaw + orbit) * DEG2RAD;
         const float look = std::clamp(-.06F + pitch * .45F, -.9F, .7F);
-        const Vector3 eye = Vector3Add(system.seat(region), {std::sin(heading) * .35F * scale, .6F * scale, std::cos(heading) * .35F * scale});
+        Vector3 local=d->seat;
+        local.z+=.35F;
+        local.y+=.6F;
+        if(!d->two_wheeled()) local.y=std::min(local.y,game::vehicles::cabin(*d).roof-.17F);
+        local.y+=(a->vehicle.wheel-1)*d->wheel_radius;
+        local=Vector3Transform(local,MatrixRotateZ(v->roll*DEG2RAD));
+        local=Vector3Transform(local,MatrixRotateX(-v->pitch*DEG2RAD));
+        const Vector3 eye=VehicleSystem::world_point(local,a->position,v->yaw,scale);
         camera.position = eye;
         camera.target = Vector3Add(eye, {std::sin(yaw) * std::cos(look) * 10, std::sin(look) * 10, std::cos(yaw) * std::cos(look) * 10});
         camera.up = {0, 1, 0};

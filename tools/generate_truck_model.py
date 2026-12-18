@@ -108,7 +108,7 @@ def build():
 def wheel():
     """A 1 m tyre (x -0.25..0.25) with a hub, tread at y = 0, axle along X through y = 0.5."""
     positions, normals, colours, indices = [], [], [], []
-    segments = 14
+    segments = 24
 
     def ring(radius, x, colour, outward):
         start = len(positions)
@@ -125,22 +125,32 @@ def wheel():
             indices.extend([a + i, b + i, b + j, a + i, b + j, a + j])
 
     tyre = (26, 26, 28)
-    hub = (170, 172, 176)
-    outer_l, outer_r = ring(.5, -.25, tyre, True), ring(.5, .25, tyre, True)
-    strip(outer_l, outer_r)
-    strip(outer_r, outer_l)  # both windings: the tread shows from any side
-    for x in (-.25, .25):
-        rim = ring(.5, x, tyre, False)
-        hub_ring = ring(.3, x * 1.02, hub, False)
-        strip(rim, hub_ring)
-        strip(hub_ring, rim)
+    # Separate vertices at material boundaries keep rubber off the alloy face.
+    alloy, lip, recess = (165, 174, 181), (216, 222, 226), (39, 43, 48)
+    strip(ring(.5, .20, tyre, True), ring(.5, -.20, tyre, True))
+    for sign in (-1, 1):
+        def band(r0, x0, c0, r1, x1, c1):
+            a, b = ring(r0, sign*x0, c0, False), ring(r1, sign*x1, c1, False)
+            strip(b, a) if sign > 0 else strip(a, b)
+        band(.5, .20, tyre, .465, .245, (47, 48, 51))
+        band(.465, .245, (47, 48, 51), .335, .25, tyre)
+        band(.335, .25, lip, .292, .253, alloy)
+        band(.292, .253, recess, .105, .246, recess)
+        # Six tapered spokes, a dark centre boss and a bright axle cap.
+        inner = ring(.095, sign*.255, alloy, False)
+        outer = ring(.30, sign*.255, lip, False)
+        for i in range(0, segments, 4):
+            a, b = (inner, outer) if sign > 0 else (outer, inner)
+            indices.extend([a+i, b+i, b+i+1, a+i, b+i+1, a+i+1])
+        band(.115, .257, alloy, .078, .258, (86, 93, 104))
+        cap = ring(.078, sign*.258, lip, False)
         centre = len(positions)
-        positions.append((x * 1.04, .5, 0))
-        normals.append((1 if x > 0 else -1, 0, 0))
-        colours.append(hub + (255,))
+        positions.append((sign*.26, .5, 0))
+        normals.append((sign, 0, 0))
+        colours.append(alloy + (255,))
         for i in range(segments):
-            j = (i + 1) % segments
-            indices.extend([centre, hub_ring + i, hub_ring + j, centre, hub_ring + j, hub_ring + i])
+            a, b = cap+i, cap+(i+1)%segments
+            indices.extend([centre, a, b] if sign > 0 else [centre, b, a])
     return positions, normals, colours, indices
 
 

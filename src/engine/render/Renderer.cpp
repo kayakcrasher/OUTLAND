@@ -1,3 +1,4 @@
+#include "outland/game/vehicles/Cabin.hpp"
 #include "outland/platform/Runtime.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/engine/render/Renderer.hpp"
@@ -8752,6 +8753,32 @@ void Renderer::run() {
 
         draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach);
         double sub_t2=GetTime();
+        // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
+        const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
+                                   const std::string& id,const characters::AnimationController* anim,
+                                   characters::BodyPose body,bool hat=false) {
+            const float scale=asset.size.x/type.width;
+            const auto cab=game::vehicles::cabin(type);
+            const int index=vehicles.find(asset.id);
+            rlPushMatrix();
+            rlTranslatef(asset.position.x,asset.position.y,asset.position.z);
+            rlRotatef(asset.rotation_y,0,1,0);
+            if(index>=0) {
+                const auto& state=vehicles.vehicles()[static_cast<std::size_t>(index)];
+                rlRotatef(-state.pitch,1,0,0);
+                rlRotatef(state.roll,0,0,1);
+            }
+            rlTranslatef(0,(asset.vehicle.wheel-1)*type.wheel_radius*scale,0);
+            const Vector2 limits{cab.floor*scale+.015F,cab.roof*scale-(hat ? .17F : .035F)};
+            const Vector3 origin{type.seat.x*scale,type.seat.y*scale-.82F,type.seat.z*scale};
+            body.seated=true;
+            if(anim) {
+                characters::HeldGun crown;
+                character_renderer.draw(id,origin,0,1,anim,body,hat ? &crown : nullptr,limits);
+                if(hat && crown.hat) draw_cowboy_hat(crown);
+            } else character_renderer.draw_player(origin,0,body,limits);
+            rlPopMatrix();
+        };
         // Bus drivers at the wheel, drawn before the buses so their tinted glass lies over them.
         if(bus_line.running()) for(std::size_t i=0;i<bus_line.buses().size() && i<bus_drivers.size();++i) {
             const auto& bus=bus_line.buses()[i];
@@ -8759,10 +8786,7 @@ void Renderer::run() {
             const auto* asset=vehicles.asset(verda_region,bus.vehicle);
             const auto* type=asset ? vehicles.definition(*asset) : nullptr;
             if(!asset || !type) continue;
-            const float scale=asset->size.x/type->width;
-            const auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,scale);
-            characters::BodyPose sitting;sitting.seated=true;
-            character_renderer.draw(bus.driver,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&bus_drivers[i],sitting);
+            draw_driver(*asset,*type,bus.driver,&bus_drivers[i],{});
         }
         // The people on the buses (seated, two by two down the aisle) and those waiting at the stops.
         if(bus_line.running()) {
@@ -9026,13 +9050,8 @@ void Renderer::run() {
                 const auto* asset=vehicles.asset(verda_region,seated[i].first);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(!asset || !type || seated[i].second.first.empty() || Vector3DistanceSqr(asset->position,camera.position)>110*110) continue;
-                const float scale=asset->size.x/type->width;
-                const auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,scale);
-                characters::BodyPose sitting;sitting.seated=true;
                 ranch_seats[i].advance(characters::AnimationAction::Idle,dt,0);
-                characters::HeldGun crown;
-                character_renderer.draw(seated[i].second.first,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&ranch_seats[i],sitting,&crown);
-                if(crown.hat && seated[i].second.second) draw_cowboy_hat(crown);
+                draw_driver(*asset,*type,seated[i].second.first,&ranch_seats[i],{},seated[i].second.second);
             }
         }
         // Everyone else at a wheel, drawn before the cars so the glass lies over them: residents
@@ -9046,15 +9065,6 @@ void Renderer::run() {
             for(const auto& d:pizza_fleet.seats()) taken.insert(d.vehicle);
             const std::string mine=vehicles.driver() ? vehicles.driver()->id : std::string();
             car_seat_pose.advance(characters::AnimationAction::Idle,dt,0);
-            // Where a sitting body's hips go: the seat, low enough that the head clears the roof
-            // (a car's seat height is set for the driver's eyes and the camera, not a body). A
-            // seated body's head is about 1.4 m over the hips' mark.
-            const auto car_hips=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type) {
-                const float scale=asset.size.x/type.width;
-                Vector3 local=type.seat;
-                if(!type.two_wheeled()) local.y=std::min(local.y,type.height-1.42F/scale);   // (a motorcycle has no roof)
-                return game::vehicles::VehicleSystem::world_point(local,asset.position,asset.rotation_y,scale);
-            };
             // A motorcycle's rider: astride, banked with the bike into its turn (the bike leans about
             // its tyres' contact, so the hips swing out sideways with it).
             const auto astride=[&](const std::string& vehicle,const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
@@ -9077,7 +9087,11 @@ void Renderer::run() {
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(!asset || !type || asset->vehicle.destroyed || Vector3DistanceSqr(asset->position,camera.position)>90*90) return;
                 if(asset->vehicle.mods[9]>=2) return;   // limo tint: nobody sees in
-                auto seat=car_hips(*asset,*type);
+                if(!type->two_wheeled()) {
+                    draw_driver(*asset,*type,character,&car_seat_pose,{});
+                    return;
+                }
+                auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,asset->size.x/type->width);
                 characters::BodyPose sitting;sitting.seated=true;
                 astride(vehicle,*asset,*type,seat,sitting);
                 character_renderer.draw(character,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&car_seat_pose,sitting);
@@ -9107,14 +9121,16 @@ void Renderer::run() {
                 const auto* asset=vehicles.asset(verda_region,mine);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(asset && type && asset->vehicle.mods[9]<2) {
-                    auto seat=car_hips(*asset,*type);
                     const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
                     const bool uniform=game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
                     character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
                     characters::BodyPose body;body.seated=true;
-                    astride(mine,*asset,*type,seat,body);
                     body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
-                    character_renderer.draw_player({seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y*DEG2RAD,body);
+                    if(type->two_wheeled()) {
+                        auto seat=vehicles.seat(verda_region);
+                        astride(mine,*asset,*type,seat,body);
+                        character_renderer.draw_player({seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y*DEG2RAD,body);
+                    } else draw_driver(*asset,*type,{},nullptr,body);
                 }
             }
         }

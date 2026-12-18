@@ -44,6 +44,17 @@ def interior(box, w, z_front, z_rear, floor, seat_rows):
         box(-w + .12, w - .12, floor + .28, floor + .75, z0 - .08, z0 + .06, SEAT)
 
 
+def cab_trim(box, w, front, split, window_end, sill, paint):
+    # Frame the glazing and give the doors a visible handle and rubber waist seal.
+    for side in (-1, 1):
+        box(side*(w-.075), side*(w-.045), sill, 1.94, split, split+.09, paint)
+        box(side*(w-.08), side*(w-.04), sill, sill+.045, split, window_end, BLACK)
+        box(side*w, side*(w+.022), sill-.15, sill-.10, split+.12, split+.30, BLACK)
+        box(side*w, side*(w+.018), .38, sill-.04, split+.045, split+.063, paint)
+    for y in (.67, .77, .87):
+        box(-.46, .46, y, y+.022, front+.012, front+.021, CHROME)
+
+
 def nose(box, w, front, paint_dark, lamps_y=.6, grille=(.5, .76)):
     box(-w - .02, w + .02, .3, .44, front, front + .1, CHROME)
     box(-.5, .5, grille[0], grille[1], front - .02, front + .01, BLACK)
@@ -152,6 +163,7 @@ def van():
         box(side * (w - .1), side * (w - .05), 1.0, 1.95, 1.9, 1.98, white)
         box(side * w, side * (w + .14), 1.25, 1.4, 1.85, 1.95, BLACK)       # mirrors
         box(side * (w - .02), side * (w + .05), .2, .32, rear + .4, front - .6, BLACK)
+    cab_trim(box, w, front, split, 1.95, 1.04, grey)
     # The cargo box, a green band and a lighter roof.
     box(-w, w, .3, 2.55, rear, split, white)
     box(-w - .01, w + .01, 1.3, 1.6, rear + .05, split - .05, green)
@@ -194,6 +206,7 @@ def flatbed():
         box(x - .1, x + .1, .5, .9, rear + .1, rear + .3, BLACK)            # rear mudflaps
     arches(box, w, (1.95, -1.9), top=.72)
     nose(box, w, front, cab_dark, lamps_y=.8, grille=(.6, .98))
+    cab_trim(box, w, front, split, 2.25, 1.1, cab_dark)
     tail(box, w, rear, y=.66)
     return truck.glb(kit.mesh(), "verda_platformo", True)
 
