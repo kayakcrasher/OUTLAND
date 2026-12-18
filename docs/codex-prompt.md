@@ -14,6 +14,8 @@ You are joining **OUTLAND** (`kayakcrasher/OUTLAND`), an offline 3D open-world s
 
 ## Read first (do not edit)
 
+0. `AGENTS.md`: the hard rules for Codex in this repo. They override anything below.
+
 1. `README.md`, `CONTRIBUTING.md` — standards, including the AI-assisted contribution rules.
 2. `docs/architecture/PROJECT_STRUCTURE.md` — engine / gameplay / world / rendering / platform separation. Keep it.
 3. `wiki/Canon-Register.md` and `docs/verda-lore.md` if your project touches people, places, history or names.
