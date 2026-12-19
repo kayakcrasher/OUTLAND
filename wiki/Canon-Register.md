@@ -82,7 +82,8 @@ campaign outcome rather than fixed history.
 
 The following details remain undefined:
 
-- Exact purpose of the experiment.
+- Detailed objectives and institutional
+  design of the experiment.
 - Date of formal independence.
 - First national government.
 - Original founding population.
@@ -247,4 +248,32 @@ See [[Marĉaj Ranoj|Marcaj-Ranoj]].
   unresolved.
 
 See [[Montaj Lupoj|Montaj-Lupoj]].
+
+## Established founding mission
+
+- The 1946 founding mission was
+  a classified joint American-Soviet
+  experimental undertaking.
+- Its purpose was a synthesis
+  of the two founding systems.
+- The island was selected for
+  geographical isolation and
+  limited international attention.
+- The mission included ambitious
+  Soviet-style central planning.
+- La Ringa was its first major
+  infrastructure project.
+- The wider development programme
+  remained unfinished following
+  international abandonment.
+- La Ringa remains familiar to
+  Verdans despite its unusual
+  characteristics to outsiders.
+
+The official mission name, precise
+economic arrangements and original
+government structure remain undefined.
+
+See [[The Founding Experiment|La-Eksperimento]]
+and [[La Ringa|La-Ringa]].
 

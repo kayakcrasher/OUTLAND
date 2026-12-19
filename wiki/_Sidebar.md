@@ -33,6 +33,9 @@
 
 **National History and Brotherhoods**
 
+- [[The Founding Experiment|La-Eksperimento]]
+- [[La Ringa|La-Ringa]]
+
 - [[Canon Register|Canon-Register]]
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]

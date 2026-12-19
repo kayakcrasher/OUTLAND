@@ -15,6 +15,28 @@ language, providing a neutral linguistic
 foundation for settlers from different
 national and cultural backgrounds.
 
+## The classified founding mission
+
+The founding experiment was a
+classified joint undertaking
+intended to synthesize American
+and Soviet systems.
+
+The remote island was selected
+to minimize international attention.
+
+An ambitious programme of
+Soviet-style central planning
+began with the construction
+of La Ringa, the first major
+infrastructure project.
+
+The wider programme remained
+unfinished following abandonment.
+
+See [[The Founding Experiment|La-Eksperimento]]
+and [[La Ringa|La-Ringa]].
+
 ## The founding population
 
 The original population consisted
