@@ -40,6 +40,9 @@ private:
     struct PoseKey { AnimationAction action; double cycle; float speed; double elapsed; float metres; BodyPose body; };
     static bool same_pose(const PoseKey& a,const PoseKey& b) {
         const auto& p=a.body;const auto& q=b.body;
+#ifdef OUTLAND_WATERFRONT
+        if(p.rowing!=q.rowing || p.reach!=q.reach || p.dip!=q.dip) return false;
+#endif
         return a.action==b.action && a.cycle==b.cycle && a.speed==b.speed && a.elapsed==b.elapsed && a.metres==b.metres &&
             p.hold==q.hold && p.style==q.style && p.aim_pitch==q.aim_pitch && p.crouch==q.crouch && p.stock==q.stock &&
             p.support==q.support && p.seated==q.seated && p.ride==q.ride && p.lap==q.lap && p.skydive==q.skydive && p.hang==q.hang && p.body_pitch==q.body_pitch &&

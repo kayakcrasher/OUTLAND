@@ -1,3 +1,6 @@
+#ifdef OUTLAND_WATERFRONT
+#include "outland/game/waterfront/Rowing.hpp"
+#endif
 #include "outland/assets/RaylibContract.hpp"
 #include "outland/characters/SkeletalGait.hpp"
 #include <raymath.h>
@@ -239,6 +242,9 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         // Feet reach the pedals ahead of the knees. Passengers keep their feet below them.
         if(!body.lap && !body.ride) {left_thigh=right_thigh=1.87F;left_flex=right_flex=1.15F;}
         lean=-.08F;
+#ifdef OUTLAND_WATERFRONT
+        if(body.rowing) lean=.04F+.22F*body.reach;
+#endif
         // Astride a motorcycle: the thighs angled down along the tank, the shins back to the pegs,
         // leaning forward over the bars.
         if(body.ride) {left_thigh=right_thigh=.95F;left_flex=right_flex=1.6F;lean=.28F;}
@@ -274,7 +280,11 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const int left_arm=find("LeftArm"),right_arm=find("RightArm");
     const int left_fore=find("LeftForeArm"),right_fore=find("RightForeArm");
     const int left_hand=find("LeftHand"),right_hand=find("RightHand");
-    const bool can_hold=armed && left_arm>=0 && right_arm>=0 && left_fore>=0 && right_fore>=0 && left_hand>=0 && right_hand>=0;
+    bool use_hands=armed;
+#ifdef OUTLAND_WATERFRONT
+    use_hands=use_hands || (seated && body.rowing);
+#endif
+    const bool can_hold=use_hands && left_arm>=0 && right_arm>=0 && left_fore>=0 && right_fore>=0 && left_hand>=0 && right_hand>=0;
     const auto aim=Vector3Normalize(Vector3Add(Vector3Scale(forward,std::cos(rod_angle)),Vector3Scale(up,std::sin(rod_angle))));
     const auto gun_up=Vector3Normalize(Vector3Subtract(Vector3Scale(up,std::cos(rod_angle)),Vector3Scale(forward,std::sin(rod_angle))));
     // Each hand: where its wrist goes, where its fingers point (round the grip), where its palm faces.
@@ -300,6 +310,16 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         if((lp>=0 && !build(lp)) || (rp>=0 && !build(rp))) return false;
         const auto left_shoulder=placed(left_arm),right_shoulder=placed(right_arm);
         Vector3 origin,right_hold,left_hold;
+#ifdef OUTLAND_WATERFRONT
+        if(body.rowing) {
+            const auto handle=game::waterfront::shaft({body.reach,body.dip},1,-.55F);
+            origin=pose_[hips].translation;
+            right_hold=metres_at(origin,handle.x,handle.y-.62F,handle.z+.25F);
+            left_hold=metres_at(origin,-handle.x,handle.y-.62F,handle.z+.25F);
+            left_fingers=right_fingers=mix(0,-.25F,1);
+            left_palm=right_palm=Vector3Scale(up,-1);
+        } else
+#endif
         if(body.hold==BodyHold::Pistol) {
             // Both arms out, the gun at chin height in front of the chest; the left hand cups the right.
             const auto middle=Vector3Lerp(left_shoulder,right_shoulder,.5F);
@@ -455,6 +475,12 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             // A driver's hands rest on the wheel, turning it a little now and then.
             if(seated && (left_upper || right_upper)) angle=.85F+.05F*std::sin(time*.7F+(left_upper ? 0 : 2));
             if(seated && (left_lower || right_lower)) angle=.75F;
+#ifdef OUTLAND_WATERFRONT
+            if(seated && body.rowing) {
+                if(left_upper || right_upper) angle=.56F+.49F*body.reach;
+                if(left_lower || right_lower) angle=1.05F-.55F*body.reach;
+            }
+#endif
             if(seated && body.ride && (left_upper || right_upper)) angle=.7F;   // out to the handlebars
             if(seated && body.ride && (left_lower || right_lower)) angle=.45F;
             // Not driving: the hands rest in the lap.

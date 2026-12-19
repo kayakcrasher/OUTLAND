@@ -91,6 +91,9 @@ bool LootSave::save(const ItemRegistry &registry, const LootSnapshot &state,
         out << "AQUARIUM " << std::quoted(state.economy.aquarium) << '\n';
     if(!state.economy.wearing.empty() || !state.economy.hat.empty())
         out << "WEARING " << std::quoted(state.economy.wearing) << ' ' << std::quoted(state.economy.hat) << '\n';
+#ifdef OUTLAND_WATERFRONT
+    if (!waterfront::write(out,state.economy.fishery,state.economy.cars)) out.setstate(std::ios::failbit);
+#endif
     out << "END\n";
     out.flush();
     bool good = out.good();
@@ -122,6 +125,9 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
         return fail();
     parsed.mode = static_cast<GameMode>(mode);
     if(parsed.mode != GameMode::Explore) parsed.economy.money=0;
+#ifdef OUTLAND_WATERFRONT
+    bool fishery=false;
+#endif
     bool cash = false;
     bool bag = false, weapons = false, next = false, end = false;
     int count = 0;
@@ -202,6 +208,11 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
             if(version!=2 || !parsed.economy.aquarium.empty() || !(input >> std::quoted(parsed.economy.aquarium))) return fail();
         } else if (token == "WEARING") {
             if(version!=2 || !(input >> std::quoted(parsed.economy.wearing) >> std::quoted(parsed.economy.hat))) return fail();
+#ifdef OUTLAND_WATERFRONT
+        } else if (token == "FISHERY") {
+            if (version!=2 || fishery || !waterfront::read(input,parsed.economy.fishery,parsed.economy.cars)) return fail();
+            fishery=true;
+#endif
         } else if (token == "END") {
             end = true;
             break;
