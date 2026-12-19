@@ -38,6 +38,7 @@
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[The Five Brotherhoods|Five-Brotherhoods]]
 - [[La Verda Mano|La-Verda-Mano]]
+- [[Montaj Lupoj|Montaj-Lupoj]]
 - [[Marĉaj Ranoj|Marcaj-Ranoj]]
 - [[Uncle Dario|Uncle-Dario]]
 - [[Ĉefo Marko Forta|Marko-Forta]]

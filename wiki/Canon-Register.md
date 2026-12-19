@@ -146,3 +146,24 @@ Territorial thresholds and detailed campaign
 mechanics remain unresolved.
 
 See [[La Vojo de Totaleco]].
+
+## Established Urban and Political History
+
+- Rural poverty drove migration into
+  cities throughout Verda.
+- Rural migrants helped build Verda's
+  urban working-class communities.
+- Rapid urban growth contributed to
+  the conditions of the Years of Lead.
+- International abandonment left Verda
+  without a clear national direction.
+- Weak government and declining state
+  authority contributed to the conflict.
+- Montaj Lupoj emerged among rural
+  migrants and Espera-born residents.
+- Espera became the Wolves' principal
+  economic interest and urban stronghold.
+- Mountain culture is not synonymous
+  with membership in Montaj Lupoj.
+
+See [[Montaj Lupoj|Montaj-Lupoj]].

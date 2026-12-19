@@ -18,6 +18,20 @@ institutions of mutual assistance.
 These organizations formed the foundations
 of the five modern brotherhoods.
 
+## Rural-to-urban migration
+
+Economic hardship drove rural families
+toward cities throughout Verda.
+
+These families helped build the cities
+and their working-class communities,
+bringing regional cultures and loyalties
+into urban life.
+
+Rapid urban growth and economic insecurity
+contributed to the conditions that led
+to the Years of Lead.
+
 ## The transformation
 
 During the struggle for survival, some

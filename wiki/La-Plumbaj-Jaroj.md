@@ -4,6 +4,37 @@ The Years of Lead were a prolonged period
 of escalating conflict between Verda's
 regional brotherhoods.
 
+## A republic without direction
+
+Following international abandonment,
+Verda became an exile nation without
+a clear national direction.
+
+Its government was weak and increasingly
+struggled to maintain its authority.
+
+The growing influence of the regional
+brotherhoods coincided with declining
+state control.
+
+Political uncertainty, economic hardship
+and rapid urban growth together contributed
+to the Years of Lead.
+
+## Rural-to-urban migration
+
+Economic hardship drove rural families
+toward cities throughout Verda.
+
+These families helped build the cities
+and their working-class communities,
+bringing regional cultures and loyalties
+into urban life.
+
+Rapid urban growth and economic insecurity
+contributed to the conditions that led
+to the Years of Lead.
+
 ## Escalation
 
 Organizations that had once helped their
