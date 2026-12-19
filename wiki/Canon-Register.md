@@ -277,3 +277,4 @@ government structure remain undefined.
 See [[The Founding Experiment|La-Eksperimento]]
 and [[La Ringa|La-Ringa]].
 
+- [[Timeline of Verda|Timeline-of-Verda]]

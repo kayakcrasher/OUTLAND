@@ -33,6 +33,8 @@
 
 **National History and Brotherhoods**
 
+- [[Timeline of Verda|Timeline-of-Verda]]
+
 - [[The Founding Experiment|La-Eksperimento]]
 - [[La Ringa|La-Ringa]]
 

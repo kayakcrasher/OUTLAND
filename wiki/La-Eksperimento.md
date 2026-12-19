@@ -90,3 +90,5 @@ grew up with it.
 - [[Republic of Verda|Verda]]
 - [[La Ringa|La-Ringa]]
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
+
+- [[Timeline of Verda|Timeline-of-Verda]]

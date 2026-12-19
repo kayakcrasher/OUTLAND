@@ -66,3 +66,4 @@ and Soviet systems.
 
 See [[The Founding Experiment|La-Eksperimento]].
 
+- [[Timeline of Verda|Timeline-of-Verda]]
