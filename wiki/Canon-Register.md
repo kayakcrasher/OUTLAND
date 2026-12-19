@@ -231,3 +231,20 @@ See [[Feraj Hundoj|Feraj-Hundoj]].
 
 See [[Marĉaj Ranoj|Marcaj-Ranoj]].
 
+## Mountain Wolves and regional power
+
+- Montaj Lupoj seeks influence
+  throughout the Sovaĝa mountains.
+- Espera remains its economic
+  and urban stronghold.
+- Mountain culture extends
+  across county boundaries.
+- The Wolves possess a somewhat
+  anarchic political disposition.
+- Their ambitions are regional
+  and economic rather than separatist.
+- Brotherhood alliances remain
+  unresolved.
+
+See [[Montaj Lupoj|Montaj-Lupoj]].
+

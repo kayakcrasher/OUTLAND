@@ -73,3 +73,14 @@ Economic cooperation does not
 automatically establish an
 unconditional military alliance.
 
+## Regional ambitions of Montaj Lupoj
+
+The Mountain Wolves seek regional
+and economic supremacy throughout
+the Sovaĝa mountain region.
+
+They do not seek independence
+from the Republic of Verda.
+
+See [[Montaj Lupoj|Montaj-Lupoj]].
+

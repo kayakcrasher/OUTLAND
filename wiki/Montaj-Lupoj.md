@@ -60,3 +60,42 @@ criminal organization.
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[Verdan Culture|Verdan-Culture]]
+
+## Regional ambitions
+
+Montaj Lupoj seeks regional and
+economic supremacy throughout
+the Sovaĝa mountain region.
+
+Espera remains its principal
+urban and economic stronghold.
+
+The brotherhood's cultural
+identity extends across county
+boundaries through Verda's
+shared mountain heritage.
+
+## Political disposition
+
+The Mountain Wolves possess
+a strongly independent and
+somewhat anarchic disposition.
+
+Their ambitions concern regional
+influence and economic power
+within the Republic of Verda.
+
+They do not seek political
+separation from the republic
+or the creation of a new country.
+
+## Brotherhood relations
+
+The alignment of Montaj Lupoj
+with other brotherhoods remains
+undefined.
+
+Its regional ambitions must not
+be confused with the interests
+of all mountain residents.
+
