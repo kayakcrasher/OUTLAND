@@ -25,6 +25,14 @@ public:
     // the world everybody's game starts from, ready to commit. Empty: no checkout found.
     void set_publish_path(std::string path) {publish_path_=std::move(path);}
     const std::string& publish_path() const {return publish_path_;}
+    // F6 also writes the map edits (docs/map-edits.md): the difference between the builder's map
+    // and base_map (the world this game shipped with) into edits_path. append: add them to the
+    // end of the project's edits file (a source checkout, where base_map is republished at once);
+    // otherwise the file is rewritten with every edit since the shipped world.
+    void set_edits(std::string base_map, std::string edits_path, bool append) {
+        edits_base_=std::move(base_map);edits_path_=std::move(edits_path);edits_append_=append;
+    }
+    const std::string& edits_path() const {return edits_path_;}
     void update(float dt,const world::VerdaRegion& region);
     void runtime_changed(){changed();}
     bool dirty() const {return dirty_;}
@@ -35,7 +43,9 @@ private:
     static Snapshot take(const world::VerdaRegion& region){return {region.settlements(),world::terrain::TerrainEdits::cells()};}
     static void put(world::VerdaRegion& region,Snapshot snapshot);
     std::vector<Snapshot> undo_,redo_;
-    std::string path_,publish_path_,status_{"Ready - changes autosave"};
+    std::string path_,publish_path_,status_{"Ready - changes autosave"},edits_base_,edits_path_;
+    bool edits_append_{false};
+    bool write_edits(const world::VerdaRegion& region,int& count);
     bool dirty_{false};float quiet_{0};
     void changed();
 };

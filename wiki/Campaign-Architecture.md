@@ -27,6 +27,7 @@ from general session management.
 | Campaign.cpp | Story and state serialization |
 | Chapters.cpp | Chapter progression |
 | Phone.cpp | Telephone events |
+| Life.cpp | Life ledger: pillars, stages, career milestones, payday |
 | ModeSession | General session lifecycle |
 | Renderer | Runtime integration |
 | CampaignState | Persistent narrative state |
@@ -113,6 +114,28 @@ Inspected integration points include:
 - Chapter progression updates
 - Telephone event updates
 
+## Life Ledger
+
+Life.cpp reads the same Progress
+snapshot as the chapters. It keeps
+no statistics of its own.
+
+It provides five life pillars, a life
+stage, per-career milestones paid
+once, and a daily payday at 07:00
+island time.
+
+Milestones and stages reached are
+saved in the campaign's goal list
+with a `life_` prefix. Chapter
+restoration ignores those ids.
+
+Slots saved before the ledger existed
+catch up quietly: milestones already
+met are recorded without payment.
+
+See docs/life.md.
+
 ## Test Inventory
 
 The repository contains dedicated
@@ -121,6 +144,7 @@ campaign unit tests:
 - test_campaign.cpp
 - test_chapters.cpp
 - test_phone.cpp
+- test_life.cpp (`outland_life_ledger_tests`)
 
 Their presence does not establish
 that the current build passes them.

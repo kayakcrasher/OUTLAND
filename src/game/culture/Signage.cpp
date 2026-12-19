@@ -26,6 +26,10 @@ using life::PlaceKind;
 constexpr Vector3 wind{.8F, 0, .6F};
 
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
+// Is a sign of `kind` already standing within 14 m of `at`?
+bool crowded(const Signage& out, Vector3 at, SignKind kind) {
+    return std::any_of(out.signs.begin(), out.signs.end(), [&](const Sign& sign) { return sign.kind == kind && flat(sign.position, at) < 14; });
+}
 
 // Verda City's limit, from its centre: a rounded box (a superellipse) round all of it - downtown,
 // Norda Kvartalo and the garden quarter to the north, the south row, Okcidenta Verda and the
@@ -182,6 +186,8 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         if (place.kind == PlaceKind::Pub)
             for (const auto& rest : world::highways::rest_areas())
                 if (flat(place.door, rest.building) < 20) text = {"LA RINGO", rest.brotherhood ? "TRINKEJO · KRADROSTEJO · LA FRATECO" : "TRINKEJO · KRADROSTEJO"};
+        // Freŝa, the supermarket chain.
+        if (place.kind == PlaceKind::Shop && near_model("civic/supermarket.glb")) text = {"FREŜA", "SUPERBAZARO · FRUKTOJ · PANO · LAKTAĴOJ"};
         // Picolando, the pizza chain.
         if (place.kind == PlaceKind::Pub && near_model("civic/pizzeria.glb")) text = {"PICOLANDO", "PICOJ · LIVERADO · VARMEGE AL VIA PORDO"};
         // The radio stations' studios.
@@ -214,7 +220,8 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         }
         Vector3 facing = flat_dir(place.interior, place.door);
         if (Vector3Length(facing) < .5F) continue;
-        const bool marker = place.building_size.x <= 3.01F && place.building_size.z <= 3.01F;
+        // (A marker place - or Picolando's front room, a marker's grown to the room: the same sign.)
+        const bool marker = (place.building_size.x <= 3.01F && place.building_size.z <= 3.01F) || (place.kind == PlaceKind::Pub && near_model("civic/pizzeria.glb"));
         Vector3 wall;
         if (procedural(region, place.building_id)) {
             // Procedural houses stand on the terrain at their centre; the front wall's outer face is
@@ -236,11 +243,68 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
                 facing = {-std::sin(a), 0, -std::cos(a)};
                 wall = {asset.position.x + facing.x * 10.5F, asset.position.y + 12.6F, asset.position.z + facing.z * 10.5F};
             }
+        // A Kliniko's sign hangs under the front of its drop-off canopy (civic/clinic.glb: the green
+        // fascia 7.16 m in front of the model's centre, its underside 3 m up), over the way in.
+        bool hanging = false;
+        if (place.kind == PlaceKind::Clinic)
+            for (const auto& town : towns) for (const auto& asset : town.assets) {
+                if (hanging || !asset.model_path.ends_with("civic/clinic.glb") || flat(asset.position, place.door) > 20) continue;
+                const float a = asset.rotation_y * DEG2RAD;
+                facing = {-std::sin(a), 0, -std::cos(a)};
+                wall = {asset.position.x + facing.x * 7.1F, asset.position.y + 2.5F, asset.position.z + facing.z * 7.1F};
+                hanging = true;
+            }
+        // A town's Policio station: its name on the navy fascia along the top of the front
+        // (civic/police_station.glb: the fascia's face 6.15 m in front of the design origin, 7.1-7.8 m
+        // up; the model's bounds, x -7.1..13 and z -7.2..6.05, are centred on the asset).
+        if (place.kind == PlaceKind::Police)
+            for (const auto& town : towns) for (const auto& asset : town.assets) {
+                if (hanging || !asset.model_path.ends_with("civic/police_station.glb") || flat(asset.position, place.door) > 20) continue;
+                const float a = asset.rotation_y * DEG2RAD;
+                facing = {-std::sin(a), 0, -std::cos(a)};
+                const float lx = -2.95F, lz = -5.575F;
+                const Vector3 face{asset.position.x + lx * std::cos(a) + lz * std::sin(a), 0, asset.position.z - lx * std::sin(a) + lz * std::cos(a)};
+                const Vector3 origin{face.x - facing.x * 6.15F, 0, face.z - facing.z * 6.15F};
+                wall = {face.x, world::terrain::TerrainHeight::sample(origin.x, origin.z) + 7.45F, face.z};
+                hanging = true;
+            }
+        // La Ringo's name on the red board under the Ring on its tower (civic/la_ringo_*.glb: the
+        // board's face 8.9 m in front of the bar's centre, 4.4-4.75 m up, 3.2 m wide).
+        if (place.kind == PlaceKind::Pub)
+            for (const auto& rest : world::highways::rest_areas()) {
+                if (hanging || flat(place.door, rest.building) > 20) continue;
+                const float a = rest.building_yaw * DEG2RAD;
+                facing = {-std::sin(a), 0, -std::cos(a)};
+                const float base = world::terrain::TerrainHeight::sample(rest.building.x, rest.building.z);
+                wall = {rest.building.x + facing.x * 8.9F, base + 4.58F, rest.building.z + facing.z * 8.9F};
+                hanging = true;
+            }
         sign.kind = SignKind::Shopfront;
         sign.yaw = yaw_of(facing);
         sign.position = {wall.x + facing.x * .11F, wall.y, wall.z + facing.z * .11F};
         sign.max_width = place.sealed ? 12.0F : marker ? 5.0F : std::clamp(place.building_size.x * .85F, 1.6F, 9.0F);
+        // ChicagoRows marks the shop 2.6 m inside the facade, 0.30 m above
+        // the base. Reuse the workplace board so it keeps its place identity.
+        const bool corner = place.kind == PlaceKind::Pub && place.model_id.find("north_corner_tavern_") != std::string::npos;
+        const bool store = place.kind == PlaceKind::Shop && place.model_id.find("north_walkup_") != std::string::npos &&
+                           place.model_id.find("_shop") != std::string::npos;
+        if (corner || store) {
+            static constexpr const char* pubs[]{"ĈE LA ANGULO","LA VENTO","TAVERNO STELO","LA RUĜA LAMPO","LA LASTA TRAJNO"};
+            static constexpr const char* shops[]{"NUTRAĴOJ","BAKEJO","GAZETOJ · KAFO","FRUKTOJ KAJ LEGOMOJ"};
+            static constexpr Color paint[]{{24,92,60,255},{135,56,38,255},{36,66,95,255},{79,87,35,255}};
+            const auto pick = text_hash(place.model_id);
+            sign.position = Vector3Add(place.interior, Vector3Scale(facing, 2.8F));
+            sign.position.y += corner ? 3.45F : 3.05F;
+            // The fire escape flanks the left end of the shop trim.
+            sign.max_width = corner ? 4.2F : 4.4F;
+            sign.front = {{corner ? pubs[pick % 5] : shops[pick % 4], corner ? .42F : .39F}};
+            sign.board = corner ? Color{24,20,18,255} : paint[pick % 4];
+            sign.ink = corner ? Color{255,214,96,255} : Color{255,244,214,255};
+            out.signs.push_back(std::move(sign));
+            continue;
+        }
         if (parliament) sign.max_width = 20;
+        if (hanging) sign.max_width = place.kind == PlaceKind::Police ? 12.0F : 3.2F;   // (the fascia's length; else the canopy's mouth, between its posts)
         const float title = place.sealed ? .8F : parliament ? .9F : .5F;
         sign.front.push_back({text.title, title});
         if (!text.subtitle.empty() && !parliament) sign.front.push_back({text.subtitle, title * .45F});   // (the entablature takes one line)
@@ -571,7 +635,9 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
             entry.front = {{"BONVENON AL", .34F}, {upper(name), .85F}, {capital ? "ĈEFURBO DE VERDA" : "RESPUBLIKO VERDA", .28F}};
             entry.back = {{"ĜIS REVIDO!", .55F}};
             entry.max_width = 6.5F;
-            out.signs.push_back(std::move(entry));
+            // Two places' borders can meet on one road (a ranch beside a town, a highway past
+            // both): one welcome board per spot, never two standing in each other.
+            if (!crowded(out, p, SignKind::TownEntry)) out.signs.push_back(std::move(entry));
 
             // Onward: the towns this road is the best way to, nearest first.
             std::vector<std::pair<float, std::size_t>> onward;
@@ -599,7 +665,7 @@ void town_roads(const world::VerdaRegion& region, const life::Island& island, Si
             }
             const float rows = static_cast<float>(distance.front.size());
             distance.position = {q.x, ground(region, q, c.y) + distance.post + rows * .22F + .15F, q.z};
-            out.signs.push_back(std::move(distance));
+            if (!crowded(out, q, SignKind::Distance)) out.signs.push_back(std::move(distance));
         }
     }
 }
@@ -627,8 +693,9 @@ void backcountry(const world::VerdaRegion& region, Signage& out) {
         const Vector3 mid = Vector3Lerp(road.start, road.end, .5F);
         if (world::zones::zone_at(road.start) != world::zones::ZoneId::Ferarbaro ||
             world::zones::zone_at(road.end) != world::zones::ZoneId::Ferarbaro) continue;
-        // Highways get a board now and then; the gravel and dirt roads, more of them.
-        const float spacing = road.type == world::RoadType::Asphalt || road.type == world::RoadType::Highway ? 170 : 55;
+        // Highways get a board now and then; the gravel and dirt roads a few more, but never a crowd
+        // (the county's tracks are many short pieces, and a board each piece read as clutter).
+        const float spacing = road.type == world::RoadType::Asphalt || road.type == world::RoadType::Highway ? 220 : 150;
         const float length = flat(road.start, road.end);
         const Vector3 d = flat_dir(road.start, road.end), side{d.z, 0, -d.x};
         // A road shorter than the spacing (a piece of a highway's curve) gets one by chance.
@@ -640,7 +707,7 @@ void backcountry(const world::VerdaRegion& region, Signage& out) {
             const auto h = static_cast<std::uint32_t>(std::abs(mid.x * 13 + mid.z * 7 + t * 31)) * 2654435761U;
             const float flip = (h >> 3) % 2 ? 1.0F : -1.0F;
             Vector3 p = Vector3Add(Vector3Lerp(road.start, road.end, t / length), Vector3Scale(side, flip * (road.width * .5F + 2.2F)));
-            if (std::any_of(placed.begin(), placed.end(), [&](Vector3 q) {return flat(p, q) < 25;})) continue;
+            if (std::any_of(placed.begin(), placed.end(), [&](Vector3 q) {return flat(p, q) < 110;})) continue;
             int k = 0;
             for (int pick = static_cast<int>((h >> 7) % static_cast<std::uint32_t>(total)); pick >= words[static_cast<std::size_t>(k)].weight; ++k)
                 pick -= words[static_cast<std::size_t>(k)].weight;
@@ -841,6 +908,15 @@ void harbour_signs(const world::VerdaRegion& region, Signage& out) {
             out.signs.push_back(std::move(sign));
         };
         const Color green{0, 106, 62, 255};
+        // Verda Transporto's gantry over its yard road (west of Verda City, not at the harbour).
+        if (gate && a.position.x < 0) {
+            const float y = a.position.y + 7.1F;
+            for (const float side : {-1.0F, 1.0F})
+                add({a.position.x + side * .45F, y, a.position.z}, side < 0 ? 270.0F : 90.0F,
+                    {{"VERDA TRANSPORTO", .62F}, {side > 0 ? "DEPOTO · KAMIONOJ · DIESELO" : "BONAN VOJON, KAMIONISTO", .3F}}, 15,
+                    Color{18, 44, 96, 255}, WHITE, a.id + (side < 0 ? ":w" : ":e"));
+            continue;
+        }
         if (gate) {
             // (The gantry spans the road at 6.6-7.6 m, its posts 9 m either side of the centre line.)
             const float y = a.position.y + 7.1F;
@@ -1106,6 +1182,25 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     mountain_signs(region, out);
     county_signs(region, out);
     harbour_signs(region, out);
+    // Roadside boards never stand in each other: a welcome or distance board within 14 m of a
+    // highway sign, or of another welcome or distance board, is left out (the first one stays).
+    {
+        const auto roadside = [](SignKind k) { return k == SignKind::TownEntry || k == SignKind::Distance || k == SignKind::Highway; };
+        std::vector<Sign> kept;
+        kept.reserve(out.signs.size());
+        for (auto& sign : out.signs) {
+            if (sign.kind == SignKind::TownEntry || sign.kind == SignKind::Distance) {
+                const bool clash = std::any_of(out.signs.begin(), out.signs.end(), [&](const Sign& other) {
+                    return other.kind == SignKind::Highway && flat(other.position, sign.position) < 14;
+                }) || std::any_of(kept.begin(), kept.end(), [&](const Sign& other) {
+                    return roadside(other.kind) && flat(other.position, sign.position) < 14;
+                });
+                if (clash) continue;
+            }
+            kept.push_back(std::move(sign));
+        }
+        out.signs = std::move(kept);
+    }
     for (auto& sign : out.signs)
         std::erase_if(sign.front, [](const SignLine& line) {return line.text.empty();});
     return out;

@@ -1,3 +1,4 @@
+#include "outland/world/BoatRamps.hpp"
 #include "outland/game/culture/Faith.hpp"
 #include "outland/game/economy/Penthouse.hpp"
 #include "outland/creator/CreatorAssetRegistry.hpp"
@@ -9,6 +10,7 @@
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/Ballparks.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/MountainRoad.hpp"
@@ -67,6 +69,7 @@ int main() {
     std::cout << report.buildings << " buildings, " << report.assets << " pieces, " << report.skipped_lots << " skipped lots\n";
     for (const auto& p : report.skipped) std::cout << "  skipped lot " << p.x << ", " << p.z << '\n';
     check(report.missing.empty(), "every kit model is in the catalog");
+    check(report.backroad_signs == 2, "a Borda vojo sign at each end: " + std::to_string(report.backroad_signs));
     check(report.buildings >= 40 && report.assets > 400, "towns dressed: " + std::to_string(report.buildings));
     // A church in every town: Baptist chapels in the west, Orthodox churches in the east, both in Verda City.
     check(report.baptist_churches >= 3 && report.orthodox_churches >= 4,
@@ -103,7 +106,7 @@ int main() {
         const auto inside = walk(region, b, start, b.door_x, -b.depth * .5F + 2.5F);
         check(near(inside, world_of(b, b.door_x, -b.depth * .5F + 2.5F), .2F),
               "walk in through the front door at " + std::to_string(b.origin.x) + ", " + std::to_string(b.origin.z));
-        check(std::abs(inside.y - (b.origin.y + b.ground_floor)) < .05F, "stand on the ground-floor slab at " + std::to_string(b.origin.x) + ", " + std::to_string(b.origin.z));
+        check(std::abs(inside.y - (b.origin.y + b.ground_floor)) < .05F, "stand on the ground-floor slab at " + std::to_string(b.origin.x) + ", " + std::to_string(b.origin.z) + " (y " + std::to_string(inside.y) + " not " + std::to_string(b.origin.y + b.ground_floor) + ")");
         // Bullets fly in through the doorway at chest height.
         const auto shot = combat.trace_segment(Vector3Add(world_of(b, b.door_x, -b.depth * .5F - 3), {0, 1.4F, 0}),
                                                Vector3Add(world_of(b, b.door_x, -b.depth * .5F + 1), {0, 1.4F, 0}), false, false, false);
@@ -115,18 +118,18 @@ int main() {
         foot.y = b.origin.y + b.ground_floor;
         const auto top = Vector3Add(b.stairs_start, Vector3Scale(b.stairs_direction, b.stairs_length));
         foot = walk(region, b, foot, top.x, top.z);
-        check(std::abs(foot.y - (b.origin.y + b.upper_floor)) < .05F, "climb to the upper floor: " + std::to_string(foot.y - b.origin.y));
+        check(std::abs(foot.y - (b.origin.y + b.upper_floor)) < .05F, "climb to the upper floor: " + std::to_string(foot.y - b.origin.y) + " at " + std::to_string(b.origin.x) + ", " + std::to_string(b.origin.z));
         foot = walk(region, b, foot, top.x + b.upstairs_walk.x, top.z + b.upstairs_walk.z);
         check(std::abs(foot.y - (b.origin.y + b.upper_floor)) < .05F, "walk around upstairs");
     }
     check(two_storey >= 30, "many multi-storey buildings: " + std::to_string(two_storey));
 
-    // The one-storey civic buildings with a front door - the police stations, the Ŝosea Patrolo
+    // The civic buildings with a front door - the police stations and headquarters, the Ŝosea Patrolo
     // outposts, the radio stations, the gun shops - walked into from the street through it (no
     // plinth step at the door too high to climb).
     {
         struct Door { const char* model; float x, d; };
-        const Door doors[]{{"civic/police_station.glb", 0, 6}, {"civic/patrol_outpost.glb", -2.8F, 3},
+        const Door doors[]{{"civic/police_station.glb", 0, 6}, {"civic/police_hq.glb", 0, 10}, {"civic/patrol_outpost.glb", -2.8F, 3},
                            {"civic/radio_station_", -3.9F, 4.5F}, {"civic/gun_shop.glb", 0, 4.5F}};
         int buildings = 0, entered = 0;
         for (const auto& settlement : region.settlements()) for (const auto& asset : settlement.assets)
@@ -273,8 +276,9 @@ int main() {
             check(road.type == world::RoadType::Dirt || road.type == world::RoadType::Gravel, "a dirt road out to Sovaĝejo");
             gravel += road.type == world::RoadType::Gravel;
         }
-        // (Three a lay-by, Supra Sovaĝejo's lane in two, and Fajrejo's lot.)
-        check(gravel == 3 * static_cast<int>(world::mountain::pullouts().size()) + 2 + 1, "gravel only up the mountain and Fajrejo's lot: " + std::to_string(gravel));
+        // (Three a lay-by, Supra Sovaĝejo's lane in two, Fajrejo's lot, and Vojo al Lanĉejo down to Roka's ramp.)
+        check(gravel == 3 * static_cast<int>(world::mountain::pullouts().size()) + 2 + 1 + static_cast<int>(world::boat_ramps::roka_road.size() - 1),
+              "gravel only up the mountain, Fajrejo's lot and the ramp road: " + std::to_string(gravel));
         world::roads::RoadGraph graph(region);
         check(graph.route(sovagejo->center, roka->center).complete, "the dirt road joins Roka's streets");
         for (const auto& s : region.settlements()) for (const auto& asset : s.assets)
@@ -302,7 +306,9 @@ int main() {
                 if (std::hypot(asset.position.x - town->center.x, asset.position.z - town->center.z) > 200) continue;
                 rows += asset.model_path.find("/main_street/") != std::string::npos;
                 flats += asset.model_path.find("Buildings Prebuild/flat_") != std::string::npos;
-                yard += asset.model_path.find("ranch/barn") != std::string::npos || asset.model_path.find("Pallet.glb") != std::string::npos;
+                // (Suda Haveno's yard is Domo ĉe la Maro's lot now: its garage stands in for it.)
+                yard += asset.model_path.find("ranch/barn") != std::string::npos || asset.model_path.find("Pallet.glb") != std::string::npos ||
+                        asset.model_path.ends_with("suda/home_garage.glb");
                 check(asset.model_path.find("Large Shed") == std::string::npos, "no white sheds");
                 square += asset.model_path.find("courthouse_square") != std::string::npos;
             }
@@ -372,7 +378,16 @@ int main() {
                  world::layout::east_blocks_outside(road.end.x, road.end.z) == 0) continue;
         else if ((road.width == 12 || road.width == 8) && world::layout::garden_outside(road.start.x, road.start.z) == 0 &&
                  world::layout::garden_outside(road.end.x, road.end.z) == 0) continue;
-        else check(world::roads::turnaround_road(road.width), "a capital road that is neither street, highway nor bus turnaround");
+        // Kvartalo Verdana: Strato Arkada and its lanes (8 m) inside the Verdan quarter.
+        else if (road.width == 8 && world::layout::verdan_outside(road.start.x, road.start.z) == 0 &&
+                 world::layout::verdan_outside(road.end.x, road.end.z) == 0) continue;
+        // Verda Transporto's depot: the yard's paving inside its lot.
+        else if (road.start.x >= world::layout::freight_x0 && road.end.x >= world::layout::freight_x0 && road.start.x <= world::layout::freight_x1 &&
+                 road.end.x <= world::layout::freight_x1 && road.start.z >= world::layout::freight_z0 && road.start.z <= world::layout::freight_z1) continue;
+        // The street under La Levita from the garden ring to the east blocks (8 m, one end in each).
+        else if (road.width == 8 && world::layout::garden_outside(road.start.x, road.start.z) == 0 &&
+                 world::layout::east_blocks_outside(road.end.x, road.end.z) == 0) continue;
+        else check(world::roads::turnaround_road(road.width), "a capital road that is neither street, highway nor bus turnaround: " + std::to_string(road.start.x) + ", " + std::to_string(road.start.z) + " to " + std::to_string(road.end.x) + ", " + std::to_string(road.end.z) + " (" + std::to_string(road.width) + " m)");
     }
     check(grid_streets == 8 + 5 + 6 && highways >= 12 && through >= 4 && suburb_streets == 14, // + the south blocks' four avenues and one street, Norda Kvartalo's four and two; the west street in three (the truckers' link)
           "grid, suburbs, and the two highways through: " + std::to_string(grid_streets) + "/" + std::to_string(suburb_streets) + "/" +
@@ -386,6 +401,19 @@ int main() {
         for (const auto& town : region.settlements())
             for (const auto& a : town.assets) models += a.model_path.ends_with("civic/gun_shop.glb");
         check(models == 5, "five gun shop buildings");
+    }
+
+    // Freŝa: a supermarket in each of the three biggest cities (Verda, Roka, Porto Luma), a Shop
+    // place at its door, and a loading bay that the trucks can find.
+    {
+        check(report.supermarkets.size() == 3, "three Freŝa supermarkets: " + std::to_string(report.supermarkets.size()));
+        const auto stores = world::supermarkets::find(region);
+        check(stores.size() == 3, "...found again from the map: " + std::to_string(stores.size()));
+        for (std::size_t i = 0; i < stores.size(); ++i) {
+            check(stores[i].index == static_cast<int>(i) && stores[i].name == world::supermarkets::names[i], "store " + std::to_string(i) + " is " + stores[i].name);
+            const auto door = stores[i].door_point(), bay = stores[i].unload_point();
+            check(std::hypot(door.x - bay.x, door.z - bay.z) > 15 && std::hypot(door.x - bay.x, door.z - bay.z) < 40, "the bay is round the side from the door");
+        }
     }
 
     // The radio stations: Verda Popolko in Verda City, Radio Sovaĝejo, Espera Roko, Luma Disko in Porto Luma - each studio
@@ -453,6 +481,7 @@ int main() {
         int fancy = 0;
         for (const auto& s : region.settlements()) for (const auto& a : s.assets) {
             if (a.model_path.find("/residential/houses/house_") == std::string::npos) continue;
+            if (a.model_path.ends_with("house_suda.glb")) continue;   // (Domo ĉe la Maro, Suda Haveno's house for sale)
             // (The county gangs' houses in the other towns are the same model; checked below.)
             bool gang = false;
             for (const auto& h : report.gang_houses) gang |= std::hypot(h.x - a.position.x, h.z - a.position.z) < .5F;

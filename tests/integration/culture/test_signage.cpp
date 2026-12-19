@@ -124,6 +124,24 @@ int main() {
     int working = 0, flush = 0;
     for (const auto& place : island.places) working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square;
     check(kinds[SignKind::Shopfront] == working, "a shopfront per workplace: " + std::to_string(kinds[SignKind::Shopfront]) + "/" + std::to_string(working));
+    std::set<std::string> shop_names;
+    int corners = 0;
+    for (const auto& place : island.places) {
+        const bool store = place.kind == life::PlaceKind::Shop && place.model_id.find("north_walkup_") != std::string::npos;
+        const bool pub = place.kind == life::PlaceKind::Pub && place.model_id.find("north_corner_tavern_") != std::string::npos;
+        if (!store && !pub) continue;
+        ++corners;
+        int boards = 0;
+        for (const auto& sign : signage.signs) {
+            if (sign.kind != SignKind::Shopfront || sign.place != place.id) continue;
+            ++boards;
+            check(sign.front.size() == 1 && sign.max_width <= 4.4F && std::abs(sign.position.y-place.interior.y-(store ? 3.05F : 3.45F)) < .01F,
+                  "one line on the trim of " + place.model_id);
+            if (store) shop_names.insert(sign.front.front().text);
+        }
+        check(boards == 1, "single business board for " + place.id);
+    }
+    check(corners > 0 && shop_names.size() > 1, "different corner shops across the city");
     std::set<std::string> titles;
     for (const auto& sign : signage.signs) {
         if (sign.kind != SignKind::Shopfront) continue;

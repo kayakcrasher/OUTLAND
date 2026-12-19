@@ -221,7 +221,8 @@ float TerrainHeight::pad_weight(
                                   std::max(std::abs(world_z)-layout::suburb_half,0.0F));
     float weight = 1 - smooth(std::min({distance-layout::capital_flat_radius,suburb,layout::downtown_outside(world_x,world_z),
                                         layout::freight_outside(world_x,world_z),north::corridor_outside(world_x,world_z),
-                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z)})/80.0F);
+                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z),
+                                        layout::verdan_outside(world_x,world_z)})/80.0F);
     const auto pad=[&](float cx,float cz,float flat,float band) {
         const float d=std::hypot(world_x-cx,world_z-cz);
         if(d<flat+band) weight=std::max(weight,1-smooth((d-flat)/band));
@@ -364,7 +365,8 @@ float TerrainHeight::land(
         // (and the strip La Levita crosses open country on: world/NorthQuarter.hpp)
         height *= smooth(std::min({distance-layout::capital_flat_radius,suburb,layout::downtown_outside(world_x,world_z),
                                    layout::freight_outside(world_x,world_z),north::corridor_outside(world_x,world_z),
-                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z)})/80.0F);
+                                        layout::garden_outside(world_x,world_z),layout::east_blocks_outside(world_x,world_z),
+                                        layout::verdan_outside(world_x,world_z)})/80.0F);
         // Small building pads retain hills and wilderness between towns.
         for (std::size_t i=1;i<layout::sites.size();++i) {
             const auto c=layout::sites[i].center;
@@ -396,11 +398,12 @@ float TerrainHeight::land(
         }
         // The Vakeroj's ranches and the stockyard: a level pad round each farm (world/Ranches.hpp).
         // `level` (when given): level with that point's pad instead of its own.
-        const auto level_pad=[&](Vector3 c,float flat,float band,const Vector3* level=nullptr) {
+        // `height` (when above -50): that height.
+        const auto level_pad=[&](Vector3 c,float flat,float band,const Vector3* level=nullptr,float height_at=-100) {
             const float d=std::hypot(world_x-c.x,world_z-c.z);
             if(d>=flat+band) return;
             const Vector3 at=level ? *level : c;
-            const float pad=std::max(6.0F,large_hills(at.x,at.z)+rolling_ground(at.x,at.z)+small_variation(at.x,at.z));
+            const float pad=height_at>-50 ? height_at : std::max(6.0F,large_hills(at.x,at.z)+rolling_ground(at.x,at.z)+small_variation(at.x,at.z));
             const float blend=smooth((d-flat)/band);
             height=pad*(1-blend)+height*blend;
         };
@@ -409,7 +412,7 @@ float TerrainHeight::land(
         level_pad(ranches::Frame(ranches::stockyard_gate,ranches::stockyard_up).at(ranches::stockyard_pad_centre),ranches::stockyard_pad_radius,40);
         level_pad(layout::prison_center,layout::prison_flat_radius,45);   // the state prison
         for (const auto& yard:layout::freight_yards)                      // the freight yards
-            level_pad(yard.centre,layout::freight_yard_flat_radius,layout::freight_yard_blend);
+            level_pad(yard.centre,layout::freight_yard_flat_radius,layout::freight_yard_blend,nullptr,yard.level);
         for (const auto& rest:highways::rest_areas())                     // the ring's bar and grills
             level_pad(rest.centre,highways::rest_area_flat,highways::rest_area_blend);
         // The ballparks: level with their towns' pads where they meet (Verda City's stands on its own).
@@ -447,7 +450,9 @@ float TerrainHeight::land(
             const float top=std::max(6.0F,large_hills(port.x,port.z)+rolling_ground(port.x,port.z)+small_variation(port.x,port.z));
             const float dz=std::abs(world_z-layout::cargo_z);
             if (world_x<=layout::cargo_quay_x1) {
-                const float d=std::hypot(std::max(layout::cargo_ramp_x1-world_x,0.0F),std::max({layout::quay_z0-world_z,world_z-layout::quay_z1,0.0F}));
+                // (The fishers' end reaches 12 m further inland: its lot, and the pavement past it, on the level.)
+                const float inland=12.0F*std::clamp((world_z-(layout::cargo_z+layout::cargo_quay_half-12))/10.0F,0.0F,1.0F);
+                const float d=std::hypot(std::max(layout::cargo_ramp_x1-inland-world_x,0.0F),std::max({layout::quay_z0-world_z,world_z-layout::quay_z1,0.0F}));
                 const float w=1-smooth(d/25.0F);
                 height=height+(layout::cargo_quay_height-height)*w;
             } else if (dz<layout::cargo_quay_half+40) {
@@ -457,11 +462,43 @@ float TerrainHeight::land(
             // (The ramps last: their grade stays even right down to the quay.)
             if (world_x<layout::cargo_ramp_x1)
                 for (const float ramp_z : {layout::cargo_z, layout::fish_z}) {
-                    const float t=(world_x-layout::cargo_ramp_x0)/(layout::cargo_ramp_x1-layout::cargo_ramp_x0);
+                    // (The fishers' ramp is down 12 m sooner, where that end's level reaches inland.)
+                    const float x1=layout::cargo_ramp_x1-(ramp_z==layout::fish_z?12.0F:0.0F);
+                    const float t=std::min(1.0F,(world_x-layout::cargo_ramp_x0)/(x1-layout::cargo_ramp_x0));
                     const float ramp=top+(layout::cargo_quay_height-top)*t;
                     const float w=1-smooth((std::abs(world_z-ramp_z)-layout::cargo_ramp_half)/22.0F);
                     height=height+(ramp-height)*w;
                 }
+        }
+        // Suda Haveno's harbour (layout::suda_*): the level quay at the shore, the boats' berth dredged
+        // along its face, and the ramp down to it from the town's south street (the ramp last: its
+        // grade stays even right down onto the quay).
+        if (world_x>layout::suda_quay_x0-60 && world_x<layout::suda_quay_x1+60 && world_z>layout::suda_ramp_top.z-40 && world_z<layout::suda_quay_z1+80) {
+            namespace L=layout;
+            const float qd=std::hypot(std::max({L::suda_quay_x0-world_x,world_x-L::suda_quay_x1,0.0F}),
+                                      std::max({L::suda_quay_z0-world_z,world_z-L::suda_quay_z1,0.0F}));
+            if (qd<20) height+= (L::suda_quay_height-height)*(1-smooth(qd/20));
+            if (world_z>L::suda_quay_z1) {
+                const float w=(1-smooth((world_z-L::suda_quay_z1-30)/25))*(1-smooth(std::max({L::suda_quay_x0-world_x,world_x-L::suda_quay_x1,0.0F})/12));
+                height=std::min(height,height+(L::suda_berth_depth-height)*w);
+            }
+            Vector3 haven{};
+            for (const auto& site:L::sites) if (site.id=="south_haven") haven=site.center;
+            const float top=std::max(6.0F,large_hills(haven.x,haven.z)+rolling_ground(haven.x,haven.z)+small_variation(haven.x,haven.z));
+            const float ax=L::suda_ramp_top.x, az=L::suda_ramp_top.z, dx=L::suda_ramp_foot.x-ax, dz=L::suda_ramp_foot.z-az;
+            const float t=std::clamp(((world_x-ax)*dx+(world_z-az)*dz)/(dx*dx+dz*dz),0.0F,1.0F);
+            const float d=std::hypot(world_x-ax-dx*t,world_z-az-dz*t);
+            // (Its banks run down to the land beside it, but not out over the quay: there the
+            // ramp's own edge is a low kerb onto the quay's level paving, and the ground never
+            // rises through the stones beside it.)
+            const float bank=L::on_suda_quay(world_x,world_z) ? 1.5F : 22.0F;
+            if (d<L::suda_ramp_half+bank) {
+                // (Down to the quay's level by the quay's back edge: on the quay it is the quay.)
+                const float edge=std::clamp((L::suda_quay_z0-az)/dz,.5F,1.0F);
+                const float ramp=top+(L::suda_quay_height-top)*std::min(1.0F,t/edge);
+                const float w=1-smooth((d-L::suda_ramp_half)/bank);
+                height+= (ramp-height)*w;
+            }
         }
     }
     return height;

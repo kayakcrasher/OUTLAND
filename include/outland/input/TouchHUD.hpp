@@ -20,6 +20,7 @@ public:
         bool skydiving = false            // the Battle Royale drop: the stick and JUMP, and a label on it
     ) const;
     // At the wheel with a pistol or SMG: a FIRE button for drive-bys.
+    void set_boat(bool aboard, bool fishing) { boat_ = aboard; boat_fishing_ = aboard && fishing; }
     void set_drive_by(bool on) { drive_by_ = on; }
     // At the wheel of a police car: the LIGHTS button (lit while they run).
     void set_police_car(bool car, bool lights_on) { police_car_ = car; lights_on_ = lights_on; }
@@ -35,6 +36,7 @@ public:
     void set_more(bool open) { more_ = open; }
 
 private:
+    bool boat_{false}, boat_fishing_{false};
     bool drive_by_{false}, police_car_{false}, lights_on_{false}, tagger_{false}, officer_{false}, usable_{false}, grenade_{true}, heal_{true}, more_{false};
 };
 

@@ -36,6 +36,15 @@ Vector3 yard_spot(const Place& place,int resident,int place_index) {
     const float ahead=2.0F+2.2F*static_cast<float>((h>>12)%1000)/1000;   // on the pavement, not the road
     return {place.door.x+out.x*ahead+side.x*lateral,place.door.y,place.door.z+out.z*ahead+side.z*lateral};
 }
+// Someone indoors: their own spot in the room (a table, a corner, the end of the bar), not the
+// one point at its middle - walking in, each stops at theirs rather than in a knot inside the door.
+Vector3 inside_spot(const Place& place,int resident,int place_index) {
+    const auto h=mix(static_cast<std::uint64_t>(resident)*0x9E3779B97F4A7C15ULL+static_cast<std::uint64_t>(place_index)*104729ULL);
+    const float lx=(static_cast<float>(h%1000)/1000*2-1)*place.building_size.x*.28F;
+    const float lz=(static_cast<float>((h>>12)%1000)/1000*2-1)*place.building_size.z*.18F;
+    const float a=place.building_yaw*DEG2RAD;
+    return {place.interior.x+lx*std::cos(a)+lz*std::sin(a),place.interior.y,place.interior.z-lx*std::sin(a)+lz*std::cos(a)};
+}
 // Island minutes for a trip: walk locally, drive (or catch a lift) between towns.
 double travel_minutes(float distance) {
     if(distance<2) return 0;
@@ -380,15 +389,16 @@ LifeSimulation::Anchor LifeSimulation::physical_anchor(const Resident& r,Vector3
     if(r.trip==Trip::Train) return {station_stair(r.train_from,r.train_forward ? 0 : 1),1.2F};
     const auto& target=island_.places[static_cast<std::size_t>(r.place)];
     const bool want_inside=target.indoor && !sealed_for(r,target) && !outdoors_now(r);
-    const float inside_radius=std::max(.5F,std::min(target.building_size.x,target.building_size.z)*.28F);
+    const float inside_radius=std::clamp(std::min(target.building_size.x,target.building_size.z)*.1F,.5F,1.2F);
+    const Vector3 inside=inside_spot(target,r.id,r.place);
     // Leave any other building through its doorway before heading off; walls have no shortcuts.
     for(const auto& place:island_.places) {
         if(!inside_footprint(place,body,.1F)) continue;
-        if(&place==&target && want_inside) return {target.interior,inside_radius};
+        if(&place==&target && want_inside) return {inside,inside_radius};
         return {place.door,.6F};
     }
     if(want_inside) {
-        if(flat_distance(body,target.door)<2.2F) return {target.interior,inside_radius};
+        if(flat_distance(body,target.door)<2.2F) return {inside,inside_radius};
         return {target.door,.8F};
     }
     if(r.activity==Activity::Patrol) return {target.door,4};
@@ -668,8 +678,10 @@ std::string LifeSimulation::describe(const Resident& r) const {
     if(r.place<0) return text;
     const auto& place=island_.places[static_cast<std::size_t>(r.place)];
     const std::string town=island_.settlement_names[static_cast<std::size_t>(place.settlement)];
+    // A pizzeria is a pub to the island's life (people eat there), but it is Picolando by name.
+    const bool pizzeria=place.building_id.find("pizzeria")!=std::string::npos || place.model_id.find("pizzeria")!=std::string::npos;
     const std::string where=(r.place==r.home ? std::string("home") : place.kind==PlaceKind::Home ? std::string("a home") :
-        std::string("the ")+place_name(place.kind))+" in "+town;
+        pizzeria ? std::string("Picolando") : std::string("the ")+place_name(place.kind))+" in "+town;
     if(r.trip==Trip::Driving) return text+" - driving to "+where;
     if(r.trip==Trip::ToCar) return text+" - going to the car, for "+where;
     if(r.trip==Trip::Train && r.train_from>=0 && r.train_to>=0) {

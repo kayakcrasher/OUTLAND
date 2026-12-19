@@ -1,4 +1,5 @@
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/Policio.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 
@@ -66,6 +67,14 @@ bool WorldCollision::vehicle_blocked(
     const std::string_view ignore_asset
 ) {
     return blocked_impl(position, region, radius, ignore_asset, nullptr, true);
+}
+bool WorldCollision::boat_blocked(
+    const Vector3 position,
+    const VerdaRegion& region,
+    const float radius,
+    const std::string_view ignore_asset
+) {
+    return blocked_impl(position, region, radius, ignore_asset, nullptr, true, true);
 }
 
 // La Levita's deck, bents and stations (world::north): the streets run on under them.
@@ -230,11 +239,16 @@ bool WorldCollision::blocked_impl(
     const float player_radius,
     const std::string_view ignore_asset,
     const float* feet_y,
-    const bool vehicle
+    const bool vehicle,
+    const bool boat
 ) {
-    // Shoreline blocks walkers until swimming exists; Creator flight remains independent.
+    // The sea off the shore: cars stay out of it; swimmers and boats go out as far as the
+    // island's waters run (sea_reach past the shoreline). Creator flight remains independent.
     if(region.coastal_layout() && std::hypot(position.x,position.z)>1950 &&
-       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) return true;
+       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) {
+        if(vehicle && !boat) return true;
+        if(std::hypot(position.x,position.z)>layout::shore_radius(position.x,position.z)+sea_reach) return true;
+    }
     // A highway's median barrier stops cars (people climb over it).
     if(vehicle && highways::network(region).barrier_hit(position,player_radius)) return true;
     // The walls under the ring's bridges stop everyone.
@@ -490,7 +504,7 @@ bool WorldCollision::blocked_impl(
                 return false;
             }
             if(!asset.vehicle.definition.empty() || (!asset.model_path.empty() && asset.collision)) {
-                if(!asset.vehicle.definition.empty() && !asset.vehicle.enabled)return false;
+                if(!asset.vehicle.definition.empty() && (!asset.vehicle.enabled || !asset.collision))return false;   // (riding a trailer)
                 const float dx=position.x-asset.position.x,dz=position.z-asset.position.z;
                 const float reach=asset.size.x+asset.size.z+player_radius;if(std::abs(dx)>reach||std::abs(dz)>reach)return false;
                 const float yaw=asset.rotation_y*DEG2RAD;
@@ -634,6 +648,9 @@ float WorldCollision::ground_height(
     const float step
 ) {
     float ground = terrain::TerrainHeight::sample(position.x, position.z);
+    // Under the Policio's headquarters the land is dug out for the basement: its floors hold you
+    // (below), down to the range; the land's surface there is under the ground floor's slab.
+    if (policio::in_cellar(position.x, position.z)) ground = policio::cellar_floor() - .5F;
     // A ring bridge's deck, for someone up on it.
     if (float deck = 0; highways::deck(position.x, position.z, deck) && feet_y + step >= deck - .3F) ground = std::max(ground, deck);
     // The drawn houses, shops and warehouses (VerdanArchitecture::draw_house) stand on a 0.44 m

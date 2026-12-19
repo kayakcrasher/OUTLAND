@@ -11,6 +11,15 @@ Explore starts in the capital near an accessible authored store at 09:30. Settle
 
 Economy uses whole **Verdan kronoj** and grants a new/legacy Explore profile 250 once. Buy supplies/equipment/furniture and sell scavenged goods for income. All **67 items** are available at general stores; **128 offers** also cover medical, hardware, furniture and pub specialties. Prices, resale values and starting stock live in `assets/verda/economy/offers.tsv`. Existing Shop, Clinic, Garage and Pub places provide storefronts, using the same authored purposes and door positions as civilian life. A Shop building ID containing `furniture` or `hardware` chooses that specialty; ordinary shops are general stores. No settlement coordinates are duplicated in the economy.
 
+**Where you can trade.** You can trade at a shop's door (within 2.5 m) or inside at its counter: each `Shop` keeps `door` and `inside` (the place's interior point for indoor places), and `Economy::nearest` checks both. Before this change, Armilejo could only be used from the pavement outside.
+
+**The shop screen** (`PlayUI::draw_shop`):
+- The header shows the shop's name in its colour and its tagline (Armilejo: "Por Dio, Patrujo kaj Kalibro!"), your money with thousands separators, and how full your bag is.
+- Each row on the left shows a category badge, the name, the category, how many you carry, the price in gold, and the stock (or SOLD OUT).
+- The panel on the right shows the item you have picked. For a weapon it lists damage (times pellets), magazine, fire rate, firing mode and reload time. For other items it shows the stack size. It also shows the stock, how many you carry and the sell-back price.
+- BUY and SELL show their prices and grey out when you can't use them. A coloured status line says what just happened.
+- Controls: PREV and NEXT page through the stock, Up and Down choose an item, Enter buys, Delete sells.
+
 Approach a door within 3.5 m with a clear approach and press **E / USE**. Store interaction takes priority over nearby cars/pickups. Select a row, then **BUY ONE / SELL ONE**. Arrows select, Enter buys, Delete sells, and I/CLOSE leaves. The store owns input while open; held/reordered Android contacts and focus recovery do not repeat trades. Home, difficulty, result and store buttons fit narrow portrait and landscape viewports and retain the existing Termux/X11 short-click adapter.
 
 Trades check exact quantities, funds, stock, ownership and capacity before transferring anything. They keep cash and inventory together and save immediately. A corrupt profile disables trading and preserves the original file. Loaded guns cannot be sold; spending the loaded rounds or dropping the gun conserves ammunition. Buying a gun equips it unloaded (reload using compatible loose ammo). Selling an empty selected gun switches to another owned gun. Backpacks/containers still use the existing BAG/USE equipment flow.

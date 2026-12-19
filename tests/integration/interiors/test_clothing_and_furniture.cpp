@@ -129,9 +129,30 @@ int main() {
             check(models.contains(want), "a furnished home has a kitchen, a table, a television, a bed and a wardrobe");
         check(models.contains("sofa_green.glb") || models.contains("sofa_blue.glb"), "and a sofa");
         check(inside && door, "a house's furniture is inside, the doorway clear");
-        // Shops, offices and Creator-built places are left as they are.
+        // A clear central aisle in both orientations, with bespoke sites skipped.
         auto shop = main_street("a:shop:main_street_red_12m_2st", life::PlaceKind::Shop, 12, 2, 0);
-        check(interiors::furnish({shop}, nullptr).empty(), "shops are not furnished");
+        check(interiors::furnish({shop}, nullptr, shop.id).empty(), "reserved clothing shop");
+        for (float yaw : {0.F, 90.F, 180.F, 270.F}) {
+            shop.building_yaw = yaw;
+            for (auto kind : {life::PlaceKind::Shop, life::PlaceKind::Office}) {
+                shop.kind = kind;
+                bool found = false;
+                for (const auto& piece : interiors::furnish({shop}, nullptr)) {
+                    found |= piece.model.ends_with(kind == life::PlaceKind::Shop ? "market_shelf.glb" : "workstation.glb");
+                    const auto at = local(shop, piece.at);
+                    check(interiors::inside(shop, piece.at) && (at.x < -.9F || at.y < -8), "door to stairs clear");
+                }
+                check(found, "appropriate commercial furniture");
+            }
+        }
+        auto flat = shop;
+        flat.building_id = "marker";
+        flat.model_id = "creator_city_north_walkup_red_shop_kit1";
+        flat.kind = life::PlaceKind::Home;
+        std::vector<bool> occupied{false};
+        check(interiors::furnish({flat}, nullptr, {}, &occupied).empty(), "vacant flat stays empty");
+        occupied[0] = true;
+        check(interiors::furnish({flat}, nullptr, {}, &occupied).size() >= 8, "lived-in flat above shop");
         life::Place marker = h;
         marker.building_id = "creator_marker_building_purpose_kit_3";
         marker.building_size = {3, 3, 3};

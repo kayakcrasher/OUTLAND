@@ -49,10 +49,13 @@ public:
         bool invert_y{false};
         bool aim_toggle{false}; // mouse/keys: AIM toggles the sights instead of holding
         float pad{1.0F};        // controller: the right stick's turn rate (gamepad::look_rate at 1.0)
+        bool space_fires{false}; // Space shoots on foot (Left Alt jumps); Space is still the handbrake
     };
     void set_look(const Look& look) { look_ = look; }
     void set_bindings(const Bindings& bindings) { bindings_ = bindings; }
     [[nodiscard]] const Bindings& bindings() const { return bindings_; }
+    // The builder's inspector slides things with the arrow keys: while it does, they don't move you.
+    void set_arrows_reserved(bool reserved) { arrows_reserved_ = reserved; }
     // On-screen touch controls: when on, a mouse click works them like a finger (as before);
     // when off the game plays like a PC shooter. Touches always reach the touch controls.
     void set_touch_controls(bool on) { touch_controls_ = on; }
@@ -74,6 +77,7 @@ public:
     // At the wheel: steer on the left stick, GAS and BRAKE pedals, a pan area above them.
     void set_driving(bool driving) { driving_ = driving; }
     // At the wheel with a gun for a drive-by: the left FIRE button works while driving.
+    void set_boat_fishing(bool on) { boat_fishing_ = on; }
     void set_drive_by(bool on) { drive_by_ = on; }
     // At the wheel of a police car: the LIGHTS button works.
     void set_police_car(bool on) { police_car_ = on; }
@@ -107,11 +111,13 @@ private:
     Vector2 mouse_origin_{}, mouse_last_{};
     Look look_{};
     Bindings bindings_{Bindings::defaults()};
+    bool arrows_reserved_{false};
     bool touch_controls_{true}, mouse_look_{false}, look_stick_{false};
     Vector2 mouse_motion_{};
     float button_size_{1.0F};
     Vector2 stick_center_{-1, -1}; // a floating movement stick's centre while held
     bool mouse_quarantined_{false},had_native_touch_{false};
+    bool boat_fishing_{false}, was_boat_fishing_{false};
     bool gameplay_{true}, driving_{false}, was_driving_{false}, drive_by_{false}, police_car_{false}, tagger_{false}, officer_{false}, usable_{false}, grenade_{true}, heal_{true};
     // Aim button: a tap toggles aiming down sights, a hold aims while held.
     bool aim_toggled_{false}, aim_held_{false};

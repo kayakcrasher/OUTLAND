@@ -20,6 +20,9 @@ struct PhoneContext {
     bool owns_car{false};
     int races{0}, race_wins{0};
     std::string rumour;            // what people are saying about the player ("" nothing)
+    // The life the player is building (Ron rings about how the work is going).
+    int pizza_grade{0}, truck_grade{0}, homes{0};
+    bool trucker{false}, task_force{false};
     int feast_tomorrow{-1};        // game::culture::feasts index, or -1
     bool busy{false};
     // Where the calls send the player (unset: no waypoint for that call).

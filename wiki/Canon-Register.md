@@ -62,6 +62,12 @@ campaign outcome rather than fixed history.
   AK and a Verdan flag, is the mascot of
   Armilejo, Verda's national gun shop
   chain. See [[Armo]].
+- The flag of Verda has Cuba's layout in
+  Esperanto green and white. See
+  [[Flag of Verda|Flag-of-Verda]].
+- The Verdan style (Art Deco, made Verdan)
+  is the base for Verda's new buildings.
+  See [[Verdan Architecture|Verdan-Architecture]].
 
 ## Established Southern History
 
@@ -77,6 +83,30 @@ campaign outcome rather than fixed history.
   pay for their services.
 - Lighthouse keeping often passed between
   generations.
+
+## Established Harbour Lore
+
+Requested and approved by the creator
+(Dec 2026):
+
+- Akvario de Suda Haveno was founded
+  by Stefan Horvat in Suda Haveno's
+  old fish market hall, against the
+  odds, late in La Plumbaj Jaroj.
+- It was backed by Eleanor Ashford,
+  an investor from Verda City.
+- The Horvat family runs it: Stefan,
+  his wife Ana and their daughter Nela.
+- La Granda Forfluo: the night its
+  sea-water valve failed and the fish
+  were flushed into the sea.
+- Domo ĉe la Maro: the house for sale
+  in Suda Haveno, with its garage,
+  Garaĝo ĉe la Maro.
+- Vojo al Lanĉejo: the gravel road
+  down to Lanĉejo Roka.
+
+See [[Akvario de Suda Haveno|Akvario-de-Suda-Haveno]].
 
 ## Unresolved History
 

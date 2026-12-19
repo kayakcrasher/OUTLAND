@@ -45,7 +45,7 @@ bool log() { return std::getenv("OUTLAND_CONFLICT_LOG") != nullptr; }
 // the lamps down a boulevard's median), the cars on it.
 bool of_the_road(const world::WorldAsset& a) {
     if (!a.vehicle.definition.empty() || a.model_path.empty()) return a.model_path.empty() && a.type != world::AssetType::Tree;
-    for (const char* kind : {"/city/ground/", "Traffic lights", "signal", "gantry", "sign_", "_sign", "Sign", "road_marking", "crosswalk", "Crosswalk", "manhole", "loading_chute", "harbour_crane", "quay_apron", "north/l_"})
+    for (const char* kind : {"/city/ground/", "Traffic lights", "signal", "gantry", "sign_", "_sign", "Sign", "road_marking", "crosswalk", "Crosswalk", "manhole", "loading_chute", "harbour_crane", "quay_apron", "fishing_quay", "north/l_"})
         if (a.model_path.find(kind) != std::string::npos) return true;
     return false;
 }
@@ -189,8 +189,8 @@ int main() {
                 }
             float deck = 0;
             if (hw::deck(asset.position.x, asset.position.z, deck) && std::abs(asset.position.y - deck) < 1) continue;   // on the bridge
-            // (Quays, jetties and ships stand out over the sea.)
-            if (asset.model_path.find("/civic/") != std::string::npos && low < 0.5F) continue;
+            // (Quays, jetties and ships stand out over the sea; so do Suda Haveno's breakwater and boats.)
+            if ((asset.model_path.find("/civic/") != std::string::npos || asset.model_path.find("/city/suda/") != std::string::npos) && low < 0.5F) continue;
             const float hanging = asset.position.y - low, sunk = high - asset.position.y;
             // A building a metre clear of the land on a side, or the land a metre and a half up its walls.
             if (hanging < 1.0F && sunk < 1.5F) continue;

@@ -77,6 +77,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const float run=std::clamp((speed-2.6F)/2.4F,0.0F,1.0F);     // 0 walk .. 1 run blend
     // A ball game's motions (BodyPlay): how low, how far over, how the chest is turned.
     const bool playing=body.play!=BodyPlay::None && !dying && !zombie && body.hold==BodyHold::None;
+    const bool stroke=playing && body.play==BodyPlay::Swim;
+    const bool afloat=stroke || (playing && body.play==BodyPlay::Tread);
     const float pp=std::clamp(body.play_phase,0.0F,1.0F);
     float play_crouch=0,play_lean=0,twist=0;
     if(playing) switch(body.play) {
@@ -98,6 +100,9 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             twist=pp<.45F ? .4F*pp/.45F : .4F-1.1F*std::min(1.0F,(pp-.45F)/.3F);
             break;
         case BodyPlay::Cheer:play_lean=-.1F;play_crouch=.25F*std::abs(std::sin(pp*2*PI));break;
+        case BodyPlay::Guard:play_crouch=.14F;play_lean=.12F;twist=.12F+.04F*std::sin(time*2*PI*1.3F);break;   // bobbing
+        case BodyPlay::Punch:play_crouch=.14F;play_lean=.12F+.14F*std::sin(pp*PI);twist=.12F-.5F*std::sin(pp*PI);break;
+        case BodyPlay::Press:play_crouch=.06F*(.5F+.5F*std::cos(pp*2*PI));break;
         default:break;
     }
     const float crouch=dying ? 0 : std::clamp(std::max(body.crouch,play_crouch),0.0F,1.0F);
@@ -114,9 +119,13 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     float lean=.14F*run+.32F*crouch+(zombie ? .22F+.06F*std::sin(phase*2) : 0);
     // Aiming: the chest follows the sights up and down; the hips do not.
     const bool armed=body.hold!=BodyHold::None && !dying && !zombie;
-    const float pitch=armed ? std::clamp(body.aim_pitch,-1.2F,1.2F) : 0;
-    if(armed) lean=.08F*run+.32F*crouch+.06F; // shooters lean into the gun
+    // A fishing rod: the chest stays upright (the arms do the work); the rod points its own way.
+    const bool rod=armed && body.hold==BodyHold::Rod;
+    const float pitch=armed && !rod ? std::clamp(body.aim_pitch,-1.2F,1.2F) : 0;
+    const float rod_angle=rod ? std::clamp(body.aim_pitch,-.6F,2.6F) : pitch;
+    if(armed) lean=.08F*run+.32F*crouch+(rod ? .03F : .06F); // shooters lean into the gun
     lean+=play_lean;
+    if(afloat) lean=stroke ? .72F+.06F*std::sin(pp*2*PI) : .08F;
     // Each arm's way in a ball game's motion (upper arm direction, elbow bend); false: none.
     const auto play_arm=[&](bool left_arm,Vector3& dir,float& fore)->bool {
         if(!playing) return false;
@@ -132,6 +141,17 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             else {dir=blend(high,across,(k-top_at)/(1-top_at));fore=.25F;}
         };
         switch(body.play) {
+            case BodyPlay::Swim: {
+                // Head-up breaststroke. Reach together, sweep wide, tuck to recover.
+                const float sweep=.5F-.5F*std::cos(pp*2*PI);
+                dir=v(1-1.36F*sweep,-.45F-.38F*sweep,side*(.16F+.80F*sweep));
+                fore=.10F+1.1F*sweep;
+                return true;
+            }
+            case BodyPlay::Tread:
+                dir=v(.26F+.38F*std::sin(pp*2*PI),-.74F,side*.8F);
+                fore=.75F;
+                return true;
             case BodyPlay::Ready:dir=v(.75F,-.6F,side*.18F);fore=.35F;return true;
             case BodyPlay::Squat:
                 if(left_arm) {dir=v(.95F,.05F,-.1F);fore=.25F;} else {dir=v(.25F,-.9F,.3F);fore=.2F;}
@@ -166,6 +186,21 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
                 const float wave=.15F*std::sin(pp*2*PI*2+(left_arm ? 0 : 1.5F));
                 dir=v(.1F,.95F,side*(.3F+wave));fore=.15F;return true;
             }
+            case BodyPlay::Guard:dir=v(.45F,-.4F,side*.22F);fore=2.1F;return true;   // fists up by the chin
+            case BodyPlay::Punch: {
+                const Vector3 guard=v(.45F,-.4F,side*.22F);
+                if(left_arm) {dir=guard;fore=2.1F;return true;}
+                const float out=std::sin(pp*PI);                                     // out and back
+                dir=blend(guard,v(1.0F,.1F,-.08F),out);fore=2.1F*(1-out)+.08F;return true;
+            }
+            case BodyPlay::Press: {
+                const float up_by=.5F-.5F*std::cos(pp*2*PI);                         // the bar at the shoulders, then locked out
+                dir=blend(v(.5F,-.6F,side*.4F),v(.06F,.98F,side*.2F),up_by);fore=2.3F*(1-up_by)+.08F;return true;
+            }
+            case BodyPlay::PullUp: {
+                const float up_by=pullup_rise(pp);
+                dir=v(.12F+.25F*up_by,.97F-.35F*up_by,side*.18F);fore=.08F+1.7F*up_by;return true;
+            }
             default:return false;
         }
     };
@@ -189,6 +224,14 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     }
     if(playing && body.play==BodyPlay::Throw) {left_thigh+=.45F*std::sin(pp*PI);right_flex+=.3F*std::sin(pp*PI);}
     if(playing && (body.play==BodyPlay::Stance || body.play==BodyPlay::Swing)) {left_thigh+=.14F;right_thigh-=.1F;}
+    if(playing && (body.play==BodyPlay::Guard || body.play==BodyPlay::Punch)) {left_thigh+=.2F;right_thigh-=.12F;}   // a boxer's stance
+    if(playing && body.play==BodyPlay::PullUp) {left_thigh+=.25F;right_thigh+=.25F;left_flex+=.9F;right_flex+=.9F;}   // knees bent, ankles crossed
+    if(afloat) {
+        const float kick=.5F-.5F*std::cos(2*PI*(pp-.18F));
+        left_thigh=right_thigh=stroke ? -.96F+.85F*kick : .28F;
+        left_flex=right_flex=stroke ? .14F+1.32F*kick : .62F;
+        if(!stroke) { left_thigh+=.21F*std::sin(2*PI*pp); right_thigh-=.21F*std::sin(2*PI*pp); }
+    }
     const bool seated=body.seated && !dying;
     if(seated) {
         // Sitting at a wheel: thighs level, shins down to the pedals, a slight lean back.
@@ -232,8 +275,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const int left_fore=find("LeftForeArm"),right_fore=find("RightForeArm");
     const int left_hand=find("LeftHand"),right_hand=find("RightHand");
     const bool can_hold=armed && left_arm>=0 && right_arm>=0 && left_fore>=0 && right_fore>=0 && left_hand>=0 && right_hand>=0;
-    const auto aim=Vector3Normalize(Vector3Add(Vector3Scale(forward,std::cos(pitch)),Vector3Scale(up,std::sin(pitch))));
-    const auto gun_up=Vector3Normalize(Vector3Subtract(Vector3Scale(up,std::cos(pitch)),Vector3Scale(forward,std::sin(pitch))));
+    const auto aim=Vector3Normalize(Vector3Add(Vector3Scale(forward,std::cos(rod_angle)),Vector3Scale(up,std::sin(rod_angle))));
+    const auto gun_up=Vector3Normalize(Vector3Subtract(Vector3Scale(up,std::cos(rod_angle)),Vector3Scale(forward,std::sin(rod_angle))));
     // Each hand: where its wrist goes, where its fingers point (round the grip), where its palm faces.
     Vector3 right_wrist{},left_wrist{},right_fingers{},left_fingers{},right_palm{},left_palm{};
     bool framed=false;
@@ -263,6 +306,23 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             origin=Vector3Add(middle,Vector3Add(Vector3Scale(aim,.42F*unit),Vector3Add(Vector3Scale(up,.01F*unit),Vector3Scale(lateral,.03F*unit))));
             right_hold=metres_at(origin,0,-.05F,-.035F);left_hold=metres_at(origin,-.02F,-.06F,-.03F);
             right_fingers=mix(-.85F,-.35F,.15F);left_fingers=mix(.85F,-.3F,.2F);
+            right_palm=Vector3Scale(lateral,-1);left_palm=lateral;
+        } else if(rod) {
+            // The rod: the right hand round the reel seat, held out low in front of the belly - or
+            // up by the right shoulder as it is wound back to cast; the left hand on the butt, or
+            // turning the reel's handle (the reel hangs under the rod, its handle on the left).
+            const auto middle=Vector3Lerp(left_shoulder,right_shoulder,.5F);
+            const float back=std::clamp((rod_angle-.9F)/1.3F,0.0F,1.0F);
+            const auto belly=Vector3Add(middle,Vector3Add(Vector3Scale(forward,.34F*unit),Vector3Add(Vector3Scale(up,-.40F*unit),Vector3Scale(lateral,.07F*unit))));
+            const auto high=Vector3Add(right_shoulder,Vector3Add(Vector3Scale(forward,.10F*unit),Vector3Add(Vector3Scale(up,.14F*unit),Vector3Scale(lateral,-.06F*unit))));
+            origin=Vector3Lerp(belly,high,back);
+            right_hold=metres_at(origin,0,-.02F,0);
+            if(body.reeling) {
+                const float c=body.reel;
+                const auto crank=metres_at(origin,-.07F,-.09F,.07F);
+                left_hold=Vector3Add(crank,Vector3Scale(Vector3Add(Vector3Scale(gun_up,std::cos(c)*.05F),Vector3Scale(aim,std::sin(c)*.05F)),unit));
+            } else left_hold=metres_at(origin,0,-.02F,-.3F);
+            right_fingers=mix(-.85F,-.35F,.15F);left_fingers=mix(.85F,-.35F,.15F);
             right_palm=Vector3Scale(lateral,-1);left_palm=lateral;
         } else {
             // Stock in the right shoulder pocket, cheek on the stock, support hand under the fore-end.
@@ -298,7 +358,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         if(Vector3LengthSqr(to)<1e-10F) return true;
         const auto n=Vector3Normalize(to);
         // Elbows drop and flare out; the trigger arm's flares more.
-        auto pole=Vector3Add(Vector3Scale(gun_up,-1),Vector3Add(Vector3Scale(lateral,right_side ? .75F : -.45F),Vector3Scale(aim,-.15F)));
+        auto pole=rod ? Vector3Add(Vector3Scale(up,-1),Vector3Scale(lateral,right_side ? .6F : -.6F))
+                      : Vector3Add(Vector3Scale(gun_up,-1),Vector3Add(Vector3Scale(lateral,right_side ? .75F : -.45F),Vector3Scale(aim,-.15F)));
         pole=Vector3Subtract(pole,Vector3Scale(n,Vector3DotProduct(pole,n)));
         if(Vector3LengthSqr(pole)<1e-8F) pole=Vector3Scale(up,-1);
         pole=Vector3Normalize(pole);
@@ -372,7 +433,7 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         if(named(bone,"Spine"))angle=-lean*.6F+.012F*breath;
         if(named(bone,"Spine1"))angle=-lean*.4F+pitch*.3F;
         if(named(bone,"Spine2"))angle=pitch*.3F+.01F*breath;
-        if(named(bone,"Neck"))angle=pitch*.25F+(zombie ? .25F : crouch*.2F);
+        if(named(bone,"Neck"))angle=afloat ? lean*.85F : pitch*.25F+(zombie ? .25F : crouch*.2F);
         if(named(bone,"LeftUpLeg"))angle=left_thigh;
         if(named(bone,"RightUpLeg"))angle=right_thigh;
         if(named(bone,"LeftLeg"))angle=-left_flex;
@@ -447,7 +508,7 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         // No feet: use the ends of the shins.
         for(const int b:{left_knee,right_knee}) lowest=std::min(lowest,Vector3DotProduct(Vector3Subtract(pose_[b].translation,bind[b].translation),up));
     }
-    if(!seated && !airborne && lowest<1e8F && std::abs(lowest)>1e-7F) {
+    if(!afloat && !seated && !airborne && lowest<1e8F && std::abs(lowest)>1e-7F) {
         for(auto& p:pose_) p.translation=Vector3Subtract(p.translation,Vector3Scale(up,lowest));
         grip_=Vector3Subtract(grip_,Vector3Scale(up,lowest));
     }

@@ -18,6 +18,7 @@ HaulWorld island() {
     w.terminal = true;
     w.towns = {{"Verda", {-87, 0, -42}, -1}, {"Roka", {-1750, 0, 450}, -1}, {"Espera", {0, 0, -1800}, -1}};
     w.ranches = {{"Ranĉo Sunleviĝo", {700, 0, -240}, 0}, {"Ranĉo Kanoj", {-20, 0, 1430}, 1}};
+    w.supermarkets = {{"Freŝa Verda", {-170, 0, 140}, -1, 0}, {"Freŝa Roka", {-1690, 0, 330}, -1, 1}, {"Freŝa Porto Luma", {1630, 0, -470}, -1, 2}};
     return w;
 }
 // Drive there in `rig` and sit still until the event comes (or give up).
@@ -82,7 +83,7 @@ int main() {
     t.talk(false, now + 2, world);
     check(t.hired() && t.job().stage == HaulStage::Pickup && t.job().kind != HaulKind::None, "USE again: signed on with a first load");
     // Run loads until each kind has come up, and every one is done right through.
-    int done[5]{}, paid_total = 0, trips = 0;
+    int done[6]{}, stores[3]{}, paid_total = 0, trips = 0;
     for (int round = 0; round < 40; ++round) {
         const auto job = t.job();
         const bool cattle = job.kind == HaulKind::Cattle;
@@ -108,8 +109,17 @@ int main() {
         }
         check(sit(t, Vector3{job.from.x + 300, 0, job.from.z}, rig, now) == TruckEvent::None, "nothing happens on the road");
         const int rate = t.job().pay + (cattle ? 4 * Trucking::head_pay : 0);
+        check(t.take_stocked() == -1, "no shelves filled before the drop");
         const auto drop = sit(t, job.to, rig, now);
         check(drop == (cattle ? TruckEvent::ShipCattle : TruckEvent::Delivered), "unloaded at the drop");
+        if (job.kind == HaulKind::Supermarket) {
+            check(job.store >= 0 && job.store < 3 && job.to_name.find("Freŝa") != std::string::npos && job.to_name.find("loading bay") != std::string::npos,
+                  "a supermarket load goes to a Freŝa loading bay: " + job.to_name);
+            check(t.take_stocked() == job.store && t.take_stocked() == -1, "delivered: that store's shelves are filled, once");
+            ++stores[job.store];
+        } else {
+            check(t.take_stocked() == -1, "only a supermarket load fills shelves");
+        }
         const int paid = t.take_pay();
         if (cattle) check(rate >= Trucking::base_pay + 4 * Trucking::head_pay, "cattle pay by the head too");
         // Paid on the spot by dispatch: on time and unmarked, a fifth over the rate, and the clean run.
@@ -154,7 +164,9 @@ int main() {
         check(std::abs(r.condition - (job.fragile ? 60.0F : 80.0F)) < .5F, "the cargo shows the knocks (double for fragile): " + std::to_string(r.condition));
         check(r.paid < r.rate && r.streak == 0, "late and damaged pays less, and no streak: " + std::to_string(r.paid) + " of " + std::to_string(r.rate));
     }
-    check(done[1] > 0 && done[2] > 0 && done[3] > 0 && done[4] > 0, "imports, exports, deliveries and cattle hauls all come up");
+    check(done[1] > 0 && done[2] > 0 && done[3] > 0 && done[4] > 0 && done[5] > 0, "imports, exports, deliveries, cattle and supermarket hauls all come up");
+    check(stores[0] + stores[1] + stores[2] == done[5] && (stores[0] > 0) + (stores[1] > 0) + (stores[2] > 0) >= 2, "supermarket loads go to more than one store");
+    check(std::string(haul_name(HaulKind::Supermarket)) == "SUPERMARKET", "the kind's name");
     check(t.trips() == trips && t.earned() == paid_total, "trips and earnings counted");
     // Giving up a load: USE twice.
     t.talk(false, now += 30, world);
@@ -167,10 +179,23 @@ int main() {
     check(back.parse(t.serialise()) && back.hired() && back.trips() == t.trips() && back.earned() == t.earned() && back.streak() == t.streak(), "saved and restored");
     check(back.job().kind == t.job().kind && back.job().stage == t.job().stage && back.job().cargo == t.job().cargo && back.job().pay == t.job().pay &&
           std::abs(back.job().to.x - t.job().to.x) < .01F && back.job().to_name == t.job().to_name, "the load in hand is saved too");
+    // A supermarket load in hand is saved with its store.
+    {
+        Trucking s;
+        s.seed(11);
+        s.talk(false, 0, world);
+        s.talk(false, 1, world);
+        double clock = 10;
+        for (int i = 0; i < 60 && s.job().kind != HaulKind::Supermarket; ++i) { s.talk(false, clock += 30, world); s.talk(false, clock += 1, world); s.talk(false, clock += 30, world); }
+        check(s.job().kind == HaulKind::Supermarket, "a supermarket load comes up");
+        Trucking r;
+        check(r.parse(s.serialise()) && r.job().kind == HaulKind::Supermarket && r.job().store == s.job().store && r.job().to_name == s.job().to_name, "...and is saved with its store");
+    }
     // Without the cargo terminal: deliveries only.
     {
         auto plain = island();
         plain.terminal = false;
+        plain.supermarkets.clear();
         Trucking d;
         d.talk(false, 0, plain);
         d.talk(false, 1, plain);

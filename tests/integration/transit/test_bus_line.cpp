@@ -176,6 +176,18 @@ int main() {
         check(bus.speed > .5F, "and goes on when they move");
     }
 
+    // At a stop with the player beside it: the doors held for them, then it goes when they walk off.
+    {
+        auto& bus = const_cast<game::transit::Bus&>(line.buses().front());
+        for (int i = 0; i < 6000 && bus.dwell <= 0; ++i) line.update(.1F, region, vehicles, far_away, nullptr);
+        check(bus.dwell > 0, "a bus at a stop");
+        const Vector3 beside = bus.position;
+        for (int i = 0; i < 250; ++i) line.update(.1F, region, vehicles, beside, nullptr);   // 25 s, twice the usual wait
+        check(bus.dwell > 0 && bus.speed < .05F, "it holds the doors while the player is beside it");
+        for (int i = 0; i < 30; ++i) line.update(.1F, region, vehicles, far_away, nullptr);
+        check(bus.dwell <= 0, "and goes once they walk off");
+    }
+
     // A wrecked bus leaves the line; stopping the line parks the rest at the depot.
     {
         const auto id = line.buses()[1].vehicle;

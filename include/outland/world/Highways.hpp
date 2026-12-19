@@ -133,6 +133,8 @@ float gore_at(Vector3 centre, Vector3 heading, float half, float& side);
 // Is (x, z) paved ground of the highways (a gore, or a roundabout's lane or truck apron)? Plants
 // keep off it.
 bool paved_ground(float x, float z);
+// A rest area's car park, truck park, or La Ringo with its forecourt and terrace: no grass there.
+bool rest_paving(float x, float z);
 
 // The land at (x, z) once cut and filled to the highways, given its natural height there.
 // `natural` is the land without highways (used once, to lay the road's profile); `pad` is how far

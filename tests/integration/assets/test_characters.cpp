@@ -20,7 +20,7 @@ int main() {
     const std::string manifest=std::string(OUTLAND_SOURCE_DIR)+"/assets/verda/characters/character_manifest.tsv";
     assert(registry.load(manifest,error) && error.empty());
     assert(registry.assets().size()==84);
-    assert(registry.pool(CharacterPool::Civilian).size()==45);
+    assert(registry.pool(CharacterPool::Civilian).size()==44);   // 45 in the pack, less the skinless ghost
     assert(registry.pool(CharacterPool::Emergency).size()==22);
     assert(registry.pool(CharacterPool::Hostile).size()==9);
     assert(registry.pool(CharacterPool::Creature).size()==6);
@@ -36,6 +36,12 @@ int main() {
     const auto* arms=registry.find("arms_arms_rig");
     assert(arms && arms->source_model.ends_with(".glb") && arms->role=="first_person");
     assert(!registry.find("no such character"));
+    // The ghost: Character_Female_01 came without a texture. Found by id, never in a crowd.
+    const auto* ghost=registry.find("character_female_01");
+    assert(ghost && ghost->skinless);
+    for (std::uint64_t seed=0;seed<400;++seed) for (const auto pool:{CharacterPool::Civilian,CharacterPool::Hostile,CharacterPool::Emergency})
+        if (const auto* chosen=registry.choose(pool,seed)) assert(!chosen->skinless);
+    for (const auto* body:registry.pool(CharacterPool::Civilian)) assert(!body->skinless);
     assert(registry.choose(CharacterPool::Hostile,123)->id==registry.choose(CharacterPool::Hostile,123)->id);
     assert(npc_pool_for_marker("creator_marker_npc_spawn_1")==CharacterPool::Civilian);
     assert(npc_pool_for_marker("creator_marker_npc_spawn_emergency_7")==CharacterPool::Emergency);

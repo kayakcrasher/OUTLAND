@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iostream>
 #include <string>
+#include <vector>
 
 using namespace outland;
 namespace {
@@ -111,7 +112,73 @@ int main() {
     check(autos::mods_of(dressed) == street && dressed.mods[11] == 3, "the car remembers its bolt-ons");
     autos::OwnedCar show{"muscle", "", street, {4, 0, 5}, 90, .75F};
     check(autos::parse(autos::serialise(show), loaded) && loaded.mods == street, "a dressed-up car's save line");
+    // In storage (the valet's garage, a marina): one more word, and older lines load as out in the world.
+    autos::OwnedCar kept = show;
+    kept.stored = "garage";
+    check(autos::parse(autos::serialise(kept), loaded) && loaded.stored == "garage" && loaded.mods == street, "a stored car's save line");
+    check(autos::parse(autos::serialise(show), loaded) && loaded.stored.empty(), "a car on the street is not stored");
+    check(!autos::parse(autos::serialise(show) + " @Gar age", loaded) && !autos::parse(autos::serialise(show) + " @", loaded), "a bad place is refused");
+    {
+        std::vector<autos::OwnedCar> fleet{show, kept, kept};
+        check(autos::out_in_world(fleet) == 1 && autos::in_storage(fleet) == 2, "out and in storage are counted apart");
+    }
     check(!autos::parse("tr uck 0 0 1 0 1 2 3 4 1", loaded) && !autos::parse("truck 0 0 1 0 1 2 3 4 2", loaded), "bad car lines are refused");
+
+    // The paint shop and the new workshop rows: a livery, the suspension, brakes, a horn.
+    autos::Mods custom = street;
+    custom.paint = 17; custom.livery = 5; custom.suspension = 2; custom.brakes = 2; custom.horn = 3;
+    check(autos::valid(custom) && autos::parse(autos::serialise(custom), back) && back == custom, "livery, suspension, brakes and horn survive a save");
+    check(autos::parse(autos::serialise(street), back) && back == street && back.livery == 0 && back.horn == 0, "an older save: no livery, factory horn");
+    {
+        // A twelve-number save line (before the liveries) still loads, with the factory four.
+        std::string twelve = autos::serialise(street);
+        twelve = twelve.substr(0, twelve.rfind(' '));   // (drop the horn,
+        twelve = twelve.substr(0, twelve.rfind(' '));   //  the brakes,
+        twelve = twelve.substr(0, twelve.rfind(' '));   //  the suspension
+        twelve = twelve.substr(0, twelve.rfind(' '));   //  and the livery)
+        check(autos::parse(twelve, back) && back == street, "a bolt-on save from before the liveries");
+        check(!autos::parse(twelve + " 1", back) && !autos::parse(twelve + " 1 2", back), "a half-written livery block is refused");
+    }
+    check(!autos::valid(autos::Mods{-1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6}) && !autos::valid(autos::Mods{-1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4}) &&
+          !autos::valid(autos::Mods{-1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3}) && !autos::valid(autos::Mods{-1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5}) &&
+          !autos::valid(autos::Mods{static_cast<int>(autos::paints.size())}), "no such livery, suspension, brakes, horn or paint");
+    {
+        autos::Mods low{}, high{}, race{};
+        low.suspension = 2; high.suspension = 3; race.brakes = 2;
+        const auto factory = autos::tuning({}), slammed = autos::tuning(low), lifted = autos::tuning(high), stopping = autos::tuning(race);
+        check(slammed.ride < 0 && slammed.grip > factory.grip && slammed.slope < factory.slope, "slammed: lower, grips, hates the hills");
+        check(lifted.ride > 0 && lifted.grip < factory.grip && lifted.slope > factory.slope, "lifted: higher, climbs, grips less");
+        check(stopping.brakes > 1.4F && factory.brakes == 1, "race brakes bite harder");
+        world::VehiclePlacementState fitted;
+        autos::apply(custom, fitted);
+        check(autos::mods_of(fitted) == custom && fitted.mods[15] == 3 && fitted.ride < 0 && fitted.brakes > 1.4F && fitted.painted, "the car remembers its livery, springs, brakes and horn");
+        // The workshop's figures: better parts score higher, and all stay out of ten.
+        const auto base = autos::stats(8, 40, 32, 15, 120, {});
+        autos::Mods quick{}; quick.engine = 5; quick.brakes = 2; quick.suspension = 2; quick.bumper = 2;
+        const auto tuned = autos::stats(8, 40, 32, 15, 120, quick);
+        check(tuned.acceleration > base.acceleration && tuned.speed > base.speed && tuned.handling > base.handling &&
+              tuned.braking > base.braking && tuned.toughness > base.toughness, "fitted parts raise the figures");
+        for (const float f : {base.acceleration, base.speed, base.handling, base.braking, base.toughness, tuned.acceleration, tuned.speed, tuned.handling, tuned.braking, tuned.toughness})
+            check(f >= 0 && f <= 10, "figures are out of ten");
+        const auto dark = autos::livery_ink({20, 20, 30, 255}), light = autos::livery_ink({240, 230, 200, 255});
+        check(dark.r > 200 && light.r < 60, "a livery is white on a dark car, black on a light one");
+    }
+    autos::OwnedCar special{"sedan", "", custom, {4, 0, 5}, 90, .5F};
+    check(autos::parse(autos::serialise(special), loaded) && loaded.mods == custom, "a customised car's save line");
+    {
+        autos::OwnedCar old{"muscle", "", street, {4, 0, 5}, 90, .75F};
+        std::string line = autos::serialise(old);   // definition, 16 mods, x y z yaw fuel: drop the four new ones
+        std::vector<std::string> words;
+        for (std::size_t at = 0; at < line.size();) {
+            const auto next = line.find(' ', at);
+            words.push_back(line.substr(at, next == std::string::npos ? std::string::npos : next - at));
+            at = next == std::string::npos ? line.size() : next + 1;
+        }
+        std::string eighteen;
+        for (std::size_t i = 0; i < words.size(); ++i)
+            if (i < 13 || i >= 17) eighteen += (eighteen.empty() ? "" : " ") + words[i];
+        check(words.size() == 22 && autos::parse(eighteen, loaded) && loaded.mods == street, "a car line from before the liveries still loads");
+    }
 
     if (failures == 0) std::cout << "autos ok\n";
     return failures == 0 ? 0 : 1;

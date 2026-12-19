@@ -44,6 +44,10 @@ SCHEMES = {
     "blue": {"WoodPlanks": (150, 176, 196, 255), "RooftilesSlate": (58, 60, 64, 255), "Door": (36, 52, 80, 255)},
     "sage": {"WoodPlanks": (168, 182, 150, 255), "RooftilesSlate": (96, 74, 62, 255), "Door": (42, 64, 48, 255)},
     "cream": {"WoodPlanks": (232, 214, 172, 255), "RooftilesSlate": (82, 86, 92, 255), "Door": (24, 26, 30, 255)},
+    # Domo ĉe la Maro (Suda Haveno): the harbour's sea-blue, a slate roof, a navy door.
+    # (Its trim is dark, a deep navy-charcoal against the sea-blue boards; an oxblood door.)
+    "suda": {"WoodPlanks": (138, 182, 196, 255), "RooftilesSlate": (62, 66, 72, 255), "Door": (96, 28, 32, 255),
+             "WoodFine_01": (34, 44, 58, 255), "Wood_06": (34, 44, 58, 255), "_trim": (34, 44, 58, 255), "Garage_Door": (40, 52, 68, 255)},
 }
 
 # Interior, in the model's local metres (origin at the footprint centre on the ground, porch -Z).
@@ -255,7 +259,7 @@ def write(parts, centre, scheme, target):
     positions, normals, paint, indices = [], [], [], []
     shell = []  # (material, three local corners, normal, colour) for every kept triangle
     for material, part_positions, part_normals, part_indices in parts:
-        colour = colours.get(material, TRIM)
+        colour = colours.get(material, colours.get("_trim", TRIM))   # (a scheme's "_trim": the rest of the trim)
         local = [(x - centre[0], y - centre[1], z - centre[2]) for x, y, z in part_positions]
         for t in range(0, len(part_indices), 3):
             corners = [local[i] for i in part_indices[t:t + 3]]

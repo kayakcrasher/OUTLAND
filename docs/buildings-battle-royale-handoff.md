@@ -49,7 +49,7 @@ That is 15 enterable buildings and 1,681 pieces. Lots that would overlap existin
 
 ### Your personal save wins
 
-The game loads `~/.local/share/outland/maps/verda_creator.map` first, if it exists, and only then the published `maps/verda_world.map`. To start from the new towns, back up your save once:
+The game loads `~/.local/share/outland/maps/verda_creator.map` first, if it exists and is newer than the published `maps/verda_world.map`. Otherwise it loads the published map. (Before Dec 2026 the personal save always won, even when it was older.) To start from the new towns, back up your save once:
 
 ```sh
 mv ~/.local/share/outland/maps/verda_creator.map ~/.local/share/outland/maps/verda_creator.before-towns.map

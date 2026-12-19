@@ -10,6 +10,10 @@ namespace outland::game::vehicles {
 // The vehicles' sound: the engine (game::vehicles::EngineSynth - real recordings looped to the
 // revs, synthesised effects on top - for the player's vehicle and the nearest other one on the
 // move), and the recorded starter, ignition off, horn, doors and parking brake.
+// A workshop horn (game::autos::horns, 1-4: two-tone, air horn, the Verda tune, the bulb horn),
+// synthesised: mono samples in -1..1 at `rate`. Empty for 0 (the factory horn is a recording) or
+// anything else.
+[[nodiscard]] std::vector<float> horn_wave(int kind, int rate);
 class VehicleAudio {
   public:
     // The engines play from an audio callback: the device asks for each block as it needs it (so a
@@ -44,7 +48,9 @@ class VehicleAudio {
     bool initialized_{false}, parking_{false};
     float volume_{1};
     std::array<Voice, 2> voices_{};   // the player's vehicle; the nearest other one on the move
-    std::array<Sound, 6> sounds_{};   // start, stop, horn, door open, door close, parking brake
+    // start, stop, horn, door open, door close, parking brake; then the workshop's horns
+    // (game::autos::horns 1-4, synthesised by horn_wave).
+    std::array<Sound, 10> sounds_{};
     std::map<std::string, EngineLoop, std::less<>> loops_;   // assets/audio/engines, by name
     float door_timer_{0};
     void initialize();

@@ -93,8 +93,12 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
         c.subtitle = "A name on Verda";
         c.goals = {
             counted("ch3_race", "Win a street race", "Fulmo's meet on the ring road, in the evenings", p.race_wins, 1),
-            counted("ch3_street", "Lend a hand on the street 3 times", "Muggings, car thieves, stranded drivers: they come up as you roam",
-                    p.street, 3),
+            // Muggings, car thieves and stranded drivers come up for the Policio only (game::street).
+            p.road == Road::Cop
+                ? counted("ch3_street", "Lend a hand on the street 3 times", "Muggings, car thieves, stranded drivers: they come up as you patrol",
+                          p.street, 3)
+                : counted("ch3_work", "Do 25 jobs", "Deliveries, loads, your road's work: it all counts",
+                          p.pizzas + p.loads + p.jobs, 25),
             flag("ch3_home", "Buy a home of your own", "The homes for sale show on the map; or a penthouse in the towers", p.homes > 0),
             flag("ch3_rank", "Earn your third rank", "Keep at it: the jobs grow with you", p.road != Road::None && p.rank >= 2),
             counted("ch3_earn", "Earn 50,000 kr in all", "Every job, every win", static_cast<double>(p.earned), 50000, " kr"),

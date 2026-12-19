@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::input {
 
@@ -586,12 +587,15 @@ void TouchHUD::draw(
             const int size = static_cast<int>(17 * scale * e.scale);
             DrawText(label, static_cast<int>(c.x - MeasureText(label, size) / 2.0F), static_cast<int>(r.y + 10 * scale), size, RAYWHITE);
         };
-        pedal(layout.gas, "GAS", input.gas, Color{40, 140, 70, 255});
-        pedal(layout.brake_pedal, "BRAKE", input.brake_pedal, Color{160, 50, 45, 255});
-        button(layout.handbrake, "HAND", input.brake);
-        button(layout.interact, "EXIT", input.interact);
-        button(layout.sprint, "BOOST", input.sprint);
-        if (drive_by_) button(layout.fire_left, "FIRE", input.fire);
+        pedal(layout.gas, boat_ ? "AHEAD" : "GAS", input.gas, Color{40, 140, 70, 255});
+        pedal(layout.brake_pedal, boat_ ? "ASTERN" : "BRAKE", input.brake_pedal, Color{160, 50, 45, 255});
+        button(layout.handbrake, boat_ ? "STOP" : "HAND", input.brake);
+        button(layout.interact, boat_fishing_ ? "HELM" : boat_ ? "USE" : "EXIT", input.interact);
+        if (boat_fishing_) {
+            button(layout.sprint, "SWIM", input.jump);
+            button(layout.fire_left, "ROD", input.fire);
+        } else if (!boat_) button(layout.sprint, "BOOST", input.sprint);
+        if (drive_by_ && !boat_fishing_) button(layout.fire_left, "FIRE", input.fire);
         if (police_car_) button(layout.lights, lights_on_ ? "LIGHTS ON" : "LIGHTS", lights_on_ || input.lights);
         button(layout.radio, "RADIO", input.radio);
         button(layout.inventory, "BAG", input.inventory);

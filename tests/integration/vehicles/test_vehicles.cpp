@@ -308,6 +308,21 @@ int main() {
     assert(cars.spawn(region, {25, 0, 25}, 0));
     assert(cars.vehicles().size() == 1);
     assert(cars.asset(region, cars.vehicles()[0].id)->vehicle.marker.empty());
+    // A car bought at the lot carries "owned_<id>" (and a scene's getaway "getaway_<id>"): no map
+    // marker has that name, and reconciling the map's markers must not take the car away.
+    {
+        assert(cars.spawn(region, {40, 0, 25}, 0));
+        const std::string bought = cars.last_spawned();
+        cars.asset(region, bought)->vehicle.marker = "owned_" + bought;
+        cars.reconcile(region);
+        cars.reconcile(region);
+        assert(cars.asset(region, bought) && cars.vehicles().size() == 2);
+        // Another car can't be delivered on top of it; a clear spot beside it is fine.
+        assert(!cars.fits(region, cars.asset(region, bought)->position, 0, "hatchback"));
+        assert(!cars.fits(region, Vector3Add(cars.asset(region, bought)->position, {1.2F, 0, 1}), 0, "hatchback"));
+        assert(cars.fits(region, Vector3Add(cars.asset(region, bought)->position, {6, 0, 0}), 0, "hatchback"));
+        assert(cars.remove(region, bought) && cars.vehicles().size() == 1);
+    }
 #ifdef OUTLAND_DEV_TOOLS
     const auto map = (dir / "world.map").string();
     auto *placed = cars.asset(region, cars.vehicles()[0].id);

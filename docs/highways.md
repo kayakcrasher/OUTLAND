@@ -53,7 +53,7 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
 - **The roundabout.** Under the bridge, at the crossing highway's level, a roundabout 40 m across
   its lane (`roundabout_radius`, an 8 m lane), anticlockwise on the map: traffic keeps right and
   turns right into it and out of it. Inside the lane, a 4 m cobbled truck apron (`island_apron`),
-  then the island: a low, mountable kerb and a lawn - a car cutting the corner or a rig's trailer
+  then the island: a low, mountable kerb round the land's own grass - a car cutting the corner or a rig's trailer
   rolls over them instead of hitting a wall. The bridge's two piers on the island (`pier_along`, 20 m
   either side of the crossing) are solid. The crossing highway runs
   into it from both sides, narrowing over its last 50 m to the entry and exit lanes.
@@ -79,8 +79,16 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   gravel shoulder each side on the level roadbed. Near the highways and interchanges the land is
   drawn on a 2 m grid (`TerrainWorld::kRoadResolution`, 64 cells to a 128 m chunk, within 45 m
   of a highway, a slip road, a roundabout or a rest area; elsewhere the usual 5 m), so the land's
-  triangles follow the roadbed's edge instead of cutting up over the asphalt. The retaining walls
-  between the climbing ring and the slip roads run as one continuous sloped wall.
+  triangles follow the roadbed's edge instead of cutting up over the asphalt.
+- **Solid concrete, no grass on it.** The bank between the climbing ring and each slip road is
+  faced in concrete from the ring's verge to the slip road's shoulder, cast in 4 m panels with a
+  coping along the top. Under each end of the bridge the embankment's end is slope-paved in
+  concrete, and wing walls carry the abutment's face out to the slip roads. All of it follows the
+  land as drawn (the highest corner of each 2 m cell: at the foot of a steep bank the drawn
+  triangles stand well above the true height), so no grass shows through, and no grass tufts grow
+  on it (`highways::paved_ground`). The concrete, kerbs and white lines are drawn untextured:
+  raylib's `rlSetTexture(0)` keeps the last texture (the asphalt), which had made them dark brown,
+  so `HighwayRender.cpp` sets the plain white texture instead (`plain_or`).
 - **No grass where a car goes.** Where a slip road tapers into or out of the ring, the gore
   between its edge and the ring's verge is paved (`highways::gore_at`, while the gap is under
   `gore_gap`, 7 m), so the merge is one sheet of asphalt. Grass tufts keep off every carriageway,
@@ -95,6 +103,8 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   depth bias that grows with distance, as the depth buffer's precision does
   (`render::shading_surface_begin`), so the land never flickers through the asphalt on a distant
   road or an interchange seen from above - on phones too, whose depth buffers are coarser.
+  The scene's depth buffer is 24 bits on desktop too; see [roads over the land](road-surfaces.md)
+  for how the land is kept under every road, the towns' streets and the tracks included.
 - **Guardrails.** Wherever the land falls away more than 1.4 m beside a highway or a slip road
   (the embankments up to the ring's bridges, a slip road built up over a dip), a steel guardrail
   on wooden posts stands out on the verge (`Network::rails`; drawn with the road, and solid for
@@ -163,9 +173,23 @@ Two roadhouses stand beside the ring (`highways::rest_areas()`), each serving on
 - **The truck park** behind it (`ground/truck_park.glb`): 84 × 32 m, an aisle along the car park
   and 18 drive-in bays for big rigs (4.6 m wide, 20 m deep: a tractor and its trailer), marked in
   yellow. Rigs stand in the bays, nose out: seven at Okcidento, three at Oriento.
-- **The bar and grill** (a one-storey pub, brick at Oriento, stucco at Okcidento) stands on the car
-  park's upstream side, its door toward it. It's a working pub: two staff and twenty-odd regulars
-  from the nearby hamlet (Pinejo, Vojrando).
+- **The bar and grill** (`civic/la_ringo_okcidento.glb`, `civic/la_ringo_oriento.glb`, the same
+  building in two colours) stands on the car park's upstream side, its door toward it. It is in
+  the Verdan style ([verdan-style.md](verdan-style.md)): an entrance tower with the Ring on it and
+  the red LA RINGO board, open windows, corner drums and green speed lines. Inside are the bar with
+  nine stools, booths down the west wall, a pool table, a jukebox, the grill behind a half wall and
+  the brotherhood's long table. In front is a paved forecourt with a sunburst of green tile, planters,
+  benches, deco lamps and the steel Ring on its plinth. Off the east side, facing the rigs, is an
+  open terrace with picnic tables. The life sim also counts it as a pub: two staff and twenty-odd
+  regulars from the nearby hamlet (Pinejo, Vojrando).
+- **Its people** (`game::life::Roadhouse`, a light scripted routine rather than full AI; it runs
+  only while you are within 260 m). Two bartenders work behind the bar, two cooks at the grill and
+  the fridge, and two waitresses at the pass. Diners walk in from the car park and sit at a stool, a
+  booth, the long table or the terrace, and order. A cook grills up to three orders at once and puts
+  them out on the pass. The waitresses carry plates to the tables and the terrace; the bartenders
+  serve the stools. The food goes down as they eat, and after a few minutes they get up and walk back
+  out. It is busiest at breakfast, lunch and supper and quiet in the small hours (`Roadhouse::busy`).
+  The brotherhood's table and the terrace fill a little more often. Tested in `test_roadhouse`.
 - **Level ground.** All of it stands on one level pad (`rest_area_flat`, 68 m round, easing back to
   the land over `rest_area_blend`).
 - **Signs.** A blue services board 1 km before and another at the slip road: "LA RINGO /
@@ -203,10 +227,18 @@ From the centre line outwards on each side:
 
 | | width | |
 |---|---|---|
-| median | 1.0 m | a run of Jersey barriers in the middle, paved either side |
+| median | 1.0 m | a painted double yellow line on the open road (through Verda City, the planted median); paved either side |
 | two lanes | 2 × 3.5 m | `road4.png`: white edge lines, a dashed line between the lanes |
 | hard shoulder | 1.4 m | plain asphalt (`road3.png`) |
 | verge | 1.8 m | gravel |
+
+**Open-road median (changed):** the open highway used to have a Jersey barrier down its whole
+median, opened only at junctions and every 420 m. It boxed big rigs in for kilometres and caught
+trailers on the ring's bridges, so it has gone. Out on the open road (the ring, its bridges and the
+spokes) the median is now a painted double yellow line that a rig can turn across. Only through
+Verda City does the planted median stay, with the same collision as before. The bridges keep their
+parapets and the embankments keep their guardrails. The junction openings below still mark where
+the planted median opens (and where the lines stop).
 
 A highway road is 18.8 m wide (paved), `RoadType::Highway`. The textures and the barrier
 (`Cones & Barriers/Concrete Barriers/Jersey_barrier.glb`) come from the city asset pack. They are

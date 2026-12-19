@@ -88,7 +88,7 @@ Ferarbaro's backcountry settlement (`ferarbaro_sovagejo`), built by `outland_bui
 - **Parts donors** are vehicle markers whose ids contain `_donor_`. They have no engine and no fuel, are missing wheels, and look faded.
   - They can't be entered or driven, and residents never take them.
   - Battle Royale's fleet reset leaves them as they are.
-- **Hand-painted boards** (`SignKind::Homemade`) stand along Ferarbaro's gravel and dirt roads about every 55 m, and on its highways about every 170 m.
+- **Hand-painted boards** (`SignKind::Homemade`) stand along Ferarbaro's gravel and dirt roads about every 150 m, and on its highways about every 220 m, never within 110 m of another (Sovaĝejo's tracks are many short pieces, and a board on each read as clutter).
 - **Textures:** the low wooden fence models were re-embedded as PNG (`tools/convert_glb_jpeg_to_png.py`). raylib's default build can't decode JPEG, so they drew white before.
 
 ## Tests

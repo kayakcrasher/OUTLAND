@@ -99,6 +99,14 @@ The goals met and chapters closed save with the slot (`goals=`).
 Dev: `OUTLAND_DEV_CHAPTERS=N` starts with the chapters before N closed; `N+` with N's goals met as
 well, so it closes at once (the banner).
 
+## The life you build
+
+Alongside the chapters, the **life ledger** keeps score of the life itself: five pillars (work,
+home, wheels, savings, name), a stage of life from *Just off the boat* to *A pillar of Verda*,
+milestones on every career that each pay a bonus once, and a payday every island morning (wages,
+the gang's cut, the brotherhood's retainer, rent). The bag's QUESTS show it all under **YOUR LIFE**.
+See [life](life.md).
+
 ## Save slots
 CAMPAIGN on the home screen opens **three save slots**:
 - A used slot shows where the player was, how long they have played and when it was saved. Tap

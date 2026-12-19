@@ -8,6 +8,7 @@
 #include "outland/game/ranch/Ranches.hpp"
 #include "outland/game/transit/BusLine.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
+#include "outland/world/Highways.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -231,7 +232,8 @@ int main() {
     freight.follow_trailers(region, cars);
     check(freight.trailers().size() == 19, "every tractor has its trailer");
     int unloaded = 0, loads = 0, deliveries = 0, calls = 0;
-    float worst_fold = 0;
+    float worst_fold = 0, worst_rise = 0;
+    int on_deck = 0;
     const int start_shipped = ranches.cattle_quay().shipped;
     frame.player_feet = {5000, 0, 5000};
     for (int i = 0; i < 35 * 60 * 10; ++i) {   // 35 minutes
@@ -247,8 +249,14 @@ int main() {
             for (const auto& t : freight.trailers()) {
                 const int v = cars.find(t.vehicle);
                 if (v >= 0) {
-                    const float fold = std::abs(std::remainder(t.yaw - cars.vehicles()[static_cast<std::size_t>(v)].yaw, 360.0F));
+                    const auto& tractor = cars.vehicles()[static_cast<std::size_t>(v)];
+                    const float fold = std::abs(std::remainder(t.yaw - tractor.yaw, 360.0F));
                     worst_fold = std::max(worst_fold, fold);
+                    // The trailer rides on what the tractor drives on: on a ring bridge, the deck
+                    // (it used to sit on the ground below, out of sight).
+                    worst_rise = std::max(worst_rise, std::abs(t.centre.y - tractor.position.y));
+                    float deck = 0;
+                    if (world::highways::deck(t.centre.x, t.centre.z, deck) && tractor.position.y > deck - 2) ++on_deck;
                 }
             }
         if (cattle) loads = std::max(loads, cattle->head);
@@ -266,6 +274,8 @@ int main() {
     check(earned == unloaded * game::ranch::Ranches::cattle_price, "the ranches are paid for their cattle");
     check(calls >= 2, "the shuttle calls at the depot and the cargo terminal");
     check(worst_fold < 95, "trailers never fold past a right angle");
+    check(worst_rise < 3, "a trailer is never far above or below its tractor (" + std::to_string(worst_rise) + " m)");
+    std::cout << "trailers seen on a bridge deck: " << on_deck << '\n';
     for (const auto& t : freight.trailers()) check(std::isfinite(t.centre.x) && std::isfinite(t.yaw), "trailer pose");
 
     // Dropping a trailer and hitching it again: it stays where it was dropped; the tractor has to
@@ -290,6 +300,31 @@ int main() {
         check(freight.drop_or_hitch(region, cars, id).find("Back") != std::string::npos && !freight.hitched(id), "too far to hitch");
         check(cars.place(region, id, home, yaw), "backed up under it");
         check(freight.drop_or_hitch(region, cars, id) == "Trailer hitched" && freight.hitched(id), "hitched again");
+
+        // Across a ring bridge's deck, the trailer swung out over the edge: it stays on the deck's
+        // level (no steeper than any road), not tipped down to the ground below.
+        const auto& x = world::highways::interchanges().front();
+        float deck = 0;
+        check(world::highways::deck(x.at.x, x.at.z, deck), "the ring's bridge over the first interchange");
+        const Vector3 across = x.outward;   // at right angles to the deck
+        const float yaw_across = std::atan2(-across.x, -across.z) * RAD2DEG;   // facing in: the trailer hangs out behind
+        const Vector3 on_deck_at{x.at.x + across.x * 2, deck, x.at.z + across.z * 2};
+        if (cars.place(region, id, on_deck_at, yaw_across)) {
+            freight.realign(id);
+            freight.follow_trailers(region, cars);
+            const auto* placed = cars.asset(region, id);
+            for (const auto& t : freight.trailers())
+                if (t.vehicle == id) {
+                    check(std::abs(t.pitch) <= game::freight::max_trailer_pitch + .01F, "a trailer over a bridge's edge stays level: pitch " + std::to_string(t.pitch));
+                    check(std::abs(t.centre.y - placed->position.y) < 2, "...on the deck, not dropped to the ground");
+                }
+            // Put back on the road (R when stuck): a dropped trailer is hitched again behind it.
+            check(freight.drop_or_hitch(region, cars, id).find("dropped") != std::string::npos, "dropped on the bridge");
+            freight.realign(id);
+            check(freight.hitched(id), "realigned: hitched again");
+        } else {
+            check(false, "a rig placed across the bridge deck");
+        }
     }
 
     if (failures) { std::cerr << failures << " failures\n"; return 1; }

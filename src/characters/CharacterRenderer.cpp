@@ -76,7 +76,8 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
     const auto clips=models_.animations(model);
     const auto sample=animation ? animation->sample(*model,clips) : AnimationSample{};
     bool posed=false;
-    if(animation && (sample.fallback || (body.seated && !body.lap))) {
+    const bool swimming=body.play==BodyPlay::Swim || body.play==BodyPlay::Tread;
+    if(animation && (swimming || sample.fallback || (body.seated && !body.lap))) {
         auto space=skin_spaces_.find(path);
         if(space==skin_spaces_.end()) {
             Matrix skin=MatrixIdentity();
