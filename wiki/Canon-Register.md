@@ -306,3 +306,29 @@ and [[La Ringa|La-Ringa]].
   succession remain undefined.
 
 See [[The Abandonment|The-Abandonment]].
+
+## Established petroleum and trade history
+
+- Verda possesses offshore petroleum.
+- Petroleum was discovered and
+  developed during the founding
+  experiment.
+- Petroleum provided employment
+  and income for some Verdans.
+- The emerging Verdan government
+  nationalized the petroleum industry
+  following abandonment.
+- Marnafto is the national
+  petroleum enterprise.
+- Verda established commercial
+  agreements with China during
+  the middle period of the Hard Years.
+- Trade began slowly and
+  gradually expanded.
+
+Exact dates, commercial terms,
+production volumes and industrial
+locations remain undefined.
+
+See [[Marnafto]] and
+[[Economic History of Verda|Economic-History-of-Verda]].

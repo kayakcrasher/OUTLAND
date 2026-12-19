@@ -19,6 +19,12 @@ of American and Soviet systems.
 Esperanto is adopted as the
 shared language.
 
+## Founding-era petroleum development
+
+Offshore petroleum is discovered
+and developed, providing employment
+and income for some Verdans.
+
 ## The Central Planning Era
 
 An ambitious programme of
@@ -56,6 +62,14 @@ structure remain undefined.
 
 See [[The Abandonment|The-Abandonment]].
 
+## Petroleum nationalization
+
+The emerging Verdan government
+nationalizes the offshore
+petroleum industry.
+
+See [[Marnafto]].
+
 ## La Malfacilaj Jaroj
 
 The Hard Years are characterised
@@ -68,6 +82,15 @@ provide mutual assistance.
 The foundations of the Five
 Brotherhoods develop into
 criminal organizations.
+
+## Expansion of international trade
+
+During the middle period of
+the Hard Years, Verda establishes
+commercial agreements with China.
+
+Trade begins slowly and
+gradually expands.
 
 ## La Plumbaj Jaroj
 

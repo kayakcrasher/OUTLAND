@@ -46,6 +46,17 @@ Rapid urban growth and economic insecurity
 contributed to the conditions that led
 to the Years of Lead.
 
+## Chinese commercial relations
+
+During the middle period of
+the Hard Years, Verda established
+commercial agreements with China.
+
+Trade was initially limited
+but gradually expanded.
+
+See [[Economic History of Verda|Economic-History-of-Verda]].
+
 ## The transformation
 
 During the struggle for survival, some

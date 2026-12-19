@@ -37,6 +37,18 @@ Esperanto provided a neutral
 linguistic foundation for
 the experimental society.
 
+## Petroleum development
+
+Offshore petroleum was discovered
+and developed during the
+founding experiment.
+
+The industry provided employment
+and income for a portion of
+the founding population.
+
+See [[Marnafto]].
+
 ## Central planning
 
 The founding mission included

@@ -45,3 +45,5 @@ For many returning Verdans, it is the first place they see when coming home.
 - [[La Verda Basballigo|La-Verda-Basballigo]]
 
 - [[La Ora Ankro|La-Ora-Ankro]]
+
+- [[Economic History of Verda|Economic-History-of-Verda]]

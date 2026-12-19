@@ -159,6 +159,23 @@ Political uncertainty, economic hardship
 and rapid urban growth together contributed
 to the Years of Lead.
 
+## Petroleum and international trade
+
+Offshore petroleum development
+began during the founding experiment.
+
+The emerging Verdan government
+nationalized the industry following
+international abandonment.
+
+During the middle period of the
+Hard Years, commercial agreements
+with China established trading
+relations that gradually expanded.
+
+See [[Marnafto]] and
+[[Economic History of Verda|Economic-History-of-Verda]].
+
 ## The Years of Lead
 
 La Plumbaj Jaroj saw escalating conflict

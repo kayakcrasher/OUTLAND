@@ -44,6 +44,16 @@ piece together a functioning
 society from the remains of
 the abandoned experiment.
 
+## Petroleum nationalization
+
+The emerging Verdan government
+nationalized the offshore
+petroleum industry inherited
+from the founding experiment.
+
+This industry forms the historical
+foundation of [[Marnafto]].
+
 ## Regional institutions
 
 While the emerging government

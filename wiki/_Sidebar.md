@@ -33,6 +33,8 @@
 
 **National History and Brotherhoods**
 
+- [[Economic History of Verda|Economic-History-of-Verda]]
+
 - [[The Abandonment|The-Abandonment]]
 - [[Arthur Whitmore|Arthur-Whitmore]]
 - [[Viktor Sokolov|Viktor-Sokolov]]
