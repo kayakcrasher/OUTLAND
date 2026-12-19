@@ -99,3 +99,26 @@ ctest --test-dir build/codex --output-on-failure
 ## 8. When in doubt, stop and ask
 
 If a task seems to need an off-limits file, a canon change, a new dependency, deleting something, or a big refactor, **don't do it**. Explain what's needed in the draft PR and wait for the maintainer.
+
+## 9. Persistent project continuity
+
+Before beginning a task, read
+[the continuity protocol](docs/continuity/README.md).
+
+Use the continuity documents to recover
+project identity, direction and decisions.
+
+Read relevant technical handoffs and
+inspect current source before implementation.
+
+The continuity protocol supplements
+these rules and does not override them.
+
+Record actual results, limitations and
+next steps in the topic-specific handoff.
+
+Changes to shared continuity documents
+require maintainer authorization.
+
+Do not rely on previous AI conversations
+being available in future sessions.
