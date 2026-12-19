@@ -29,6 +29,14 @@ fish built** (the foundation: playable, to be tuned from play). Step 1 was shore
    sizes is a **trophy**.
 
 ## Fishing from a boat
+
+On mobile, hold **STOP** until the boat settles, then tap **USE** in open water.
+Hold **ROD** to wind up, release to cast, tap at the bite and hold to reel.
+Tap **HELM** to put the rod away or **SWIM** to leave the boat.
+On a controller use the right bumper for the rod. The triggers still drive.
+While the rod is out the boat slows to rest. Steering or using a pedal returns
+you to the helm. On shore, face the water with a rod in your bag to reveal **USE**.
+
 1. **Take a boat out** (`docs/boats.md`) with a rod in the bag, and **stop** her clear of the
    land (not alongside a quay or a beach: there USE still steps ashore).
 2. **USE** takes the rod out. You stand at her rail: the trawler's afterdeck, the dinghy forward

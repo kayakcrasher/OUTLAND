@@ -852,6 +852,11 @@ void Renderer::run() {
     // surface, slower, no gun; JUMP at a quay's edge or a ladder climbs out.
     bool swimming=false;
     float swim_hint=0,swim_cycle=0;
+    struct Ripple { Vector3 centre{}; float age{1}; };
+    std::array<Ripple, 6> swim_wake{};
+    float ripple_delay=0;
+    bool shore_cast=false;
+    double shore_check=0;
     // Fishing from the shore (docs/fishing.md): the round, the catches, where the float is.
     game::fishing::Session fishing;
     game::fishing::Journal fish_journal;
@@ -4050,7 +4055,11 @@ void Renderer::run() {
                 input_system.set_tagger(tagger);touch_hud.set_tagger(tagger);
                 const bool officer=!car && career.serving() && game_mode==game::GameMode::Explore;
                 input_system.set_officer(officer);touch_hud.set_officer(officer);
-                input_system.set_usable(use_available);touch_hud.set_usable(use_available);
+                const bool aboard=wheel && vehicles.boat(wheel->id);
+                input_system.set_boat_fishing(aboard && boat_fish);
+                touch_hud.set_boat(aboard,boat_fish);
+                const bool usable=use_available || shore_cast || fishing.active();
+                input_system.set_usable(usable);touch_hud.set_usable(usable);
                 const bool can_throw=grenades.count()>0, can_heal=loot_session.can_heal(player_health);
                 input_system.set_kit(can_throw,can_heal);touch_hud.set_kit(can_throw,can_heal);
                 touch_hud.set_more(input_system.more_open());
@@ -6442,7 +6451,7 @@ void Renderer::run() {
                         loot_session.inventory().count("fishing_rod")>0 && !vehicles.landing(verda_region,shore)) {
                     boat_fish=true;fishing.start();
                     fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
-                    interaction_message=touch_ui ? "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, JUMP goes over the side"
+                    interaction_message=touch_ui ? "Hold ROD to cast, release to throw. HELM puts it away, SWIM goes overboard"
                                                  : "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, SPACE goes over the side";
                     interaction_remaining=5;
                 }
@@ -6599,6 +6608,10 @@ void Renderer::run() {
         // Throttle: W/S (move_y) or the touch pedals - BRAKE slows, then reverses.
         const float pedal_throttle=std::clamp(-controls.move_y+controls.gas-controls.brake_pedal,-1.0F,1.0F);
         game::vehicles::VehicleInput driving_input{pedal_throttle,-controls.move_x,controls.brake,controls.crouch,IsKeyDown(KEY_H),controls.sprint};
+        // Hold station during a cast. Deliberate stick or pedal input returns to the helm.
+        const bool take_helm=std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F ||
+                             controls.gas>.3F || controls.brake_pedal>.3F;
+        if(boat_fish && !take_helm) driving_input={0,0,true};
         // In a LAN match the world goes on for everyone, whatever menu this player has open.
         const bool vehicle_paused=lan_match ? creator_active : creator_active||inventory_open||shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()||poker_open||mode_session.terminal()||!IsWindowFocused()
 #ifdef OUTLAND_DEV_TOOLS
@@ -6888,7 +6901,7 @@ void Renderer::run() {
                 namespace F=game::fishing;
                 if(!d || !d->boat() || !fishing.active() || !player_health.alive() || loot_session.inventory().count("fishing_rod")<=0) {
                     boat_fish=false;fishing.stop();
-                } else if(std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F) {
+                } else if(take_helm) {
                     boat_fish=false;fishing.stop();
                     interaction_message="Rod away - under way";interaction_remaining=2;
                 } else if(controls.jump) {
@@ -6917,6 +6930,19 @@ void Renderer::run() {
                     player.vertical_velocity=0;
                 }
             }
+            // Touch USE normally appears only near an interactable. Sample the shore
+            // periodically for the button, then check the exact heading on the tap.
+            if(touch_ui && !vehicles.driver() && !swimming && !fishing.active() &&
+               game::rules_for(game_mode).civilian_life && loot_session.inventory().count("fishing_rod")>0) {
+                if(GetTime()>=shore_check) {
+                    shore_check=GetTime()+.2;
+                    const auto p=player.position;
+                    shore_cast=false;
+                    if(!fish_water_at(p.x,p.z,p.y-1))
+                        for(float d=4;d<=30 && !shore_cast;d+=2)
+                            shore_cast=fish_water_at(p.x+std::sin(player.yaw)*d,p.z+std::cos(player.yaw)*d,p.y-1);
+                }
+            } else shore_cast=false;
             // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
             // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive() && !swimming &&
@@ -7530,8 +7556,17 @@ void Renderer::run() {
                      world::physics::WorldCollision::ground_height(player.position,player.position.y-1.0F,verda_region)<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth;
             if(swimming) {
                 const float effort=std::min(movement_strength,1.0F);
+                ripple_delay-=dt;
+                for(auto& ring:swim_wake) ring.age+=dt;
+                if(ripple_delay<=0) {
+                    auto& ring=*std::max_element(swim_wake.begin(),swim_wake.end(),
+                        [](const Ripple& a,const Ripple& b){return a.age<b.age;});
+                    ring={{player.position.x,world::layout::sea_level+.035F,player.position.z},0};
+                    ripple_delay=effort<.05F ? .85F : controls.sprint ? .18F : .28F;
+                }
                 swim_cycle=std::fmod(swim_cycle+dt*(.48F+effort*(controls.sprint ? .66F : .32F)),1.0F);
             }
+            else {ripple_delay=0;swim_wake={};}
             if(swimming && !was && swim_hint<=0) {
                 interaction_message=touch_ui ? "SPRINT to swim faster | JUMP by a quay to climb out" : "SHIFT to swim faster | JUMP by a quay to climb out";
                 interaction_remaining=4;swim_hint=60;
@@ -11390,6 +11425,9 @@ void Renderer::run() {
         const float gun_reload=weapons.reload_remaining()/held_weapon.reload_seconds;
         // The rod, its line and the float (or the catch), from the hands: `grip` is the reel seat,
         // `aim` along the rod, `up` the rod's top side.
+        // World-space rings stay behind the swimmer and fade over one second.
+        if(swimming) for(const auto& ring:swim_wake) if(ring.age<1)
+            DrawCircle3D(ring.centre,.23F+.57F*ring.age,{1,0,0},90,Fade(Color{184,240,241,255},.58F*(1-ring.age)));
         const auto draw_fishing_gear=[&](Vector3 grip,Vector3 aim,Vector3 up) {
             namespace F=game::fishing;
             const float t=static_cast<float>(GetTime());
@@ -12054,7 +12092,7 @@ void Renderer::run() {
                 DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2+1),static_cast<float>(y+1)},static_cast<float>(size),1,Fade(BLACK,.6F));
                 DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2),static_cast<float>(y)},static_cast<float>(size),1,colour);
             };
-            const std::string fire_key=touch_ui ? std::string("FIRE") : key_of(input::Action::Fire);
+            const std::string fire_key=touch_ui ? std::string(boat_fish ? "ROD" : "FIRE") : key_of(input::Action::Fire);
             const char* fire=fire_key.c_str();
             switch(fishing.stage()) {
                 case F::Stage::Ready:
@@ -13381,7 +13419,7 @@ void Renderer::run() {
             drive_hint=std::max(0.0F,drive_hint-GetFrameTime());
             if(const auto* hull=vehicles.boat(driver->id)) {
                 const char* hint=hull->grinding>.05F ? "SHALLOW - reverse away" :
-                    controls.brake ? "Sea anchor" : drive_hint>0 ? (touch_ui ? "Hold HAND to stop" : "Hold SPACE to stop | E exit") : nullptr;
+                    controls.brake ? "Sea anchor" : drive_hint>0 ? (touch_ui ? "Hold STOP to anchor" : "Hold SPACE to stop | E exit") : nullptr;
                 if(hint && !boat_fish) DrawText(hint,static_cast<int>(screen_width*.42F)-74,screen_height-178,15,YELLOW);
             } else if(!touch_ui && drive_hint>0)
                 DrawText("W/S drive | A/D steer | SPACE handbrake | SHIFT boost | C park | H horn | V cab view | E exit",

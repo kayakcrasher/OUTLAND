@@ -138,7 +138,8 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     if (more_ && seconds_now() > more_until_) more_ = false;
     if (screen_width <= 0 || screen_height <= 0) { cancel_controls(); return; }
     const bool changed = width_ != 0 && (gameplay != gameplay_ || blocked != blocked_ ||
-        screen_width != width_ || screen_height != height_ || driving_ != was_driving_);
+        screen_width != width_ || screen_height != height_ || driving_ != was_driving_ || boat_fishing_ != was_boat_fishing_);
+    was_boat_fishing_ = boat_fishing_;
     was_driving_ = driving_;
     gameplay_ = gameplay;
     blocked_ = blocked;
@@ -163,6 +164,10 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     const auto capture = [&](Vector2 p) {
         if (blocked || p.y < std::min(80.0F, h * 0.12F) || (reserved && reserved(p))) return Control::None;
         if (gameplay && driving_) {
+            if (boat_fishing_) {
+                if (hit(p, layout_.fire_left, 43)) return Control::FireLeft;
+                if (hit(p, layout_.sprint, 43)) return Control::Jump;
+            }
             if (hit(p, layout_.gas, 50)) return Control::Gas;
             if (hit(p, layout_.brake_pedal, 50)) return Control::BrakePedal;
             if (hit(p, layout_.handbrake, 43)) return Control::Handbrake;
@@ -388,7 +393,7 @@ void InputSystem::read_gamepad(bool gameplay) {
         player_.hitch |= up(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
         player_.interact |= up(GAMEPAD_BUTTON_RIGHT_FACE_UP);
         player_.inventory |= up(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
-        if (drive_by_) player_.fire |= held(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+        if (boat_fishing_ || drive_by_) player_.fire |= held(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
         pad_sprint_ = false;
         player_.sprint |= held(GAMEPAD_BUTTON_LEFT_THUMB);   // (the boost)
         return;
