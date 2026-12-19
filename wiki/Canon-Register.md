@@ -184,3 +184,32 @@ See [[Montaj Lupoj|Montaj-Lupoj]].
   unrealized brotherhood ambition.
 
 See [[La Ora Ankro|La-Ora-Ankro]].
+
+## Roka and Feraj Hundoj
+
+- Roka is Verda's most culturally
+  Slavic city, with Anglo and
+  Celtic heritage also present.
+- Feraj Hundoj originated as
+  a workers' union.
+- The union developed a criminal
+  element during national decline.
+- Employed workers and street
+  soldiers coexist within the
+  brotherhood.
+- Legitimate labor representation
+  is distinct from criminal activity.
+- Cooperation with La Verda Mano
+  depends upon fair compensation
+  for workers.
+- Conflicting economic interests
+  create tension with La Ora Ankro.
+- Total state victory dissolves
+  the criminal brotherhood.
+- Legitimate labor representation
+  is nationalized with provisions
+  for fair treatment and compensation.
+- Nationalization is a conditional
+  campaign outcome.
+
+See [[Feraj Hundoj|Feraj-Hundoj]].

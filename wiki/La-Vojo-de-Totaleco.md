@@ -120,3 +120,36 @@ This article does not imply that every described campaign consequence is current
 - [[Policio de Verda]]
 - [[Careers]]
 - [[Canon Register]]
+
+## Labor under total state control
+
+Following a total state victory,
+the criminal organization of
+Feraj Hundoj is dissolved.
+
+Ordinary workers and legitimate
+labor representation are treated
+separately from criminal activity.
+
+Labor representation is nationalized
+under state authority, with provisions
+for fair compensation and treatment
+of workers.
+
+The state assumes responsibility
+for legitimate labor representation
+without preserving Feraj Hundoj
+as an independent brotherhood.
+
+This does not alter the unique
+conditional preservation of
+La Verda Mano as a cultural society.
+
+The precise administrative structure
+and worker protections remain
+undefined.
+
+This is a conditional campaign
+outcome, not pregame history.
+
+See [[Feraj Hundoj|Feraj-Hundoj]].
