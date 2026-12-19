@@ -1,6 +1,6 @@
 # Living Waterfront playtest
 
-This is an optional, partial implementation based on main at bdb647d. Use a **fresh save slot**. This build can read older saves. The stock version rejects the optional FISHERY record once this build has saved a catch.
+This is a partial implementation based on main at bdb647d. Since Dec 19 it is part of the main game (`OUTLAND_WATERFRONT` defaults to ON). Use a **fresh save slot**. This build can read older saves. The stock version rejects the optional FISHERY record once this build has saved a catch.
 
 ## What to try
 
@@ -21,7 +21,7 @@ python3 tools/waterfront_models.py --check
 ./build/waterfront/outland
 ```
 
-The option defaults to OFF. A standard release built with the defaults will not enable the playtest. Desktop builds copy the assets tree. Check the mobile package contains assets/waterfront before testing on Android.
+The option defaults to ON, so a standard release includes it. Desktop builds copy the assets tree. Check the mobile package contains assets/waterfront before testing on Android.
 
 ## Files and sources
 

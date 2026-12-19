@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Shopping and separate ammunition storage
-option(OUTLAND_SHOPPING "Enable the new shop and ammo reserve" OFF)
+option(OUTLAND_SHOPPING "Enable the new shop and ammo reserve" ON)
 if(OUTLAND_SHOPPING)
     target_compile_definitions(outland_render PUBLIC OUTLAND_SHOPPING=1)
     target_sources(outland_render PRIVATE src/game/shopping/Shop.cpp)
@@ -551,7 +551,7 @@ endif()
 # ============================================================
 
 # Suda waterfront playtest. Shared save layout must match across linked targets.
-option(OUTLAND_WATERFRONT "Enable Suda waterfront improvements" OFF)
+option(OUTLAND_WATERFRONT "Enable Suda waterfront improvements" ON)
 if(OUTLAND_WATERFRONT)
     target_compile_definitions(outland_render PUBLIC OUTLAND_WATERFRONT=1)
     target_sources(outland_render PRIVATE src/game/waterfront/Fishery.cpp src/game/waterfront/Harbour.cpp)

@@ -1,6 +1,6 @@
 # Expanded bags and the shop
 
-Branch `codex/shopping` starts at main `bdb647d`. The feature is opt-in. The OUTLAND Market test APK enables it and has a separate app ID, `org.outland.game.market`. Existing OUTLAND apps and saves stay separate. This branch includes Harbour and Tides from main. Living Waterfront remains a separate optional branch.
+Branch `codex/shopping` starts at main `bdb647d`. Since Dec 19 the feature is part of the main game: `OUTLAND_SHOPPING` defaults to ON, so every build (desktop, Android, Windows, Web) includes it. The OUTLAND Market test APK enables it and has a separate app ID, `org.outland.game.market`. Existing OUTLAND apps and saves stay separate. This branch includes Harbour and Tides from main. Living Waterfront remains a separate optional branch.
 
 ## Player changes
 
@@ -32,7 +32,7 @@ cmake --build build/market --target outland
 ./build/market/outland
 ```
 
-To check defaults configure a separate build with OUTLAND_SHOPPING=OFF and omit outland_shopping_tests. The standard build defaults to OFF. Android packaging for the playtest uses a separate temporary manifest, arm64-v8a, API 26 minimum and local signing.
+To check defaults configure a separate build with OUTLAND_SHOPPING=OFF and omit outland_shopping_tests. The standard build defaults to ON. Android packaging for the playtest uses a separate temporary manifest, arm64-v8a, API 26 minimum and local signing.
 
 ## Device checks
 
