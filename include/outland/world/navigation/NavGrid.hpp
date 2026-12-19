@@ -14,8 +14,10 @@ namespace outland::world { class VerdaRegion; }
 // zombies. Verda is too large to grid up front, so the graph is a lazily evaluated 2.5D grid:
 // every 0.5 m cell knows the surfaces a body can stand on there (terrain, building floors, stairs,
 // roofs), computed from WorldCollision the first time a search touches it and cached afterwards.
-// Two cells connect when both are standable and their surfaces are within a step of each other,
-// so doorways, stairwells and upper floors are found from the real geometry.
+// Two cells connect when both are standable, their surfaces are within a step of each other and a
+// body also fits halfway between them (so a thin rail or post between two cell centres, such as a
+// stair's handrail, is not walked through), so doorways, stairwells and upper floors are found from
+// the real geometry.
 namespace outland::world::navigation {
 
 struct NavSettings {
@@ -62,11 +64,15 @@ public:
     static constexpr int tile_cells = 32;
 
 private:
-    struct Cell { std::uint8_t evaluated{0}, count{0}; std::array<float, max_levels> y{}; };
+    // Per level, one bit per straight neighbour (+x, -x, +z, -z): whether the step that way was
+    // checked, and its result.
+    struct Cell { std::uint8_t evaluated{0}, count{0}; std::array<float, max_levels> y{}; std::array<std::uint8_t, max_levels> tried{}, open{}; };
     struct Tile { std::array<Cell, tile_cells * tile_cells> cells{}; };
     const Cell& cell(int x, int z);
     void evaluate(int x, int z, Cell& out);
     int level_near(int x, int z, float y);      // level within a step of y, or -1
+    // Can a body step from level `level` of cell (x, z) to the neighbour (x+dx, z+dz) at height `to_y`?
+    bool passable(int x, int z, int level, int dx, int dz, float to_y);
     bool clear_line(Vector3 a, Vector3 b);      // straight walk stays on connected cells
     Vector3 centre(int x, int z, float y) const;
     void build_index();
@@ -81,6 +87,7 @@ private:
     NavSettings settings_;
     std::unordered_map<std::uint64_t, std::unique_ptr<Tile>> tiles_;
     std::size_t evaluated_{0};
+    std::size_t edges_{0};   // steps checked for a body between two cells (four count as one cell's work)
 };
 
 // Shared path following for anything that walks. Routing is on demand: a goal on about the same
