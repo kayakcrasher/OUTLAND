@@ -76,6 +76,7 @@
 - [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]]
 - [[Picolando]]
 - [[Marnafto]]
+- [[La Nacia Busservo|La-Nacia-Busservo]]
 
 **Sports**
 - [[La Verda Basballigo|La-Verda-Basballigo]]

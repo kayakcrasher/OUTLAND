@@ -362,3 +362,13 @@ locations remain undefined.
 
 See [[Marnafto]] and
 [[Economic History of Verda|Economic-History-of-Verda]].
+
+## Established Public Transportation
+
+- Verda's public bus service is nationalized.
+- The service operates under state ownership.
+- Linio 1, Insula Rondo, connects the island's
+  principal settlements.
+- The standard bus fare is five kronoj.
+
+See [[La Nacia Busservo|La-Nacia-Busservo]].

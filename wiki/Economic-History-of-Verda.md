@@ -84,3 +84,13 @@ features of national development.
 - [[La Ora Ankro|La-Ora-Ankro]]
 - [[History of Verda|History-of-Verda]]
 - [[Timeline of Verda|Timeline-of-Verda]]
+
+## National public transportation
+
+Verda operates a nationalized public
+bus service connecting its communities.
+
+The service supports affordable mobility
+and participation in the national economy.
+
+See [[La Nacia Busservo|La-Nacia-Busservo]].

@@ -60,3 +60,11 @@ the national freight network.
 ## Source documentation
 
 - [Trucking system](https://github.com/kayakcrasher/OUTLAND/blob/main/docs/trucking.md)
+
+## Passenger transportation
+
+Verda Transporto specializes in freight.
+
+National public bus transportation is
+documented separately under
+[[La Nacia Busservo|La-Nacia-Busservo]].
