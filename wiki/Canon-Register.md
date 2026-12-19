@@ -397,3 +397,17 @@ See [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]].
   supermarket chain.
 
 See [[Freŝa|Fresha]].
+
+## Established Armilejo Lore
+
+- Armilejo is a private, family-owned
+  Verdan firearms manufacturer and retailer.
+- Aleksandro Verdastelo founded the enterprise.
+- His son Viktoro inherited the company.
+- Armilejo produces distinctly Verdan firearms.
+- Its products officially serve the Verdan police.
+- The family willingly supports national defence.
+- Armilejo remains privately owned.
+
+See [[Armilejo]] and
+[[Viktoro Verdastelo|Viktoro-Verdastelo]].

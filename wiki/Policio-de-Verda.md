@@ -59,3 +59,10 @@ in dismissal from the force.
 - [[Ĉefo Marko Forta|Marko-Forta]]
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[The Five Brotherhoods|Five-Brotherhoods]]
+
+## Domestic equipment
+
+The Policio de Verda uses official
+service firearms manufactured by
+[[Armilejo]], a privately owned
+Verdan enterprise.

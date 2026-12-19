@@ -106,3 +106,15 @@ It continues to operate under its
 established commercial identity.
 
 See [[Freŝa|Fresha]].
+
+## Domestic arms manufacturing
+
+Armilejo is a privately owned
+Verdan manufacturer and retailer.
+
+The Verdastelo family's enterprise
+supplies official police firearms
+while retaining private ownership
+and a strong patriotic identity.
+
+See [[Armilejo]].

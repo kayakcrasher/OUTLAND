@@ -76,6 +76,8 @@
 - [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]]
 - [[Picolando]]
 - [[Marnafto]]
+- [[Armilejo]]
+  - [[Viktoro Verdastelo|Viktoro-Verdastelo]]
 - [[Freŝa|Fresha]]
 - [[La Nacia Busservo|La-Nacia-Busservo]]
 
