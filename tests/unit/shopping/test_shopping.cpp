@@ -27,11 +27,12 @@ int main() {
     market.build({{"test_shop","test_shop",life::PlaceKind::Shop}});
     const auto& shop=market.shops().front();
     inventory::Inventory bag;
-    assert(bag.add(items,"water",999)==72);
+    assert(bag.capacity(items)==30);
+    assert(bag.add(items,"water",999)==180);
     assert(bag.add(items,"bandage",1)==0);
     for(const char* id:{"rifle_ammo","smg_ammo","shotgun_shells","sniper_ammo","taser_cartridges","rockets","magnum_ammo","crossbow_bolts"})
         assert(bag.add(items,id,1)==1);
-    assert(shopping::used(bag,items)==12);
+    assert(shopping::used(bag,items)==30);
 
     for(auto [w,h]:{std::pair{300,600},std::pair{590,720},std::pair{1050,590},std::pair{1280,400}}) {
         std::vector<Rectangle> boxes;
@@ -61,7 +62,7 @@ int main() {
     economy::EconomyState wallet;
     const auto money=wallet.money;
     assert(market.trade(wallet,bag,items,shop,offer,buy.quantity,false).starts_with("Bought "));
-    assert(wallet.money==money-10*offer.buy && bag.count(offer.item)==10 && shopping::used(bag,items)==12);
+    assert(wallet.money==money-10*offer.buy && bag.count(offer.item)==10 && shopping::used(bag,items)==30);
     assert(!market.trade(wallet,bag,items,shop,offer,11,true).starts_with("Sold "));
     assert(bag.count(offer.item)==10 && wallet.money==money-10*offer.buy);
     assert(market.trade(wallet,bag,items,shop,offer,10,true).starts_with("Sold "));
@@ -83,7 +84,16 @@ int main() {
     assert(!bag.restore(items,state.inventory));
     assert(bag.remove("water",6)==6 && bag.add(items,"backpack",1)==1);
     assert(bag.equip_container(items,"backpack"));
-    assert(bag.can_remove(items,bag.state().stacks.size()-1,1));
+    const auto backpack=bag.state().stacks.size()-1;
+    assert(bag.can_remove(items,backpack,1));
     assert(bag.add(items,"water",999)==72);
-    assert(shopping::used(bag,items)==24 && bag.add(items,"water",1)==0);
+    assert(bag.capacity(items)==42 && shopping::used(bag,items)==42 && bag.add(items,"water",1)==0);
+    assert(!bag.can_remove(items,backpack,1));
+    state.inventory=bag.state();
+    assert(inventory::LootSave::save(items,state,path,error));
+    assert(inventory::LootSave::load(items,loaded,path,error));
+    inventory::Inventory restored;
+    assert(restored.restore(items,loaded.inventory) && restored.capacity(items)==42);
+    assert(restored.state().stacks==bag.state().stacks && shopping::used(restored,items)==42);
+    std::filesystem::remove(path);
 }

@@ -3,7 +3,8 @@
 
 namespace outland::game::shopping {
 constexpr int reserve_limit=64;
-constexpr int stack_limit=64+reserve_limit;
+// The item registry permits up to 52 bonus slots on a container.
+constexpr int stack_limit=inventory::Inventory::base_capacity+52+reserve_limit;
 inline int used(const inventory::Inventory& bag,const inventory::ItemRegistry& items) {
     int slots=0;
     for(const auto& stack:bag.state().stacks) {
