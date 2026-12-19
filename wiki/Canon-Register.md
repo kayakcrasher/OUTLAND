@@ -411,3 +411,12 @@ See [[Freŝa|Fresha]].
 
 See [[Armilejo]] and
 [[Viktoro Verdastelo|Viktoro-Verdastelo]].
+
+## Established Clothing Retail Lore
+
+- Vestaĵejo Verda is a privately
+  owned clothing retailer.
+- Its three-storey department store
+  operates in central Verda City.
+
+See [[Vestaĵejo Verda|Vestajejo-Verda]].
