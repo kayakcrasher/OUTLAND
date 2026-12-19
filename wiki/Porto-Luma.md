@@ -43,3 +43,5 @@ Porto Luma is more outward-facing than most of Verda, but it remains strongly Ve
 For many returning Verdans, it is the first place they see when coming home.
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+- [[La Ora Ankro|La-Ora-Ankro]]

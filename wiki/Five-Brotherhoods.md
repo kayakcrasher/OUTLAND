@@ -45,6 +45,7 @@ brotherhoods remain under development.
 
 - [[La Verda Mano|La-Verda-Mano]]
 - [[Montaj Lupoj|Montaj-Lupoj]]
+- [[La Ora Ankro|La-Ora-Ankro]]
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[Regions of Verda|Regions-of-Verda]]

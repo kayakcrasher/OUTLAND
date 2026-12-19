@@ -167,3 +167,20 @@ See [[La Vojo de Totaleco]].
   with membership in Montaj Lupoj.
 
 See [[Montaj Lupoj|Montaj-Lupoj]].
+
+## La Ora Ankro
+
+- Maritime and commercial origins
+  in Porto Luma.
+- Wealth is its defining value.
+- Political influence rivaled
+  La Verda Mano before the Years
+  of Lead.
+- Seeks to relocate the national
+  capital to Porto Luma.
+- Seeks concentration of national
+  wealth and political authority.
+- Capital relocation remains an
+  unrealized brotherhood ambition.
+
+See [[La Ora Ankro|La-Ora-Ankro]].

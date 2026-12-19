@@ -86,3 +86,5 @@ established historical event.
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[Uncle Dario|Uncle-Dario]]
 - [[Ĉefo Marko Forta|Marko-Forta]]
+
+- [[La Ora Ankro|La-Ora-Ankro]]
