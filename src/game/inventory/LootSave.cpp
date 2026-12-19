@@ -1,3 +1,6 @@
+#ifdef OUTLAND_SHOPPING
+#include "outland/game/shopping/Reserve.hpp"
+#endif
 #include "outland/game/inventory/LootSave.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -160,7 +163,11 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
             next = true;
         } else if (token == "ITEM") {
             ItemStack stack;
+#ifdef OUTLAND_SHOPPING
+            if (parsed.inventory.stacks.size() >= shopping::stack_limit ||
+#else
             if (parsed.inventory.stacks.size() >= 64 ||
+#endif
                 !(input >> std::quoted(stack.item) >> stack.quantity))
                 return fail();
             parsed.inventory.stacks.push_back(std::move(stack));
