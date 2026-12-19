@@ -1,0 +1,28 @@
+// HUD text in the X-system: raylib's default font has no ĉ ĝ ĥ ĵ ŝ ŭ.
+#include "outland/ui/HudText.hpp"
+#include <iostream>
+#include <string>
+
+namespace {
+int failures = 0;
+void check(const std::string& got, const std::string& want) {
+    if (got != want) { ++failures; std::cerr << "FAIL: got \"" << got << "\", want \"" << want << "\"\n"; }
+}
+} // namespace
+
+int main() {
+    using outland::ui::x_system;
+    check(x_system("Freŝa"), "Fresxa");
+    check(x_system("FIŜMERKATO"), "FISXMERKATO");
+    check(x_system("Ĉe la Maro"), "Cxe la Maro");
+    check(x_system("ĈE LA MARO"), "CXE LA MARO");
+    check(x_system("Garaĝo ĉe la Maro"), "Garagxo cxe la Maro");
+    check(x_system("ĥoro ĵus aŭto"), "hxoro jxus auxto");
+    check(x_system("Lanĉejo Roka, 300 kr"), "Lancxejo Roka, 300 kr");
+    check(x_system("Café"), "Café");   // other accents stay
+    check(x_system("plain"), "plain");
+    if (outland::ui::needs_x_system("plain") || !outland::ui::needs_x_system("ŝ")) { ++failures; std::cerr << "FAIL: needs_x_system\n"; }
+    if (failures) return 1;
+    std::cout << "hud text ok\n";
+    return 0;
+}

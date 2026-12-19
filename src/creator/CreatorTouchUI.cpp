@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/creator/CreatorTouchUI.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/input/PointerEvents.hpp"
@@ -10,7 +11,9 @@
 #include <cstdio>
 #include <cctype>
 #include <string>
+#include <vector>
 #include <rlgl.h>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::creator {
 
@@ -290,21 +293,21 @@ void CreatorTouchUI::update(
     presses_.clear();
     if(vertical_owner_!=-1) {
         bool held=false;
-        if(vertical_owner_==-2)held=GetTouchPointCount()==0 && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
-        for(int i=0;i<GetTouchPointCount();++i) if(GetTouchPointId(i)==vertical_owner_)held=true;
+        if(vertical_owner_==-2)held=outland::input::touch_count()==0 && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+        for(int i=0;i<outland::input::touch_count();++i) if(outland::input::touch_id(i)==vertical_owner_)held=true;
         if(!held){vertical_owner_=-1;vertical_direction_=0;}
     }
     const bool had_native_touch=!previous_touches_.empty();
     std::vector<int> current;
-    for (int i = 0; i < GetTouchPointCount(); ++i) {
-        const int id = GetTouchPointId(i);
+    for (int i = 0; i < outland::input::touch_count(); ++i) {
+        const int id = outland::input::touch_id(i);
         current.push_back(id);
         if (std::find(previous_touches_.begin(), previous_touches_.end(), id) == previous_touches_.end())
-            presses_.push_back(logical_point(GetTouchPosition(i)));
+            presses_.push_back(logical_point(outland::input::touch_position(i)));
     }
     previous_touches_ = std::move(current);
     if(resized)presses_.clear();
-    if (!resized && GetTouchPointCount() == 0 && !had_native_touch) {
+    if (!resized && outland::input::touch_count() == 0 && !had_native_touch) {
         const auto buffered=input::PointerEvents::presses();
         if(!buffered.empty())presses_.push_back(logical_point(buffered.front()));
         else if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))presses_.push_back(logical_point(GetMousePosition()));
@@ -342,11 +345,11 @@ void CreatorTouchUI::update(
     if(!inventory_open_) {
         for(const auto control:{BuilderControl::Up,BuilderControl::Down}) {
             const auto rect=logical_control_button(control,screen_width,screen_height);
-            for(int i=0;i<GetTouchPointCount();++i)
-                if(vertical_owner_==-1 && pressed({logical_point(GetTouchPosition(i)).x-.1F,logical_point(GetTouchPosition(i)).y-.1F,.2F,.2F}) && CheckCollisionPointRec(logical_point(GetTouchPosition(i)),rect)) {
-                    vertical_owner_=GetTouchPointId(i);vertical_direction_=control==BuilderControl::Up ? 1.0F:-1.0F;
+            for(int i=0;i<outland::input::touch_count();++i)
+                if(vertical_owner_==-1 && pressed({logical_point(outland::input::touch_position(i)).x-.1F,logical_point(outland::input::touch_position(i)).y-.1F,.2F,.2F}) && CheckCollisionPointRec(logical_point(outland::input::touch_position(i)),rect)) {
+                    vertical_owner_=outland::input::touch_id(i);vertical_direction_=control==BuilderControl::Up ? 1.0F:-1.0F;
                 }
-            if(GetTouchPointCount()==0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(logical_point(GetMousePosition()),rect)) {
+            if(outland::input::touch_count()==0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(logical_point(GetMousePosition()),rect)) {
                 vertical_owner_=-2;vertical_direction_=control==BuilderControl::Up ? 1.0F:-1.0F;
             }
         }
@@ -1239,6 +1242,28 @@ void CreatorTouchUI::draw_hotbar(
                 DrawText(slot_text,static_cast<int>(rectangle.x+4),static_cast<int>(rectangle.y+3),11,active ? BLACK : RAYWHITE);
                 continue;
             }
+            // No picture (the buildings drawn by code, or one still loading): the name, word by word.
+            std::vector<std::string> lines;
+            std::string word,line;
+            const float room=rectangle.width-6;
+            for(std::size_t i=0;i<=asset.name.size();++i) {
+                if(i<asset.name.size() && asset.name[i]!=' ' && asset.name[i]!='-') {word+=asset.name[i];continue;}
+                if(word.empty()) continue;
+                const std::string joined=line.empty() ? word : line+" "+word;
+                if(!line.empty() && MeasureText(joined.c_str(),10)>room) {lines.push_back(line);line=word;}
+                else line=joined;
+                word.clear();
+            }
+            if(!line.empty()) lines.push_back(line);
+            if(lines.size()>3) {lines.resize(3);lines[2]+="..";}
+            const float top=rectangle.y+16+(rectangle.height-18-static_cast<float>(lines.size())*11)*.5F;
+            for(std::size_t i=0;i<lines.size();++i) {
+                std::string text=lines[i];
+                while(text.size()>2 && MeasureText(text.c_str(),10)>room) text.pop_back();
+                DrawText(text.c_str(),static_cast<int>(rectangle.x+(rectangle.width-static_cast<float>(MeasureText(text.c_str(),10)))*.5F),
+                         static_cast<int>(top+static_cast<float>(i)*11),10,active ? BLACK : RAYWHITE);
+            }
+            continue;
         }
 
         char abbreviation[3]{

@@ -60,10 +60,9 @@ def generate(check=False):
     source = ROOT / "assets/verda/vehicles/hatchback/compact_classic.glb"
     document, binary = read(source)
     body = next(node for node in document["nodes"] if node.get("name") == "compact_classic")
-    wheel = next(node for node in document["nodes"] if node.get("name") == "wheel_FR")
-    primitives = document["meshes"][wheel["mesh"]]["primitives"]
-    wheel_bounds = document["accessors"][primitives[0]["attributes"]["POSITION"]]
-    center = [(lo + hi) / 2 for lo, hi in zip(wheel_bounds["min"], wheel_bounds["max"])]
+    # Use a smooth runtime tyre. The original compact stays intact in the creator preview.
+    from generate_truck_model import glb as vehicle_glb, wheel
+    classic_wheel = vehicle_glb(wheel(classic=True), "classic_wheel", False)
     rows = [["hatchback", "Classic hatchback", "assets/verda/vehicles/runtime/hatchback_body.glb",
              "assets/verda/vehicles/runtime/hatchback_wheel.glb", 4.2, 1.64, 1.58, .352,
              1.356, -1.126, 1.412, 7.5, 14, 8, .45, 36, 32, 100, 100, 100, 1,
@@ -130,7 +129,7 @@ def generate(check=False):
     catalog.extend(["}", "}", "#endif"])
     outputs = {
         "assets/verda/vehicles/runtime/hatchback_body.glb": part(document, binary, body, [0, 0, 0]),
-        "assets/verda/vehicles/runtime/hatchback_wheel.glb": part(document, binary, wheel, center),
+        "assets/verda/vehicles/runtime/hatchback_wheel.glb": classic_wheel,
         "assets/verda/vehicles/runtime/hatchback_preview.glb": glb(preview, binary),
         "assets/verda/vehicles/vehicle_manifest.tsv": ("\t".join(FIELDS) + "\n" + "\n".join(
             "\t".join(map(str, row)) for row in rows) + "\n").encode(),

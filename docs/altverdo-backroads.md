@@ -28,6 +28,12 @@ up through the woods, and back round by Sovaĝa Monto's road and the ring road. 
 Altverdo's backroads to Ferarbaro: from the west coast cabin down to Supra Sovaĝejo, and from there
 by the mountain road.
 
+A painted welcome board, "Borda Vojo", stands at each end of the west coast road, on the incoming
+driver's right: a green board with the road winding along the cliffs to the sea, a cream border and
+rusty bolts, on two weathered posts (`city/country/borda_vojo_sign.glb`). It is cut from the concept
+painting in `assets/source/borda_vojo/` by `tools/prepare_borda_vojo_sign.py`, and modelled by
+`generate_city_kit.py`.
+
 Each track follows the land, evened out, and is never steeper than 12% (the last few metres onto the
 mountain road a little more). Like Sovaĝejo's county tracks, the land is cut and filled to its bed and
 to a level pad under each site, and the shaping fades out toward the mountain road's own bed.

@@ -21,7 +21,7 @@ bool VehicleSystem::save_state(const world::VerdaRegion &region, const std::stri
         error = "Vehicle state is not writable";
         return false;
     }
-    out << std::setprecision(9) << "OUTLAND_VEHICLES 5\n";
+    out << std::setprecision(9) << "OUTLAND_VEHICLES 6\n";
     for (const auto &v : vehicles_)
         if (const auto *a = asset(region, v.id)) {
             const auto &p = a->vehicle;
@@ -33,7 +33,7 @@ bool VehicleSystem::save_state(const world::VerdaRegion &region, const std::stri
             for (float tire : p.tires)
                 out << ' ' << tire;
             // Version 2: a mechanic's work (game::autos); 3: and the depot's (plating, roof gun); 4: a rig's tanks;
-            // 5: the bolt-ons (exhaust, spoiler, tint, rims, underglow).
+            // 5: the bolt-ons (exhaust, spoiler, tint, rims, underglow); 6: livery, suspension, brakes, horn.
             for (int mod : p.mods)
                 out << ' ' << mod;
             out << '\n';
@@ -58,7 +58,7 @@ bool VehicleSystem::load_state(world::VerdaRegion &region, const std::string &pa
     std::ifstream in(path);
     std::string magic;
     int version = 0;
-    if (!(in >> magic >> version) || magic != "OUTLAND_VEHICLES" || (version < 1 || version > 5)) {
+    if (!(in >> magic >> version) || magic != "OUTLAND_VEHICLES" || (version < 1 || version > 6)) {
         error = "Invalid vehicle state header";
         return false;
     }
@@ -96,6 +96,7 @@ bool VehicleSystem::load_state(world::VerdaRegion &region, const std::string &pa
             autos::Mods mods;
             if (!(in >> mods.paint >> mods.engine >> mods.tires >> mods.bumper) || (version >= 3 && !(in >> mods.plating >> mods.gun)) || (version >= 4 && !(in >> mods.tank)) ||
                 (version >= 5 && !(in >> mods.exhaust >> mods.spoiler >> mods.tint >> mods.rims >> mods.glow)) ||
+                (version >= 6 && !(in >> mods.livery >> mods.suspension >> mods.brakes >> mods.horn)) ||
                 !autos::valid(mods)) {
                 error = "Invalid vehicle mods";
                 return false;

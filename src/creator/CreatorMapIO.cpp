@@ -73,12 +73,24 @@ std::string CreatorMapIO::writable_path(const std::string& application_directory
 }
 std::string CreatorMapIO::startup_map(const std::string& application_directory,const std::string& home,const std::string& override_directory,const std::string& working_directory) {
     namespace fs=std::filesystem;
-    for(const auto& path:{fs::path(writable_path(application_directory,home,override_directory)),
-        fs::path(working_directory)/"maps/verda_world.map",fs::path(application_directory)/"maps/verda_world.map",
-        fs::path(working_directory)/"maps/verda_creator.map",fs::path(application_directory)/"maps/verda_creator.map"}) {
-        std::error_code error;
-        if(fs::is_regular_file(path,error))return path.string();
+    std::error_code error;
+    const fs::path personal=writable_path(application_directory,home,override_directory);
+    fs::path shipped;
+    for(const auto& path:{fs::path(working_directory)/"maps/verda_world.map",fs::path(application_directory)/"maps/verda_world.map"})
+        if(fs::is_regular_file(path,error)) {shipped=path;break;}
+    // The player's own map (saved from the builder) wins - unless the game's world is newer: a map
+    // saved from an older build is an old Verda (its roads over today's land, none of the new
+    // buildings), so after an update the new world loads. (The old map stays where it was.)
+    if(fs::is_regular_file(personal,error)) {
+        if(shipped.empty())return personal.string();
+        const auto mine=fs::last_write_time(personal,error);
+        const bool readable=!error;
+        const auto theirs=fs::last_write_time(shipped,error);
+        if(!readable || error || mine>=theirs)return personal.string();
     }
+    if(!shipped.empty())return shipped.string();
+    for(const auto& path:{fs::path(working_directory)/"maps/verda_creator.map",fs::path(application_directory)/"maps/verda_creator.map"})
+        if(fs::is_regular_file(path,error))return path.string();
     return {};
 }
 #ifdef OUTLAND_DEV_TOOLS

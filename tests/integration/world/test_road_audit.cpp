@@ -8,6 +8,7 @@
 #include "outland/world/roads/RoadGraph.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -156,7 +157,13 @@ int main() {
                             return h.type == world::RoadType::Highway && to_segment(p, h.start, h.end) < world::highways::median_half + world::highways::barrier_half + car->width * .5F + car->length * .25F + .3F;   // (the junction runs at a slant: a long body reaches further)
                         }))
                         continue;
-                    p.y = world::physics::WorldCollision::ground_height({p.x, 400, p.z}, 400, region);
+                    // (From the road's own level, not from up on La Levita's deck over it; from above
+                    // where a highway's bridge carries it.)
+                    float deck_y = 0;
+                    const bool high = (road.type == world::RoadType::Highway || road.type == world::RoadType::Ramp || road.type == world::RoadType::Roundabout) &&
+                                      world::highways::deck(p.x, p.z, deck_y);
+                    const float from = high ? 400.0F : world::terrain::TerrainHeight::sample(p.x, p.z) + 1.0F;
+                    p.y = world::physics::WorldCollision::ground_height({p.x, from, p.z}, high ? 400.0F : 1.5F, region);
                     if (!vehicles.blocked(region, p, yaw, *car, 1)) continue;
                     // Something solid (not just a steep pitch, which the grading answers for).
                     bool solid = false;

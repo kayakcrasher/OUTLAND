@@ -170,8 +170,6 @@ void draw_road(
     const float dz = road.end.z - road.start.z;
     const float length = std::sqrt(dx*dx + dz*dz);
     if (length < 0.001F || road.width <= 0.0F) return;
-    const float side_x = dz / length * road.width * 0.5F;
-    const float side_z = -dx / length * road.width * 0.5F;
     const float projection=std::clamp(((camera.x-road.start.x)*dx+(camera.z-road.start.z)*dz)/(length*length),0.0F,1.0F);
     const float nearest_x=road.start.x+dx*projection, nearest_z=road.start.z+dz*projection;
     if(std::hypot(camera.x-nearest_x,camera.z-nearest_z)>330+road.width) return;
@@ -183,7 +181,7 @@ void draw_road(
     // CPU ribbon samples keyed by geometry: camera movement no longer resamples terrain.
     // Replacing/moving a Creator road naturally selects a new key; bound old entries.
     using Key=std::array<float,6>;
-    static std::map<Key,std::map<int,std::array<Vector3,2>>> ribbons;
+    static std::map<Key,std::map<int,std::vector<Vector3>>> ribbons;
     static bool coast=terrain::TerrainHeight::coastal_layout();
     static std::uint64_t land=terrain::TerrainEdits::revision();
     if(coast!=terrain::TerrainHeight::coastal_layout() || land!=terrain::TerrainEdits::revision()) {
@@ -193,21 +191,18 @@ void draw_road(
     if(!ribbons.contains(key) && ribbons.size()>=64) ribbons.clear();
     auto& ribbon=ribbons[key];
     if(ribbon.size()>4096) std::erase_if(ribbon,[&](const auto& sample){return sample.first<begin-512 || sample.first>end+512;});
-    const auto edge=[&](int i)->const std::array<Vector3,2>& {
+    // The same ribbon the static world records (geometry::road): a vertex every 2 m along and across.
+    const int columns=geometry::road_columns(road);
+    const auto edge=[&](int i)->const std::vector<Vector3>& {
         const auto found=ribbon.find(i);
         if(found!=ribbon.end()) return found->second;
-        const float t=static_cast<float>(i)/segments;
-        std::array<Vector3,2> points{};
-        for(int side=0;side<2;++side) {
-            const float sign=side==0 ? 1.0F : -1.0F;
-            const float x=road.start.x+dx*t+side_x*sign,z=road.start.z+dz*t+side_z*sign;
-            points[side]={x,terrain::TerrainHeight::sample(x,z)+.06F,z};
-        }
-        return ribbon.emplace(i,points).first->second;
+        std::vector<Vector3> points(static_cast<std::size_t>(columns+1));
+        for(int k=0;k<=columns;++k) points[static_cast<std::size_t>(k)]=geometry::road_vertex(road,i,k);
+        return ribbon.emplace(i,std::move(points)).first->second;
     };
     for(int i=begin;i<end;++i) {
         const auto& a=edge(i);const auto& b=edge(i+1);
-        assets::draw_quad(a[0],a[1],b[1],b[0],color);
+        for(std::size_t k=0;k<static_cast<std::size_t>(columns);++k) assets::draw_quad(a[k],a[k+1],b[k+1],b[k],color);
     }
 }
 
@@ -332,47 +327,66 @@ int road_segments(const Road& road) {
     const float length = std::hypot(road.end.x - road.start.x, road.end.z - road.start.z);
     return length < .001F || road.width <= 0 ? 0 : std::max(1, static_cast<int>(std::ceil(length / 2.0F)));
 }
+int road_columns(const Road& road) { return std::max(1, static_cast<int>(std::ceil(road.width / 2.0F))); }
+// The ribbon rides 6 cm over the land, with a vertex at least every 2 m along and across, so it
+// follows the land's rises and dips across a wide street as well as along it (only its two edges,
+// and a broad crown or dip between them showed through or floated).
+Vector3 road_vertex(const Road& road, int i, int k) {
+    const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, length = std::hypot(dx, dz);
+    const float t = static_cast<float>(i) / static_cast<float>(road_segments(road));
+    const float u = .5F - static_cast<float>(k) / static_cast<float>(road_columns(road));
+    const float x = road.start.x + dx * t + dz / length * road.width * u, z = road.start.z + dz * t - dx / length * road.width * u;
+    return {x, terrain::TerrainHeight::sample(x, z) + .06F, z};
+}
+float road_surface(const Road& road, float x, float z) {
+    const int segments = road_segments(road), columns = road_columns(road);
+    if (segments == 0) return std::numeric_limits<float>::quiet_NaN();
+    const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, length = std::hypot(dx, dz);
+    const float t = ((x - road.start.x) * dx + (z - road.start.z) * dz) / (length * length);
+    const float u = ((x - road.start.x) * dz - (z - road.start.z) * dx) / (length * road.width);
+    if (t < 0 || t > 1 || u < -.5F || u > .5F) return std::numeric_limits<float>::quiet_NaN();
+    const float fi = t * static_cast<float>(segments), fk = (.5F - u) * static_cast<float>(columns);
+    const int i = std::min(static_cast<int>(fi), segments - 1), k = std::min(static_cast<int>(fk), columns - 1);
+    const float a = fi - static_cast<float>(i), b = fk - static_cast<float>(k);
+    // As drawn: the quad (i,k) (i,k+1) (i+1,k+1) (i+1,k), split from (i,k) to (i+1,k+1).
+    const float y00 = road_vertex(road, i, k).y, y01 = road_vertex(road, i, k + 1).y;
+    const float y11 = road_vertex(road, i + 1, k + 1).y, y10 = road_vertex(road, i + 1, k).y;
+    return b >= a ? y00 + (y01 - y00) * b + (y11 - y01) * a    // (i,k) (i,k+1) (i+1,k+1)
+                  : y00 + (y10 - y00) * a + (y11 - y10) * b;   // (i,k) (i+1,k+1) (i+1,k)
+}
 void road(const Road& road, int begin, int end, unsigned joints) {
-    const int segments = road_segments(road);
+    const int segments = road_segments(road), columns = road_columns(road);
     if (segments == 0) return;
-    const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, length = std::sqrt(dx * dx + dz * dz);
-    const float side_x = dz / length * road.width * .5F, side_z = -dx / length * road.width * .5F;
     const Color color = road.type != RoadType::Gravel && road.type != RoadType::Dirt ? Color{76, 80, 77, 255} :
         road.type == RoadType::Gravel ? Color{157, 151, 127, 255} : Color{161, 128, 83, 255};
     const auto edge = [&](int i) {
-        const float t = static_cast<float>(i) / segments;
-        std::array<Vector3, 2> points{};
-        for (int side = 0; side < 2; ++side) {
-            const float sign = side == 0 ? 1.0F : -1.0F;
-            const float x = road.start.x + dx * t + side_x * sign, z = road.start.z + dz * t + side_z * sign;
-            points[static_cast<std::size_t>(side)] = {x, terrain::TerrainHeight::sample(x, z) + .06F, z};
-        }
+        std::vector<Vector3> points(static_cast<std::size_t>(columns + 1));
+        for (int k = 0; k <= columns; ++k) points[static_cast<std::size_t>(k)] = road_vertex(road, i, k);
         return points;
     };
     begin = std::max(0, begin); end = std::min(segments, end);
     auto a = edge(begin);
     for (int i = begin; i < end; ++i) {
         const auto b = edge(i + 1);
-        assets::draw_quad(a[0], a[1], b[1], b[0], color);
+        for (std::size_t k = 0; k < static_cast<std::size_t>(columns); ++k) assets::draw_quad(a[k], a[k + 1], b[k + 1], b[k], color);
         a = b;
     }
     // Joints: a terrain-following disc a centimetre under the ribbons, so where two roads overlap
     // the ribbons win and the disc only shows in the wedge the bend left open.
+    // (In rings no more than 2 m apart, so it follows the land as the ribbons do.)
     const auto disc = [&](Vector3 centre) {
         constexpr int sides = 16;
         const float radius = road.width * .5F;
-        const Vector3 middle{centre.x, terrain::TerrainHeight::sample(centre.x, centre.z) + .05F, centre.z};
-        const auto rim = [&](int i) {
-            const float angle = 2 * PI * static_cast<float>(i) / sides;
-            const float x = centre.x + std::cos(angle) * radius, z = centre.z + std::sin(angle) * radius;
+        const int rings = std::max(1, static_cast<int>(std::ceil(radius / 2.0F)));
+        const auto at = [&](int ring, int i) {
+            const float angle = 2 * PI * static_cast<float>(i) / sides, r = radius * static_cast<float>(ring) / static_cast<float>(rings);
+            const float x = centre.x + std::cos(angle) * r, z = centre.z + std::sin(angle) * r;
             return Vector3{x, terrain::TerrainHeight::sample(x, z) + .05F, z};
         };
-        Vector3 previous = rim(0);
-        for (int i = 1; i <= sides; ++i) {
-            const Vector3 next = rim(i);
-            DrawTriangle3D(middle, next, previous, color); // facing up
-            previous = next;
-        }
+        const Vector3 middle = at(0, 0);
+        for (int i = 0; i < sides; ++i) DrawTriangle3D(middle, at(1, i + 1), at(1, i), color);   // facing up
+        for (int ring = 1; ring < rings; ++ring)
+            for (int i = 0; i < sides; ++i) assets::draw_quad(at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring + 1, i), color);
     };
     if ((joints & road_joint_start) && begin == 0) disc(road.start);
     if ((joints & road_joint_end) && end == segments) disc(road.end);

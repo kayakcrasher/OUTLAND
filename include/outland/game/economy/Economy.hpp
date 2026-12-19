@@ -13,10 +13,13 @@ struct EconomyState {
     std::vector<std::string> wardrobe;   // looks and hats bought at Vestaĵejo Verda (game::wardrobe ids)
     std::string wearing, hat;            // what the player has on; empty: their own clothes, no hat
     std::vector<std::string> cars;       // cars the player bought (game::autos::OwnedCar, serialised)
+    std::string aquarium;                // Akvario de Suda Haveno's lost fish: found, carried, home (game::aquarium::Hunt, serialised)
 };
 bool valid_state(const EconomyState&);
 struct Offer { std::string id, kind, item; int buy{0}, sell{0}, stock{0}; };
-struct Shop { std::string id, name, kind; Vector3 door{}; };
+// door: where you're served from the pavement; inside: the counter's floor (an indoor shop's
+// interior, else the door again), where you're served once you've walked in.
+struct Shop { std::string id, name, kind; Vector3 door{}; Vector3 inside{}; };
 class Economy {
 public:
     bool load(const inventory::ItemRegistry&, const std::string& path, std::string& error);

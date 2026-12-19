@@ -115,11 +115,15 @@ int main() {
         int lines = 0;
         while (ron.talking() && lines < 20) { ++lines; ron.talk(); }
         check(lines == static_cast<int>(Story::reaction_lines(Path::Cop).size()), "every line, then done");
-        // The prison gate: the ultimatum, then the drive home (a fade, the player moved home).
-        check(ron.say(Story::pickup_lines(true), true), "at the gate");
-        const bool ultimatum = std::any_of(Story::pickup_lines(true).begin(), Story::pickup_lines(true).end(),
+        // The prison gate (he comes every time), then the drive home (a fade, the player moved home).
+        // A gang collects its own (Uncle Dario for La Verda Mano); Ron puts the ultimatum after.
+        check(Story::pickup_lines(false).front().text != Story::pickup_lines(true).front().text, "first time, and again");
+        const bool ultimatum = std::any_of(Story::ultimatum_lines().begin(), Story::ultimatum_lines().end(),
                                            [](const Line& l) { return l.text.find("leave my house") != std::string::npos; });
         check(ultimatum, "the ultimatum: leave the gang or leave my house");
+        check(!Story::dario_pickup_lines(false).empty() && std::string(Story::dario_pickup_lines(true).front().speaker) == "Uncle Dario", "Uncle Dario at the gate");
+        check(std::string(Story::crew_pickup_lines("Montaj Lupoj").front().speaker) == "Montaj Lupoj", "a crew's driver");
+        check(ron.say(Story::pickup_lines(true), true), "at the gate");
         while (ron.talking()) ron.talk();
         check(ron.driving_home(), "then he drives the player home");
         bool moved = false;
@@ -132,10 +136,10 @@ int main() {
         CampaignState state;
         state.stage = Stage::Free;
         state.heard_cop = state.heard_gang = true;
-        state.picked_up = state.ultimatum = true;
+        state.picked_up = state.ultimatum = state.dario_picked_up = true;
         state.ultimatum_left = 640;
         CampaignState back;
-        check(parse(serialise(state), back) && back.heard_cop && back.heard_gang && !back.heard_trucker && back.picked_up && back.ultimatum &&
+        check(parse(serialise(state), back) && back.heard_cop && back.heard_gang && !back.heard_trucker && back.picked_up && back.ultimatum && back.dario_picked_up &&
               !back.kicked_out && std::abs(back.ultimatum_left - 640) < 1, "Ron's memory is saved");
     }
 

@@ -45,7 +45,7 @@ bool log() { return std::getenv("OUTLAND_CONFLICT_LOG") != nullptr; }
 // the lamps down a boulevard's median), the cars on it.
 bool of_the_road(const world::WorldAsset& a) {
     if (!a.vehicle.definition.empty() || a.model_path.empty()) return a.model_path.empty() && a.type != world::AssetType::Tree;
-    for (const char* kind : {"/city/ground/", "Traffic lights", "signal", "gantry", "sign_", "_sign", "Sign", "road_marking", "crosswalk", "Crosswalk", "manhole", "loading_chute", "harbour_crane", "quay_apron", "north/l_"})
+    for (const char* kind : {"/city/ground/", "Traffic lights", "signal", "gantry", "sign_", "_sign", "Sign", "road_marking", "crosswalk", "Crosswalk", "manhole", "loading_chute", "harbour_crane", "quay_apron", "fishing_quay", "north/l_"})
         if (a.model_path.find(kind) != std::string::npos) return true;
     return false;
 }
@@ -56,6 +56,48 @@ int main() {
     check(creator::CreatorMapIO::load(region, std::string(OUTLAND_SOURCE_DIR) + "/maps/verda_world.map"), "load world map");
     std::vector<world::Road> roads;
     for (const auto& town : region.settlements()) for (const auto& road : town.roads) roads.push_back(road);
+
+    // Streetlights on the city grid must stand on the finished paving.
+    std::vector<const world::WorldAsset*> paving;
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets)
+        if (a.model_path.ends_with("/parking_lot_68.glb") || a.model_path.ends_with("/sidewalk_block_68.glb"))
+            paving.push_back(&a);
+    for (const auto& town : region.settlements()) for (const auto& lamp : town.assets) {
+        if (lamp.model_path.find("/street_light") == std::string::npos) continue;
+        for (const auto* pad : paving) {
+            const float angle = pad->rotation_y * DEG2RAD;
+            const float dx = lamp.position.x - pad->position.x, dz = lamp.position.z - pad->position.z;
+            if (std::abs(dx * std::cos(angle) - dz * std::sin(angle)) < pad->size.x * .5F &&
+                std::abs(dx * std::sin(angle) + dz * std::cos(angle)) < pad->size.z * .5F)
+                check(std::abs(lamp.position.y - pad->position.y - pad->size.y) < .01F, "lamp on pavement: " + lamp.id);
+        }
+    }
+
+    // Both sides of each zebra must land on paving, outside the junction.
+    std::vector<Vector3> blocks;
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets)
+        if (a.model_path.ends_with("_68.glb") && a.rotation_y == 0) blocks.push_back(a.position);
+    int marked = 0;
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets) {
+        if (a.model_path.find("/ground/street_markings_") == std::string::npos) continue;
+        ++marked;
+        const bool ns = a.rotation_y == 0;
+        const float width = a.model_path.ends_with("_12.glb") ? 12 : 16;
+        check(std::any_of(roads.begin(), roads.end(), [&](const auto& road) {
+            return road.type == world::RoadType::Asphalt && road.width == width &&
+                   (ns ? road.start.x == road.end.x : road.start.z == road.end.z) &&
+                   to_segment(a.position, road.start, road.end, nullptr) < .01F;
+        }), "paint follows the street: " + a.id);
+        for (float sign : {-1.F, 1.F}) {
+            const float offset = sign * (width * .5F + 34);
+            const Vector3 expected{a.position.x + (ns ? offset : 0), a.position.y - .08F,
+                                   a.position.z + (ns ? 0 : offset)};
+            check(std::any_of(blocks.begin(), blocks.end(), [&](Vector3 b) {
+                return Vector3Distance(b, expected) < .01F;
+            }), "paint connects level sidewalks: " + a.id);
+        }
+    }
+    check(marked >= 60, "street markings present across the five towns");
 
     // 1. Nothing standing on a carriageway, solid or not.
     int on_road = 0;
@@ -147,8 +189,8 @@ int main() {
                 }
             float deck = 0;
             if (hw::deck(asset.position.x, asset.position.z, deck) && std::abs(asset.position.y - deck) < 1) continue;   // on the bridge
-            // (Quays, jetties and ships stand out over the sea.)
-            if (asset.model_path.find("/civic/") != std::string::npos && low < 0.5F) continue;
+            // (Quays, jetties and ships stand out over the sea; so do Suda Haveno's breakwater and boats.)
+            if ((asset.model_path.find("/civic/") != std::string::npos || asset.model_path.find("/city/suda/") != std::string::npos) && low < 0.5F) continue;
             const float hanging = asset.position.y - low, sunk = high - asset.position.y;
             // A building a metre clear of the land on a side, or the land a metre and a half up its walls.
             if (hanging < 1.0F && sunk < 1.5F) continue;

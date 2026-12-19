@@ -45,6 +45,7 @@ struct Bus {
     float progress{0};       // metres along the loop (the bus's centre)
     float speed{0};          // m/s
     float dwell{0};          // seconds left at a stop
+    float held{0};           // seconds it has held its doors for the player at this stop
     int next_stop{0};
     bool running{false};
     bool blocked{false};

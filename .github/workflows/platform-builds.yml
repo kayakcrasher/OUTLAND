@@ -63,6 +63,21 @@ jobs:
           name: OUTLAND-windows-x64
           path: build/windows-x64/OUTLAND-windows-x64.zip
           retention-days: 14
+  windows-dev:
+    # "OUTLAND Dev": the Windows game with the map builder (Creative Builder, F1 DEV tools) on, for
+    # editing Verda. F6 writes verda_edits.txt next to OUTLAND.exe (docs/map-edits.md). Never released.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix zip python3-pil
+      - run: tools/build_windows.sh --dev
+        env:
+          OUTLAND_JOBS: 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OUTLAND-Dev-windows-x64
+          path: build/Dev-windows-x64/OUTLAND-Dev-windows-x64.zip
+          retention-days: 14
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [android, windows]

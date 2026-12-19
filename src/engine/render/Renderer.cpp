@@ -1,3 +1,5 @@
+#include "outland/game/vehicles/Cabin.hpp"
+#include "outland/input/NativeTouch.hpp"
 #include "outland/platform/Runtime.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/engine/render/Renderer.hpp"
@@ -23,16 +25,21 @@
 #include "outland/game/law/HitAndRun.hpp"
 #include "outland/game/law/JailTerms.hpp"
 #include "outland/game/law/PrisonYard.hpp"
+#include "outland/game/law/Contraband.hpp"
 #include "outland/game/career/TrainingCamp.hpp"
 #include "outland/game/career/CampRenderer.hpp"
 #include "outland/game/life/WalkingMan.hpp"
+#include "outland/game/life/Roadhouse.hpp"
 #include "outland/game/ranch/Ranches.hpp"
 #include "outland/game/freight/Freight.hpp"
+#include "outland/game/towing/Towing.hpp"
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
+#include "outland/world/Policio.hpp"
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
+#include "outland/game/campaign/Life.hpp"
 #include "outland/game/royale/Medals.hpp"
 #include "outland/game/royale/Progression.hpp"
 #include "outland/game/royale/SupplyDrops.hpp"
@@ -71,6 +78,7 @@
 #include "outland/game/MapScreen.hpp"
 #include "outland/game/PauseMenu.hpp"
 #include "outland/game/feel/Haptics.hpp"
+#include "outland/game/fishing/Fishing.hpp"
 #include "outland/game/transit/BusLine.hpp"
 #include "outland/game/transit/Levita.hpp"
 #include "outland/world/Zones.hpp"
@@ -86,6 +94,11 @@
 #include "outland/world/SkyTower.hpp"
 #include "outland/game/economy/Stash.hpp"
 #include "outland/world/ParkingGarage.hpp"
+#include "outland/world/Marina.hpp"
+#include "outland/world/BoatRamps.hpp"
+#include "outland/world/HomeGarage.hpp"
+#include "outland/world/Aquarium.hpp"
+#include "outland/game/aquarium/Aquarium.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
@@ -128,6 +141,7 @@
 #include "outland/game/autos/Autos.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
 #include "outland/world/MotorTrade.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/lan/LanPlay.hpp"
@@ -149,6 +163,8 @@
 #include <filesystem>
 #include <unordered_map>
 #include "outland/input/Prompts.hpp"
+#include "outland/world/StatePrison.hpp"
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::engine {
 
@@ -164,6 +180,10 @@ void keyed_draw_text_ex(Font font,const char* text,Vector2 at,float size,float s
 }
 int keyed_measure_text(const char* text,int size) {return MeasureText(input::prompts::with_keys(text),size);}
 Vector2 keyed_measure_text_ex(Font font,const char* text,float size,float spacing) {return MeasureTextEx(font,input::prompts::with_keys(text),size,spacing);}
+#undef DrawText
+#undef DrawTextEx
+#undef MeasureText
+#undef MeasureTextEx
 #define DrawText keyed_draw_text
 #define DrawTextEx keyed_draw_text_ex
 #define MeasureText keyed_measure_text
@@ -337,6 +357,21 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
     });
 }
 
+// The island's model-backed pieces, bucketed by 64 m cell (built once per change of the world, not
+// walked whole every frame): a frame only looks at the cells round the camera, and each piece's
+// facing is resolved once per model path.
+struct WorldDrawCache {
+    struct Item { Vector3 position; float centre_y, radius, reach_sq, yaw; int model; };
+    struct Path { std::string path; float facing{0}; };   // (models are not held: the cache evicts and loads a few a frame)
+    static constexpr float cell = 64;
+    std::unordered_map<std::uint64_t, std::vector<Item>> cells;
+    std::vector<Path> paths;
+    std::size_t signature{static_cast<std::size_t>(-1)};
+    double built{-1e9};
+    static std::uint64_t key(int x, int z) { return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x)) << 32) | static_cast<std::uint32_t>(z); }
+};
+WorldDrawCache& world_draw_cache() { static WorldDrawCache cache; return cache; }
+
 void draw_model_backed_world_assets(
     const world::VerdaRegion& region,
     const Vector3& camera_position,
@@ -346,69 +381,62 @@ void draw_model_backed_world_assets(
 ) {
     // `reach` stretches the distance for buildings (high above the island in the drop).
     const float max_distance = 320.0F * std::clamp(reach, 1.0F, 3.0F);
-    const float max_distance_sq =
-        max_distance * max_distance;
-
-    for (
-        const world::Settlement& settlement :
-        region.settlements()
-    ) {
-        for (
-            const world::WorldAsset& asset :
-            settlement.assets
-        ) {
-            if (!asset.vehicle.definition.empty() || asset.model_path.empty()) {
-                continue;
+    const float max_distance_sq = max_distance * max_distance;
+    auto& cache = world_draw_cache();
+    // Rebuilt when pieces come or go, and every few seconds anyway (an edit that moves one).
+    std::size_t signature = 0;
+    for (const auto& settlement : region.settlements()) signature = signature * 31 + settlement.assets.size();
+    if (signature != cache.signature || GetTime() - cache.built > 3) {
+        cache.signature = signature;
+        cache.built = GetTime();
+        cache.cells.clear();
+        std::unordered_map<std::string, int> index;
+        for (auto& path : cache.paths) index.emplace(path.path, static_cast<int>(&path - cache.paths.data()));
+        for (const world::Settlement& settlement : region.settlements())
+            for (const world::WorldAsset& asset : settlement.assets) {
+                if (!asset.vehicle.definition.empty() || asset.model_path.empty()) continue;
+                // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
+                if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
+                    asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
+                // (Garaĝo Okcidenta's roller door: drawn as far down as it is - Renderer, world::home_garage.)
+                if (world::home_garage::by_door(asset.model_path)) continue;
+                auto [found, added] = index.emplace(asset.model_path, static_cast<int>(cache.paths.size()));
+                if (added) {
+                    const auto* character = registry.find_model(asset.model_path);
+                    cache.paths.push_back({asset.model_path, character ? character->facing_degrees : 0.0F});
+                }
+                // Small props fade out early (a phone cannot afford a draw call per distant bollard);
+                // building pieces keep long range so a modular building never comes apart at a distance.
+                const float extent = std::max({asset.size.x, asset.size.y, asset.size.z});
+                const float own = asset.type == world::AssetType::Wall || extent > 8.0F ? 1e9F : 55.0F + extent * 12.0F;
+                WorldDrawCache::Item item{asset.position, asset.position.y + asset.size.y * .5F, std::max(2.0F, Vector3Length(asset.size)),
+                                          own * own, asset.rotation_y, found->second};
+                const int cx = static_cast<int>(std::floor(asset.position.x / WorldDrawCache::cell));
+                const int cz = static_cast<int>(std::floor(asset.position.z / WorldDrawCache::cell));
+                cache.cells[WorldDrawCache::key(cx, cz)].push_back(item);
             }
-            // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
-            if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
-                asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
-
-            const float dx =
-                asset.position.x - camera_position.x;
-
-            const float dy =
-                asset.position.y - camera_position.y;
-
-            const float dz =
-                asset.position.z - camera_position.z;
-
-            const float distance_sq =
-                dx * dx +
-                dy * dy +
-                dz * dz;
-
-            // Small props fade out early (a phone cannot afford a draw call per distant bollard);
-            // building pieces keep long range so a modular building never comes apart at a distance.
-            const float extent = std::max({asset.size.x, asset.size.y, asset.size.z});
-            const float reach = asset.type == world::AssetType::Wall || extent > 8.0F ? max_distance :
-                std::clamp(55.0F + extent * 12.0F, 55.0F, max_distance);
-            if (distance_sq > max_distance_sq || distance_sq > reach * reach) {
-                continue;
-            }
-
-            if(!view.sphere({asset.position.x,asset.position.y+asset.size.y*.5F,asset.position.z},
-                std::max(2.0F,Vector3Length(asset.size)))) continue;
-            Model* model =
-                get_world_asset_model(
-                    asset.model_path, registry
-                );
-
-            if (model == nullptr) {
-                continue;
-            }
-
-            ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
-            DrawModelEx(
-                *model,
-                asset.position,
-                {0.0F, 1.0F, 0.0F},
-                asset.rotation_y + (registry.find_model(asset.model_path) ? registry.find_model(asset.model_path)->facing_degrees : 0.0F),
-                {1.0F, 1.0F, 1.0F},
-                WHITE
-            );
-        }
     }
+    const int x0 = static_cast<int>(std::floor((camera_position.x - max_distance) / WorldDrawCache::cell));
+    const int x1 = static_cast<int>(std::floor((camera_position.x + max_distance) / WorldDrawCache::cell));
+    const int z0 = static_cast<int>(std::floor((camera_position.z - max_distance) / WorldDrawCache::cell));
+    const int z1 = static_cast<int>(std::floor((camera_position.z + max_distance) / WorldDrawCache::cell));
+    const float min_reach_sq = 55.0F * 55.0F;
+    for (int cx = x0; cx <= x1; ++cx)
+        for (int cz = z0; cz <= z1; ++cz) {
+            const auto found = cache.cells.find(WorldDrawCache::key(cx, cz));
+            if (found == cache.cells.end()) continue;
+            for (const auto& item : found->second) {
+                const float dx = item.position.x - camera_position.x, dy = item.position.y - camera_position.y, dz = item.position.z - camera_position.z;
+                const float distance_sq = dx * dx + dy * dy + dz * dz;
+                if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
+                if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
+                const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
+                Model* model = get_world_asset_model(path.path, registry);
+                if (model == nullptr) continue;
+                ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
+                DrawModelEx(*model, item.position, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+            }
+        }
 }
 
 #ifdef OUTLAND_DEV_TOOLS
@@ -572,6 +600,7 @@ void Renderer::run() {
     float npc_reconcile_timer=.5F;
 
     input::PointerEvents pointer_events;
+    input::install_native_touch();   // a Windows touch screen: every finger, not one as a mouse
     TraceLog(LOG_INFO,pointer_events.installed() ? "Click capture enabled":"Click capture unavailable - using raylib input polling");
     input::InputSystem input_system;
     input::TouchHUD touch_hud;
@@ -620,6 +649,7 @@ void Renderer::run() {
     creator::CreatorController creator_controller;
     creator::CreatorTouchUI creator_touch_ui;
     std::string builder_note;float builder_note_time=0;   // the PC builder's own notes (picked, blocked)
+    bool builder_inspect=false;   // I: the inspector panel (what the crosshair is on; nudge and turn it)
     AssetThumbnails asset_thumbnails;
     creator_touch_ui.set_thumbnails([&](const creator::CreatorAssetDefinition& asset) { return asset_thumbnails.get(asset); });
 #endif
@@ -637,6 +667,8 @@ void Renderer::run() {
     if(FileExists(initial_map.c_str())) {
         const bool loaded=creator::CreatorMapIO::load(verda_region,initial_map);
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
+        if(initial_map!=map_path && FileExists(map_path.c_str()))
+            TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
     } else {
         const std::string defaults="maps/verda_loot_defaults.map";
         const std::string path=FileExists(defaults.c_str())?defaults:std::string(GetApplicationDirectory())+defaults;
@@ -648,6 +680,8 @@ void Renderer::run() {
         world::physics::WorldCollision::invalidate_index();
         TraceLog(LOG_INFO,"OUTLAND ballparks: %d trees planted round the outfields",planted);
     }
+    // The land is drawn a little lower under the roads, so it never shows through them.
+    world::terrain::TerrainChunk::pave(verda_region);
 #ifdef OUTLAND_DEV_TOOLS
     creator::CreatorSession creator_session(map_path);
     {
@@ -665,6 +699,20 @@ void Renderer::run() {
             }
             if(!creator_session.publish_path().empty()) break;
         }
+        // F6 also writes the map edits (docs/map-edits.md): in a checkout, added to the project's
+        // maps/verda_edits.txt; otherwise every edit since the shipped world, in verda_edits.txt
+        // next to the game (OUTLAND-Dev on Windows), to send in.
+        if(!creator_session.publish_path().empty()) {
+            const fs::path published(creator_session.publish_path());
+            creator_session.set_edits(published.string(),(published.parent_path()/"verda_edits.txt").string(),true);
+        } else {
+            for(const fs::path shipped:{fs::path("maps/verda_world.map"),fs::path(GetApplicationDirectory())/"maps/verda_world.map"})
+                if(fs::is_regular_file(shipped,error)) {
+                    creator_session.set_edits(shipped.string(),(fs::path(GetApplicationDirectory())/"verda_edits.txt").string(),false);
+                    break;
+                }
+        }
+        if(!creator_session.edits_path().empty()) TraceLog(LOG_INFO,"Builder: F6 writes map edits to %s",creator_session.edits_path().c_str());
     }
 #endif
     const std::string character_manifest = "assets/verda/characters/character_manifest.tsv";
@@ -755,6 +803,13 @@ void Renderer::run() {
     // The street under the line (read once the island is laid out).
     const auto levita_street=[]{static const float street=world::terrain::TerrainHeight::sample(0,0);return street;};
     characters::AnimationController bus_rider_pose;   // the people sitting on the buses
+    // La Ringo's staff and diners, one bar and grill a rest area (game::life::Roadhouse): run only
+    // while you are near, from the hour you get there.
+    std::vector<game::life::Roadhouse> roadhouses;
+    std::vector<bool> roadhouse_open;
+    std::vector<std::vector<characters::AnimationController>> roadhouse_gaits;
+    characters::AnimationController roadhouse_sit_pose;
+    characters::AnimationController fresa_cashier_pose;   // Freŝa's cashier at the first till
     characters::AnimationController train_rider_pose; // and on La Levita's platforms and trains
     // Ŝtata Malliberejo, the state prison (world::layout::prison_*): a point in its frame (x across,
     // z from the gate (-) to the back), on the ground; and the time an inmate gets out (-1: free).
@@ -765,12 +820,9 @@ void Renderer::run() {
         return Vector3{p.x,world::terrain::TerrainHeight::sample(p.x,p.z)+.15F,p.z};
     };
     const auto inside_prison=[](Vector3 p) {
-        const Vector3 c=world::layout::prison_center;
-        const float a=world::layout::prison_yaw*DEG2RAD,dx=p.x-c.x,dz=p.z-c.z;
-        const float x=dx*std::cos(a)-dz*std::sin(a),z=dx*std::sin(a)+dz*std::cos(a);
-        return std::abs(x)<40.5F && std::abs(z)<30.5F;
+        return world::prison::inside(world::prison::to_local(world::layout::prison_center,world::layout::prison_yaw,p));
     };
-    const Vector3 prison_intake=prison_at(0,-42);   // outside the gate: where officers hand prisoners over
+    const Vector3 prison_intake=prison_at(world::prison::intake.x,world::prison::intake.y);   // outside the gate: where officers hand prisoners over
     double prison_until=-1;
     game::law::PrisonYard prison_yard;   // its guards and inmates
     game::law::JailTerms jail_terms;     // ...and how long the island's people booked in there stay (one game week)
@@ -796,6 +848,61 @@ void Renderer::run() {
     int riot_park=-1,riot_team=0;
     double league_bus_sync=0;
     struct StandSeat { bool on{false}; Vector3 at{}; float yaw{0}; } stand_seat;   // the player sitting in the stands
+    // In the sea (docs/boats.md): the player swims - feet game::vehicles::VehicleSystem::swim_depth under the
+    // surface, slower, no gun; JUMP at a quay's edge or a ladder climbs out.
+    bool swimming=false;
+    float swim_hint=0;
+    // Fishing from the shore (docs/fishing.md): the round, the catches, where the float is.
+    game::fishing::Session fishing;
+    game::fishing::Journal fish_journal;
+    std::mt19937 fish_rng{0xF15Bu};
+    bool fish_fire_was=false;
+    game::fishing::Water fish_water=game::fishing::Water::Beach;
+    float fish_yaw=0;   // which way the cast goes (the player's facing when it left the hands)
+    // Fishing from a boat (docs/fishing.md): stopped out at sea, USE takes the rod out; the player
+    // stands at her rail (on the side the cast goes) and is still her skipper.
+    bool boat_fish=false;
+    Vector3 boat_fish_at{};   // where the angler stands (feet + 1, like player.position)
+    // Each boat's fish hold (game::fishing::hold_room): every catch from a boat goes in hers first,
+    // then the bag. Sold at a Boatejo's kiosk, at the Fiŝmerkato's price, while she lies in one of
+    // its slips. Keyed by the boat's vehicle id.
+    struct HeldFish { game::fishing::Species species; float kg; };
+    std::unordered_map<std::string,std::vector<HeldFish>> fish_holds;
+    const auto hold_used=[&](const std::string& boat) {
+        int used=0;
+        if(const auto it=fish_holds.find(boat);it!=fish_holds.end()) for(const auto& f:it->second) used+=game::fishing::hold_space(f.species);
+        return used;
+    };
+    // Is there open water at (x,z), below a body standing at `from_y`? (No deck, no ground over the sea.)
+    const auto fish_water_at=[&](float x,float z,float from_y) {
+        const float g=world::physics::WorldCollision::ground_height({x,from_y+2,z},from_y+2,verda_region);
+        return !std::isfinite(g) || g<world::layout::sea_level-.05F;
+    };
+    // What kind of water: the Suda breakwater and rocky shores, the harbours, or off a beach.
+    const auto fish_water_kind=[&](float x,float z,float stand_y) {
+        namespace L=world::layout;
+        if(x>L::suda_quay_x0-10 && x<L::suda_quay_x0+90 && z>L::suda_quay_z1+5 && z<L::suda_quay_z1+110) return game::fishing::Water::Rocks;
+        if((x>40 && x<360 && z>2080 && z<2260) || std::hypot(x-L::fishers_jetty.x,z-L::fishers_jetty.z)<80) return game::fishing::Water::Harbour;
+        if(stand_y>L::sea_level+6) return game::fishing::Water::Rocks;   // casting off a height: rock below
+        return game::fishing::Water::Beach;
+    };
+    // Out at sea from a boat: how far the nearest land is decides the open sea or the deep sea
+    // (the sea floor is level, so it is distance, not depth). Near the shore, the shore's water.
+    const auto fish_sea_kind=[&](float x,float z,float stand_y) {
+        namespace F=game::fishing;
+        const float sea=world::layout::sea_level;
+        float nearest=1e9F;
+        for(const float r:{30.0F,60.0F,90.0F,F::open_sea_from,200.0F,300.0F,F::deep_sea_from}) {
+            for(int k=0;k<12 && nearest>r;++k) {
+                const float a=static_cast<float>(k)*PI/6;
+                if(world::terrain::TerrainHeight::sample(x+std::cos(a)*r,z+std::sin(a)*r)>sea-1) nearest=r;
+            }
+            if(nearest<=r) break;
+        }
+        if(nearest>=F::deep_sea_from) return F::Water::Deep;
+        if(nearest>=F::open_sea_from) return F::Water::Open;
+        return fish_water_kind(x,z,stand_y);
+    };
     characters::AnimationController crowd_pose,cheer_pose,brawl_pose,field_pose,run_pose,walk_pose;
     // Each ballplayer's own gait and facing (by park, side, role and index): strides that match how
     // fast he is really going and fall out of step with the next man's, and turns that take a moment.
@@ -829,12 +936,12 @@ void Renderer::run() {
     };
     // Where the player sleeps inside: a cell on the block's back row, or (after a shanking) the SHU.
     const auto prison_cell=[&](bool shu) {
-        using namespace world::layout;
-        return shu ? prison_at(prison_shu_mid-1.6F,22.4F) : prison_at(prison_cell_x0+5*prison_cell_w-1.9F,22.6F);
+        using namespace world::prison;
+        return shu ? prison_at(shu_floor.x,shu_floor.y) : prison_at(cell_floor.x,cell_floor.y);
     };
     const auto prison_bunk=[&](bool shu) {
-        using namespace world::layout;
-        return shu ? prison_at(prison_shu_mid-.7F,23.5F) : prison_at(prison_cell_x0+5*prison_cell_w-.6F,23.6F);
+        using namespace world::prison;
+        return shu ? prison_at(shu_bunk.x,shu_bunk.y) : prison_at(cell_bunk.x,cell_bunk.y);
     };
     // Crime calls for an officer (game::career::Callouts): the places they happen, the call in hand.
     game::career::Callouts callouts;
@@ -857,24 +964,62 @@ void Renderer::run() {
     std::vector<game::campaign::Line> inside_lines;
     std::size_t inside_line=0;
     bool in_shu=false;
-    float sleep_fade=-1;          // sleeping off the sentence: the screen goes dark, then out the gate
+    float sleep_fade=-1;
+    // Yard life: a punch thrown (0..1 through it, -1: none), a set at the weights (the station, and
+    // how far through the set).
+    float yard_punch=-1,yard_punch_wait=0;
+    bool fire_was_inside=false;
+    int workout_station=-1;float workout_t=0;
+    // Contraband (game::law::Contraband): what you carry and stash, the dealer's offer in view, the
+    // next shakedown.
+    game::law::Contraband contraband;
+    std::size_t deal_pick=0;
+    // An escape under way: 0 the drain's grate, 1 in the laundry cart (-1: none); how long at it;
+    // then the fade out (-1: none).
+    int escape_route=-1;float escape_t=0,escape_fade=-1;
+    const auto at_drain=[&](Vector3 feet){return Vector3Distance(feet,prison_at(world::prison::drain.x,world::prison::drain.y))<1.4F;};
+    const auto at_hamper=[&](Vector3 feet){return Vector3Distance(feet,prison_at(world::prison::laundry_hamper.x,world::prison::laundry_hamper.y))<1.5F;};
+    float prison_clock=12;   // the island's hour, as the prison last saw it
+    const auto prison_hour=[&]{return prison_clock;};
+    float shakedown_wait=game::law::shakedown_max;
+    // Your cell's shelf (where you stash), and the dealer in reach.
+    const auto at_shelf=[&](Vector3 feet) {
+        using namespace world::prison;
+        const float x0=cell_x0+static_cast<float>(player_cell)*cell_w;
+        return Vector3Distance(feet,prison_at(x0+.8F,cell_back-1.1F))<1.2F;
+    };
+    const auto near_dealer=[&](Vector3 feet)->const game::law::PrisonPerson* {
+        if(prison_yard.dealer()<0) return nullptr;
+        const auto* d=prison_yard.find(prison_yard.dealer());
+        return d && Vector3Distance(feet,prison_yard.world(*d))<2.6F ? d : nullptr;
+    };
+    constexpr float workout_rep_seconds=1.6F;constexpr int workout_reps=10;
+    // The weights' stations in reach (0-3: the benches and rack, a press; 4-5: the pull-up bars), or -1.
+    const auto prison_station=[&](Vector3 feet)->int {
+        const Vector3 l=world::prison::to_local(world::layout::prison_center,world::layout::prison_yaw,feet);
+        for(std::size_t k=0;k<world::prison::benches.size()+world::prison::pullup_bars.size();++k) {
+            const Vector2 at=k<world::prison::benches.size() ? world::prison::benches[k] : world::prison::pullup_bars[k-world::prison::benches.size()];
+            if(std::hypot(l.x-at.x,l.z-at.y)<1.1F) return static_cast<int>(k);
+        }
+        return -1;
+    };          // sleeping off the sentence: the screen goes dark, then out the gate
     // An officer's first drop-off: the warden shows them round (a camera tour, a line at a time).
     struct PrisonTour { int line{-1}; float t{0}; Vector3 eye{}, look{}; } prison_tour;
     static const std::array<const char*,5> tour_lines{{
         "So you're the officer bringing me guests. Welcome to Ŝtata Malliberejo - the only prison on Verda.",
         "Drop-offs come in the front: drive your police car up to the gate and stop. My guards take them out of the back.",
         "They're booked in at intake - a photo, a number, a bunk. You're paid for each one: 120 kronoj, more as you rise.",
-        "In there: the yard, the day room and twelve cells. Trouble-makers go to the SHU at the far end - solitary.",
+        "In there: the yard and its weights, the laundry, the mess hall, and sixteen cells. Trouble-makers go to the SHU at the far end - solitary.",
         "Bring them in alive and the Chief hears about it. Now - let's see who you've got."}};
     // Where the tour's camera stands for each line (the prison's frame, height over the ground) and what it looks at.
     const auto tour_shot=[&](int line,Vector3& eye,Vector3& look) {
         const auto at=[&](float x,float z,float up){Vector3 p=prison_at(x,z);p.y+=up;return p;};
         switch(line) {
-            case 0: eye=at(-75,-85,46);look=at(0,0,0);break;
-            case 1: eye=at(-16,-58,7);look=at(0,-33,2.5F);break;
-            case 2: eye=at(-2,-22,9);look=at(17,-27,1);break;
-            case 3: eye=at(-34,-16,15);look=at(4,14,2.5F);break;
-            default: eye=at(0,-70,12);look=at(0,-40,1);break;
+            case 0: eye=at(-85,-95,52);look=at(0,0,0);break;
+            case 1: eye=at(-16,-66,7);look=at(0,-44,3);break;
+            case 2: eye=at(-4,-30,9);look=at(10,-38,1);break;
+            case 3: eye=at(-30,-24,16);look=at(4,26,2.5F);break;
+            default: eye=at(0,-78,12);look=at(0,-50,1);break;
         }
     };
     std::string career_path,career_saved;
@@ -882,7 +1027,7 @@ void Renderer::run() {
     bool career_dead=false;
     struct JoinOffer { int crew{-1}; std::string patrol_car; double until{-1}; } join_offer;
     // The police questline: Chief Marko Forta at Verda City HQ (a body in NpcSystem under his own
-    // id), the training camp's range outside the city, and the player's own car's lights.
+    // id), the range in HQ's basement, and the player's own car's lights.
     game::career::TrainingCamp police_camp;
     struct PoliceChief { Vector3 at{}; float yaw{0}; bool placed{false}; float health{100}; } chief;
     constexpr int chief_bot=910001;
@@ -896,6 +1041,7 @@ void Renderer::run() {
     game::pizza::Delivery pizza;std::string pizza_path,pizza_saved;
     game::pizza::PizzaWorld pizza_world;game::pizza::Fleet pizza_fleet;
     game::freight::HaulWorld haul_world;
+    std::vector<world::supermarkets::Store> fresa_stores;   // Freŝa's (their loading bays take the trucking loads)
     std::string trucking_path,trucking_saved;
     // The player's record (game::player::PlayerStats): kept beside the career, shown in the bag.
     game::player::PlayerStats stats;
@@ -908,6 +1054,21 @@ void Renderer::run() {
     struct GunClerk { Vector3 at{}, door{}, shop{}; float yaw{0}, shop_turn{0}; int bot{0}; double greeted{-1e9}; bool inside{false}; };   // shop: the building's origin, shop_turn its rotation (radians)
     std::vector<GunClerk> gun_clerks;
     constexpr int gun_clerk_bot=930100;
+    // The marinas' harbourmasters (world::marina::Marina::keeper): one inside every kiosk, at the
+    // hatch over the desk; a word as you come down the gangway (once a visit).
+    struct Harbourmaster { int bot{0}; double greeted{-1e9}; bool near{false}; };
+    std::vector<Harbourmaster> harbourmasters;
+    constexpr int harbourmaster_bot=930200;
+    // Akvario de Suda Haveno (docs/aquarium.md): the Horvat family at work there (world::aquarium::
+    // posts), a word as you come in (once a visit); and La Granda Forfluo, the hunt for the fish the
+    // sea-water pipe flushed out (game::aquarium::Hunt, kept with the Explore wallet).
+    std::array<int,world::aquarium::posts.size()> aquarium_family{};
+    constexpr int aquarium_family_bot=930300;
+    double aquarium_greeted=-1e9;bool aquarium_near=false;
+    game::aquarium::Hunt aquarium_hunt;
+    std::string aquarium_read="?";   // the save line the hunt was read from
+    float aquarium_splash=0;         // the last netting's ripple, fading
+    Vector3 aquarium_splash_at{};
     constexpr int depot_boss_bot=930001;
     constexpr const char* depot_boss_name=game::career::depot_boss;
     // A STRIKE at the depot's gate: the player within this of it (in the cab or on the picket
@@ -951,6 +1112,9 @@ void Renderer::run() {
     bool ron_pending_home=false;   // ...and then he drives the player home (the prison gate)
     struct UncleRon { Vector3 at{}; float yaw{0}; bool placed{false}; } uncle_ron;
     constexpr int uncle_ron_bot=940001;
+    constexpr int pizza_clerk_bot=940100;   // Picolando's counter clerks (one per pizzeria)
+    constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
+    float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
     int ron_home=-1;                 // index into homes_for_sale
     // Uncle Dario, Ron's brother, heads La Verda Mano from its Verda City bar: the nephew who joins
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
@@ -964,6 +1128,9 @@ void Renderer::run() {
     bool chapter_full=false;   // P asked for the whole chapter; otherwise only its next goal, in one line
     int chapter_banner_number=0;bool chapter_banner_last=false;
     std::string goal_toast;
+    // The life ledger (game::campaign::Life): the pillars of the player's life, the careers'
+    // milestones (each paid once) and payday every island morning. Saved with the chapters' goals.
+    game::campaign::Life life_ledger;
     constexpr float autosave_every=120;
     // The cargo terminal's quay, where the player comes off the ship and Uncle Ron waits by his truck.
     // (world::harbour: off the ship's brow, through the arrival hall, over the zebra to the waiting area.)
@@ -1019,10 +1186,12 @@ void Renderer::run() {
     std::string store_status,store_prompt;
     // The motor trade (game::autos): Marnafto's pumps, the Meĥanikejo bays, the car lot's desk.
     game::autos::AutoMenu motor_menu;
-    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow};
+    enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Marina,Valet,Call,HomeGarage,Delivery,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
+                           Livery,Suspension,Brakes,Horn};
     // The workshop's rows in order (then Repair).
-    static constexpr std::array<MotorScreen,9> workshop_rows{MotorScreen::Paint,MotorScreen::Engine,MotorScreen::Tires,MotorScreen::Bumper,
-        MotorScreen::Exhaust,MotorScreen::Spoiler,MotorScreen::Tint,MotorScreen::Rims,MotorScreen::Glow};
+    static constexpr std::array<MotorScreen,13> workshop_rows{MotorScreen::Paint,MotorScreen::Livery,MotorScreen::Engine,MotorScreen::Tires,
+        MotorScreen::Suspension,MotorScreen::Brakes,MotorScreen::Bumper,MotorScreen::Exhaust,MotorScreen::Spoiler,MotorScreen::Tint,
+        MotorScreen::Rims,MotorScreen::Glow,MotorScreen::Horn};
     MotorScreen motor_screen=MotorScreen::None;
     std::vector<world::motor::Site> motor_sites;
     // The churches (game::culture::Faith): a word about each the first time the player walks up.
@@ -1049,6 +1218,12 @@ void Renderer::run() {
     int motor_site=-1,motor_served=-1;   // the site in use; one whose menu was closed (not again till the car leaves it)
     std::string motor_car;               // the car being served
     std::vector<game::autos::OwnedCar> owned_cars;   // the cars the player bought (this session's ids)
+    // Storage (docs/storage.md): the marina whose kiosk's list is open (-1: none), the valet's call
+    // (a stored car on its way to the player: its index in owned_cars, the seconds to go), and the
+    // pause menu's CALL MY CAR, pressed.
+    int marina_open=-1,valet_call=-1;float valet_call_in=0;bool call_pressed=false;
+    std::vector<int> storage_rows;   // the open storage list's rows: an owned_cars index (-1: buy a boat)
+    static constexpr int valet_fee=150;   // the valet's call: he drives a stored car to you
     bool owned_ready=false;
     float owned_sync=0;
     characters::AnimationController mannequin_pose;
@@ -1108,6 +1283,18 @@ void Renderer::run() {
     // The Vakeroj on their ranches, their cattle and side-by-sides; the big rigs (Explore).
     game::ranch::Ranches ranches;
     game::freight::Freight freight;
+    // The player's trailers (docs/trailers.md), and what HITCH would do with one now (for the
+    // HUD's label and the touch button; "" nothing), and a touch on that button (read next frame).
+    game::towing::Towing towing;
+    std::string tow_action;
+    bool tow_pressed=false;
+    // Garaĝo Okcidenta (docs/garage.md): its roller door up (its owner near), and the boat picked
+    // at the Boatfarejo while the delivery is chosen (a slip, or on a new trailer).
+    std::array<float,world::home_garage::garages.size()> home_door{};   // how far each roller door is up (m)
+    std::size_t home_choice=0;   // the garage whose keypad is open
+    float home_service=0;
+    std::string home_kept_note;   // the home whose one-car spot the player's car was last left in
+    int boat_choice=-1;
     std::vector<characters::AnimationController> ranch_seats; // drivers' idle
     characters::AnimationController car_seat_pose;            // everyone else at a wheel
     // Outsiders: Paul Acosta, the Vakeroj, and an officer's backup (against a gang at war with the officer).
@@ -1169,6 +1356,37 @@ void Renderer::run() {
         DrawCube({0,0,0},.2F,.012F,.085F,black);                         // the peak
         rlPopMatrix();
         DrawCube({0,.065F,.135F},.04F,.045F,.012F,gold);                 // the badge
+        rlPopMatrix();
+    };
+    // Picolando's cap: a red baseball cap, the front panel white with a little pizza on it, a red peak.
+    const auto draw_picolando_cap=[&](const characters::HeldGun& head) {
+        if(!head.hat) return;
+        const Vector3 up=Vector3Normalize(head.crown_up);
+        Vector3 forward=Vector3Subtract(head.crown_forward,Vector3Scale(up,Vector3DotProduct(head.crown_forward,up)));
+        if(Vector3Length(forward)<1e-3F) return;
+        forward=Vector3Normalize(forward);
+        const Vector3 right=Vector3CrossProduct(up,forward);
+        const Vector3 at=Vector3Subtract(Vector3Subtract(head.crown,Vector3Scale(up,.07F)),Vector3Scale(forward,.02F));
+        Matrix m=MatrixIdentity();
+        m.m0=right.x;m.m1=right.y;m.m2=right.z;m.m4=up.x;m.m5=up.y;m.m6=up.z;m.m8=forward.x;m.m9=forward.y;m.m10=forward.z;
+        m.m12=at.x;m.m13=at.y;m.m14=at.z;
+        rlPushMatrix();
+        rlMultMatrixf(MatrixToFloat(m));
+        const Color red{206,32,28,255},dark{150,22,20,255},white{244,242,236,255},cheese{255,210,70,255},pepperoni{168,34,28,255};
+        DrawCylinder({0,0,0},.113F,.11F,.045F,14,red);                  // the band
+        DrawCylinder({0,.045F,0},.11F,.075F,.045F,14,red);              // the crown, rounding over
+        DrawCylinder({0,.09F,0},.075F,.02F,.022F,14,red);
+        DrawSphere({0,.113F,0},.014F,dark);                             // the button on top
+        rlPushMatrix();rlTranslatef(0,.05F,.095F);rlRotatef(-18,1,0,0);
+        DrawCube({0,0,0},.11F,.075F,.012F,white);                       // the front panel
+        DrawCylinder({0,0,.007F},.022F,.022F,.004F,10,cheese);          // the pizza on it
+        DrawCube({-.008F,.006F,.01F},.007F,.007F,.003F,pepperoni);
+        DrawCube({.009F,-.005F,.01F},.007F,.007F,.003F,pepperoni);
+        rlPopMatrix();
+        rlPushMatrix();rlTranslatef(0,.008F,.13F);rlRotatef(-10,1,0,0);
+        DrawCube({0,0,0},.19F,.012F,.09F,red);                          // the peak
+        DrawCube({0,-.007F,0},.17F,.003F,.08F,dark);
+        rlPopMatrix();
         rlPopMatrix();
     };
     // The occupiers' steel helmet: an olive shell over the crown with a rim (built from parts).
@@ -1247,13 +1465,14 @@ void Renderer::run() {
     // foot soldiers' white shirt with the green hand, the officers' charcoal suit and green tie.
     // Every other gang in its own colours (gang_<n>_soldato/kapo): easy to pick out on the street.
     struct Outfits {
-        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{};   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
+        Texture2D soldato{}, kapo{}, occupier{}, clerk{}, armo{}, picolando{};   // picolando: the pizza clerks' red polo   // clerk: Armilejo's fatigues (tools/generate_verdan_outfits.py); armo: the Armo shirt
         std::array<Texture2D,5> gang_soldato{},gang_kapo{};
         std::array<Texture2D,5> team{};   // La Verda Basballigo's jerseys (players and fans alike)
         ~Outfits() {
             if(soldato.id) UnloadTexture(soldato);
             if(occupier.id) UnloadTexture(occupier);
             if(clerk.id) UnloadTexture(clerk);
+            if(picolando.id) UnloadTexture(picolando);
             if(armo.id) UnloadTexture(armo);
             for(auto& t:team) if(t.id) UnloadTexture(t);
             if(kapo.id) UnloadTexture(kapo);
@@ -1272,6 +1491,7 @@ void Renderer::run() {
         outfits.kapo=load_outfit("assets/verda/characters/outfits/verda_mano_kapo.png");
         outfits.occupier=load_outfit("assets/verda/characters/outfits/rusa_soldato.png");   // the occupiers' camouflage
         outfits.clerk=load_outfit("assets/verda/characters/outfits/armilejo_clerk.png");
+        outfits.picolando=load_outfit("assets/verda/characters/outfits/picolando_clerk.png");
         outfits.armo=load_outfit("assets/verda/characters/outfits/armo_shirt.png");
         for(int k=0;k<5;++k) outfits.team[static_cast<std::size_t>(k)]=load_outfit(TextFormat("assets/verda/characters/outfits/team_%d_jersey.png",k));
         for(int g=1;g<5;++g) {
@@ -1468,7 +1688,7 @@ void Renderer::run() {
             pieces.insert(pieces.end(),clothing_store->pieces.begin(),clothing_store->pieces.end());
         }
         // The homes the player owns come furnished.
-        for(const auto& home:homes_for_sale) if(game::economy::owns(loot_session.economy(),home)) {
+        for(const auto& home:homes_for_sale) if(!home.furnished && game::economy::owns(loot_session.economy(),home)) {
             const auto furniture=game::interiors::furnish_home(game::economy::place_of(home),home.centre.y);
             pieces.insert(pieces.end(),furniture.begin(),furniture.end());
         }
@@ -1510,12 +1730,21 @@ void Renderer::run() {
     if(!vehicle_registry.load((std::string(character_root)+"/assets/verda/vehicles/vehicle_manifest.tsv"),vehicle_error))
         TraceLog(LOG_ERROR,"Vehicle catalog: %s",vehicle_error.c_str());
     game::vehicles::VehicleSystem vehicles(vehicle_registry);
+    const auto hold_room_of=[&](const std::string& boat) {
+        const auto* a=vehicles.asset(verda_region,boat);
+        const auto* d=a ? vehicles.definition(*a) : nullptr;
+        return d && d->boat() ? game::fishing::hold_room(d->length) : 0;
+    };
     game::vehicles::VehicleRenderer vehicle_renderer;
     // Over the parking garage a car rides its decks and ramps: the highest floor of it within a
     // metre above the wheels (WorldCollision::ground_height); everywhere else, the terrain.
     garage_here=world::garage::find(verda_region,garage_site);
     tower_here=world::tower::find(verda_region,tower_site);
     vehicles.bind_surface([&](Vector3 p,float from) {
+        // A boat ramp's slipway (world::boat_ramps): its concrete, down into the sea.
+        if(verda_region.coastal_layout())
+            for(const auto& r:world::boat_ramps::ramps)
+                if(r.on(p,.3F)) return std::max(r.surface(r.to_local(p).z),world::terrain::TerrainHeight::sample(p.x,p.z));
         if(!garage_here || !garage_site.over(p,1.5F)) return std::numeric_limits<float>::quiet_NaN();
         return world::physics::WorldCollision::ground_height({p.x,from,p.z},from,verda_region,1.0F);
     });
@@ -1547,6 +1776,7 @@ void Renderer::run() {
         vehicle_dirty=fleet_was_dirty;match_fleet.clear();match_fleet_active=false;
     };
     float vehicle_save_timer=0,vehicle_reconcile_timer=0,vehicle_orbit=0,vehicle_pitch=0,vehicle_look_idle=0;
+    float vehicle_stuck=0;constexpr float stuck_seconds=4;   // seconds at the wheel with the pedal down and going nowhere (R puts it back on the road)
     if(FileExists(vehicle_state_path.c_str()) && !vehicles.load_state(verda_region,vehicle_state_path,vehicle_error)) {
         vehicle_save_protected=true;TraceLog(LOG_ERROR,"Vehicle state protected: %s",vehicle_error.c_str());
     }
@@ -1597,7 +1827,7 @@ void Renderer::run() {
     car_radio.set_station(settings.radio_station);
     double radio_clock=static_cast<double>(std::time(nullptr)%86400);
     const auto apply_settings=[&]() {
-        input_system.set_look({settings.look_sensitivity,settings.mouse_sensitivity,settings.invert_y,settings.aim_toggle,settings.pad_sensitivity});
+        input_system.set_look({settings.look_sensitivity,settings.mouse_sensitivity,settings.invert_y,settings.aim_toggle,settings.pad_sensitivity,settings.space_fires});
         input_system.set_bindings(settings.bindings);
         input_system.set_button_size(settings.button_size);
         input_system.layout()=input::customised(settings.touch_layout);   // the player's own button layout
@@ -1742,6 +1972,67 @@ void Renderer::run() {
         park_ron_truck(spots.truck,spots.truck_yaw);
         if(move_player) {player.position=Vector3Add(spots.nephew,{0,1,0});player.yaw=spots.nephew_yaw*DEG2RAD;player.vertical_velocity=0;}
     };
+    // Out of prison, your own come for you at the gate: Uncle Dario for La Verda Mano, a crew's
+    // driver for any other gang (Uncle Ron, for everyone else, is the story's own above). They wait
+    // by the car; USE hears them out, and then they drive you to the gang's base.
+    struct GatePickup {
+        bool active{false};
+        int gang{-1};
+        bool dario{false};
+        std::vector<game::campaign::Line> lines;
+        std::size_t line{0};
+        float fade{-1};
+        Vector3 at{};float yaw{0};
+        bool has_dest{false};Vector3 dest{},outward{0,0,1};std::string place;
+        std::string car;
+        bool car_home{false};Vector3 car_home_at{};float car_home_yaw{0};   // the GT's own spot outside the bar
+    } gate_pickup;
+    constexpr int gate_pickup_bot=940101;
+    const auto start_gate_pickup=[&](int gang,bool dario,Vector3 out) {
+        auto& p=gate_pickup;
+        p.active=true;p.gang=gang;p.dario=dario;p.line=0;p.fade=-1;p.has_dest=false;
+        p.lines=dario ? game::campaign::Story::dario_pickup_lines(campaign.dario_picked_up) :
+                        game::campaign::Story::crew_pickup_lines(game::mafia::gangs[static_cast<std::size_t>(std::clamp(gang,0,4))].name.data());
+        if(dario) campaign.dario_picked_up=true;
+        // Where they take you: the gang's base (its main seat), else any of its places.
+        const game::mafia::Crew* home=nullptr;
+        if(mafio.active())
+            for(const auto& c:mafio.crews())
+                if(c.gang==gang && !c.disbanded && (!home || (c.base && !home->base))) home=&c;
+        if(home) {
+            Vector3 outward=Vector3Subtract(home->door,home->interior);outward.y=0;
+            outward=Vector3Length(outward)>.01F ? Vector3Normalize(outward) : Vector3{0,0,1};
+            p.dest=floor_at(Vector3Add(home->door,Vector3Scale(outward,2.5F)));p.has_dest=true;p.outward=outward;
+            p.place=(dario ? std::string("the bar") : std::string(game::mafia::gangs[static_cast<std::size_t>(std::clamp(gang,0,4))].name)+"'s place")+" in "+home->town;
+        }
+        p.at=floor_at(prison_at(2.2F,-53));
+        p.yaw=facing(p.at,out);
+        if(npcs.find_bot(gate_pickup_bot)>=0) {npcs.set_bot_hidden(gate_pickup_bot,false);npcs.set_bot(gate_pickup_bot,p.at,p.yaw,100,characters::NpcState::Idle);}
+        else npcs.spawn_bot(gate_pickup_bot,character_registry.find(outfit_body) ? outfit_body : "character_05",p.at,p.yaw);
+        const Vector3 car_at=floor_at(prison_at(-4,-57));
+        const float car_yaw=world::layout::prison_yaw+90;
+        // Uncle Dario comes in the Green Hand's GT - the one on the island, from outside the bar
+        // (and back to its spot there after).
+        p.car_home=false;
+        if(dario) {
+            p.car.clear();
+            for(const auto& v:vehicles.vehicles())
+                if(const auto* a=vehicles.asset(verda_region,v.id);a && a->vehicle.definition==game::mafia::green_hand_car &&
+                   !(vehicles.driver() && vehicles.driver()->id==v.id)) {
+                    p.car=v.id;p.car_home=true;p.car_home_at=v.position;p.car_home_yaw=v.yaw;break;
+                }
+        }
+        if(!p.car.empty() && vehicles.find(p.car)>=0) {vehicles.place(verda_region,p.car,car_at,car_yaw);vehicle_dirty=true;}
+        else {
+            std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
+            if(vehicles.spawn(verda_region,car_at,car_yaw,dario ? game::mafia::green_hand_car : "sedan"))
+                for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {p.car=v.id;vehicle_dirty=true;break;}
+        }
+    };
+    const auto end_gate_pickup=[&] {
+        gate_pickup.active=false;gate_pickup.fade=-1;
+        if(npcs.find_bot(gate_pickup_bot)>=0) npcs.set_bot_hidden(gate_pickup_bot,true);
+    };
     const auto place_story=[&](bool explicit_spawn,bool respawned) {
         using game::campaign::Stage;
         if(story.stage()==Stage::Arrival) {
@@ -1773,6 +2064,7 @@ void Renderer::run() {
         if(campaign_path.empty()) return true;
         campaign.stage=story.stage();
         campaign.goals=chapters.done();
+        campaign.goals.insert(campaign.goals.end(),life_ledger.done().begin(),life_ledger.done().end());
         campaign.street=street.done();
         if(story.stage()==game::campaign::Stage::Free && player_health.alive()) {
             const auto* car=vehicles.driver();
@@ -1853,16 +2145,34 @@ void Renderer::run() {
         return Color{176,128,74,255};   // the ranching families: saddle brown
     };
     const auto player_gang=[&]{return career.state().side==game::career::Side::Gang ? career.state().gang : -1;};
+    // What each home the player bought cost (not Uncle Ron's, not Dario's flat, not the stash).
+    const auto home_prices=[&] {
+        std::vector<std::int64_t> prices;
+        const auto& wallet=loot_session.economy();
+        for(const auto& id:wallet.properties) {
+            if(id==game::economy::Stash::property_id) continue;
+            if(id==world::home_garage::okcidenta.id) {prices.push_back(world::home_garage::okcidenta.price);continue;}
+            if(id==game::economy::Penthouse::property_id) {prices.push_back(game::economy::Penthouse::price);continue;}
+            if(id==game::economy::SkyMansion::property_id) {prices.push_back(game::economy::SkyMansion::price);continue;}
+            if(id==game::economy::SkyPenthouse::property_id) {prices.push_back(game::economy::SkyPenthouse::price);continue;}
+            for(std::size_t i=0;i<homes_for_sale.size();++i) {
+                if(homes_for_sale[i].id!=id) continue;
+                if(static_cast<int>(i)!=ron_home && static_cast<int>(i)!=dario_flat) prices.push_back(homes_for_sale[i].price);
+                break;
+            }
+        }
+        return prices;
+    };
     // Where the player stands, as the chapters read it.
     const auto chapter_progress=[&] {
         game::campaign::Progress p;
         const auto& wallet=loot_session.economy();
         p.money=wallet.money;p.earned=stats.earned();p.km_driven=stats.km_driven();
-        p.outfits=static_cast<int>(wallet.wardrobe.size());p.cars=static_cast<int>(wallet.cars.size());
+        p.outfits=static_cast<int>(wallet.wardrobe.size());p.cars=static_cast<int>(std::count_if(wallet.cars.begin(),wallet.cars.end(),[](const std::string& c){return !game::towing::is_trailer_line(c);}));
         for(const auto& id:wallet.properties) {
             const bool given=(ron_home>=0 && ron_home<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(ron_home)].id==id) ||
                              (dario_flat>=0 && dario_flat<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(dario_flat)].id==id) ||
-                             id==game::economy::Stash::property_id;
+                             id==game::economy::Stash::property_id || id==world::home_garage::okcidenta.id;
             if(!given) ++p.homes;
         }
         p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done;
@@ -1875,6 +2185,15 @@ void Renderer::run() {
         p.task_force=career.state().task_force;p.outposts=career.state().outposts_built;p.rig=career.state().rig_issued;
         if(const int gang=player_gang();gang>=0) {p.towns=territory.towns_of(gang);p.rules_island=territory.rules_island(gang);}
         p.liberated=endgame.phase()==game::mafia::EndPhase::Free;
+        // The rest, for the life ledger.
+        p.pizza_grade=pizza.grade();p.pizza_streak=pizza.best_streak();p.pizza_parties=pizza.parties();
+        p.truck_grade=game::freight::truck_grade(p.loads);
+        p.brotherhood=side==game::career::Side::Trucker || career.state().rig_issued || career.state().union_raise>0;
+        p.union_raise=career.state().union_raise;
+        p.respect=career.state().respect;p.authority=career.state().authority;p.notoriety=career.state().notoriety;
+        p.bones=career.state().bones;p.scores=career.state().scores;
+        p.arrests=stats.arrests();p.km_walked=stats.km_walked();p.hours=stats.hours_played();
+        for(const auto price:home_prices()) p.property_value+=price;
         return p;
     };
     // What reaches the news line on the screen (SETTINGS > Messages): the player's own business
@@ -2199,7 +2518,7 @@ void Renderer::run() {
         return game::combat::BulletHit{hit.actor>=0 ? game::combat::HitKind::Npc : game::combat::HitKind::None,
             hit.fraction,hit.position,hit.normal,hit.actor,hit.headshot,hit.legs ? 2 : 0};
     },[&](int actor,float damage,Vector3 attacker) {damage_actor(actor,damage,attacker);});
-    // The training camp's pop-up targets take real bullets.
+    // The range's pop-up targets take real bullets.
     combat_world.bind_drill([&](Vector3 a,Vector3 b){return police_camp.trace(a,b);},[&](int target,bool head){police_camp.hit(target,head);});
     // Battle Royale bots see, walk and shoot through the same world as the player.
     game::ai::BotWorld bot_world;
@@ -2289,7 +2608,13 @@ void Renderer::run() {
                 GetFrameTime(),
                 0.05F
             );
-        if(GetTouchPointCount()>0) touch_seen=true;
+        if(outland::input::touch_count()>0) touch_seen=true;
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+        // A touch screen PC has a keyboard too: a finger brings the on-screen controls (AUTO), and
+        // walking off on the keys puts them away again - whichever the player is using.
+        else if(touch_seen && (IsKeyDown(KEY_W) || IsKeyDown(KEY_A) || IsKeyDown(KEY_S) || IsKeyDown(KEY_D) ||
+                               IsKeyDown(KEY_UP) || IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_RIGHT))) touch_seen=false;
+#endif
         const bool touch_ui=settings.touch_controls==game::GameSettings::TouchControls::On ||
             (settings.touch_controls==game::GameSettings::TouchControls::Auto && (touch_screen || touch_seen));
         settings.mouse_look=!touch_ui;
@@ -2530,7 +2855,7 @@ void Renderer::run() {
                 vacated_homes.clear();homes_for_sale.clear();home_here=was_in_home=nullptr;
                 motor_sites.clear();motor_menu.close();motor_screen=MotorScreen::None;motor_site=motor_served=-1;motor_car.clear();
                 vehicles.set_showroom_open(!game::rules_for(game_mode).civilian_life);   // (Battle Royale: the lot's cars are anyone's)
-                owned_cars.clear();owned_ready=false;
+                owned_cars.clear();owned_ready=false;towing.clear();
                 if(game::rules_for(game_mode).civilian_life) {
                     homes_for_sale=game::economy::plan_homes(verda_region);
                     motor_sites=world::motor::sites(verda_region);
@@ -2722,7 +3047,11 @@ void Renderer::run() {
                     ranches.start(verda_region,br_bots,vehicles,&character_registry,session_seed,island_life.clock());
                     for(const auto& v:ranches.vakeros())
                         if(const auto* bot=br_bots.find(v.bot);bot && !v.character.empty()) npcs.spawn_bot(v.bot,v.character,bot->position(),bot->yaw());
-                    if(freight.build(verda_region,vehicles,bus_line,&ranches,&character_registry,session_seed)) freight.start(verda_region,vehicles);
+                    // (And the islanders' boat haulers, between the boat ramps: docs/trailers.md.)
+                    const bool rigs=freight.build(verda_region,vehicles,bus_line,&ranches,&character_registry,session_seed);
+                    const int haulers=game::rules_for(game_mode).civilian_life ? freight.add_haulers(verda_region,vehicles,&character_registry,session_seed) : 0;
+                    if(rigs || haulers>0) freight.start(verda_region,vehicles);
+                    TraceLog(LOG_INFO,"OUTLAND boat haulers: %d",haulers);
                     TraceLog(LOG_INFO,"OUTLAND ranches: %d ranches, %d Vakeroj, %d cattle rigs/supply rigs %d, %d trailer reversals",
                              static_cast<int>(ranches.ranches().size()),static_cast<int>(ranches.vakeros().size()),
                              static_cast<int>(freight.rigs().size()),freight.running() ? 1 : 0,freight.reversals());
@@ -2820,7 +3149,8 @@ void Renderer::run() {
                     // The state prison's guards and inmates.
                     {
                         const Vector3 c=world::layout::prison_center;
-                        prison_yard.start({c.x,world::terrain::TerrainHeight::sample(c.x,c.z),c.z},world::layout::prison_yaw,session_seed,prison_body);
+                        prison_yard.start({c.x,world::terrain::TerrainHeight::sample(c.x,c.z),c.z},world::layout::prison_yaw,session_seed,prison_body,
+                                          island_life.empty() ? 12.0F : island_life.clock().hour());
                         for(const auto& p:prison_yard.people()) prison_spawn(p);
                         jail_terms.clear();jail_terms.seed(session_seed^0x9e3779b97f4a7c15ULL);
                     }
@@ -2907,22 +3237,18 @@ void Renderer::run() {
                     }
 #endif
                     mafio.set_player_gang(career.state().side==game::career::Side::Gang ? career.state().gang : -1);
-                    // The Chief, at Verda City HQ: beside the capital's first patrol car, facing it.
+                    // The Chief, at Verda City HQ: in his office on the top floor, behind his desk, looking
+                    // at the door (world::policio).
                     chief={};chief_line.clear();chief_line_time=0;lights_car.clear();
-                    for(const auto& u:services.units()) {
-                        if(u.kind!=game::services::UnitKind::Police || u.vehicle.find("capital_verda")==std::string::npos) continue;
-                        const float r=u.home_yaw*DEG2RAD;
-                        const Vector3 side{std::cos(r),0,-std::sin(r)},ahead{std::sin(r),0,std::cos(r)};
-                        for(const Vector3 offset:{Vector3Scale(side,-3.2F),Vector3Scale(side,3.2F),Vector3Scale(ahead,-4.5F),Vector3Scale(ahead,4.5F)}) {
-                            const Vector3 at=Vector3Add(u.home,offset);
-                            const float top=u.home.y+2;
+                    for(const auto& town:verda_region.settlements())
+                        for(const auto& asset:town.assets) {
+                            if(asset.model_path!=world::policio::hq_model || chief.placed) continue;
+                            namespace po=world::policio;
+                            const Vector3 at=po::hq_point(po::chief_desk.x,po::level(2),po::chief_desk.y);
+                            const float top=at.y+1.2F;
                             const Vector3 feet{at.x,world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region),at.z};
-                            if(!std::isfinite(feet.y) || std::abs(feet.y-u.home.y)>1.2F || world::physics::WorldCollision::body_blocked(feet,feet.y,verda_region,.4F)) continue;
-                            chief={feet,std::atan2(u.home.x-feet.x,u.home.z-feet.z)*RAD2DEG,true};
-                            break;
+                            chief={std::isfinite(feet.y) ? feet : at,po::hq_yaw,true};
                         }
-                        if(chief.placed) break;
-                    }
                     if(career.state().chief_dead) chief.placed=false;   // hit in an earlier session: the office is empty
                     chief.health=100;
                     if(chief.placed) TraceLog(LOG_INFO,"OUTLAND police chief at %.1f %.1f facing %.0f",chief.at.x,chief.at.z,chief.yaw);
@@ -2954,6 +3280,17 @@ void Renderer::run() {
                             homes.push_back({"the "+family[i]+" household",place.door,-1});
                         }
                         pizza_world=game::pizza::make_world(world::picolando::find(verda_region),std::move(homes));
+                        // Behind each pizzeria's counter, across it from where you talk: the clerk, always there.
+                        {
+                            const auto shops=world::picolando::find(verda_region);
+                            for(std::size_t k=0;k<shops.size() && k<8;++k) {
+                                const int id=pizza_clerk_bot+static_cast<int>(k);
+                                const Vector3 at=floor_at(shops[k].at(-1.0F,0,1.15F));
+                                const float yaw=facing(at,shops[k].at(-1.0F,0,-1.2F));
+                                if(npcs.find_bot(id)>=0) {npcs.set_bot(id,at,yaw,100,characters::NpcState::Idle);continue;}
+                                npcs.spawn_bot(id,"character_07",at,yaw);   // the body the red polo is cut for
+                            }
+                        }
                         if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
                         if(pizza_fleet.build(verda_region,vehicles,pizza_world,&character_registry,session_seed)) pizza_fleet.start(verda_region,vehicles);
                         TraceLog(LOG_INFO,"OUTLAND Picolando: %d pizzerias, %d households, %d drivers",static_cast<int>(pizza_world.shops.size()),
@@ -3048,6 +3385,10 @@ void Renderer::run() {
                                     if(m.id=="freight_yard_"+town.id) at=m.position;
                                 haul_world.towns.push_back({town.name,graph.nearest(at).point,-1});
                             }
+                            // Freŝa's supermarkets: the drop is in the driveway, backed onto the loading dock.
+                            fresa_stores=world::supermarkets::find(verda_region);
+                            for(const auto& store:fresa_stores)
+                                haul_world.supermarkets.push_back({store.name,store.unload_point(),-1,store.index});
                             for(std::size_t i=0;i<ranches.ranches().size();++i) {
                                 const auto& r=ranches.ranches()[i];
                                 haul_world.ranches.push_back({std::string(r.spec->name),graph.nearest(world::ranches::load_frame(r.frame).at(world::ranches::chute.x,-3)).point,static_cast<int>(i)});
@@ -3077,6 +3418,36 @@ void Renderer::run() {
                                 clerk.bot=gun_clerk_bot+static_cast<int>(gun_clerks.size());
                                 if(character_registry.find("character_16")) npcs.spawn_bot(clerk.bot,"character_16",clerk.at,clerk.yaw);
                                 gun_clerks.push_back(clerk);
+                            }
+                            // The harbourmasters, in their kiosks (a local in everyday clothes, each marina its own).
+                            harbourmasters.clear();
+                            if(verda_region.coastal_layout())
+                                for(std::size_t m=0;m<world::marina::marinas.size();++m) {
+                                    const auto& site=world::marina::marinas[m];
+                                    std::string who="character_05";
+                                    for(std::uint64_t k=0;k<40;++k)
+                                        if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+900+m*41+k);
+                                           d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {who=d->id;break;}
+                                    Harbourmaster h;h.bot=harbourmaster_bot+static_cast<int>(m);
+                                    npcs.spawn_bot(h.bot,who,site.keeper(),site.keeper_yaw());
+                                    harbourmasters.push_back(h);
+                                }
+                            // The Horvats at Akvario de Suda Haveno: Ana at the desk, Stefan by the big window,
+                            // Nela by the harbour tank (three different locals).
+                            aquarium_family={};
+                            if(verda_region.coastal_layout()) {
+                                std::vector<std::string> taken;
+                                for(std::size_t k=0;k<world::aquarium::posts.size();++k) {
+                                    std::string who="character_05";
+                                    for(std::uint64_t n=0;n<80;++n)
+                                        if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+1300+k*53+n);
+                                           d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos &&
+                                           std::find(taken.begin(),taken.end(),d->id)==taken.end()) {who=d->id;break;}
+                                    taken.push_back(who);
+                                    const auto& post=world::aquarium::posts[k];
+                                    aquarium_family[k]=aquarium_family_bot+static_cast<int>(k);
+                                    npcs.spawn_bot(aquarium_family[k],who,Vector3Add(world::aquarium::to_world(post.at),{0,.06F,0}),world::aquarium::world_yaw(post.heading));
+                                }
                             }
                             TraceLog(LOG_INFO,"OUTLAND Verda Transporto boss %s at %.1f %.1f",body.c_str(),depot_boss.at.x,depot_boss.at.z);
                         }
@@ -3147,96 +3518,21 @@ void Renderer::run() {
                         TraceLog(LOG_INFO,"OUTLAND truckers' brotherhood: %d Kamionistoj (Ivo Kovach at %.0f %.0f)",static_cast<int>(kamionistoj.size()),
                                  kamionistoj.empty() ? 0.0F : kamionistoj.front().at.x,kamionistoj.empty() ? 0.0F : kamionistoj.front().at.z);
                     }
-                    // The training camp: open, level ground outside Verda City, downrange pointing away from it.
+                    // The training: the range in the basement of Verda City's headquarters (world::policio).
+                    // The firing line in the booths, downrange along the lanes to the backstop.
                     police_camp=game::career::TrainingCamp{};
                     {
-                        Vector3 centre{};
-                        for(const auto& town:verda_region.settlements()) if(town.id=="capital_verda") centre=town.center;
-                        // Clear of every road (and a margin) as well as of buildings, trees and props.
-                        const auto on_road=[&](float px,float pz) {
-                            for(const auto& town:verda_region.settlements())
-                                for(const auto& road:town.roads) {
-                                    const Vector2 a{road.start.x,road.start.z},b{road.end.x,road.end.z},p{px,pz};
-                                    const Vector2 ab=Vector2Subtract(b,a);
-                                    const float len=Vector2LengthSqr(ab);
-                                    const float t=len>0 ? std::clamp(Vector2DotProduct(Vector2Subtract(p,a),ab)/len,0.0F,1.0F) : 0;
-                                    if(Vector2Distance(p,Vector2Add(a,Vector2Scale(ab,t)))<road.width*.5F+4) return true;
-                                }
-                            return false;
-                        };
-                        bool placed=false;
-                        // First choice: right behind (or beside) Verda City's police HQ, downrange
-                        // pointing away from it - recruits walk out of the back door onto the range.
-                        {
-                            Vector3 hq{},front{0,0,-1};bool found=false;float best=1e9F;
-                            for(const auto& u:services.units()) {
-                                if(u.kind!=game::services::UnitKind::Police || u.vehicle.find("capital_verda")==std::string::npos) continue;
-                                for(const auto& place:island_life.places()) {
-                                    if(place.kind!=game::life::PlaceKind::Police) continue;
-                                    const float d=Vector3Distance(place.door,u.home);
-                                    if(d<best && d<60) {best=d;hq=place.interior;front=Vector3Subtract(place.door,place.interior);found=true;}
-                                }
-                                break;
-                            }
-                            front.y=0;
-                            if(found && Vector3Length(front)>.1F) {
-                                front=Vector3Normalize(front);
-                                const float behind=std::atan2(-front.x,-front.z);
-                                const Vector3 back{std::sin(behind),0,std::cos(behind)},side{std::cos(behind),0,-std::sin(behind)};
-                                // Behind it first, then stepping out to either side (clear of the highway
-                                // and the streets), the range always pointing away from the station.
-                                std::vector<Vector2> offsets;
-                                for(float along=20;along<=150;along+=6)
-                                    for(float across=0;across<=96;across+=8)
-                                        for(const float sign:{-1.0F,1.0F}) {
-                                            if(across==0 && sign>0) continue;
-                                            offsets.push_back({sign*across,along});
-                                        }
-                                std::stable_sort(offsets.begin(),offsets.end(),[](Vector2 a,Vector2 b){
-                                    return a.y+std::abs(a.x)*.8F<b.y+std::abs(b.x)*.8F;});
-                                for(std::size_t k=0;k<offsets.size() && !placed;++k) {
-                                        const float x=hq.x+back.x*offsets[k].y+side.x*offsets[k].x,z=hq.z+back.z*offsets[k].y+side.z*offsets[k].x;
-                                        const float yaw=behind*RAD2DEG;
-                                        const Vector3 right=side,ahead=back;
-                                        float low=1e9F,high=-1e9F;bool ok=true;
-                                        for(float lx=-22;lx<=22 && ok;lx+=4)
-                                            for(float lz=-12;lz<=40 && ok;lz+=4) {
-                                                const float px=x+right.x*lx+ahead.x*lz,pz=z+right.z*lx+ahead.z*lz;
-                                                const float g=world::terrain::TerrainHeight::sample(px,pz);
-                                                if(!std::isfinite(g) || on_road(px,pz) ||
-                                                   world::physics::WorldCollision::body_blocked({px,g,pz},g,verda_region,.8F)) ok=false;
-                                                low=std::min(low,g);high=std::max(high,g);
-                                            }
-                                        if(!ok || high-low>2.0F) continue;
-                                        police_camp.place({x,world::terrain::TerrainHeight::sample(x,z),z},yaw,
-                                            [](float px,float pz){return world::terrain::TerrainHeight::sample(px,pz);});
-                                        placed=true;
-                                        TraceLog(LOG_INFO,"OUTLAND police training camp by HQ at %.0f %.0f facing %.0f (%.0f m behind, %.0f m aside)",x,z,yaw,offsets[k].y,offsets[k].x);
-                                    }
-                            }
+                        namespace po=world::policio;
+                        const Vector3 stand=po::hq_point(po::range_stand.x,po::level(-1),po::range_stand.y);
+                        const Vector3 down=Vector3Subtract(po::hq_point(1,0,0),po::hq_point(0,0,0));
+                        const float yaw=std::atan2(down.x,down.z)*RAD2DEG,floor=stand.y;
+                        bool hq_here=false;
+                        for(const auto& town:verda_region.settlements())
+                            for(const auto& asset:town.assets) if(asset.model_path==po::hq_model) {hq_here=true;break;}
+                        if(hq_here) {
+                            police_camp.place(stand,yaw,[floor](float,float){return floor;});
+                            TraceLog(LOG_INFO,"OUTLAND police range in HQ's basement at %.1f %.1f %.1f facing %.0f",stand.x,stand.y,stand.z,yaw);
                         }
-                        for(float radius=320;radius<=980 && !placed;radius+=45)
-                            for(int k=0;k<28 && !placed;++k) {
-                                const float a=static_cast<float>(k)*2*PI/28+radius*.013F;
-                                const float x=centre.x+std::sin(a)*radius,z=centre.z+std::cos(a)*radius;
-                                const float yaw=std::atan2(x-centre.x,z-centre.z)*RAD2DEG;
-                                const float r=yaw*DEG2RAD;
-                                const Vector3 right{std::cos(r),0,-std::sin(r)},ahead{std::sin(r),0,std::cos(r)};
-                                float low=1e9F,high=-1e9F;bool ok=true;
-                                for(float lx=-22;lx<=22 && ok;lx+=4)
-                                    for(float lz=-12;lz<=40 && ok;lz+=4) {
-                                        const float px=x+right.x*lx+ahead.x*lz,pz=z+right.z*lx+ahead.z*lz;
-                                        const float g=world::terrain::TerrainHeight::sample(px,pz);
-                                        if(!std::isfinite(g) || g<world::layout::sea_level+2.5F || on_road(px,pz) ||
-                                           world::physics::WorldCollision::body_blocked({px,g,pz},g,verda_region,.8F)) ok=false;
-                                        low=std::min(low,g);high=std::max(high,g);
-                                    }
-                                if(!ok || high-low>3.0F) continue;
-                                police_camp.place({x,world::terrain::TerrainHeight::sample(x,z),z},yaw,
-                                    [](float px,float pz){return world::terrain::TerrainHeight::sample(px,pz);});
-                                placed=true;
-                                TraceLog(LOG_INFO,"OUTLAND police training camp at %.0f %.0f facing %.0f",x,z,yaw);
-                            }
                         if(career.on_duty() && career.police_stage()>=game::career::PoliceStage::Graduated) police_camp.restore(true);
                     }
                     // Who runs Verda: each crew's town (its county's gang to begin with) and each ranch.
@@ -3326,36 +3622,41 @@ void Renderer::run() {
                         else TraceLog(LOG_WARNING,"Endgame: unreadable %s",endgame_path.c_str());
                         UnloadFileText(text);
                     }
-                    // The Verda Mano GT waits outside the Verda City hideout (one on the island).
+                    // The Verda Mano GT waits outside the Verda City hideout (one on the island), in the
+                    // street at the kerb, lined up with it - not on the sidewalk by the door.
                     if(const auto* home=mafio.casino()) {
-                        bool parked=false;
-                        for(const auto& v:vehicles.vehicles())
-                            if(const auto* a=vehicles.asset(verda_region,v.id);a && a->vehicle.definition==game::mafia::green_hand_car) {
-                                parked=true;
-                                TraceLog(LOG_INFO,"OUTLAND Verda Mano GT at %.1f %.1f",v.position.x,v.position.z);
-                            }
                         Vector3 out=Vector3Subtract(home->door,home->interior);out.y=0;
-                        if(!parked && Vector3Length(out)>.1F) {
+                        if(Vector3Length(out)>.1F) {
                             out=Vector3Normalize(out);
-                            // Along the kerb: the car's right (its local -x) toward the hideout.
-                            const float yaw=std::atan2(-out.z,out.x)*RAD2DEG;
-                            const Vector3 along{-out.z,0,out.x};
-                            bool done=false;
-                            for(const float k:{0.0F,6.0F,-6.0F,12.0F,-12.0F,18.0F,-18.0F}) {
-                                if(vehicles.spawn(verda_region,Vector3Add(Vector3Add(home->door,Vector3Scale(out,-1.0F)),Vector3Scale(along,k)),yaw,game::mafia::green_hand_car)) {
-                                    done=vehicle_dirty=true;
-                                    TraceLog(LOG_INFO,"OUTLAND Verda Mano GT parked outside %s",home->town.c_str());
-                                    break;
+                            const Vector3 along{out.z,0,-out.x};
+                            const Vector3 kerb=Vector3Add(home->door,Vector3Scale(out,7.0F));
+                            std::string gt;Vector3 gt_at{};
+                            for(const auto& v:vehicles.vehicles())
+                                if(const auto* a=vehicles.asset(verda_region,v.id);a && a->vehicle.definition==game::mafia::green_hand_car) {gt=v.id;gt_at=v.position;}
+                            // Older saves parked it on the sidewalk right at the door: move it out to the street.
+                            const Vector3 rel=Vector3Subtract(gt_at,home->door);
+                            const bool misparked=!gt.empty() && Vector3Length(rel)<25 && Vector3DotProduct(rel,out)<5.0F;
+                            if(gt.empty() || misparked) {
+                                bool done=false;
+                                for(const float k:{0.0F,6.0F,-6.0F,12.0F,-12.0F,18.0F,-18.0F}) {
+                                    const Vector3 at=floor_at(Vector3Add(kerb,Vector3Scale(along,k)));
+                                    bool clear=true;
+                                    for(const auto& v:vehicles.vehicles()) if(v.id!=gt && Vector3Distance(v.position,at)<4.5F) clear=false;
+                                    if(!clear) continue;
+                                    const float yaw=facing(at,Vector3Add(at,along));
+                                    if(misparked) done=vehicles.place(verda_region,gt,at,yaw);
+                                    else done=vehicles.spawn(verda_region,at,yaw,game::mafia::green_hand_car);
+                                    if(done) {vehicle_dirty=true;TraceLog(LOG_INFO,"OUTLAND Verda Mano GT at the kerb outside %s (%.1f %.1f)",home->town.c_str(),at.x,at.z);break;}
                                 }
+                                if(!done) TraceLog(LOG_WARNING,"OUTLAND Verda Mano GT: no room outside %s",home->town.c_str());
                             }
-                            if(!done) TraceLog(LOG_WARNING,"OUTLAND Verda Mano GT: no room outside %s",home->town.c_str());
                         }
                     }
                     island_ruled=player_gang()>=0 && territory.rules_island(player_gang());
-                    // A serving officer whose Interceptor went missing gets another at HQ.
+                    // A serving officer whose Interceptor went missing gets another at HQ's garage.
                     if(career.serving() && chief.placed && career.state().patrol_car.rfind("creator_vehicle_",0)==0 && vehicles.find(career.state().patrol_car)<0) {
                         std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                        if(vehicles.spawn(verda_region,chief.at,chief.yaw,"interceptor"))
+                        if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
                             for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                                 career.issue_car(v.id);vehicle_dirty=true;
                                 TraceLog(LOG_INFO,"OUTLAND Interceptor %s at %.1f %.1f",v.id.c_str(),v.position.x,v.position.z);break;
@@ -3392,11 +3693,19 @@ void Renderer::run() {
                     }
 #endif
                     story.start(campaign.stage);
+                    // Just off the ship, or at the family's: the gun stays in the bag until the story lets go.
+                    if(story.stage()!=game::campaign::Stage::Free) weapons.holster();
                     // Stella Maris waits alongside for a new arrival; mid-way through the first day she is gone.
                     ship_held=story.stage()==game::campaign::Stage::Arrival;
                     ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
-                    chapters=game::campaign::Chapters{};chapters.restore(campaign.goals);street.set_done(campaign.street);
+                    {
+                        std::vector<std::string> chapter_goals;
+                        for(const auto& id:campaign.goals) if(!game::campaign::Life::is_life_id(id)) chapter_goals.push_back(id);
+                        chapters=game::campaign::Chapters{};chapters.restore(chapter_goals);
+                        life_ledger=game::campaign::Life{};life_ledger.restore(campaign.goals);
+                    }
+                    street.set_done(campaign.street);
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_CHAPTERS=N: chapters before N closed; N+ : and N's goals met (it closes at once).
                     if(const char* want=std::getenv("OUTLAND_DEV_CHAPTERS");want && *want) {
@@ -3588,12 +3897,17 @@ void Renderer::run() {
                 const auto side=side_to_leave();
                 pause_menu.set_leave(side==Pending::LeaveGang ? "LEAVE THE GANG" : side==Pending::HandInBadge ? "HAND IN YOUR BADGE" :
                                      side==Pending::LeaveBrotherhood ? "LEAVE THE BROTHERHOOD" : "");
+                // A car with Parkumejo Centra's valet: he'll bring it (game::autos::OwnedCar::stored).
+                const bool kept=game_mode==game::GameMode::Explore && game::rules_for(game_mode).civilian_life && !vehicles.driver() &&
+                    std::any_of(owned_cars.begin(),owned_cars.end(),[](const game::autos::OwnedCar& c){return c.stored=="garage";});
+                pause_menu.set_call(kept && valet_call<0 ? "VOKU MIAN AŬTON" : "");
             }
             const auto result=touch_editor.is_open() ? game::PauseMenu::Result::None :
                 pause_menu.update(settings,screen_width,screen_height,IsWindowFocused(),GetFrameTime(),can_quit_game);
             if(result==game::PauseMenu::Result::EditTouchLayout) touch_editor.open(settings);
             if(result==game::PauseMenu::Result::SettingsChanged) {apply_settings();store_settings();}
             if(result==game::PauseMenu::Result::Resume) input_system.cancel_controls();
+            if(result==game::PauseMenu::Result::Call) {call_pressed=true;input_system.cancel_controls();}
             if(result==game::PauseMenu::Result::Leave) {
                 if(gear_menu.is_open()) {gear_menu.close();gear_screen=GearScreen::None;}
                 leave_side(side_to_leave());pending=Pending::None;input_system.cancel_controls();
@@ -3751,7 +4065,8 @@ void Renderer::run() {
                 // At the wheel of a police car (any patrol car, or the Interceptor): LIGHTS.
                 const auto* car=vehicles.driver();
                 const auto* asset=car ? vehicles.asset(verda_region,car->id) : nullptr;
-                const bool police_car=asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor");
+                // (And an ambulance: its lights and two-tone are on the same button.)
+                const bool police_car=asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor" || asset->vehicle.definition=="ambulance");
                 input_system.set_police_car(police_car);touch_hud.set_police_car(police_car,police_car && lights_car==car->id);
                 const bool tagger=!car && player_gang()>=0;
                 input_system.set_tagger(tagger);touch_hud.set_tagger(tagger);
@@ -3863,11 +4178,13 @@ void Renderer::run() {
         const auto reachable_shop=[&](Vector3 door){return !combat_world.trace_segment(
             {player.position.x,player.position.y+.5F,player.position.z},Vector3Add(door,{0,.8F,0}),false,false).hit();};
         const auto* nearby_shop=game_mode==game::GameMode::Explore && !vehicles.driver() ? economy.nearest(shop_feet,reachable_shop) : nullptr;
-        // A shop's counter is at its door: within a step or two of it, not from the pavement - and a
-        // car within reach takes USE unless you are right at the door.
+        // Served at the door (within a step or two of it, not from the pavement), or inside at the
+        // counter; a car within reach takes USE unless you are right at the door or inside.
         if(nearby_shop) {
             const float to_door=std::hypot(nearby_shop->door.x-shop_feet.x,nearby_shop->door.z-shop_feet.z);
-            if(to_door>2.5F || (to_door>1.2F && vehicles.nearest(verda_region,shop_feet)>=0)) nearby_shop=nullptr;
+            const float to_counter=std::hypot(nearby_shop->inside.x-shop_feet.x,nearby_shop->inside.z-shop_feet.z);
+            const bool in_shop=to_counter<3.4F && std::abs(nearby_shop->inside.y-shop_feet.y)<1.6F;
+            if(!in_shop && (to_door>2.5F || (to_door>1.2F && vehicles.nearest(verda_region,shop_feet)>=0))) nearby_shop=nullptr;
         }
         // Vestaĵejo Verda: try on what a mannequin wears, or browse everything at the counter or
         // the fitting rooms (the store sells clothes, not the supplies counter's goods).
@@ -4083,10 +4400,11 @@ void Renderer::run() {
         const auto station_desk=[&](Vector3 feet) -> const game::services::Unit* {
             if(!services.active() || vehicles.driver() || game_mode!=game::GameMode::Explore || career_path.empty()) return nullptr;
             for(const auto& place:island_life.places())
-                // At the front door, or anywhere inside up to the counter.
+                // In the doorway, or anywhere inside up to the counter: not out on the kerb by the
+                // patrol car (USE there takes the car - nobody joins the force by stealing one).
                 if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
                    (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<4.5F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<5.0F))
-                    return services.station_near(place.door,40);
+                    return services.station_near(place.door,60);   // (Verda City's cars are in HQ's garage round the corner)
             return nullptr;
         };
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
@@ -4163,7 +4481,7 @@ void Renderer::run() {
             current_shop=nearby_shop;shop_open=true;shop_status="Select supplies, equipment or furniture. BUY / SELL transfers one item.";
             play_ui.opened();input_system.cancel_controls();
         }
-        // The Chief (talk), and the training camp's stand (start the next drill).
+        // The Chief (talk), and the range's booths (start the next drill).
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
            game_mode==game::GameMode::Explore && !career_path.empty() && player_health.alive()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
@@ -4174,20 +4492,20 @@ void Renderer::run() {
             if(!campaign_path.empty() && story.talking() && (story.stage()!=game::campaign::Stage::Free || story.saying())) {
                 story.talk();input_system.player().interact=false;   // the next line
             } else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck &&
-                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F))) {
+                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) {
                 story.board();input_system.player().interact=false;  // off home with Uncle Ron
-            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F && story.stage()!=game::campaign::Stage::Ride) {
+            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range && story.stage()!=game::campaign::Stage::Ride) {
                 // He has something to say about the road the player took; otherwise a word.
                 if(!ron_pending.empty() && story.say(ron_pending,ron_pending_home)) {ron_pending.clear();ron_pending_home=false;}
                 else story.talk();
                 input_system.player().interact=false;
-            } else if(chief.placed && Vector3Distance(feet,chief.at)<2.4F) {
+            } else if(chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) {
                 bool issue=false;
                 chief_line=career.chief_talk(issue);chief_line_time=10;
                 if(issue) {
-                    // The Interceptor, out front.
+                    // The Interceptor, out on the HQ garage's apron.
                     std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
-                    if(vehicles.spawn(verda_region,chief.at,chief.yaw,"interceptor"))
+                    if(vehicles.spawn(verda_region,world::policio::interceptor_at(),world::policio::interceptor_yaw,"interceptor"))
                         for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {
                             career.issue_car(v.id);services.assign_player_car(v.id);vehicle_dirty=true;break;
                         }
@@ -4497,6 +4815,8 @@ void Renderer::run() {
                 pc.green_hand=player_gang()==0;
                 pc.owns_car=!owned_cars.empty();
                 pc.races=campaign.races;pc.race_wins=campaign.race_wins;
+                pc.pizza_grade=pizza.grade();pc.truck_grade=game::freight::truck_grade(std::max(stats.loads(),trucking.trips()));
+                pc.homes=static_cast<int>(home_prices().size());pc.trucker=career.trucker();pc.task_force=career.task_force();
                 for(const auto& r:gossip.rumours())
                     if(r.about_you && clock.minutes-r.at<24*60) pc.rumour="People are saying "+r.text+".";
                 pc.feast_tomorrow=game::culture::feast_on(day+1);
@@ -4539,6 +4859,20 @@ void Renderer::run() {
                 interaction_remaining=9;
             }
         }
+        // A marina's kiosk (on foot, at its window on the head of the pontoon): the boats kept there,
+        // and at Suda Haveno the boatyard's boats for sale (world::marina). The marina's index, or -1.
+        const auto marina_desk=[&](Vector3 feet) {
+            if(vehicles.driver() || !verda_region.coastal_layout() || !game::rules_for(game_mode).civilian_life) return -1;
+            for(std::size_t i=0;i<world::marina::marinas.size();++i) {
+                if(world::marina::marinas[i].at_desk(feet)) return static_cast<int>(i);
+            }
+            return -1;
+        };
+        // Parkumejo Centra's valet (on foot, at the booth's counter).
+        const auto valet_desk=[&](Vector3 feet) {
+            return !vehicles.driver() && garage_here && game::rules_for(game_mode).civilian_life && game_mode==game::GameMode::Explore &&
+                   garage_site.at_valet(feet);
+        };
         // Aŭtovendejo Verda (on foot): the salesman's desk (its site), or a car on show close by (its
         // place in the dealer's list, and its site).
         const auto car_lot_desk=[&](Vector3 feet) {
@@ -4575,6 +4909,10 @@ void Renderer::run() {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             // (The car lot first: its clerk stands by the desk, and the sale is what you came for.)
             if(car_lot_desk(feet)>=0 && store_prompt.empty()) store_prompt=touch_ui ? "USE - Buy a car (Aŭtovendejo Verda)" : "E - Buy a car (Aŭtovendejo Verda)";
+            if(const int m=marina_desk(feet);m>=0 && store_prompt.empty())
+                store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(world::marina::marinas[static_cast<std::size_t>(m)].boatyard ?
+                    "Boatejo: your boats, and boats for sale (Boatfarejo)" : "Boatejo: your boats");
+            if(valet_desk(feet) && store_prompt.empty()) store_prompt=touch_ui ? "USE - La Parkisto: your cars in storage" : "E - La Parkisto: your cars in storage";
             // La Levita: on a platform, the train standing at it (or when the next one comes).
             bool train_here=false;
             if(verda_region.coastal_layout() && !vehicles.driver() && !train_ride.riding() && bus_ride<0 && store_prompt.empty()) {
@@ -4602,7 +4940,7 @@ void Renderer::run() {
                     if(bus.player_stop>=0) store_prompt="Linio 1 - getting off at "+stops[static_cast<std::size_t>(bus.player_stop)].town;
                     else if(bus.dwell>0) store_prompt=std::string(touch_ui ? "USE" : "E")+" - Get off here ("+stops[static_cast<std::size_t>(bus.next_stop)].town+")";
                     else store_prompt=std::string(touch_ui ? "USE" : "E")+" - Ring the bell (next stop: "+stops[static_cast<std::size_t>(bus.next_stop)].town+")";
-                } else if(const int b=bus_line.bus_at_stop(feet,9);b>=0) {
+                } else if(const int b=bus_line.bus_at_stop(feet,12);b>=0) {
                     store_prompt=std::string(touch_ui ? "USE - " : "E - ")+"Board Linio 1 ("+std::to_string(tr::bus_fare)+" kr)";
                 } else if(const int stop=bus_line.nearest_stop(feet);stop>=0 && Vector3Distance(feet,bus_line.stops()[static_cast<std::size_t>(stop)].shelter)<6) {
                     const float wait=bus_line.next_bus_in(stop);
@@ -4638,7 +4976,7 @@ void Renderer::run() {
                     here=true;
                     if(store_prompt.empty())
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
-                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the counter");
+                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
                     if(touch_ui && store_prompt.rfind("E - ",0)==0) store_prompt="USE - "+store_prompt.substr(4);
                 }
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !here) {
@@ -4656,25 +4994,26 @@ void Renderer::run() {
             }
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
-                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<2.4F) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+                here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
-                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F))) ||
+                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
-                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0));
+                    (gate_pickup.active && Vector3Distance(feet,gate_pickup.at)<4.5F) ||
+                    (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet) || at_drain(feet) || at_hamper(feet) || escape_route>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
                     if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
-                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.5F)
+                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range)
                         store_prompt="E - Ride home with Uncle Ron";
-                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<3.2F) store_prompt="E - Talk to Uncle Ron";
+                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range) store_prompt="E - Talk to Uncle Ron";
                     else if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) store_prompt="E - Change his wheel";
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";
                     else if(arrestable(feet)>=0) store_prompt="E - Arrest him";
                     else if(const int counter=pizza.at_counter(feet,pizza_world);counter>=0)
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
-                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the counter");
+                            pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
                     else if(depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F)
                         store_prompt=!trucking.hired() ? "E - Ask the boss of Verda Transporto for work" :
                             trucking.job().stage==game::freight::HaulStage::Report ? "E - Report in for your pay" : "E - Talk to the boss";
@@ -4971,10 +5310,69 @@ void Renderer::run() {
             namespace autos=game::autos;
             auto& wallet=loot_session.economy();
             const auto kr=[](int n){return std::to_string(n)+" kr";};
+            // What the Fiŝmerkato pays for a fish (the hold's catch is sold at its price).
+            const auto fish_price=[&](const char* item) {
+                for(const auto& o:economy.offers()) if(o.kind=="fishmarket" && o.item==item) return o.sell;
+                return 0;
+            };
             // The cars the player bought: back where they were left, as they were fitted.
             const auto store_owned=[&]() {
                 wallet.cars.clear();
                 for(const auto& c:owned_cars) wallet.cars.push_back(autos::serialise(c));
+                // (The trailers too, each with what rides on it: matched to its car on load.)
+                for(const auto& t:towing.trailers()) {
+                    std::string cargo;
+                    Vector3 at{};
+                    if(const auto* a=t.cargo.empty() ? nullptr : vehicles.asset(verda_region,t.cargo)) {cargo=a->vehicle.definition;at=a->position;}
+                    wallet.cars.push_back(game::towing::serialise(t,cargo,at));
+                }
+            };
+            // The player's garages (docs/garage.md): Garaĝo Okcidenta once bought, Garaĝo ĉe la Maro with
+            // its house. What's parked inside one doesn't count toward the 12 out in the world.
+            namespace home=world::home_garage;
+            const auto garage_owned=[&](const home::Garage& g) {
+                return std::find(wallet.properties.begin(),wallet.properties.end(),std::string(g.owner))!=wallet.properties.end();
+            };
+            const auto in_own_garage=[&](Vector3 at) {
+                for(const auto& g:home::garages) if(g.inside(at) && garage_owned(g)) return &g;
+                return static_cast<const home::Garage*>(nullptr);
+            };
+            // Every home of the player's keeps one car of theirs (docs/storage.md): the first of their
+            // own left in its spot (the drive, or the kerb out front) doesn't count toward the 12 out.
+            // (Only their own: a stolen car left there is just a car in the street.)
+            const auto kept_at_home=[&](std::vector<char>& taken,Vector3 at)->const game::economy::Listing* {
+                if(taken.size()!=homes_for_sale.size()) taken.assign(homes_for_sale.size(),0);
+                for(std::size_t k=0;k<homes_for_sale.size();++k)
+                    if(!taken[k] && game::economy::parked_at(homes_for_sale[k],at) && game::economy::owns(loot_session.economy(),homes_for_sale[k]))
+                        {taken[k]=1;return &homes_for_sale[k];}
+                return nullptr;
+            };
+            const auto owned_out=[&]() {
+                std::size_t n=0;
+                std::vector<char> taken;
+                for(const auto& c:owned_cars) n+=c.stored.empty() && !in_own_garage(c.at) && !kept_at_home(taken,c.at) ? 1 : 0;
+                return n;
+            };
+            // ---- The trailers (docs/trailers.md) and the boat ramps.
+            namespace ramps=world::boat_ramps;
+            const auto nearest_ramp=[&](Vector3 near)->const ramps::Ramp& {
+                const ramps::Ramp* best=&ramps::ramps[0];
+                float d=1e30F;
+                for(const auto& r:ramps::ramps) if(const float e=std::hypot(r.origin.x-near.x,r.origin.z-near.z);e<d) {d=e;best=&r;}
+                return *best;
+            };
+            // A new trailer, left dropped above the top of a ramp: its tail to the slipway, its
+            // coupler up toward the road (hitch it and back her straight down).
+            const auto new_trailer=[&](const ramps::Ramp& r) {
+                game::towing::Trailer t;
+                t.axles=r.to_world({0,0,-7});
+                t.coupler=r.to_world({0,0,-7-game::towing::coupler_to_axles});
+                t.axles.y=vehicles.ground(t.axles,t.axles.y+8);
+                t.coupler.y=vehicles.ground(t.coupler,t.coupler.y+8)+game::towing::ball_height;
+                return t;
+            };
+            const auto is_mine=[&](const std::string& id) {
+                return !id.empty() && std::any_of(owned_cars.begin(),owned_cars.end(),[&](const autos::OwnedCar& c){return c.vehicle==id;});
             };
             const auto spawn_owned=[&](autos::OwnedCar& c) {
                 if(!vehicles.spawn(verda_region,c.at,c.yaw,c.definition)) return false;
@@ -4988,23 +5386,175 @@ void Renderer::run() {
                 vehicle_dirty=true;
                 return true;
             };
+            // ---- Storage (docs/storage.md): the marinas' slips and Parkumejo Centra's valet.
+            namespace marina=world::marina;
+            const auto vehicle_name=[&](const std::string& definition)->std::string {
+                const auto* d=vehicles.registry().find(definition);
+                return d && !d->name.empty() ? d->name : definition;
+            };
+            // In a menu row beside its price: without the "Verda " every boat's name starts with.
+            const auto short_name=[&](const std::string& definition) {
+                auto name=vehicle_name(definition);
+                if(name.starts_with("Verda ")) name.erase(0,6);
+                return name;
+            };
+            // A boat into the first free slip at marina `m` that takes her (out of storage, or new).
+            const auto launch=[&](autos::OwnedCar& c,int m)->bool {
+                const auto* d=vehicles.registry().find(c.definition);
+                const auto& site=marina::marinas[static_cast<std::size_t>(m)];
+                if(!d || !d->boat() || d->length>site.longest || d->width>site.pitch-marina::finger_width-.5F) return false;
+                for(int i=0;i<site.slips();++i) {
+                    const auto at=site.berth(i,d->length);
+                    const float yaw=site.berth_yaw(i);
+                    if(!vehicles.fits(verda_region,at,yaw,c.definition)) continue;
+                    const auto before=c;
+                    c.at=at;c.yaw=yaw;c.stored.clear();
+                    if(spawn_owned(c)) return true;
+                    c=before;
+                }
+                return false;
+            };
+            // The player's boat lying in one of marina `m`'s slips (out, in the world), else nullptr.
+            const auto berthed=[&](const autos::OwnedCar& c,int m)->const world::WorldAsset* {
+                const auto* a=c.stored.empty() ? vehicles.asset(verda_region,c.vehicle) : nullptr;
+                const auto* d=a ? vehicles.definition(*a) : nullptr;
+                if(!d || !d->boat() || (vehicles.driver() && vehicles.driver()->id==c.vehicle)) return nullptr;
+                return marina::marinas[static_cast<std::size_t>(m)].slip_at(a->position)>=0 ? a : nullptr;
+            };
             if(!owned_ready && player_health.alive()) {
                 owned_ready=true;
+                int kept=0,moved=0;
+                // The trailers first (and what rides on each): a boat on one is no boat in the water.
+                struct Riding { game::towing::Trailer t; std::string definition; Vector3 at{}; bool taken{false}; };
+                std::vector<Riding> riding;
+                towing.clear();
+                for(const auto& text:wallet.cars)
+                    if(Riding r;game::towing::is_trailer_line(text) && game::towing::parse(text,r.t,r.definition,r.at)) riding.push_back(r);
                 for(const auto& text:wallet.cars) {
                     autos::OwnedCar c;
-                    if(autos::parse(text,c) && spawn_owned(c)) owned_cars.push_back(c);
+                    if(game::towing::is_trailer_line(text) || !autos::parse(text,c)) continue;
+                    // Riding a trailer: made there, and held on its deck (towing.follow).
+                    if(c.stored.empty()) {
+                        const auto ride=std::find_if(riding.begin(),riding.end(),[&](const Riding& r){
+                            return !r.taken && r.definition==c.definition && Vector3Distance(r.at,c.at)<3;});
+                        if(ride!=riding.end() && vehicles.spawn_carried(verda_region,c.at,c.yaw,c.definition)) {
+                            c.vehicle=vehicles.last_spawned();
+                            if(auto* a=vehicles.asset(verda_region,c.vehicle)) {
+                                autos::apply(c.mods,a->vehicle);a->vehicle.fuel=c.fuel;a->vehicle.marker="owned_"+c.vehicle;
+                                ride->t.boat=vehicles.definition(*a) && vehicles.definition(*a)->boat();
+                            }
+                            ride->taken=true;ride->t.cargo=c.vehicle;vehicle_dirty=true;
+                            owned_cars.push_back(c);
+                            continue;
+                        }
+                    }
+                    // (In storage: not on the map. Out, but no room where it was left - a marina
+                    // built over its berth, a car parked in: the valet or the nearest marina keeps it.)
+                    // (A boat left where a marina now stands, but not in one of its slips - the
+                    // old berths off Suda's quay: into a free slip there, else into its shed.)
+                    bool moored=false;
+                    if(const auto* d=vehicles.registry().find(c.definition);c.stored.empty() && d && d->boat())
+                        for(std::size_t m=0;m<marina::marinas.size() && !moored;++m)
+                            if(marina::marinas[m].near(c.at) && marina::marinas[m].slip_at(c.at)<0) {
+                                if(!launch(c,static_cast<int>(m))) {c.stored=std::string(marina::marinas[m].id);++kept;}
+                                moored=true;++moved;
+                            }
+                    if(moored) {owned_cars.push_back(c);continue;}
+                    if(c.stored.empty() && !spawn_owned(c)) {
+                        const auto* d=vehicles.registry().find(c.definition);
+                        if(!d) continue;
+                        c.stored=d->boat() ? std::string(world::marina::nearest(c.at).id) : std::string("garage");
+                        ++kept;
+                    }
+                    owned_cars.push_back(c);
+                }
+                for(auto& r:riding) {
+                    r.t.tow.clear();
+                    if(!r.taken) r.t.cargo.clear();
+                    towing.add(r.t);
+                }
+                towing.follow(verda_region,vehicles);
+                // A trailer left on a car's ball: hitched again.
+                for(const auto& c:owned_cars)
+                    if(!c.vehicle.empty())
+                        if(const int i=towing.hitchable(verda_region,vehicles,c.vehicle);i>=0) towing.trailers()[static_cast<std::size_t>(i)].tow=c.vehicle;
+                if(moved>0) store_owned();
+                if(kept>0) {
+                    store_owned();
+                    interaction_message=TextFormat("%d of yours couldn't stay where %s left - %s in storage (La Parkisto, or the Boatejo)",kept,
+                                                   kept>1 ? "they were" : "it was",kept>1 ? "they're" : "it's");
+                    interaction_remaining=6;
+                }
+                // Other people's boats, moored in about a third of the slips (after the player's own
+                // have theirs): a trawler where she fits, else a dinghy or a rowing boat. Not saved;
+                // taking one is theft (marker "moored_").
+                const std::uint64_t moored_seed=std::random_device{}();
+                for(std::size_t m=0;m<marina::marinas.size();++m) {
+                    const auto& site=marina::marinas[m];
+                    for(int i=0;i<site.slips();++i) {
+                        const auto h=moored_seed*2654435761ULL+m*977+static_cast<std::uint64_t>(i)*131;
+                        if((h>>7)%3!=0) continue;
+                        std::string type=(h>>11)%2==0 ? "boat_trawler" : (h>>13)%2==0 ? "boat_dinghy" : "boat_rowing";
+                        const auto* d=vehicles.registry().find(type);
+                        if(d && d->length>site.longest) {type="boat_dinghy";d=vehicles.registry().find(type);}
+                        if(!d) continue;
+                        const auto at=site.berth(i,d->length);
+                        const float yaw=site.berth_yaw(i);
+                        if(!vehicles.fits(verda_region,at,yaw,type) || !vehicles.spawn(verda_region,at,yaw,type)) continue;
+                        const auto id=vehicles.last_spawned();
+                        vehicles.place(verda_region,id,at,yaw);
+                        if(auto* a=vehicles.asset(verda_region,id)) a->vehicle.marker="moored_"+id;
+                    }
                 }
 #ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_AQUARIUM: La Granda Forfluo's save line to start from ("v1 S 00h...").
+                if(const char* aq=std::getenv("OUTLAND_DEV_AQUARIUM"); aq && *aq) {
+                    game::aquarium::Hunt dev;
+                    if(dev.parse(aq)) wallet.aquarium=dev.serialise();
+                }
+                // OUTLAND_DEV_HOME=1: the garages are the player's (Domo ĉe la Maro with its own).
+                if(const char* own=std::getenv("OUTLAND_DEV_HOME"); own && *own=='1')
+                    for(const auto& g:home::garages) if(!garage_owned(g)) wallet.properties.push_back(std::string(g.owner));
                 // OUTLAND_DEV_MONEY=N: that much in the wallet; OUTLAND_DEV_DRIVE=hatchback: at the wheel of one.
                 if(const char* cash=std::getenv("OUTLAND_DEV_MONEY")) wallet.money=std::max<long long>(0,std::atoll(cash));
                 if(const char* type=std::getenv("OUTLAND_DEV_DRIVE")) {
                     const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
                     if(vehicles.spawn(verda_region,feet,player.yaw*RAD2DEG,type)) {
                         const auto id=vehicles.last_spawned();
-                        vehicles.place(verda_region,id,feet,player.yaw*RAD2DEG);
+                        // (A boat stays where spawn found water for her, off the quay.)
+                        if(!std::string_view(type).starts_with("boat_")) vehicles.place(verda_region,id,feet,player.yaw*RAD2DEG);
                         const int index=vehicles.find(id);
                         if(index>=0) vehicles.enter(verda_region,index,feet);
-                        // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow": fitted.
+                        // OUTLAND_DEV_OWN=1: and it's the player's own (to try the valet).
+                        if(const char* own=std::getenv("OUTLAND_DEV_OWN"); own && *own=='1')
+                            if(const auto* a=vehicles.asset(verda_region,id)) {
+                                autos::OwnedCar c;
+                                c.definition=type;c.vehicle=id;c.at=a->position;c.yaw=a->rotation_y;
+                                if(auto* mine=vehicles.asset(verda_region,id)) mine->vehicle.marker="owned_"+id;
+                                owned_cars.push_back(c);store_owned();
+                            }
+                        // OUTLAND_DEV_TRAILER=boat_dinghy (or "empty"): a trailer of the player's own hitched behind it,
+                        // with that boat (the player's own) on it.
+                        if(const char* load=std::getenv("OUTLAND_DEV_TRAILER"))
+                            if(const auto* a=vehicles.asset(verda_region,id);a && towing.trailers().size()<game::towing::max_trailers) {
+                                game::towing::Trailer t;
+                                const Vector3 back{std::sin(a->rotation_y*DEG2RAD),0,std::cos(a->rotation_y*DEG2RAD)};
+                                t.coupler=Vector3Subtract(a->position,Vector3Scale(back,3.1F));
+                                t.axles=Vector3Subtract(t.coupler,Vector3Scale(back,game::towing::coupler_to_axles));
+                                t.tow=id;
+                                if(std::string_view(load)!="empty")
+                                    if(const auto* d=vehicles.registry().find(load);d && vehicles.spawn_carried(verda_region,t.axles,a->rotation_y,load)) {
+                                        autos::OwnedCar c;
+                                        c.definition=load;c.vehicle=vehicles.last_spawned();c.at=t.axles;c.yaw=a->rotation_y;
+                                        if(auto* b=vehicles.asset(verda_region,c.vehicle)) b->vehicle.marker="owned_"+c.vehicle;
+                                        t.cargo=c.vehicle;t.boat=d->boat();
+                                        owned_cars.push_back(c);
+                                    }
+                                towing.add(t);
+                                towing.follow(verda_region,vehicles);
+                                store_owned();
+                            }
+                        // OUTLAND_DEV_MODS="paint engine tires bumper plating gun tank exhaust spoiler tint rims glow livery suspension brakes horn": fitted.
                         autos::Mods m;
                         if(const char* fit=std::getenv("OUTLAND_DEV_MODS"); fit && autos::parse(fit,m))
                             if(auto* car=vehicles.asset(verda_region,id)) autos::apply(m,car->vehicle);
@@ -5020,7 +5570,7 @@ void Renderer::run() {
                 const auto& home=world::highways::brotherhood_home();
                 const Vector3 bay=home.bay(world::highways::truck_bays-1);
                 c.at={bay.x,world::terrain::TerrainHeight::sample(bay.x,bay.z),bay.z};c.yaw=home.bay_yaw();
-                if(owned_cars.size()<autos::max_owned && spawn_owned(c)) {
+                if(owned_out()<autos::max_owned && spawn_owned(c)) {
                     owned_cars.push_back(c);store_owned();
                     chief_line=std::string(brotherhood_man)+": \"Every brother drives his own. Your rig's in the last bay out back, box trailer hitched, "
                                "tank full. Take her into the company's shed for armour and a roof gun when you can afford it.\"";chief_line_time=10;
@@ -5039,6 +5589,14 @@ void Renderer::run() {
                 store_owned();
             }
             const auto served=[&]()->world::WorldAsset*{return motor_car.empty() ? nullptr : vehicles.asset(verda_region,motor_car);};
+            // The car's figures, out of ten, for the workshop's heading (autos::stats).
+            const auto car_figures=[&](const world::WorldAsset* car,const autos::Mods& m)->std::string {
+                const auto* d=car ? vehicles.definition(*car) : nullptr;
+                if(!d) return "What can we do for you?";
+                const auto f=autos::stats(d->acceleration,d->top_speed,d->steer,d->brake,d->health,m);
+                return TextFormat("Pull %.1f · Speed %.1f · Grip %.1f · Stops %.1f · Tough %.1f  (of 10)",
+                                  f.acceleration,f.speed,f.handling,f.braking,f.toughness);
+            };
             const auto open_motor=[&](MotorScreen screen,int selected) {
                 std::vector<MenuRow> rows;
                 std::string title,subtitle,back="BACK";
@@ -5074,17 +5632,21 @@ void Renderer::run() {
                 case MotorScreen::Gun: title="TEGMENTA PAFILO";subtitle="A gun on the roof - gangs think twice";part_rows(autos::guns,mods.gun);break;
                 case MotorScreen::Tanks: title="BENZINUJOJ";subtitle="More road between the diesel lanes";part_rows(autos::tanks,mods.tank);break;
                 case MotorScreen::Workshop: {
-                    title="MEĤANIKEJO";subtitle="What can we do for you?";back="LEAVE";
+                    title="MEĤANIKEJO";subtitle=car_figures(car,mods);back="LEAVE";
                     const int repair=car ? autos::repair_cost(car->vehicle) : 0;
                     rows.push_back({"Paint",mods.paint>=0 ? autos::paints[static_cast<std::size_t>(mods.paint)].name : "Factory colour",""});
+                    rows.push_back({"Livery",autos::liveries[static_cast<std::size_t>(mods.livery)].name,""});
                     rows.push_back({"Engine",autos::engines[static_cast<std::size_t>(mods.engine)].name,""});
                     rows.push_back({"Tyres",autos::tires[static_cast<std::size_t>(mods.tires)].name,""});
+                    rows.push_back({"Suspension",autos::suspensions[static_cast<std::size_t>(mods.suspension)].name,""});
+                    rows.push_back({"Brakes",autos::brake_kits[static_cast<std::size_t>(mods.brakes)].name,""});
                     rows.push_back({"Front bumper",autos::bumpers[static_cast<std::size_t>(mods.bumper)].name,""});
                     rows.push_back({"Exhaust",autos::exhausts[static_cast<std::size_t>(mods.exhaust)].name,""});
                     rows.push_back({"Spoiler",autos::spoilers[static_cast<std::size_t>(mods.spoiler)].name,""});
                     rows.push_back({"Window tint",autos::tints[static_cast<std::size_t>(mods.tint)].name,""});
                     rows.push_back({"Rims",autos::rims[static_cast<std::size_t>(mods.rims)].name,""});
                     rows.push_back({"Underglow",autos::glows[static_cast<std::size_t>(mods.glow)].name,""});
+                    rows.push_back({"Horn",autos::horns[static_cast<std::size_t>(mods.horn)].name,""});
                     rows.push_back({"Repair",repair>0 ? "body, engine and tyres" : "nothing to fix",repair>0 ? kr(repair) : "",repair>0});
                     break;
                 }
@@ -5114,10 +5676,108 @@ void Renderer::run() {
                 case MotorScreen::Tint: title="FENESTROJ";subtitle="Darker glass";part_rows(autos::tints,mods.tint);break;
                 case MotorScreen::Rims: title="RADRINGOJ";subtitle="New wheels";part_rows(autos::rims,mods.rims);break;
                 case MotorScreen::Glow: title="SUBLUMO";subtitle="Lights under the car";part_rows(autos::glows,mods.glow);break;
+                case MotorScreen::Livery: title="LIVREO";subtitle="Painted on over the colour";part_rows(autos::liveries,mods.livery);break;
+                case MotorScreen::Suspension: title="SUSPENDO";subtitle="Down low for the road, up high for the hills";part_rows(autos::suspensions,mods.suspension);break;
+                case MotorScreen::Brakes: title="BREMSOJ";subtitle="Stop shorter";part_rows(autos::brake_kits,mods.brakes);break;
+                case MotorScreen::Horn: title="KORNO";subtitle="Try it out on the street - H";part_rows(autos::horns,mods.horn);break;
                 case MotorScreen::Dealer:
                     title="AŬTOVENDEJO VERDA";subtitle="Drive it home today";back="LEAVE";
                     for(const auto& sale:autos::dealer) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
                     break;
+                case MotorScreen::Boats:
+                    title="BOATFAREJO";subtitle="Into a free slip at the Boatejo, or on a trailer of your own - she's yours";back="BACK";
+                    for(const auto& sale:autos::boatyard) rows.push_back({sale.name,sale.detail,kr(sale.price),true});
+                    rows.push_back({std::string(game::towing::name),"a trailer for a pickup: hauls a rowing boat, a dinghy or a car",kr(game::towing::price),true});
+                    break;
+                case MotorScreen::Delivery: {
+                    // A boat that fits a trailer: into a slip here, or on a new trailer of her own.
+                    const auto& sale=autos::boatyard[static_cast<std::size_t>(std::clamp(boat_choice,0,static_cast<int>(autos::boatyard.size())-1))];
+                    title=sale.name;subtitle="How would you like her?";back="BACK";
+                    rows.push_back({"In a slip here","kept on the water: walk out along the finger and USE",kr(sale.price),true});
+                    rows.push_back({std::string("On a new ")+std::string(game::towing::name),
+                                    std::string("left on her trailer at the top of ")+std::string(nearest_ramp(player.position).name)+" - tow her with a pickup",
+                                    kr(sale.price+game::towing::price),true});
+                    break;
+                }
+                case MotorScreen::HomeGarage: {
+                    // A garage's keypad: for sale (or with its house), or the owner's list of what's inside.
+                    const auto& g=home::garages[std::min(home_choice,home::garages.size()-1)];
+                    title=std::string(g.name);back="LEAVE";
+                    if(!garage_owned(g) && g.price==0) {
+                        subtitle="It comes with Domo ĉe la Maro, the house beside it - buy the house (its VENDATA board) and it's yours";
+                        rows.push_back({"Room for a pickup and your boat on her trailer","the door opens for you alone","",false});
+                    } else if(!garage_owned(g)) {
+                        subtitle="For sale: room for a big rig and its trailer - or your boat on her trailer and two cars besides";
+                        rows.push_back({std::string("Buy ")+std::string(g.name),"the door opens for you alone; what you park inside is kept, repaired and filled up",
+                                        kr(g.price),true});
+                    } else {
+                        subtitle="Yours. Park inside: it's kept here, repaired and filled up, and doesn't count toward the 12 out";
+                        for(const auto& c:owned_cars)
+                            if(c.stored.empty() && g.inside(c.at)) rows.push_back({vehicle_name(c.definition),"parked inside","",false});
+                        if(rows.empty()) rows.push_back({"Nothing parked inside yet","drive in - the door rises as you come up the apron","",false});
+                    }
+                    break;
+                }
+                case MotorScreen::Marina: {
+                    // The kiosk: your boats in this marina's slips (into the shed), and every boat of
+                    // yours in storage (out into a free slip here) - and at Suda Haveno, the boatyard.
+                    const auto& site=world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))];
+                    title=std::string(site.name);back="LEAVE";
+                    subtitle=TextFormat("Storage: %d of %d places taken (cars and boats)",static_cast<int>(autos::in_storage(owned_cars)),
+                                        static_cast<int>(autos::max_stored));
+                    storage_rows.clear();
+                    if(site.boatyard) {rows.push_back({"Buy a boat","the Boatfarejo: a rowing boat, a dinghy or a trawler","",true});storage_rows.push_back(-1);}
+                    for(std::size_t j=0;j<owned_cars.size();++j)
+                        if(berthed(owned_cars[j],std::max(marina_open,0))) {
+                            rows.push_back({"Store: "+short_name(owned_cars[j].definition),"lifted out and kept in the shed - launch her at any Boatejo","Free",true});
+                            storage_rows.push_back(static_cast<int>(j));
+                        }
+                    for(std::size_t j=0;j<owned_cars.size();++j) {
+                        const auto& c=owned_cars[j];
+                        const auto* d=vehicles.registry().find(c.definition);
+                        if(c.stored.empty() || !d || !d->boat()) continue;
+                        const auto* kept=world::marina::find(c.stored);
+                        rows.push_back({"Launch: "+short_name(c.definition),std::string("kept at ")+(kept ? std::string(kept->name) : c.stored),"Free",true});
+                        storage_rows.push_back(static_cast<int>(j));
+                    }
+                    {
+                        // The holds of the boats lying in this Boatejo's slips (and any catch elsewhere).
+                        int fish=0,total=0,away=0;
+                        for(const auto& [boat,hold]:fish_holds) {
+                            const auto* a=vehicles.asset(verda_region,boat);
+                            const bool here=a && site.slip_at(a->position)>=0;
+                            for(const auto& f:hold) {
+                                if(here) {++fish;total+=fish_price(game::fishing::info(f.species).item);} else ++away;
+                            }
+                        }
+                        if(fish>0) {
+                            rows.push_back({"Sell your catch",TextFormat("%d fish - the Havenestro sends them up to the Fiŝmerkato",fish),kr(total),true});
+                            storage_rows.push_back(-3);
+                        } else if(away>0) {
+                            rows.push_back({"Your catch is out on the water",TextFormat("%d fish in a hold - bring her into a slip here to sell them",away),"",false});
+                            storage_rows.push_back(-4);
+                        }
+                    }
+                    if(rows.empty()) rows.push_back({"Nothing of yours here","tie a boat up in a slip to keep her","",false});
+                    break;
+                }
+                case MotorScreen::Valet:
+                case MotorScreen::Call: {
+                    // Parkumejo Centra's valet: a stored car brought round to the bay (or, called, to you).
+                    const bool call=screen==MotorScreen::Call;
+                    title="LA PARKISTO";back=call ? "HANG UP" : "LEAVE";
+                    subtitle=call ? TextFormat("He drives it to you, wherever you are: %d kr",valet_fee) :
+                                    "Leave a car in the yellow bay and USE: it's kept here, safe, off the street";
+                    storage_rows.clear();
+                    for(std::size_t j=0;j<owned_cars.size();++j)
+                        if(owned_cars[j].stored=="garage") {
+                            rows.push_back({vehicle_name(owned_cars[j].definition),call ? "brought to the road beside you" : "brought round to the yellow bay",
+                                            call ? kr(valet_fee) : "Free",true});
+                            storage_rows.push_back(static_cast<int>(j));
+                        }
+                    if(rows.empty()) rows.push_back({"No car in storage","drive one into the yellow bay inside the entrance and USE","",false});
+                    break;
+                }
                 default: return;
                 }
                 motor_screen=screen;
@@ -5174,17 +5834,20 @@ void Renderer::run() {
             // Hands over a car: it waits at the lot's exit, nose to the street (nullptr: sold; else why not).
             const auto sell=[&](int k,int site)->const char* {
                 const auto& sale=autos::dealer[static_cast<std::size_t>(k)];
-                if(owned_cars.size()>=autos::max_owned) return "That's enough cars for anyone";
+                if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough cars for anyone";
+                if(owned_out()>=autos::max_owned) return "You've 12 out already - leave one with La Parkisto at Parkumejo Centra first";
                 if(site<0 || site>=static_cast<int>(motor_sites.size()) || wallet.money<sale.price) return "Not enough kronoj";
                 const auto& lot=motor_sites[static_cast<std::size_t>(site)];
                 autos::OwnedCar c;
                 c.definition=sale.definition;
                 c.yaw=lot.yaw+180;
-                // (At the exit, or along the lot's street front if a car already waits there.)
+                // (At the exit, or the next clear spot beside it - never on a car already waiting
+                // there or among the cars on show.)
                 bool placed=false;
-                for(const float along:{0.0F,-5.5F,-11.0F,-16.5F}) {
-                    c.at=lot.to_world({world::motor::car_lot_delivery.x+along,0,world::motor::car_lot_delivery.z});
+                for(const auto& spot:world::motor::car_lot_deliveries) {
+                    c.at=lot.to_world(spot);
                     c.at.y=world::terrain::TerrainHeight::sample(c.at.x,c.at.z);
+                    if(!vehicles.fits(verda_region,c.at,c.yaw,c.definition)) continue;
                     if((placed=spawn_owned(c))) break;
                 }
                 if(!placed) return "Come back in a minute - the lot's exit is blocked";
@@ -5193,6 +5856,357 @@ void Renderer::run() {
                 interaction_message=std::string("Your new ")+sale.name+" is waiting by the lot's exit. It's yours: it'll be where you leave it";interaction_remaining=6;
                 return nullptr;
             };
+            // The boatyard: a boat for a berth off the quay (the first free one that fits her).
+            // (Or on a new trailer of her own, left above the top of the nearest ramp.)
+            const auto sell_boat=[&](int k,bool trailer=false)->const char* {
+                if(k<0 || k>=static_cast<int>(autos::boatyard.size())) return "?";
+                const auto& sale=autos::boatyard[static_cast<std::size_t>(k)];
+                if(owned_cars.size()>=autos::max_owned+autos::max_stored) return "That's enough boats and cars for anyone";
+                if(owned_out()>=autos::max_owned) return "You've 12 out already - leave one in storage first";
+                if(wallet.money<sale.price+(trailer ? game::towing::price : 0)) return "Not enough kronoj";
+                autos::OwnedCar c;
+                c.definition=sale.definition;
+                if(trailer) {
+                    const auto* d=vehicles.registry().find(c.definition);
+                    if(!d || !game::towing::fits(true,d->length,d->width)) return "She's too big for a trailer";
+                    if(towing.trailers().size()>=game::towing::max_trailers) return "You've 4 trailers already";
+                    const auto& r=nearest_ramp(player.position);
+                    auto t=new_trailer(r);
+                    Vector3 at{};
+                    float yaw=0,pitch=0;
+                    game::towing::cargo_place(t,true,-2*d->body_offset,at,yaw,pitch);
+                    if(!vehicles.spawn_carried(verda_region,at,yaw,c.definition)) return "Come back in a minute";
+                    c.vehicle=vehicles.last_spawned();c.at=at;c.yaw=yaw;
+                    if(auto* a=vehicles.asset(verda_region,c.vehicle)) {a->vehicle.fuel=c.fuel;a->vehicle.marker="owned_"+c.vehicle;}
+                    t.cargo=c.vehicle;t.boat=true;
+                    towing.add(t);
+                    vehicle_dirty=true;
+                    wallet.money-=sale.price+game::towing::price;loot_session.changed();
+                    owned_cars.push_back(c);store_owned();
+                    interaction_message=std::string("Your ")+sale.name+" is on her trailer at the top of "+std::string(r.name)+
+                                        ". Back a pickup up to it and HITCH (J) - or launch her down the slipway";
+                    interaction_remaining=7;
+                    return nullptr;
+                }
+                if(!launch(c,marina_open<0 ? 0 : marina_open)) return "Every slip she fits is taken - take one of your boats out first";
+                TraceLog(LOG_INFO,"OUTLAND boatyard: %s at %.1f %.1f",c.definition.c_str(),c.at.x,c.at.z);
+                wallet.money-=sale.price;loot_session.changed();
+                owned_cars.push_back(c);store_owned();
+                interaction_message=std::string("Your ")+sale.name+" is in her slip at the Boatejo. Walk out along the finger and USE";interaction_remaining=6;
+                return nullptr;
+            };
+            // A trailer alone, left above the top of the nearest ramp.
+            const auto sell_trailer=[&]()->const char* {
+                if(towing.trailers().size()>=game::towing::max_trailers) return "You've 4 trailers already";
+                if(wallet.money<game::towing::price) return "Not enough kronoj";
+                const auto& r=nearest_ramp(player.position);
+                towing.add(new_trailer(r));
+                wallet.money-=game::towing::price;loot_session.changed();store_owned();
+                interaction_message=std::string("Your ")+std::string(game::towing::name)+" is at the top of "+std::string(r.name)+
+                                    ". Back a pickup up to its coupler and HITCH (J)";
+                interaction_remaining=6;
+                return nullptr;
+            };
+            // A marina's kiosk: the boats kept there (and at Suda Haveno, the boatyard's).
+            if(const int m=!driven && !motor_menu.is_open() ? marina_desk(lot_feet) : -1;m>=0) {
+                use_available=true;
+                if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                    input_system.player().interact=false;
+                    motor_site=-1;motor_car.clear();marina_open=m;
+                    open_motor(MotorScreen::Marina,0);
+                }
+            }
+            // Parkumejo Centra's valet's booth: the cars kept there.
+            if(!driven && !motor_menu.is_open() && valet_desk(lot_feet)) {
+                use_available=true;
+                if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                    input_system.player().interact=false;
+                    motor_site=-1;motor_car.clear();
+                    open_motor(MotorScreen::Valet,0);
+                }
+            }
+            // A car of yours stopped in the valet's yellow bay: USE leaves it with him, kept in storage.
+            if(driven && garage_here && game::rules_for(game_mode).civilian_life && std::abs(driven->speed)<.8F && garage_site.in_valet_bay(driven->position)) {
+                const auto mine=std::find_if(owned_cars.begin(),owned_cars.end(),[&](const autos::OwnedCar& c){return c.vehicle==driven->id;});
+                const auto* type=vehicles.asset(verda_region,driven->id) ? vehicles.definition(*vehicles.asset(verda_region,driven->id)) : nullptr;
+                if(mine!=owned_cars.end() && type && !type->boat()) {
+                    if(autos::in_storage(owned_cars)>=autos::max_stored) {store_prompt="La Parkisto is full: 20 kept already";}
+                    else {
+                        store_prompt=touch_ui ? "USE - Leave it with La Parkisto (kept in storage)" : "E - Leave it with La Parkisto (kept in storage)";
+                        if(controls.interact && !inventory_open && !motor_menu.is_open()) {
+                            input_system.player().interact=false;
+                            Vector3 out{};
+                            const std::string id=driven->id;
+                            if(vehicles.exit(verda_region,out,true)) {
+                                player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
+                                if(auto* a=vehicles.asset(verda_region,id)) {mine->at=a->position;mine->yaw=a->rotation_y;mine->fuel=a->vehicle.fuel;mine->mods=autos::mods_of(a->vehicle);}
+                                vehicles.remove(verda_region,id);
+                                mine->vehicle.clear();mine->stored="garage";store_owned();loot_session.changed();vehicle_dirty=true;
+                                interaction_message="La Parkisto takes your "+vehicle_name(mine->definition)+" up to the decks. Ask at the booth, or VOKU MIAN AŬTON (pause menu)";
+                                interaction_remaining=6;
+                            }
+                        }
+                    }
+                }
+            }
+            // A motor boat stopped in a marina's slip: the marina fills her tank.
+            if(driven && std::abs(driven->speed)<.6F)
+                if(auto* boat=vehicles.asset(verda_region,driven->id))
+                    if(const auto* type=vehicles.definition(*boat);type && type->boat() && !type->rowed() && boat->vehicle.fuel<.97F &&
+                       std::any_of(marina::marinas.begin(),marina::marinas.end(),[&](const marina::Marina& m){return m.slip_at(boat->position)>=0;})) {
+                        const int cost=autos::fill_cost(boat->vehicle.fuel);
+                        if(wallet.money>=cost) {
+                            boat->vehicle.fuel=autos::fill(boat->vehicle.fuel,wallet.money);loot_session.changed();vehicle_dirty=true;
+                            interaction_message=TextFormat("The Boatejo fills your tank - %d kr",cost);interaction_remaining=3;
+                        }
+                    }
+            // CALL MY CAR (the pause menu): the valet's list of the cars he keeps, for a fee.
+            if(call_pressed) {
+                call_pressed=false;
+                if(!driven && !motor_menu.is_open()) {motor_site=-1;motor_car.clear();open_motor(MotorScreen::Call,0);}
+            }
+            // The valet on his way: the car turns up on the nearest road beside the player.
+            if(valet_call>=0 && (valet_call_in-=dt)<=0) {
+                valet_call_in=3;   // (no room yet: he tries again in a moment)
+                auto& c=owned_cars[static_cast<std::size_t>(std::min<int>(valet_call,static_cast<int>(owned_cars.size())-1))];
+                const world::roads::RoadGraph graph(verda_region);
+                const Vector3 near=player.position;
+                const auto spot=graph.nearest(near);
+                bool placed=false;
+                if(spot.edge>=0 && c.stored=="garage" && std::hypot(spot.point.x-near.x,spot.point.z-near.z)<120) {
+                    const float heading=std::atan2(spot.direction.x,spot.direction.z)*RAD2DEG;
+                    const Vector3 right{-spot.direction.z,0,spot.direction.x};
+                    for(const int k:{0,1,-1,2,-2,3,-3}) {
+                        Vector3 p=Vector3Add(spot.point,Vector3Add(Vector3Scale(right,spot.width*.3F),Vector3Scale(spot.direction,7.0F*static_cast<float>(k))));
+                        p.y=vehicles.ground(p,p.y+60);
+                        if(!vehicles.fits(verda_region,p,heading,c.definition)) continue;
+                        const auto before=c;
+                        c.at=p;c.yaw=heading;c.stored.clear();
+                        if((placed=spawn_owned(c))) break;
+                        c=before;
+                    }
+                }
+                if(placed) {
+                    store_owned();loot_session.changed();
+                    interaction_message="La Parkisto is here with your "+vehicle_name(c.definition)+" - parked on the road beside you";interaction_remaining=5;
+                    valet_call=-1;
+                } else if(c.stored!="garage") valet_call=-1;
+            }
+            // ---- Akvario de Suda Haveno (docs/aquarium.md): the desk, where Ana Horvat tells you about
+            // the night the tanks drained and takes the lost fish home; and the lost fish themselves,
+            // netted as you come up to one - from the quay or swimming, or from a boat out at sea.
+            if(verda_region.coastal_layout()) {
+                namespace aqw=world::aquarium;
+                namespace aqg=game::aquarium;
+                if(aquarium_read!=wallet.aquarium) {
+                    if(!aquarium_hunt.parse(wallet.aquarium)) aquarium_hunt={};
+                    aquarium_read=wallet.aquarium;
+                }
+                const auto save_hunt=[&] {wallet.aquarium=aquarium_hunt.serialise();aquarium_read=wallet.aquarium;loot_session.changed();};
+                const auto fish_name=[](std::size_t i) {
+                    const auto& kind=game::fishing::info(aqg::lost[i].species);
+                    return std::string(kind.name)+" ("+kind.english+")";
+                };
+                if(!driven && !motor_menu.is_open() && aqw::at_desk(lot_feet)) {
+                    use_available=true;
+                    if(store_prompt.empty())
+                        store_prompt=std::string(touch_ui ? "USE - " : "E - ")+
+                                     (aquarium_hunt.carried()>0 ? "Bring the fish home ("+std::to_string(aquarium_hunt.carried())+" in the live well)" : "Talk to Ana Horvat");
+                    if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                        input_system.player().interact=false;
+                        if(!aquarium_hunt.started()) {
+                            aquarium_hunt.start();save_hunt();
+                            interaction_message="Ana Horvat: \"The valve on the sea-water pipe failed in the night and drained every tank into the sea. "
+                                                "Twenty-two of our fish are out there - in the harbours, off the rocks, out on the open sea and far out in the deep. "
+                                                "Bring them home to us? Your map shows where each was seen. A boat for the ones out at sea.\"";
+                            interaction_remaining=14;
+                        } else if(aquarium_hunt.carried()>0) {
+                            const int n=aquarium_hunt.carried();
+                            const auto pay=aquarium_hunt.deliver();
+                            wallet.money+=pay;save_hunt();
+                            interaction_message=aquarium_hunt.done() ?
+                                "Ana Horvat: \"All twenty-two home! Stefan is in tears - he says the place is half yours now. Take this: "+kr(pay)+".\"" :
+                                "Ana Horvat: \""+std::to_string(n)+(n==1 ? " more home in its tank" : " more home in their tanks")+" - thank you! "+kr(pay)+". "+
+                                std::to_string(aqg::lost_count-static_cast<std::size_t>(aquarium_hunt.home()))+" still out there.\"";
+                            interaction_remaining=8;
+                        } else if(aquarium_hunt.done()) {
+                            interaction_message="Ana Horvat: \"Every tank full, thanks to you. Free entry for life - and Stefan wants you at Sunday dinner.\"";
+                            interaction_remaining=6;
+                        } else {
+                            const int i=aquarium_hunt.nearest_lost(lot_feet,1e9F);
+                            interaction_message="Ana Horvat: \""+std::to_string(aquarium_hunt.home())+" of 22 home. Someone saw a "+
+                                                (i>=0 ? fish_name(static_cast<std::size_t>(i))+" "+aqg::lost[static_cast<std::size_t>(i)].where : std::string("fish"))+".\"";
+                            interaction_remaining=7;
+                        }
+                    }
+                }
+                // Netting: up to a lost fish, slow (on the quay, swimming, or a boat barely moving).
+                {
+                    const Vector3 at=driven ? driven->position : lot_feet;
+                    const int i=aquarium_hunt.nearest_lost(at,12);
+                    if(i>=0) {
+                        const auto& fish=aqg::lost[static_cast<std::size_t>(i)];
+                        const auto* boat_asset=driven ? vehicles.asset(verda_region,driven->id) : nullptr;
+                        const auto* boat_type=boat_asset ? vehicles.definition(*boat_asset) : nullptr;
+                        const bool in_boat=boat_type && boat_type->boat();
+                        const float reach=aqg::net_reach(fish.reach)+(in_boat ? boat_type->length*.5F : 0);
+                        const float d=std::hypot(at.x-fish.at.x,at.z-fish.at.z);
+                        const bool slow=!driven || (in_boat && std::abs(driven->speed)<3);
+                        if(d<reach && slow && (!driven || in_boat) && at.y<fish.at.y+7) {
+                            if(aqg::needs_boat(fish.reach) && !in_boat) {
+                                if(store_prompt.empty()) store_prompt="Too big to net swimming - bring a boat";
+                            } else {
+                                aquarium_hunt.net(static_cast<std::size_t>(i));save_hunt();
+                                aquarium_splash=1;aquarium_splash_at=fish.at;
+                                interaction_message="Netted! "+fish_name(static_cast<std::size_t>(i))+" - into the live well. Bring it home to Akvario de Suda Haveno ("+
+                                                    std::to_string(aquarium_hunt.carried())+" carried)";
+                                interaction_remaining=6;
+                            }
+                        }
+                    }
+                }
+            }
+            // ---- The garages: the keypad by each door (for sale, or the owner's list).
+            for(std::size_t gi=0;gi<home::garages.size();++gi) {
+                const auto& g=home::garages[gi];
+                if(driven || motor_menu.is_open() || !g.at_keypad(lot_feet)) continue;
+                use_available=true;
+                if(store_prompt.empty())
+                    store_prompt=std::string(touch_ui ? "USE - " : "E - ")+std::string(g.name)+
+                                 (garage_owned(g) ? " (yours)" : g.price>0 ? " - for sale, "+kr(g.price) : " - comes with the house");
+                if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                    input_system.player().interact=false;
+                    motor_site=-1;motor_car.clear();home_choice=gi;
+                    open_motor(MotorScreen::HomeGarage,0);
+                }
+            }
+            // Each roller door: up for its owner coming up the apron (or inside), and while anything
+            // stands in the doorway; down otherwise. Solid while down.
+            for(std::size_t gi=0;gi<home::garages.size();++gi) {
+                const auto& g=home::garages[gi];
+                auto& door=home_door[gi];
+                const Vector3 who=driven ? driven->position : lot_feet;
+                bool up=garage_owned(g) && (g.out_front(who) || g.inside(who,-1));
+                if(door>.5F)
+                    for(const auto& v:vehicles.vehicles()) if(g.in_doorway(v.position)) up=true;
+                const float was=door;
+                door=std::clamp(door+(up ? 2.4F : -1.6F)*dt,0.0F,g.door_height);
+                const bool open=door>g.door_height-.4F;
+                if((was>g.door_height-.4F)!=open) {
+                    for(auto& town:verda_region.runtime_settlements())
+                        for(auto& a:town.assets) if(a.model_path.ends_with(g.door_model)) a.collision=!open;
+                    world::physics::WorldCollision::invalidate_index();
+                }
+            }
+            // What's parked inside: repaired and filled up (the owner's own, stopped).
+            if((home_service+=dt)>2) {
+                home_service=.01F;
+                for(const auto& c:owned_cars) {
+                    auto* a=c.vehicle.empty() ? nullptr : vehicles.asset(verda_region,c.vehicle);
+                    const auto* g=a ? in_own_garage(a->position) : nullptr;
+                    if(!g || a->vehicle.destroyed) continue;
+                    const int i=vehicles.find(c.vehicle);
+                    if(i<0 || std::abs(vehicles.vehicles()[static_cast<std::size_t>(i)].speed)>.5F) continue;
+                    if(autos::repair_cost(a->vehicle)>0 || a->vehicle.fuel<.99F) {
+                        autos::repair(a->vehicle);a->vehicle.fuel=1;vehicle_dirty=true;
+                        if(driven && driven->id==c.vehicle) {interaction_message=std::string(g->name)+": repaired and filled up";interaction_remaining=3;}
+                    }
+                }
+            }
+            // Your own car stopped in one of your homes' one-car spots: say it's kept there (once a stop).
+            {
+                std::string here;
+                if(driven && std::abs(driven->speed)<.5F)
+                    for(const auto& c:owned_cars) if(c.vehicle==driven->id && c.stored.empty() && !in_own_garage(driven->position)) {
+                        for(const auto& home:homes_for_sale)
+                            if(game::economy::parked_at(home,driven->position) && game::economy::owns(loot_session.economy(),home)) {here=home.id;
+                                if(here!=home_kept_note) {
+                                    bool full=false;   // (one car a home: another of yours already in the spot)
+                                    for(const auto& o:owned_cars) full=full || (o.vehicle!=c.vehicle && o.stored.empty() && game::economy::parked_at(home,o.at));
+                                    interaction_message=full ? home.name+" keeps one car, and one of yours is already here" :
+                                                               "Kept at home: "+home.name+" - your car here doesn't count toward the 12 out";
+                                    interaction_remaining=4;
+                                }
+                                break;}
+                        break;
+                    }
+                home_kept_note=here;
+            }
+            // ---- The trailers: HITCH (J, or the button) does what fits where you are - hitch or drop
+            // one, drive a car up onto one, launch a boat off one down a ramp, winch a boat back on.
+            {
+                const bool go=(controls.hitch || tow_pressed) && !motor_menu.is_open();
+                tow_pressed=false;
+                tow_action.clear();
+                auto* da=driven ? vehicles.asset(verda_region,driven->id) : nullptr;
+                const auto* dd=da ? vehicles.definition(*da) : nullptr;
+                std::string said;
+                // Out of the vehicle onto the ground beside trailer `i` (to load it, or after).
+                const auto step_off=[&](int i)->bool {
+                    Vector3 out{};
+                    if(!vehicles.exit(verda_region,out,true)) return false;
+                    const auto pose=game::towing::pose(towing.trailers()[static_cast<std::size_t>(i)]);
+                    const float a=pose.yaw*DEG2RAD;
+                    Vector3 side{pose.centre.x+std::cos(a)*2.6F,0,pose.centre.z-std::sin(a)*2.6F};
+                    side.y=vehicles.ground(side,pose.centre.y+3);
+                    player.position=Vector3Add(side,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
+                    return true;
+                };
+                if(da && dd && da->vehicle.definition!="semi" && std::abs(driven->speed)<1.0F && !creator_active) {
+                    if(const int i=towing.hitched_to(driven->id);i>=0) {
+                        auto& t=towing.trailers()[static_cast<std::size_t>(i)];
+                        const auto* r=ramps::at(game::towing::pose(t).centre,2);
+                        if(r && r->on(game::towing::pose(t).centre,2) && !t.cargo.empty() && t.boat) {
+                            tow_action="LAUNCH THE BOAT";
+                            if(go) said=towing.launch(verda_region,vehicles,i,*r) ? "Off she slides into the water - walk down the jetty and USE to board her"
+                                                                                : "No room in the water off the foot - wait for it to clear";
+                        } else {
+                            tow_action="DROP THE TRAILER";
+                            if(go) said=towing.drop_or_hitch(verda_region,vehicles,driven->id);
+                        }
+                    } else if(dd->boat()) {
+                        if(const auto* r=ramps::off_foot(da->position,18))
+                            if(const int i=towing.on_ramp(*r);i>=0) {
+                                tow_action="WINCH ONTO THE TRAILER";
+                                if(go) {
+                                    const std::string id=driven->id;
+                                    if(!is_mine(id)) said="Only your own boat goes on your trailer";
+                                    else if(!game::towing::fits(true,dd->length*dd->world_scale(),dd->width*dd->world_scale())) said="She's too big for the trailer - keep her in a slip at a Boatejo";
+                                    else if(step_off(i)) {said=towing.load(verda_region,vehicles,i,id);vehicle_dirty=true;store_owned();}
+                                }
+                            }
+                    } else {
+                        std::string why;
+                        if(const int i=towing.hitchable(verda_region,vehicles,driven->id,&why);i>=0) {
+                            tow_action="HITCH THE TRAILER";
+                            if(go) said=towing.drop_or_hitch(verda_region,vehicles,driven->id);
+                        } else if(const int k=is_mine(driven->id) ? towing.loadable(verda_region,vehicles,driven->id) : -1;k>=0) {
+                            tow_action="DRIVE UP ONTO THE TRAILER";
+                            if(go) {
+                                const std::string id=driven->id;
+                                if(step_off(k)) {said=towing.load(verda_region,vehicles,k,id);vehicle_dirty=true;store_owned();}
+                            }
+                        } else if(go && game::towing::can_tow(dd->id) && !why.empty()) said=why;
+                    }
+                }
+                if(!said.empty()) {interaction_message=said;interaction_remaining=4;}
+                // On foot beside a trailer with a car on it: USE takes it off the back.
+                if(!driven && !motor_menu.is_open())
+                    if(const int i=towing.nearest(lot_feet,4.5F);i>=0) {
+                        const auto& t=towing.trailers()[static_cast<std::size_t>(i)];
+                        if(!t.cargo.empty() && store_prompt.empty()) {
+                            use_available=true;
+                            store_prompt=t.boat ? std::string("Your boat comes off at a Lanĉejo: back the trailer down a slipway and HITCH")
+                                                : std::string(touch_ui ? "USE - " : "E - ")+"Unload the car (off the back)";
+                            if(!t.boat && controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
+                                input_system.player().interact=false;
+                                if(towing.unload(verda_region,vehicles,i)) {vehicle_dirty=true;store_owned();interaction_message="Unstrapped and rolled off the back";}
+                                else interaction_message="No room behind the trailer to roll it off";
+                                interaction_remaining=3;
+                            }
+                        }
+                    }
+            }
             if(at_desk>=0) {
                 use_available=true;
                 if(controls.interact && !inventory_open && !(shop_open||store_open) && !poker_open) {
@@ -5207,6 +6221,11 @@ void Renderer::run() {
                     if(const char* why=sell(show_car,show_site)) {interaction_message=why;interaction_remaining=3;}
                 }
             }
+            // (Walked off from a kiosk or the valet's booth: its list closes.)
+            if(motor_menu.is_open() && (motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Delivery || motor_screen==MotorScreen::Marina) &&
+               marina_desk(lot_feet)<0) leave_motor();
+            if(motor_menu.is_open() && motor_screen==MotorScreen::HomeGarage && !home::garages[std::min(home_choice,home::garages.size()-1)].at_keypad(lot_feet)) leave_motor();
+            if(motor_menu.is_open() && motor_screen==MotorScreen::Valet && !valet_desk(lot_feet)) leave_motor();
             if(motor_menu.is_open()) {
                 const auto act=motor_menu.input(screen_width,screen_height,IsWindowFocused());
                 auto* car=served();
@@ -5231,10 +6250,76 @@ void Renderer::run() {
                                     motor_screen==MotorScreen::Plating || motor_screen==MotorScreen::Gun || motor_screen==MotorScreen::Tanks))
                         open_motor(MotorScreen::Depot,motor_screen==MotorScreen::Engine ? 1 : motor_screen==MotorScreen::Plating ? 2 : motor_screen==MotorScreen::Gun ? 3 :
                                                       motor_screen==MotorScreen::Tanks ? 4 : motor_screen==MotorScreen::Paint ? 5 : 6);
+                    else if(motor_screen==MotorScreen::Delivery) open_motor(MotorScreen::Boats,std::max(boat_choice,0));
                     else if(const auto row=std::find(workshop_rows.begin(),workshop_rows.end(),motor_screen);row!=workshop_rows.end())
                         open_motor(MotorScreen::Workshop,static_cast<int>(row-workshop_rows.begin()));
                     else leave_motor();
-                } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer)) {
+                } else if(chosen>=0 && (motor_screen==MotorScreen::Marina || motor_screen==MotorScreen::Valet || motor_screen==MotorScreen::Call)) {
+                    const int j=chosen<static_cast<int>(storage_rows.size()) ? storage_rows[static_cast<std::size_t>(chosen)] : -2;
+                    auto* c=j>=0 && j<static_cast<int>(owned_cars.size()) ? &owned_cars[static_cast<std::size_t>(j)] : nullptr;
+                    if(motor_screen==MotorScreen::Marina) {
+                        if(j==-1) open_motor(MotorScreen::Boats,0);
+                        else if(j==-3) {
+                            // The hold's catch, at the Fiŝmerkato's price.
+                            const auto& site=world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))];
+                            int fish=0,total=0;
+                            for(auto& [boat,hold]:fish_holds) {
+                                const auto* a=vehicles.asset(verda_region,boat);
+                                if(!a || site.slip_at(a->position)<0) continue;
+                                for(const auto& f:hold) {++fish;total+=fish_price(game::fishing::info(f.species).item);}
+                                hold.clear();
+                            }
+                            wallet.money+=total;loot_session.changed();
+                            motor_menu.set_status(TextFormat("%d fish sold - %d kr",fish,total));
+                            open_motor(MotorScreen::Marina,0);
+                        }
+                        else if(c && c->stored.empty()) {
+                            // Into the shed: off the water, kept until launched at any marina.
+                            if(autos::in_storage(owned_cars)>=autos::max_stored) motor_menu.set_status("Storage is full: 20 kept already");
+                            else {
+                                if(auto* a=vehicles.asset(verda_region,c->vehicle)) {c->fuel=a->vehicle.fuel;c->mods=autos::mods_of(a->vehicle);}
+                                vehicles.remove(verda_region,c->vehicle);
+                                c->vehicle.clear();c->stored=std::string(world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))].id);
+                                store_owned();loot_session.changed();vehicle_dirty=true;
+                                motor_menu.set_status(("Your "+vehicle_name(c->definition)+" is lifted out and kept in the shed").c_str());
+                                open_motor(MotorScreen::Marina,0);
+                            }
+                        } else if(c) {
+                            if(owned_out()>=autos::max_owned) motor_menu.set_status("You've 12 out already - store one first");
+                            else if(launch(*c,std::max(marina_open,0))) {
+                                store_owned();loot_session.changed();vehicle_dirty=true;
+                                const auto name=vehicle_name(c->definition);
+                                leave_motor();
+                                interaction_message="Your "+name+" is in her slip. Walk out along the finger and USE";interaction_remaining=5;
+                            } else motor_menu.set_status("No free slip here takes her - try another Boatejo, or move a boat");
+                        }
+                    } else if(c && c->stored=="garage") {
+                        if(owned_out()>=autos::max_owned) motor_menu.set_status("You've 12 out already - leave one with La Parkisto first");
+                        else if(motor_screen==MotorScreen::Call) {
+                            if(wallet.money<valet_fee) motor_menu.set_status("Not enough kronoj");
+                            else {
+                                wallet.money-=valet_fee;loot_session.changed();
+                                valet_call=j;
+                                const float far=garage_here ? std::hypot(garage_site.origin.x-player.position.x,garage_site.origin.z-player.position.z) : 600;
+                                valet_call_in=std::clamp(12+far/40,12.0F,60.0F);
+                                const auto name=vehicle_name(c->definition);
+                                leave_motor();
+                                interaction_message=TextFormat("La Parkisto is on the way with your %s - about %d seconds",name.c_str(),static_cast<int>(valet_call_in));
+                                interaction_remaining=5;
+                            }
+                        } else {
+                            const auto before=*c;
+                            c->at=garage_site.valet_bay();c->yaw=garage_site.valet_yaw();c->stored.clear();
+                            if(vehicles.fits(verda_region,c->at,c->yaw,c->definition) && spawn_owned(*c)) {
+                                store_owned();loot_session.changed();vehicle_dirty=true;
+                                const auto name=vehicle_name(c->definition);
+                                leave_motor();
+                                interaction_message="Your "+name+" is waiting in the yellow bay";interaction_remaining=4;
+                            } else {*c=before;motor_menu.set_status("The bay's taken - move the car standing in it first");}
+                        }
+                    }
+                } else if(chosen>=0 && (car || motor_screen==MotorScreen::Dealer || motor_screen==MotorScreen::Boats || motor_screen==MotorScreen::Delivery ||
+                                        motor_screen==MotorScreen::HomeGarage)) {
                     switch(motor_screen) {
                     case MotorScreen::Pump: {
                         const float before=car->vehicle.fuel;
@@ -5284,9 +6369,48 @@ void Renderer::run() {
                     case MotorScreen::Tint: {auto m=mods;m.tint=chosen;fit(m,autos::tints[static_cast<std::size_t>(chosen)].price,chosen ? "Tinted" : "Clear glass again");open_motor(MotorScreen::Tint,chosen);break;}
                     case MotorScreen::Rims: {auto m=mods;m.rims=chosen;fit(m,autos::rims[static_cast<std::size_t>(chosen)].price,"New rims on");open_motor(MotorScreen::Rims,chosen);break;}
                     case MotorScreen::Glow: {auto m=mods;m.glow=chosen;fit(m,autos::glows[static_cast<std::size_t>(chosen)].price,chosen ? "Lit up underneath" : "The lights come off");open_motor(MotorScreen::Glow,chosen);break;}
+                    case MotorScreen::Livery: {auto m=mods;m.livery=chosen;fit(m,autos::liveries[static_cast<std::size_t>(chosen)].price,chosen ? "Painted on - looks the part" : "Back to plain paint");open_motor(MotorScreen::Livery,chosen);break;}
+                    case MotorScreen::Suspension: {auto m=mods;m.suspension=chosen;fit(m,autos::suspensions[static_cast<std::size_t>(chosen)].price,
+                        chosen==3 ? "Lifted - mind your head getting in" : chosen ? "Down low - mind the kerbs" : "Back to the factory springs");open_motor(MotorScreen::Suspension,chosen);break;}
+                    case MotorScreen::Brakes: {auto m=mods;m.brakes=chosen;fit(m,autos::brake_kits[static_cast<std::size_t>(chosen)].price,chosen ? "New brakes in - go easy the first few stops" : "Factory brakes again");open_motor(MotorScreen::Brakes,chosen);break;}
+                    case MotorScreen::Horn: {auto m=mods;m.horn=chosen;fit(m,autos::horns[static_cast<std::size_t>(chosen)].price,"Wired in - give it a toot (H)");open_motor(MotorScreen::Horn,chosen);break;}
                     case MotorScreen::Dealer: {
                         if(const char* why=sell(chosen,motor_site)) {motor_menu.set_status(why);break;}
                         leave_motor();
+                        break;
+                    }
+                    case MotorScreen::Boats: {
+                        // A boat that fits a trailer: how she's to come (a slip, or a trailer).
+                        if(chosen==static_cast<int>(autos::boatyard.size())) {
+                            if(const char* why=sell_trailer()) {motor_menu.set_status(why);break;}
+                            leave_motor();
+                            break;
+                        }
+                        if(const auto* d=chosen<static_cast<int>(autos::boatyard.size()) ? vehicles.registry().find(autos::boatyard[static_cast<std::size_t>(chosen)].definition) : nullptr;
+                           d && game::towing::fits(true,d->length,d->width)) {
+                            boat_choice=chosen;
+                            open_motor(MotorScreen::Delivery,0);
+                            break;
+                        }
+                        if(const char* why=sell_boat(chosen)) {motor_menu.set_status(why);break;}
+                        leave_motor();
+                        break;
+                    }
+                    case MotorScreen::Delivery: {
+                        if(const char* why=sell_boat(boat_choice,chosen==1)) {motor_menu.set_status(why);break;}
+                        leave_motor();
+                        break;
+                    }
+                    case MotorScreen::HomeGarage: {
+                        const auto& g=home::garages[std::min(home_choice,home::garages.size()-1)];
+                        if(garage_owned(g) || g.price<=0) break;
+                        if(wallet.money<g.price) {motor_menu.set_status("Not enough kronoj - "+kr(g.price));break;}
+                        wallet.money-=g.price;
+                        wallet.properties.push_back(std::string(g.id));
+                        loot_session.changed();
+                        leave_motor();
+                        interaction_message=std::string(g.name)+" is yours! The door rises as you come up the apron. Park inside: kept, repaired and filled up";
+                        interaction_remaining=7;
                         break;
                     }
                     default: break;
@@ -5326,7 +6450,24 @@ void Renderer::run() {
             } else if(vehicles.driver()){
                 // (Not on the press that got you in, or a second tap right after it: a double tap
                 // on USE used to drop you straight back out.)
+                Vector3 shore{};
+                const auto* boat=vehicles.asset(verda_region,vehicles.driver()->id);
+                const auto* boat_def=boat ? vehicles.definition(*boat) : nullptr;
                 if(GetTime()-entered_at<.75) {}
+                // Fishing from her: USE puts the rod away (you're back at the helm).
+                else if(boat_fish) {
+                    boat_fish=false;fishing.stop();
+                    interaction_message="Rod away - back at the helm";interaction_remaining=2;
+                }
+                // Stopped out at sea with a rod in the bag: the rod comes out over the side.
+                else if(boat_def && boat_def->boat() && game::rules_for(game_mode).civilian_life && std::abs(vehicles.driver()->speed)<1.5F &&
+                        loot_session.inventory().count("fishing_rod")>0 && !vehicles.landing(verda_region,shore)) {
+                    boat_fish=true;fishing.start();
+                    fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
+                    interaction_message=touch_ui ? "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, JUMP goes over the side"
+                                                 : "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, SPACE goes over the side";
+                    interaction_remaining=5;
+                }
                 else if(vehicles.exit(verda_region,exit)){player.position=Vector3Add(exit,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();interaction_message="Exited vehicle";}
                 else interaction_message="Stop and leave space beside the vehicle to exit";
             }else {
@@ -5350,7 +6491,7 @@ void Renderer::run() {
                     vehicle=-1;
                 }
                 // At a bus standing at its stop: on board, for the fare.
-                else if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,9) : -1;b>=0) {
+                else if(const int b=bus_line.running() && game::rules_for(game_mode).civilian_life ? bus_line.bus_at_stop(feet,12) : -1;b>=0) {
                     constexpr int fare=game::transit::bus_fare;
                     if(loot_session.economy().money<fare) interaction_message="The bus fare is "+std::to_string(fare)+" kr";
                     else if(!bus_line.board(b)) interaction_message="The bus is full - wait for the next one";
@@ -5393,9 +6534,17 @@ void Renderer::run() {
                 else if(vehicle>=0 && vehicles.enter(verda_region,vehicle,feet)){
                     vehicle_orbit=vehicle_pitch=0;input_system.cancel_controls();drive_hint=8;entered_at=GetTime();
                     interaction_message=touch_ui ? "Steer left, GAS and BRAKE right; USE gets out; tap the speedometer for the cab view" : "";
+                    // Somebody's boat off a marina's slip: cast off, and it's theft.
+                    if(auto* a=vehicles.asset(verda_region,id);a && a->vehicle.marker.starts_with("moored_")) {
+                        a->vehicle.marker.clear();
+                        crimes.push_back({game::law::CrimeKind::CarTheft,-1});
+                        interaction_message="You cast off somebody else's boat - that's theft";
+                    }
                     if(game::rules_for(game_mode).civilian_life) {
                         const auto taken=island_life.take_car(id);
-                        if(taken.occupied) {crimes.push_back({game::law::CrimeKind::Assault,taken.owner});interaction_message="You pulled the driver out - carjacking";}
+                        const bool rig=std::any_of(freight.rigs().begin(),freight.rigs().end(),[&](const auto& r){return r.vehicle==id && r.running;});
+                        if(rig) {crimes.push_back({game::law::CrimeKind::Assault,-1});crimes.push_back({game::law::CrimeKind::CarTheft,-1});interaction_message="You pulled the trucker out - the rig and its load are yours";}
+                        else if(taken.occupied) {crimes.push_back({game::law::CrimeKind::Assault,taken.owner});interaction_message="You pulled the driver out - carjacking";}
                         else if(taken.owner>=0) crimes.push_back({game::law::CrimeKind::CarTheft,-1});
                     }
                 }
@@ -5407,9 +6556,10 @@ void Renderer::run() {
         if(controls.lights && driving) {
             const auto* car=vehicles.driver();
             if(const auto* asset=vehicles.asset(verda_region,car->id);
-               asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor")) {
+               asset && (asset->vehicle.definition=="police" || asset->vehicle.definition=="interceptor" || asset->vehicle.definition=="ambulance")) {
                 lights_car=lights_car==car->id ? std::string() : car->id;
-                interaction_message=lights_car.empty() ? "Emergency lights off" : "Emergency lights ON - traffic, make way";
+                interaction_message=lights_car.empty() ? "Emergency lights off" :
+                    asset->vehicle.definition=="ambulance" ? "Lights and two-tone ON - traffic, make way" : "Emergency lights ON - traffic, make way";
                 interaction_remaining=2;
             }
         }
@@ -5420,13 +6570,16 @@ void Renderer::run() {
             const auto* asset=car ? vehicles.asset(verda_region,car->id) : nullptr;
             bool hitch=controls.hitch;
             static std::vector<int> hitch_touches;
-            if(asset && asset->vehicle.definition=="semi" && touch_ui) {
+            // (The same button for a trailer of the player's own: read by the motor trade's next frame.)
+            if(asset && (asset->vehicle.definition=="semi" || !tow_action.empty()) && touch_ui) {
                 std::vector<int> now;
                 const Vector2 spot{screen_width*.42F-150,screen_height-92.0F};
-                for(int i=0;i<GetTouchPointCount();++i) {
-                    now.push_back(GetTouchPointId(i));
-                    if(std::find(hitch_touches.begin(),hitch_touches.end(),GetTouchPointId(i))==hitch_touches.end() &&
-                       Vector2Distance(GetTouchPosition(i),spot)<46) hitch=true;
+                for(int i=0;i<outland::input::touch_count();++i) {
+                    now.push_back(outland::input::touch_id(i));
+                    if(std::find(hitch_touches.begin(),hitch_touches.end(),outland::input::touch_id(i))==hitch_touches.end() &&
+                       Vector2Distance(outland::input::touch_position(i),spot)<46) {
+                        if(asset->vehicle.definition=="semi") hitch=true; else tow_pressed=true;
+                    }
                 }
                 hitch_touches=now;
             }
@@ -5477,6 +6630,58 @@ void Renderer::run() {
         const double cars_t0=GetTime();
         vehicle_dirty|=vehicles.update(dt,driving_input,verda_region,{player.position.x,player.position.y-1,player.position.z},vehicle_paused);
         if(vehicles.events().crash>0) {gun_audio.crash(vehicles.events().crash);haptics.crash(vehicles.events().crash);}
+        // Stuck (off a bridge, in a ditch, wedged on a bank, a rig that can't climb out): after a
+        // few seconds of the pedal down and no way on, RELOAD / R puts it back on the nearest road,
+        // in its lane, facing the way it was going, the trailer hitched up behind it again.
+        if(const auto* car=vehicles.driver();car && !vehicle_paused) {
+            // (A boat is slow to get going, astern above all: she's stuck only on the bottom, or
+            // pinned dead still against something for twice as long.)
+            if(const auto* boat_state=vehicles.boat(car->id)) {
+                const bool pedal=std::abs(pedal_throttle)>.3F;
+                if(pedal && boat_state->grinding>.2F && std::abs(car->speed)<.4F) vehicle_stuck+=dt;
+                else if(pedal && std::abs(car->speed)<.15F) vehicle_stuck+=dt*.5F;
+                else vehicle_stuck=0;
+            } else if(std::abs(pedal_throttle)>.3F && std::abs(car->speed)<.8F) vehicle_stuck+=dt;
+            else if(std::abs(car->speed)>2.5F) vehicle_stuck=0;
+            const auto* stuck_asset=vehicles.asset(verda_region,car->id);
+            const auto* stuck_type=stuck_asset ? vehicles.definition(*stuck_asset) : nullptr;
+            if(vehicle_stuck>stuck_seconds && controls.reload && game_mode==game::GameMode::Explore && stuck_type && stuck_type->boat()) {
+                // Aground for good (or wedged against a quay): towed off into open water nearby,
+                // pointing the way she was.
+                const std::string id=car->id;
+                bool moved=false;
+                for(float r=8;r<=120 && !moved;r+=8)
+                    for(int k=0;k<16 && !moved;++k) {
+                        const float a=k*PI/8;
+                        const Vector3 p{car->position.x+std::sin(a)*r,world::layout::sea_level,car->position.z+std::cos(a)*r};
+                        if(vehicles.fits(verda_region,p,car->yaw,stuck_type->id)) moved=vehicles.place(verda_region,id,p,car->yaw);
+                    }
+                interaction_message=moved ? "Towed off into deeper water" : "Nowhere to tow her - try again in a moment";
+                interaction_remaining=3;
+                if(moved) {vehicle_stuck=0;vehicle_dirty=true;vehicle_renderer.reset_camera();}
+            } else if(vehicle_stuck>stuck_seconds && controls.reload && game_mode==game::GameMode::Explore) {
+                const world::roads::RoadGraph graph(verda_region);
+                const auto spot=graph.nearest(car->position);
+                bool moved=false;
+                if(spot.edge>=0) {
+                    const float heading=std::atan2(spot.direction.x,spot.direction.z)*RAD2DEG;
+                    const float way=std::abs(std::remainder(car->yaw-heading,360.0F))<=90 ? 1.0F : -1.0F;
+                    const Vector3 along=Vector3Scale(spot.direction,way);
+                    const Vector3 right{-along.z,0,along.x};
+                    const float yaw=std::atan2(along.x,along.z)*RAD2DEG,lane=spot.width*.25F;
+                    const std::string id=car->id;
+                    for(const int k:{0,1,-1,2,-2,3,-3,4,-4,6,-6}) {
+                        Vector3 p=Vector3Add(spot.point,Vector3Add(Vector3Scale(right,lane),Vector3Scale(along,9.0F*static_cast<float>(k))));
+                        p.y=vehicles.ground(p,p.y+60);
+                        if(!vehicles.fits(verda_region,p,yaw,id)) continue;
+                        if(vehicles.place(verda_region,id,p,yaw)) {freight.realign(id);moved=true;break;}
+                    }
+                }
+                interaction_message=moved ? "Back on the road" : "No room on the road here - try again in a moment";
+                interaction_remaining=3;
+                if(moved) {vehicle_stuck=0;vehicle_dirty=true;vehicle_renderer.reset_camera();}
+            }
+        } else vehicle_stuck=0;
         world_draw_stats().vehicles=world_draw_stats().vehicles*.9+(GetTime()-cars_t0)*1000*.1;
         if(driving){
             vehicle_orbit-=controls.look_x*80*dt+controls.look_dx*RAD2DEG;
@@ -5642,6 +6847,8 @@ void Renderer::run() {
                     game::life::TalkContext talk;
                     talk.met=acquaintances.met(verdan->id);talk.night=island_life.clock().night();
                     talk.frightened=resident->fear>30;talk.activity=resident->activity;
+                    if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free)
+                        talk.remark=game::campaign::remark(chapter_progress(),static_cast<std::uint32_t>(std::hash<std::string>{}(verdan->id)+island_life.clock().day()));
                     chief_line=game::life::verdan_says(*verdan,talk);chief_line_time=9;
                     if(!talk.frightened && acquaintances.talked(verdan->id)) {
                         interaction_message=verdan->first_name+" calls you a friend now";
@@ -5668,6 +6875,9 @@ void Renderer::run() {
                         }
                         default: small="Quiet, thank God. Long may it last.";break;
                     }
+                    // Half the time, in free play: what they know you for (the life you're building).
+                    if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free && (resident->id+day)%2==0)
+                        if(auto known=game::campaign::remark(chapter_progress(),static_cast<std::uint32_t>(resident->id*7+day));!known.empty()) small=std::move(known);
                     const std::string town=resident->settlement>=0 && resident->settlement<static_cast<int>(verda_region.settlements().size()) ?
                         verda_region.settlements()[static_cast<std::size_t>(resident->settlement)].id : std::string();
                     chief_line=resident->first_name+" "+resident->family_name+": \""+gossip.tell(clock.minutes,town,static_cast<std::uint32_t>(resident->id*31+day),small)+"\"";
@@ -5690,6 +6900,190 @@ void Renderer::run() {
                     }
                 }
             } else stand_seat.on=false;
+            // Fishing from a boat: she lies where she stopped, the angler at her rail on the side the
+            // cast goes (turn the view to fish the other side). Throttle or steering puts the rod
+            // away and she's under way; JUMP goes over the side.
+            if(boat_fish) {
+                const auto* car=vehicles.driver();
+                const auto* a=car ? vehicles.asset(verda_region,car->id) : nullptr;
+                const auto* d=a ? vehicles.definition(*a) : nullptr;
+                namespace F=game::fishing;
+                if(!d || !d->boat() || !fishing.active() || !player_health.alive() || loot_session.inventory().count("fishing_rod")<=0) {
+                    boat_fish=false;fishing.stop();
+                } else if(std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F) {
+                    boat_fish=false;fishing.stop();
+                    interaction_message="Rod away - under way";interaction_remaining=2;
+                } else if(controls.jump) {
+                    boat_fish=false;fishing.stop();
+                    Vector3 out{};
+                    if(vehicles.exit(verda_region,out,true)) {
+                        player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
+                        interaction_message="Over the side";interaction_remaining=2;
+                    }
+                } else {
+                    if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) {
+                        const Vector3 look=Vector3Subtract(camera.target,camera.position);
+                        if(std::hypot(look.x,look.z)>.01F) fish_yaw=std::atan2(look.x,look.z);
+                    }
+                    const float turn=a->rotation_y*DEG2RAD;
+                    const Vector3 right{std::cos(turn),0,-std::sin(turn)},fore{std::sin(turn),0,std::cos(turn)};
+                    const float side=std::sin(fish_yaw)*right.x+std::cos(fish_yaw)*right.z>=0 ? 1.0F : -1.0F;
+                    // Where to stand: the trawler's afterdeck by the bulwark, the dinghy forward of
+                    // the helm seat, the rowing boat between the thwarts.
+                    float lx=side*.3F,lz=.3F,drop=.5F;
+                    if(d->length>8) {lx=side*1.4F;lz=-3.4F;drop=.8F;}
+                    else if(d->id=="boat_dinghy") {lx=side*.35F;lz=-.4F;drop=.55F;}
+                    const Vector3 seat=vehicles.seat(verda_region);
+                    boat_fish_at={a->position.x+right.x*lx+fore.x*lz,seat.y-drop+1.0F,a->position.z+right.z*lx+fore.z*lz};
+                    player.position=boat_fish_at;
+                    player.vertical_velocity=0;
+                }
+            }
+            // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
+            // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
+            if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive() && !swimming &&
+               !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open) {
+                const bool rod=loot_session.inventory().count("fishing_rod")>0;
+                const Vector3 ahead{std::sin(player.yaw),0,std::cos(player.yaw)};
+                if(fishing.active()) {
+                    if((controls.interact && !home_used) || std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F || controls.jump || !rod) {
+                        if(controls.interact && !home_used) {home_used=true;input_system.player().interact=false;}
+                        fishing.stop();
+                        interaction_message="Rod away";interaction_remaining=1.5F;
+                    }
+                } else if(controls.interact && !home_used && rod &&
+                          vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})<0) {   // (a boat alongside: USE boards her)
+                    const float feet_y=player.position.y-1.0F;
+                    bool water=false;
+                    for(float d=4;d<=30 && !water;d+=2) water=fish_water_at(player.position.x+ahead.x*d,player.position.z+ahead.z*d,feet_y);
+                    // Only at the edge: no long walk to the sea behind the reach of a cast.
+                    if(water && !fish_water_at(player.position.x,player.position.z,feet_y)) {
+                        fishing.start();fish_yaw=player.yaw;
+                        home_used=true;input_system.player().interact=false;
+                        interaction_message=touch_ui ? "Rod out - hold FIRE to wind up, let go to cast" : "Rod out - hold FIRE to wind up, let go to cast. USE puts it away";
+                        interaction_remaining=4;
+                    }
+                }
+            } else if(fishing.active() && !boat_fish) fishing.stop();
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_BOAT=boat_dinghy: once the game is up, that boat in the first free slip at
+            // Suda Haveno's marina, the player at her helm (to check the boats on the water).
+            if(static const char* dev_boat=std::getenv("OUTLAND_DEV_BOAT");dev_boat && GetTime()>90 && (!vehicles.driver() || std::getenv("OUTLAND_DEV_BOAT_AT"))) {
+                const std::string type=dev_boat;dev_boat=nullptr;
+                // (Out of whatever the player was driving first: OUTLAND_DEV_DRIVE and a boat together.)
+                if(Vector3 out{};vehicles.driver()) vehicles.exit(verda_region,out,true);
+                const auto& yard=world::marina::marinas[0];
+                const auto* def=vehicles.registry().find(type);
+                // OUTLAND_DEV_BOAT_AT="x,z,yaw": out at sea there instead (to try fishing from her).
+                if(const char* at=std::getenv("OUTLAND_DEV_BOAT_AT"); at && def) {
+                    float x=0,z=0,yaw=0;
+                    if(std::sscanf(at,"%f,%f,%f",&x,&z,&yaw)==3) {
+                        const Vector3 p{x,world::layout::sea_level,z};
+                        if(vehicles.spawn(verda_region,p,yaw,type)) {
+                            const auto id=vehicles.last_spawned();
+                            vehicles.place(verda_region,id,p,yaw);
+                            const int index=vehicles.find(id);
+                            TraceLog(LOG_INFO,"OUTLAND_DEV_BOAT_AT: %s entered %d",type.c_str(),index>=0 && vehicles.enter(verda_region,index,p) ? 1 : 0);
+                            // (OUTLAND_DEV_OWN=1: and she's the player's own - to winch her onto a trailer.)
+                            if(const char* own=std::getenv("OUTLAND_DEV_OWN"); own && *own=='1') {
+                                game::autos::OwnedCar c;
+                                c.definition=type;c.vehicle=id;c.at=p;c.yaw=yaw;
+                                if(auto* a=vehicles.asset(verda_region,id)) a->vehicle.marker="owned_"+id;
+                                owned_cars.push_back(c);
+                            }
+                        }
+                    }
+                    def=nullptr;
+                }
+                for(int slip=0;def && slip<yard.slips();++slip) {
+                    const Vector3 berth=yard.berth(slip,def->length);
+                    const float yaw=yard.berth_yaw(slip);
+                    if(!vehicles.fits(verda_region,berth,yaw,type)) continue;
+                    if(!vehicles.spawn(verda_region,berth,yaw,type)) continue;
+                    const auto id=vehicles.last_spawned();
+                    vehicles.place(verda_region,id,berth,yaw);
+                    const int index=vehicles.find(id);
+                    // (The helm is taken from her side: wherever the player was left standing.)
+                    const Vector3 feet{berth.x,berth.y,berth.z};
+                    TraceLog(LOG_INFO,"OUTLAND_DEV_BOAT: %s at %.0f,%.0f entered %d",type.c_str(),berth.x,berth.z,index>=0 && vehicles.enter(verda_region,index,feet) ? 1 : 0);
+                    break;
+                }
+            }
+            // OUTLAND_DEV_HOLD=1: a tuna and a cod in the boat's fish hold (to try selling the catch).
+            if(static bool dev_hold=[]{const char* v=std::getenv("OUTLAND_DEV_HOLD");return v && *v=='1';}();dev_hold) {
+                dev_hold=false;
+                // (In the hold of the first boat of yours lying in a Suda slip, or the first boat at all.)
+                std::string boat;
+                for(const auto& c:owned_cars) if(const auto* a=c.stored.empty() ? vehicles.asset(verda_region,c.vehicle) : nullptr;
+                                                 a && world::marina::marinas[0].slip_at(a->position)>=0) {boat=c.vehicle;break;}
+                if(!boat.empty()) fish_holds[boat]={{game::fishing::Species::Tinuso,120},{game::fishing::Species::Moruo,6}};
+                TraceLog(LOG_INFO,"OUTLAND_DEV_HOLD: %s",boat.c_str());
+            }
+            // OUTLAND_DEV_FISH=1: a rod and bait in the bag, and the rod out once standing still
+            // (to check the pose and the HUD).
+            if(static bool dev_fish=[]{const char* v=std::getenv("OUTLAND_DEV_FISH");return v && *v=='1';}();dev_fish && GetTime()>90) {
+                dev_fish=false;
+                const int rods=loot_session.edit_inventory().add(item_registry,"fishing_rod",1);
+                const int baits=loot_session.edit_inventory().add(item_registry,"bait",10);
+                TraceLog(LOG_INFO,"OUTLAND_DEV_FISH: rod %d, bait %d",rods,baits);
+                loot_session.changed();
+                if(!vehicles.driver()) {fishing.start();fish_yaw=player.yaw;}
+            }
+#endif
+            if(fishing.active()) {
+                namespace F=game::fishing;
+                const bool fire=controls.fire && !creator_active && !inventory_open;
+                const F::Input in{fire,fire && !fish_fire_was};
+                fish_fire_was=fire;
+                const int hour=static_cast<int>(island_life.empty() ? 12.0F : island_life.clock().hour());
+                if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) fish_yaw=player.yaw;
+                const auto event=fishing.update(dt,in,fish_water,hour,loot_session.inventory().count("bait")>0,fish_rng);
+                if(event==F::Event::Bite || event==F::Event::Hooked || event==F::Event::Landed || event==F::Event::Snapped || event==F::Event::Escaped || event==F::Event::Missed)
+                    TraceLog(LOG_INFO,"OUTLAND fishing: event %d (%s %.1f kg)",static_cast<int>(event),F::info(fishing.last_catch().species).name,fishing.last_catch().kg);
+                const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
+                switch(event) {
+                    case F::Event::Cast:
+                        if(fishing.baited()) {loot_session.edit_inventory().remove("bait",1);loot_session.changed();}
+                        break;
+                    case F::Event::Splash: {
+                        const float x=player.position.x+ahead.x*fishing.cast_distance(),z=player.position.z+ahead.z*fishing.cast_distance();
+                        if(!fish_water_at(x,z,player.position.y-1.0F)) {fishing.fail("It landed on dry ground - face the water");interaction_message=fishing.note();interaction_remaining=2.5F;}
+                        else {
+                            fish_water=boat_fish ? fish_sea_kind(x,z,player.position.y-1.0F) : fish_water_kind(x,z,player.position.y-1.0F);
+                            TraceLog(LOG_INFO,"OUTLAND fishing: the float in the %s at %.0f %.0f",F::water_name(fish_water),x,z);
+                        }
+                        break;
+                    }
+                    case F::Event::Bite: haptics.hit_taken(3);break;
+                    case F::Event::Hooked:
+                        haptics.hit_taken(8);
+                        interaction_message=F::info(fishing.last_catch().species).heavy>=.4F ?
+                            "Something BIG! Let go when it surges, reel when it rests - it tires" : "Hooked! Hold FIRE to reel - ease off when the line's tight";
+                        interaction_remaining=4;break;
+                    case F::Event::Missed: case F::Event::Snapped: case F::Event::Escaped:
+                        if(event==F::Event::Snapped) haptics.hit_taken(14);
+                        interaction_message=F::event_text(event);interaction_remaining=3;break;
+                    case F::Event::Landed: {
+                        const auto& fish=fishing.last_catch();
+                        const auto& kind=F::info(fish.species);
+                        const bool best=fish_journal.record(fish);
+                        // From a boat: into her hold if it has room, else the bag.
+                        bool kept=false,held=false;
+                        if(const auto* boat=boat_fish ? vehicles.driver() : nullptr;
+                           boat && hold_used(boat->id)+game::fishing::hold_space(fish.species)<=hold_room_of(boat->id)) {
+                            fish_holds[boat->id].push_back({fish.species,fish.kg});held=true;
+                        } else if(kind.heavy<.4F || !boat_fish) kept=loot_session.edit_inventory().add(item_registry,kind.item,1)>0;
+                        if(kept) loot_session.changed();
+                        haptics.hit_given(false);
+                        interaction_message=TextFormat("%s (%s) - %.1f kg%s%s",kind.name,kind.english,fish.kg,
+                            fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",
+                            held ? "  - in the hold" : kept ? "" : boat_fish ? "  - no room in the hold or the bag, it went back" : "  - no room in the bag, it went back");
+                        interaction_remaining=4;
+                        break;
+                    }
+                    default: break;
+                }
+            } else fish_fire_was=controls.fire;
             // Its parking bay: the owner's; anyone else is told it's private.
             if(garage_here && game::rules_for(game_mode).civilian_life) {
                 const auto* car=vehicles.driver();
@@ -5734,7 +7128,7 @@ void Renderer::run() {
             }
             was_in_home=home_here;
             if(controls.interact && !home_used && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() && vehicles.nearest(verda_region,loot_feet)<0 &&
-               prison_until<0 && booking.stage<0){
+               prison_until<0 && booking.stage<0 && !(gate_pickup.active && Vector3Distance(loot_feet,gate_pickup.at)<4.5F)){
                 interaction_message=loot_session.interact(loot_feet,weapons,reachable_pickup);interaction_remaining=2.5F;
                 if(interaction_message.starts_with("Picked up")) gun_audio.pickup();
             }
@@ -5796,11 +7190,11 @@ void Renderer::run() {
             static std::vector<int> touches_before;
             std::vector<int> touches_now;
             const Vector2 dial{screen_width*.42F,screen_height-92.0F};
-            for(int i=0;i<GetTouchPointCount();++i) {
-                const int id=GetTouchPointId(i);
+            for(int i=0;i<outland::input::touch_count();++i) {
+                const int id=outland::input::touch_id(i);
                 touches_now.push_back(id);
                 if(std::find(touches_before.begin(),touches_before.end(),id)==touches_before.end() &&
-                   Vector2Distance(GetTouchPosition(i),dial)<70) vehicle_renderer.set_cab(!vehicle_renderer.cab());
+                   Vector2Distance(outland::input::touch_position(i),dial)<70) vehicle_renderer.set_cab(!vehicle_renderer.cab());
             }
             touches_before=std::move(touches_now);
         }
@@ -5918,7 +7312,7 @@ void Renderer::run() {
         creator_flying=creator_active && creator_controller.state().flying;
 #endif
         const Vector3 position_before_move=player.position;
-        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
+        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):swimming ? walk_speed * .5F : player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
                             controls.sprint ? sprint_speed : walk_speed;
 
         Vector3 movement =
@@ -5989,7 +7383,27 @@ void Renderer::run() {
         // is aligned with and facing a valid window.
 
         bool vaulted = false;
-        if (!driving && !creator_flying && controls.jump && player.grounded) {
+        // The sea: whatever is under the water, a body floats with its feet swim_depth down.
+        const auto swim_floor=[&](float ground) {
+            return verda_region.coastal_layout() ? std::max(ground,world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth) : ground;
+        };
+        // Swimming, JUMP climbs out onto a quay, a jetty or the breakwater in front (a ladder's
+        // height at most), else it's a kick and nothing more.
+        const bool kicking=swimming;   // (in the water JUMP never jumps)
+        if (swimming && !driving && !creator_flying && controls.jump) {
+            for (const float reach : {.8F, 1.3F, 1.9F}) {
+                const Vector3 at{player.position.x+forward.x*reach,0,player.position.z+forward.z*reach};
+                const float top=world::layout::sea_level+4.6F;
+                const float floor=world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region,.5F);
+                if (!std::isfinite(floor) || floor<world::layout::sea_level+.15F) continue;
+                if (world::physics::WorldCollision::body_blocked({at.x,floor+1,at.z},floor,verda_region,.4F)) continue;
+                player.position={at.x,floor+1.0F,at.z};
+                player.vertical_velocity=0;player.grounded=true;swimming=false;
+                interaction_message="You climb out";interaction_remaining=1.5F;
+                break;
+            }
+        }
+        if (!driving && !creator_flying && controls.jump && player.grounded && !kicking) {
             Vector3 vault_landing{};
 
             const Vector3 vault_forward{
@@ -6044,11 +7458,11 @@ void Renderer::run() {
         if (!creator_flying && player.grounded) {
             // Terrain, model floors and stairs (up to a 0.5 m step). Walking off a floor falls.
             const float ground =
-                world::physics::WorldCollision::ground_height(
+                swim_floor(world::physics::WorldCollision::ground_height(
                     player.position,
                     player.position.y - 1.0F,
                     verda_region
-                );
+                ));
             if (player.position.y - 1.0F - ground > 0.6F) {
                 player.grounded = false;
                 player.vertical_velocity = 0.0F;
@@ -6075,7 +7489,7 @@ void Renderer::run() {
 
         if (
             !creator_flying && controls.jump && !vaulted &&
-            player.grounded
+            player.grounded && !kicking
         ) {
             player.vertical_velocity =
                 jump_speed;
@@ -6094,12 +7508,12 @@ void Renderer::run() {
                 dt;
 
             const float terrain_ground =
-                world::physics::WorldCollision::ground_height(
+                swim_floor(world::physics::WorldCollision::ground_height(
                     player.position,
                     player.position.y - 1.0F,
                     verda_region,
                     0.25F
-                );
+                ));
 
             const float player_ground_y =
                 terrain_ground + 1.0F;
@@ -6111,9 +7525,13 @@ void Renderer::run() {
                 player.position.y =
                     player_ground_y;
 
-                // A hard landing thuds and is felt.
-                gun_audio.land(-player.vertical_velocity);
-                haptics.land(-player.vertical_velocity);
+                // A hard landing thuds and is felt (in the water, a splash).
+                if (player.position.y - 1.0F > world::layout::sea_level - game::vehicles::VehicleSystem::swim_depth + .05F || !verda_region.coastal_layout()) {
+                    gun_audio.land(-player.vertical_velocity);
+                    haptics.land(-player.vertical_velocity);
+                } else if (-player.vertical_velocity > 4) {
+                    interaction_message="Splash!";interaction_remaining=1.2F;
+                }
 
                 player.vertical_velocity =
                     0.0F;
@@ -6123,6 +7541,18 @@ void Renderer::run() {
             }
         }
 
+        // Swimming: afloat in water over the feet's depth, not in a boat.
+        {
+            const bool was=swimming;
+            swimming=verda_region.coastal_layout() && !vehicles.driver() && !creator_flying && player.grounded &&
+                     player.position.y-1.0F<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth+.05F &&
+                     world::physics::WorldCollision::ground_height(player.position,player.position.y-1.0F,verda_region)<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth;
+            if(swimming && !was && swim_hint<=0) {
+                interaction_message=touch_ui ? "Swimming - JUMP at a quay or a ladder to climb out" : "Swimming - SPACE at a quay or a ladder to climb out";
+                interaction_remaining=4;swim_hint=60;
+            }
+            swim_hint=std::max(0.0F,swim_hint-dt);
+        }
         // Sitting in the stands at a ballpark: stay put (look round as you like).
         if(stand_seat.on) {player.position={stand_seat.at.x,stand_seat.at.y+.55F,stand_seat.at.z};player.vertical_velocity=0;player.grounded=true;}
 #ifdef OUTLAND_DEV_TOOLS
@@ -6131,7 +7561,7 @@ void Renderer::run() {
             player.vertical_velocity=0;player.grounded=false;player.third_person=false;
         }
 #endif
-        if(vehicles.driver()){player.position=Vector3Add(vehicles.seat(verda_region),{0,1,0});player.vertical_velocity=0;player.grounded=false;}
+        if(vehicles.driver()){player.position=boat_fish ? boat_fish_at : Vector3Add(vehicles.seat(verda_region),{0,1,0});player.vertical_velocity=0;player.grounded=false;}
         // ====================================================
         // THE DROP: aboard, in freefall, under the canopy
         // ====================================================
@@ -6243,10 +7673,31 @@ void Renderer::run() {
             const float distance = 3.6F; // over the right shoulder, as PUBG and Fortnite frame it
             camera.position = Vector3Add(Vector3Subtract(head_position, Vector3Scale(look_direction,distance)),
                 Vector3Add(Vector3Scale(gun_right,-.7F), {0,.7F,0}));
-            const auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            if (obstruction.hit()) {
+                // Under an awning or a doorway's lintel: at shoulder height the way back is often clear.
+                // (Pulled in along the high line instead, the camera ended up nose to the shop's sign.)
+                const Vector3 low=Vector3Add(Vector3Subtract(head_position,Vector3Scale(look_direction,distance)),
+                    Vector3Add(Vector3Scale(gun_right,-.7F),{0,-.15F,0}));
+                const auto low_hit=combat_world.trace_segment(head_position,low,false,false);
+                if(!low_hit.hit() || low_hit.fraction>obstruction.fraction+.15F) {camera.position=low;obstruction=low_hit;}
+            }
             if (obstruction.hit()) {
                 camera.position=Vector3Lerp(head_position,camera.position,
                     std::max(0.0F,obstruction.fraction-.08F));
+            }
+            // Shop signs are boards on the facade, not in the collision: the camera stops in front of
+            // one instead of going through it (inside a shop, it showed the sign's back from 30 cm).
+            for(const auto& sign:sign_renderer.signage().signs) {
+                if(Vector3DistanceSqr(sign.position,head_position)>12*12) continue;
+                const Vector3 n{std::sin(sign.yaw),0,std::cos(sign.yaw)},side{n.z,0,-n.x};
+                const float d0=Vector3DotProduct(Vector3Subtract(head_position,sign.position),n);
+                const float d1=Vector3DotProduct(Vector3Subtract(camera.position,sign.position),n);
+                if((d0>0)==(d1>0) || std::abs(d0-d1)<1e-4F) continue;
+                const float t=d0/(d0-d1);
+                const Vector3 q=Vector3Lerp(head_position,camera.position,t);
+                if(std::abs(Vector3DotProduct(Vector3Subtract(q,sign.position),side))>sign.max_width*.5F+.3F || std::abs(q.y-sign.position.y)>1.2F) continue;
+                camera.position=Vector3Lerp(head_position,camera.position,std::max(0.0F,t-.12F));
             }
             camera.target=Vector3Add(head_position,Vector3Scale(look_direction,25.0F));
             if(ads_view_blend>0) {
@@ -6349,9 +7800,16 @@ void Renderer::run() {
         {
             // A rig's trailer: the camera rides over it.
             float trailer=0;
-            if(const auto* v=vehicles.driver())
+            // (Only one it is towing: a dropped trailer left behind used to drag the camera back
+            // to it, further and further as the rig drove away.)
+            if(const auto* v=vehicles.driver();v && freight.hitched(v->id))
                 for(const auto& t:freight.trailers())
-                    if(t.vehicle==v->id) trailer=Vector3Distance({t.centre.x,0,t.centre.z},{v->position.x,0,v->position.z})*1.6F;
+                    if(t.vehicle==v->id) trailer=std::min(Vector3Distance({t.centre.x,0,t.centre.z},{v->position.x,0,v->position.z}),12.0F)*1.6F;
+            if(const auto* v=vehicles.driver())
+                if(const int i=towing.hitched_to(v->id);i>=0) {
+                    const auto c=game::towing::pose(towing.trailers()[static_cast<std::size_t>(i)]).centre;
+                    trailer=std::min(Vector3Distance({c.x,0,c.z},{v->position.x,0,v->position.z}),9.0F)*1.4F;
+                }
             vehicle_renderer.set_trailer(trailer);
         }
         if(vehicles.driver())vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world);
@@ -6361,6 +7819,7 @@ void Renderer::run() {
 
 #ifdef OUTLAND_DEV_TOOLS
         {
+            if(!creator_active) input_system.set_arrows_reserved(false);
             if (creator_active) {
                 const bool desktop_build=!touch_ui && mouse_captured && !creator_touch_ui.inventory_open() && !dev_modal && IsWindowFocused();
                 creator_controller.update(
@@ -6463,8 +7922,35 @@ void Renderer::run() {
                     if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && creator_controller.select_target(verda_region,aim.position,aim.direction))
                         desktop_edit=creator_session.edit(verda_region,[&]{return creator_controller.delete_selected(verda_region);});
                     // Keep the thing under the crosshair outlined, so a left click is no surprise.
-                    if(!desktop_edit) creator_controller.select_target(verda_region,aim.position,aim.direction);
+                    // (The inspector holds on to what it shows until the mouse moves, so sliding one
+                    // of two things in the same place doesn't jump to the other.)
+                    const bool held=builder_inspect && creator_controller.selection().valid() && Vector2Length(GetMouseDelta())<.5F;
+                    if(!desktop_edit) {if(!held) creator_controller.select_target(verda_region,aim.position,aim.direction);}
                     else creator_controller.clear_selection();
+                    // The inspector: I shows what the crosshair is on; the arrows slide it (the way
+                    // you face), PAGE UP / DOWN lift it, , and . turn it. ALT: bigger steps.
+                    if(IsKeyPressed(KEY_I)) builder_inspect=!builder_inspect;
+                    input_system.set_arrows_reserved(builder_inspect && creator_controller.selection().valid());
+                    if(builder_inspect && creator_controller.selection().valid()) {
+                        const bool big=IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);   // (SHIFT flies down)
+                        const float step=big ? 1.0F : .1F;
+                        Vector3 forward{camera_direction.x,0,camera_direction.z};
+                        if(std::fabs(forward.x)>std::fabs(forward.z)) forward={forward.x>0 ? 1.0F : -1.0F,0,0};
+                        else forward={0,0,forward.z>0 ? 1.0F : -1.0F};
+                        const Vector3 right{-forward.z,0,forward.x};
+                        Vector3 by{};
+                        if(IsKeyPressed(KEY_UP)) by=Vector3Scale(forward,step);
+                        if(IsKeyPressed(KEY_DOWN)) by=Vector3Scale(forward,-step);
+                        if(IsKeyPressed(KEY_RIGHT)) by=Vector3Scale(right,-step);
+                        if(IsKeyPressed(KEY_LEFT)) by=Vector3Scale(right,step);
+                        if(IsKeyPressed(KEY_PAGE_UP)) by.y=step;
+                        if(IsKeyPressed(KEY_PAGE_DOWN)) by.y=-step;
+                        bool changed=false;
+                        if(Vector3Length(by)>0) changed=creator_session.edit(verda_region,[&]{return creator_controller.nudge_selected(verda_region,by);});
+                        const float turn=IsKeyPressed(KEY_PERIOD) ? 1.0F : IsKeyPressed(KEY_COMMA) ? -1.0F : 0.0F;
+                        if(turn!=0) changed=creator_session.edit(verda_region,[&]{return creator_controller.rotate_selected(verda_region,turn*(big ? 45.0F : 5.0F));});
+                        if(changed) {foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();}
+                    }
                     if(desktop_edit) {foliage_system.invalidate();world::physics::WorldCollision::invalidate_index();}
                 }
 
@@ -6601,7 +8087,7 @@ void Renderer::run() {
         }
         if (!controls.fire) trigger_ready=true;
         game::combat::WeaponInput weapon_input;
-        weapon_input.fire=controls.fire && trigger_ready && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
+        weapon_input.fire=controls.fire && trigger_ready && !fishing.active() && !swimming && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
@@ -6815,6 +8301,7 @@ void Renderer::run() {
         }
         if(freight.running()) freight.update(vehicle_paused ? 0.0F : dt,verda_region,vehicles,Vector3Subtract(player.position,{0,1,0}),&npcs,&ranches);
         freight.follow_trailers(verda_region,vehicles);
+        towing.follow(verda_region,vehicles);
         if(pizza_fleet.running()) pizza_fleet.update(vehicle_paused ? 0.0F : dt,verda_region,vehicles,Vector3Subtract(player.position,{0,1,0}),&npcs,pizza_world);
         if(bus_line.running()) {
             bus_line.update(vehicle_paused ? 0.0F : dt,verda_region,vehicles,Vector3Subtract(player.position,{0,1,0}),&npcs);
@@ -7013,7 +8500,10 @@ void Renderer::run() {
             if(busted && game_mode==game::GameMode::Explore && !career_path.empty() && prison_until<0 && booking.stage<0 && player_health.alive()) {
                 // Busted: cuffed, into the back of a police car, and off to the state prison (a fade),
                 // then the booking photo. The sentence starts once the photo is taken.
+                const bool first_stay=career.state().inmate==0;
                 booking={0,0,career.jailed()+hit_and_run.busted()};   // a hit and run is mandatory time
+                if(first_stay) career.cigarettes()+=4;   // what was in your pockets
+                contraband.released();shakedown_wait=game::law::shakedown_max;deal_pick=0;
                 stats.busted();
                 if(backup.active()) backup.dismiss(br_bots,match_time);
                 Vector3 exit{};
@@ -7064,26 +8554,39 @@ void Renderer::run() {
                 if(!player_health.alive()) prison_until=-1;
                 else if(match_time>=prison_until) {
                     // Out the gate, free.
-                    const Vector3 out=prison_at(0,-46);
+                    const Vector3 out=prison_at(world::prison::release.x,world::prison::release.y);
                     player.position={out.x,out.y+1,out.z};player.vertical_velocity=0;
                     prison_until=-1;
                     career.released();
+                    contraband.released();   // nothing but cigarettes leaves with you
                     interaction_message=career.message();interaction_remaining=5;
-                    // The campaign: Uncle Ron comes for the player - the first time, and only then.
-                    if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free && !campaign.kicked_out) {
-                        if(!campaign.picked_up) {
-                            campaign.picked_up=true;
-                            const bool gang=career.state().side==game::career::Side::Gang;
-                            const Vector3 ron=floor_at(prison_at(2.2F,-48));
-                            place_ron(ron,facing(ron,out));
-                            park_ron_truck(floor_at(prison_at(-4,-52)),world::layout::prison_yaw+90);
-                            const auto& pickup=game::campaign::Story::pickup_lines(gang);
-                            ron_pending.assign(pickup.begin(),pickup.end());ron_pending_home=true;
-                            if(gang) {campaign.ultimatum=true;campaign.ultimatum_left=game::campaign::Story::ultimatum_seconds;}
-                            interaction_message="Uncle Ron is waiting at the gate";interaction_remaining=4;
-                        } else {
-                            interaction_message="Nobody at the gate this time. Uncle Ron said he wouldn't come again";interaction_remaining=5;
+                    // Someone at the gate: your gang (Uncle Dario for La Verda Mano), or else Uncle Ron -
+                    // every time.
+                    const bool in_gang=career.state().side==game::career::Side::Gang && career.state().gang>=0;
+                    const bool campaign_free=!campaign_path.empty() && story.stage()==game::campaign::Stage::Free;
+                    if(in_gang) {
+                        const int g=career.state().gang;
+                        const bool dario=g==0 && !campaign_path.empty();
+                        start_gate_pickup(g,dario,out);
+                        interaction_message=dario ? std::string("Uncle Dario is waiting at the gate") :
+                            std::string(game::mafia::gangs[static_cast<std::size_t>(std::clamp(g,0,4))].name)+"'s car is waiting at the gate";
+                        interaction_remaining=4;
+                        // Uncle Ron hears who collected the player: the ultimatum (if he hasn't put it already).
+                        if(campaign_free && !campaign.ultimatum && !campaign.kicked_out) {
+                            campaign.ultimatum=true;campaign.ultimatum_left=game::campaign::Story::ultimatum_seconds;
+                            const auto& lines=game::campaign::Story::ultimatum_lines();
+                            if(!ron_pending_home) ron_pending.assign(lines.begin(),lines.end());
+                            chief_line="Uncle Ron (phone): \"They told me who came to the gate for you. Come home. We need to talk.\"";chief_line_time=8;
                         }
+                    } else if(campaign_free) {
+                        const bool again=campaign.picked_up;
+                        campaign.picked_up=true;
+                        const Vector3 ron=floor_at(prison_at(2.2F,-53));
+                        place_ron(ron,facing(ron,out));
+                        park_ron_truck(floor_at(prison_at(-4,-57)),world::layout::prison_yaw+90);
+                        const auto& pickup=game::campaign::Story::pickup_lines(again);
+                        ron_pending.assign(pickup.begin(),pickup.end());ron_pending_home=true;
+                        interaction_message="Uncle Ron is waiting at the gate";interaction_remaining=4;
                     }
                 } else if(booking.stage!=4 && (!inside_prison(feet) || vehicles.driver() || (in_shu && Vector3Distance(feet,prison_cell(true))>3.4F))) {
                     Vector3 exit{};
@@ -7095,8 +8598,42 @@ void Renderer::run() {
                     // The bunk: sleep off the sentence. The snitch: a shank, and the SHU.
                     const int snitch=prison_yard.snitch();
                     const auto* mark=snitch>=0 ? prison_yard.find(snitch) : nullptr;
-                    if(Vector3Distance(feet,prison_bunk(in_shu))<2.2F) {
+                    if(escape_route>=0 && escape_fade<0) {   // give it up
+                        escape_route=-1;input_system.player().interact=false;
+                        interaction_message="You leave it - for now";interaction_remaining=3;
+                    } else if(escape_route>=0) {
+                        input_system.player().interact=false;
+                    } else if(!in_shu && at_drain(feet)) {
+                        input_system.player().interact=false;
+                        if(contraband.file>0) {escape_route=0;escape_t=0;workout_station=-1;}
+                        else {interaction_message="The drain's grate is bolted down. A file would take care of the bolts";interaction_remaining=4;}
+                    } else if(!in_shu && at_hamper(feet)) {
+                        input_system.player().interact=false;
+                        if(game::law::escape::truck_in(prison_hour())) {escape_route=1;escape_t=0;workout_station=-1;}
+                        else {interaction_message="The laundry truck only calls in the day (8:00-17:00)";interaction_remaining=4;}
+                    } else if(workout_station>=0) {   // stop the set early
+                        workout_station=-1;input_system.player().interact=false;
+                        interaction_message="You rack the weight. Finish a set to build strength";interaction_remaining=3;
+                    } else if(Vector3Distance(feet,prison_bunk(in_shu))<2.2F) {
                         sleep_fade=0;input_system.player().interact=false;
+                    } else if(!in_shu && near_dealer(feet)) {
+                        const auto& deal=game::law::deals[deal_pick%game::law::deals.size()];
+                        auto& wallet=loot_session.economy();
+                        input_system.player().interact=false;
+                        if(contraband.buy(deal,career.cigarettes(),wallet.money)) {
+                            if(deal.kroner>0) loot_session.changed();
+                            if(deal.goods==game::law::Goods::Painkillers) player_health.heal(game::law::painkillers_heal);
+                            interaction_message=std::string("\"Pleasure.\" You got ")+deal.name+
+                                (deal.goods==game::law::Goods::Shank || deal.goods==game::law::Goods::File ? ". Contraband: stash it before a shakedown" : "");
+                        } else interaction_message=deal.kroner>0 ? "\"Your books are empty, friend.\" Not enough kronoj" : "\"Come back with cigarettes.\"";
+                        interaction_remaining=4;
+                    } else if(!in_shu && at_shelf(feet) && (contraband.carrying() || contraband.stashed())) {
+                        input_system.player().interact=false;
+                        if(contraband.carrying()) {contraband.stash();interaction_message="Stashed on the shelf, behind the soap";}
+                        else {contraband.take();interaction_message="You take it off the shelf";}
+                        interaction_remaining=3;
+                    } else if(const int station=in_shu || prison_yard.player_fighting() ? -1 : prison_station(feet);station>=0) {
+                        workout_station=station;workout_t=0;input_system.player().interact=false;
                     } else if(mark && career.state().side==game::career::Side::Gang && !in_shu &&
                               Vector3Distance(feet,prison_yard.world(*mark))<2.6F) {
                         input_system.player().interact=false;
@@ -7111,6 +8648,19 @@ void Renderer::run() {
                     }
                 }
 #ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_JAIL=x,z: once the talk is done, at that spot in the prison's frame, and a
+                // yard fight soon after (to look at the yard's life).
+                if(const char* dev=std::getenv("OUTLAND_DEV_JAIL");dev && std::strchr(dev,',') && inside_line>=inside_lines.size() && !in_shu)
+                    if(static bool placed=false;!placed) {
+                        float x=0,z=0;
+                        if(std::sscanf(dev,"%f,%f",&x,&z)==2) {
+                            const Vector3 at=prison_at(x,z);
+                            player.position={at.x,at.y+1,at.z};player.vertical_velocity=0;
+                            player.yaw=world::layout::prison_yaw*DEG2RAD;
+                            prison_yard.fight_in(4);
+                        }
+                        placed=true;
+                    }
                 // OUTLAND_DEV_SHANK=1: once the talk is done, beside the snitch (to look at the shanking and the SHU).
                 if(const char* dev=std::getenv("OUTLAND_DEV_SHANK");dev && *dev && inside_line>=inside_lines.size() && !in_shu)
                     if(static bool moved=false;!moved) if(const auto* mark=prison_yard.snitch()>=0 ? prison_yard.find(prison_yard.snitch()) : nullptr) {
@@ -7124,11 +8674,162 @@ void Renderer::run() {
                     if(sleep_fade>=2.2F) {prison_until=match_time;sleep_fade=-1;}   // woken at the gate
                 }
                 weapons.holster();   // no guns inside
+                // An escape under way: on the spot (crouched at the grate, or under the sheets in the cart).
+                if(escape_route>=0 && escape_fade<0) {
+                    namespace esc=game::law::escape;
+                    const Vector2 at=escape_route==0 ? world::prison::drain : world::prison::laundry_hamper;
+                    const Vector3 spot=prison_at(at.x,at.y);
+                    player.position.x=spot.x;player.position.z=spot.z;
+                    escape_t+=dt;
+                    bool caught=false;const char* why="";
+                    if(escape_route==0 && prison_yard.guard_near(feet,esc::watch_radius)) {caught=true;why="A guard saw you at the drain's grate. The file's gone - the SHU (+60 s)";}
+                    if(escape_route==1 && escape_t>=esc::cart_seconds) {
+                        if(static_cast<float>(GetRandomValue(0,1000))/1000.0F<esc::gate_check) {caught=true;why="At the gate a guard prods the laundry with a stick. Found - the SHU (+60 s)";}
+                        else escape_fade=0;
+                    }
+                    if(escape_route==0 && escape_t>=esc::drain_seconds) escape_fade=0;
+                    if(prison_yard.player_fighting() || prison_yard.shakedown_coming()) {
+                        if(escape_route==0 && prison_yard.shakedown_coming()) {caught=true;why="The guard catches you at the grate. The file's gone - the SHU (+60 s)";}
+                        else if(!caught) escape_route=-1;
+                    }
+                    if(caught) {
+                        escape_route=-1;contraband.file=0;
+                        in_shu=true;prison_until+=esc::caught_seconds;
+                        booking={0,0,0};booking.stage=4;
+                        interaction_message=why;interaction_remaining=5;
+                    }
+                }
+                if(escape_fade>=0) {   // gone: a fade, then outside
+                    escape_fade+=dt;
+                    input_system.cancel_controls();
+                    if(escape_fade>=2.2F) {
+                        const Vector2 out=escape_route==0 ? world::prison::culvert_exit : world::prison::truck_drop;
+                        const Vector3 at=prison_at(out.x,out.y);
+                        player.position={at.x,at.y+1,at.z};player.vertical_velocity=0;
+                        prison_until=-1;escape_route=-1;escape_fade=-1;
+                        career.escaped();
+                        contraband.released();
+                        game::law::JusticeFrame tip;tip.now=match_time;tip.player=at;
+                        justice.tip_off(std::max(game::law::escape::wanted_stars,justice.wanted()),at,tip,island_life,
+                                        "ESCAPED from Ŝtata Malliberejo - every patrol is looking for you");
+                        interaction_message=career.message();interaction_remaining=6;
+                    }
+                }
+                // A set at the weights: on the spot, facing the bar, rep after rep.
+                if(workout_station>=0) {
+                    const std::size_t k=static_cast<std::size_t>(workout_station);
+                    const Vector2 at=k<world::prison::benches.size() ? world::prison::benches[k] : world::prison::pullup_bars[k-world::prison::benches.size()];
+                    const Vector3 spot=prison_at(at.x,at.y);
+                    player.position.x=spot.x;player.position.z=spot.z;
+                    player.yaw=(world::layout::prison_yaw+90)*DEG2RAD;
+                    workout_t+=dt;
+                    if(workout_t>=workout_rep_seconds*workout_reps) {
+                        workout_station=-1;
+                        career.work_out(island_life.empty() ? 0 : island_life.clock().day());
+                        interaction_message=career.message();interaction_remaining=4;
+                    }
+                    if(prison_yard.player_fighting() || booking.stage==4) workout_station=-1;
+                }
+                // Fists: FIRE throws a punch (a right), damage by strength.
+                {
+                    const bool fire=controls.fire && !inventory_open;
+                    yard_punch_wait-=dt;
+                    if(yard_punch>=0) {yard_punch+=dt/.38F;if(yard_punch>=1) yard_punch=-1;}
+                    if(fire && !fire_was_inside && yard_punch<0 && yard_punch_wait<=0 && !in_shu && booking.stage<0 && sleep_fade<0 && workout_station<0) {
+                        yard_punch=0;yard_punch_wait=.55F;
+                        const float strength=career.state().strength;
+                        const float shank=contraband.shank>0 ? game::law::shank_damage : 1.0F;
+                        const auto hit=prison_yard.player_punch(feet,player.yaw*RAD2DEG,12*(1+strength/100)*shank);
+                        if(hit.bot>=0) {
+                            haptics.hit_taken(4);
+                            if(hit.knocked_out) {career.yard_win();interaction_message=career.message();interaction_remaining=4;}
+                        }
+                    }
+                    fire_was_inside=fire;
+                }
+                // Fists on you (strength takes some of it); at the end of your rope, he's done with you.
+                if(const float hurt=prison_yard.take_player_damage();hurt>0) {
+                    hurt_player(hurt*(1-career.state().strength/250));
+                    if(player_health.current()<game::player_max_health*.25F) {
+                        prison_yard.player_beaten();
+                        interaction_message="You're beaten. You'll live - stay down";interaction_remaining=4;
+                    }
+                }
+                // The dealer stops for you; R shows his next deal.
+                if(!in_shu && booking.stage<0)
+                    if(const auto* d=near_dealer(feet)) {
+                        prison_yard.pause(d->bot,2);
+                        if(controls.reload) {deal_pick=(deal_pick+1)%game::law::deals.size();input_system.player().reload=false;}
+                    }
+                // Shakedowns: now and then a guard comes over to search you (your cell, too, sometimes).
+                if(!in_shu && booking.stage<0 && sleep_fade<0 && inside_line>=inside_lines.size()) {
+                    shakedown_wait-=dt;
+                    if(shakedown_wait<=0) {
+                        shakedown_wait=game::law::shakedown_min+static_cast<float>(GetRandomValue(0,1000))/1000.0F*(game::law::shakedown_max-game::law::shakedown_min);
+                        if(prison_yard.shakedown_player()) {interaction_message="A guard's coming over: \"Shakedown, inmate.\"";interaction_remaining=4;}
+                    }
+                }
+                if(prison_yard.take_player_searched()) {
+                    using Found=game::law::Contraband::Found;
+                    const Found found=contraband.shakedown(static_cast<float>(GetRandomValue(0,1000))/1000.0F<game::law::cell_toss_chance);
+                    if(found==Found::Nothing) {interaction_message="\"Hands on the wall.\" ... \"Clean. Move along.\"";interaction_remaining=4;}
+                    else if(!in_shu) {
+                        workout_station=-1;
+                        in_shu=true;prison_until+=30;
+                        booking={0,0,0};booking.stage=4;
+                        interaction_message=found==Found::OnYou ? "Shakedown: they found it on you. Confiscated - the SHU (+30 s)" :
+                                                                   "They tossed your cell and found the stash. Confiscated - the SHU (+30 s)";
+                        interaction_remaining=5;
+                    }
+                }
+                // A guard broke it up: the SHU for fighting.
+                if(prison_yard.take_player_caught() && !in_shu) {
+                    workout_station=-1;
+                    in_shu=true;prison_until+=30;
+                    booking={0,0,0};booking.stage=4;
+                    interaction_message="Fighting in the yard: the guards drag you to the SHU (+30 s)";interaction_remaining=5;
+                }
                 // The snitch stops to see what the new man wants.
                 if(const int snitch=prison_yard.snitch();snitch>=0 && career.state().side==game::career::Side::Gang)
                     if(const auto* mark=prison_yard.find(snitch);mark && Vector3Distance(feet,prison_yard.world(*mark))<6) prison_yard.pause(snitch,2);
             }
-            if(prison_until<0) {in_shu=false;sleep_fade=-1;}
+            if(prison_until<0) {in_shu=false;sleep_fade=-1;escape_route=-1;escape_fade=-1;workout_station=-1;}
+            // Your gang at the gate: hear them out (USE), then the drive to the gang's base.
+            if(gate_pickup.active) {
+                const Vector3 me{player.position.x,player.position.y-1,player.position.z};
+                const float d=Vector3Distance(me,gate_pickup.at);
+                if(gate_pickup.fade>=0) {
+                    gate_pickup.fade+=dt;
+                    input_system.cancel_controls();
+                    if(gate_pickup.fade>=2.4F) {
+                        if(gate_pickup.has_dest) {
+                            player.position=Vector3Add(gate_pickup.dest,{0,1,0});player.vertical_velocity=0;
+                            // The car at the kerb out front: in the street, along it, at the first gap.
+                            if(gate_pickup.car_home && vehicles.find(gate_pickup.car)>=0) {
+                                vehicles.place(verda_region,gate_pickup.car,gate_pickup.car_home_at,gate_pickup.car_home_yaw);vehicle_dirty=true;
+                            } else if(!gate_pickup.car.empty() && vehicles.find(gate_pickup.car)>=0) {
+                                const Vector3 out=gate_pickup.outward,along{out.z,0,-out.x};
+                                const Vector3 kerb=Vector3Add(gate_pickup.dest,Vector3Scale(out,4.5F));
+                                Vector3 spot=kerb;
+                                for(const float k:{0.0F,6.0F,-6.0F,12.0F,-12.0F,18.0F}) {
+                                    const Vector3 at=Vector3Add(kerb,Vector3Scale(along,k));
+                                    bool clear=true;
+                                    for(const auto& v:vehicles.vehicles()) if(v.id!=gate_pickup.car && Vector3Distance(v.position,at)<4.5F) clear=false;
+                                    if(clear) {spot=at;break;}
+                                }
+                                vehicles.place(verda_region,gate_pickup.car,floor_at(spot),facing(spot,Vector3Add(spot,along)));vehicle_dirty=true;
+                            }
+                            interaction_message=(gate_pickup.dario ? std::string("Uncle Dario") : std::string("The crew"))+" drops you at "+gate_pickup.place;
+                            interaction_remaining=5;
+                        }
+                        end_gate_pickup();
+                    }
+                } else if(d>120 || prison_until>=0) end_gate_pickup();   // you went your own way
+                else if(d<4.5F && controls.interact && !vehicles.driver() && !inventory_open) {
+                    input_system.player().interact=false;
+                    if(++gate_pickup.line>=gate_pickup.lines.size()) {gate_pickup.line=gate_pickup.lines.size()-1;gate_pickup.fade=0;}
+                }
+            }
             // Dragged to the SHU: a short fade, then the solitary cell.
             if(booking.stage==4) {
                 booking.t+=dt;
@@ -7168,6 +8869,9 @@ void Renderer::run() {
                     jail_terms.book(inmate,resident,island_life.clock().minutes);
                     tell("HIT AND RUN: the police caught "+who+" - a week in Ŝtata Malliberejo",7,career.on_duty());
                 }
+                // Taking a patrol car, a cruiser or an ambulance off duty is a crime: two stars at least.
+                if(services.events().message.starts_with("You took") && !career.on_duty())
+                    justice.tip_off(std::max(2,justice.wanted()),frame.player,frame,island_life,"Stealing from the emergency services - every patrol is after you");
                 if(services.events().backup)   // a Ŝosea Patrolo cruiser found you: the Policio sends more
                     justice.tip_off(std::min(5,justice.wanted()+1),frame.player,frame,island_life,"The Ŝosea Patrolo radioed the Policio for backup");
             }
@@ -7591,7 +9295,7 @@ void Renderer::run() {
                         }
                         // Walked off mid-word (or drove away): the talk is over.
                         if(story.stage()==game::campaign::Stage::Free && story.line() &&
-                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : 5.0F)))
+                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : ron_talk_range+2)))
                             story.hush();
                         story.update(dt);
                         if(story.take_teleport()) ron_home_now(true);
@@ -7638,6 +9342,46 @@ void Renderer::run() {
                                 haptics.hit_given(true);
                             }
                             if(!news.goals_done.empty() || news.chapter_done>0) save_campaign(news.chapter_done>0);
+                            // The life ledger: a career milestone met pays out (once); a new stage of
+                            // life gets a word from Uncle Ron.
+                            const auto progress=chapter_progress();
+                            const auto life_news=life_ledger.update(progress);
+                            if(!life_news.reached.empty()) {
+                                const auto& m=life_news.reached.back();
+                                goal_toast=std::string(game::campaign::path_name(m.path))+": "+m.text+
+                                           (life_news.reward>0 ? TextFormat("  +%lld kr",static_cast<long long>(life_news.reward)) : "");
+                                if(life_news.reached.size()>1) goal_toast+=TextFormat("  (and %d more)",static_cast<int>(life_news.reached.size())-1);
+                                goal_toast_time=5;
+                                loot_session.economy().money+=life_news.reward;loot_session.changed();
+                                gun_audio.kill_confirm();
+                            }
+                            if(life_news.caught_up>0) {
+                                goal_toast=TextFormat("YOUR LIFE: %d milestones already behind you - see the bag",life_news.caught_up);
+                                goal_toast_time=5;
+                            }
+                            if(life_news.stage_up>0) {
+                                chief_line=std::string("Uncle Ron: \"")+life_news.word+"\"  - LIFE: "+game::campaign::life_stages[life_news.stage_up].name;
+                                chief_line_time=10;
+                                if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
+                            }
+                            // Payday, each island morning: wages, the cut, the retainer, the rent.
+                            if(!island_life.empty() && life_ledger.payday_due(island_life.clock().day(),island_life.clock().hour())) {
+                                const auto pay=game::campaign::Life::payday(progress,home_prices());
+                                const std::string review=life_ledger.day_review(progress);
+                                std::string line;
+                                if(pay.total>0) {
+                                    loot_session.economy().money+=pay.total;loot_session.changed();
+                                    line=TextFormat("PAYDAY  +%lld kr  -",static_cast<long long>(pay.total));
+                                    for(std::size_t k=0;k<pay.lines.size();++k)
+                                        line+=(k ? ",  " : "  ")+pay.lines[k].what+TextFormat(" %lld",static_cast<long long>(pay.lines[k].amount));
+                                }
+                                if(!review.empty()) line+=(line.empty() ? "" : "   ")+review;
+                                // Sunday: the island rests (Verdan custom).
+                                if(island_life.clock().weekday()==game::life::Weekday::Sunday)
+                                    line+=(line.empty() ? "" : "   ")+std::string("Sunday - if it can wait until Monday, it will wait until Monday.");
+                                if(!line.empty()) {interaction_message=line;interaction_remaining=pay.total>0 && !review.empty() ? 10.0F : 7.0F;}
+                            }
+                            if(!life_news.reached.empty() || life_news.stage_up>0 || life_news.caught_up>0) save_campaign(false);
                         }
                     }
                     // Verda Transporto: the boss at his door; the load in hand (cattle called, loaded, shipped).
@@ -7665,6 +9409,49 @@ void Renderer::run() {
                             }
                             clerk.inside=inside;
                         }
+                        // The harbourmasters keep to their kiosks, and hail you on the way down the gangway.
+                        for(std::size_t m=0;m<harbourmasters.size() && m<world::marina::marinas.size();++m) {
+                            auto& h=harbourmasters[m];
+                            const auto& site=world::marina::marinas[m];
+                            npcs.set_bot(h.bot,site.keeper(),site.keeper_yaw(),100,characters::NpcState::Idle);
+                            const bool near=!vehicles.driver() && Vector3Distance(feet,site.desk())<9;
+                            if(near && !h.near && match_time-h.greeted>90) {
+                                static constexpr const char* hello[]{
+                                    "Bonan matenon! Your boats are in the slips - come to the hatch and I'll sort you out.",
+                                    "Mind the gangway, it's slippery when the tide's on the turn.",
+                                    "Need a slip? A boat out of the shed? Step up to the hatch.",
+                                    "Fuel's at the pump on the head - your slip's free to fill up too.",
+                                    "Bela vetero, kvieta maro. Good day to be on the water.",
+                                    "Tiuj boatoj ne estas viaj, amiko. I keep a list, and the coast does too."};
+                                const auto k=static_cast<std::size_t>(std::hash<double>{}(match_time)%std::size(hello));
+                                chief_line=std::string("Havenestro: \"")+(site.boatyard && k==2 ? "Boats for sale, boats in storage - come to the hatch!" : hello[k])+"\"";
+                                chief_line_time=6;h.greeted=match_time;
+                            }
+                            h.near=near;
+                        }
+                        // The Horvats keep to their posts, and Ana greets you as you come in.
+                        for(std::size_t k=0;k<aquarium_family.size();++k)
+                            if(aquarium_family[k]) {
+                                const auto& post=world::aquarium::posts[k];
+                                npcs.set_bot(aquarium_family[k],Vector3Add(world::aquarium::to_world(post.at),{0,.06F,0}),world::aquarium::world_yaw(post.heading),100,characters::NpcState::Idle);
+                            }
+                        if(verda_region.coastal_layout()) {
+                            const bool in_hall=!vehicles.driver() && world::aquarium::inside(feet);
+                            if(in_hall && !aquarium_near && match_time-aquarium_greeted>90) {
+                                const int home=aquarium_hunt.home();
+                                chief_line=!aquarium_hunt.started() ? "Ana Horvat: \"Bonvenon! Come to the desk, please - we've had a terrible night.\"" :
+                                           aquarium_hunt.done() ? "Ana Horvat: \"Bonvenon, our friend! Every tank full again - look at them.\"" :
+                                           aquarium_hunt.carried()>0 ? "Ana Horvat: \"Is that a live well I hear sloshing? Bring them to the desk!\"" :
+                                           "Ana Horvat: \""+std::to_string(home)+" of 22 home. Every one you bring back, Stefan sleeps a little better.\"";
+                                chief_line_time=6;aquarium_greeted=match_time;
+                            }
+                            aquarium_near=in_hall;
+                            // Nobody walks into a tank (the glass the game draws is solid).
+                            if(in_hall || world::aquarium::in_tank(feet,.5F)>=0) {
+                                const auto kept=world::aquarium::keep_out(feet,.35F);
+                                player.position.x=kept.x;player.position.z=kept.z;
+                            }
+                        }
                         game::freight::TruckFrame haul;
                         haul.dt=dt;haul.now=match_time;haul.player=feet;
                         if(const auto* car=vehicles.driver()) {
@@ -7680,6 +9467,16 @@ void Renderer::run() {
                             case game::freight::TruckEvent::Loaded: case game::freight::TruckEvent::Delivered: gun_audio.kill_confirm();break;
                             default: break;
                         }
+                        // A supermarket load in: that store's shelves are full again (its ledger starts afresh).
+                        if(const int stocked=trucking.take_stocked();stocked>=0)
+                            for(const auto& store:fresa_stores) {
+                                if(store.index!=stocked) continue;
+                                auto& ledger=loot_session.economy().stock;
+                                for(const auto& shop:economy.shops())
+                                    if(shop.kind=="grocery" && std::hypot(shop.door.x-store.door_point().x,shop.door.z-store.door_point().z)<25)
+                                        std::erase_if(ledger,[&](const auto& line){return line.shop==shop.id;});
+                                loot_session.changed();
+                            }
                         if(const int pay=trucking.take_pay();pay>0) {
                             // A brother drives for the union rate.
                             const int paid=static_cast<int>(std::lround(static_cast<float>(pay)*career.haul_rate()));
@@ -7702,8 +9499,9 @@ void Renderer::run() {
                         }
                         if(const int pay=pizza.take_pay();pay>0) {loot_session.economy().money+=pay;loot_session.changed();}
                     }
-                    // Street events: something up nearby now and then, off duty.
-                    if(game_mode==game::GameMode::Explore) {
+                    // Street events: muggings, car thieves, stranded drivers... for the Policio only (off
+                    // duty: on duty, the callouts), not sprung on everybody else as they roam.
+                    if(game_mode==game::GameMode::Explore && (street.active() || career.state().side==game::career::Side::Police)) {
                         game::street::StreetFrame sf;
                         sf.dt=dt;sf.now=match_time;sf.player=feet;sf.alive=player_health.alive();
                         sf.yaw=std::atan2(look_direction.x,look_direction.z);
@@ -7714,7 +9512,7 @@ void Renderer::run() {
                         if(news.pay>0) {loot_session.economy().money+=news.pay;loot_session.changed();gun_audio.kill_confirm();}
                         if(news.crime) street_robbery=true;
                         if(news.started) gun_audio.zone_warning();
-                        if(!news.said.empty()) show(news.said,news.started ? 8.0F : 5.0F);
+                        if(!news.said.empty()) show(news.said,news.started ? 3.0F : 5.0F,false,!news.started);
                     }
                     if(police_camp.placed()) {
                         police_camp.update(dt,feet,weapons.events().shots);
@@ -7852,7 +9650,7 @@ void Renderer::run() {
                                 TraceLog(LOG_INFO,"OUTLAND dev heist: on the prison road");
                             }
                             if(leg==2 && prison_tour.line<0 && career.state().prison_toured && vehicles.driver()) {
-                                move_car(prison_at(0,-44));leg=3;
+                                move_car(prison_at(world::prison::intake.x,world::prison::intake.y));leg=3;
                                 TraceLog(LOG_INFO,"OUTLAND dev heist: at the gate");
                             }
                         }
@@ -8036,7 +9834,12 @@ void Renderer::run() {
                             if(!who.empty()) tell("PRISON: "+who+" did the week and walked out of the gate",6,career.on_duty());
                         }
                     }
-                    prison_yard.update(dt);
+                    {
+                        const Vector3 me{player.position.x,player.position.y-1,player.position.z};
+                        prison_yard.set_player(me,prison_until>=0 && !in_shu && inside_prison(me));
+                    }
+                    prison_clock=island_life.empty() ? 12.0F : island_life.clock().hour();
+                    prison_yard.update(dt,prison_clock);
                     // La Verda Basballigo: the games, as the island clock runs.
                     if(game::rules_for(game_mode).civilian_life && !league.fixtures().empty()) {
                         using namespace game::sports;
@@ -8465,22 +10268,25 @@ void Renderer::run() {
             haptics.update(dt);
             // The nearest siren on the island, placed like a shot.
             {
-                float loudest=0,pan=0;
+                // The police wail and the ambulances' two-tone, each from its nearest.
+                float loudest[2]{},pan[2]{};
+                const auto hear=[&](Vector3 at,int kind) {
+                    const auto mix=audio::mix_shot(at,camera.position,Vector3Subtract(camera.target,camera.position),520,1.8F);
+                    if(mix.audible && mix.volume>loudest[kind]) {loudest[kind]=mix.volume;pan[kind]=mix.pan;}
+                };
                 if(!vehicle_paused) for(const auto& unit:services.units()) {
                     if(!unit.siren) continue;
                     const int v=vehicles.find(unit.vehicle);
                     if(v<0) continue;
-                    const auto mix=audio::mix_shot(vehicles.vehicles()[static_cast<std::size_t>(v)].position,camera.position,
-                        Vector3Subtract(camera.target,camera.position),520,1.8F);
-                    if(mix.audible && mix.volume>loudest) {loudest=mix.volume;pan=mix.pan;}
+                    hear(vehicles.vehicles()[static_cast<std::size_t>(v)].position,unit.kind==game::services::UnitKind::Ambulance ? 1 : 0);
                 }
                 // The player's own car, lights on: its siren too (loudest at the wheel).
                 if(const int lit=lights_car.empty() || vehicle_paused ? -1 : vehicles.find(lights_car);lit>=0) {
-                    const auto mix=audio::mix_shot(vehicles.vehicles()[static_cast<std::size_t>(lit)].position,camera.position,
-                        Vector3Subtract(camera.target,camera.position),520,1.8F);
-                    if(mix.audible && mix.volume>loudest) {loudest=mix.volume;pan=mix.pan;}
+                    const auto* a=vehicles.asset(verda_region,lights_car);
+                    hear(vehicles.vehicles()[static_cast<std::size_t>(lit)].position,a && a->vehicle.definition=="ambulance" ? 1 : 0);
                 }
-                gun_audio.siren(loudest*.8F,pan);
+                gun_audio.siren(loudest[0]*.8F,pan[0]);
+                gun_audio.two_tone(loudest[1]*.8F,pan[1]);
             }
             // The drop: rotor thump near the helicopters (loud aboard), wind rising with the fall.
             {
@@ -8532,7 +10338,9 @@ void Renderer::run() {
         // ====================================================
 
 #ifdef OUTLAND_DEV_TOOLS
-        if (game_mode == game::GameMode::DevLab && creator_touch_ui.inventory_open()) asset_thumbnails.render_pending(character_registry);
+        // The pictures for the asset drawer and the hotbar (the hotbar needs its eight from the start,
+        // or it shows only the names).
+        if (game_mode == game::GameMode::DevLab) asset_thumbnails.render_pending(character_registry, creator_touch_ui.inventory_open() ? 2 : 1);
 #endif
         // ----------------------------------------------------
         // TIME OF DAY
@@ -8575,6 +10383,12 @@ void Renderer::run() {
             if(scene_target.id!=0) UnloadRenderTexture(scene_target);
             scene_target=LoadRenderTexture(scene_width,scene_height);
             SetTextureFilter(scene_target.texture,TEXTURE_FILTER_BILINEAR);
+            // (At 24 bits: an unsized depth buffer is 16 on some drivers, and the land beat the roads.)
+            if(IsRenderTextureValid(scene_target)) {
+                static int reported=-1;
+                const int depth=render::deepen_depth(scene_target);
+                if(depth!=reported) {reported=depth;TraceLog(LOG_INFO,"RENDER: scene depth buffer %d bits",depth);}
+            }
             if(!IsRenderTextureValid(scene_target) || !rlFramebufferComplete(scene_target.id)) {
                 TraceLog(LOG_WARNING,"RENDER: the scene buffer is incomplete on this driver - drawing the world directly");
                 UnloadRenderTexture(scene_target);
@@ -8752,6 +10566,32 @@ void Renderer::run() {
 
         draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach);
         double sub_t2=GetTime();
+        // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
+        const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
+                                   const std::string& id,const characters::AnimationController* anim,
+                                   characters::BodyPose body,bool hat=false) {
+            const float scale=asset.size.x/type.width;
+            const auto cab=game::vehicles::cabin(type);
+            const int index=vehicles.find(asset.id);
+            rlPushMatrix();
+            rlTranslatef(asset.position.x,asset.position.y,asset.position.z);
+            rlRotatef(asset.rotation_y,0,1,0);
+            if(index>=0) {
+                const auto& state=vehicles.vehicles()[static_cast<std::size_t>(index)];
+                rlRotatef(-state.pitch,1,0,0);
+                rlRotatef(state.roll,0,0,1);
+            }
+            rlTranslatef(0,(asset.vehicle.wheel-1)*type.wheel_radius*scale,0);
+            const Vector2 limits{cab.floor*scale+.015F,cab.roof*scale-(hat ? .17F : .035F)};
+            const Vector3 origin{type.seat.x*scale,type.seat.y*scale-.82F,type.seat.z*scale};
+            body.seated=true;
+            if(anim) {
+                characters::HeldGun crown;
+                character_renderer.draw(id,origin,0,1,anim,body,hat ? &crown : nullptr,limits);
+                if(hat && crown.hat) draw_cowboy_hat(crown);
+            } else character_renderer.draw_player(origin,0,body,limits);
+            rlPopMatrix();
+        };
         // Bus drivers at the wheel, drawn before the buses so their tinted glass lies over them.
         if(bus_line.running()) for(std::size_t i=0;i<bus_line.buses().size() && i<bus_drivers.size();++i) {
             const auto& bus=bus_line.buses()[i];
@@ -8759,10 +10599,64 @@ void Renderer::run() {
             const auto* asset=vehicles.asset(verda_region,bus.vehicle);
             const auto* type=asset ? vehicles.definition(*asset) : nullptr;
             if(!asset || !type) continue;
-            const float scale=asset->size.x/type->width;
-            const auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,scale);
-            characters::BodyPose sitting;sitting.seated=true;
-            character_renderer.draw(bus.driver,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&bus_drivers[i],sitting);
+            draw_driver(*asset,*type,bus.driver,&bus_drivers[i],{});
+        }
+        // La Ringo: the bartenders, the cooks, the waitresses and the diners (game::life::Roadhouse).
+        if(!island_life.empty() && game_mode==game::GameMode::Explore) {
+            const auto& rests=world::highways::rest_areas();
+            if(roadhouses.size()!=rests.size()) {roadhouses.assign(rests.size(),{});roadhouse_open.assign(rests.size(),false);roadhouse_gaits.assign(rests.size(),{});}
+            roadhouse_sit_pose.advance(characters::AnimationAction::Idle,dt,0);
+            const float hour=island_life.clock().hour();
+            for(std::size_t r=0;r<rests.size();++r) {
+                const auto& rest=rests[r];
+                const float far=Vector3DistanceSqr({rest.building.x,camera.position.y,rest.building.z},camera.position);
+                if(far>260*260) {roadhouse_open[r]=false;continue;}   // (out of sight: it starts afresh when you come back)
+                auto& house=roadhouses[r];
+                if(!roadhouse_open[r]) {house.start(1301U+static_cast<std::uint32_t>(island_life.clock().day())*31U+static_cast<std::uint32_t>(r)*7919U,hour);roadhouse_open[r]=true;roadhouse_gaits[r].clear();}
+                house.update(vehicle_paused ? 0.0F : dt,hour);
+                if(far>140*140) continue;
+                const float a=rest.building_yaw*DEG2RAD,ca=std::cos(a),sa=std::sin(a);
+                const float base=world::terrain::TerrainHeight::sample(rest.building.x,rest.building.z);
+                const auto world_at=[&](Vector3 l){return Vector3{rest.building.x+l.x*ca+l.z*sa,base+l.y,rest.building.z-l.x*sa+l.z*ca};};
+                const auto& actors=house.actors();
+                auto& gaits=roadhouse_gaits[r];
+                if(gaits.size()<actors.size()) gaits.resize(actors.size()+8);
+                const auto plate=[&](Vector3 at,float eaten){
+                    DrawCylinder(at,.15F,.15F,.02F,12,Color{240,238,230,255});
+                    if(eaten<1) DrawCylinder({at.x,at.y+.02F,at.z},.1F*(1-eaten*.8F),.09F*(1-eaten*.8F),.04F,8,Color{150,92,52,255});
+                };
+                for(std::size_t k=0;k<actors.size();++k) {
+                    const auto& p=actors[k];
+                    const Vector3 at=world_at(p.at);
+                    if(Vector3DistanceSqr(at,camera.position)>90*90 || !view.sphere(Vector3Add(at,{0,1,0}),1.3F)) continue;
+                    const auto* who=character_registry.choose(characters::CharacterPool::Civilian,p.seed*2654435761ULL+(static_cast<std::uint64_t>(p.role)<<40));
+                    if(!who) continue;
+                    const float yaw=rest.building_yaw+p.yaw;
+                    characters::BodyPose pose;
+                    if(p.motion==game::life::RoadhouseMotion::Sit) {
+                        pose.seated=true;pose.lap=true;
+                        character_renderer.draw(who->id,{at.x,at.y+.1F-.92F,at.z},yaw,1,&roadhouse_sit_pose,pose);
+                    } else {
+                        const bool walking=p.motion==game::life::RoadhouseMotion::Walk;
+                        gaits[k].advance(walking ? characters::AnimationAction::Walk : characters::AnimationAction::Idle,dt,walking ? p.speed : 0.0F);
+                        character_renderer.draw(who->id,at,yaw,1,&gaits[k],pose);
+                    }
+                    if(p.carrying) plate(world_at({p.at.x+std::sin(p.yaw*DEG2RAD)*.4F,1.35F,p.at.z+std::cos(p.yaw*DEG2RAD)*.4F}),0);
+                    if(p.plate && p.seat>=0) plate(world_at(game::life::Roadhouse::seats()[static_cast<std::size_t>(p.seat)].plate),p.eaten);
+                }
+                for(int k=0;k<house.pass_plates();++k) plate(world_at(game::life::Roadhouse::pass_plate(k)),0);
+            }
+        }
+        // Freŝa: a cashier at the first till of each supermarket, facing the belt.
+        if(!fresa_stores.empty() && game_mode==game::GameMode::Explore) {
+            fresa_cashier_pose.advance(characters::AnimationAction::Idle,dt,0);
+            for(const auto& store:fresa_stores) {
+                Vector3 at=store.at(-9.25F,0,-7.4F);
+                if(Vector3DistanceSqr(at,camera.position)>80*80 || !view.sphere(Vector3Add(at,{0,1,0}),1.3F)) continue;
+                at.y=world::terrain::TerrainHeight::sample(store.origin.x,store.origin.z)+.15F;   // the shop floor
+                if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,0xF2E5AULL+static_cast<std::uint64_t>(store.index)*7919ULL))
+                    character_renderer.draw(who->id,at,store.yaw+90,1,&fresa_cashier_pose,{});
+            }
         }
         // The people on the buses (seated, two by two down the aisle) and those waiting at the stops.
         if(bus_line.running()) {
@@ -9026,13 +10920,8 @@ void Renderer::run() {
                 const auto* asset=vehicles.asset(verda_region,seated[i].first);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(!asset || !type || seated[i].second.first.empty() || Vector3DistanceSqr(asset->position,camera.position)>110*110) continue;
-                const float scale=asset->size.x/type->width;
-                const auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,scale);
-                characters::BodyPose sitting;sitting.seated=true;
                 ranch_seats[i].advance(characters::AnimationAction::Idle,dt,0);
-                characters::HeldGun crown;
-                character_renderer.draw(seated[i].second.first,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&ranch_seats[i],sitting,&crown);
-                if(crown.hat && seated[i].second.second) draw_cowboy_hat(crown);
+                draw_driver(*asset,*type,seated[i].second.first,&ranch_seats[i],{},seated[i].second.second);
             }
         }
         // Everyone else at a wheel, drawn before the cars so the glass lies over them: residents
@@ -9046,15 +10935,6 @@ void Renderer::run() {
             for(const auto& d:pizza_fleet.seats()) taken.insert(d.vehicle);
             const std::string mine=vehicles.driver() ? vehicles.driver()->id : std::string();
             car_seat_pose.advance(characters::AnimationAction::Idle,dt,0);
-            // Where a sitting body's hips go: the seat, low enough that the head clears the roof
-            // (a car's seat height is set for the driver's eyes and the camera, not a body). A
-            // seated body's head is about 1.4 m over the hips' mark.
-            const auto car_hips=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type) {
-                const float scale=asset.size.x/type.width;
-                Vector3 local=type.seat;
-                if(!type.two_wheeled()) local.y=std::min(local.y,type.height-1.42F/scale);   // (a motorcycle has no roof)
-                return game::vehicles::VehicleSystem::world_point(local,asset.position,asset.rotation_y,scale);
-            };
             // A motorcycle's rider: astride, banked with the bike into its turn (the bike leans about
             // its tyres' contact, so the hips swing out sideways with it).
             const auto astride=[&](const std::string& vehicle,const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
@@ -9077,7 +10957,11 @@ void Renderer::run() {
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(!asset || !type || asset->vehicle.destroyed || Vector3DistanceSqr(asset->position,camera.position)>90*90) return;
                 if(asset->vehicle.mods[9]>=2) return;   // limo tint: nobody sees in
-                auto seat=car_hips(*asset,*type);
+                if(!type->two_wheeled()) {
+                    draw_driver(*asset,*type,character,&car_seat_pose,{});
+                    return;
+                }
+                auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,asset->size.x/type->width);
                 characters::BodyPose sitting;sitting.seated=true;
                 astride(vehicle,*asset,*type,seat,sitting);
                 character_renderer.draw(character,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&car_seat_pose,sitting);
@@ -9103,18 +10987,20 @@ void Renderer::run() {
                 if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,std::hash<std::string>{}(car.id))) sit(car.id,who->id);
             }
             // The player at the wheel, seen from outside (not from the cab), in their own clothes.
-            if(!mine.empty() && player.third_person && !vehicle_renderer.cab() && !riding_now) {
+            if(!mine.empty() && !boat_fish && player.third_person && !vehicle_renderer.cab() && !riding_now) {
                 const auto* asset=vehicles.asset(verda_region,mine);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(asset && type && asset->vehicle.mods[9]<2) {
-                    auto seat=car_hips(*asset,*type);
                     const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
                     const bool uniform=game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
                     character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
                     characters::BodyPose body;body.seated=true;
-                    astride(mine,*asset,*type,seat,body);
                     body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
-                    character_renderer.draw_player({seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y*DEG2RAD,body);
+                    if(type->two_wheeled()) {
+                        auto seat=vehicles.seat(verda_region);
+                        astride(mine,*asset,*type,seat,body);
+                        character_renderer.draw_player({seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y*DEG2RAD,body);
+                    } else draw_driver(*asset,*type,{},nullptr,body);
                 }
             }
         }
@@ -9163,7 +11049,113 @@ void Renderer::run() {
             rlRotatef(trailer.yaw,0,1,0);
             rlRotatef(-trailer.pitch,1,0,0);
             DrawModel(*model,{0,0,0},1,WHITE);
+            // (A boat hauler's boat, her keel on the bunks.)
+            if(!trailer.cargo.empty())
+                if(Model* boat=get_world_asset_model(trailer.cargo,character_registry))
+                    DrawModel(*boat,{0,game::towing::bunks+trailer.cargo_keel,game::towing::boat_middle},1,WHITE);
             rlPopMatrix();
+        }
+        // The player's trailers (game::towing; what rides on them is drawn as the vehicle it is).
+        if(Model* model=towing.trailers().empty() ? nullptr : get_world_asset_model(game::towing::model,character_registry))
+            for(const auto& t:towing.trailers()) {
+                const auto pose=game::towing::pose(t);
+                if(Vector3DistanceSqr(pose.centre,camera.position)>320*320) continue;
+                rlPushMatrix();
+                rlTranslatef(pose.centre.x,pose.centre.y,pose.centre.z);
+                rlRotatef(pose.yaw,0,1,0);
+                rlRotatef(-pose.pitch,1,0,0);
+                DrawModel(*model,{0,0,0},1,WHITE);
+                rlPopMatrix();
+            }
+        // The garages' roller doors, each rolled up as far as it is (world::home_garage).
+        for(const auto& town:verda_region.settlements())
+            for(const auto& a:town.assets)
+                if(const auto* g=world::home_garage::by_door(a.model_path);
+                   g && Vector3DistanceSqr(a.position,camera.position)<320*320 &&
+                   home_door[static_cast<std::size_t>(g-world::home_garage::garages.data())]<g->door_height-.05F)
+                    if(Model* model=get_world_asset_model(a.model_path,character_registry)) {
+                        const float up=home_door[static_cast<std::size_t>(g-world::home_garage::garages.data())];
+                        const float left=1-up/g->door_height;
+                        rlPushMatrix();
+                        rlTranslatef(a.position.x,a.position.y+up,a.position.z);
+                        rlRotatef(a.rotation_y,0,1,0);
+                        rlScalef(1,left,1);
+                        DrawModel(*model,{0,0,0},1,WHITE);
+                        rlPopMatrix();
+                    }
+        // Akvario de Suda Haveno's tanks: the fish brought home swimming their rounds (a school for the
+        // small kinds), then the water over them; and the lost fish out in the sea, breaking the
+        // surface now and then, the aquarium's yellow tag on each (docs/aquarium.md).
+        if(verda_region.coastal_layout()) {
+            namespace aqw=world::aquarium;
+            namespace aqg=game::aquarium;
+            const float now=static_cast<float>(GetTime());
+            const auto fish_model=[&](game::fishing::Species species) {
+                const std::string path=std::string("assets/verda/fishing/")+game::fishing::info(species).item+".glb";
+                return get_world_asset_model(path.c_str(),character_registry);
+            };
+            if(Vector3DistanceSqr(aqw::origin,camera.position)<90*90) {
+                for(std::size_t ti=0;ti<aqw::tanks.size();++ti) {
+                    const auto& tank=aqw::tanks[ti];
+                    const auto box=aqw::water(tank);
+                    const Vector3 mid{(box.min.x+box.max.x)*.5F,(box.min.y+box.max.y)*.5F,(box.min.z+box.max.z)*.5F};
+                    const Vector3 size{box.max.x-box.min.x,box.max.y-box.min.y,box.max.z-box.min.z};
+                    int lane=0;
+                    for(std::size_t i=0;i<aqg::lost_count;++i) {
+                        const auto& f=aqg::lost[i];
+                        if(f.tank!=static_cast<int>(ti) || aquarium_hunt.state(i)!=aqg::State::Home) continue;
+                        Model* m=fish_model(f.species);
+                        if(!m) continue;
+                        const BoundingBox mb=GetModelBoundingBox(*m);
+                        const float len=mb.max.z-mb.min.z;
+                        const int n=aqg::school(f.species);
+                        ++lane;
+                        for(int k=0;k<n;++k) {
+                            // An oval round the tank, each fish its own lane, height and pace.
+                            const float h=static_cast<float>((i*7919U+static_cast<std::size_t>(k)*104729U)%1000U)/1000.0F;
+                            const float rx=std::max(.3F,size.x*.5F-len*.6F-.25F)*(.55F+.4F*h);
+                            const float rz=std::max(.3F,size.z*.5F-len*.6F-.25F)*(.55F+.4F*(1-h));
+                            const float pace=(.18F+.25F*h)/std::max(.6F,std::sqrt(len))*(lane%2 ? 1.0F : -1.0F);
+                            const float a=now*pace+static_cast<float>(k)*.35F+static_cast<float>(i);
+                            const float y=box.min.y+.35F+(size.y-.9F)*(.15F+.7F*(.5F+.5F*std::sin(h*12+now*.2F)));
+                            const Vector3 at{mid.x+std::cos(a)*rx,std::min(y,box.max.y-.4F),mid.z+std::sin(a)*rz};
+                            const float way=pace<0 ? -1.0F : 1.0F;
+                            const Vector3 ahead{-std::sin(a)*rx*way,0,std::cos(a)*rz*way};
+                            const float yaw=std::atan2(ahead.x,ahead.z)*RAD2DEG;
+                            DrawModelEx(*m,at,{0,1,0},yaw,{1,1,1},WHITE);
+                        }
+                    }
+                    DrawCubeV(mid,size,Color{60,150,190,54});
+                    DrawCubeWiresV(mid,size,Color{150,210,230,90});
+                }
+            }
+            for(std::size_t i=0;i<aqg::lost_count;++i) {
+                if(aquarium_hunt.state(i)!=aqg::State::Lost) continue;
+                const auto& f=aqg::lost[i];
+                if(Vector3DistanceSqr(f.at,camera.position)>160*160) continue;
+                Model* m=fish_model(f.species);
+                if(!m) continue;
+                const BoundingBox mb=GetModelBoundingBox(*m);
+                const float len=mb.max.z-mb.min.z;
+                const int n=std::min(aqg::school(f.species),6);
+                for(int k=0;k<n;++k) {
+                    const float r=1.2F+len*.8F+static_cast<float>(k)*.3F;
+                    const float a=now*(.5F/std::sqrt(std::max(.3F,len)))+static_cast<float>(k)*.9F+static_cast<float>(i);
+                    // Now and then one leaps clear.
+                    const float cycle=std::fmod(now*.3F+static_cast<float>(i)*.37F+static_cast<float>(k)*.13F,1.0F);
+                    const float leap=cycle<.18F ? std::sin(cycle/.18F*PI)*(.5F+len*.2F) : 0;
+                    const Vector3 at{f.at.x+std::cos(a)*r,f.at.y-.18F+leap,f.at.z+std::sin(a)*r};
+                    const float yaw=std::atan2(-std::sin(a),std::cos(a))*RAD2DEG;
+                    DrawModelEx(*m,at,{0,1,0},yaw,{1,1,1},WHITE);
+                    if(k==0) DrawSphere({at.x,at.y+std::max(.06F,(mb.max.y-mb.min.y)*.5F),at.z},.08F+len*.02F,Color{250,214,40,255});   // the tag
+                }
+                const float ring=1.5F+std::fmod(now*.7F+static_cast<float>(i),1.0F)*2.5F;
+                DrawCircle3D({f.at.x,f.at.y+.03F,f.at.z},ring,{1,0,0},90,Fade(WHITE,.45F));
+            }
+            if(aquarium_splash>0) {
+                DrawCircle3D({aquarium_splash_at.x,aquarium_splash_at.y+.04F,aquarium_splash_at.z},1+4*(1-aquarium_splash),{1,0,0},90,Fade(WHITE,aquarium_splash));
+                aquarium_splash=std::max(0.0F,aquarium_splash-GetFrameTime());
+            }
         }
         // Cattle: in the ranches' pastures and corrals, going up the chutes, and in the stockyard.
         if(ranches.active()) {
@@ -9411,7 +11403,103 @@ void Renderer::run() {
         const float gun_work=!held_weapon.automatic && held_weapon.interval>.5F ?
             std::sin(std::clamp(1-weapons.cooldown()/held_weapon.interval,0.0F,1.0F)*PI)*(weapons.cooldown()>0 ? 1.0F : 0.0F) : 0.0F;
         const float gun_reload=weapons.reload_remaining()/held_weapon.reload_seconds;
-        if(weapons.available() && !driving && !creator_active && !player_health.downed() && (!player.third_person || ads_view) && !scoped)
+        // The rod, its line and the float (or the catch), from the hands: `grip` is the reel seat,
+        // `aim` along the rod, `up` the rod's top side.
+        const auto draw_fishing_gear=[&](Vector3 grip,Vector3 aim,Vector3 up) {
+            namespace F=game::fishing;
+            const float t=static_cast<float>(GetTime());
+            const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
+            const Vector3 butt=Vector3Subtract(grip,Vector3Scale(aim,.46F));
+            // Where the float is.
+            const float water_y=world::layout::sea_level+.03F;
+            const Vector3 from{player.position.x,water_y,player.position.z};
+            Vector3 bob{};
+            bool on_water=false;
+            const auto stage=fishing.stage();
+            // The blank bends toward the pull: the float when it is out, else droops a little.
+            constexpr int segments=8;
+            constexpr float length=2.4F;
+            Vector3 pull=Vector3Scale(up,-1);
+            float bend=.04F+.7F*fishing.rod_bend();
+            if(stage==F::Stage::Waiting || stage==F::Stage::Bite || stage==F::Stage::Fight) {
+                const float out=stage==F::Stage::Fight ? fishing.line_out() : fishing.cast_distance();
+                bob=Vector3Add(from,Vector3Scale(ahead,out));
+                bob.y=water_y+.03F*std::sin(t*2.1F)-fishing.dip();
+                on_water=true;
+                pull=Vector3Normalize(Vector3Subtract(bob,butt));
+            }
+            pull=Vector3Subtract(pull,Vector3Scale(aim,Vector3DotProduct(pull,aim)));
+            if(Vector3LengthSqr(pull)>1e-6F) pull=Vector3Normalize(pull); else pull=Vector3Scale(up,-1);
+            const auto along=[&](float k) {   // k 0..1 from butt to tip
+                return Vector3Add(Vector3Add(butt,Vector3Scale(aim,length*k)),Vector3Scale(pull,bend*length*.35F*k*k));
+            };
+            // The blank: dark green, a cork handle round the hands, the reel under the seat.
+            for(int i=0;i<segments;++i) {
+                const float a=static_cast<float>(i)/segments,b=static_cast<float>(i+1)/segments;
+                DrawCylinderEx(along(a),along(b),.013F-.009F*a,.013F-.009F*b,6,Color{38,62,44,255});
+            }
+            DrawCylinderEx(butt,along(.17F),.019F,.017F,8,Color{176,138,92,255});
+            const Vector3 seat=along(.2F);
+            const Vector3 reel=Vector3Subtract(seat,Vector3Scale(up,.06F));
+            DrawCylinderEx(seat,reel,.006F,.006F,5,Color{60,60,64,255});
+            DrawCylinderEx(Vector3Subtract(reel,Vector3Scale(aim,.035F)),Vector3Add(reel,Vector3Scale(aim,.035F)),.034F,.034F,10,Color{150,150,156,255});
+            const Vector3 tip=along(1);
+            // The line: from the tip, sagging to the float (tight in the fight).
+            if(stage==F::Stage::Flying) {
+                const float f=fishing.flight(),d=fishing.cast_distance()*f;
+                bob=Vector3Add(from,Vector3Scale(ahead,d));
+                bob.y=tip.y+(water_y-tip.y)*f+4.0F*f*(1-f)*std::min(6.0F,fishing.cast_distance()*.3F);
+            } else if(!on_water) {
+                bob=Vector3Subtract(tip,{0,stage==F::Stage::Landed ? .25F : .55F,0});
+                bob=Vector3Add(bob,Vector3Scale(ahead,.04F*std::sin(t*1.7F)));
+            }
+            const float sag=on_water ? (stage==F::Stage::Fight ? .12F*(1-fishing.tension()) : .5F) : 0;
+            Vector3 last=tip;
+            for(int i=1;i<=10;++i) {
+                const float k=i/10.0F;
+                Vector3 p=Vector3Lerp(tip,bob,k);
+                p.y-=sag*4*k*(1-k)*std::min(1.0F,Vector3Distance(tip,bob)/8);
+                DrawLine3D(last,p,Color{230,230,220,200});
+                last=p;
+            }
+            if(stage==F::Stage::Landed) {
+                // The catch, hanging head-up from the hook (the models are lofted tail at z=0 along +Z).
+                const auto& fish=fishing.last_catch();
+                const auto& kind=F::info(fish.species);
+                const std::string path=std::string("assets/verda/fishing/")+kind.item+".glb";
+                if(Model* m=get_world_asset_model(path.c_str(),character_registry)) {
+                    const float size=std::cbrt(std::max(fish.kg,.05F)/std::max(kind.max_kg*.5F,.05F));
+                    const float scale=std::clamp(size,.5F,kind.heavy>=.4F ? 1.3F : 1.6F);
+                    const BoundingBox box=GetModelBoundingBox(*m);
+                    const float len=(box.max.z-box.min.z)*scale;
+                    const Vector3 at{bob.x,bob.y-len,bob.z};
+                    DrawModelEx(*m,at,{1,0,0},-90,{scale,scale,scale},WHITE);
+                }
+            } else {
+                // The float: red over white.
+                // Grows with distance from the eye (a real one is lost on the water at 28 m).
+                const float r=.035F*std::clamp(Vector3Distance(camera.position,bob)/7.0F,1.0F,5.0F);
+                const Vector3 top=Vector3Add(bob,{0,r*.6F,0});
+                DrawSphere(top,r,Color{236,236,230,255});
+                DrawCylinderEx(top,Vector3Add(top,{0,r*2.2F,0}),r*.8F,r*.15F,8,Color{214,40,32,255});
+            }
+            if(on_water && stage!=F::Stage::Fight) {
+                // Rings on the water round it, wider when it dips.
+                const float ring=.12F+.08F*std::sin(t*2.1F)+fishing.dip()*3;
+                DrawCircle3D({bob.x,water_y+.01F,bob.z},ring,{1,0,0},90,Fade(WHITE,.5F));
+            }
+        };
+        // First person: the rod comes from the right hand, below the view.
+        if(fishing.active() && !driving && !creator_active && (!player.third_person || ads_view) && !scoped) {
+            const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
+            const float a=fishing.rod_angle();
+            const Vector3 aim=Vector3Normalize(Vector3Add(Vector3Scale(ahead,std::cos(a)),{0,std::sin(a),0}));
+            const Vector3 rod_up=Vector3Normalize(Vector3Subtract(Vector3Scale({0,1,0},std::cos(a)),Vector3Scale(ahead,std::sin(a))));
+            const Vector3 right{-std::cos(fish_yaw),0,std::sin(fish_yaw)};
+            const Vector3 grip=Vector3Add(Vector3Add(camera.position,Vector3Scale(right,.22F)),Vector3Add(Vector3Scale(ahead,.35F),{0,-.42F,0}));
+            draw_fishing_gear(grip,aim,rod_up);
+        }
+        if(weapons.available() && !fishing.active() && !driving && !creator_active && !player_health.downed() && (!player.third_person || ads_view) && !scoped)
             game::combat::CombatRenderer::draw_gun(gun_grip,look_direction,view_up,weapons.selected(),gun_reload,weapons.muzzle_flash(),true,gun_work,sight);
         if(!creator_active)loot_ui.draw_world(item_registry,loot_session.world(),loot_feet,loot_session.inventory().state().light);
         // Battle Royale's supply drops: the crate under its chute, then on the ground in red smoke
@@ -9461,6 +11549,7 @@ void Renderer::run() {
         const auto draw_hat=[&](const characters::NpcInstance& actor,const characters::HeldGun& held) {
             if(actor.bot>=0 && ranches.vakero(actor.bot) && actor.state!=characters::NpcState::Dead) draw_cowboy_hat(held);
             if(actor.bot==chief_bot) draw_chief_cap(held);
+            if(actor.bot>=pizza_clerk_bot && actor.bot<pizza_clerk_bot+8 && actor.state!=characters::NpcState::Dead) draw_picolando_cap(held);
             if(actor.bot>=0 && endgame.soldier(actor.bot)) draw_helmet(held);
             if(actor.resident>=0 && actor.state!=characters::NpcState::Dead && services.trooper(actor.resident))
                 draw_cowboy_hat(held,"assets/verda/ranch/trooper_hat.glb");
@@ -9498,8 +11587,26 @@ void Renderer::run() {
         }
         character_renderer.draw_npcs(npcs, camera.position, &view,
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
+                // Your gang's driver at the prison gate (Uncle Dario in the Green Hand's suit).
+                if(actor.bot==gate_pickup_bot) {body.outfit=gate_pickup.dario ? outfits.kapo.id : gang_outfit(gate_pickup.gang,false);return;}
+                // The prison's people: down, fists up, a punch, a lift, cheering a fight on.
+                if(actor.bot>=game::law::PrisonYard::first_bot && actor.bot<game::law::PrisonYard::first_bot+4096)
+                    if(const auto* who=prison_yard.find(actor.bot);who && !who->guard) {
+                        if(game::law::PrisonYard::downed(*who)) {body.downed=1;return;}
+                        using M=game::law::PrisonMove;
+                        switch(who->move) {
+                            case M::Guard:body.play=characters::BodyPlay::Guard;break;
+                            case M::Punch:body.play=characters::BodyPlay::Punch;body.play_phase=who->move_phase;break;
+                            case M::Press:body.play=characters::BodyPlay::Press;body.play_phase=who->move_phase;break;
+                            case M::PullUp:body.play=characters::BodyPlay::PullUp;body.play_phase=who->move_phase;break;
+                            case M::Cheer:body.play=characters::BodyPlay::Cheer;body.play_phase=who->move_phase;break;
+                            case M::None:break;
+                        }
+                    }
                 // Armilejo's clerks in the chain's fatigues.
                 if(actor.bot>=gun_clerk_bot && actor.bot<gun_clerk_bot+64 && outfits.clerk.id) body.outfit=outfits.clerk.id;
+                // Picolando's clerks in the chain's red polo.
+                if(actor.bot>=pizza_clerk_bot && actor.bot<pizza_clerk_bot+8 && outfits.picolando.id) body.outfit=outfits.picolando.id;
                 // The Verdans in their own clothes.
                 if(actor.resident>=0 && actor.bot<0 && !island_life.empty()) {
                     const auto& people=island_life.island().residents;
@@ -9594,15 +11701,31 @@ void Renderer::run() {
                 game::aircraft::draw_parachute(chute,Vector3Add(player.position,{0,.55F,0}),skydiver.heading(),open,skydiver.swing(),skydiver.bank());
             }
         }
-        if (player.third_person && !driving && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
+        if ((player.third_person || boat_fish) && (!driving || boat_fish) && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
 
-            const Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
+            Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
 
             characters::BodyPose body;
+            // The yard: a set at the weights, a punch, fists up in a fight.
+            if(prison_until>=0 && !in_shu && booking.stage<0) {
+                if(escape_route==0) body.crouch=1;   // at the grate
+                else if(workout_station>=0) {
+                    const bool bar=workout_station>=static_cast<int>(world::prison::benches.size());
+                    body.play=bar ? characters::BodyPlay::PullUp : characters::BodyPlay::Press;
+                    body.play_phase=std::fmod(workout_t/workout_rep_seconds,1.0F);
+                    if(bar) character_feet.y+=.12F+.42F*characters::pullup_rise(body.play_phase);
+                } else if(yard_punch>=0) {body.play=characters::BodyPlay::Punch;body.play_phase=yard_punch;}
+                else if(prison_yard.player_fighting()) body.play=characters::BodyPlay::Guard;
+            }
             crouch_blend+=((controls.crouch ? 1.0F : 0.0F)-crouch_blend)*(1.0F-std::exp(-dt*10.0F));
             body.crouch=crouch_blend;
             body.downed=player_health.downed() ? 1.0F : 0.0F;
-            if(weapons.available() && !creator_active && !player_health.downed()) {
+            if(fishing.active() && !player_health.downed()) {
+                body.hold=characters::BodyHold::Rod;
+                body.aim_pitch=fishing.rod_angle();
+                body.reeling=fishing.stage()==game::fishing::Stage::Fight && fish_fire_was;
+                body.reel=fishing.crank();
+            } else if(weapons.available() && !creator_active && !player_health.downed() && !swimming) {
                 const auto gun=game::combat::gun_layout(weapons.selected());
                 body.hold=held_weapon.hold==game::combat::WeaponHold::Pistol ? characters::BodyHold::Pistol : characters::BodyHold::Shouldered;
                 body.stock=gun.stock;body.support=gun.support;
@@ -9623,7 +11746,7 @@ void Renderer::run() {
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
             if(stand_seat.on) body.seated=true;   // in the stands
-            const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : player.yaw, body);
+            const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : fishing.active() ? fish_yaw : player.yaw, body);
             const auto* hat=store_open ? (store_ui.hat()>=0 ? &wardrobe_catalogue.hats()[static_cast<std::size_t>(store_ui.hat())] : nullptr) :
                 uniform ? nullptr : game::wardrobe::wearing_hat(loot_session.economy(),wardrobe_catalogue);
             if(hat && !scoped && !royale_hat) draw_cowboy_hat(held,hat->model.c_str());
@@ -9636,7 +11759,8 @@ void Renderer::run() {
             // OUTLAND_DEV_HAT=1: the player wears a Vakero hat (to check how hats sit).
             if(static const bool hat=[]{const char* v=std::getenv("OUTLAND_DEV_HAT");return v && *v=='1';}();hat && !scoped) draw_cowboy_hat(held);
 #endif
-            if(held.held && !scoped) {
+            if(held.held && !scoped && fishing.active()) draw_fishing_gear(held.grip,held.aim,held.up);
+            else if(held.held && !scoped) {
                 const auto aim=weapon_input.sprint ? held.aim : Vector3Normalize(Vector3Subtract(aim_point,held.grip));
                 game::combat::CombatRenderer::draw_gun(held.grip,aim,held.up,weapons.selected(),gun_reload,weapons.muzzle_flash(),false,gun_work,sight);
             }
@@ -9752,7 +11876,8 @@ void Renderer::run() {
             const auto& car=vehicles.vehicles()[static_cast<std::size_t>(lit)];
             const auto* asset=vehicles.asset(verda_region,car.id);
             const bool interceptor=asset && asset->vehicle.definition=="interceptor";
-            game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
+            if(asset && asset->vehicle.definition=="ambulance") game::services::draw_ambulance_lights(car.position,car.yaw,lit,camera.position,static_cast<float>(GetTime()));
+            else game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         // The drop: the helicopters on their routes, and the bots on their way down.
@@ -9797,12 +11922,14 @@ void Renderer::run() {
             const auto& car=vehicles.vehicles()[static_cast<std::size_t>(lit)];
             const auto* asset=vehicles.asset(verda_region,car.id);
             const bool interceptor=asset && asset->vehicle.definition=="interceptor";
-            game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
+            if(asset && asset->vehicle.definition=="ambulance") game::services::draw_ambulance_lights(car.position,car.yaw,lit,camera.position,static_cast<float>(GetTime()));
+            else game::services::draw_light_bar(car.position,car.yaw,interceptor ? 1.36F : 1.6F,interceptor ? 0.0F : -.1F,interceptor ? .45F : .42F,
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
             if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
         EndMode3D();
+        talk_lift=0;
         if(!direct_scene) {
             EndTextureMode();
             BeginDrawing();
@@ -9926,6 +12053,66 @@ void Renderer::run() {
                 code==input::Bindings::wheel ? "WHEEL" : input::Bindings::name(code);
             return name;
         };
+        // Fishing: the cast's power while winding up, STRIKE when it bites, and the line's tension in
+        // the fight - keep it out of the red (reel) without letting it go slack (ease off too long).
+        if(fishing.active() && !creator_active && !inventory_open) {
+            namespace F=game::fishing;
+            const int bw=std::min(360,screen_width-80),bx=screen_width/2-bw/2,by=screen_height-250;
+            const Font& font=sign_renderer.font();
+            const auto label=[&](const char* text,int y,int size,Color colour) {
+                const int w=static_cast<int>(MeasureTextEx(font,text,static_cast<float>(size),1).x);
+                DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2+1),static_cast<float>(y+1)},static_cast<float>(size),1,Fade(BLACK,.6F));
+                DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2),static_cast<float>(y)},static_cast<float>(size),1,colour);
+            };
+            const std::string fire_key=touch_ui ? std::string("FIRE") : key_of(input::Action::Fire);
+            const char* fire=fire_key.c_str();
+            switch(fishing.stage()) {
+                case F::Stage::Ready:
+                    label(TextFormat("Hold %s to wind up the cast%s",fire,loot_session.inventory().count("bait")>0 ? "" : "  (no bait - bites come slower)"),by,18,RAYWHITE);
+                    break;
+                case F::Stage::Winding: {
+                    DrawRectangle(bx-2,by-2,bw+4,18,Fade(BLACK,.6F));
+                    DrawRectangle(bx,by,static_cast<int>(bw*fishing.power()),14,Color{240,200,80,255});
+                    label(TextFormat("%.0f m - let go to cast",F::Session::reach(fishing.power())),by-26,18,RAYWHITE);
+                    break;
+                }
+                case F::Stage::Waiting:
+                    label(TextFormat("Watch the float... %s",F::water_name(fish_water)),by,17,Fade(RAYWHITE,.8F));
+                    break;
+                default: break;
+            }
+            // From a boat: how full her hold is.
+            // (Not while the catch is held up: its line says where it went.)
+            if(const auto* boat=boat_fish && fishing.stage()!=F::Stage::Landed ? vehicles.driver() : nullptr)
+                if(const int room=hold_room_of(boat->id);room>0) {
+                    const int used=hold_used(boat->id);
+                    label(TextFormat("Fish hold %d / %d",used,room),by+52,16,used>=room ? Color{255,120,90,255} : Fade(RAYWHITE,.75F));
+                }
+            switch(fishing.stage()) {
+                case F::Stage::Bite: {
+                    const float pulse=.6F+.4F*std::sin(static_cast<float>(GetTime())*18);
+                    label(TextFormat("STRIKE! - %s",fire),by-8,30,Fade(Color{255,90,60,255},pulse));
+                    break;
+                }
+                case F::Stage::Fight: {
+                    const float k=std::clamp(fishing.tension(),0.0F,1.0F);
+                    DrawRectangle(bx-2,by-2,bw+4,22,Fade(BLACK,.6F));
+                    // The zones: slack (grey), good (green), strained (yellow), breaking (red).
+                    DrawRectangle(bx,by,static_cast<int>(bw*.12F),18,Color{90,90,90,180});
+                    DrawRectangle(bx+static_cast<int>(bw*.12F),by,static_cast<int>(bw*.58F),18,Color{50,120,60,180});
+                    DrawRectangle(bx+static_cast<int>(bw*.7F),by,static_cast<int>(bw*.15F),18,Color{170,150,40,180});
+                    DrawRectangle(bx+static_cast<int>(bw*.85F),by,bw-static_cast<int>(bw*.85F),18,Color{170,50,40,180});
+                    const int nx=bx+static_cast<int>(bw*k);
+                    DrawRectangle(nx-3,by-5,6,28,RAYWHITE);
+                    const char* say=k>.85F ? "EASE OFF!" : k<.12F ? "REEL - it's slack!" : fishing.running() ? "It's running - careful" : "Reel it in";
+                    const Color c=k>.85F ? Color{255,90,60,255} : k<.12F ? Color{200,200,200,255} : RAYWHITE;
+                    label(say,by-28,20,c);
+                    label(TextFormat("%.0f m out",fishing.line_out()),by+26,16,Fade(RAYWHITE,.8F));
+                    break;
+                }
+                default: break;
+            }
+        }
         // At the wheel of a big rig: the trailer (dropped or hitched) - J, or a tap here on a touch screen.
         if(const auto* car=vehicles.driver();car && !creator_active && !inventory_open)
             if(const auto* asset=vehicles.asset(verda_region,car->id);asset && asset->vehicle.definition=="semi") {
@@ -9941,6 +12128,29 @@ void Renderer::run() {
                 }
                 if(asset->vehicle.gun && !touch_ui) DrawText("ROOF GUN - LMB FIRE, LOOK TO AIM",24,screen_height-256,16,Color{240,200,90,220});
             }
+        // At the wheel with a trailer of the player's own to work (docs/trailers.md): what HITCH does now.
+        if(const auto* car=vehicles.driver();car && !tow_action.empty() && !creator_active && !inventory_open) {
+            if(touch_ui) {
+                const Vector2 spot{screen_width*.42F-150,screen_height-92.0F};
+                DrawCircleV(spot,34,Fade(BLACK,.45F));
+                const std::string_view a=tow_action;
+                const char* l=a.starts_with("DROP") ? "DROP" : a.starts_with("HITCH") ? "HITCH" : a.starts_with("LAUNCH") ? "LAUNCH" :
+                              a.starts_with("WINCH") ? "WINCH" : "LOAD";
+                DrawText(l,static_cast<int>(spot.x-MeasureText(l,16)/2.0F),static_cast<int>(spot.y-8),16,a.starts_with("DROP") ? RAYWHITE : ORANGE);
+            } else {
+                const std::string l="J - "+tow_action;
+                DrawText(l.c_str(),24,screen_height-236,16,tow_action.starts_with("DROP") ? Color{220,220,220,200} : ORANGE);
+            }
+        }
+        if(vehicles.driver() && vehicle_stuck>stuck_seconds && game_mode==game::GameMode::Explore && !creator_active && !inventory_open) {
+            const auto* stuck_asset=vehicles.asset(verda_region,vehicles.driver()->id);
+            const auto* stuck_type=stuck_asset ? vehicles.definition(*stuck_asset) : nullptr;
+            const bool afloat=stuck_type && stuck_type->boat();
+            const std::string reload_key=key_of(input::Action::Reload);
+            const char* l=afloat ? (touch_ui ? "AGROUND? RELOAD - A TOW INTO DEEPER WATER" : TextFormat("AGROUND? %s - A TOW INTO DEEPER WATER",reload_key.c_str())) :
+                touch_ui ? "STUCK? RELOAD - BACK ON THE ROAD" : TextFormat("STUCK? %s - BACK ON THE ROAD",reload_key.c_str());
+            DrawText(l,24,screen_height-276,18,ORANGE);
+        }
         // Driving with a pistol or SMG: what is in the hand for a drive-by (over the speedometer).
         if((drive_by || ride_by) && !creator_active && !inventory_open) {
             const char* line=TextFormat(ride_by ? "PASSENGER  %s  %d / %d   %s" : "DRIVE-BY  %s  %d / %d   %s",weapons.weapon().name,weapons.ammo().loaded,weapons.ammo().reserve,
@@ -10122,6 +12332,18 @@ void Renderer::run() {
             DrawRectangle(cx-10,cy-2,20,4,Fade(BLACK,.6F));DrawRectangle(cx-2,cy-10,4,20,Fade(BLACK,.6F));
             DrawRectangle(cx-9,cy-1,18,2,WHITE);DrawRectangle(cx-1,cy-9,2,18,WHITE);
         }
+        if(creator_active && builder_inspect && !creator_touch_ui.inventory_open() && !dev_lab.tools_open()) {
+            auto lines=creator_controller.describe_selected(verda_region);
+            if(lines.empty()) lines={"INSPECT","aim at something"};
+            lines.push_back("ARROWS slide 0.1 m  PG UP/DN lift  , . turn 5  ALT x10/45  DEL remove  I close");
+            int width=0;
+            for(const auto& line:lines) width=std::max(width,MeasureText(line.c_str(),18));
+            const int x=16,y=96,h=static_cast<int>(lines.size())*22+14;
+            DrawRectangle(x,y,width+24,h,Fade(BLACK,.72F));
+            DrawRectangleLines(x,y,width+24,h,Fade(GOLD,.8F));
+            for(std::size_t i=0;i<lines.size();++i)
+                DrawText(lines[i].c_str(),x+12,y+8+static_cast<int>(i)*22,18,i==0 ? GOLD : i+1==lines.size() ? LIGHTGRAY : RAYWHITE);
+        }
         if (
             game_mode ==
             game::GameMode::DevLab
@@ -10199,12 +12421,48 @@ void Renderer::run() {
                                   pizza.order().stage==game::pizza::Stage::Deliver ? (hot>=0 ? TextFormat("  ·  hot for %d s",static_cast<int>(hot)) : "  ·  going cold") : ""),
                                   Color{255,150,40,255}});
             }
+            // The life the player has built (campaign free play): the stage, the five pillars, and
+            // every career they've started with its next milestone.
+            if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free) {
+                const auto progress=chapter_progress();
+                const auto life=game::campaign::summarise(progress);
+                const Color life_tint{150,225,170,255};
+                game::inventory::QuestNote note{TextFormat("YOUR LIFE  ·  %s  ·  %d / 100",game::campaign::life_stages[life.stage].name,life.score),
+                    life.stage+1<game::campaign::life_stage_count ?
+                        std::string(TextFormat("%d more to \"%s\". ",game::campaign::life_stages[life.stage+1].score-life.score,game::campaign::life_stages[life.stage+1].name)) +
+                        "Work, a home, wheels, savings and a name: build them all." :
+                        std::string("You've built a life on Verda. The island goes on - so can you."),
+                    "",life_tint,{}};
+                for(int k=0;k<game::campaign::pillar_count;++k) {
+                    const auto pillar=static_cast<game::campaign::Pillar>(k);
+                    note.table.emplace_back(game::campaign::pillar_name(pillar),std::to_string(life.pillars[static_cast<std::size_t>(k)]));
+                }
+                std::string makeup;
+                for(int k=0;k<game::campaign::pillar_count;++k)
+                    makeup+=(k ? "  ·  " : "")+life.notes[static_cast<std::size_t>(k)];
+                note.status=makeup;
+                quests.push_back(std::move(note));
+                const auto payday=game::campaign::Life::payday(progress,home_prices());
+                std::string others;
+                for(const auto& c:life_ledger.careers(progress)) {
+                    if(!c.started) {others+=(others.empty() ? "" : "; ")+std::string(game::campaign::path_name(c.path))+": "+c.standing;continue;}
+                    quests.push_back({TextFormat("%s  ·  %s  ·  %d/%d",game::campaign::path_name(c.path),c.standing.c_str(),c.milestones_met,c.milestones),
+                                      c.next.empty() ? std::string("Every milestone met.") : "Next: "+c.next,"",life_tint});
+                }
+                if(payday.total>0) {
+                    std::string lines;
+                    for(const auto& l:payday.lines) lines+=(lines.empty() ? "" : ", ")+l.what+TextFormat(" %lld kr",static_cast<long long>(l.amount));
+                    quests.push_back({TextFormat("PAYDAY  ·  %lld kr every morning",static_cast<long long>(payday.total)),lines+".","",life_tint});
+                }
+                if(!others.empty()) quests.push_back({"OTHER ROADS",others+".","",Color{150,170,160,255}});
+            }
             // The player's record, last (read it any time in the bag).
             if(!stats_path.empty()) {
                 game::inventory::QuestNote record{"YOUR STATS","","",Color{170,200,235,255},{}};
                 for(const auto& line:stats.lines()) record.table.emplace_back(line.label,line.value);
                 quests.push_back(std::move(record));
             }
+            loot_ui.set_font(&sign_renderer.font());
             loot_ui.set_quests(std::move(quests));
             loot_ui.draw_inventory(item_registry,loot_session,weapons,screen_width,screen_height);
         }
@@ -10345,12 +12603,14 @@ void Renderer::run() {
             }
             // Uncle Ron: his name over his head; his words in a box; the goal of the moment.
             if(!campaign_path.empty()) {
-                if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16) {
+                // (Not when he is beside the player: the USE prompt names him, and the tag would hang far over his head.)
+                if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16 &&
+                   Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>=ron_talk_range) {
                     const Vector3 over{uncle_ron.at.x,uncle_ron.at.y+2.3F,uncle_ron.at.z};
                     if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
                         const Vector2 at=GetWorldToScreen(over,camera);
                         const char* title="Uncle Ron  ·  Onklo Ron";
-                        const char* sub=Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})<3.2F ? "USE to talk" : "Your uncle - born and raised in Verda City";
+                        const char* sub="Your uncle - born and raised in Verda City";
                         const float tw=MeasureTextEx(font,title,16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                         DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
                         DrawTextEx(font,title,{at.x-tw/2,at.y-16},16,1,Color{255,214,120,255});
@@ -10369,7 +12629,8 @@ void Renderer::run() {
                         word.clear();
                     }
                     if(!row.empty()) lines.push_back(row);
-                    const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height*.70F-h;
+                    const float h=58+22*static_cast<float>(lines.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
+                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                     DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{12,16,12,255},.82F));
                     DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),Color{255,214,120,255});
                     DrawTextEx(font,line->speaker,{x+18,y+10},18,1,Color{255,214,120,255});
@@ -10621,22 +12882,33 @@ void Renderer::run() {
                                 if(hot<20) tone=Color{255,120,80,255};}
                     else {timer=TextFormat("GOING COLD   ·   %.0f m",std::hypot(o.to.x-player.position.x,o.to.z-player.position.z));tone=Color{150,190,255,255};}
                 } else timer=TextFormat("%.0f m",std::hypot(o.from.x-player.position.x,o.from.z-player.position.z));
+                // Who's driving it: the grade, and the hot streak while it runs.
+                timer+=std::string("   ·   ")+pizza.grade_name()+(pizza.streak()>=2 ? TextFormat("   ·   STREAK x%d",pizza.streak()) : "");
+                if(o.party && o.stage==game::pizza::Stage::Pickup) sub="PARTY ORDER - "+sub;
                 const float max_w=std::min(420.0F,screen_width*.4F);
                 float w=std::max({MeasureTextEx(font,title.c_str(),17,1).x,MeasureTextEx(font,sub.c_str(),14,1).x,MeasureTextEx(font,timer.c_str(),15,1).x});
                 w=std::min(w+24,max_w);
-                while(sub.size()>4 && MeasureTextEx(font,sub.c_str(),14,1).x>w-24) {   // (cut to fit, at a whole UTF-8 letter)
-                    sub.pop_back();
-                    while(!sub.empty() && (static_cast<unsigned char>(sub.back())&0xC0)==0x80) sub.pop_back();
-                    if(!sub.empty() && static_cast<unsigned char>(sub.back())>=0xC0) sub.pop_back();
-                    if(MeasureTextEx(font,(sub+"...").c_str(),14,1).x<=w-24) {sub+="...";break;}
+                // The order wrapped onto as many lines as it needs (cut short, it lost the drink and the door).
+                std::vector<std::string> rows;{
+                    std::string row,word;
+                    for(std::size_t i=0;i<=sub.size();++i) {
+                        const char c=i<sub.size() ? sub[i] : ' ';
+                        if(c!=' ') {word+=c;continue;}
+                        const std::string trial=row.empty() ? word : row+" "+word;
+                        if(!row.empty() && MeasureTextEx(font,trial.c_str(),14,1).x>w-24) {rows.push_back(row);row=word;}
+                        else row=trial;
+                        word.clear();
+                    }
+                    if(!row.empty()) rows.push_back(row);
                 }
+                const float extra=17*static_cast<float>(std::max<std::size_t>(rows.size(),1)-1),h=62+extra;
                 const bool load=trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None;
                 const float x=screen_width-w-10,y=load ? 178.0F : 88.0F;
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),62,Fade(BLACK,.5F));
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,62,Color{214,34,30,255});
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.5F));
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),Color{214,34,30,255});
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{255,150,40,255});
-                DrawTextEx(font,sub.c_str(),{x+12,y+24},14,1,Color{240,232,214,255});
-                DrawTextEx(font,timer.c_str(),{x+12,y+41},15,1,tone);
+                for(std::size_t k=0;k<rows.size();++k) DrawTextEx(font,rows[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,Color{240,232,214,255});
+                DrawTextEx(font,timer.c_str(),{x+12,y+41+extra},15,1,tone);
             }
             if(pizza.message_time()>0) {
                 const float alpha=std::clamp(pizza.message_time(),0.0F,1.0F);
@@ -10710,13 +12982,13 @@ void Renderer::run() {
                 for(std::size_t i=0;i<lines.size();++i)
                     DrawTextEx(font,lines[i].c_str(),{screen_width/2-max_w/2,y+10+static_cast<float>(i)*24},18,1,Fade(i==0 ? Color{235,215,160,255} : RAYWHITE,alpha));
             }
-            // The training camp: its name and the drills, the drill in progress, the result.
-            if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<75) {
+            // The range: its name and the drills, the drill in progress, the result.
+            if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<30 && std::abs(player.position.y-1-police_camp.line().y)<2.5F) {   // (down on the range)
                 const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
                 const float x=screen_width-350.0F,y=screen_height*.235F;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),340,118,Fade(BLACK,.6F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,118,Color{90,150,255,255});
-                DrawTextEx(font,"POLICIO TRAINING CAMP",{x+14,y+6},18,1,Color{150,190,255,255});
+                DrawTextEx(font,"POLICIO RANGE - HQ BASEMENT",{x+14,y+6},18,1,Color{150,190,255,255});
                 for(int d=0;d<static_cast<int>(game::career::drills.size());++d) {
                     const bool ok=police_camp.qualified(d),now=police_camp.phase()!=game::career::CampPhase::Idle && police_camp.drill()==d;
                     const char* row=TextFormat("%s %s   best %d/%d, need %d",ok ? "[OK]" : "[  ]",game::career::drills[static_cast<std::size_t>(d)].name,
@@ -10746,8 +13018,16 @@ void Renderer::run() {
                 }
             }
             // At a police station: how to sign up (or why not).
+            // (In its doorway or inside up to the counter, as the desk: station_desk.)
+            const auto at_station=[&](Vector3 feet) {
+                for(const auto& place:island_life.places())
+                    if(place.kind==game::life::PlaceKind::Police && std::abs(place.door.y-feet.y)<2.0F &&
+                       (std::hypot(place.door.x-feet.x,place.door.z-feet.z)<6.0F || std::hypot(place.interior.x-feet.x,place.interior.z-feet.z)<6.0F))
+                        return true;
+                return false;
+            };
             if(!career_path.empty() && !career.on_duty() && services.active() &&
-               services.station_near({player.position.x,player.position.y-1,player.position.z},14) && !vehicles.driver()) {
+               at_station({player.position.x,player.position.y-1,player.position.z}) && !vehicles.driver()) {
                 const char* line=career.state().chief_dead ? "POLICIO DE VERDA  ·  leaderless since the Chief was hit - no recruits" :
                                  career.state().record ? "POLICIO DE VERDA  ·  no criminals on the force - you have a record" :
                                  career.state().side==game::career::Side::Gang ? "POLICIO DE VERDA  ·  leave your gang before you sign up" :
@@ -10807,6 +13087,15 @@ void Renderer::run() {
                 const float lw=MeasureTextEx(font,line.c_str(),18,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-292,static_cast<int>(lw+24),28,Fade(BLACK,.6F));
                 DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-287)},18,1,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255});
+                if(prison_until>=0 && !in_shu) {   // the prison's day: where everyone is now; your cigarettes and contraband
+                    std::string when=std::string("NOW: ")+game::law::phase_name(prison_yard.phase())+TextFormat("  ·  %d cigarettes",career.state().cigarettes);
+                    if(contraband.shank>0) when+="  ·  SHANK";
+                    if(contraband.file>0) when+="  ·  FILE";
+                    if(prison_yard.shakedown_coming()) when+="  ·  SHAKEDOWN";
+                    const float ww=MeasureTextEx(font,when.c_str(),16,1).x;
+                    DrawRectangle(static_cast<int>(screen_width/2-ww/2-10),screen_height-318,static_cast<int>(ww+20),24,Fade(BLACK,.5F));
+                    DrawTextEx(font,when.c_str(),{screen_width/2-ww/2,static_cast<float>(screen_height-314)},16,1,Color{220,220,200,255});
+                }
             }
             // A line of talk in a box (the partner, a guard, the warden): who, what, and how to go on.
             const auto speech_box=[&](const std::string& speaker,const std::string& text,Color accent,const std::string& footer) {
@@ -10821,7 +13110,8 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!row.empty()) rows.push_back(row);
-                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height*.70F-h;
+                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
+                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                 DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{10,14,20,255},.84F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),accent);
                 DrawTextEx(font,speaker.c_str(),{x+18,y+10},18,1,accent);
@@ -10845,14 +13135,52 @@ void Renderer::run() {
                 if(inside_line<inside_lines.size() && booking.stage<0)
                     speech_box(inside_lines[inside_line].speaker,inside_lines[inside_line].text,Color{230,180,90,255},
                                TextFormat("USE - continue  (%d/%d)",static_cast<int>(inside_line)+1,static_cast<int>(inside_lines.size())));
+                // Your gang at the gate: their word, then the drive.
+                if(gate_pickup.active && gate_pickup.line<gate_pickup.lines.size()) {
+                    const Vector3 me{player.position.x,player.position.y-1,player.position.z};
+                    if(gate_pickup.fade>=0) {
+                        const float a=std::clamp(gate_pickup.fade/.8F,0.0F,1.0F);
+                        DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,a));
+                        const std::string caption=gate_pickup.has_dest ? "Off to "+gate_pickup.place+"..." : std::string("They drive you away...");
+                        const float cw=MeasureTextEx(font,caption.c_str(),24,1).x;
+                        if(a>.6F) DrawTextEx(font,caption.c_str(),{screen_width/2-cw/2,screen_height/2.0F-12},24,1,Fade(Color{230,226,214,255},(a-.6F)*2.5F));
+                    } else if(Vector3Distance(me,gate_pickup.at)<4.5F) {
+                        const auto& l=gate_pickup.lines[gate_pickup.line];
+                        speech_box(l.speaker,l.text,gate_pickup.dario ? Color{46,204,96,255} : game::mafia::gangs[static_cast<std::size_t>(std::clamp(gate_pickup.gang,0,4))].color,
+                                   TextFormat("USE - continue  (%d/%d)",static_cast<int>(gate_pickup.line)+1,static_cast<int>(gate_pickup.lines.size())));
+                    }
+                }
                 // Inside: the bunk, and the snitch.
                 if(prison_until>=0 && booking.stage<0 && inside_line>=inside_lines.size() && sleep_fade<0) {
                     const Vector3 me{player.position.x,player.position.y-1,player.position.z};
                     const char* prompt=nullptr;
-                    if(Vector3Distance(me,prison_bunk(in_shu))<2.2F) prompt="E - Lie down and sleep: do your time";
+                    std::string set_line;
+                    if(workout_station>=0) {
+                        set_line=TextFormat("REP %d / %d  ·  STRENGTH %d  ·  E - rack it",std::min(workout_reps,static_cast<int>(workout_t/workout_rep_seconds)+1),workout_reps,
+                                            static_cast<int>(career.state().strength));
+                        prompt=set_line.c_str();
+                    } else if(escape_route==0 && escape_fade<0) {
+                        set_line=TextFormat("Working the grate's bolts with the file... %d%%  ·  keep an eye out for guards  ·  E - leave it",
+                                            static_cast<int>(100*std::min(1.0F,escape_t/game::law::escape::drain_seconds)));
+                        prompt=set_line.c_str();
+                    } else if(escape_route==1 && escape_fade<0) prompt="Under the sheets in a laundry cart... keep still  ·  E - climb out";
+                    else if(prison_yard.player_fighting()) prompt="FIGHT  ·  FIRE - punch  ·  walk away to stop";
+                    else if(Vector3Distance(me,prison_bunk(in_shu))<2.2F) prompt="E - Lie down and sleep: do your time";
+                    else if(!in_shu && near_dealer(me)) {
+                        const auto& deal=game::law::deals[deal_pick%game::law::deals.size()];
+                        set_line=deal.kroner>0 ? TextFormat("E - Buy %s: %d kr  ·  R - next deal",deal.name,deal.kroner) :
+                                                 TextFormat("E - Buy %s: %d cigarettes (you have %d)  ·  R - next deal",deal.name,deal.cigarettes,career.state().cigarettes);
+                        prompt=set_line.c_str();
+                    } else if(!in_shu && at_drain(me)) prompt=contraband.file>0 ? "E - Work the grate's bolts with the file (escape)" : "The drain's grate: bolted down";
+                    else if(!in_shu && at_hamper(me)) prompt=game::law::escape::truck_in(prison_hour()) ? "E - Climb into a laundry cart (escape)" : "The laundry carts: the truck calls in the day";
+                    else if(!in_shu && at_shelf(me) && contraband.carrying()) prompt="E - Stash it on the shelf";
+                    else if(!in_shu && at_shelf(me) && contraband.stashed()) prompt="E - Take your stash off the shelf";
+                    else if(const int station=in_shu ? -1 : prison_station(me);station>=0)
+                        prompt=station<static_cast<int>(world::prison::benches.size()) ? "E - Lift: a set of presses (strength)" : "E - A set of pull-ups (strength)";
                     else if(const auto* mark=prison_yard.snitch()>=0 ? prison_yard.find(prison_yard.snitch()) : nullptr;
                             mark && career.state().side==game::career::Side::Gang && !in_shu && Vector3Distance(me,prison_yard.world(*mark))<2.6F)
                         prompt="E - Shank the snitch";
+                    if(interaction_remaining>0 && workout_station<0) prompt=nullptr;   // the last word first (they share the line)
                     if(prompt) {
                         const float pw=MeasureTextEx(font,prompt,20,1).x;
                         DrawRectangle(static_cast<int>(screen_width/2-pw/2-12),screen_height-250,static_cast<int>(pw+24),32,Fade(BLACK,.6F));
@@ -10871,6 +13199,9 @@ void Renderer::run() {
                 if(booking.stage==1) black(1,"In the back of a Policio car - to Ŝtata Malliberejo");
                 if(booking.stage==4) black(booking.t/1.0F,"The guards drag you off to the SHU");
                 if(sleep_fade>=0) black(sleep_fade/1.6F,"You sleep off the rest of your sentence...");
+                if(escape_route==1 && escape_fade<0) black(std::min(.85F,escape_t/1.2F),"Under the sheets, in a laundry cart...");
+                if(escape_fade>=0) black(escape_fade/.8F,escape_route==0 ? "Down through the grate, along the culvert, under the wall..." :
+                                                                         "Onto the truck, out through the gate...");
                 if(booking.stage==2) {
                     // The booking photo: the player's face against the height chart, a board with the number.
                     if(booking.t<=dt+1e-4F || mugshot.target.id==0) {
@@ -10937,27 +13268,27 @@ void Renderer::run() {
                 const float alpha=std::clamp(career.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,career.message().c_str(),19,1).x;
                 const Color tint=career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255};
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
-                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-201)},19,1,Fade(tint,alpha));
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-static_cast<int>(talk_lift)-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
+                DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)},19,1,Fade(tint,alpha));
             }
             if(mafio.message_time()>0) {
                 const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,mafio.message().c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
-                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-235)},18,1,Fade(Color{255,215,170,255},alpha));
+                DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-static_cast<int>(talk_lift)-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));
+                DrawTextEx(font,mafio.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)},18,1,Fade(Color{255,215,170,255},alpha));
             }
             if(at_table) {
                 const char* line="E / USE: PLAY POKER WITH LA VERDA MANO (buy-in up to 300 kr)";
-                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
-                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-170,18,Color{120,230,150,255});
+                DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-static_cast<int>(talk_lift)-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
+                DrawText(line,screen_width/2-MeasureText(line,18)/2,screen_height-static_cast<int>(talk_lift)-170,18,Color{120,230,150,255});
             }
         }
         if(train_ride.riding() && !map_screen.is_open()) {
             const std::string line=train_ride.status(GetTime());
             const Font& font=sign_renderer.font();
             const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{255,200,120,255});
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{255,200,120,255});
         }
         if(bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size()) && !map_screen.is_open()) {
             const auto& bus=bus_line.buses()[static_cast<std::size_t>(bus_ride)];
@@ -10966,8 +13297,8 @@ void Renderer::run() {
                 (bus.dwell>0 ? "USE to get off here" : "USE at a stop to get off");
             const Font& font=sign_renderer.font();
             const float lw=MeasureTextEx(font,line.c_str(),16,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
-            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-155)},16,1,Color{150,220,255,255});
+            DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
+            DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{150,220,255,255});
         }
         if (interaction_remaining > 0) {
             // Word-wrapped to most of the screen's width, the last line where a single one sits.
@@ -10985,9 +13316,13 @@ void Renderer::run() {
                 at=end+1;
             }
             if(!current.empty()) lines.push_back(current);
-            const int top=screen_height-205-static_cast<int>(lines.size()-1)*22;
-            for(std::size_t i=0;i<lines.size();++i)
-                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
+            const int top=screen_height-static_cast<int>(talk_lift)-205-static_cast<int>(lines.size()-1)*22;
+            for(std::size_t i=0;i<lines.size();++i) {
+                // On a dark band: white words vanished against a white wall or the sky.
+                const float lw=MeasureTextEx(sign_renderer.font(),lines[i].c_str(),18,1).x;
+                DrawRectangle(static_cast<int>(screen_width/2-lw/2-10),top+static_cast<int>(i)*22-2,static_cast<int>(lw+20),22,Fade(BLACK,.5F));
+                DrawTextEx(sign_renderer.font(),lines[i].c_str(),{screen_width/2-lw/2,static_cast<float>(top+static_cast<int>(i)*22)},18,1,RAYWHITE);
+            }
         }
 
         // MENU (pause, settings, controls, save, quit); N still mutes.
@@ -10997,9 +13332,9 @@ void Renderer::run() {
         if(game_mode!=game::GameMode::DevLab) {
             const auto map_button=game::MapScreen::map_button(screen_width,screen_height);
             DrawRectangleRec(map_button,Fade(BLACK,.60F));
-            DrawText("MAP · M",static_cast<int>(map_button.x)+14,53,14,RAYWHITE);
+            DrawText(touch_ui ? "MAP" : "MAP · M",static_cast<int>(map_button.x)+14,53,14,RAYWHITE);
             if(game::rules_for(game_mode).civilian_life && !map_screen.is_open() && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()))
-                build_mode.draw_hud(player_builds,screen_width,screen_height);
+                build_mode.draw_hud(player_builds,screen_width,screen_height,touch_ui);
             // Entering a zone: its name, what it means, and what it is like.
             const int here=static_cast<int>(world::zones::zone_at(player.position));
             if(here!=shown_zone) {shown_zone=here;zone_banner=4.5F;}
@@ -11589,10 +13924,14 @@ void Renderer::run() {
                 };
                 if(const auto* site=services.nearest_medical(player.position);site && flat(site->door)<2500)
                     compass_marks.push_back({site->door,Glyph::Hospital,Color{220,50,50,255},site->hospital ? "HOSPITAL" : "CLINIC",false});
+                if(gate_pickup.active && gate_pickup.fade<0 && !gate_pickup.lines.empty())
+                    compass_marks.push_back({gate_pickup.at,Glyph::Objective,Color{140,220,140,255},gate_pickup.lines.front().speaker,true});
                 if(prison_until>=0) {
                     if(const auto* mark=prison_yard.snitch()>=0 && career.state().side==game::career::Side::Gang && !in_shu ? prison_yard.find(prison_yard.snitch()) : nullptr)
                         compass_marks.push_back({prison_yard.world(*mark),Glyph::Objective,Color{255,90,80,255},"SNITCH",true});
                     compass_marks.push_back({prison_bunk(in_shu),Glyph::Home,Color{230,180,90,255},"BUNK",false});
+                    if(const auto* d=!in_shu && prison_yard.dealer()>=0 ? prison_yard.find(prison_yard.dealer()) : nullptr)
+                        compass_marks.push_back({prison_yard.world(*d),Glyph::Objective,Color{140,220,140,255},"DEALER",false});
                 }
                 if(career.custody()>0) compass_marks.push_back({prison_intake,Glyph::Objective,Color{90,150,255,255},"PRISON",true});
                 else if(!callouts.escorts().empty()) compass_marks.push_back({prison_intake,Glyph::Police,Color{90,150,255,255},"PRISON",false});
@@ -11618,6 +13957,11 @@ void Renderer::run() {
                         if(const auto* a=vehicles.asset(verda_region,v->id);a && a->model_path.find("semi_body")!=std::string::npos)
                             nearest(Glyph::Shop,Color{238,122,26,255},"DIZELO",a->vehicle.fuel<.35F ? 1e9F : 900.0F,diesel_lanes);
                 }
+                {   // Freŝa: the nearest supermarket, from further off.
+                    std::vector<Vector3> doors;
+                    for(const auto& shop:economy.shops()) if(shop.kind=="grocery") doors.push_back(shop.door);
+                    nearest(Glyph::Shop,Color{60,170,80,255},"FREŜA",700.0F,doors);
+                }
                 {   // Armilejo: the nearest gun shop, from further off.
                     std::vector<Vector3> doors;
                     for(const auto& shop:economy.shops()) if(shop.kind=="guns") doors.push_back(shop.door);
@@ -11625,7 +13969,7 @@ void Renderer::run() {
                 }
                 for(const char* kind:{"general","medical","hardware","pub"}) {
                     std::vector<Vector3> doors;
-                    for(const auto& shop:economy.shops()) if(shop.kind==kind) doors.push_back(shop.door);
+                    for(const auto& shop:economy.shops()) if(shop.kind==kind && shop.name!="Picolando") doors.push_back(shop.door);   // a pizzeria is no pub to point at
                     const std::string k=kind;
                     nearest(Glyph::Shop,k=="medical" ? Color{240,120,140,255} : k=="hardware" ? Color{200,160,90,255} : k=="pub" ? Color{230,170,60,255} : Color{120,210,130,255},
                             k=="general" ? "GENERAL STORE" : k=="medical" ? "PHARMACY" : k=="hardware" ? "HARDWARE" : "PUB",450.0F,doors);
@@ -11675,7 +14019,7 @@ void Renderer::run() {
                     if(flat(patrol_posts[static_cast<std::size_t>(i)].at)<1400)
                         compass_marks.push_back({patrol_posts[static_cast<std::size_t>(i)].at,Glyph::Police,Color{214,170,100,255},"ŜOSEA PATROLO",false});
                 if(career.on_duty() && police_camp.placed())
-                    compass_marks.push_back({police_camp.line(),Glyph::Camp,Color{215,60,50,255},"TRAINING CAMP",false});
+                    compass_marks.push_back({police_camp.line(),Glyph::Camp,Color{215,60,50,255},"THE RANGE (HQ)",false});
             }
         }
         // The compass, in every circumstance: where the camera looks.
@@ -11841,6 +14185,27 @@ void Renderer::run() {
             if(game::rules_for(game_mode).civilian_life && tower_here && !game::economy::SkyPenthouse::owned(loot_session.economy()))
                 view.marks.push_back({tower_site.to_world(world::tower::door),game::hud::Glyph::Home,Color{230,90,90,255},
                     TextFormat("PENTHOUSE FOR SALE %lld kr",static_cast<long long>(game::economy::SkyPenthouse::price)),false});
+            // The marinas (your boats; the boatyard at Suda Haveno) and Parkumejo Centra's valet (your cars).
+            if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout())
+                for(const auto& m:world::marina::marinas)
+                    view.marks.push_back({m.desk(),game::hud::Glyph::Dock,Color{90,170,230,255},m.boatyard ? "BOATEJO & BOATFAREJO" : "BOATEJO",false});
+            if(game::rules_for(game_mode).civilian_life && verda_region.coastal_layout()) {
+                for(const auto& r:world::boat_ramps::ramps) view.marks.push_back({r.top(),game::hud::Glyph::Dock,Color{90,170,230,255},"LANĈEJO",false});
+                view.marks.push_back({world::aquarium::front(),game::hud::Glyph::Dock,Color{90,200,230,255},"AKVARIO",false});
+                if(aquarium_hunt.started())
+                    for(std::size_t i=0;i<game::aquarium::lost_count;++i)
+                        if(aquarium_hunt.state(i)==game::aquarium::State::Lost)
+                            view.marks.push_back({game::aquarium::seen_centre(i),game::hud::Glyph::Objective,Color{250,214,40,255},
+                                                  std::string("FIŜO: ")+game::fishing::info(game::aquarium::lost[i].species).name,false});
+                for(const auto& g:world::home_garage::garages) {
+                    const bool mine=std::find(loot_session.economy().properties.begin(),loot_session.economy().properties.end(),
+                                              std::string(g.owner))!=loot_session.economy().properties.end();
+                    if(mine) view.marks.push_back({g.keypad(),game::hud::Glyph::Home,Color{255,214,90,255},"VIA GARAĜO",false});
+                    else if(g.price>0) view.marks.push_back({g.keypad(),game::hud::Glyph::Home,Color{230,90,90,255},"GARAĜO "+std::to_string(g.price/1000)+" 000 kr",false});
+                }
+            }
+            if(game::rules_for(game_mode).civilian_life && garage_here)
+                view.marks.push_back({garage_site.to_world(world::garage::valet_desk),game::hud::Glyph::Shop,Color{90,170,230,255},"PARKISTO",false});
             if(game::rules_for(game_mode).civilian_life && garage_here && !game::economy::SkyMansion::owned(loot_session.economy()))
                 view.marks.push_back({garage_site.to_world(world::garage::door),game::hud::Glyph::Home,Color{230,90,90,255},
                     TextFormat("MANSION FOR SALE %lld kr",static_cast<long long>(game::economy::SkyMansion::price)),false});

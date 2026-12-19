@@ -85,7 +85,7 @@ int main() {
             check(!WorldCollision::body_blocked({2229.5F, quay + 1, cz - 3}, quay, region, .4F), "walk along the quay under it");
         }
         halls += a.model_path.ends_with("civic/arrival_hall.glb");
-        gates += a.model_path.ends_with("civic/port_gantry.glb");
+        gates += a.model_path.ends_with("civic/port_gantry.glb") && a.position.x > 0;   // (Verda Transporto has one too)
         brows += a.model_path.ends_with("civic/ship_brow.glb");
     }
     check(cranes == 2 && halls == 1 && gates == 1 && brows == 1, "two cranes, the arrival hall, the brow, the gate");

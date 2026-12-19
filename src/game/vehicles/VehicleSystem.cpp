@@ -1,5 +1,6 @@
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/Highways.hpp"
+#include "outland/world/VerdaLayout.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
@@ -47,6 +48,107 @@ bool box(Vector3 a, Vector3 b, Vector3 lo, Vector3 hi, float &result) {
 Vector3 VehicleSystem::world_point(Vector3 local, Vector3 origin, float yaw, float scale) {
     return Vector3Add(
         origin, Vector3RotateByAxisAngle(Vector3Scale(local, scale), {0, 1, 0}, yaw * DEG2RAD));
+}
+boats::Hull VehicleSystem::hull_of(const VehicleDefinition &d, float scale) {
+    boats::Hull h;
+    h.length = d.length * scale;
+    h.beam = d.width * scale;
+    h.draft = d.draft() * scale;
+    h.thrust = d.acceleration;
+    h.reverse = d.reverse;
+    h.top_speed = d.top_speed;
+    h.turn = d.steer;
+    // A small boat swings round standing still (oars, an outboard's thrust); a trawler hardly.
+    h.steerage = std::clamp(2.0F / std::max(1.0F, h.length), .08F, .5F);
+    h.squat = d.top_speed > 7 ? 4.0F : 1.0F;   // a fast one lifts her bow
+    return h;
+}
+float VehicleSystem::rest_height(const VehicleDefinition &d, Vector3 p, float from) const {
+    return d.boat() ? world::layout::sea_level : ground(p, from);
+}
+boats::Water VehicleSystem::water_at(const world::VerdaRegion &r, float x, float z, std::string_view self) const {
+    boats::Water w;
+    const float sea = world::layout::sea_level;
+    w.depth = sea - world::terrain::TerrainHeight::sample(x, z);
+    // (A quay, the breakwater, a jetty's piles, a moored trawler - at the waterline.)
+    w.solid = world::physics::WorldCollision::boat_blocked({x, sea - .3F, z}, r, .25F, self);
+    if (!w.solid)
+        for (const auto &o : vehicles_) {
+            if (o.id == self) continue;
+            const auto *oa = asset(r, o.id);
+            const auto *od = oa ? definition(*oa) : nullptr;
+            if (!oa || !od || !oa->vehicle.enabled || std::abs(oa->position.x - x) > 16 || std::abs(oa->position.z - z) > 16) continue;
+            const float os = scale_of(*oa, *od);
+            const auto q = Vector3RotateByAxisAngle({x - oa->position.x, 0, z - oa->position.z}, {0, 1, 0}, -oa->rotation_y * DEG2RAD);
+            if (std::abs(q.x) < od->width * os * .5F && std::abs(q.z) < od->length * os * .5F && std::abs(oa->position.y - sea) < 3) {
+                w.solid = true;
+                break;
+            }
+        }
+    return w;
+}
+bool VehicleSystem::afloat(const world::VerdaRegion &r, Vector3 p, float yaw, const VehicleDefinition &d, float scale,
+                           std::string_view ignore) const {
+    const float draft = d.draft() * scale;
+    for (const float x : {-d.width * .5F, 0.0F, d.width * .5F})
+        for (const float z : {-d.length * .5F, 0.0F, d.length * .5F}) {
+            const auto q = world_point({x, 0, z}, p, yaw, scale);
+            const auto w = water_at(r, q.x, q.z, ignore);
+            if (w.solid || w.depth < draft) return false;
+        }
+    return true;
+}
+bool VehicleSystem::update_boat(VehicleRuntime &v, world::WorldAsset &a, const VehicleDefinition &d, float scale,
+                                const VehicleInput &controls, bool driving, float dt, const world::VerdaRegion &r) {
+    auto &b = boats_[v.id];
+    if (b.position.x != a.position.x || b.position.z != a.position.z || b.yaw != a.rotation_y) {
+        // (Placed, or first seen: take up her pose.)
+        if (std::hypot(b.position.x - a.position.x, b.position.z - a.position.z) > .5F || std::abs(std::remainder(b.yaw - a.rotation_y, 360.0F)) > 1)
+            b = boats::Boat{};
+        b.position = a.position;
+        b.yaw = a.rotation_y;
+    }
+    b.speed = v.speed;
+    float throttle = std::clamp(controls.throttle, -1.0F, 1.0F);
+    if (!std::isfinite(throttle)) throttle = 0;
+    if (!d.rowed() && a.vehicle.fuel <= 0) throttle = 0;
+    if (a.vehicle.destroyed) throttle = 0;
+    // The brake: astern (a boat has no brakes); the handbrake does nothing on the water.
+    if (controls.brake && std::abs(throttle) < .05F && b.speed > .3F) throttle = -1;
+    const float steer = std::isfinite(controls.steer) ? std::clamp(controls.steer, -1.0F, 1.0F) : 0.0F;
+    const auto hull = hull_of(d, scale);
+    const auto step = boats::step(b, hull, throttle * std::clamp(a.vehicle.engine / 100, .3F, 1.0F) * a.vehicle.power, steer, dt,
+                                  world::layout::sea_level, sea_time_, [&](float x, float z) { return water_at(r, x, z, v.id); });
+    if (step.hit != boats::Hit::None) {
+        events_.collision = true;
+        if (driving) {
+            events_.crash = std::max(events_.crash, step.impact);
+            if (step.hit == boats::Hit::Struck)
+                a.vehicle.health = std::max(0.0F, a.vehicle.health - std::min(25.0F, std::max(0.0F, step.impact - 3) * 3) * a.vehicle.armour);
+        }
+    }
+    a.position = b.position;
+    a.rotation_y = b.yaw;
+    v.position = a.position;
+    v.yaw = a.rotation_y;
+    v.speed = b.speed;
+    v.slip = b.slip;
+    v.steering = steer * d.steer;
+    v.pitch = b.pitch;
+    v.roll = b.roll;
+    v.climb = 0;
+    v.airborne = false;
+    v.rough = 0;
+    v.boosting = false;
+    if (fuel_hook_ && driving && !d.rowed()) {
+        const float used = fuel_hook_(a.id, std::abs(v.speed) * dt * 2.5F);   // (thirstier than a car per metre)
+        if (std::isfinite(used) && used > 0) a.vehicle.fuel = std::max(0.0F, a.vehicle.fuel - used);
+    }
+    if (a.vehicle.health <= 0) {
+        a.vehicle.destroyed = true;
+        a.vehicle.engine = 0;
+    }
+    return true;
 }
 void VehicleSystem::index_assets(world::VerdaRegion &region) const {
     assets_.clear();
@@ -120,8 +222,8 @@ bool VehicleSystem::spawn(world::VerdaRegion &region, Vector3 near, float yaw,
     for (float offset : {4.0F, 6.0F, 8.0F})
         for (float side : {1.0F, -1.0F}) {
             Vector3 p = world_point({side * offset, 0, 2}, near, yaw);
-            p.y = ground(p, near.y);
-            if (blocked(region, p, yaw, *d, d->world_scale()))
+            p.y = rest_height(*d, p, near.y);
+            if (d->boat() ? !afloat(region, p, yaw, *d, d->world_scale()) : blocked(region, p, yaw, *d, d->world_scale()))
                 continue;
             world::WorldAsset a;
             do {
@@ -177,7 +279,10 @@ bool VehicleSystem::place(world::VerdaRegion &region, std::string_view id, Vecto
     // (Placed on a ring bridge heading along the ring: on its deck, not the roundabout beneath.)
     const Vector3 heading{std::sin(yaw * DEG2RAD), 0, std::cos(yaw * DEG2RAD)};
     float deck = 0;
-    position.y = world::highways::deck(position.x, position.z, deck, &heading) ? deck : ground(position, position.y);
+    const auto *placed = definition(*a);
+    position.y = placed && placed->boat() ? world::layout::sea_level
+               : world::highways::deck(position.x, position.z, deck, &heading) ? deck : ground(position, position.y);
+    boats_.erase(std::string(id));
     a->position = position;
     a->rotation_y = std::remainder(yaw, 360.0F);
     auto &v = vehicles_[static_cast<std::size_t>(index)];
@@ -222,6 +327,53 @@ bool VehicleSystem::glide(world::VerdaRegion &region, std::string_view id, Vecto
     v.pitch = std::atan2(height(front) - height(rear), (d->front_z - d->rear_z) * scale) * RAD2DEG;
     // (A two-wheeler stands upright: its lean is the rider's, drawn from its steering.)
     v.roll = d->two_wheeled() ? 0.0F : std::atan2(height(right) - height(left), d->track * scale) * RAD2DEG;
+    return true;
+}
+bool VehicleSystem::carry(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw, float pitch) {
+    if (id == driver_id_ || !finite(position) || !std::isfinite(yaw) || !std::isfinite(pitch))
+        return false;
+    auto *a = asset(region, id);
+    const int index = find(id);
+    if (!a || index < 0)
+        return false;
+    kinematic_.insert(std::string(id));
+    boats_.erase(std::string(id));
+    a->collision = false;
+    a->position = position;
+    a->rotation_y = std::remainder(yaw, 360.0F);
+    auto &v = vehicles_[static_cast<std::size_t>(index)];
+    v.position = a->position;
+    v.yaw = a->rotation_y;
+    v.speed = v.steering = v.slip = 0;
+    v.pitch = pitch;
+    v.roll = 0;
+    v.sleeping = false;
+    return true;
+}
+bool VehicleSystem::spawn_carried(world::VerdaRegion &region, Vector3 at, float yaw, std::string_view id) {
+    const auto *d = registry_.find(id);
+    if (!d || !finite(at) || !std::isfinite(yaw) || region.settlements().empty() || vehicles_.size() >= max_vehicles)
+        return false;
+    world::WorldAsset a;
+    do {
+        a.id = "creator_vehicle_" + std::to_string(++spawn_counter_);
+    } while (asset(region, a.id));
+    a.model_path = d->body;
+    a.position = at;
+    a.rotation_y = yaw;
+    a.size = Vector3Scale({d->width, d->height, d->length}, d->world_scale());
+    a.collision = false;
+    a.vehicle.definition = d->id;
+    a.vehicle.home = at;
+    a.vehicle.home_yaw = yaw;
+    a.vehicle.fuel = d->fuel;
+    auto &sites = region.runtime_settlements();
+    auto closest = std::min_element(sites.begin(), sites.end(), [&](const auto &x, const auto &y) {
+        return distance(x.center, at) < distance(y.center, at);
+    });
+    last_spawned_ = a.id;
+    closest->assets.push_back(a);
+    reconcile(region);
     return true;
 }
 std::vector<world::WorldAsset> VehicleSystem::checkpoint(const world::VerdaRegion& region) const {
@@ -283,7 +435,7 @@ bool VehicleSystem::reconcile(world::VerdaRegion &region) {
                     a.id = id;
                     a.model_path = d->body;
                     a.position = m.position;
-                    a.position.y = ground(m.position, m.position.y);
+                    a.position.y = rest_height(*d, m.position, m.position.y);
                     a.rotation_y = m.rotation_y;
                     // Vehicles spawn at their real size (the manifest's metres). Marker sizes are
                     // only a parking footprint hint: most are 2 m wide, which used to shrink every
@@ -321,8 +473,12 @@ bool VehicleSystem::reconcile(world::VerdaRegion &region) {
                 }
             }
         const auto before = s.assets.size();
+        // (Only cars a map marker put there go with their marker. A car spawned at runtime also
+        // carries a marker - "owned_..." for one the player bought, "getaway_..." / "routine_..." /
+        // "street_..." for a scene's - which names no map marker and must not take it away.)
         std::erase_if(s.assets, [&](const auto &a) {
-            return !a.vehicle.marker.empty() && !markers.contains(a.vehicle.marker);
+            return a.id.starts_with("vehicle_marker_") && !a.vehicle.marker.empty() &&
+                   !markers.contains(a.vehicle.marker);
         });
         changed |= before != s.assets.size();
     }
@@ -359,10 +515,12 @@ int VehicleSystem::nearest(const world::VerdaRegion &r, Vector3 p, float radius)
     for (std::size_t i = 0; i < vehicles_.size(); ++i) {
         const auto *a = asset(r, vehicles_[i].id);
         if (!a || !a->vehicle.enabled || a->vehicle.destroyed || parts_donor(a->vehicle.marker) || (for_sale(a->vehicle.marker) && !showroom_open_) ||
-            kinematic_.contains(vehicles_[i].id))
+            (kinematic_.contains(vehicles_[i].id) && !boardable_.contains(vehicles_[i].id)))
             continue;
         // (Not a car on another level of a parking garage, above or below: within reach of its doors.)
-        if (std::abs(p.y - a->position.y) > 2.2F) continue;
+        // (A boat lies under the quay's edge: stepped down into from up to a ladder's height.)
+        if (const auto *t = definition(*a); t && t->boat() ? (p.y - a->position.y > 4.5F || a->position.y - p.y > 2.2F)
+                                                           : std::abs(p.y - a->position.y) > 2.2F) continue;
         // Distance to the car body: standing at a door or bumper counts, not only near its centre.
         float d = distance(p, a->position);
         if (const auto *def = definition(*a)) {
@@ -372,6 +530,8 @@ int VehicleSystem::nearest(const world::VerdaRegion &r, Vector3 p, float radius)
                         dz = std::max(0.0F, std::abs(local.z) - def->length * scale * .5F);
             d = dx * dx + dz * dz;
         }
+        // (A boat is reached from the quay's edge, over the gap to her side.)
+        if (const auto *t = definition(*a); t && t->boat()) d = std::max(0.0F, std::sqrt(d) - 1.6F), d *= d;
         if (d < best) {
             best = d;
             result = static_cast<int>(i);
@@ -383,8 +543,11 @@ bool VehicleSystem::enter(world::VerdaRegion &r, int index, Vector3 p) {
     if (driver() || index < 0 || static_cast<std::size_t>(index) >= vehicles_.size())
         return false;
     auto *a = asset(r, vehicles_[index].id);
+    const auto *boarded = a ? definition(*a) : nullptr;
+    // (A trawler is boarded anywhere along her side: her middle can be well off.)
+    const float reach = boarded && boarded->boat() ? boarded->length * .5F * scale_of(*a, *boarded) + 4.5F : 7.0F;
     if (!a || !a->vehicle.enabled || a->vehicle.destroyed || a->vehicle.engine <= 0 ||
-        distance(p, a->position) > 49) // nearest() already measures to the body
+        distance(p, a->position) > reach * reach) // nearest() already measures to the body
         return false;
     // Test the approach against the same world collision used by pedestrians, up to the body:
     // whatever is under the car itself does not stand between the player and the door. (The
@@ -413,6 +576,34 @@ Vector3 VehicleSystem::seat(const world::VerdaRegion &r) const {
     const auto *d = a ? definition(*a) : nullptr;
     return d ? world_point(d->seat, a->position, a->rotation_y, scale_of(*a, *d)) : v->position;
 }
+bool VehicleSystem::landing(const world::VerdaRegion &r, Vector3 &out) const {
+    // A quay, a jetty, the breakwater or a beach within a stride of the driven boat's side (or her
+    // bow or stern) and no higher than a ladder's climb.
+    const auto *v = driver();
+    const auto *a = v ? asset(r, v->id) : nullptr;
+    const auto *d = a ? definition(*a) : nullptr;
+    if (!d || !d->boat()) return false;
+    const float scale = scale_of(*a, *d), sea = world::layout::sea_level;
+    const float hw = d->width * .5F, hl = d->length * .5F;
+    std::vector<Vector3> spots;
+    for (const float out : {.6F, 1.2F, 1.9F, 2.6F, 3.3F}) {
+        for (const float along : {0.0F, -.3F, .3F, -.6F, .6F})
+            for (const float side : {1.0F, -1.0F}) spots.push_back({side * (hw + out / scale), 0, along * hl});
+        spots.push_back({0, 0, hl + out / scale});
+        spots.push_back({0, 0, -hl - out / scale});
+    }
+    for (const auto &local : spots) {
+        auto p = world_point(local, a->position, a->rotation_y, scale);
+        const float top = a->position.y + 4.8F;
+        const float floor = world::physics::WorldCollision::ground_height({p.x, top, p.z}, top, r, .5F);
+        if (!std::isfinite(floor) || floor < sea + .2F || floor - a->position.y > 4.8F) continue;
+        p.y = floor;
+        if (world::physics::WorldCollision::body_blocked(p, p.y, r, .45F)) continue;
+        out = p;
+        return true;
+    }
+    return false;
+}
 bool VehicleSystem::exit(world::VerdaRegion &r, Vector3 &destination, bool forced) {
     const auto *v = driver();
     if (!v)
@@ -423,6 +614,26 @@ bool VehicleSystem::exit(world::VerdaRegion &r, Vector3 &destination, bool force
         return false;
     if (!forced && std::abs(v->speed) > 1.5F)
         return false;
+    if (d->boat()) {
+        // Ashore if she lies alongside something (landing); else over the side into the sea (the
+        // player swims).
+        const float scale = scale_of(*a, *d), sea = world::layout::sea_level;
+        const float hw = d->width * .5F;
+        if (Vector3 p{}; landing(r, p)) {
+            destination = p;
+            driver_id_.clear();
+            vehicles_[static_cast<std::size_t>(find(v->id))].speed = 0;
+            events_.stopped = events_.door = true;
+            return true;
+        }
+        // Over the side.
+        auto p = world_point({hw + .9F / scale, 0, 0}, a->position, a->rotation_y, scale);
+        p.y = std::max(world::terrain::TerrainHeight::sample(p.x, p.z), sea - swim_depth);
+        destination = p;
+        driver_id_.clear();
+        events_.stopped = events_.door = true;
+        return true;
+    }
     for (float radius : {1.0F, 1.5F, 2.0F})
         for (Vector3 local :
              {d->exit, {-d->exit.x, 0, d->exit.z}, {0, 0, -d->length * .5F - 1.2F}}) {
@@ -470,6 +681,50 @@ bool VehicleSystem::blocked(const world::VerdaRegion &r, Vector3 p, float yaw,
                 roll = (heights[2][1] - heights[0][1]) / (d.width * scale);
     return std::atan(std::hypot(pitch, roll)) * RAD2DEG > d.max_slope;
 }
+bool VehicleSystem::fits(const world::VerdaRegion &r, Vector3 p, float yaw,
+                         std::string_view id) const {
+    const auto *d = registry_.find(id);
+    if (!d || !finite(p) || !std::isfinite(yaw)) return false;
+    p.y = rest_height(*d, p, p.y);
+    if (d->boat() ? !afloat(r, p, yaw, *d, d->world_scale()) : blocked(r, p, yaw, *d, d->world_scale())) return false;
+    // The world's colliders leave vehicles out (they meet each other as bodies), so another
+    // car standing there is checked here: two rectangles on the ground, with a hand's gap.
+    const auto corners = [](Vector3 c, float a, float hw, float hl) {
+        const float s = std::sin(a * DEG2RAD), k = std::cos(a * DEG2RAD);
+        std::array<Vector2, 4> out{};
+        int i = 0;
+        for (float x : {-hw, hw})
+            for (float z : {-hl, hl}) out[static_cast<std::size_t>(i++)] = {c.x + x * k + z * s, c.z - x * s + z * k};
+        return out;
+    };
+    const float gap = .3F;
+    const auto mine = corners(p, yaw, d->width * .5F * d->world_scale() + gap, d->length * .5F * d->world_scale() + gap);
+    for (const auto &v : vehicles_) {
+        const auto *a = asset(r, v.id);
+        const auto *o = a ? registry_.find(a->vehicle.definition) : nullptr;
+        if (!o || std::hypot(v.position.x - p.x, v.position.z - p.z) > (d->length + o->length) * 2) continue;
+        const auto theirs = corners(v.position, a->rotation_y, o->width * .5F * o->world_scale(), o->length * .5F * o->world_scale());
+        bool apart = false;
+        for (const auto *box : {&mine, &theirs})
+            for (int e = 0; e < 2 && !apart; ++e) {
+                const Vector2 from = (*box)[0], to = (*box)[e == 0 ? 1 : 2];
+                const Vector2 axis{-(to.y - from.y), to.x - from.x};
+                float lo[2]{1e9F, 1e9F}, hi[2]{-1e9F, -1e9F};
+                int which = 0;
+                for (const auto *set : {&mine, &theirs}) {
+                    for (const auto &q : *set) {
+                        const float t = q.x * axis.x + q.y * axis.y;
+                        lo[which] = std::min(lo[which], t);
+                        hi[which] = std::max(hi[which], t);
+                    }
+                    ++which;
+                }
+                apart = hi[0] < lo[1] || hi[1] < lo[0];
+            }
+        if (!apart) return false;
+    }
+    return true;
+}
 float VehicleSystem::offroad_pace(const VehicleDefinition &d, float wheel) {
     // What it was built to climb says what it was built for: a side-by-side (38 deg) loses
     // nothing, a pickup a little, a road car more, a big rig most. Bigger tyres win some back.
@@ -491,7 +746,10 @@ bool VehicleSystem::solid(const world::VerdaRegion &r, Vector3 p, float yaw,
     for (float x : {-d.width * .5F, 0.0F, d.width * .5F})
         for (float z : {-d.length * .5F, 0.0F, d.length * .5F}) {
             auto point = world_point({x, 0, z}, p, yaw, scale);
-            point.y = ground(point, p.y);
+            // At the car's own height when it's above the ground there (flying off an embankment,
+            // cresting a hill), so it can clear a wall's top or a guardrail rather than meet an
+            // invisible one standing on the ground below it.
+            point.y = std::max(ground(point, p.y), p.y);
             if (world::physics::WorldCollision::vehicle_blocked(point, r, .2F, ignore))
                 return true;
         }
@@ -504,7 +762,7 @@ int VehicleSystem::vehicle_hit(const world::VerdaRegion &r, Vector3 p, float yaw
         if (vehicles_[o].id == self) continue;
         const auto *oa = asset(r, vehicles_[o].id);
         const auto *od = oa ? definition(*oa) : nullptr;
-        if (!oa || !od || !oa->vehicle.enabled || distance(oa->position, p) > 22 * 22) continue;
+        if (!oa || !od || !oa->vehicle.enabled || !oa->collision || distance(oa->position, p) > 22 * 22) continue;
         const float os = scale_of(*oa, *od);
         for (const float x : {-d.width * .5F, 0.0F, d.width * .5F})
             for (const float z : {-d.length * .5F, 0.0F, d.length * .5F}) {
@@ -521,6 +779,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         return false;
     dt = std::min(dt, .1F);
     bool changed = false;
+    if (!paused) sea_time_ = std::fmod(sea_time_ + dt, 3600.0F);
     input_ = input;
     events_.horn = input.horn;
     events_.parking = input.parking;
@@ -537,7 +796,8 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             v.wrecked = unseen ? v.wrecked + dt : 0;
             if (v.wrecked >= tow_seconds) {
                 a->position = a->vehicle.home;
-                a->position.y = ground(a->position, a->vehicle.home.y);
+                if (const auto *towed = definition(*a)) a->position.y = rest_height(*towed, a->position, a->vehicle.home.y);
+                boats_.erase(v.id);
                 a->rotation_y = a->vehicle.home_yaw;
                 a->vehicle.health = a->vehicle.engine = 100;
                 a->vehicle.tires.fill(100);
@@ -557,11 +817,13 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             continue; // moved by glide()
         const auto pilot = driving ? autopilot_.end() : autopilot_.find(v.id);
         const bool piloted = pilot != autopilot_.end();
-        v.sleeping = !driving && (paused || (!piloted && (distance(a->position, player) > 180 * 180 ||
+        const auto *d = definition(*a);
+        // (A boat near the player never sleeps: she rides the swell at her mooring.)
+        const bool bobbing = d && d->boat() && !paused && distance(a->position, player) < 180 * 180;
+        v.sleeping = !driving && !bobbing && (paused || (!piloted && (distance(a->position, player) > 180 * 180 ||
                                                           std::abs(v.speed) < .02F)));
         if (v.sleeping)
             continue;
-        const auto *d = definition(*a);
         if (!d)
             continue;
         const float scale = scale_of(*a, *d);
@@ -582,11 +844,16 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             if (std::abs(v.speed) > .4F) controls.throttle = v.speed > 0 ? -1.0F : 1.0F;
             else controls.parking = true;
         }
+        if (d->boat()) {
+            changed |= update_boat(v, *a, *d, scale, controls, driving, dt, r);
+            continue;
+        }
         const float tire =
             (*std::min_element(a->vehicle.tires.begin(), a->vehicle.tires.end())) / 100;
         const float performance =
             std::clamp(a->vehicle.engine / 100, .0F, 1.0F) * (.45F + .55F * tire);
         const float old_speed = v.speed;
+        const float old_y = a->position.y;   // (where it was, in the air or not: see airborne below)
         const float throttle = std::clamp(controls.throttle, -1.0F, 1.0F);
         const bool opposing = v.speed * throttle < -.2F;
         // Battle-royale handling: strong pull off the line that tapers toward top speed, a boost,
@@ -604,7 +871,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         if (a->vehicle.fuel <= 0)
             acceleration = 0;
         if (opposing)
-            acceleration = throttle * d->brake;
+            acceleration = throttle * d->brake * a->vehicle.brakes;   // (better brakes bite harder)
         // The grade under the wheels. Past what the vehicle can climb (bigger tyres climb more) the
         // driven wheels spin and it slides back; gravity slows it uphill and runs it on downhill.
         // Stopped (or crawling) with no throttle on ground it can stand on, the brakes hold it.
@@ -621,7 +888,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         }
         v.speed += acceleration * dt;
         const float resistance = d->drag + v.speed * v.speed * .0011F + std::abs(v.speed) * .01F +
-                                 (controls.brake ? d->brake * .6F : 0) +
+                                 (controls.brake ? d->brake * .6F * a->vehicle.brakes : 0) +
                                  (controls.parking ? d->brake * 1.8F : 0);
         v.speed = std::copysign(std::max(0.0F, std::abs(v.speed) - resistance * dt), v.speed);
         v.speed = std::clamp(v.speed, -d->reverse * performance, top);
@@ -751,6 +1018,39 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             a->rotation_y = yaw;
             changed |= std::abs(v.speed) > .001F;
         }
+        // Jumps: the player's car carries the speed it was climbing at. Over a crest taken fast the
+        // land falls away quicker than gravity can bring the car down after it, and it flies until
+        // it meets the ground again (a hard landing jars the car and the driver).
+        // (Not a rig or a bus: a trailer behind, and forty tonnes, stay on the road.)
+        if (driving && d->length * scale < 8) {
+            const float ground_y = a->position.y;   // the moves above laid it on the ground
+            const float flying_y = old_y + v.climb * dt - .5F * jump_gravity * dt * dt;
+            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : .1F) &&
+                (v.airborne || std::abs(v.speed) > jump_speed) && flying_y - ground_y < 60) {
+                a->position.y = flying_y;
+                v.climb -= jump_gravity * dt;
+                v.airborne = true;
+                changed = true;
+            } else {
+                if (v.airborne) {
+                    const float impact = std::max(0.0F, -v.climb);
+                    events_.landed = std::max(events_.landed, impact);
+                    if (impact > 6) events_.crash = std::max(events_.crash, impact * .8F);
+                    if (impact > hard_landing) {
+                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 3) * a->vehicle.armour);
+                        if (occupant_damage_ && impact > hard_landing + 6) occupant_damage_((impact - hard_landing - 6) * 3);
+                    }
+                    v.airborne = false;
+                }
+                // The ground's own rise and fall under the wheels, smoothed (the land is drawn in
+                // flat triangles: every edge would otherwise be a little ramp).
+                const float follow = std::clamp((ground_y - old_y) / std::max(dt, 1e-3F), -25.0F, 25.0F);
+                v.climb += (follow - v.climb) * std::min(1.0F, dt * 30);
+            }
+        } else {
+            v.climb = 0;
+            v.airborne = false;
+        }
         v.position = a->position;
         v.yaw = a->rotation_y;
         v.wheel_angle = std::remainder(
@@ -760,7 +1060,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         const auto left = world_point({-d->track * .5F, 0, 0}, a->position, v.yaw, scale),
                    right = world_point({d->track * .5F, 0, 0}, a->position, v.yaw, scale);
         const auto height = [&](Vector3 p) { return ground(p, a->position.y); };
-        v.pitch =
+        v.pitch = v.airborne ?
+            // In the air: nose along its flight, dipping as it falls.
+            std::clamp(std::atan2(v.climb, std::max(1.0F, std::abs(v.speed))) * RAD2DEG * (v.speed >= 0 ? 1.0F : -1.0F), -25.0F, 20.0F) :
             std::atan2(height(front) - height(rear), (d->front_z - d->rear_z) * scale) * RAD2DEG +
             std::clamp((v.speed - old_speed) / dt * .15F, -3.0F, 3.0F);
         v.roll = d->two_wheeled() ? 0.0F :

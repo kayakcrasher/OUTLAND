@@ -67,6 +67,7 @@ std::vector<Listing> plan_homes(const world::VerdaRegion& region) {
             home.house = false;
             home.price = 1500 + static_cast<std::int64_t>(mix(asset.id) % 7) * 250;
             home.board = at(home.centre, home.yaw, 3.6F, -home.size.z * .5F - 2.2F);
+            home.parking = at(home.centre, home.yaw, -2, -home.size.z * .5F - 5.5F);   // at the kerb out front
             flats.push_back(std::move(home));
         }
     }
@@ -78,7 +79,8 @@ std::vector<Listing> plan_homes(const world::VerdaRegion& region) {
             if (b.id.find("okcidento_house") != std::string::npos && b.enterable && b.purpose != world::BuildingPurpose::Vacant)
                 houses.push_back({number_in(b.id), &b});
     std::sort(houses.begin(), houses.end(), [](const auto& a, const auto& b) {return a.first < b.first;});
-    const int wanted = std::max(0, home_listings - static_cast<int>(flats.size()));
+    constexpr int island = home_listings - 1;   // (and Domo ĉe la Maro, last)
+    const int wanted = std::max(0, island - static_cast<int>(flats.size()));
     std::vector<Listing> out;
     for (int k = 0; k < wanted && !houses.empty(); ++k) {
         const auto* b = houses[static_cast<std::size_t>((static_cast<std::size_t>(k) * houses.size()) / static_cast<std::size_t>(wanted) +
@@ -94,12 +96,32 @@ std::vector<Listing> plan_homes(const world::VerdaRegion& region) {
         home.house = true;
         home.price = 3500 + static_cast<std::int64_t>(mix(b->id) % 9) * 500;
         home.board = at(home.centre, home.yaw, 2.6F, -home.size.z * .5F - 1.3F);   // in the front garden, inside the fence
+        home.parking = at(home.centre, home.yaw, -2, -home.size.z * .5F - 5.5F);   // at the kerb out front
         out.push_back(std::move(home));
     }
     for (auto& flat : flats) {
-        if (static_cast<int>(out.size()) >= home_listings) break;
+        if (static_cast<int>(out.size()) >= island) break;
         out.push_back(std::move(flat));
     }
+    // Domo ĉe la Maro, on Suda Haveno's south edge street, its garage beside it.
+    for (std::size_t t = 0; t < towns.size(); ++t)
+        for (const auto& a : towns[t].assets) {
+            if (a.model_path != sea_house_model) continue;
+            Listing home;
+            home.building = a.id;
+            home.id = sea_house_id;
+            home.name = sea_house_name;
+            home.settlement = town_of(a.position);
+            home.centre = {a.position.x, world::terrain::TerrainHeight::sample(a.position.x, a.position.z), a.position.z};
+            home.yaw = a.rotation_y;
+            home.size = a.size;
+            home.house = true;
+            home.furnished = true;
+            home.price = sea_house_price;
+            home.board = at(home.centre, home.yaw, 4.5F, -home.size.z * .5F - 1.3F);   // by the path to the porch
+            home.parking = at(home.centre, home.yaw, -5, -9.4F);   // the drive, in front of the house's own garage door
+            out.push_back(std::move(home));
+        }
     return out;
 }
 

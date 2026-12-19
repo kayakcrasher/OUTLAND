@@ -5,13 +5,15 @@
 #include <cstdint>
 #include <string>
 
-// The Policio's training camp: a fenced range outside Verda City where a recruit qualifies
-// before the Chief gives them a badge and a car. Three drills, each started from the firing
+// The Policio's training: the shooting range in the basement of Verda City's headquarters
+// (world::policio, the city kit's police_hq.glb), where a recruit qualifies before the Chief
+// gives them a badge and a car. Three drills, each started from the firing
 // line with USE: silhouette targets pop up downrange one at a time and drop when hit (or when
 // their time is up). Hit enough and the drill is qualified; qualify all three to graduate.
 //
-// The camp is placed at runtime on open, level ground (the game searches for it); its targets
-// are hit by real bullets through CombatWorld (bind_drill).
+// The range itself (booths, lanes, baffles, the backstop) is the building's; the game places the
+// firing line in the booths and draws only the pop-up target. Its targets are hit by real bullets
+// through CombatWorld (bind_drill).
 namespace outland::game::career {
 
 struct Drill {
@@ -25,8 +27,8 @@ struct Drill {
 };
 inline constexpr std::array<Drill, 3> drills{{
     {"PISTOL - 10 m", "Ten pop-ups at 10 metres, one at a time. Hit seven.", 10, 10, 2.6F, 7, false},
-    {"RIFLE - 25 m", "Ten pop-ups at 25 metres, a little quicker. Hit seven.", 25, 10, 2.2F, 7, false},
-    {"MOVERS - 15 m", "Eight targets sliding across the lanes at 15 metres. Hit five.", 15, 8, 3.4F, 5, true},
+    {"RIFLE - 17 m", "Ten pop-ups at 17 metres, down by the backstop, a little quicker. Hit seven.", 17, 10, 2.2F, 7, false},
+    {"MOVERS - 13 m", "Eight targets sliding across the lanes at 13 metres. Hit five.", 13, 8, 3.4F, 5, true},
 }};
 
 struct CampTarget {
@@ -39,15 +41,15 @@ enum class CampPhase : std::uint8_t { Idle, Countdown, Running, Result };
 
 class TrainingCamp {
 public:
-    static constexpr float half_width = 20, depth = 38;   // the fenced range (local x, z)
-    static constexpr float behind = 10;                   // fence behind the firing line
-    static constexpr float line_radius = 5;               // the player must stay this close to the stand
-    static constexpr int slots = 5;                       // target positions across the range
-    static constexpr float countdown = 3, gap = .7F, rise_seconds = .25F, slide_span = 8, slide_speed = 3.2F;
+    static constexpr float line_radius = 5;               // the player must stay this close to the stand (the booths)
+    static constexpr float line_rise = 2.5F;              // ... and on its floor (not the one above)
+    static constexpr int slots = 5;                       // target positions across the range: one a lane
+    static constexpr float lane = 1.86F;                  // the lanes' width (world::policio::range_lane)
+    static constexpr float countdown = 3, gap = .7F, rise_seconds = .25F, slide_span = 3.6F, slide_speed = 2.4F;
     static constexpr float target_width = .6F, target_height = 1.7F, head_from = 1.42F;
 
-    // `line` is the middle of the firing line (on the ground); `yaw` points downrange (degrees,
-    // 0 = +z). `ground` gives the terrain height under a point.
+    // `line` is the middle of the firing line (on the floor); `yaw` points downrange (degrees,
+    // 0 = +z). `ground` gives the floor's height under a point.
     template <class Ground> void place(Vector3 line, float yaw, Ground&& ground) {
         line_ = line; yaw_ = yaw; placed_ = true;
         for (int i = 0; i < slots; ++i)
@@ -91,7 +93,7 @@ public:
     [[nodiscard]] float message_time() const { return message_time_; }
 
 private:
-    static float slot_x(int i) { return (static_cast<float>(i) - (slots - 1) * .5F) * 3.5F; }
+    static float slot_x(int i) { return (static_cast<float>(i) - (slots - 1) * .5F) * lane; }
     void pop();
     void finish();
     void say(std::string text, float seconds = 5) { message_ = std::move(text); message_time_ = seconds; }

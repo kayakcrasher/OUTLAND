@@ -294,7 +294,8 @@ StreetNews StreetEvents::update(const StreetFrame& frame, const std::vector<care
         const std::uint64_t roll = mix(seed_ ^ static_cast<std::uint64_t>(frame.now * 1000) ^ static_cast<std::uint64_t>(done_) * 977);
         if (!begin(frame, scenes, bots, drivers, cars, region, roll)) { next_at_ = frame.now + 20; return news; }
         news.started = true;
-        news.said = title_ + ": " + detail_;
+        // Just the job's name: its details are in the mission panel (no second copy over the car).
+        news.said = title_ + "!";
         return news;
     }
 

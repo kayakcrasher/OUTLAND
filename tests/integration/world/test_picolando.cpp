@@ -174,6 +174,58 @@ int main() {
     job.talk(verda, false, 501, world);
     check(!job.hired(), "asked twice: the cap handed in");
 
+    // The ladder: grades by deliveries, a better rate at each; party orders from Rapidulo; the hot
+    // streak grows the tip; old saves (version 1) still load.
+    {
+        check(pz::pizza_grade(0) == 0 && pz::pizza_grade(9) == 0 && pz::pizza_grade(10) == 1 && pz::pizza_grade(100) == pz::pizza_grade_count - 1,
+              "grades by deliveries");
+        for (int g = 1; g < pz::pizza_grade_count; ++g) check(pz::pizza_grades[g].rate > pz::pizza_grades[g - 1].rate, "each grade pays more");
+        pz::Delivery novice, veteran;
+        novice.seed(11);
+        check(veteran.parse("PICOLANDO 1\n0 60 9000\n") && veteran.grade() == 3 && veteran.streak() == 0, "a version 1 save loads");
+        veteran.seed(11);
+        const auto first = novice.next_order(verda, world);
+        const auto better = veteran.next_order(verda, world);
+        check(first.stage == pz::Stage::Pickup && better.stage == pz::Stage::Pickup, "both get orders");
+        check(veteran.standing().find("Ĉefliveranto") != std::string::npos && veteran.standing().find("40 more") != std::string::npos,
+              "the standing: grade, count, the next grade (" + veteran.standing() + ")");
+        int parties = 0;
+        for (int i = 0; i < 400; ++i) {
+            const auto o = veteran.next_order(verda, world);
+            if (o.party) {
+                ++parties;
+                check(o.pizzas.find("box") != std::string::npos || o.pizzas.find("for a") != std::string::npos || o.pizzas.find("for the") != std::string::npos,
+                      "a party order is a stack of boxes");
+            }
+        }
+        check(parties > 50 && parties < 180, "about a quarter are party orders (" + std::to_string(parties) + ")");
+        for (int i = 0; i < 200; ++i) check(!novice.next_order(verda, world).party, "no party orders for a Novulo");
+        // A streak: five hot deliveries in a row, then a cold one ends it.
+        pz::Delivery runner;
+        runner.seed(5);
+        runner.talk(verda, false, 0, world);
+        double t = 1;
+        pz::Frame g;
+        g.dt = .1F;
+        const auto deliver = [&](bool late) {
+            for (int guard = 0; guard < 3 && runner.order().stage != pz::Stage::Deliver; ++guard) {
+                const auto& s = world.shops[static_cast<std::size_t>(runner.order().shop)];
+                g.player = s.pickup; g.driving = true; g.speed = 0;
+                for (int i = 0; i < 40 && runner.order().stage == pz::Stage::Pickup; ++i) { t += .1; g.now = t; runner.update(g, world); }
+            }
+            if (late) t += runner.order().allowed + 10;
+            g.player = runner.order().to; g.driving = false;
+            for (int i = 0; i < 40; ++i) { t += .1; g.now = t; if (runner.update(g, world) == pz::Event::Delivered) return true; }
+            return false;
+        };
+        for (int i = 0; i < 5; ++i) check(deliver(false), "a hot delivery");
+        check(runner.streak() == 5 && runner.best_streak() == 5, "a hot streak of five");
+        check(runner.message().find("HOT STREAK x5") != std::string::npos, "the streak is called out");
+        check(deliver(true) && runner.streak() == 0 && runner.best_streak() == 5, "a cold one ends it; the best stays");
+        pz::Delivery kept;
+        check(kept.parse(runner.serialise()) && kept.best_streak() == 5 && kept.deliveries() == 6, "the streak is saved");
+    }
+
     // The chain's three drivers.
     pz::Fleet fleet;
     check(fleet.build(region, cars, world, nullptr, 3) && fleet.drivers().size() == 3, "three drivers");

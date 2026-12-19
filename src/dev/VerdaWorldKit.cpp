@@ -1,6 +1,13 @@
 #include "outland/dev/VerdaWorldKit.hpp"
+#include <unordered_map>
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/world/VerdaLayout.hpp"
+#include "outland/world/StatePrison.hpp"
+#include "outland/world/Marina.hpp"
+#include "outland/world/BoatRamps.hpp"
+#include "outland/game/economy/Homes.hpp"
+#include "outland/world/Aquarium.hpp"
+#include "outland/world/HomeGarage.hpp"
 #include "outland/world/ParkingGarage.hpp"
 #include "outland/world/Ballparks.hpp"
 #include "outland/world/Highways.hpp"
@@ -13,6 +20,8 @@
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/SkyTower.hpp"
 #include "outland/world/Picolando.hpp"
+#include "outland/world/Policio.hpp"
+#include "outland/world/Supermarkets.hpp"
 #include "outland/world/Ranches.hpp"
 #include "outland/world/Zones.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -193,6 +202,10 @@ public:
                 roads_.push_back(road);
     }
     WorldKitReport report;
+    // A store's paved lot (city kit ground/lot_*.glb), laid once everything else is built
+    // (lay_forecourts) so no lot found after it moves.
+    struct Forecourt { std::string path; Vector3 at; float yaw; };
+    std::vector<Forecourt> forecourts;
 private:
     world::VerdaRegion& region_;
     std::unordered_map<std::string, const creator::CreatorAssetDefinition*> by_path_;
@@ -405,14 +418,12 @@ void downtown(Kit& kit, world::VerdaRegion& region) {
     if (!capital) return;
     const float ground = world::terrain::TerrainHeight::sample(0, 0);
     // Streets: four avenues and five streets, 16 m wide (the highway is the fifth avenue, x = 0),
-    // and crosswalk plates where two streets cross (the highway lays its own apron).
+    // with crossings on the approaches between paved blocks.
     for (const float x : dt_street_x)
         if (x != 0) capital->roads.push_back({{x, 0, -grid_edge_z}, {x, 0, grid_edge_z}, dt_street, world::RoadType::Asphalt});
     // (z = 0 is the east-west highway: the city's main avenue, a boulevard.)
     for (const float z : dt_street_z)
         if (z != 0) capital->roads.push_back({{-grid_edge_x, 0, z}, {grid_edge_x, 0, z}, dt_street, world::RoadType::Asphalt});
-    for (const float x : dt_street_x) for (const float z : dt_street_z)
-        if (x != 0 && z != 0) kit.put(city + "ground/intersection_16.glb", {x, ground, z}, 0, false);
     // Sixteen blocks, each a 68 m pad (sidewalks included). Inner/outer by column and row.
     enum class Zone { Tower, Square, MainStreet, Mixed, Parking };
     const auto zone = [](float bx, float bz) {
@@ -459,11 +470,16 @@ void downtown(Kit& kit, world::VerdaRegion& region) {
                 row(bx, bz, inner_x ? toward_x : toward_z, seed);
                 row(bx, bz, inner_x ? (toward_x + 2) % 4 : (toward_z + 2) % 4, seed + 7);
                 break;
-            case Zone::Mixed:
-                row(bx, bz, inner_x || (!inner_z && !inner_x) ? toward_x : toward_z, seed);
+            case Zone::Mixed: {
+                // Corner blocks face the X axis too. Offset the office behind the row.
+                const bool faces_x = inner_x || !inner_z;
+                row(bx, bz, faces_x ? toward_x : toward_z, seed);
+                const float dx = faces_x ? std::copysign(12.0F, bx) : 0.0F;
+                const float dz = faces_x ? 0.0F : std::copysign(12.0F, bz);
                 kit.put(city + "towers/" + (seed % 2 ? "brick_midrise" : "concrete_office") + ".glb",
-                    at(bx + (bx > 0 ? 12 : -12) * (inner_x ? 1.0F : 0.0F), bz + (bz > 0 ? 12 : -12) * (inner_x ? 0.0F : 1.0F)), 0, false);
+                    at(bx + dx, bz + dz), 0, false);
                 break;
+            }
             case Zone::Square:
                 // Courthouse square: lawn, crossing paths and a monument; trees round the edge.
                 for (int i = 0; i < 4; ++i) for (const float t : {-22.0F, 22.0F}) {
@@ -552,7 +568,6 @@ void downtown_south(Kit& kit, world::VerdaRegion& region) {
     roads.push_back({{-grid_edge_x, 0, south}, {grid_edge_x, 0, south}, dt_street, world::RoadType::Asphalt});
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float x : {-171.0F, -87.0F, 87.0F, 171.0F}) kit.put(city + "ground/intersection_16.glb", {x, ground, south}, 0, false);
     const auto home_marker = [&](Vector3 p, float yaw) { kit.purpose({p.x, ground + .3F, p.z}, yaw, world::BuildingPurpose::Home); };
     const auto dress = [&](float bx, float bz) {
         kit.put(city + "ground/sidewalk_block_68.glb", {bx, ground, bz}, 0, false);
@@ -778,7 +793,6 @@ void north_quarter(Kit& kit, world::VerdaRegion& region) {
     for (const float z : nq::streets) roads.push_back({{-grid_edge_x, 0, z}, {grid_edge_x, 0, z}, dt_street, world::RoadType::Asphalt});
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float x : nq::avenues) for (const float z : nq::streets) kit.put(city + "ground/intersection_16.glb", {x, ground, z}, 0, false);
     ChicagoRows rows{kit, *capital, ground, "norda"};
     std::vector<std::pair<float, float>> blocks;
     for (const float bx : dt_block_x) for (const float bz : nq::rows)
@@ -891,8 +905,6 @@ void roka_city(Kit& kit, world::VerdaRegion& region) {
     roka->roads.push_back({{c.x - 120, 0, c.z}, {c.x - 196, 0, c.z}, 10, world::RoadType::Asphalt});
     kit.add_roads(roka->roads);
     kit.add_roads(capital->roads);
-    for (const float i : {-120.0F, -40.0F, 40.0F, 120.0F}) for (const float j : {-120.0F, -40.0F, 40.0F, 120.0F})
-        kit.put(city + "ground/intersection_12.glb", {c.x + i, ground, c.z + j}, 0, false);
     const auto at = [&](float x, float z) { return Vector3{c.x + x, ground + pad_top, c.z + z}; };
     int parked = 0, trucks = 0;
     const auto truck = [&](Vector3 p, float yaw) {
@@ -1337,8 +1349,6 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
         town->roads.push_back({{c.x - edge, 0, c.z + o}, {c.x + edge, 0, c.z + o}, street, world::RoadType::Asphalt});
     }
     kit.add_roads(town->roads);
-    for (const float i : {-120.0F, -40.0F, 40.0F, 120.0F}) for (const float j : {-120.0F, -40.0F, 40.0F, 120.0F})
-        kit.put(city + "ground/intersection_12.glb", {c.x + i, ground, c.z + j}, 0, false);
     const auto at = [&](float x, float z) { return Vector3{c.x + x, ground + pad_top, c.z + z}; };
     const auto home_marker = [&](Vector3 p, float yaw) { kit.purpose({p.x, ground + .3F, p.z}, yaw, world::BuildingPurpose::Home); };
     int parked = 0, block = 0;
@@ -1400,13 +1410,12 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
                 for (int i = 0; i < 10; ++i) kit.put(ranch + "hay_bale.glb", at(bx - 26 + (i % 5) * 1.8F, bz - back * 4 + (i / 5) * 1.9F), 0, false);
                 kit.put(ranch + "water_trough.glb", at(bx + 4, bz - back * 2), 0, false);
             } else {
-                // The harbour yard: the fish market hall and a boat shed, pallets and barrels.
-                modular_building(kit, at(bx - 12, bz + back * 14), back > 0 ? 180.0F : 0.0F, 6, 3, "stuco", 1, seed, world::BuildingPurpose::Dock, pad_top);
-                for (int i = 0; i < 12; ++i) {
-                    const auto r = hash(seed + 50U + static_cast<std::uint32_t>(i));
-                    prop(kit, shacks + (i % 3 ? "Pallet.glb" : "Barrel.glb"),
-                         at(bx - 26 + static_cast<float>(r % 52), bz - back * (8 + static_cast<float>((r / 53) % 10))), static_cast<float>(r % 360), .9F);
-                }
+                // The old harbour yard: its market hall stood empty once Fiŝmerkato moved down to the
+                // quay, and Akvario de Suda Haveno stands on its plot now (world::aquarium), its front
+                // to the edge street.
+                namespace aq = world::aquarium;
+                if (kit.claim(aq::origin, aq::half_width + 1, aq::half_depth + 1, aq::yaw))
+                    kit.put(city + "suda/aquarium.glb", aq::origin, aq::yaw, false);
             }
             prop(kit, urban + "Litter/Dumpsters/dumpster_lid_closed_red.glb", at(bx + 28, bz - back * 6), 90, 2);
             break;
@@ -1418,7 +1427,9 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
                 return side == 0 ? at(bx + along, bz - e) : side == 1 ? at(bx + e, bz + along) : side == 2 ? at(bx - along, bz + e) : at(bx - e, bz - along);
             };
             if (!square && !open) for (const float along : {-16.0F, 16.0F}) kit.tree(spot(along));
-            kit.put(urban + "Traffic lights/street_light.glb", spot(0), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
+            // (Akvario de Suda Haveno's door is mid-side: that light stands to one side of it.)
+            const float mid = kind == TownBlock::Yard && !plan.farm && side == 2 ? 9.0F : 0.0F;
+            kit.put(urban + "Traffic lights/street_light.glb", spot(mid), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
         }
         // Kerbside cars on the streets round the square, tight to the kerb (clear of the bus).
         if (!square && (bx == 0 || bz == 0)) for (const float along : {8.0F, -18.0F}) {
@@ -1704,8 +1715,6 @@ void porto_luma_city(Kit& kit, world::VerdaRegion& region) {
     port->roads.push_back({{c.x + 196, 0, c.z - 110}, {c.x + 196, 0, c.z + 110}, truck_road, world::RoadType::Asphalt}); // (between the quay's ramps)
     kit.add_roads(port->roads);
     kit.add_roads(capital->roads);
-    for (const float i : {-120.0F, -40.0F, 40.0F, 120.0F}) for (const float j : {-120.0F, -40.0F, 40.0F, 120.0F})
-        kit.put(city + "ground/intersection_12.glb", {c.x + i, ground, c.z + j}, 0, false);
     const auto at = [&](float x, float z) { return Vector3{c.x + x, ground + pad_top, c.z + z}; };
     int parked = 0;
     for (const float bx : {-80.0F, 0.0F, 80.0F}) for (const float bz : {-80.0F, 0.0F, 80.0F}) {
@@ -2044,9 +2053,10 @@ void building_loot(Kit& kit, world::VerdaRegion& region) {
 }
 
 // ------------------------------------------------------------------ Policio and Hospitalo
-// A modular police station (city kit civic/police_station.glb) in every town (not the small
+// A police station (city kit civic/police_station.glb, two storeys) in every town (not the small
 // trailer hamlets by the highways), facing one of its streets on level ground near the centre,
-// with a patrol car in its carport (two in Verda City).
+// with its patrol car in its open garage. Verda City has the headquarters instead (police_hq.glb,
+// world::policio) and its garage with four patrol cars.
 // Verda City also gets Hospitalo de Verda near its station: the hospital with a drive-under
 // ambulance bay and three ambulances in it. Every other town gets a Kliniko near its centre,
 // with an ambulance at the kerb in front.
@@ -2057,12 +2067,14 @@ const std::string clinic_model = "assets/verda/city/civic/clinic.glb";
 
 bool civic_lot(Kit& kit, world::VerdaRegion& region, Vector3 near, float min_distance, float max_distance, float lot_x, float lot_z,
                float half_x, float half_z, float front, float apron, CivicSpot& out,
-               const std::function<bool(const CivicSpot&)>& accept = {}, bool dirt = false, float level = 1.2F) {
+               const std::function<bool(const CivicSpot&)>& accept = {}, bool dirt = false, float level = 1.2F, bool quiet = false) {
     struct Candidate { float score; Vector3 origin; float yaw; };
     std::vector<Candidate> candidates;
     for (const auto& town : region.settlements())
         for (const auto& road : town.roads) {
             if (road.type == world::RoadType::Dirt && !dirt) continue;
+            // quiet: a town street, never a highway, a slip road or a roundabout (a rig backs in off it).
+            if (quiet && (road.type == world::RoadType::Highway || road.type == world::RoadType::Ramp || road.type == world::RoadType::Roundabout)) continue;
             const float length = Vector3Distance(road.start, road.end);
             if (length < 20) continue;
             const Vector3 along = Vector3Normalize(Vector3Subtract(road.end, road.start));
@@ -2087,6 +2099,7 @@ bool civic_lot(Kit& kit, world::VerdaRegion& region, Vector3 near, float min_dis
             const float h = world::terrain::TerrainHeight::sample(q.x, q.z);
             lo = std::min(lo, h); hi = std::max(hi, h);
         }
+       
         if (hi - lo > level) continue;
         bool blocked = false;
         const float a = c.yaw * DEG2RAD;
@@ -2110,7 +2123,7 @@ bool civic_lot(Kit& kit, world::VerdaRegion& region, Vector3 near, float min_dis
         }
         if (blocked) continue;
         const CivicSpot spot{{c.origin.x, world::terrain::TerrainHeight::sample(c.origin.x, c.origin.z), c.origin.z}, c.yaw};
-        if ((accept && !accept(spot)) || !kit.claim(centre, half_x, half_z, c.yaw)) continue;
+        if ((accept && !accept(spot)) || !kit.claim(centre, half_x, half_z, c.yaw)) { continue; }
         out = spot;
         return true;
     }
@@ -2176,6 +2189,31 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
         if (id.starts_with("hamlet_")) continue;   // a few trailers by the highway: no station
         const bool capital = id == "capital_verda";
         const Vector3 centre = town->center;
+        if (capital) {
+            // Verda City: the headquarters on its own lot (world::policio), its forecourt to the
+            // kerb of the south street, and its garage round the corner on the avenue west of it,
+            // the city's four patrol cars parked in its bays nose out.
+            namespace po = world::policio;
+            const Vector3 hq{po::hq_origin.x, world::terrain::TerrainHeight::sample(po::hq_origin.x, po::hq_origin.z), po::hq_origin.z};
+            const Vector3 garage{po::garage_origin.x, world::terrain::TerrainHeight::sample(po::garage_origin.x, po::garage_origin.z), po::garage_origin.z};
+            kit.claim(to_world(hq, po::hq_yaw, 0, 0, -5.84F), 14.2F, 16.4F, po::hq_yaw);
+            kit.claim(to_world(garage, po::garage_yaw, 0, 0, -2.2F), 11.3F, 10.5F, po::garage_yaw);
+            if (!kit.put(po::hq_model, hq, po::hq_yaw)) continue;
+            kit.purpose(to_world(hq, po::hq_yaw, 0, .35F, po::lobby_z), po::hq_yaw, world::BuildingPurpose::Police);
+            if (kit.put(po::garage_model, garage, po::garage_yaw)) {
+                auto* owner = settlement(region, id);
+                for (std::size_t k = 0; k < po::garage_bays.size(); ++k) {
+                    vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_" + std::to_string(k + 1),
+                                   to_world(garage, po::garage_yaw, po::garage_bays[k], 0, po::garage_bay_z), po::garage_yaw + 180);
+                    ++kit.report.police_cars;
+                }
+            }
+            // (The hospital finds its lot from where the old station stood, as it always has.)
+            capital_station = {-25, 0, -187};
+            capital_found = true;
+            ++kit.report.police_stations;
+            continue;
+        }
         // The station: 14 x 12 m with a 6 m carport on +X (model bounds x -7..13, z -6..6).
         CivicSpot spot;
         // The patrol cars park along the kerb in front; each needs a clear run ahead to pull out
@@ -2192,22 +2230,16 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
             }
             return true;
         };
-        if (!civic_lot(kit, region, centre, capital ? 60 : 15, capital ? 420 : 260, 3, 0, 10.5F, 7, 6, 5, spot, way_out)) continue;
+        if (!civic_lot(kit, region, centre, 15, 260, 3, 0, 10.5F, 7, 6, 5, spot, way_out)) continue;
         if (!kit.put(police_model, spot.origin, spot.yaw)) continue;
         kit.purpose(to_world(spot.origin, spot.yaw, 0, .35F, -4.8F), spot.yaw, world::BuildingPurpose::Police);
-        // The patrol car on the apron in front, along the kerb (vehicles treat a model's whole
-        // bounds as solid, so nothing parks under the carport roof); Verda City has a second.
+        // The patrol car in the open garage on the +X side, nose out to the street (a car meets
+        // a building's real shape, so it drives in and out between the pier and the wall).
         auto* owner = settlement(region, id);
-        vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_1", to_world(spot.origin, spot.yaw, 9, 0, -9.2F), spot.yaw + 90);
+        vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_1",
+                       to_world(spot.origin, spot.yaw, world::policio::station_bay.x, 0, world::policio::station_bay.y), spot.yaw + 180);
         ++kit.report.police_cars;
-        if (capital) {
-            vehicle_marker(*owner, "vehicle_spawn_police_" + id + "_2", to_world(spot.origin, spot.yaw, -6, 0, -9.2F), spot.yaw + 90);
-            ++kit.report.police_cars;
-            capital_station = spot.origin;
-            capital_found = true;
-        }
         ++kit.report.police_stations;
-        if (capital) continue;
         // The town's clinic: 12 x 10 m with a 2 m canopy in front (model bounds x -6..6, z -7..5),
         // its ambulance along the kerb with a clear run to pull out.
         const auto ambulance_out = [&](const CivicSpot& at) {
@@ -2223,6 +2255,7 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
         CivicSpot clinic;
         if (!civic_lot(kit, region, centre, 15, 260, 0, -1, 7, 7, 7, 5, clinic, ambulance_out)) continue;
         if (!kit.put(clinic_model, clinic.origin, clinic.yaw)) continue;
+        kit.forecourts.push_back({city + "ground/lot_clinic.glb", to_world(clinic.origin, clinic.yaw, 0, 0, -2.6F), clinic.yaw});
         kit.purpose(to_world(clinic.origin, clinic.yaw, 0, .35F, -3.8F), clinic.yaw, world::BuildingPurpose::Clinic);
         vehicle_marker(*settlement(region, id), "vehicle_spawn_ambulance_" + id + "_1", to_world(clinic.origin, clinic.yaw, 2, 0, -10.2F), clinic.yaw + 90);
         ++kit.report.ambulances;
@@ -2232,7 +2265,11 @@ void emergency_services(Kit& kit, world::VerdaRegion& region) {
     if (!capital_found) return;
     auto* capital = settlement(region, "capital_verda");
     CivicSpot spot;
-    if (!capital || !civic_lot(kit, region, capital_station, 25, 320, -5, -1.5F, 24, 12.5F, 13, 4, spot)) return;
+    // (Not in the garden quarter's or the Verdan quarter's rows: their houses go up after it.)
+    const auto clear_of_quarters = [](const CivicSpot& at) {
+        return world::layout::garden_outside(at.origin.x, at.origin.z) > 30 && world::layout::verdan_outside(at.origin.x, at.origin.z) > 30;
+    };
+    if (!capital || !civic_lot(kit, region, capital_station, 25, 320, -5, -1.5F, 24, 12.5F, 13, 4, spot, clear_of_quarters)) return;
     if (!kit.put(hospital_model, spot.origin, spot.yaw)) return;
     kit.purpose(to_world(spot.origin, spot.yaw, 0, .35F, -8.5F), spot.yaw, world::BuildingPurpose::Clinic);
     // Along the kerb in front of the hospital, clear of its bounds (the bay is for show).
@@ -2567,53 +2604,18 @@ void state_prison(Kit& kit, world::VerdaRegion& region) {
     // Nothing else on the pad.
     for (auto& town : region.runtime_settlements())
         kit.report.cleared += static_cast<int>(std::erase_if(town.assets, [&](const world::WorldAsset& a) {
-            return a.vehicle.definition.empty() && std::hypot(a.position.x - c.x, a.position.z - c.z) < 60; }));
-    kit.clear_area(c, 60);
-    kit.claim(c, 43, 34, yaw);
+            return a.vehicle.definition.empty() && std::hypot(a.position.x - c.x, a.position.z - c.z) < 68; }));
+    kit.clear_area(c, 68);
+    kit.claim(c, world::prison::fence_half, world::prison::fence_half, yaw);
     if (!kit.put(city + "civic/state_prison.glb", {c.x, world::terrain::TerrainHeight::sample(c.x, c.z), c.z}, yaw)) return;
     // The access road: out from the ring road (its point at the prison's bearing) to the gate.
     const float bearing = std::atan2(c.z, c.x), ring = 1500;
     const Vector3 from{ring * std::cos(bearing), 0, ring * std::sin(bearing)};
-    const Vector3 gate = to_world(c, yaw, 0, 0, -34);
+    const Vector3 gate = to_world(c, yaw, 0, 0, -world::prison::fence_half - .5F);   // up to the fence's gate
     owner->roads.push_back({from, gate, 7, world::RoadType::Asphalt});
     kit.add_roads({owner->roads.back()});
 }
 
-// ------------------------------------------------------------------ smugglers' jetties
-// Where contraband comes ashore (Explore's SMUGGLE job): a jetty on the open shore with a coaster
-// alongside (city kit civic/smugglers_jetty.glb), at the end of a gravel track down from Suda
-// Haveno's south street. (At Porto Luma they land at the fishers' jetty: cargo_terminal.) The deck stands 2.2 m over
-// the sea; the model's land end is its -Z.
-void smugglers_jetties(Kit& kit, world::VerdaRegion& region) {
-    struct Spot { const char* town; Vector3 start, dir; };
-    const Vector3 port = site("port_luma"), haven = site("south_haven");
-    const float edge = pitch + street * .5F + 40;
-    (void)port;   // (Porto Luma's is the fishers' jetty on the quay now: cargo_terminal)
-    for (const Spot& spot : {Spot{"south_haven", {haven.x + 40, 0, haven.z + edge}, {0, 0, 1}}}) {
-        auto* town = settlement(region, spot.town);
-        if (!town) continue;
-        const float deck = world::layout::sea_level + 2.2F;
-        Vector3 shore = spot.start;
-        for (float t = 0; t < 600; t += 1) {
-            const Vector3 p = Vector3Add(spot.start, Vector3Scale(spot.dir, t));
-            if (world::terrain::TerrainHeight::sample(p.x, p.z) <= deck) { shore = p; break; }
-        }
-        if (Vector3Distance(shore, spot.start) < 20) continue;
-        const float yaw = std::atan2(spot.dir.x, spot.dir.z) * RAD2DEG;
-        const Vector3 track_end = Vector3Subtract(shore, Vector3Scale(spot.dir, 3));
-        for (auto& owner : region.runtime_settlements())
-            kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
-                if (!a.vehicle.definition.empty()) return false;
-                const Vector3 d = Vector3Subtract(a.position, spot.start);
-                const float along = d.x * spot.dir.x + d.z * spot.dir.z, across = std::abs(d.x * spot.dir.z - d.z * spot.dir.x);
-                return along > 2 && along < Vector3Distance(spot.start, shore) + 30 && across < 9;
-            }));
-        town->roads.push_back({spot.start, track_end, 6, world::RoadType::Dirt});
-        kit.add_roads({town->roads.back()});
-        const Vector3 centre = Vector3Add(shore, Vector3Scale(spot.dir, 22));
-        kit.put(city + "civic/smugglers_jetty.glb", {centre.x, deck - 10, centre.z}, yaw, false);   // (the game finds the pickup from it)
-    }
-}
 
 // ------------------------------------------------------------------ Porto Luma's quay
 // Kargohaveno de Porto Luma (layout::cargo_*): a ramp from the quay road down to the quay at the
@@ -2654,8 +2656,10 @@ void cargo_terminal(Kit& kit, world::VerdaRegion& region) {
     kit.put(city + "civic/quay_apron.glb", {(L::cargo_ramp_x1 + L::cargo_quay_x1) * .5F, quay + .02F, z}, 0, false, false);
     // The fishers' quay: paved (a parking area behind the jetty, for the locals), the jetty off its
     // face with the trawlers alongside.
-    const float fish_mid = (L::cargo_z + L::cargo_quay_half + L::quay_z1) * .5F;
-    kit.put(city + "ground/parking_lot_68.glb", {L::cargo_quay_x1 - 34, quay + .01F, fish_mid}, 0, false, false);
+    // Meet the cargo apron at arrivals. Leave the spare 4 m at the far end of the quay.
+    constexpr float lot_half = 34.0F;
+    constexpr float fish_mid = L::cargo_z + L::cargo_quay_half + lot_half;
+    kit.put(city + "ground/parking_lot_68.glb", {L::cargo_quay_x1 - lot_half, quay + .01F, fish_mid}, 0, false, false);
     kit.put(city + "civic/fishers_jetty.glb", {L::fishers_jetty.x + 22, quay - 10, L::fishers_jetty.z}, 90, false);   // (solid: walk out on it)
     for (int i = 0; i < 4; ++i) {
         const auto r = hash(9300U + static_cast<std::uint32_t>(i));
@@ -2672,9 +2676,22 @@ void cargo_terminal(Kit& kit, world::VerdaRegion& region) {
     for (const float cz : {z - 22, z})
         kit.put(city + "civic/harbour_crane.glb", {L::cargo_quay_x1 - 8.5F, quay, cz}, 0, false, true);
     // Containers waiting on the quay, either side of the ramp's mouth (the cattle pen north).
-    kit.put(city + "civic/container_stack.glb", {lane - 23, quay, z - 33}, 0, false);
-    kit.put(city + "civic/container_stack.glb", {lane - 36, quay, z - 33}, 0, false);
-    kit.put(city + "civic/container_stack.glb", {lane - 36, quay, z + 27}, 180, false);   // (clear of the 12 m lane down the ramp)
+    // (All on the apron: its landward edge is at ramp_x1, 6 m inside the west stacks' far side.)
+    kit.put(city + "civic/container_stack.glb", {lane - 17.5F, quay, z - 33}, 0, false);
+    kit.put(city + "civic/container_stack.glb", {lane - 30, quay, z - 33}, 0, false);
+    kit.put(city + "civic/container_stack.glb", {lane - 30, quay, z + 27}, 180, false);   // (clear of the 12 m lane down the ramp)
+    // A pavement down the quay's landward edge, apron and fishers' lot, so it meets the bank on a
+    // kerb, not a strip of sand; broken where the two ramps come down.
+    const auto quay_edge = [&](float x, float z0, float z1) {
+        for (float c = z0 + 2; c + 2 <= z1; c += 4) {
+            if (std::abs(c - z) < L::cargo_ramp_half + 2.5F || std::abs(c - L::fish_z) < L::cargo_ramp_half + 2.5F) continue;
+            float y = quay + .01F;
+            for (const float u : {-2.0F, 0.0F, 2.0F}) y = std::max(y, world::terrain::TerrainHeight::sample(x, c + u));
+            if (kit.put(city + "ground/sidewalk_strip_4.glb", {x, y, c}, 90, false)) ++kit.report.pavements;
+        }
+    };
+    quay_edge(L::cargo_ramp_x1 - 1.25F, L::quay_z0, L::cargo_z + L::cargo_quay_half);                 // the apron
+    quay_edge(L::cargo_quay_x1 - 68 - 1.25F, L::cargo_z + L::cargo_quay_half, L::quay_z1);           // the fishers' lot
     // The cattle quay.
     const rr::Frame f(rr::cattle_quay_gate, rr::cattle_quay_up);
     fence_box(kit, f, rr::cattle_quay_pen, 9700, {{0, rr::cattle_quay_chute.x - 2, rr::cattle_quay_chute.x + 2}, {3, 10, 14}});
@@ -2723,6 +2740,13 @@ void freight_depot(Kit& kit, world::VerdaRegion& region) {
                    a.position.z > L::freight_z0 && a.position.z < L::freight_z1; }));
     capital->roads.push_back({{suburb_west_x, 0, road_z}, {L::freight_x0 + 14, 0, road_z}, truck_road, world::RoadType::Asphalt});
     kit.add_roads({capital->roads.back()});
+    // A turning bay at the yard road's dead end, 44 m across: a rig and trailer turn round in it.
+    capital->roads.push_back({{L::freight_x0 + 26, 0, road_z}, {L::freight_x0 + 2, 0, road_z}, 44, world::RoadType::Asphalt});
+    kit.add_roads({capital->roads.back()});
+    // The way in: a gantry over the yard road where the depot starts, VERDA TRANSPORTO both ways
+    // (game::culture's signage), clear of the truck park's corner. Its posts stand just off the
+    // 14 m road (not solid: a rig's mirror never catches one).
+    kit.put(city + "civic/port_gantry.glb", {-487, world::terrain::TerrainHeight::sample(-487, road_z), road_z}, 90, false, false);
     const float ground = world::terrain::TerrainHeight::sample(-560, -54);
     if (!kit.put(city + "civic/truck_depot.glb", {-560, ground, -52}, 0, false)) return;
     kit.purpose({-560, ground, -52 - 11 - 3.5F}, 0, world::BuildingPurpose::Office);   // the office, inside its door
@@ -2788,9 +2812,55 @@ void gun_shops(Kit& kit, world::VerdaRegion& region) {
         CivicSpot spot;
         if (!civic_lot(kit, region, town->center, capital ? 40 : 15, capital ? 380 : 260, 0, 0, 6.6F, 5.1F, 4.7F, 3.5F, spot)) continue;
         if (!kit.put(city + "civic/gun_shop.glb", spot.origin, spot.yaw)) continue;
+        kit.forecourts.push_back({city + "ground/lot_gun_shop.glb", to_world(spot.origin, spot.yaw, 0, 0, -1.15F), spot.yaw});
         const Vector3 door = to_world(spot.origin, spot.yaw, 0, .35F, -3.3F);
         kit.purpose(door, spot.yaw, world::BuildingPurpose::Shop);
         kit.report.gun_shops.push_back(door);
+    }
+}
+
+// ------------------------------------------------------------------ the stores' paved lots
+// Under each clinic, Armilejo and Picolando: pavers with a kerb 0.15 m up, like the town blocks'
+// sidewalks, from the back of the lot to just short of the street (the clinic's and the gun
+// shop's, round the front where the ambulance stands and the customers walk up), so a store
+// stands on a pavement, not in the grass. Not where it would lie over another paved surface.
+bool rects_overlap(Vector3 a, float a_yaw, float ahx, float ahz, Vector3 b, float b_yaw, float bhx, float bhz) {
+    const auto corners = [](Vector3 c, float yaw, float hx, float hz) {
+        std::array<Vector3, 4> out;
+        int i = 0;
+        for (const float sx : {-1.0F, 1.0F}) for (const float sz : {-1.0F, 1.0F}) out[static_cast<std::size_t>(i++)] = to_world(c, yaw, sx * hx, 0, sz * hz);
+        return out;
+    };
+    const auto separated = [&](Vector3 c, float yaw, float hx, float hz, const std::array<Vector3, 4>& other) {
+        const float a = yaw * DEG2RAD;
+        float lo_x = 1e9F, hi_x = -1e9F, lo_z = 1e9F, hi_z = -1e9F;
+        for (const auto& p : other) {
+            const float dx = p.x - c.x, dz = p.z - c.z;
+            const float lx = dx * std::cos(a) - dz * std::sin(a), lz = dx * std::sin(a) + dz * std::cos(a);
+            lo_x = std::min(lo_x, lx); hi_x = std::max(hi_x, lx); lo_z = std::min(lo_z, lz); hi_z = std::max(hi_z, lz);
+        }
+        return lo_x >= hx || hi_x <= -hx || lo_z >= hz || hi_z <= -hz;
+    };
+    return !separated(a, a_yaw, ahx, ahz, corners(b, b_yaw, bhx, bhz)) && !separated(b, b_yaw, bhx, bhz, corners(a, a_yaw, ahx, ahz));
+}
+
+void lay_forecourts(Kit& kit, world::VerdaRegion& region) {
+    const auto pending = kit.forecourts;
+    for (const auto& lot : pending) {
+        const auto* mesh = world::physics::MeshCollisionLibrary::get(lot.path);
+        if (!mesh) continue;
+        const float hx = (mesh->source_max.x - mesh->source_min.x) * .5F, hz = (mesh->source_max.z - mesh->source_min.z) * .5F;
+        bool clear = true;
+        for (const auto& town : region.settlements()) {
+            for (const auto& asset : town.assets) {
+                if (asset.model_path.find("/ground/") == std::string::npos && asset.type != world::AssetType::Road) continue;
+                if (rects_overlap(lot.at, lot.yaw, hx, hz, asset.position, asset.rotation_y, asset.size.x * .5F, asset.size.z * .5F)) { clear = false; break; }
+            }
+            if (!clear) break;
+        }
+        if (!clear) continue;
+        // On the ground the store stands on.
+        if (kit.put(lot.path, lot.at, lot.yaw, false)) ++kit.report.forecourts;
     }
 }
 
@@ -3124,8 +3194,26 @@ void ring_roadhouses(Kit& kit, world::VerdaRegion& region) {
         const auto paving = [](Vector3 p) { return Vector3{p.x, world::terrain::TerrainHeight::sample(p.x, p.z) - .13F, p.z}; };
         kit.put(city + "ground/parking_lot_68.glb", paving(rest.lot), rest.lot_yaw, false, false);
         kit.put(city + "ground/truck_park.glb", paving(rest.truck_park), rest.truck_park_yaw, false, false);
-        modular_building(kit, rest.building, rest.building_yaw, 8, 4, rest.inside ? "brick" : "stuco", 1,
-                         rest.inside ? 9101U : 9102U, world::BuildingPurpose::Pub);
+        // The bar and grill (tools/generate_city_kit.py la_ringo): Verdan Art Deco, its forecourt
+        // out to the car park's kerb and its terrace on the truck park's side.
+        {
+            Vector3 o = rest.building;
+            o.y = world::terrain::TerrainHeight::sample(o.x, o.z);
+            if (kit.claim(to_world(o, rest.building_yaw, 3.6F, 0, -3.6F), 18.0F, 13.0F, rest.building_yaw) &&
+                kit.put(city + "civic/la_ringo_" + (rest.inside ? "oriento" : "okcidento") + ".glb", o, rest.building_yaw, false)) {
+                ++kit.report.buildings;
+                kit.purpose(to_world(o, rest.building_yaw, 0, .4F, -6.4F), rest.building_yaw, world::BuildingPurpose::Pub);
+                dev::KitBuilding inside;
+                inside.origin = o;
+                inside.yaw = rest.building_yaw;
+                inside.width = 26;
+                inside.depth = 17.2F;   // (out to the tower's jambs: walking in from there ends inside the door)
+                inside.storeys = 1;
+                inside.door_x = 0;
+                inside.ground_floor = .3F;
+                kit.report.enterable.push_back(inside);
+            }
+        }
         kit.put(city + "civic/diesel_island.glb", rest.diesel, rest.diesel_yaw);
         const Vector3 out{rest.centre.x / std::hypot(rest.centre.x, rest.centre.z) * (rest.inside ? -1.0F : 1.0F), 0,
                           rest.centre.z / std::hypot(rest.centre.x, rest.centre.z) * (rest.inside ? -1.0F : 1.0F)};
@@ -3624,7 +3712,8 @@ void garden_quarter(Kit& kit, world::VerdaRegion& region) {
             ++piece;
             // (Fronts to the street, -z: yaw 0. A bungalow stands back in its front garden.)
             const Vector3 o = at(mid, front + setback);
-            if (!kit.claim({o.x, 0, o.z - (p.kind == 'B' ? 1.0F : 0.0F)}, p.width * .5F, half_d + (p.kind == 'B' ? 3.0F : 1.0F), 0)) continue;
+            // (A bungalow's lot: its front garden and steps, and its back deck and steps behind.)
+            if (!kit.claim({o.x, 0, o.z - (p.kind == 'B' ? 1.0F : 0.0F)}, p.width * .5F, half_d + (p.kind == 'B' ? 5.0F : 1.0F), 0)) continue;
             if (!kit.put(north + model + ".glb", o, 0)) continue;
             ++kit.report.garden_buildings;
             ++kit.report.buildings;
@@ -3654,12 +3743,12 @@ void garden_quarter(Kit& kit, world::VerdaRegion& region) {
             if (bungalow) {
                 // Its front garden: a white picket fence along the walk with a gate on its path (the
                 // door is at local x 1.4 - east of the middle on both sides), a tree on the lawn on
-                // the other side; a tree in the back garden.
+                // the other side; a tree in the back garden, clear of the back deck's steps.
                 const float fz = front + .6F;
                 fence(kit, {o.x - 5.0F, 0, fz}, {o.x + .5F, 0, fz}, {urban + "Walls & Fences/white_picket_fence/white_picket_fence_closed_left.glb"}, 2.38F, pick);
                 fence(kit, {o.x + 2.3F, 0, fz}, {o.x + 5.0F, 0, fz}, {urban + "Walls & Fences/white_picket_fence/white_picket_fence_closed_right.glb"}, 2.38F, pick + 1);
                 kit.tree({o.x - 3.0F, o.y, front + 2.8F});
-                kit.tree({o.x, o.y, o.z + half_d + 5.0F});
+                kit.tree({o.x - 3.0F, o.y, o.z + half_d + 5.5F});
             }
         }
         // Back gardens behind the row (trees), clear of the suburbs' houses behind.
@@ -3682,7 +3771,7 @@ void garden_quarter(Kit& kit, world::VerdaRegion& region) {
 // Chicago blocks beyond the L's east side, between it and the east suburbs' edge street
 // (layout::east_blocks_outside levels the land): an avenue in the line's lee at x = 366 from
 // the suburbs' north street up to a far street, and a street across at z = -280; the east suburbs'
-// edge street carried north to meet them. A whole block - an alley down the middle, rows of
+// edge street carried north to meet them, and a street under the L from Placo Ĝardeno's ring. A whole block - an alley down the middle, rows of
 // three-flats, walk-ups and corner taverns facing the streets both sides - and across the street
 // from it a row facing it with its back gardens to the suburbs; a pocket of trees between the block
 // and the edge street. Built last, so nothing else moves.
@@ -3691,16 +3780,21 @@ void east_blocks(Kit& kit, world::VerdaRegion& region) {
     if (!capital) return;
     const float ground = world::terrain::TerrainHeight::sample(0, 0);
     // (The avenue meets the suburbs' street in the 15.6 m gap between two of their north row's houses.)
-    constexpr float avenue_x = 366, edge_x = 476, mid_z = -280, far_z = -364, suburb_z = -168;
+    constexpr float avenue_x = 366, edge_x = 476, mid_z = -280, far_z = -364, suburb_z = -168, link_z = -255.5F;
     std::vector<world::Road> roads{
         {{avenue_x, 0, suburb_z}, {avenue_x, 0, far_z}, street, world::RoadType::Asphalt},
         {{avenue_x, 0, mid_z}, {edge_x, 0, mid_z}, street, world::RoadType::Asphalt},
         {{avenue_x, 0, far_z}, {edge_x, 0, far_z}, street, world::RoadType::Asphalt},
         {{edge_x, 0, suburb_z}, {edge_x, 0, far_z}, 8, world::RoadType::Asphalt},
+        // Strato Ĝardeno's link: from the east point of the ring round Placo Ĝardeno (garden_quarter:
+        // centre x 296, radius 18, on z -252) under La Levita - between the bents at z -248.2 and
+        // the curve's at -264, about 3.3 m clear of their legs - to the avenue, so the garden quarter and
+        // these blocks are one neighbourhood, not two dead ends.
+        {{314, 0, -252}, {324, 0, link_z}, 8, world::RoadType::Asphalt},
+        {{324, 0, link_z}, {avenue_x, 0, link_z}, 8, world::RoadType::Asphalt},
     };
     for (const auto& road : roads) capital->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float z : {mid_z, far_z}) kit.put(city + "ground/intersection_12.glb", {avenue_x, ground, z}, 0, false);
     ChicagoRows rows{kit, *capital, ground, "norda_oriento"};
     // The whole block, between the two streets (its west edge on the avenue's).
     const float bx = avenue_x + street * .5F + pad_size * .5F, bz = (mid_z + far_z) * .5F;
@@ -3754,12 +3848,56 @@ void pizzerias(Kit& kit, world::VerdaRegion& region) {
         CivicSpot spot;
         if (!civic_lot(kit, region, town->center, capital ? 50 : 15, capital ? 400 : 280, 0, -.45F, 6.6F, 5.6F, pl::front, pl::apron, spot, lay_by)) continue;
         if (!kit.put(pl::model, spot.origin, spot.yaw)) continue;
+        kit.forecourts.push_back({city + "ground/lot_pizzeria.glb", to_world(spot.origin, spot.yaw, 0, 0, -.45F), spot.yaw});
         kit.purpose(to_world(spot.origin, spot.yaw, pl::door.x, .35F, pl::door.y), spot.yaw, world::BuildingPurpose::Pub);
         const int cars = capital ? 3 : 2;
         for (int k = 0; k < cars; ++k)
             vehicle_marker(*town, "vehicle_spawn_pizza_" + id + "_" + std::to_string(k + 1),
                            to_world(spot.origin, spot.yaw, pl::bays[static_cast<std::size_t>(k)], 0, pl::bay_z), spot.yaw + 180);
         kit.report.pizzerias.push_back(spot.origin);
+    }
+}
+
+// Picolando's fronts (added after the harbour, so every older piece keeps its id): before each
+// pizzeria, at its own design origin, the paved sidewalk, walkway and lay-by
+// (civic/pizzeria_forecourt.glb) where there was bare grass.
+void pizzeria_forecourts(Kit& kit, world::VerdaRegion& region) {
+    namespace pl = world::picolando;
+    const auto* mesh = world::physics::MeshCollisionLibrary::get(pl::model);
+    if (!mesh) return;
+    const float cx = (mesh->source_min.x + mesh->source_max.x) * .5F, cz = (mesh->source_min.z + mesh->source_max.z) * .5F;
+    std::vector<std::pair<Vector3, float>> shops;
+    for (const auto& town : region.settlements())
+        for (const auto& asset : town.assets) {
+            if (asset.model_path != pl::model) continue;
+            const float a = asset.rotation_y * DEG2RAD;
+            shops.push_back({{asset.position.x - (cx * std::cos(a) + cz * std::sin(a)), asset.position.y - mesh->source_min.y,
+                              asset.position.z - (-cx * std::sin(a) + cz * std::cos(a))}, asset.rotation_y});
+        }
+    for (const auto& [origin, yaw] : shops)
+        if (kit.put(pl::forecourt, origin, yaw, false, false)) ++kit.report.pizzeria_fronts;
+}
+
+// ------------------------------------------------------------------ Freŝa
+// The supermarket chain (world/Supermarkets.hpp): one in each of the three biggest cities - Verda
+// City, Roka, Porto Luma - facing a paved street near the middle of town on level ground (city
+// kit civic/supermarket.glb: the shop, its forecourt in front, a driveway down the east side to
+// the loading bay), on a quiet street (a rig backs down the driveway off it), a Shop place. The lot must leave the forecourt's mouth clear of parked cars, so a
+// truck can stand on the street at the loading bay. Built after everything but the woods, so
+// every older piece keeps its id.
+void supermarkets(Kit& kit, world::VerdaRegion& region) {
+    namespace sm = world::supermarkets;
+    for (std::size_t i = 0; i < sm::town_ids.size(); ++i) {
+        auto* town = settlement(region, sm::town_ids[i]);
+        if (!town) continue;
+        const bool capital = i == 0;
+        CivicSpot spot;
+        if (!civic_lot(kit, region, town->center, capital ? 60 : 20, capital ? 650 : 320, sm::lot_x, sm::lot_z, sm::lot_half_x, sm::lot_half_z,
+                       sm::front, sm::apron, spot, {}, false, 1.2F, true))
+            continue;
+        if (!kit.put(sm::model, spot.origin, spot.yaw)) continue;
+        kit.purpose(to_world(spot.origin, spot.yaw, sm::door.x, .3F, sm::door.y), spot.yaw, world::BuildingPurpose::Shop);
+        kit.report.supermarkets.push_back(spot.origin);
     }
 }
 
@@ -3835,8 +3973,6 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
     for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F}) roads.push_back({{x, 0, back_z}, {x, 0, prom_z}, street, world::RoadType::Asphalt});
     for (const auto& road : roads) town->roads.push_back(road);
     kit.add_roads(roads);
-    for (const float x : {-200.0F, -120.0F, -40.0F, 40.0F, 120.0F, 200.0F})
-        for (const float z : {back_z, prom_z}) kit.put(city + "ground/intersection_12.glb", {x, ground, z}, 0, false);
     // Linio 1's stop, on Strandvojo above the town: on the east kerb, the side a bus coming down
     // from Espera keeps to, and past it a turnaround off to the east, where the bus turns back up
     // for Espera (game::transit::BusLine finds both).
@@ -3940,6 +4076,25 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         const float z = (beach_back_z(x) + waterline_z(x)) * .5F;
         if (kit.claim({x, 0, z}, 5.5F, 4, 0)) {kit.put(beach + "volleyball_net.glb", {x, 0, z}, 0); ++props;}
     }
+    // The pier below Placo Strando (beach/strando_pier.glb, its deck 0.6 m over its origin): it starts
+    // at the back of the beach, its deck level with the sand there, and runs straight out to sea, so
+    // the sand only falls away beneath it. (The old one was a level 90 m fishing pier set on the
+    // sloping sand: its landward half was buried, and walking it took you inside the beach.) Its
+    // footprint is claimed before the umbrellas go down.
+    {
+        constexpr float deck_y = L::beach_top + .6F, origin_y = deck_y - .6F;
+        const auto sand = [](float z) {
+            float h = world::terrain::TerrainHeight::sample(0, z);
+            for (const float x : {-3.0F, 3.0F}) h = std::max(h, world::terrain::TerrainHeight::sample(x, z));
+            return h;
+        };
+        float z = beach_back_z(0) + 20;
+        while (z > -2900 && sand(z) > deck_y - .15F) z -= .5F;
+        constexpr float length = 200, head = 14;
+        kit.claim({0, 0, z - (length - head) * .5F}, 3.5F, (length - head) * .5F, 0);
+        kit.claim({0, 0, z - length + head * .5F}, 10.5F, head * .5F, 0);
+        if (kit.put(beach + "strando_pier.glb", {0, origin_y, z}, 180, false)) ++props;
+    }
     for (float x = -225; x <= 225; x += 15) {
         const auto r = hash(7400U + static_cast<std::uint32_t>(x + 300));
         if (r % 4 == 0) continue;
@@ -3950,12 +4105,6 @@ void espera_strando(Kit& kit, world::VerdaRegion& region) {
         place(std::string("umbrella_") + tones[(r / 3) % 4] + ".glb", {jx, 0, z}, 0);
         place(std::string("lounger_") + tones[(r / 5) % 4] + ".glb", {jx - .9F, 0, z + 1.6F}, static_cast<float>(r % 9) - 4);
         if (r % 3) place(std::string("lounger_") + tones[(r / 11) % 4] + ".glb", {jx + .9F, 0, z + 1.6F}, static_cast<float>(r % 7) - 3);
-    }
-    // The pier off the plaza: from the upper sand out over the water (its deck 0.6 m over its origin).
-    {
-        float z = beach_back_z(0) - 30;
-        kit.put(beach + "fishing_pier.glb", {0, L::sea_level + 1.0F, z}, 180, false);
-        ++props;
     }
     town->survivors += homes * 4 + 6;
     kit.report.strando_homes += homes;
@@ -4087,6 +4236,31 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
                 for (const float r : {-15.0F, 15.0F}) kit.tree(ground(at(r, -12)));
                 car("hatchback", at(4, -4), yaw + 90);
                 break;
+        }
+    }
+    // Borda vojo's painted welcome board at each end, on the incoming driver's right, facing them.
+    for (const auto& track : back::tracks()) {
+        if (track.name != "Borda vojo") continue;
+        for (const bool north : {true, false}) {
+            // (16 m in, or further along if a lane joins there: never on another road.)
+            for (float in = 16; in <= 64; in += 8) {
+                const float s = north ? in : track.length() - in;
+                const Vector3 p = track.at(s), h = track.heading(s);
+                const Vector3 driving = north ? h : Vector3{-h.x, 0, -h.z}, right{-driving.z, 0, driving.x};
+                const float out = back::bed_half + 2.4F;
+                const Vector3 at{p.x + right.x * out, 0, p.z + right.z * out};
+                bool on_road = false;
+                for (const auto& owner : region.settlements())
+                    for (const auto& road : owner.roads) {
+                        const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, l2 = dx * dx + dz * dz;
+                        const float t = l2 > 0 ? std::clamp(((at.x - road.start.x) * dx + (at.z - road.start.z) * dz) / l2, 0.0F, 1.0F) : 0.0F;
+                        on_road |= std::hypot(at.x - road.start.x - dx * t, at.z - road.start.z - dz * t) < road.width * .5F + 2.0F;
+                    }
+                if (on_road) continue;
+                if (kit.put(country + "borda_vojo_sign.glb", ground(at), yaw_toward({-driving.x, 0, -driving.z})))
+                    ++kit.report.backroad_signs;
+                break;
+            }
         }
     }
     if (town->survivors > 0) town->survivors += homes * 4;   // (0: the town's homes are all lived in)
@@ -4325,12 +4499,13 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
             if (world::mountain::massif(px, pz) >= 3) continue;        // (mountain_wilds' ground)
             if (!open_country(px, pz)) continue;
             const float dense = field(px, pz, 120, 9001) * .75F + field(px, pz, 45, 313) * .25F;
-            float chance = dense > .6F ? .72F : dense > .5F ? .34F : dense > .4F ? .1F : .025F;
+            // (Thinned by about two fifths: open country to drive across, groves kept.)
+            float chance = dense > .6F ? .45F : dense > .5F ? .2F : dense > .4F ? .06F : .015F;
             if (h < world::layout::sea_level + 22) chance *= .5F;      // the shore's wind
             const float steep = steepness(px, pz);
             if (steep > 1.2F) continue;
             if (unit(r >> 11) > chance) continue;
-            if (!clear(px, pz, 4.0F)) continue;
+            if (!clear(px, pz, 4.0F) || !clear(px, pz, 9.0F) && unit(r >> 21) < .8F) continue;   // (and mostly back from the roads)
             // Oaks in the lowlands, pines as the hills rise, an ordinary broadleaf here and there.
             const float pine_share = std::clamp((h - 4) / 70, .14F, .75F);
             const float pick = unit(r >> 15);
@@ -4347,6 +4522,471 @@ void island_wilds(Kit& kit, world::VerdaRegion& region) {
                 ++kit.report.island_oaks;
             }
             things[key(px, pz)].push_back({px, 2.0F, pz});
+        }
+}
+
+// Use the actual sidewalks as crossing endpoints. A junction plate would also
+// paint the missing arms of T junctions and put the stripes in the turning area.
+static void mark_city_streets(Kit& kit, const world::VerdaRegion& region) {
+    std::vector<Vector3> blocks;
+    for (const auto& town : region.settlements()) for (const auto& asset : town.assets) {
+        if (asset.rotation_y == 0 && asset.model_path.find("/city/ground/") != std::string::npos &&
+            asset.model_path.ends_with("_68.glb")) blocks.push_back(asset.position);
+    }
+    for (const auto& town : region.settlements()) for (const auto& road : town.roads) {
+        if (road.type != world::RoadType::Asphalt || (road.width != street && road.width != dt_street)) continue;
+        const bool ns = road.start.x == road.end.x;
+        if (!ns && road.start.z != road.end.z) continue;
+        const auto along = [ns](Vector3 p) { return ns ? p.z : p.x; };
+        const auto across = [ns](Vector3 p) { return ns ? p.x : p.z; };
+        const float offset = (pad_size + road.width) * .5F;
+        const auto [lo, hi] = std::minmax({along(road.start), along(road.end)});
+        for (const auto a : blocks) {
+            if (std::abs(across(a) + offset - across(road.start)) > .01F ||
+                along(a) - pad_size * .5F < lo || along(a) + pad_size * .5F > hi) continue;
+            if (!std::any_of(blocks.begin(), blocks.end(), [&](Vector3 b) {
+                return std::abs(across(b) - offset - across(road.start)) < .01F &&
+                       std::abs(along(b) - along(a)) < .01F && std::abs(a.y - b.y) < .01F;
+            })) continue;
+            Vector3 centre = a;
+            if (ns) centre.x = road.start.x;
+            else centre.z = road.start.z;
+            centre.y += .08F; // road surface at +.06, sidewalk at +.15
+            kit.put(city + (road.width == street ? "ground/street_markings_12.glb" : "ground/street_markings_16.glb"),
+                    centre, ns ? 0 : 90, false, false);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Kastelaj Domoj
+// Three little stone castles of houses (city/north/castle_house.glb: a turret, a tower, a balcony
+// over the door, a flagged terrace in front) on empty lots along Verda's streets, well apart, each
+// a home. Model bounds: x -7.0..6.15, z -10.4 (the terrace steps)..5.7; front to -z, facing the
+// street. Built after everything else, so every older piece keeps its id.
+const std::string castle_model = "assets/verda/city/north/castle_house.glb";
+void castle_houses(Kit& kit, world::VerdaRegion& region) {
+    const auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    std::vector<Vector3> built;
+    const auto apart = [&](const CivicSpot& spot) {
+        for (const auto& other : built) if (std::hypot(spot.origin.x - other.x, spot.origin.z - other.z) < 180) return false;
+        return true;
+    };
+    for (const float from : {90.0F, 160.0F, 240.0F}) {
+        CivicSpot spot;
+        if (!civic_lot(kit, region, capital->center, from, 480, -.4F, -2.4F, 7.0F, 8.4F, 11.0F, 1.5F, spot, apart, false, 1.0F)) continue;
+        if (!kit.put(castle_model, spot.origin, spot.yaw)) continue;
+        ++kit.report.buildings;
+        dev::KitBuilding inside;
+        inside.origin = spot.origin;
+        inside.yaw = spot.yaw;
+        inside.width = 10;
+        inside.depth = 11;
+        inside.storeys = 2;
+        inside.door_x = 0;
+        inside.stairs_start = {5.0F - .3F - .65F, .65F, -5.5F + 2.0F};   // (the first flight's lane inside 0.3 m walls, clear of the tower's corner)
+        inside.stairs_direction = {0, 0, 1};
+        inside.stairs_length = 17 * .28F + 2.2F;
+        inside.ground_floor = .65F;
+        inside.upper_floor = 3.95F;
+        inside.upstairs_walk = {-3, 0, 0};
+        kit.report.enterable.push_back(inside);
+        kit.purpose(to_world(spot.origin, spot.yaw, 0, .75F, -5.5F + 2.6F), spot.yaw, world::BuildingPurpose::Home);
+        kit.report.castle_houses.push_back(spot.origin);
+        built.push_back(spot.origin);
+    }
+}
+
+// ------------------------------------------------------------------ Domaro
+// Verda's housing project (city/north/domaro.glb): a five-storey panel block with loggias over a
+// brick ground floor, the island mosaic on its west end, a paved forecourt in front. On an empty
+// level lot along one of Verda's streets, a home for its whole stairwell. Model bounds: x
+// -18.6..18.6, z -13 (the forecourt's edge)..6.2; front to -z, facing the street.
+const std::string domaro_model = "assets/verda/city/north/domaro.glb";
+void housing_project(Kit& kit, world::VerdaRegion& region) {
+    const auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    CivicSpot spot;
+    if (!civic_lot(kit, region, capital->center, 110, 520, 0, -3.4F, 19.2F, 10.0F, 14.0F, 1.0F, spot, {}, false, 1.2F)) return;
+    if (!kit.put(domaro_model, spot.origin, spot.yaw)) return;
+    ++kit.report.buildings;
+    constexpr float half_w = 17.6F, half_d = 6.0F, base = .6F, slab = .2F, storey = 3.0F;
+    dev::KitBuilding inside;
+    inside.origin = spot.origin;
+    inside.yaw = spot.yaw;
+    inside.width = half_w * 2;
+    inside.depth = half_d * 2;
+    inside.storeys = 5;
+    inside.door_x = 0;
+    inside.stairs_start = {half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+    inside.stairs_direction = {0, 0, 1};
+    inside.stairs_length = 15 * .28F + 2.2F;
+    inside.ground_floor = base + slab;
+    inside.upper_floor = base + storey + slab;
+    inside.upstairs_walk = {-3, 0, 0};
+    kit.report.enterable.push_back(inside);
+    kit.purpose(to_world(spot.origin, spot.yaw, -4, base + slab + .1F, -half_d + 2.6F), spot.yaw, world::BuildingPurpose::Home);
+    kit.report.domaro = spot.origin;
+    kit.report.domaro_built = true;
+}
+
+// ------------------------------------------------------------------ Haveno de Suda
+// Suda Haveno's fishing harbour (layout::suda_*), down at the shore below the town: the ramp road
+// from the south street down the slope to the stone quay, the lane along the quay; Kajstrato, the
+// terraces of shops and flats along the back of the quay looking out to sea (one house the harbour
+// pub); the fish market on the quay's front; trawlers and rowing boats along the quay face; the
+// breakwater off the quay's west end, and Suda Lumturo, the lighthouse, at its head.
+void suda_harbour(Kit& kit, world::VerdaRegion& region) {
+    namespace L = world::layout;
+    auto* town = settlement(region, "south_haven");
+    if (!town) return;
+    const float quay = L::suda_quay_height;
+    const Vector3 top = L::suda_ramp_top, foot = L::suda_ramp_foot;
+    const float rx = foot.x - top.x, rz = foot.z - top.z, rl2 = rx * rx + rz * rz;
+    // Nothing left standing on the ramp, the quay or the water off it (the slope's trees, props).
+    for (auto& owner : region.runtime_settlements())
+        kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
+            if (!a.vehicle.definition.empty()) return false;
+            const float x = a.position.x, z = a.position.z;
+            if (x > L::suda_quay_x0 - 20 && x < L::suda_quay_x1 + 2 && z > L::suda_quay_z0 - 6 && z < L::suda_quay_z1 + 110) return true;
+            const float t = ((x - top.x) * rx + (z - top.z) * rz) / rl2;
+            const float d = std::hypot(x - top.x - rx * std::clamp(t, 0.0F, 1.0F), z - top.z - rz * std::clamp(t, 0.0F, 1.0F));
+            return t > 0 && d < L::suda_ramp_half + 8;
+        }));
+    town->roads.push_back({top, foot, L::suda_ramp_half * 1.5F, world::RoadType::Asphalt});
+    town->roads.push_back({foot, {L::suda_quay_x1 - 8, 0, L::suda_lane_z}, 8, world::RoadType::Asphalt});
+    kit.add_roads({town->roads.end() - 2, town->roads.end()});
+    const std::string suda = city + "suda/";
+    if (!kit.put(suda + "fishing_quay.glb", {(L::suda_quay_x0 + L::suda_quay_x1) * .5F, quay + .02F, (L::suda_quay_z0 + L::suda_quay_z1) * .5F}, 0, false, false)) return;
+    // Kajstrato: six terraces of four, their fronts to the sea over the lane (turned round: a
+    // terrace's front is its -Z), the back walls against the slope. Each house a shop below and a
+    // flat above - the second terrace's third house is the pub.
+    const float row_z = L::suda_quay_z0 + 5.5F;
+    for (int k = 0; k < 6; ++k) {
+        const float cx = 120 + 26.0F * static_cast<float>(k);   // (the first clear of the ramp's shoulder)
+        if (!kit.put(suda + "harbour_row_" + std::string(1, static_cast<char>('a' + k % 3)) + ".glb", {cx, quay, row_z}, 180, false)) continue;
+        ++kit.report.buildings;
+        for (int j = 0; j < 4; ++j) {
+            const float door = -12 + 6.0F * static_cast<float>(j) + 4.8F;   // (the terrace's local x)
+            const auto purpose = j % 2 ? world::BuildingPurpose::Home : (k % 3 == 1 && j == 2) ? world::BuildingPurpose::Pub : world::BuildingPurpose::Shop;
+            kit.purpose({cx - door, quay + .2F, row_z + 5.3F}, 180, purpose);
+        }
+    }
+    // The fish market on the quay's front, its long side to the lane.
+    if (kit.put(suda + "fish_market.glb", {175, quay, 2126}, 0, false)) {
+        ++kit.report.buildings;
+        kit.purpose({175, quay + .35F, 2126}, 0, world::BuildingPurpose::Shop);
+    }
+    kit.purpose({140, quay + .2F, L::suda_quay_z1 - 3}, 0, world::BuildingPurpose::Dock);   // (where the boats tie up)
+    // Lamps along the quay's edge (clear of the market).
+    for (float x = 80; x < L::suda_quay_x1 - 5; x += 28)
+        if (std::abs(x - 175) > 16) kit.put(urban + "Traffic lights/street_light_clean.glb", {x, quay, L::suda_quay_z1 - 3.5F}, 180, false);
+    // The boats: trawlers along the quay face (bow to the east), rowing boats at the west end and
+    // under the breakwater. Their waterline is their origin.
+    const char* hulls[] = {"blue", "green", "yellow"};
+    int n = 0;
+    for (const float x : {118.0F, 140.0F, 212.0F, 236.0F, 262.0F})
+        kit.put(suda + "trawler_" + hulls[n++ % 3] + ".glb", {x, L::sea_level, L::suda_quay_z1 + 2.8F}, 90, false, false);
+    kit.put(suda + "rowing_boats.glb", {92, L::sea_level, L::suda_quay_z1 + 2.2F}, 90, false, false);
+    kit.put(suda + "rowing_boats.glb", {72.5F, L::sea_level, L::suda_quay_z1 + 34}, 0, false, false);
+    // Fiŝista Kajo, the fishers' jetty, off the quay's east end past the last trawler: its deck
+    // level with the quay, so the quay lane runs straight onto it - Suda Haveno's working dock
+    // (trawlers alongside, fish boxes, the fish stall), where the smugglers land too, after dark.
+    // (It was a lone jetty down a dirt track off the beach to the east: bug 8, 2026-12-16.)
+    kit.put(city + "civic/fishers_jetty.glb", {286, quay - 10, L::suda_quay_z1 + 22}, 0, false);   // (solid: walk out on it)
+    // The breakwater from the quay's west end, the lighthouse on its head.
+    const Vector3 mole{L::suda_quay_x0 + 4, quay, L::suda_quay_z1};
+    if (kit.put(suda + "breakwater.glb", mole, 0, false))
+        kit.put(suda + "lighthouse.glb", {mole.x + 55, quay, mole.z + 91}, 0, false);
+    kit.report.suda_harbour = true;
+}
+
+// ------------------------------------------------------------------ The marinas
+// A floating pontoon in each harbour town (world::marina, docs/storage.md): Suda Haveno's off the
+// quay east of the fish market (the boatyard in its kiosk), Porto Luma's off the fishers' quay,
+// Espera Strando's off the beach pier. Solid: walked on, and the boats meet its floats.
+void marinas(Kit& kit, world::VerdaRegion&) {
+    for (const auto& m : world::marina::marinas) {
+        const std::string town(m.id.substr(m.id.find('_') + 1));
+        if (kit.put(city + "civic/marina_" + town + ".glb", m.origin, m.yaw, false)) ++kit.report.assets_marinas;
+    }
+}
+
+// ------------------------------------------------------------------ Domo ĉe la Maro
+// The house for sale on Suda Haveno's south edge street (game::economy::sea_house_*, docs/garage.md):
+// Verda City's old suburb house (tools/extract_house.py: two storeys, porch, its rooms furnished)
+// in the harbour's colours, sea-blue with dark trim under slate; its porch (local -z) to the street
+// at z 1920, the harbour behind it; Garaĝo ĉe la Maro beside it.
+void sea_house(Kit& kit, world::VerdaRegion&) {
+    const Vector3 at = game::economy::sea_house_at;
+    if (kit.claim(at, 7.21F + 1, 10.09F + 1, 0)) kit.put(game::economy::sea_house_model, at, 0);
+}
+
+// ------------------------------------------------------------------ The player's garages
+// Garaĝo Okcidenta, for sale west of downtown, and Garaĝo ĉe la Maro beside the house on Suda
+// Haveno's edge street (world::home_garage, docs/garage.md), each roller door down in its doorway
+// (the game raises it for its owner).
+void home_garage(Kit& kit, world::VerdaRegion& region) {
+    for (const auto& g : world::home_garage::garages) {
+        // Its plot kept clear, out to the apron's end (a neighbour's kerbside bin reaches it).
+        for (auto& town : region.runtime_settlements())
+            kit.report.cleared += static_cast<int>(std::erase_if(town.assets, [&](const world::WorldAsset& a) {
+                const auto p = g.to_local(a.position);
+                return a.vehicle.definition.empty() && a.model_path.find("Litter") != std::string::npos &&
+                       std::abs(p.x) < g.half_width && p.z < g.half_depth && p.z > -g.half_depth - g.apron + 1;
+            }));
+        const float ground = world::terrain::TerrainHeight::sample(g.origin.x, g.origin.z);
+        if (kit.put(city + std::string(g.model), g.to_world({0, 0, 0}, ground), g.yaw, false)) ++kit.report.assets_garage;
+        if (kit.put(city + std::string(g.door_model), g.door(ground), g.yaw, false)) ++kit.report.assets_garage;
+    }
+}
+
+// ------------------------------------------------------------------ The boat ramps
+// A Lanĉejo in each coastal town (world::boat_ramps, docs/trailers.md): a concrete slipway into
+// the sea, solid (driven and walked on).
+void boat_ramps(Kit& kit, world::VerdaRegion& region) {
+    for (const auto& r : world::boat_ramps::ramps) {
+        const std::string town(r.id.substr(r.id.find('_') + 1));
+        if (kit.put(city + "civic/boat_ramp_" + town + ".glb", r.origin, r.yaw, false)) ++kit.report.assets_ramps;
+    }
+    // Vojo al Lanĉejo down to Roka's ramp, on from the trailer park's track (the trees along it felled).
+    namespace B = world::boat_ramps;
+    auto* wild = settlement(region, "ferarbaro_sovagejo");
+    if (!wild) return;
+    const auto off_road = [](float x, float z) {
+        float best = 1e9F;
+        for (std::size_t i = 0; i + 1 < B::roka_road.size(); ++i) {
+            const auto a = B::roka_road[i], b = B::roka_road[i + 1];
+            const float dx = b.x - a.x, dz = b.z - a.z, t = std::clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0.0F, 1.0F);
+            best = std::min(best, std::hypot(x - a.x - dx * t, z - a.z - dz * t));
+        }
+        return best;
+    };
+    for (auto& owner : region.runtime_settlements())
+        kit.report.cleared += static_cast<int>(std::erase_if(owner.assets, [&](const world::WorldAsset& a) {
+            return a.type == world::AssetType::Tree && off_road(a.position.x, a.position.z) < B::roka_road_width * .5F + 2.5F;
+        }));
+    for (std::size_t i = 0; i + 1 < B::roka_road.size(); ++i)
+        wild->roads.push_back({B::roka_road[i], B::roka_road[i + 1], B::roka_road_width, world::RoadType::Gravel});
+    kit.add_roads(std::vector<world::Road>(wild->roads.end() - static_cast<std::ptrdiff_t>(B::roka_road.size() - 1), wild->roads.end()));
+}
+
+// ------------------------------------------------------------------ Kvartalo Verdana
+// The Verdan quarter: the two pockets inside La Levita's south curves, behind the suburbs' south
+// row (levelled now: layout::verdan_outside), built in Verda's own style (city kit verdan/).
+// Downtown's south street (z = 252) carries on out of each side as Strato Arkada, a quiet street
+// ending short of the L. On its north side two Arkadaj Blokoj, the arcaded housing blocks, then
+// Insulaj Domoj, the island houses with their loggias and belvederes; on its south side, inside
+// the line's curve, a row of island houses. Lamps along both kerbs, trees in the back gardens.
+// Every building is enterable and a home. Built last, so nothing else moves for it.
+// One Verdan model, enterable, a home: 'D' an island house, 'A' an arcaded block (front to -z).
+bool verdan_piece(Kit& kit, world::Settlement& town, char kind, const std::string& model, Vector3 o, float yaw) {
+    const bool block = kind == 'A';
+    const float half_w = block ? 15.3F : 5.75F, half_d = block ? 6.0F : 5.0F, front = block ? 3.0F : 3.2F;
+    // (The lot: from the arcade's or loggia's front to just behind the back wall.)
+    if (!kit.claim(to_world(o, yaw, 0, 0, (.5F - front) * .5F), half_w + .5F, half_d + (front + .5F) * .5F, yaw)) return false;
+    if (!kit.put(city + "verdan/" + model + ".glb", o, yaw)) return false;
+    ++kit.report.buildings;
+    const float base = block ? .3F : .45F, slab = .2F, first = block ? 3.6F : 3.4F, run = std::round(first / .2F) * .28F;
+    // A block is two family homes side by side (tools/generate_city_kit.py arkada_bloko): each its
+    // own door 6.8 m either side of the party wall and its own stairs against that wall, the first
+    // flight climbing +z in the inner lane from z -3.5. A house is one home, its stairs up the +x wall.
+    const std::array<float, 2> sides{block ? -1.0F : 0.0F, 1.0F};
+    for (std::size_t home = 0; home < (block ? 2U : 1U); ++home) {
+        const float side = sides[home];
+        dev::KitBuilding inside;
+        const float mid = side * half_w * .5F;   // the home's centre along the block
+        inside.origin = to_world(o, yaw, mid, 0, 0);
+        inside.yaw = yaw;
+        inside.width = block ? half_w : half_w * 2;
+        // (The front edge 1.5 m out: on a block between the arcade's piers, on a house half up the
+        // loggia's steps, so walking in from it ends inside the door, not under the arches.)
+        inside.depth = (half_d + 1.5F) * 2;
+        inside.storeys = block ? 4 : 1;
+        inside.door_x = block ? side * 6.8F - mid : 0;
+        inside.stairs_start = block ? Vector3{side * .775F - mid, base + slab, -4.5F} : Vector3{half_w - .25F - .65F, base + slab, -half_d + 1.5F};
+        inside.stairs_direction = {0, 0, 1};
+        inside.stairs_length = run + 2.2F;
+        inside.ground_floor = base + slab;
+        inside.upper_floor = base + first + slab;
+        inside.upstairs_walk = {block ? side * 3.0F : -3.0F, 0, 0};
+        kit.report.enterable.push_back(inside);
+        kit.purpose(to_world(o, yaw, block ? side * 9.0F : 0, base + slab + .1F, -half_d + 2.6F), yaw, world::BuildingPurpose::Home);
+    }
+    const int storeys = block ? 4 : 1;
+    // Loot (the kit's loot pass has run by now): a spot in a house, one on each floor of a block.
+    static int loot = 0;
+    for (int floor = 0; floor < storeys; ++floor) {
+        const auto r = hash(7300U + static_cast<std::uint32_t>(++loot));
+        const int pick = static_cast<int>(r % 100);
+        world::GameplayMarker marker;
+        marker.id = std::string("loot_spawn_") + (pick < 55 ? "general" : pick < 75 ? "medical" : "weapons") + "_verdana_" + std::to_string(loot);
+        marker.type = world::GameplayMarkerType::LootSpawn;
+        const float y = floor == 0 ? base + slab : base + first + slab + (floor - 1) * 3.1F;
+        marker.position = block ? to_world(o, yaw, (floor % 2 ? 7.65F : -7.65F), y, floor % 2 ? 2.2F : -2.2F)   // (clear of the table)
+                                : to_world(o, yaw, -half_w * .5F, y, floor % 2 ? 1.5F : -1.5F);
+        marker.size = {.5F, .5F, .5F};
+        town.gameplay_markers.push_back(marker);
+        ++kit.report.loot_spots;
+    }
+    return true;
+}
+void verdan_quarter(Kit& kit, world::VerdaRegion& region) {
+    auto* capital = settlement(region, "capital_verda");
+    if (!capital) return;
+    constexpr float street_z = 252, street_w = 8, end_x = 306, kerb = 2.0F;
+    static constexpr const char* houses[]{"white", "ochre", "sky", "rose", "white", "sky", "ochre"};
+    int house = 0;
+    for (const float sx : {-1.0F, 1.0F}) {
+        const auto at = [&](float along, float z) { return Vector3{sx * along, world::terrain::TerrainHeight::sample(sx * along, z), z}; };
+        std::vector<world::Road> roads{{{sx * grid_edge_x, 0, street_z}, {sx * end_x, 0, street_z}, street_w, world::RoadType::Asphalt}};
+        for (const auto& road : roads) capital->roads.push_back(road);
+        kit.add_roads(roads);
+        const float north = street_z - street_w * .5F - kerb, south = street_z + street_w * .5F + kerb;
+        // The north side: the two blocks (their arcades on the pavement), then houses; fronts to
+        // the street (yaw 180).
+        int n = sx > 0 ? 1 : 0;
+        for (const float along : {205.0F, 238.0F})
+            if (verdan_piece(kit, *capital, 'A', std::string("arkada_bloko_") + (n++ % 2 ? "b" : "a"), at(along, north - 9.0F), 180)) {
+                ++kit.report.verdan_blocks;
+                for (const float d : {-8.0F, 8.0F}) kit.tree(at(along + d, north - 22));
+            }
+        for (const float along : {262.0F, 278.0F, 294.0F})
+            if (verdan_piece(kit, *capital, 'D', std::string("insula_domo_") + houses[house++ % 7], at(along, north - 8.2F), 180)) {
+                ++kit.report.verdan_homes;
+                kit.tree(at(along, north - 20));
+            }
+        // The south side, inside the line's curve: island houses facing the street (yaw 0).
+        for (float along = 198; along <= 278; along += 16)
+            if (verdan_piece(kit, *capital, 'D', std::string("insula_domo_") + houses[house++ % 7], at(along, south + 8.2F), 0)) {
+                ++kit.report.verdan_homes;
+                kit.tree(at(along + 7.6F, south + 14));
+            }
+        // Lamps along both kerbs, facing the street.
+        for (float along = grid_edge_x + 14; along < end_x - 4; along += 32) {
+            kit.put(urban + "Traffic lights/street_light.glb", at(along, north + .4F), 180, true);
+            if (along + 16 < end_x - 4) kit.put(urban + "Traffic lights/street_light.glb", at(along + 16, south - .4F), 0, true);
+        }
+    }
+    capital->survivors += kit.report.verdan_homes * 2 + kit.report.verdan_blocks * 12;
+}
+
+// ------------------------------------------------------------------ the town pavements
+// Last of the building: a sidewalk along every town street that has none, between the kerb and
+// the buildings - pavers 0.15 m up with a kerb (city kit ground/sidewalk_strip_*), 2.5 m wide,
+// laid in 8 m pieces (4 m where the ground slopes or something stands in half of one). Only where
+// the street is built up (a building within 30 m), not over anything already there (a block's
+// pavement, a lot, a forecourt, a building, a fence, another street) and not in the sea.
+void town_pavements(Kit& kit, world::VerdaRegion& region) {
+    constexpr float strip = 2.5F, cell = 32.0F, built_up = 30.0F;
+    const std::string long_piece = city + "ground/sidewalk_strip_8.glb", short_piece = city + "ground/sidewalk_strip_4.glb";
+    struct Box { Vector3 at; float yaw, hx, hz; bool building; };
+    std::vector<Box> boxes;
+    for (const auto& town : region.settlements()) {
+        for (const auto& a : town.assets) {
+            if (a.type == world::AssetType::Tree || !a.vehicle.definition.empty()) continue;
+            const bool building = a.type == world::AssetType::House;
+            // Lamps, posts, signs and bins stand on a pavement; fences and everything bigger keep it off.
+            if (!building && a.size.x * a.size.z < 2.0F && a.model_path.find("Fences") == std::string::npos) continue;
+            boxes.push_back({a.position, a.rotation_y, a.size.x * .5F, a.size.z * .5F, building});
+            // A garage's open front is a driveway: no kerbed pavement across it (the police HQ's
+            // patrol cars could not get out over one).
+            if (a.model_path.find("garage") != std::string::npos)
+                boxes.push_back({a.position, a.rotation_y, a.size.x * .5F + 4, a.size.z * .5F + 4, false});
+        }
+        for (const auto& h : town.buildings) boxes.push_back({h.position, h.rotation_y, h.size.x * .5F, h.size.z * .5F, true});
+    }
+    std::unordered_map<std::int64_t, std::vector<std::size_t>> grid;
+    const auto key = [](int x, int z) { return (static_cast<std::int64_t>(x) << 32) ^ static_cast<std::uint32_t>(z); };
+    const auto cells = [&](Vector3 c, float r, auto&& visit) {
+        for (int x = static_cast<int>(std::floor((c.x - r) / cell)); x <= static_cast<int>(std::floor((c.x + r) / cell)); ++x)
+            for (int z = static_cast<int>(std::floor((c.z - r) / cell)); z <= static_cast<int>(std::floor((c.z + r) / cell)); ++z) visit(key(x, z));
+    };
+    for (std::size_t i = 0; i < boxes.size(); ++i) cells(boxes[i].at, std::hypot(boxes[i].hx, boxes[i].hz), [&](std::int64_t k) { grid[k].push_back(i); });
+    std::vector<world::Road> streets;
+    for (const auto& town : region.settlements()) for (const auto& r : town.roads) streets.push_back(r);
+    const auto off_road = [&](Vector3 p, const world::Road& r) {
+        const float dx = r.end.x - r.start.x, dz = r.end.z - r.start.z, len2 = dx * dx + dz * dz;
+        const float t = len2 > 0 ? std::clamp(((p.x - r.start.x) * dx + (p.z - r.start.z) * dz) / len2, 0.0F, 1.0F) : 0.0F;
+        return std::hypot(p.x - r.start.x - dx * t, p.z - r.start.z - dz * t) - r.width * .5F;
+    };
+    const auto free = [&](Vector3 c, float yaw, float hx, const world::Road& own) {
+        bool clear = true, near_building = false;
+        cells(c, built_up, [&](std::int64_t k) {
+            const auto found = grid.find(k);
+            if (found == grid.end()) return;
+            for (const auto i : found->second) {
+                const auto& b = boxes[i];
+                if (b.building && std::hypot(b.at.x - c.x, b.at.z - c.z) < built_up + std::max(b.hx, b.hz)) near_building = true;
+                // (A building's bounds run out to its lowest step: the pavement may tuck 0.6 m under.)
+                const float give = b.building ? .6F : 0.0F;
+                if (clear && rects_overlap(c, yaw, hx, strip * .5F, b.at, b.yaw, std::max(.1F, b.hx - give), std::max(.1F, b.hz - give))) clear = false;
+            }
+        });
+        if (!clear || !near_building) return false;
+        for (const auto& r : streets)
+            if (&r != &own && off_road(c, r) < strip * .5F + .1F) return false;
+        for (const float u : {-hx, hx}) {
+            const Vector3 e = to_world(c, yaw, u, 0, 0);
+            if (world::terrain::TerrainHeight::sample(e.x, e.z) < world::layout::sea_level + .4F) return false;
+        }
+        return true;
+    };
+    std::vector<Box> laid;   // each piece, its top as the height
+    const auto lay = [&](const std::string& piece, Vector3 c, float yaw, float hx) {
+        float y = -1e9F;
+        for (const float u : {-hx, 0.0F, hx}) {
+            const Vector3 e = to_world(c, yaw, u, 0, 0);
+            y = std::max(y, world::terrain::TerrainHeight::sample(e.x, e.z));
+        }
+        if (!kit.put(piece, {c.x, y, c.z}, yaw, false)) return;
+        ++kit.report.pavements;
+        laid.push_back({{c.x, y + .15F, c.z}, yaw, hx, strip * .5F, false});
+        // Keep later passes, and the next street's pavement, off it.
+        boxes.push_back({c, yaw, hx, strip * .5F, false});
+        cells(c, hx + strip, [&](std::int64_t k) { grid[k].push_back(boxes.size() - 1); });
+    };
+    const auto level = [&](Vector3 c, float yaw, float hx) {
+        const Vector3 a = to_world(c, yaw, -hx, 0, 0), b = to_world(c, yaw, hx, 0, 0);
+        return std::abs(world::terrain::TerrainHeight::sample(a.x, a.z) - world::terrain::TerrainHeight::sample(b.x, b.z)) < .12F;
+    };
+    for (const auto& road : streets) {
+        if (road.type != world::RoadType::Asphalt || road.width < 6.0F) continue;
+        const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z, length = std::hypot(dx, dz);
+        if (length < 8.0F) continue;
+        const Vector3 along{dx / length, 0, dz / length};
+        const float yaw = std::atan2(-along.z, along.x) * RAD2DEG;   // the piece's local x along the street
+        for (const float side : {-1.0F, 1.0F}) {
+            const float out = road.width * .5F + strip * .5F;
+            const Vector3 normal{-along.z * side, 0, along.x * side};
+            for (float s = 0; s + 4.0F <= length; s += 8.0F) {
+                const auto centre = [&](float mid) {
+                    return Vector3{road.start.x + along.x * mid + normal.x * out, 0, road.start.z + along.z * mid + normal.z * out};
+                };
+                if (s + 8.0F <= length) {
+                    const Vector3 c = centre(s + 4.0F);
+                    if (level(c, yaw, 4.0F) && free(c, yaw, 4.0F, road)) { lay(long_piece, c, yaw, 4.0F); continue; }
+                }
+                for (const float mid : {s + 2.0F, s + 6.0F}) {
+                    if (mid + 2.0F > length) break;
+                    const Vector3 c = centre(mid);
+                    if (free(c, yaw, 2.0F, road)) lay(short_piece, c, yaw, 2.0F);
+                }
+            }
+        }
+    }
+    // The pavement was laid round the lamps, posts and bins: stand them back up on top of it.
+    for (auto& town : region.runtime_settlements())
+        for (auto& a : town.assets) {
+            if (a.type == world::AssetType::Tree || a.type == world::AssetType::House || !a.vehicle.definition.empty()) continue;
+            if (a.size.x * a.size.z >= 2.0F || a.model_path.find("/city/ground/") != std::string::npos) continue;
+            for (const auto& p : laid) {
+                const float dx = a.position.x - p.at.x, dz = a.position.z - p.at.z, r = p.yaw * DEG2RAD;
+                const float u = dx * std::cos(r) - dz * std::sin(r), v = dx * std::sin(r) + dz * std::cos(r);
+                if (std::abs(u) > p.hx || std::abs(v) > p.hz) continue;
+                if (a.position.y < p.at.y && a.position.y > p.at.y - .6F) { a.position.y = p.at.y; a.vehicle.home = a.position; }
+                break;
+            }
         }
 }
 
@@ -4392,7 +5032,6 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     ranches(kit, region);
     // After them (new pieces only): the state prison and the smugglers' jetties.
     state_prison(kit, region);
-    smugglers_jetties(kit, region);
     // After those (new pieces only): Porto Luma's cargo terminal and Verda Transporto's depot.
     cargo_terminal(kit, region);
     freight_depot(kit, region);
@@ -4424,16 +5063,49 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     // After those (new pieces only): Espera Strando on the north beach, and Altverdo's backroads.
     espera_strando(kit, region);
     altverdo_backroads(kit, region);
+    // After those (new pieces only): Freŝa's supermarkets.
+    supermarkets(kit, region);
     // After everything built: Sovaĝa Monto's forest, rock faces and boulders, in the room left.
     mountain_wilds(kit, region);
     // After them: the rest of the island's woods, in the room left everywhere else.
     island_wilds(kit, region);
+    castle_houses(kit, region);
+    housing_project(kit, region);
+    suda_harbour(kit, region);
+    verdan_quarter(kit, region);
+    // After those (new pieces only): the marinas.
+    marinas(kit, region);
+    sea_house(kit, region);
+    home_garage(kit, region);
+    boat_ramps(kit, region);
+    lay_forecourts(kit, region);
+    pizzeria_forecourts(kit, region);
+    // Then the pavements along every built-up street still without one.
+    town_pavements(kit, region);
     // Last of all: no tree left standing inside a street light, a signal, a fence or another tree
     // (a front-yard tree and the street light put up after it can land on the same spot).
     kit.report.under_line = clear_under_line(region);
     kit.report.cleared += kit.report.under_line;
     kit.report.crowded_trees = crowded_trees(region);
     kit.report.cleared += kit.report.crowded_trees;
+    // A lamp placed at terrain height on a paved block sinks into its sidewalk.
+    // Use the finished surface, including the raised parking lot at arrivals.
+    std::vector<const world::WorldAsset*> pads;
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets)
+        if (a.model_path.ends_with("/parking_lot_68.glb") || a.model_path.ends_with("/sidewalk_block_68.glb"))
+            pads.push_back(&a);
+    for (auto& town : region.runtime_settlements()) for (auto& a : town.assets) {
+        if (a.model_path.find("/street_light") == std::string::npos) continue;
+        for (const auto* pad : pads) {
+            const float angle = pad->rotation_y * DEG2RAD;
+            const float dx = a.position.x - pad->position.x, dz = a.position.z - pad->position.z;
+            if (std::abs(dx * std::cos(angle) - dz * std::sin(angle)) >= pad->size.x * .5F ||
+                std::abs(dx * std::sin(angle) + dz * std::cos(angle)) >= pad->size.z * .5F) continue;
+            const float surface = pad->position.y + pad->size.y;
+            if (a.position.y < surface && a.position.y >= pad->position.y - .02F) a.position.y = surface;
+        }
+    }
+    mark_city_streets(kit, region);
     return kit.report;
 }
 }

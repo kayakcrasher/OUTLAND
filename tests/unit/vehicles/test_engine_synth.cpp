@@ -256,6 +256,44 @@ int main() {
         none.set_loops({nullptr});
         check(!none.recorded(), "no recordings: synthesised");
     }
+    // Above a recording's own rate it is replayed a firing at a time at the engine's firing rate:
+    // the note follows the revs all the way up (before, the pitch rose only three quarters as fast
+    // and the recording was sped up, so a four at the redline droned below 150 Hz), and the level
+    // rises with the revs instead of staying flat.
+    {
+        EngineLoop loop;
+        loop.hz = 22050.0F / 400;   // a firing every 400 samples
+        loop.pcm.assign(400 * 40, 0);
+        for (std::size_t i = 0; i < loop.pcm.size(); ++i) {
+            const float u = static_cast<float>(i % 400) / 400;
+            loop.pcm[i] = std::exp(-u * 18) * std::sin(u * 40) * .5F;   // a sharp pulse each firing, ringing down
+        }
+        loop.prepare();
+        const auto pitch_of = [&](float rpm, double* level) {
+            EngineSynth synth(rate);
+            synth.set_profile(engine_profile("hatchback"));
+            synth.set_loops({&loop});
+            synth.set({true, rpm, 1, 0, 0, 1, false});
+            std::vector<float> warm(rate / 2), s2(rate / 2);
+            synth.render(warm.data(), static_cast<int>(warm.size()));
+            synth.render(s2.data(), static_cast<int>(s2.size()));
+            *level = rms(s2);
+            int best = 0; double top = -1;
+            for (int lag = 40; lag < 1200; ++lag) {
+                double c = 0;
+                for (std::size_t i = 0; i + static_cast<std::size_t>(lag) < s2.size(); ++i) c += s2[i] * s2[i + static_cast<std::size_t>(lag)];
+                if (c > top) { top = c; best = lag; }
+            }
+            return static_cast<float>(rate) / static_cast<float>(best);
+        };
+        // The idle plays the loop near its own rate (held within 0.7 of it); the pitch then climbs in step.
+        const float idle_hz = loop.hz * .7F;
+        double low = 0, high = 0;
+        const float slow = pitch_of(850, &low), fast = pitch_of(850 * 3, &high);
+        check(std::abs(slow - idle_hz) < idle_hz * .04F, "at idle the loop plays at the idle's pitch: " + std::to_string(slow));
+        check(std::abs(fast - idle_hz * 3) < idle_hz * 3 * .04F, "three times the revs, three times the pitch (it was 2.3): " + std::to_string(fast));
+        check(high > low * 1.1, "louder at 2550 rpm on the throttle than at idle");
+    }
     if (failures == 0) std::cout << "engine synth ok\n";
     return failures == 0 ? 0 : 1;
 }
