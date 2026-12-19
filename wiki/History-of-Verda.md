@@ -64,6 +64,30 @@ Its inhabitants remained on the island
 and developed their own society,
 institutions and national identity.
 
+## The transfer of authority
+
+The founding powers withdrew
+and treated Verda as belonging
+to the responsibility of the
+opposing power.
+
+Their contradictory maps placed
+the island on opposite sides.
+
+The appointed administrators,
+Arthur Whitmore and Viktor Sokolov,
+were stranded on Verda.
+
+Both willingly relinquished
+their authority.
+
+A small group of Verdans assumed
+responsibility for the collapsing
+settlement and began rebuilding
+its institutions.
+
+See [[The Abandonment|The-Abandonment]].
+
 ## The emergence of a nation
 
 Over successive generations, the

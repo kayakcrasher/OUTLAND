@@ -43,6 +43,19 @@ The inhabitants remain and
 develop their own national
 identity and institutions.
 
+## The emergence of local government
+
+Whitmore and Sokolov relinquish
+their appointed authority.
+
+Local Verdans assume responsibility
+for the collapsing settlement.
+
+The precise date and institutional
+structure remain undefined.
+
+See [[The Abandonment|The-Abandonment]].
+
 ## La Malfacilaj Jaroj
 
 The Hard Years are characterised

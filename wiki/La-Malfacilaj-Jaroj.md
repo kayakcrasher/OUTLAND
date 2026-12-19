@@ -18,6 +18,20 @@ institutions of mutual assistance.
 These organizations formed the foundations
 of the five modern brotherhoods.
 
+## Government and community
+
+The emerging Verdan government
+and regional civic institutions
+developed in response to the
+same national crisis.
+
+Local leaders struggled to
+rebuild national institutions
+while communities organized
+to meet regional needs.
+
+See [[The Abandonment|The-Abandonment]].
+
 ## Rural-to-urban migration
 
 Economic hardship drove rural families

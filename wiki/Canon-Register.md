@@ -278,3 +278,31 @@ See [[The Founding Experiment|La-Eksperimento]]
 and [[La Ringa|La-Ringa]].
 
 - [[Timeline of Verda|Timeline-of-Verda]]
+
+## Founding administration and succession
+
+- Arthur Whitmore was the English
+  administrator appointed by the
+  Western founding powers.
+- Viktor Sokolov was the Russian
+  administrator appointed by the
+  Eastern founding powers.
+- Their administration followed
+  the original mission mandate.
+- Each founding power placed Verda
+  on the opposing side of its maps.
+- Both powers withdrew responsibility.
+- Whitmore and Sokolov were stranded
+  on the island.
+- Both willingly relinquished authority.
+- A small group of Verdans assumed
+  responsibility for the collapsing
+  settlement.
+- The emerging state and regional
+  brotherhoods developed from
+  the same national crisis.
+- The identities of the first local
+  leaders and the constitutional
+  succession remain undefined.
+
+See [[The Abandonment|The-Abandonment]].

@@ -50,6 +50,21 @@ The highway represented the
 beginning of a much larger
 development programme.
 
+## Joint administration
+
+Arthur Whitmore was appointed
+by the Western founding powers.
+
+Viktor Sokolov was appointed
+by the Eastern founding powers.
+
+Together they administered the
+experiment according to its
+established mandate and procedures.
+
+See [[Arthur Whitmore|Arthur-Whitmore]]
+and [[Viktor Sokolov|Viktor-Sokolov]].
+
 ## Abandonment
 
 Deteriorating relations between
