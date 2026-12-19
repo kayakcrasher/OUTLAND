@@ -4465,7 +4465,12 @@ void Renderer::run() {
             input_system.cancel_controls();
         }
         else if(controls.interact && nearby_shop && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !mode_session.terminal()) {
-            current_shop=nearby_shop;shop_open=true;shop_status="Select supplies, equipment or furniture. BUY / SELL transfers one item.";
+            current_shop=nearby_shop;shop_open=true;
+#ifdef OUTLAND_SHOPPING
+            shop_status.clear();
+#else
+            shop_status="Select supplies, equipment or furniture. BUY / SELL transfers one item.";
+#endif
             play_ui.opened();input_system.cancel_controls();
         }
         // The Chief (talk), and the range's booths (start the next drill).
@@ -6709,11 +6714,18 @@ void Renderer::run() {
                     if(action.close) {store_open=false;input_system.cancel_controls();}
                 }
                 if(shop_open && current_shop) {
+#ifdef OUTLAND_SHOPPING
+                    const auto action=play_ui.shop_input(economy,*current_shop,screen_width,screen_height,IsWindowFocused(),&item_registry);
+                    if(action.changed) shop_status.clear();
+                    const int quantity=action.quantity;
+#else
                     const auto action=play_ui.shop_input(economy,*current_shop,screen_width,screen_height,IsWindowFocused());
+                    constexpr int quantity=1;
+#endif
                     if(action.close) {shop_open=false;input_system.cancel_controls();}
                     else if(action.buy || action.sell) {
                         const auto& offer=economy.offers()[action.offer];
-                        shop_status=loot_session.trade(economy,*current_shop,offer,1,action.sell,weapons);
+                        shop_status=loot_session.trade(economy,*current_shop,offer,quantity,action.sell,weapons);
                         // The Armo shirt goes straight on, and into the wardrobe, not the bag.
                         if(!action.sell && offer.item==game::wardrobe::armo_shirt_item && shop_status.starts_with("Bought ")
                            && loot_session.edit_inventory().remove(std::string(game::wardrobe::armo_shirt_item),1)>0) {
