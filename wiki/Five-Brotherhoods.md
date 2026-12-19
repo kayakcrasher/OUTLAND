@@ -51,3 +51,25 @@ brotherhoods remain under development.
 - [[Regions of Verda|Regions-of-Verda]]
 
 - [[Feraj Hundoj|Feraj-Hundoj]]
+
+## Brotherhood relationships
+
+- La Verda Mano and Feraj Hundoj
+  cooperate on the condition
+  of fair worker compensation.
+- La Ora Ankro and Marĉaj Ranoj
+  maintain a maritime alliance
+  despite fishing competition.
+- Marĉaj Ranoj supports La Ora
+  Ankro against La Verda Mano.
+- La Ora Ankro and La Verda Mano
+  are historical political rivals.
+- Feraj Hundoj and La Ora Ankro
+  have conflicting labor interests.
+- The alignment of Montaj Lupoj
+  remains undefined.
+
+Economic cooperation does not
+automatically establish an
+unconditional military alliance.
+

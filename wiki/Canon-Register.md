@@ -213,3 +213,21 @@ See [[La Ora Ankro|La-Ora-Ankro]].
   campaign outcome.
 
 See [[Feraj Hundoj|Feraj-Hundoj]].
+
+## Southern Brotherhood Relations
+
+- Marĉaj Ranoj protects its
+  homeland and fishing waters.
+- The Frogs maintain an alliance
+  with La Ora Ankro.
+- The Frogs smuggle on behalf
+  of the Golden Anchor.
+- Both remain fierce competitors
+  within the fishing industry.
+- Marĉaj Ranoj supports La Ora
+  Ankro against La Verda Mano.
+- Montaj Lupoj's alignment
+  remains unresolved.
+
+See [[Marĉaj Ranoj|Marcaj-Ranoj]].
+
