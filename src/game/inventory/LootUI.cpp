@@ -1,3 +1,6 @@
+#ifdef OUTLAND_SHOPPING
+#include "outland/game/shopping/Reserve.hpp"
+#endif
 #include "outland/input/NativeTouch.hpp"
 #include "outland/game/inventory/LootUI.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
@@ -145,7 +148,11 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
     rlPushMatrix();
     rlScalef(s, s, 1);
     DrawRectangle(0, 80, static_cast<int>(logical_width), 640, Fade(BLACK, .96F));
+#ifdef OUTLAND_SHOPPING
+    DrawText(TextFormat("BAG %d / %d", shopping::used(bag,registry),
+#else
     DrawText(TextFormat("BAG %d / %d", static_cast<int>(bag.state().stacks.size()),
+#endif
                         bag.capacity(registry)),
              20, 94, 23, RAYWHITE);
     DrawText(TextFormat("%s  %d loaded / %d loose",
@@ -243,6 +250,11 @@ void LootUI::draw_inventory(const ItemRegistry &registry, const LootSession &ses
             DrawText(TextFormat("%s  x%d", item ? item->name.c_str() : stack.item.c_str(),
                                 stack.quantity),
                      30, 148 + static_cast<int>(row) * 55, 19, RAYWHITE);
+#ifdef OUTLAND_SHOPPING
+            if (item && item->category==ItemCategory::Ammo)
+                DrawText("AMMO RESERVE   /   0 SLOTS",30,172+static_cast<int>(row)*55,13,SKYBLUE);
+            else
+#endif
             if (item)
                 DrawText(category_name(item->category), 30, 172 + static_cast<int>(row) * 55, 13,
                          GRAY);

@@ -21,6 +21,7 @@ void label(Rectangle r,const char* text,int size,Color color) {
 }
 }
 Rectangle PlayUI::result_button(int i,int w,int h) { return box(i==0 ? 200 : 460,440,240,46,w,h); }
+#ifndef OUTLAND_SHOPPING
 // The shop (900 x 720 logical, centred): the list on the left, the chosen item on the right.
 Rectangle PlayUI::shop_row(int i,int w,int h) { return box(30,146+i*58,520,52,w,h); }
 Rectangle PlayUI::shop_button(int i,int w,int h) {
@@ -32,6 +33,7 @@ Rectangle PlayUI::shop_button(int i,int w,int h) {
     default: return box(770,80,100,44,w,h);   // CLOSE (3: the old LEAVE, the same)
     }
 }
+#endif
 std::vector<Vector2> PlayUI::clicks(bool focused) {
     std::vector<Vector2> out; std::unordered_set<int> current;
     const auto buffered=input::PointerEvents::presses();
@@ -57,6 +59,7 @@ ResultAction PlayUI::result_input(int w,int h,bool focused) {
     }
     warm_=false;return result;
 }
+#ifndef OUTLAND_SHOPPING
 ShopAction PlayUI::shop_input(const economy::Economy& economy,const economy::Shop& shop,int w,int h,bool focused) {
     std::vector<std::size_t> choices;
     for(std::size_t i=0;i<economy.offers().size();++i) if(economy.offers()[i].kind==shop.kind) choices.push_back(i);
@@ -82,6 +85,7 @@ ShopAction PlayUI::shop_input(const economy::Economy& economy,const economy::Sho
     }
     action.offer=choices[selected_];warm_=false;return action;
 }
+#endif
 int PlayUI::draw_objective(const ModeSession& session,int width) {
     constexpr int font=16,top=108,line_height=20;
     // The play modes need no standing banner (it only cluttered the screen - "be the last
@@ -113,6 +117,7 @@ void PlayUI::draw_result(const ModeSession& session,int w,int h) const {
     label(result_button(0,w,h),session.mode()==GameMode::BattleRoyale ? "RESTART / ENTER" : "RESPAWN / ENTER",18,WHITE);
     label(result_button(1,w,h),"HOME / H",18,WHITE);
 }
+#ifndef OUTLAND_SHOPPING
 namespace {
 Color category_colour(inventory::ItemCategory c) {
     switch(c) {
@@ -265,4 +270,5 @@ void PlayUI::draw_shop(const economy::Economy& economy,const economy::Shop& shop
     }
     text("Tap an item, then BUY or SELL.   Keys: Up/Down choose, Enter buy, Delete sell, I close.",30,612,13,Color{120,126,120,255});
 }
+#endif
 }

@@ -531,6 +531,21 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Shopping and separate ammunition storage
+option(OUTLAND_SHOPPING "Enable the new shop and ammo reserve" OFF)
+if(OUTLAND_SHOPPING)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_SHOPPING=1)
+    target_sources(outland_render PRIVATE src/game/shopping/Shop.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_shopping_tests tests/unit/shopping/test_shopping.cpp)
+        target_link_libraries(outland_shopping_tests PRIVATE outland_render)
+        target_link_options(outland_shopping_tests PRIVATE -Wl,--wrap=GetTouchPointCount -Wl,--wrap=GetTouchPointId -Wl,--wrap=GetTouchPosition -Wl,--wrap=IsKeyPressed -Wl,--wrap=IsMouseButtonPressed)
+        target_compile_options(outland_shopping_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_shopping_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_shopping_tests COMMAND outland_shopping_tests)
+    endif()
+endif()
+
 # ============================================================
 # TESTS
 # ============================================================

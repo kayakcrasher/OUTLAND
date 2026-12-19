@@ -15,7 +15,11 @@ struct InventoryState {
 };
 class Inventory {
   public:
+#ifdef OUTLAND_SHOPPING
+    static constexpr int base_capacity = 30;
+#else
     static constexpr int base_capacity = 12;
+#endif
     int capacity(const ItemRegistry &) const;
     int count(const std::string &) const;
     bool owns_weapon(const ItemRegistry &, combat::WeaponId) const;
