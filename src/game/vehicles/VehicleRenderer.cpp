@@ -11,6 +11,9 @@
 #include <cmath>
 #include <raymath.h>
 #include <rlgl.h>
+#ifdef OUTLAND_WATERFRONT
+#include "outland/game/waterfront/Harbour.hpp"
+#endif
 namespace outland::game::vehicles {
 namespace {
 // A repaint: the body's own paint is the commonest vertex colour (the generators build bodies
@@ -369,11 +372,18 @@ void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion
         const int paint = a->vehicle.painted ? a->vehicle.mods[0] : -1;
         if (paint >= 0 && paint < static_cast<int>(painted_.size()) && !painted_[static_cast<std::size_t>(paint)])
             painted_[static_cast<std::size_t>(paint)] = std::make_unique<assets::ModelCache>(16);
+#ifdef OUTLAND_WATERFRONT
+        static const std::string skiff="assets/waterfront/active_skiff.glb";
+        const bool rowing=d->rowed() && system.driver()==&v && std::abs(v.speed)>.1F && !a->vehicle.destroyed;
+        const auto& body_path=rowing ? skiff : d->body;
+#else
+        const auto& body_path=d->body;
+#endif
         auto *body = paint >= 0 && paint < static_cast<int>(painted_.size())
-            ? painted_[static_cast<std::size_t>(paint)]->load(d->body, [&](Model &model) {
+            ? painted_[static_cast<std::size_t>(paint)]->load(body_path, [&](Model &model) {
                   return VehicleRegistry::normalize(model, d->length) && repaint(model, a->vehicle.paint);
               })
-            : models_.load(d->body, [&](Model &model) { return VehicleRegistry::normalize(model, d->length); });
+            : models_.load(body_path, [&](Model &model) { return VehicleRegistry::normalize(model, d->length); });
         if (!body)
             continue;
         const float scale = a->size.x / d->width;
@@ -390,6 +400,9 @@ void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion
         const float ride = std::isfinite(a->vehicle.ride) ? a->vehicle.ride * scale : 0;
         DrawModelEx(*body, {0, d->body_offset * scale + lift + ride, 0}, {0, 1, 0}, 0, {scale, scale, scale},
                     tint);
+#ifdef OUTLAND_WATERFRONT
+        if(rowing) waterfront::oars(scale,waterfront::stroke(v.speed,static_cast<float>(GetTime())));
+#endif
         if (const int livery = a->vehicle.mods[12]; livery > 0 && livery < static_cast<int>(autos::liveries.size()) && !a->vehicle.destroyed) {
             auto shape = profiles_.find(d->id);
             if (shape == profiles_.end())

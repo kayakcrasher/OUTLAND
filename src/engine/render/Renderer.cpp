@@ -79,6 +79,9 @@
 #include "outland/game/PauseMenu.hpp"
 #include "outland/game/feel/Haptics.hpp"
 #include "outland/game/fishing/Fishing.hpp"
+#ifdef OUTLAND_WATERFRONT
+#include "outland/game/waterfront/Harbour.hpp"
+#endif
 #include "outland/game/transit/BusLine.hpp"
 #include "outland/game/transit/Levita.hpp"
 #include "outland/world/Zones.hpp"
@@ -400,10 +403,15 @@ void draw_model_backed_world_assets(
                     asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
                 // (Garaĝo Okcidenta's roller door: drawn as far down as it is - Renderer, world::home_garage.)
                 if (world::home_garage::by_door(asset.model_path)) continue;
-                auto [found, added] = index.emplace(asset.model_path, static_cast<int>(cache.paths.size()));
+#ifdef OUTLAND_WATERFRONT
+                const auto display=game::waterfront::display_model(asset.model_path);
+#else
+                const auto& display=asset.model_path;
+#endif
+                auto [found, added] = index.emplace(display, static_cast<int>(cache.paths.size()));
                 if (added) {
                     const auto* character = registry.find_model(asset.model_path);
-                    cache.paths.push_back({asset.model_path, character ? character->facing_degrees : 0.0F});
+                    cache.paths.push_back({display, character ? character->facing_degrees : 0.0F});
                 }
                 // Small props fade out early (a phone cannot afford a draw call per distant bollard);
                 // building pieces keep long range so a modular building never comes apart at a distance.
@@ -434,7 +442,12 @@ void draw_model_backed_world_assets(
                 Model* model = get_world_asset_model(path.path, registry);
                 if (model == nullptr) continue;
                 ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
-                DrawModelEx(*model, item.position, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+#ifdef OUTLAND_WATERFRONT
+                const auto at=game::waterfront::mooring(path.path,item.position,static_cast<float>(GetTime()));
+#else
+                const auto at=item.position;
+#endif
+                DrawModelEx(*model, at, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
             }
         }
 }
@@ -859,7 +872,11 @@ void Renderer::run() {
     double shore_check=0;
     // Fishing from the shore (docs/fishing.md): the round, the catches, where the float is.
     game::fishing::Session fishing;
+#ifdef OUTLAND_WATERFRONT
+    auto& fish_journal=loot_session.economy().fishery.journal;
+#else
     game::fishing::Journal fish_journal;
+#endif
     std::mt19937 fish_rng{0xF15Bu};
     bool fish_fire_was=false;
     game::fishing::Water fish_water=game::fishing::Water::Beach;
@@ -871,8 +888,12 @@ void Renderer::run() {
     // Each boat's fish hold (game::fishing::hold_room): every catch from a boat goes in hers first,
     // then the bag. Sold at a Boatejo's kiosk, at the Fiŝmerkato's price, while she lies in one of
     // its slips. Keyed by the boat's vehicle id.
+#ifdef OUTLAND_WATERFRONT
+    auto& fish_holds=loot_session.economy().fishery.holds;
+#else
     struct HeldFish { game::fishing::Species species; float kg; };
     std::unordered_map<std::string,std::vector<HeldFish>> fish_holds;
+#endif
     const auto hold_used=[&](const std::string& boat) {
         int used=0;
         if(const auto it=fish_holds.find(boat);it!=fish_holds.end()) for(const auto& f:it->second) used+=game::fishing::hold_space(f.species);
@@ -1713,6 +1734,13 @@ void Renderer::run() {
     if(!vehicle_registry.load((std::string(character_root)+"/assets/verda/vehicles/vehicle_manifest.tsv"),vehicle_error))
         TraceLog(LOG_ERROR,"Vehicle catalog: %s",vehicle_error.c_str());
     game::vehicles::VehicleSystem vehicles(vehicle_registry);
+#ifdef OUTLAND_WATERFRONT
+    const auto hold_key=[&](const std::string& id){return game::waterfront::key(owned_cars,id);};
+    const auto hold_vehicle=[&](const std::string& id){return game::waterfront::current(owned_cars,id);};
+#else
+    const auto hold_key=[](const std::string& id)->const std::string& {return id;};
+    const auto hold_vehicle=hold_key;
+#endif
     const auto hold_room_of=[&](const std::string& boat) {
         const auto* a=vehicles.asset(verda_region,boat);
         const auto* d=a ? vehicles.definition(*a) : nullptr;
@@ -5302,6 +5330,14 @@ void Renderer::run() {
                 for(const auto& o:economy.offers()) if(o.kind=="fishmarket" && o.item==item) return o.sell;
                 return 0;
             };
+            const auto landed_price=[&](const auto& fish) {
+                const int base=fish_price(game::fishing::info(fish.species).item);
+#ifdef OUTLAND_WATERFRONT
+                return game::waterfront::price(fish,base);
+#else
+                return base;
+#endif
+            };
             // The cars the player bought: back where they were left, as they were fitted.
             const auto store_owned=[&]() {
                 wallet.cars.clear();
@@ -5731,10 +5767,10 @@ void Renderer::run() {
                         // The holds of the boats lying in this Boatejo's slips (and any catch elsewhere).
                         int fish=0,total=0,away=0;
                         for(const auto& [boat,hold]:fish_holds) {
-                            const auto* a=vehicles.asset(verda_region,boat);
+                            const auto* a=vehicles.asset(verda_region,hold_vehicle(boat));
                             const bool here=a && site.slip_at(a->position)>=0;
                             for(const auto& f:hold) {
-                                if(here) {++fish;total+=fish_price(game::fishing::info(f.species).item);} else ++away;
+                                if(here) {++fish;total+=landed_price(f);} else ++away;
                             }
                         }
                         if(fish>0) {
@@ -6251,9 +6287,9 @@ void Renderer::run() {
                             const auto& site=world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))];
                             int fish=0,total=0;
                             for(auto& [boat,hold]:fish_holds) {
-                                const auto* a=vehicles.asset(verda_region,boat);
+                                const auto* a=vehicles.asset(verda_region,hold_vehicle(boat));
                                 if(!a || site.slip_at(a->position)<0) continue;
-                                for(const auto& f:hold) {++fish;total+=fish_price(game::fishing::info(f.species).item);}
+                                for(const auto& f:hold) {++fish;total+=landed_price(f);}
                                 hold.clear();
                             }
                             wallet.money+=total;loot_session.changed();
@@ -7020,7 +7056,7 @@ void Renderer::run() {
                 std::string boat;
                 for(const auto& c:owned_cars) if(const auto* a=c.stored.empty() ? vehicles.asset(verda_region,c.vehicle) : nullptr;
                                                  a && world::marina::marinas[0].slip_at(a->position)>=0) {boat=c.vehicle;break;}
-                if(!boat.empty()) fish_holds[boat]={{game::fishing::Species::Tinuso,120},{game::fishing::Species::Moruo,6}};
+                if(!boat.empty()) fish_holds[hold_key(boat)]={{game::fishing::Species::Tinuso,120},{game::fishing::Species::Moruo,6}};
                 TraceLog(LOG_INFO,"OUTLAND_DEV_HOLD: %s",boat.c_str());
             }
             // OUTLAND_DEV_FISH=1: a rod and bait in the bag, and the rod out once standing still
@@ -7072,10 +7108,14 @@ void Renderer::run() {
                         // From a boat: into her hold if it has room, else the bag.
                         bool kept=false,held=false;
                         if(const auto* boat=boat_fish ? vehicles.driver() : nullptr;
-                           boat && hold_used(boat->id)+game::fishing::hold_space(fish.species)<=hold_room_of(boat->id)) {
-                            fish_holds[boat->id].push_back({fish.species,fish.kg});held=true;
+                           boat && hold_used(hold_key(boat->id))+game::fishing::hold_space(fish.species)<=hold_room_of(boat->id)) {
+                            fish_holds[hold_key(boat->id)].push_back({fish.species,fish.kg});held=true;
                         } else if(kind.heavy<.4F || !boat_fish) kept=loot_session.edit_inventory().add(item_registry,kind.item,1)>0;
+#ifdef OUTLAND_WATERFRONT
+                        loot_session.changed(); // Even released catches update the journal.
+#else
                         if(kept) loot_session.changed();
+#endif
                         haptics.hit_given(false);
                         interaction_message=TextFormat("%s (%s) - %.1f kg%s%s",kind.name,kind.english,fish.kg,
                             fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",
@@ -10600,9 +10640,19 @@ void Renderer::run() {
                 const auto& state=vehicles.vehicles()[static_cast<std::size_t>(index)];
                 rlRotatef(-state.pitch,1,0,0);
                 rlRotatef(state.roll,0,0,1);
+#ifdef OUTLAND_WATERFRONT
+                if(type.rowed() && !anim && std::abs(state.speed)>.1F) {
+                    body.rowing=true;
+                    const auto phase=game::waterfront::stroke(state.speed,static_cast<float>(GetTime()));
+                    body.reach=phase.reach;body.dip=phase.dip;
+                }
+#endif
             }
             rlTranslatef(0,(asset.vehicle.wheel-1)*type.wheel_radius*scale,0);
-            const Vector2 limits{cab.floor*scale+.015F,cab.roof*scale-(hat ? .17F : .035F)};
+            Vector2 limits{cab.floor*scale+.015F,cab.roof*scale-(hat ? .17F : .035F)};
+#ifdef OUTLAND_WATERFRONT
+            if(type.rowed()) limits={}; // No cabin roof above the thwart.
+#endif
             const Vector3 origin{type.seat.x*scale,type.seat.y*scale-.82F,type.seat.z*scale};
             body.seated=true;
             if(anim) {
@@ -11425,6 +11475,9 @@ void Renderer::run() {
         const float gun_reload=weapons.reload_remaining()/held_weapon.reload_seconds;
         // The rod, its line and the float (or the catch), from the hands: `grip` is the reel seat,
         // `aim` along the rod, `up` the rod's top side.
+#ifdef OUTLAND_WATERFRONT
+        game::waterfront::activity(camera.position,static_cast<float>(GetTime()),character_renderer,car_seat_pose);
+#endif
         // World-space rings stay behind the swimmer and fade over one second.
         if(swimming) for(const auto& ring:swim_wake) if(ring.age<1)
             DrawCircle3D(ring.centre,.23F+.57F*ring.age,{1,0,0},90,Fade(Color{184,240,241,255},.58F*(1-ring.age)));
@@ -12117,7 +12170,7 @@ void Renderer::run() {
             // (Not while the catch is held up: its line says where it went.)
             if(const auto* boat=boat_fish && fishing.stage()!=F::Stage::Landed ? vehicles.driver() : nullptr)
                 if(const int room=hold_room_of(boat->id);room>0) {
-                    const int used=hold_used(boat->id);
+                    const int used=hold_used(hold_key(boat->id));
                     label(TextFormat("Fish hold %d / %d",used,room),by+52,16,used>=room ? Color{255,120,90,255} : Fade(RAYWHITE,.75F));
                 }
             switch(fishing.stage()) {

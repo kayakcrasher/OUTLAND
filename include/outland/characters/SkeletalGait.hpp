@@ -43,6 +43,10 @@ struct BodyPose {
     unsigned int outfit{0};
     BodyPlay play{BodyPlay::None};
     float play_phase{0};
+#ifdef OUTLAND_WATERFRONT
+    bool rowing{false};
+    float reach{0}, dip{0};
+#endif
     float reel{0};          // the reel handle's turn (BodyHold::Rod)
     bool reeling{false};    // the left hand on the reel handle instead of the rod's butt
 };

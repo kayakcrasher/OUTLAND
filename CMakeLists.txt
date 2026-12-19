@@ -535,6 +535,19 @@ endif()
 # TESTS
 # ============================================================
 
+# Suda waterfront playtest. Shared save layout must match across linked targets.
+option(OUTLAND_WATERFRONT "Enable Suda waterfront improvements" OFF)
+if(OUTLAND_WATERFRONT)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_WATERFRONT=1)
+    target_sources(outland_render PRIVATE src/game/waterfront/Fishery.cpp src/game/waterfront/Harbour.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_waterfront_tests tests/unit/waterfront/test_waterfront.cpp)
+        target_link_libraries(outland_waterfront_tests PRIVATE outland_render)
+        target_compile_options(outland_waterfront_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_waterfront_tests COMMAND outland_waterfront_tests)
+    endif()
+endif()
+
 if(OUTLAND_BUILD_TESTS)
     add_executable(outland_render_performance_tests tests/integration/world/test_render_performance.cpp)
     target_link_libraries(outland_render_performance_tests PRIVATE outland_render)

@@ -1,6 +1,9 @@
 #pragma once
 #include "outland/game/inventory/Inventory.hpp"
 #include "outland/game/life/LifeTypes.hpp"
+#ifdef OUTLAND_WATERFRONT
+#include "outland/game/waterfront/Fishery.hpp"
+#endif
 #include <cstdint>
 #include <functional>
 namespace outland::game::economy {
@@ -13,6 +16,9 @@ struct EconomyState {
     std::vector<std::string> wardrobe;   // looks and hats bought at Vestaĵejo Verda (game::wardrobe ids)
     std::string wearing, hat;            // what the player has on; empty: their own clothes, no hat
     std::vector<std::string> cars;       // cars the player bought (game::autos::OwnedCar, serialised)
+#ifdef OUTLAND_WATERFRONT
+    waterfront::Fishery fishery;
+#endif
     std::string aquarium;                // Akvario de Suda Haveno's lost fish: found, carried, home (game::aquarium::Hunt, serialised)
 };
 bool valid_state(const EconomyState&);
