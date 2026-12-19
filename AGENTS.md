@@ -37,7 +37,20 @@ Several agents work in this repo at the same time (the maintainer, Claude Code o
 - Add third-party dependencies (if one is unavoidable, ask first, then pin it with a URL and hash as `CMakeLists.txt` does for raylib).
 - Commit `build/`, logs, saves, `.zip` files, keystores, APKs or secrets.
 
-## 3. Build and test before you push
+## 3. Shared environment: the same one for everyone
+
+Codex, Claude Code and people all use one setup, so a build that works for one works for all:
+
+- **Setup:** `sudo scripts/setup_dev_env.sh` (Ubuntu 24.04). It installs the build tools and headers and builds the pinned raylib 6. It is safe to re-run. In Codex's environment settings, put it in the setup script.
+- **Dev container:** `.devcontainer/devcontainer.json` runs the same script, for VS Code or Codespaces.
+- If something is missing from the environment, fix it in `scripts/setup_dev_env.sh` (in its own PR). Don't hand-install it only in your own sandbox.
+
+How work moves between agents:
+- `main` is the shared base. Everyone branches from it and merges it back in.
+- Codex works on `codex/<topic>`, Claude on `claude/<topic>`. Neither pushes to the other's branches.
+- When both have touched the same files, the maintainer decides who wins. Where Codex's road and vehicle work conflicts with other work, **Codex's version is kept**.
+
+## 4. Build and test before you push
 
 Use your own build folders:
 
@@ -53,20 +66,20 @@ ctest --test-dir build/codex --output-on-failure
 - **Never claim tests pass unless you ran them.** Paste the real `ctest` summary into the PR. If you couldn't run something, say so and why.
 - Don't fix a test by deleting it, skipping it, or weakening what it checks.
 
-## 4. Code style
+## 5. Code style
 
 - C++20 and raylib 6. Match the style of the files around you.
 - Keep gameplay and simulation logic separate from rendering and platform code (see `docs/architecture/PROJECT_STRUCTURE.md`).
 - Reuse existing systems. Check `docs/*-handoff.md` before building something that may already exist.
 - It must stay fast on mobile: no per-frame allocations in hot loops, low-poly assets, and GLB for new 3D models.
 
-## 5. Verda world rules
+## 6. Verda world rules
 
 - In-world text is in **Esperanto**. Keep the diacritics ĉ ĝ ĥ ĵ ŝ ŭ, and follow `docs/esperanto-signage.md`.
 - Don't invent or change history, places, characters or institutions. Put lore ideas in `docs/<topic>-lore-proposal.md` as a proposal.
 - Only use original or clearly licensed assets, and record each one's source.
 
-## 6. Before you open the PR
+## 7. Before you open the PR
 
 1. Run `git fetch origin` and check recent `claude/*` branches for changes to the same files: `git diff --stat origin/main...origin/claude/<name>`. If one overlaps, say so in the PR.
 2. Run `git diff --stat origin/main...HEAD`. Every file listed should be one you meant to change. Revert anything else.
@@ -83,6 +96,6 @@ ctest --test-dir build/codex --output-on-failure
 ## AI assistance (Codex)
 ```
 
-## 7. When in doubt, stop and ask
+## 8. When in doubt, stop and ask
 
 If a task seems to need an off-limits file, a canon change, a new dependency, deleting something, or a big refactor, **don't do it**. Explain what's needed in the draft PR and wait for the maintainer.

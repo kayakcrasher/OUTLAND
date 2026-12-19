@@ -55,6 +55,8 @@ Also:
 
 ## Build and test
 
+Set up first with `sudo scripts/setup_dev_env.sh` (the shared environment; see `AGENTS.md`).
+
 Use your own build directory so you don't clash with anyone else's:
 
 ```sh
