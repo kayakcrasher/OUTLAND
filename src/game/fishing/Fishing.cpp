@@ -26,7 +26,6 @@ float uniform(std::mt19937& rng, float a, float b) { return std::uniform_real_di
 float ease(float t) { t = std::clamp(t, 0.0F, 1.0F); return t * t * (3 - 2 * t); }
 constexpr float wind_time = 1.3F;      // seconds to a full wind-up
 constexpr float throw_time = .32F;     // the rod coming over
-constexpr float strike_window = 1.0F;  // seconds to strike once the float dips
 constexpr float land_at = 1.5F;        // metres out: in the hand
 constexpr float snap_after = .3F;      // seconds at full tension before the line breaks
 constexpr float slack_after = 2.5F;    // seconds slack before it throws the hook
@@ -117,12 +116,12 @@ Event Session::update(float dt, const Input& input, Water water, int hour, bool 
             return Event::None;
         case Stage::Winding:
             // Back over the shoulder as the power builds; let go to throw.
-            power_ = std::min(1.0F, power_ + dt / wind_time);
+            if (input.fire_down) power_ = std::min(1.0F, power_ + dt / wind_time);
             rod_angle_ = rest_angle + (2.35F - rest_angle) * ease(std::max(power_, .12F) * 1.1F);
             if (!input.fire_down) {
                 power_ = std::max(power_, .15F);   // (a tap still casts a little way)
                 wind_from_ = rod_angle_;
-                cast_distance_ = reach(power_);
+                cast_distance_ = preview_distance();
                 enter(Stage::Casting);
             }
             return Event::None;

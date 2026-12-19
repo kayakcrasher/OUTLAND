@@ -56,7 +56,7 @@ struct Step {
 };
 
 // One step. `sea` is sea level, `time` the clock for the swell.
-Step step(Boat& boat, const Hull& hull, float throttle, float steer, float dt, float sea, float time, const Probe& probe);
+Step step(Boat& boat, const Hull& hull, float throttle, float steer, float dt, float sea, float time, const Probe& probe, bool sea_anchor = false);
 
 // The points round a hull the probe is asked about (bow, stern, either side, the middle).
 Vector3 hull_point(const Boat& boat, float along, float across);

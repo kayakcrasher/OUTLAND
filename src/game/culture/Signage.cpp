@@ -283,6 +283,26 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         sign.yaw = yaw_of(facing);
         sign.position = {wall.x + facing.x * .11F, wall.y, wall.z + facing.z * .11F};
         sign.max_width = place.sealed ? 12.0F : marker ? 5.0F : std::clamp(place.building_size.x * .85F, 1.6F, 9.0F);
+        // ChicagoRows marks the shop 2.6 m inside the facade, 0.30 m above
+        // the base. Reuse the workplace board so it keeps its place identity.
+        const bool corner = place.kind == PlaceKind::Pub && place.model_id.find("north_corner_tavern_") != std::string::npos;
+        const bool store = place.kind == PlaceKind::Shop && place.model_id.find("north_walkup_") != std::string::npos &&
+                           place.model_id.find("_shop") != std::string::npos;
+        if (corner || store) {
+            static constexpr const char* pubs[]{"ĈE LA ANGULO","LA VENTO","TAVERNO STELO","LA RUĜA LAMPO","LA LASTA TRAJNO"};
+            static constexpr const char* shops[]{"NUTRAĴOJ","BAKEJO","GAZETOJ · KAFO","FRUKTOJ KAJ LEGOMOJ"};
+            static constexpr Color paint[]{{24,92,60,255},{135,56,38,255},{36,66,95,255},{79,87,35,255}};
+            const auto pick = text_hash(place.model_id);
+            sign.position = Vector3Add(place.interior, Vector3Scale(facing, 2.8F));
+            sign.position.y += corner ? 3.45F : 3.05F;
+            // The fire escape flanks the left end of the shop trim.
+            sign.max_width = corner ? 4.2F : 4.4F;
+            sign.front = {{corner ? pubs[pick % 5] : shops[pick % 4], corner ? .42F : .39F}};
+            sign.board = corner ? Color{24,20,18,255} : paint[pick % 4];
+            sign.ink = corner ? Color{255,214,96,255} : Color{255,244,214,255};
+            out.signs.push_back(std::move(sign));
+            continue;
+        }
         if (parliament) sign.max_width = 20;
         if (hanging) sign.max_width = place.kind == PlaceKind::Police ? 12.0F : 3.2F;   // (the fascia's length; else the canopy's mouth, between its posts)
         const float title = place.sealed ? .8F : parliament ? .9F : .5F;

@@ -851,7 +851,7 @@ void Renderer::run() {
     // In the sea (docs/boats.md): the player swims - feet game::vehicles::VehicleSystem::swim_depth under the
     // surface, slower, no gun; JUMP at a quay's edge or a ladder climbs out.
     bool swimming=false;
-    float swim_hint=0;
+    float swim_hint=0,swim_cycle=0;
     // Fishing from the shore (docs/fishing.md): the round, the catches, where the float is.
     game::fishing::Session fishing;
     game::fishing::Journal fish_journal;
@@ -1585,13 +1585,10 @@ void Renderer::run() {
                     board(-5.4F,180,"SUDA HAVENO  1,6 km","SUDO ·  RINGVOJO");
                 }
             }
-        // Norda Kvartalo: La Levita's station boards over each platform, facing the tracks; a name
-        // board over each corner tavern's door and over each corner store's window.
+        // Commercial fronts belong to culture::shopfronts. Only station platforms need extra boards.
         for(const auto& town:verda_region.settlements())
             for(const auto& a:town.assets) {
-                const bool station=a.model_path.ends_with("north/l_station.glb"),tavern=a.model_path.find("north/corner_tavern")!=std::string::npos,
-                    shop=a.model_path.ends_with("_shop.glb") && a.model_path.find("/north/")!=std::string::npos;
-                if(!station && !tavern && !shop) continue;
+                if(!a.model_path.ends_with("north/l_station.glb")) continue;
                 // The model's own origin (the asset stands at its bounds' centre).
                 Vector3 origin=a.position;
                 const float yaw=a.rotation_y*DEG2RAD;
@@ -1600,45 +1597,26 @@ void Renderer::run() {
                     origin.x-=cx*std::cos(yaw)+cz*std::sin(yaw);origin.z-=-cx*std::sin(yaw)+cz*std::cos(yaw);origin.y-=mesh->source_min.y;
                 }
                 const auto local=[&](float x,float y,float z) {return Vector3{origin.x+x*std::cos(yaw)+z*std::sin(yaw),origin.y+y,origin.z-x*std::sin(yaw)+z*std::cos(yaw)};};
-                const unsigned pick=static_cast<unsigned>(std::abs(origin.x)*7+std::abs(origin.z)*13);
                 game::culture::Sign sign;
                 sign.kind=game::culture::SignKind::Shopfront;
                 sign.place=a.id;
-                if(station) {
-                    // The nearest of the line's stations; a board over each platform, facing the tracks.
-                    std::string name="CENTRO";
-                    float best=1e9F;
-                    for(const auto& st:world::north::stations) {
-                        const float d=std::hypot(st.at.x-origin.x,st.at.y-origin.z);
-                        if(d<best) {best=d;name=st.name;for(auto& ch:name) ch=static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));}
-                    }
-                    for(const float side:{-1.0F,1.0F}) {
-                        auto board=sign;
-                        board.place=a.id+(side<0 ? "_a" : "_b");
-                        board.position=local(side*5.4F,world::north::l_platform+2.3F,0);
-                        board.yaw=a.rotation_y+(side<0 ? 90.0F : 270.0F);   // (faces across, toward the tracks)
-                        board.max_width=5.0F;
-                        board.front={{name,.5F},{"LA LEVITA · ĈIRKAŬ LA URBO",.2F}};
-                        board.board=Color{18,60,44,255};board.ink=WHITE;
-                        signage.signs.push_back(std::move(board));
-                    }
-                    continue;
+                // The nearest of the line's stations; a board over each platform, facing the tracks.
+                std::string name="CENTRO";
+                float best=1e9F;
+                for(const auto& st:world::north::stations) {
+                    const float d=std::hypot(st.at.x-origin.x,st.at.y-origin.z);
+                    if(d<best) {best=d;name=st.name;for(auto& ch:name) ch=static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));}
                 }
-                if(tavern) {
-                    static constexpr const char* names[]{"ĈE LA ANGULO","LA VENTO","TAVERNO STELO","LA RUĜA LAMPO","LA LASTA TRAJNO"};
-                    sign.position=local(0,3.75F,-8.2F);
-                    sign.max_width=4.2F;
-                    sign.front={{names[pick%5],.42F},{"BIERO · VINO · MUZIKO",.16F}};
-                    sign.board=Color{24,20,18,255};sign.ink=Color{255,214,96,255};
-                } else {
-                    static constexpr const char* names[]{"NUTRAĴOJ","BAKEJO","GAZETOJ · KAFO","FRUKTOJ KAJ LEGOMOJ"};
-                    sign.position=local(0,3.52F,-9.2F);
-                    sign.max_width=9.0F;
-                    sign.front={{names[pick%4],.5F}};
-                    sign.board=Color{24,92,60,255};sign.ink=Color{255,244,214,255};
+                for(const float side:{-1.0F,1.0F}) {
+                    auto board=sign;
+                    board.place=a.id+(side<0 ? "_a" : "_b");
+                    board.position=local(side*5.4F,world::north::l_platform+2.3F,0);
+                    board.yaw=a.rotation_y+(side<0 ? 90.0F : 270.0F);   // (faces across, toward the tracks)
+                    board.max_width=5.0F;
+                    board.front={{name,.5F},{"LA LEVITA · ĈIRKAŬ LA URBO",.2F}};
+                    board.board=Color{18,60,44,255};board.ink=WHITE;
+                    signage.signs.push_back(std::move(board));
                 }
-                sign.yaw=a.rotation_y+180;   // the face looks out of the front
-                signage.signs.push_back(std::move(sign));
             }
         // VENDATA boards in front of the homes for sale.
         for(const auto& home:homes_for_sale) {
@@ -7036,19 +7014,17 @@ void Renderer::run() {
                 const F::Input in{fire,fire && !fish_fire_was};
                 fish_fire_was=fire;
                 const int hour=static_cast<int>(island_life.empty() ? 12.0F : island_life.clock().hour());
-                if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) fish_yaw=player.yaw;
+                if(!boat_fish && (fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding)) fish_yaw=player.yaw;
                 const auto event=fishing.update(dt,in,fish_water,hour,loot_session.inventory().count("bait")>0,fish_rng);
                 if(event==F::Event::Bite || event==F::Event::Hooked || event==F::Event::Landed || event==F::Event::Snapped || event==F::Event::Escaped || event==F::Event::Missed)
                     TraceLog(LOG_INFO,"OUTLAND fishing: event %d (%s %.1f kg)",static_cast<int>(event),F::info(fishing.last_catch().species).name,fishing.last_catch().kg);
                 const Vector3 ahead{std::sin(fish_yaw),0,std::cos(fish_yaw)};
                 switch(event) {
-                    case F::Event::Cast:
-                        if(fishing.baited()) {loot_session.edit_inventory().remove("bait",1);loot_session.changed();}
-                        break;
                     case F::Event::Splash: {
                         const float x=player.position.x+ahead.x*fishing.cast_distance(),z=player.position.z+ahead.z*fishing.cast_distance();
                         if(!fish_water_at(x,z,player.position.y-1.0F)) {fishing.fail("It landed on dry ground - face the water");interaction_message=fishing.note();interaction_remaining=2.5F;}
                         else {
+                            if(fishing.baited()) {loot_session.edit_inventory().remove("bait",1);loot_session.changed();}
                             fish_water=boat_fish ? fish_sea_kind(x,z,player.position.y-1.0F) : fish_water_kind(x,z,player.position.y-1.0F);
                             TraceLog(LOG_INFO,"OUTLAND fishing: the float in the %s at %.0f %.0f",F::water_name(fish_water),x,z);
                         }
@@ -7312,7 +7288,7 @@ void Renderer::run() {
         creator_flying=creator_active && creator_controller.state().flying;
 #endif
         const Vector3 position_before_move=player.position;
-        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):swimming ? walk_speed * .5F : player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
+        const float speed = creator_flying ? (IsKeyDown(KEY_LEFT_CONTROL) && !touch_ui ? 36.0F : 12.0F):swimming ? walk_speed * (controls.sprint ? .72F : .5F) : player_health.downed() ? walk_speed * game::lan::SquadRevive::crawl : controls.crouch ? walk_speed * 0.45F : controls.aim ? walk_speed * 0.55F :
                             controls.sprint ? sprint_speed : walk_speed;
 
         Vector3 movement =
@@ -7391,16 +7367,21 @@ void Renderer::run() {
         // height at most), else it's a kick and nothing more.
         const bool kicking=swimming;   // (in the water JUMP never jumps)
         if (swimming && !driving && !creator_flying && controls.jump) {
-            for (const float reach : {.8F, 1.3F, 1.9F}) {
-                const Vector3 at{player.position.x+forward.x*reach,0,player.position.z+forward.z*reach};
+            // Try straight ahead first, then the nearer edges of angled docks.
+            for (const float offset : {0.0F, -.42F, .42F}) {
+              if (!swimming) break;
+              for (const float reach : {.65F, 1.05F, 1.45F, 1.9F}) {
+                const float side=offset*reach, along=reach*std::sqrt(1-offset*offset);
+                const Vector3 at{player.position.x+forward.x*along+right.x*side,0,player.position.z+forward.z*along+right.z*side};
                 const float top=world::layout::sea_level+4.6F;
                 const float floor=world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region,.5F);
-                if (!std::isfinite(floor) || floor<world::layout::sea_level+.15F) continue;
+                if (!std::isfinite(floor) || floor<world::layout::sea_level || floor>top) continue;
                 if (world::physics::WorldCollision::body_blocked({at.x,floor+1,at.z},floor,verda_region,.4F)) continue;
                 player.position={at.x,floor+1.0F,at.z};
                 player.vertical_velocity=0;player.grounded=true;swimming=false;
                 interaction_message="You climb out";interaction_remaining=1.5F;
                 break;
+              }
             }
         }
         if (!driving && !creator_flying && controls.jump && player.grounded && !kicking) {
@@ -7547,8 +7528,12 @@ void Renderer::run() {
             swimming=verda_region.coastal_layout() && !vehicles.driver() && !creator_flying && player.grounded &&
                      player.position.y-1.0F<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth+.05F &&
                      world::physics::WorldCollision::ground_height(player.position,player.position.y-1.0F,verda_region)<world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth;
+            if(swimming) {
+                const float effort=std::min(movement_strength,1.0F);
+                swim_cycle=std::fmod(swim_cycle+dt*(.48F+effort*(controls.sprint ? .66F : .32F)),1.0F);
+            }
             if(swimming && !was && swim_hint<=0) {
-                interaction_message=touch_ui ? "Swimming - JUMP at a quay or a ladder to climb out" : "Swimming - SPACE at a quay or a ladder to climb out";
+                interaction_message=touch_ui ? "SPRINT to swim faster | JUMP by a quay to climb out" : "SHIFT to swim faster | JUMP by a quay to climb out";
                 interaction_remaining=4;swim_hint=60;
             }
             swim_hint=std::max(0.0F,swim_hint-dt);
@@ -11720,7 +11705,12 @@ void Renderer::run() {
             crouch_blend+=((controls.crouch ? 1.0F : 0.0F)-crouch_blend)*(1.0F-std::exp(-dt*10.0F));
             body.crouch=crouch_blend;
             body.downed=player_health.downed() ? 1.0F : 0.0F;
-            if(fishing.active() && !player_health.downed()) {
+            if(swimming && !player_health.downed()) {
+                body.crouch=0;
+                body.play=movement_strength>.05F ? characters::BodyPlay::Swim : characters::BodyPlay::Tread;
+                body.play_phase=swim_cycle;
+                character_feet.y+=.045F*std::sin(2*PI*swim_cycle);
+            } else if(fishing.active() && !player_health.downed()) {
                 body.hold=characters::BodyHold::Rod;
                 body.aim_pitch=fishing.rod_angle();
                 body.reeling=fishing.stage()==game::fishing::Stage::Fight && fish_fire_was;
@@ -12072,8 +12062,12 @@ void Renderer::run() {
                     break;
                 case F::Stage::Winding: {
                     DrawRectangle(bx-2,by-2,bw+4,18,Fade(BLACK,.6F));
-                    DrawRectangle(bx,by,static_cast<int>(bw*fishing.power()),14,Color{240,200,80,255});
-                    label(TextFormat("%.0f m - let go to cast",F::Session::reach(fishing.power())),by-26,18,RAYWHITE);
+                    const float dist=fishing.preview_distance();
+                    const float x=player.position.x+std::sin(fish_yaw)*dist,z=player.position.z+std::cos(fish_yaw)*dist;
+                    const bool wet=fish_water_at(x,z,player.position.y-1);
+                    const Color cue=wet ? Color{76,225,195,255} : Color{255,127,95,255};
+                    DrawRectangle(bx,by,static_cast<int>(bw*fishing.power()),14,cue);
+                    label(TextFormat(wet ? "%.0f m - release to cast" : "%.0f m - dry land, turn toward water",dist),by-26,18,cue);
                     break;
                 }
                 case F::Stage::Waiting:
@@ -12091,6 +12085,8 @@ void Renderer::run() {
             switch(fishing.stage()) {
                 case F::Stage::Bite: {
                     const float pulse=.6F+.4F*std::sin(static_cast<float>(GetTime())*18);
+                    DrawRectangle(bx,by+26,bw,5,Fade(BLACK,.6F));
+                    DrawRectangle(bx,by+26,static_cast<int>(bw*fishing.strike_remaining()),5,GOLD);
                     label(TextFormat("STRIKE! - %s",fire),by-8,30,Fade(Color{255,90,60,255},pulse));
                     break;
                 }
@@ -13383,7 +13379,11 @@ void Renderer::run() {
                 line(song,top+16,15,Color{235,235,235,255});
             }
             drive_hint=std::max(0.0F,drive_hint-GetFrameTime());
-            if(!touch_ui && drive_hint>0)
+            if(const auto* hull=vehicles.boat(driver->id)) {
+                const char* hint=hull->grinding>.05F ? "SHALLOW - reverse away" :
+                    controls.brake ? "Sea anchor" : drive_hint>0 ? (touch_ui ? "Hold HAND to stop" : "Hold SPACE to stop | E exit") : nullptr;
+                if(hint && !boat_fish) DrawText(hint,static_cast<int>(screen_width*.42F)-74,screen_height-178,15,YELLOW);
+            } else if(!touch_ui && drive_hint>0)
                 DrawText("W/S drive | A/D steer | SPACE handbrake | SHIFT boost | C park | H horn | V cab view | E exit",
                          static_cast<int>(screen_width*.42F)+84,screen_height-26,15,YELLOW);
         }

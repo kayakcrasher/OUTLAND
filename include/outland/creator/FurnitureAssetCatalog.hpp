@@ -72,6 +72,12 @@ inline void register_furniture_assets(CreatorAssetRegistry& registry) {
     (void)registry.add({.id = "furniture_fitting_rooms", .name = "Fitting rooms (three cubicles)", .category = CreatorAssetCategory::Prop,
         .model_path = "assets/verda/furniture/fitting_rooms.glb", .thumbnail_path = "", .footprint = {3.70F, 1.60F, 2.40F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "furniture", "interior"}});
+    (void)registry.add({.id = "furniture_workstation", .name = "Office desk with computer and chair", .category = CreatorAssetCategory::Prop,
+        .model_path = "assets/verda/furniture/workstation.glb", .thumbnail_path = "", .footprint = {1.80F, 1.50F, 1.32F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "furniture", "interior"}});
+    (void)registry.add({.id = "furniture_market_shelf", .name = "Stocked grocery display", .category = CreatorAssetCategory::Prop,
+        .model_path = "assets/verda/furniture/market_shelf.glb", .thumbnail_path = "", .footprint = {2.00F, 0.50F, 1.66F},
+        .placement = {}, .default_scale = 1, .tags = {"verda", "furniture", "interior"}});
     (void)registry.add({.id = "furniture_shop_counter", .name = "Shop counter with till", .category = CreatorAssetCategory::Prop,
         .model_path = "assets/verda/furniture/shop_counter.glb", .thumbnail_path = "", .footprint = {2.50F, 0.80F, 1.45F},
         .placement = {}, .default_scale = 1, .tags = {"verda", "furniture", "interior"}});

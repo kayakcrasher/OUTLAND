@@ -17,7 +17,7 @@ Vector3 hull_point(const Boat& boat, float along, float across) {
     return {boat.position.x + across * c + along * s, boat.position.y, boat.position.z - across * s + along * c};
 }
 
-Step step(Boat& boat, const Hull& hull, float throttle, float steer, float dt, float sea, float time, const Probe& probe) {
+Step step(Boat& boat, const Hull& hull, float throttle, float steer, float dt, float sea, float time, const Probe& probe, bool sea_anchor) {
     Step out;
     if (!std::isfinite(dt) || dt <= 0) return out;
     dt = std::min(dt, .1F);
@@ -25,6 +25,15 @@ Step step(Boat& boat, const Hull& hull, float throttle, float steer, float dt, f
     steer = std::isfinite(steer) ? std::clamp(steer, -1.0F, 1.0F) : 0;
     const float top = std::max(.5F, hull.top_speed);
 
+    // Hold to slow for docking or fishing, including when moving astern.
+    if (sea_anchor) {
+        throttle = steer = 0;
+        const float drag = std::exp(-2.2F * dt);
+        boat.speed *= drag;
+        boat.slip *= drag;
+        boat.turn_rate *= drag;
+        if (std::hypot(boat.speed, boat.slip) < .08F) boat.speed = boat.slip = 0;
+    }
     // The push and the water's drag: linear drag that balances full thrust at top speed, and a
     // little more that brings her to rest in the end. The bottom grinds her to a stop.
     const float push = throttle >= 0 ? throttle * hull.thrust : throttle * hull.reverse;
@@ -57,6 +66,7 @@ Step step(Boat& boat, const Hull& hull, float throttle, float steer, float dt, f
     }
     const float half = hull.length * .5F, side = hull.beam * .5F;
     const struct { float along, across; } points[]{{half, 0}, {-half, 0}, {0, side}, {0, -side}, {0, 0},
+                                                   {-half * .6F, side * .8F}, {-half * .6F, -side * .8F},
                                                    {half * .6F, side * .8F}, {half * .6F, -side * .8F}};
     float shallowest = 1e9F;
     bool struck = false;

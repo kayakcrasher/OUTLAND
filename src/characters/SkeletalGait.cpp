@@ -77,6 +77,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const float run=std::clamp((speed-2.6F)/2.4F,0.0F,1.0F);     // 0 walk .. 1 run blend
     // A ball game's motions (BodyPlay): how low, how far over, how the chest is turned.
     const bool playing=body.play!=BodyPlay::None && !dying && !zombie && body.hold==BodyHold::None;
+    const bool stroke=playing && body.play==BodyPlay::Swim;
+    const bool afloat=stroke || (playing && body.play==BodyPlay::Tread);
     const float pp=std::clamp(body.play_phase,0.0F,1.0F);
     float play_crouch=0,play_lean=0,twist=0;
     if(playing) switch(body.play) {
@@ -123,6 +125,7 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const float rod_angle=rod ? std::clamp(body.aim_pitch,-.6F,2.6F) : pitch;
     if(armed) lean=.08F*run+.32F*crouch+(rod ? .03F : .06F); // shooters lean into the gun
     lean+=play_lean;
+    if(afloat) lean=stroke ? .72F+.06F*std::sin(pp*2*PI) : .08F;
     // Each arm's way in a ball game's motion (upper arm direction, elbow bend); false: none.
     const auto play_arm=[&](bool left_arm,Vector3& dir,float& fore)->bool {
         if(!playing) return false;
@@ -138,6 +141,17 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             else {dir=blend(high,across,(k-top_at)/(1-top_at));fore=.25F;}
         };
         switch(body.play) {
+            case BodyPlay::Swim: {
+                // Head-up breaststroke. Reach together, sweep wide, tuck to recover.
+                const float sweep=.5F-.5F*std::cos(pp*2*PI);
+                dir=v(1-1.36F*sweep,-.45F-.38F*sweep,side*(.16F+.80F*sweep));
+                fore=.10F+1.1F*sweep;
+                return true;
+            }
+            case BodyPlay::Tread:
+                dir=v(.26F+.38F*std::sin(pp*2*PI),-.74F,side*.8F);
+                fore=.75F;
+                return true;
             case BodyPlay::Ready:dir=v(.75F,-.6F,side*.18F);fore=.35F;return true;
             case BodyPlay::Squat:
                 if(left_arm) {dir=v(.95F,.05F,-.1F);fore=.25F;} else {dir=v(.25F,-.9F,.3F);fore=.2F;}
@@ -212,6 +226,12 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     if(playing && (body.play==BodyPlay::Stance || body.play==BodyPlay::Swing)) {left_thigh+=.14F;right_thigh-=.1F;}
     if(playing && (body.play==BodyPlay::Guard || body.play==BodyPlay::Punch)) {left_thigh+=.2F;right_thigh-=.12F;}   // a boxer's stance
     if(playing && body.play==BodyPlay::PullUp) {left_thigh+=.25F;right_thigh+=.25F;left_flex+=.9F;right_flex+=.9F;}   // knees bent, ankles crossed
+    if(afloat) {
+        const float kick=.5F-.5F*std::cos(2*PI*(pp-.18F));
+        left_thigh=right_thigh=stroke ? -.96F+.85F*kick : .28F;
+        left_flex=right_flex=stroke ? .14F+1.32F*kick : .62F;
+        if(!stroke) { left_thigh+=.21F*std::sin(2*PI*pp); right_thigh-=.21F*std::sin(2*PI*pp); }
+    }
     const bool seated=body.seated && !dying;
     if(seated) {
         // Sitting at a wheel: thighs level, shins down to the pedals, a slight lean back.
@@ -413,7 +433,7 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         if(named(bone,"Spine"))angle=-lean*.6F+.012F*breath;
         if(named(bone,"Spine1"))angle=-lean*.4F+pitch*.3F;
         if(named(bone,"Spine2"))angle=pitch*.3F+.01F*breath;
-        if(named(bone,"Neck"))angle=pitch*.25F+(zombie ? .25F : crouch*.2F);
+        if(named(bone,"Neck"))angle=afloat ? lean*.85F : pitch*.25F+(zombie ? .25F : crouch*.2F);
         if(named(bone,"LeftUpLeg"))angle=left_thigh;
         if(named(bone,"RightUpLeg"))angle=right_thigh;
         if(named(bone,"LeftLeg"))angle=-left_flex;
@@ -488,7 +508,7 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         // No feet: use the ends of the shins.
         for(const int b:{left_knee,right_knee}) lowest=std::min(lowest,Vector3DotProduct(Vector3Subtract(pose_[b].translation,bind[b].translation),up));
     }
-    if(!seated && !airborne && lowest<1e8F && std::abs(lowest)>1e-7F) {
+    if(!afloat && !seated && !airborne && lowest<1e8F && std::abs(lowest)>1e-7F) {
         for(auto& p:pose_) p.translation=Vector3Subtract(p.translation,Vector3Scale(up,lowest));
         grip_=Vector3Subtract(grip_,Vector3Scale(up,lowest));
     }

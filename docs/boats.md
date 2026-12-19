@@ -24,7 +24,9 @@ the Esperanto names and titles; the descriptions under them stay in English.
    one of your boats out (or store her) first.
 2. **Board from the finger.** Walk out along the finger beside her and press **USE**.
 3. **Drive it like a car.** **W** is throttle, **S** is astern, **A/D** steer. A boat turns slowly at
-   a standstill and better with way on.
+   a standstill and better with way on. Hold **SPACE** or **HAND** to slow to a stop
+   for docking or fishing. Release it before applying power. A shallow-water warning appears
+   when the keel starts dragging.
 4. **Get off with USE.** You step onto the quay or a jetty if one is close beside her. Otherwise
    you go over the side into the water.
 5. **Fuel.** Motor boats use fuel 2.5 times faster than a car. Stop in any marina's slip and the
@@ -51,9 +53,9 @@ bottom, a white boot-top, the topsides, a white band under the sheer.
 
 ## Swimming
 The sea isn't a floor any more. Walk off a quay or a beach into deep water and you swim,
-chest-deep at the surface ("Swimming - SPACE at a quay or a ladder to climb out").
-- You swim at half walking speed. You can't jump, vault, fire a weapon or fish.
-- To climb out, face a quay, a jetty or a ladder and press **SPACE/JUMP**. Any floor within 1.9 m
+treading water when still and using a head-up breaststroke when moving.
+- You swim at 3 m/s. Hold **SHIFT** or **SPRINT** for a faster stroke at 4.32 m/s. You can't jump, vault, fire a weapon or fish.
+- To climb out, face a quay, a jetty or a ladder and press **JUMP**. Any floor within 1.9 m
   ahead of you, up to 4.6 m above the water, is climbed onto. Swimming into a low quay or a beach also
   walks you out.
 - Swimmers and boats can go out to 1,500 m past the shoreline (the deep sea for fishing starts 400 m off the land) (`WorldCollision::sea_reach`). Cars

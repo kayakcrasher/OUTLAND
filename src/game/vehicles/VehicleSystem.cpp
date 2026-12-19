@@ -113,12 +113,10 @@ bool VehicleSystem::update_boat(VehicleRuntime &v, world::WorldAsset &a, const V
     if (!std::isfinite(throttle)) throttle = 0;
     if (!d.rowed() && a.vehicle.fuel <= 0) throttle = 0;
     if (a.vehicle.destroyed) throttle = 0;
-    // The brake: astern (a boat has no brakes); the handbrake does nothing on the water.
-    if (controls.brake && std::abs(throttle) < .05F && b.speed > .3F) throttle = -1;
     const float steer = std::isfinite(controls.steer) ? std::clamp(controls.steer, -1.0F, 1.0F) : 0.0F;
     const auto hull = hull_of(d, scale);
     const auto step = boats::step(b, hull, throttle * std::clamp(a.vehicle.engine / 100, .3F, 1.0F) * a.vehicle.power, steer, dt,
-                                  world::layout::sea_level, sea_time_, [&](float x, float z) { return water_at(r, x, z, v.id); });
+                                  world::layout::sea_level, sea_time_, [&](float x, float z) { return water_at(r, x, z, v.id); }, controls.brake);
     if (step.hit != boats::Hit::None) {
         events_.collision = true;
         if (driving) {

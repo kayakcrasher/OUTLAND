@@ -15,7 +15,7 @@ enum class BodyStyle : unsigned char { Person, Zombie };
 // Guard (fists up), Punch (a right through play_phase 0..1), Press (a bar overhead, one rep per
 // play_phase 0..1) and PullUp (hanging from a bar, one rep per play_phase; the caller lifts the
 // body by pullup_rise()).
-enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, Throw, Catch, Scoop, Cheer, Guard, Punch, Press, PullUp };
+enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, Throw, Catch, Scoop, Cheer, Guard, Punch, Press, PullUp, Tread, Swim };
 // How far up the bar a pull-up has the body (0 hanging .. 1 chin over), for a rep's play_phase.
 inline float pullup_rise(float phase) { return .5F - .5F * std::cos(phase * 6.2831853F); }
 struct BodyPose {

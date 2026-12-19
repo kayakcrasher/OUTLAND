@@ -102,6 +102,9 @@ public:
     void start();
     void stop();
     bool active() const { return stage_ != Stage::Off; }
+    static constexpr float strike_window = 1.0F;
+    float strike_remaining() const { return stage_ == Stage::Bite ? 1.0F - time_ / strike_window : 0.0F; }
+    float preview_distance() const { return reach(power_ < .15F ? .15F : power_); }
     Stage stage() const { return stage_; }
 
     // One frame. `water` and `hour` decide what bites; `bait` whether the player has bait for the

@@ -13,12 +13,13 @@ fish built** (the foundation: playable, to be tuned from play). Step 1 was shore
 2. **Face the water and press USE.** You have to stand at the edge: on a quay, a jetty, the
    breakwater, rocks or a beach, with open water 4–30 m ahead. USE again, walking off or jumping
    puts the rod away.
-3. **Cast.** Hold FIRE to wind up; the bar shows how far the cast will go (6–28 m). Let go to
-   throw. If it lands on dry ground, try again facing the water.
+3. **Cast.** Hold FIRE to wind up; the bar shows how far the cast will go (9.3–28 m).
+   Teal means water. If the bar turns coral, turn towards water before releasing FIRE.
+   When fishing from a boat, use the camera to aim.
 4. **Wait.** Bait brings a bite in 3–9 s; without bait it takes 6–16 s and the fish run smaller.
-   Each cast spends one bait.
+   Only a cast that lands in water spends bait.
 5. **Strike.** When the float dips ("STRIKE!" and a buzz on a phone), press FIRE within a second.
-   Too slow and it steals the bait.
+   A gold bar counts down the time left to strike.
 6. **The fight.** Hold FIRE to reel. The bar shows the line's tension:
    - In the red for a moment, the line snaps. Let go when the fish runs.
    - Grey means it's slack. Slack too long, or the fish runs out all the line, and it throws the

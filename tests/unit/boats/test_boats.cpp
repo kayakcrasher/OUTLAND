@@ -39,6 +39,27 @@ int main() {
         assert(after_two > 2.5F);
         assert(b.speed < .2F);
     }
+    // A held anchor stops either direction without reversing or freezing the swell.
+    for (float speed : {-4.0F, 8.0F}) {
+        Boat b;
+        b.speed = speed;
+        b.slip = 1;
+        for (int i = 0; i < 180; ++i) {
+            step(b, dinghy(), 1, 1, dt, sea, i * dt, open_sea, true);
+            assert(b.speed * speed >= 0);
+        }
+        assert(b.speed == 0 && b.slip == 0 && b.yaw == 0);
+        step(b, dinghy(), 1, 0, dt, sea, 4, open_sea);
+        assert(b.speed > 0);
+    }
+    // A pier post at the stern quarter must block a reversing dinghy.
+    {
+        Boat b;
+        b.speed = -1;
+        auto post = [](float x, float z) { return Water{10, x > .6F && z < -1}; };
+        assert(step(b, dinghy(), -1, 0, dt, sea, 0, post).hit == Hit::Struck);
+        assert(b.position.z == 0);
+    }
     // A trawler is slow to answer: a long time to get going, a wide circle.
     {
         Boat b;

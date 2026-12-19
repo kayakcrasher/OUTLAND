@@ -96,12 +96,16 @@ int main() {
     {
         Session s;
         check(cast_and_wait(s, rng, Water::Harbour, 12, true), "cast, splash, bite");
+        check(s.strike_remaining() == 1, "strike countdown begins at the bite");
+        s.update(dt, {}, Water::Harbour, 12, true, rng);
+        check(s.strike_remaining() > 0 && s.strike_remaining() < 1, "countdown runs while the float dips");
         check(s.cast_distance() > 27 && s.cast_distance() <= Session::reach(1), "full power casts far");
         Session tap;
         tap.start();
         tap.update(dt, {true, true}, Water::Harbour, 12, false, rng);
+        const float preview = tap.preview_distance();
         tap.update(dt, {false, false}, Water::Harbour, 12, false, rng);
-        check(tap.stage() == Stage::Casting && tap.cast_distance() < 10, "a tap casts short");
+        check(tap.stage() == Stage::Casting && tap.cast_distance() == preview && preview < 10, "a tap casts short");
     }
     // Too slow to strike: it steals the bait and the float goes back to waiting.
     {
