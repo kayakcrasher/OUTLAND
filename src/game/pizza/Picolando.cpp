@@ -17,6 +17,16 @@ constexpr std::array<const char*, 10> menu{
     "a large Margerita", "two Kolbasaj picoj (pepperoni)", "a Kvar Fromaĝoj and garlic bread", "a Havaja (ham and pineapple)",
     "a family Picolando Speciala", "three Margeritaj for the kids", "a Legoma (vegetable) and a salad", "a Diabla, extra hot",
     "two Kvar Sezonoj and a bottle of cola", "a Fungoj kaj Ŝinko (mushroom and ham)"};
+// A party order: a stack of boxes for a do.
+constexpr std::array<const char*, 5> party_menu{
+    "six family Specialaj for a birthday", "eight Margeritaj for the baseball supper", "a tower of ten boxes for a name-day party",
+    "five Diablaj and five Havajaj for a wedding eve", "seven Kvar Fromaĝoj for the church hall"};
+}
+
+int pizza_grade(int deliveries) {
+    int g = 0;
+    for (int i = 0; i < pizza_grade_count; ++i) if (deliveries >= pizza_grades[i].deliveries) g = i;
+    return g;
 }
 
 int PizzaWorld::nearest_shop(Vector3 p) const {
@@ -78,8 +88,16 @@ Order Delivery::next_order(int shop, const PizzaWorld& world) {
     o.from = s.pickup;
     o.to = c.door;
     const float road_km = flat(s.door, c.door) * 1.3F / 1000;
-    o.pay = base_pay + static_cast<int>(std::lround(road_km * pay_per_km));
+    float rate = pizza_grades[grade()].rate;
     o.allowed = grace + flat(s.door, c.door) * 1.4F / allowed_speed;
+    // A trusted driver gets the party orders now and then.
+    if (grade() >= party_grade && random() < party_chance) {
+        o.party = true;
+        o.pizzas = party_menu[std::min(party_menu.size() - 1, static_cast<std::size_t>(random() * static_cast<float>(party_menu.size())))];
+        rate *= party_rate;
+        o.allowed *= party_time;
+    }
+    o.pay = static_cast<int>(std::lround(static_cast<float>(base_pay + static_cast<int>(std::lround(road_km * pay_per_km))) * rate));
     return o;
 }
 
@@ -90,30 +108,43 @@ std::string Delivery::talk(int shop, bool cop, double now, const PizzaWorld& wor
         if (cop) return "\"Not in uniform, officer - we can't have the Policio delivering pizza. Come back off duty.\"";
         Order o = next_order(shop, world);
         if (o.stage == Stage::None) return "\"Quiet night - no orders. Try another Picolando.\"";
+        const bool back = deliveries_ > 0;
         hired_ = true;
         offer_until_ = -1;
         order_ = o;
         // The first one's boxed and on the counter: it goes out with you now.
         order_.stage = Stage::Deliver;
         order_.picked = now;
+        if (back)
+            return "\"Welcome back to " + here.name + ", " + grade_name() + "! Cap on - first order's hot: " + order_.pizzas + " for " +
+                   order_.customer_name + ".\" " + standing() + ".";
         return "\"Welcome to " + here.name + "! Cap on - first order's hot: " + order_.pizzas + " for " + order_.customer_name +
-               ". The Kurieroj out front are yours to take. Hot pizza, happy customer, fat tip.\"";
+               ". The Kurieroj out front are yours to take. Hot pizza, happy customer, fat tip - and every ten deliveries or so, a step up the ladder.\"";
     }
     if (offer_until_ >= 0 && now <= offer_until_) {
         offer_until_ = -1;
         const int made = deliveries_;
         quit();
-        return "\"Hand in the cap? Fair enough - " + std::to_string(made) + " deliveries, good work. Come back any time.\"";
+        return "\"Hand in the cap? Fair enough - " + std::to_string(made) + " deliveries, good work. Your grade's on the books: come back any time.\"";
     }
     offer_until_ = now + confirm_seconds;
     if (order_.stage == Stage::Pickup && order_.shop == shop) {
         order_.stage = Stage::Deliver;
         order_.picked = now;
         order_.work = 0;
-        return "\"Here you go - " + order_.pizzas + " for " + order_.customer_name + ". Go go go!\" (USE again to hand in your cap)";
+        return "\"Here you go - " + order_.pizzas + " for " + order_.customer_name + ". Go go go!\" " + standing() + ". (USE again to hand in your cap)";
     }
     return "\"" + (order_.stage == Stage::Deliver ? "Those boxes are getting cold - " + order_.customer_name + " is waiting!"
-                                                : "Your next order's at " + order_.shop_name + ".") + "\" (USE again to hand in your cap)";
+                                                : "Your next order's at " + order_.shop_name + ".") + "\" " + standing() + ". (USE again to hand in your cap)";
+}
+
+std::string Delivery::standing() const {
+    const int g = grade();
+    std::string out = std::string(pizza_grades[g].name) + ", " + std::to_string(deliveries_) + (deliveries_ == 1 ? " delivery" : " deliveries");
+    if (g + 1 < pizza_grade_count)
+        out += " - " + std::to_string(pizza_grades[g + 1].deliveries - deliveries_) + " more to " + pizza_grades[g + 1].name;
+    else out += " - the top of the ladder";
+    return out;
 }
 
 Vector3 Delivery::target() const {
@@ -127,8 +158,8 @@ std::string Delivery::title() const {
 
 std::string Delivery::detail() const {
     switch (order_.stage) {
-        case Stage::Pickup: return "Pull up at " + order_.shop_name + " and stop: " + order_.pizzas + " for " + order_.customer_name;
-        case Stage::Deliver: return order_.pizzas + " to " + order_.customer_name + " - to the door, or stop at the kerb outside";
+        case Stage::Pickup: return std::string(order_.party ? "PARTY ORDER! " : "") + "Pull up at " + order_.shop_name + " and stop: " + order_.pizzas + " for " + order_.customer_name;
+        case Stage::Deliver: return std::string(order_.party ? "PARTY ORDER! " : "") + order_.pizzas + " to " + order_.customer_name + " - to the door, or stop at the kerb outside";
         default: return "Waiting for an order";
     }
 }
@@ -172,14 +203,29 @@ Event Delivery::update(const Frame& f, const PizzaWorld& world) {
         const bool hot = static_cast<float>(f.now - order_.picked) <= order_.allowed;
         int paid = order_.pay;
         int tip = 0;
-        if (hot) tip = tip_low + static_cast<int>(random() * static_cast<float>(tip_high - tip_low + 1));
-        else paid = static_cast<int>(std::lround(static_cast<float>(paid) * late_share));
+        const int before = grade();
+        if (hot) {
+            streak_ = streak_ + 1;
+            best_streak_ = std::max(best_streak_, streak_);
+            float lift = 1 + streak_step * static_cast<float>(std::min(streak_ - 1, streak_most));
+            if (order_.party) lift *= party_tip;
+            tip = static_cast<int>(std::lround(static_cast<float>(tip_low + static_cast<int>(random() * static_cast<float>(tip_high - tip_low + 1))) * lift));
+        } else {
+            streak_ = 0;
+            paid = static_cast<int>(std::lround(static_cast<float>(paid) * late_share));
+        }
         pay_ += paid + tip;
         earned_ += paid + tip;
         ++deliveries_;
+        if (order_.party) ++parties_;
         last_customer_ = order_.customer;
-        say(hot ? "Delivered hot! " + std::to_string(paid) + " kr and a " + std::to_string(tip) + " kr tip from " + order_.customer_name
-                : "Delivered - but it's gone cold. " + std::to_string(paid) + " kr, no tip.", 5);
+        std::string line = hot ? "Delivered hot! " + std::to_string(paid) + " kr and a " + std::to_string(tip) + " kr tip from " + order_.customer_name
+                               : "Delivered - but it's gone cold. " + std::to_string(paid) + " kr, no tip.";
+        if (hot && streak_ >= 2) line += "  HOT STREAK x" + std::to_string(streak_);
+        if (grade() > before) line += "   PROMOTED: " + std::string(grade_name()) + " - +" +
+                                      std::to_string(static_cast<int>(std::lround((pizza_grades[grade()].rate - 1) * 100))) + "% on every delivery" +
+                                      (grade() == party_grade ? ", and party orders" : "");
+        say(line, grade() > before ? 7.0F : 5.0F);
         // The next one: from the pizzeria nearest to here.
         Order o = next_order(world.nearest_shop(f.player), world);
         order_ = o;
@@ -192,7 +238,7 @@ Event Delivery::update(const Frame& f, const PizzaWorld& world) {
 
 std::string Delivery::serialise() const {
     std::ostringstream out;
-    out << "PICOLANDO 1\n" << (hired_ ? 1 : 0) << ' ' << deliveries_ << ' ' << earned_ << '\n';
+    out << "PICOLANDO 2\n" << (hired_ ? 1 : 0) << ' ' << deliveries_ << ' ' << earned_ << ' ' << streak_ << ' ' << best_streak_ << ' ' << parties_ << '\n';
     return out.str();
 }
 
@@ -201,8 +247,13 @@ bool Delivery::parse(const std::string& text) {
     std::string token;
     int version = 0, hired = 0, deliveries = 0;
     std::int64_t earned = 0;
-    if (!(in >> token >> version) || token != "PICOLANDO" || version != 1) return false;
+    if (!(in >> token >> version) || token != "PICOLANDO" || (version != 1 && version != 2)) return false;
     if (!(in >> hired >> deliveries >> earned) || deliveries < 0 || earned < 0) return false;
+    int streak = 0, best = 0, parties = 0;
+    if (version >= 2 && (!(in >> streak >> best >> parties) || streak < 0 || best < streak || parties < 0)) return false;
+    streak_ = streak;
+    best_streak_ = best;
+    parties_ = parties;
     hired_ = hired != 0;
     deliveries_ = deliveries;
     earned_ = earned;

@@ -135,7 +135,16 @@ int main() {
                         TerrainHeight::sample(x*(edge+.01F),z*(edge+.01F)))<.1F);
     }
     assert(TerrainHeight::sample(2700, 0) == world::layout::sea_level-8);
-    assert(world::physics::WorldCollision::blocked({2700, 0, 0}, region, .45F));
+    // The open sea: a car stays out, a swimmer and a boat go in (docs/boats.md), and no one goes
+    // past the island's waters.
+    assert(world::physics::WorldCollision::vehicle_blocked({2700, 0, 0}, region, .45F));
+    assert(!world::physics::WorldCollision::blocked({2700, 0, 0}, region, .45F));
+    assert(!world::physics::WorldCollision::boat_blocked({2700, 0, 0}, region, .45F));
+    {
+        const float beyond = world::layout::shore_radius(1, 0) + world::physics::WorldCollision::sea_reach + 20;
+        assert(world::physics::WorldCollision::blocked({beyond, 0, 0}, region, .45F));
+        assert(world::physics::WorldCollision::boat_blocked({beyond, 0, 0}, region, .45F));
+    }
     assert(!world::physics::WorldCollision::blocked({2700, 0, 0}, legacy, .45F));
     dev::DevLab lab;
     assert(lab.spawn_position(region).x == 0 && lab.spawn_position(region).z == 8);

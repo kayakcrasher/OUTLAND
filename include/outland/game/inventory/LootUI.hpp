@@ -33,6 +33,9 @@ class LootUI {
     // The quests to show (set before drawing). Wide screens show them beside the bag; narrow ones
     // behind the QUESTS button (action 6).
     void set_quests(std::vector<QuestNote> quests) { quests_ = std::move(quests); }
+    // The font the QUESTS are written in: one with Esperanto's ĉ ĝ ĥ ĵ ŝ ŭ (the signs' font). Without
+    // one, raylib's default (which shows them as "?").
+    void set_font(const Font* font) { font_ = font; }
     [[nodiscard]] bool showing_quests() const { return quests_view_; }
     static bool wide(int width, int height);
     void draw_world(const ItemRegistry &, const LootWorld &, Vector3 player, bool light);
@@ -49,5 +52,12 @@ class LootUI {
     std::size_t selected_{0}, page_{0};
     bool warm_{true}, had_touch_{false}, quests_view_{false};
     std::vector<QuestNote> quests_;
+    // The QUESTS panel scrolls (mouse wheel, Page Up / Page Down, a finger dragged on it) when
+    // there is more than fits: how far down, and how tall the notes were when last drawn.
+    float quest_scroll_{0};
+    mutable float quest_overflow_{0};
+    const Font* font_{nullptr};
+    int drag_id_{-1};
+    float drag_y_{0};
 };
 } // namespace outland::game::inventory

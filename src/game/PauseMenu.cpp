@@ -1,8 +1,10 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/PauseMenu.hpp"
 #include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <algorithm>
 #include <cmath>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::game {
 namespace {
@@ -52,6 +54,7 @@ constexpr Words english{
      {"Aiming sensitivity", "extra slow-down while aiming down sights"},
      {"Invert look up/down", nullptr},
      {"Aim (right mouse)", nullptr},
+     {"Space bar", "FIRE: Space shoots on foot (laptops, touchpads); Left Alt jumps; the handbrake stays"},
      {"Aim assist", "touch and controller: slows and nudges the view onto enemies"},
      {"On-screen controls", "AUTO: on phones and touch screens"},
      {"Touch button size", nullptr},
@@ -77,7 +80,7 @@ constexpr Words english{
 };
 bool toggle_row(PauseMenu::Row row) {
     using R = PauseMenu::Row;
-    return row == R::TouchLayout || row == R::InvertY || row == R::AimToggle || row == R::AimAssist || row == R::TouchControls || row == R::Vibration ||
+    return row == R::TouchLayout || row == R::InvertY || row == R::AimToggle || row == R::SpaceFires || row == R::AimAssist || row == R::TouchControls || row == R::Vibration ||
            row == R::Footsteps || row == R::Sound || row == R::Graphics || row == R::News || row == R::Display || row == R::ShowFps;
 }
 int rows_per_column() { return static_cast<int>((input::action_count + 1) / 2); }
@@ -120,6 +123,16 @@ Rectangle PauseMenu::main_button(int index, int width, int height) {
     return {p.x + 40 * s, p.y + 82 * s + static_cast<float>(index) * 60 * s, p.width - 80 * s, 48 * s};
 }
 
+Rectangle PauseMenu::extra_button(int which, bool both, int width, int height, bool can_quit_game) {
+    auto r = main_button(can_quit_game ? 7 : 6, width, height);
+    if (both) {
+        const float gap = 8 * scale_of(width, height);
+        r.width = (r.width - gap) / 2;
+        if (which == 1) r.x += r.width + gap;
+    }
+    return r;
+}
+
 Rectangle PauseMenu::row_button(Row row, int side, int width, int height) {
     const float s = scale_of(width, height);
     const auto p = panel(width, height, Page::Settings);
@@ -157,11 +170,11 @@ std::vector<Vector2> PauseMenu::clicks(bool focused) {
     std::unordered_set<int> current;
     const auto buffered = input::PointerEvents::presses();
     if (focused && !warm_) for (const auto& p : buffered) out.push_back(p);
-    const int count = std::max(0, GetTouchPointCount());
+    const int count = std::max(0, outland::input::touch_count());
     for (int i = 0; i < count; ++i) {
-        const int id = GetTouchPointId(i);
+        const int id = outland::input::touch_id(i);
         if (id < 0 || !current.insert(id).second) continue;
-        if (focused && !warm_ && buffered.empty() && !previous_.contains(id)) out.push_back(GetTouchPosition(i));
+        if (focused && !warm_ && buffered.empty() && !previous_.contains(id)) out.push_back(outland::input::touch_position(i));
     }
     if (focused && !warm_ && buffered.empty() && count == 0 && previous_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         out.push_back(GetMousePosition());
@@ -219,7 +232,9 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                 default: result = Result::QuitGame; break;
                 }
             }
-            if (!leave_.empty() && CheckCollisionPointRec(p, main_button(can_quit_game ? 7 : 6, width, height))) {
+            const bool both = !leave_.empty() && !call_.empty();
+            if (!call_.empty() && CheckCollisionPointRec(p, extra_button(1, both, width, height, can_quit_game))) result = Result::Call;
+            if (!leave_.empty() && CheckCollisionPointRec(p, extra_button(0, both, width, height, can_quit_game))) {
                 // Twice, so nobody leaves by accident.
                 if (leave_armed_ > 0) { result = Result::Leave; leave_armed_ = 0; }
                 else leave_armed_ = 3;
@@ -255,6 +270,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                 case Row::RadioVolume: step(settings.radio_volume, .1F * sign, 0, 1); break;
                 case Row::InvertY: settings.invert_y = !settings.invert_y; changed(); break;
                 case Row::AimToggle: settings.aim_toggle = !settings.aim_toggle; changed(); break;
+                case Row::SpaceFires: settings.space_fires = !settings.space_fires; changed(); break;
                 case Row::AimAssist: settings.aim_assist = !settings.aim_assist; changed(); break;
                 case Row::Vibration: settings.vibration = !settings.vibration; changed(); break;
                 case Row::Footsteps: settings.footsteps = !settings.footsteps; changed(); break;
@@ -291,7 +307,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
         }
     }
     if (result == Result::Restart) restart_armed_ = 0;
-    if (result == Result::Resume || result == Result::Restart || result == Result::Leave || result == Result::QuitHome || result == Result::QuitGame) close();
+    if (result == Result::Resume || result == Result::Restart || result == Result::Leave || result == Result::Call || result == Result::QuitHome || result == Result::QuitGame) close();
     return result;
 }
 
@@ -302,11 +318,13 @@ void PauseMenu::pad_clicks(std::vector<Vector2>& out, int width, int height, boo
     const bool accept = pad::menu_accept();
     if (page_ == Page::Controls) return;   // (rebinding is for keys; B / MENU go back)
     if (page_ == Page::Main) {
-        const int count = (can_quit_game ? 7 : 6) + (leave_.empty() ? 0 : 1);
+        const int mains = can_quit_game ? 7 : 6;
+        const int count = mains + (leave_.empty() ? 0 : 1) + (call_.empty() ? 0 : 1);
         if (vertical != 0) focus_ = pad::move_focus(focus_, vertical, count);
         if (accept) {
             if (focus_ < 0) focus_ = 0;
-            else out.push_back(centre(main_button(focus_, width, height)));
+            else if (focus_ < mains) out.push_back(centre(main_button(focus_, width, height)));
+            else out.push_back(centre(focused_extra(width, height, can_quit_game)));
         }
         return;
     }
@@ -345,8 +363,10 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
         for (int i = 0; i < (can_quit_game ? 7 : 6); ++i)
             button(main_button(i, width, height), i == 4 && restart_armed_ > 0 ? w.restart_again : w.main[i], i == 0 || (i == 4 && restart_armed_ > 0),
                    font, s, 20);
+        const bool both = !leave_.empty() && !call_.empty();
+        if (!call_.empty()) button(extra_button(1, both, width, height, can_quit_game), call_.c_str(), false, font, s, both ? 16 : 20);
         if (!leave_.empty()) {
-            const auto r = main_button(can_quit_game ? 7 : 6, width, height);
+            const auto r = extra_button(0, both, width, height, can_quit_game);
             DrawRectangleRounded(r, .25F, 6, leave_armed_ > 0 ? hot : Color{92, 40, 36, 255});
             const std::string label = leave_armed_ > 0 ? "TAP AGAIN TO " + leave_ : leave_;
             float fit = 20 * s;
@@ -354,7 +374,9 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
             centred(font, label.c_str(), {r.x + r.width / 2, r.y + r.height / 2}, fit, ink);
         }
         centred(font, w.resumes, {p.x + p.width / 2, p.y + p.height - 22 * s}, 14 * s, dim);
-        if (focus_ >= 0) DrawRectangleRoundedLinesEx(main_button(focus_, width, height), .25F, 6, 3 * s, hot);
+        if (focus_ >= 0)
+            DrawRectangleRoundedLinesEx(focus_ < (can_quit_game ? 7 : 6) ? main_button(focus_, width, height) : focused_extra(width, height, can_quit_game), .25F, 6,
+                                        3 * s, hot);
         return;
     }
     button(footer_button(0, page_, width, height), w.back, false, font, s);
@@ -386,6 +408,7 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
             case Row::RadioVolume: value = TextFormat("%d%%", static_cast<int>(std::round(settings.radio_volume * 100))); break;
             case Row::InvertY: on = settings.invert_y; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::AimToggle: on = settings.aim_toggle; button(r, on ? w.toggle : w.hold, on, font, s); break;
+            case Row::SpaceFires: on = settings.space_fires; button(r, on ? "FIRE" : "JUMP", on, font, s); break;
             case Row::AimAssist: on = settings.aim_assist; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::Vibration: on = settings.vibration; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::Footsteps: on = settings.footsteps; button(r, on ? w.on : w.off, on, font, s); break;

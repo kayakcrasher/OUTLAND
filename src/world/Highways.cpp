@@ -479,10 +479,13 @@ const std::vector<RestArea>& rest_areas() {
             r.brotherhood = name == "Okcidento";
             // Off before it (upstream: traffic runs `way`), on after it; the same lead-in clear of
             // the median as an interchange's slip roads.
-            const float laterals[]{0, 4.6F, slow_lane, 18, 32, 38};
-            const float alongs[]{150, 144, 128, 90, 60, 40};
-            for (int k = 0; k < 6; ++k) r.off.push_back(point(-way * alongs[k], laterals[k]));
-            for (int k = 5; k >= 0; --k) r.on.push_back(point(way * alongs[k], laterals[k]));
+            // (Its last 12 m run straight along the aisle's line, so the slip road and the aisle meet
+            // end to end, square, with no notch of grass or overlap at the join.)
+            const float laterals[]{0, 4.6F, slow_lane, 18, 33, 38, 38};
+            const float alongs[]{150, 144, 128, 90, 64, 52, 40};
+            constexpr int n = 7;
+            for (int k = 0; k < n; ++k) r.off.push_back(point(-way * alongs[k], laterals[k]));
+            for (int k = n - 1; k >= 0; --k) r.on.push_back(point(way * alongs[k], laterals[k]));
             r.aisle_from = r.off.back();
             r.aisle_to = r.on.front();
             out.push_back(std::move(r));
@@ -506,8 +509,9 @@ Vector3 local_to_world(Vector3 origin, float yaw_degrees, float x, float z) {
 }
 
 Vector3 RestArea::front_door(float out, float side) const {
-    // The bar is 8 x 4 modules (24 x 12 m), its door in the front (-z) wall at x = 1.5.
-    return local_to_world(building, building_yaw, 1.5F - side, -6 - out);
+    // The bar (civic/la_ringo_*.glb) is 26 x 16 m, its door in the middle of the front (-z) wall,
+    // between the tower's jambs 8.6 m out from its centre.
+    return local_to_world(building, building_yaw, -side, -8.6F - out);
 }
 
 Vector3 RestArea::bay(int k) const {
@@ -558,8 +562,11 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
     // An interchange's roundabout sits on a level pad at the crossing highway's height, and its slip
     // roads on roadbeds of their own, from the ring's height where they leave it to the pad's.
     struct Slipway { std::vector<V2> points; std::vector<float> height; };
+    // (An interchange's roundabout, or a rest area's car park - whose level pad is the land's own,
+    // TerrainHeight's - and the slip roads between it and the ring.)
+    struct Junction { Vector3 centre; float pad{0}, reach{0}; bool roundabout{true}; float level{0}; std::vector<Slipway> ways; };
     static const auto levels = [&] {
-        std::vector<std::pair<float, std::vector<Slipway>>> out;
+        std::vector<Junction> out;
         const Profile* ring = nullptr;
         for (const auto& p : index.profiles) if (p.loop) ring = &p;
         for (const auto& i : interchanges()) {
@@ -620,7 +627,50 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
                 }
                 ways.push_back(std::move(w));
             }
-            out.emplace_back(level, std::move(ways));
+            out.push_back({i.at, roundabout_pad, roundabout_pad + slip_reach + grade_band, true, level, std::move(ways)});
+        }
+        // The ring's rest areas (La Ringo): their slip roads climb or drop from the ring to the car
+        // park's pad the same way - an even grade, never down into the hollow between them.
+        for (const auto& r : rest_areas()) {
+            const float level = natural(r.centre.x, r.centre.z);
+            std::vector<Slipway> ways;
+            for (const bool off : {true, false}) {
+                std::vector<Vector3> points = off ? r.off : r.on;
+                if (!off) std::reverse(points.begin(), points.end());   // (from the ring end)
+                Slipway w;
+                std::size_t k = 0;
+                for (; k < points.size() && ring; ++k) {
+                    const Vector3 q = points[k];
+                    if (std::abs(std::hypot(q.x, q.z) - ring_radius) > grade_flat + slip_width * .5F + 2.5F) break;
+                    // (The ring's height at its nearest point.)
+                    float best = 1e9F, at = 0;
+                    for (std::size_t j = 0; j + 1 < ring->points.size(); ++j) {
+                        const V2 a = ring->points[j], b = ring->points[j + 1], dd = b - a;
+                        const float l2 = dd.x * dd.x + dd.z * dd.z;
+                        const float t = l2 < 1e-6F ? 0 : std::clamp(((q.x - a.x) * dd.x + (q.z - a.z) * dd.z) / l2, 0.0F, 1.0F);
+                        const float distance = std::hypot(q.x - (a.x + dd.x * t), q.z - (a.z + dd.z * t));
+                        if (distance < best) {best = distance; at = ring->at[j] + t * std::sqrt(l2);}
+                    }
+                    w.points.push_back({q.x, q.z});
+                    w.height.push_back(profile_height(*ring, at));
+                }
+                const float start = w.height.empty() ? level : w.height.back();
+                const auto on_pad = [&](Vector3 q) { return std::hypot(q.x - r.centre.x, q.z - r.centre.z) <= rest_area_flat; };
+                float total = 0, run = 0;
+                for (std::size_t j = std::max<std::size_t>(k, 1); j < points.size(); ++j) {
+                    total += std::hypot(points[j].x - points[j - 1].x, points[j].z - points[j - 1].z);
+                    if (on_pad(points[j])) break;
+                }
+                for (; k < points.size(); ++k) {
+                    if (k > 0 && !w.points.empty()) run += std::hypot(points[k].x - points[k - 1].x, points[k].z - points[k - 1].z);
+                    w.points.push_back({points[k].x, points[k].z});
+                    const float t = total > 0 ? std::clamp(run / total, 0.0F, 1.0F) : 1.0F;
+                    const float e = t * t * (3 - 2 * t);   // (eased off the ring and onto the pad)
+                    w.height.push_back(on_pad(points[k]) ? level : start + (level - start) * e);
+                }
+                ways.push_back(std::move(w));
+            }
+            out.push_back({r.centre, rest_area_flat, rest_area_flat + 180 + grade_band, false, level, std::move(ways)});
         }
         return out;
     }();
@@ -630,17 +680,19 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
     float bank_distance = 1e9F, bank_height = 0;
     for (std::size_t l = 0; l < index.profiles.size() && l < line_distance.size(); ++l)
         if (index.profiles[l].loop) ring_distance = line_distance[l];
-    for (std::size_t k = 0; k < interchanges().size() && k < levels.size(); ++k) {
-        const Vector3 c = interchanges()[k].at;
+    for (const auto& junction : levels) {
+        const Vector3 c = junction.centre;
         const float d = std::hypot(x - c.x, z - c.z);
-        if (d > roundabout_pad + slip_reach + grade_band) continue;
-        if (d <= roundabout_pad) lowest = std::min(lowest, levels[k].first);   // (the pad is a roadbed: under the bridge too)
-        if (d < roundabout_pad + pad_band) {
-            const float t = std::clamp((d - roundabout_pad) / pad_band, 0.0F, 1.0F), w = 1 - t * t * (3 - 2 * t);
-            if (w > pad_weight) {pad_weight = w; pad_level = levels[k].first;}
+        if (d > junction.reach) continue;
+        if (junction.roundabout) {
+            if (d <= roundabout_pad) lowest = std::min(lowest, junction.level);   // (the pad is a roadbed: under the bridge too)
+            if (d < roundabout_pad + pad_band) {
+                const float t = std::clamp((d - roundabout_pad) / pad_band, 0.0F, 1.0F), w = 1 - t * t * (3 - 2 * t);
+                if (w > pad_weight) {pad_weight = w; pad_level = junction.level;}
+            }
         }
         if (ring_distance <= paved_half + verge + .5F) continue;   // (the ring's own roadway is the ring's)
-        for (const auto& w : levels[k].second) {
+        for (const auto& w : junction.ways) {
             // The slip road's height where it passes nearest (the piece it is beside: not the end of
             // the piece before, which would hold the ground level to a joint for a road's width and
             // climb the slope in steps).
@@ -653,7 +705,7 @@ float graded(float x, float z, float height, HeightFn natural, HeightFn pad) {
                 if (distance < closest) {closest = distance; h = w.height[j] + (w.height[j + 1] - w.height[j]) * t;}
             }
             if (closest > slip_width * .5F + 2) {
-                if (d > roundabout_pad && closest < bank_distance) {bank_distance = closest; bank_height = h;}
+                if (d > junction.pad && closest < bank_distance) {bank_distance = closest; bank_height = h;}
                 continue;
             }
             lowest = std::min(lowest, h);
@@ -703,7 +755,23 @@ float gore_at(Vector3 centre, Vector3 heading, float half, float& side) {
     return gap;
 }
 
+bool rest_paving(float x, float z) {
+    const auto within = [&](Vector3 c, float yaw, float x0, float x1, float z0, float z1) {
+        const float a = yaw * pi / 180, dx = x - c.x, dz = z - c.z;
+        const float lx = dx * std::cos(a) - dz * std::sin(a), lz = dx * std::sin(a) + dz * std::cos(a);
+        return lx > x0 && lx < x1 && lz > z0 && lz < z1;
+    };
+    for (const auto& rest : rest_areas()) {
+        if (std::abs(x - rest.centre.x) > 140 || std::abs(z - rest.centre.z) > 140) continue;
+        if (within(rest.lot, rest.lot_yaw, -34.5F, 34.5F, -34.5F, 34.5F)) return true;   // the car park
+        if (within(rest.truck_park, rest.truck_park_yaw, -42, 42, -16, 16)) return true;   // the truck park
+        if (within(rest.building, rest.building_yaw, -14.5F, 21.5F, -16.5F, 9.5F)) return true;   // La Ringo, its forecourt and terrace
+    }
+    return false;
+}
+
 bool paved_ground(float x, float z) {
+    if (rest_paving(x, z)) return true;
     const auto inside = [&](const std::vector<Vector3>& line) {
         for (std::size_t k = 0; k + 1 < line.size(); ++k) {
             const Vector3 a = line[k], b = line[k + 1];
@@ -730,6 +798,14 @@ bool paved_ground(float x, float z) {
     for (const auto& i : interchanges()) {
         const float d = std::hypot(x - i.at.x, z - i.at.z);
         if (d >= island_radius && d <= roundabout_radius + roundabout_width * .5F + 1.5F) return true;   // the lane and its apron
+        // The concrete-faced banks between the climbing ring and the slip roads beside it.
+        if (d < slip_reach) {
+            const float lateral = std::abs(r - ring_radius);
+            const float a = std::atan2(z, x) - std::atan2(i.at.z, i.at.x);
+            const float along = std::abs(std::remainder(a, 2 * PI)) * ring_radius;
+            if (along >= roundabout_pad && along <= slip_reach - 10 && lateral >= paved_half + verge - .3F &&
+                lateral <= slip_offset - slip_width * .5F) return true;
+        }
         if (d < slip_reach + 40) for (const auto& slip : i.slips) if (inside(slip.points)) return true;
     }
     for (const auto& rest : rest_areas())

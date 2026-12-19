@@ -25,13 +25,28 @@ click), and an engine stopping (getting out, pausing) fades over about 0.2 s ins
 | V8 | `v8_idle` or `v8_lope` (a lumpy cam: the muscle car, the big block), then `v8_high` | pickup truck, police cars, muscle car, any car with the big block or the supercharger |
 | Diesel | `diesel_idle`, `diesel_high` | van, ambulance, flatbed, semi, bus |
 
-- **Pitch.** The lowest loop plays at the engine's idle firing rate (held near its own: a big rig
-  plays it slower and deeper, a V10 quicker), and the pitch climbs with the revs, a little less
-  than in step so the top loop is never stretched thin. One loop leads at a time: the nearest
+- **Pitch.** The lowest loop plays at the engine's idle firing rate (held within 0.7 to 1.3 of its
+  own: a big rig plays it slower and deeper, a V10 quicker), and from there the pitch climbs in
+  step with the revs: a four at 6,000 rpm fires 200 times a second, and that is the note you hear.
+  The recordings were made low in the revs (the four's top loop fires 76 times a second, about
+  2,300 rpm). So above a loop's own rate it is not sped up: that raised its whole tone with it, a
+  chipmunk's engine. Instead it is replayed a firing at a time (`EngineSynth`'s grains). Each
+  recorded firing gets a smooth window two firings wide, read only a little faster (the 0.3 power
+  of the step up, so it brightens a touch as the revs climb, as an engine does). The firings are
+  started at the engine's own rate, on one clock for every loop, so two loops handing over fire
+  together. Overlapping firings add up (or cancel) differently at different revs, so each loop's
+  replayed level is held to the recording's own. Below its rate a loop simply plays slower.
+  Before (until this change) the pitch rose only to the 0.75 power of the revs, and the loops were
+  sped up as much as 2.8 times (4.3 for a V8): a four at the redline droned below 150 Hz, three
+  quarters of the note it should be.
+- **One loop at a time.** One loop leads at a time: the nearest
   to the pitch, held a little past the midpoint to the next (so revs hovering there don't flip
   it), handing over in 0.12 s (equal power). Two loops held together at one pitch drift in and
   out of step with each other (no recording is exactly at its rate, and their lengths differ),
   and the sum swells and hollows several times a second: it sounded choppy.
+- **Louder with the revs.** The loops are levelled flat, so before the engine was as loud idling
+  as at the redline. Now it rises about 6 dB from idle to the redline pulling (less off the
+  throttle).
 - **Load.** On the throttle it's louder and brighter; off it, duller and quieter, quieter still on
   the overrun. Sport exhausts and straight pipes let more of the top through.
 - **Rev limiter.** Held at the redline it cuts out every third turn of the crank.
@@ -133,9 +148,11 @@ pipes louder still.
 
 `VehicleAudio` keeps two engine streams (22,050 Hz mono, fed 1,536 frames at a time): the
 player's vehicle, and the nearest other vehicle on the move within 40 m (fading with distance;
-its driver's throttle comes from its autopilot). The car already heard keeps that voice until
+its driver's throttle comes from its autopilot, its revs from its speed against its own top speed
+with its fitted engine, as the player's are). The car already heard keeps that voice until
 another is clearly nearer (under 70% of its distance, less 3 m), so two cars side by side don't
 trade it back and forth with the note jumping between them. The recorded starter, ignition off, horn, doors
 and parking brake still play over them. Tests: `tests/unit/vehicles/test_engine_synth.cpp`
-(firing rates, loudness, the parts, the gearbox, no gear hunting, a steady level between loops) and
+(firing rates, loudness, the parts, the gearbox, no gear hunting, a steady level between loops, a
+loop replayed at three times its rate sounding three times as high) and
 `tests/integration/vehicles/test_vehicle_audio.cpp` (the streams).

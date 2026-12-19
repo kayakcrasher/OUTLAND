@@ -39,6 +39,16 @@ public:
         float radius,
         std::string_view ignore_asset = {}
     );
+    // For a boat on the water (game::boats): vehicle_blocked, but the sea itself is open to it
+    // (out to the edge of the island's waters).
+    static bool boat_blocked(
+        Vector3 position,
+        const VerdaRegion& region,
+        float radius,
+        std::string_view ignore_asset = {}
+    );
+    // How far past the shoreline the island's waters run: a swimmer or a boat goes no further.
+    static constexpr float sea_reach = 1500;   // the deep sea (docs/fishing.md) is from 400 m out
     static bool light_prop(const WorldAsset& asset);
     // Things that span a way (the elevated railway's pieces, the harbour cranes, the port gate's
     // gantry): met by their real shape, the way open under or between them.
@@ -117,7 +127,8 @@ private:
         float player_radius,
         std::string_view ignore_asset,
         const float* feet_y,
-        bool vehicle = false
+        bool vehicle = false,
+        bool boat = false
     );
     static bool circle_hits_box(
         float player_x,

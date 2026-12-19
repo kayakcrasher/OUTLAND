@@ -88,7 +88,7 @@ GunAudio::GunAudio(const std::string& directory, const std::string& steps) {
     for (int v = 0; v < 2; ++v) load(ricochet_, directory + "/ricochet_" + std::to_string(v) + ".wav");
     load(zone_, directory + "/zone_warning.wav");
     load(heart_, directory + "/heartbeat.wav");
-    for (auto [music, name] : {std::pair{&siren_, "siren"}, std::pair{&rotor_, "rotor_loop"}, std::pair{&wind_, "wind_loop"}})
+    for (auto [music, name] : {std::pair{&siren_, "siren"}, std::pair{&two_tone_, "siren_ambulance"}, std::pair{&rotor_, "rotor_loop"}, std::pair{&wind_, "wind_loop"}})
         if (const std::string path = directory + "/" + name + ".wav"; FileExists(path.c_str())) {
             *music = LoadMusicStream(path.c_str());
             if (IsMusicValid(*music)) music->looping = true;
@@ -107,7 +107,7 @@ GunAudio::~GunAudio() {
     for (Bank* bank : {&explosion_, &explosion_distant_, &pump_, &bolt_, &casing_, &kill_, &equip_, &pickup_, &pin_,
                        &hitmarker_, &hurt_, &armour_, &whiz_, &ricochet_, &steps_, &zone_, &heart_, &crash_light_,
                        &crash_heavy_, &body_hit_, &land_, &punch_, &tinnitus_, &chute_}) unload(*bank);
-    for (Music* music : {&siren_, &rotor_, &wind_}) if (IsMusicValid(*music)) UnloadMusicStream(*music);
+    for (Music* music : {&siren_, &two_tone_, &rotor_, &wind_}) if (IsMusicValid(*music)) UnloadMusicStream(*music);
 }
 
 void GunAudio::load(Bank& bank, const std::string& path) {
@@ -241,17 +241,19 @@ void GunAudio::near_miss(Vector3 at, Vector3 listener, Vector3 forward) { play_a
 void GunAudio::ricochet(Vector3 at, Vector3 listener, Vector3 forward) { play_at(ricochet_, at, listener, forward, 30, 2.2F); }
 void GunAudio::footstep(Vector3 at, Vector3 listener, Vector3 forward) { play_at(steps_, at, listener, forward, 26, 1.1F); }
 void GunAudio::zone_warning() { play(zone_, .45F, 0, 1); }
-void GunAudio::siren(float loudness, float pan) {
-    if (!ready_ || !IsMusicValid(siren_)) return;
+void GunAudio::siren(float loudness, float pan) { stream(siren_, siren_playing_, loudness, pan); }
+void GunAudio::two_tone(float loudness, float pan) { stream(two_tone_, two_tone_playing_, loudness, pan); }
+void GunAudio::stream(Music& music, bool& playing, float loudness, float pan) {
+    if (!ready_ || !IsMusicValid(music)) return;
     const float volume = muted_ ? 0.0F : std::clamp(loudness, 0.0F, 1.0F) * volume_;
     if (volume <= .003F) {
-        if (siren_playing_) { PauseMusicStream(siren_); siren_playing_ = false; }
+        if (playing) { PauseMusicStream(music); playing = false; }
         return;
     }
-    if (!siren_playing_) { if (IsMusicStreamPlaying(siren_)) ResumeMusicStream(siren_); else PlayMusicStream(siren_); siren_playing_ = true; }
-    SetMusicVolume(siren_, volume);
-    SetMusicPan(siren_, pan);
-    UpdateMusicStream(siren_);
+    if (!playing) { if (IsMusicStreamPlaying(music)) ResumeMusicStream(music); else PlayMusicStream(music); playing = true; }
+    SetMusicVolume(music, volume);
+    SetMusicPan(music, pan);
+    UpdateMusicStream(music);
 }
 
 void GunAudio::loop(Music& music, bool& playing, float loudness, float pitch) {

@@ -11,6 +11,9 @@ struct CharacterDefinition {
     bool z_up{false};
     float facing_degrees{0};
     float height{1.85F};
+    // A PSX body the pack shipped without its skin (no texture): it draws plain white, a ghost.
+    // Still found by id, but never picked for a crowd (pool(), choose()).
+    bool skinless{false};
 };
 
 // Metadata only: safe to load/query without a graphics context. Loading is transactional.

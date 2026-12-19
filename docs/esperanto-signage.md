@@ -51,7 +51,7 @@ services boards and a red pole sign for the bar and grills, "LA RINGO / TRINKEJO
 
 **The flag** (green and white stripes, white hoist triangle, green star) flies:
 - on a pole on every town square, with a tall one on the capital's courthouse square;
-- the square carries the plaque "PLACO DE LA RESPUBLIKO / FONDITA 1961";
+- the square carries the plaque "PLACO DE LA RESPUBLIKO / FONDITA 1946";
 - from a staff beside the sign on police stations and town halls;
 - from the roofs of the tallest towers.
 
@@ -113,3 +113,20 @@ sign font). Sovaĝejo's trailer park flies it from a 5 m pole beside every trail
 town flag is one; Ruldomaro has two. `FlagPole::design` picks the cloth.
 
 Up Sovaĝa Monto's road it flies beside every trailer, at the pullouts and in Supra Sovaĝejo, and on tall poles at both ends of the road, the fork, the lookout and the mountain's summit ([sovaga-monto.md](sovaga-monto.md)).
+
+## On-screen text: the X-system
+
+Status: **built**.
+
+The signs use their own font, which has every Esperanto letter. The HUD, menus and prompts use
+raylib's built-in font, which has no ĉ, ĝ, ĥ, ĵ, ŝ or ŭ; it drew "?" in their place ("Fre?a").
+That text now spells those letters in the X-system: ĉ → cx, ĝ → gx, ĥ → hx, ĵ → jx, ŝ → sx,
+ŭ → ux. So "Freŝa" reads "Fresxa".
+
+- **Capitals:** a capital X inside an all-caps word ("FISXMERKATO"), and a small x otherwise
+  ("Cxe la Maro").
+- **Other fonts:** text drawn in any other font (the signs' font) keeps the real letters.
+- **Code:** `include/outland/ui/HudText.hpp`. Every file that draws HUD text includes it last; it
+  routes raylib's `DrawText`, `DrawTextEx`, `MeasureText` and `MeasureTextEx` through
+  `ui::x_system`. Measuring goes through it too, so boxes fit the drawn text. Tests:
+  `tests/unit/culture/test_hud_text.cpp`.

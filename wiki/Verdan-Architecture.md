@@ -28,6 +28,23 @@ Residential buildings and family
 businesses contribute to its traditional
 coastal streetscape.
 
+## The Verdan style
+
+Verda's newer public buildings share
+a style: Art Deco, made Verdan, with
+room for each building to be its own.
+
+- cream or sand render over a plinth
+  of green star tiles;
+- three green speed lines under a
+  parapet, with a band of gold;
+- rounded corners and fluted pilasters;
+- a stepped entrance tower;
+- open windows trimmed in green.
+
+[[La Ringo]] is the first building in
+this style.
+
 ## Rural architecture
 
 Rural Verda contains cabins, trailers,
@@ -49,3 +66,4 @@ buildings remain under development.
 - [[Suda Haveno|Suda-Haveno]]
 - [[Sovaĝejo|Sovagejo]]
 - [[Verdan Culture|Verdan-Culture]]
+- [[La Ringo|La-Ringo]]

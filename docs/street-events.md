@@ -1,6 +1,9 @@
 # Street events
 
-Street events are small surprises that come up as the player roams Verda (Explore, off duty). They
+Street events are small surprises that come up as a Policio officer roams Verda (Explore, off
+duty). Only players on the cop road get them; truckers, gangsters and civilians are not interrupted
+by them (James's call, December 2026). Chapter 3's "Lend a hand on the street 3 times" goal is a
+cop's goal for the same reason; everyone else gets "Do 25 jobs" in its place. They
 are handled by `game::street::StreetEvents`, and tested by `outland_street_events_tests`.
 
 The first comes about 80 s into a session. After that, a new one comes up 2–5 minutes after the

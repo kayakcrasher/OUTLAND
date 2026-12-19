@@ -3,6 +3,7 @@
 #include "outland/game/inventory/LootSession.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
+#include <algorithm>
 #include <cassert>
 #ifdef OUTLAND_DEV_TOOLS
 #include "outland/creator/CreatorController.hpp"
@@ -29,6 +30,22 @@ int main() {
         int guns=0;
         for(const auto& shop:economy.shops()) if(shop.kind=="guns") {assert(shop.name=="Armilejo");++guns;}
         assert(guns==5);
+        // The three Freŝa supermarkets are "grocery" shops, with groceries on their shelves.
+        int groceries=0;
+        for(const auto& shop:economy.shops()) if(shop.kind=="grocery") {assert(shop.name=="Freŝa");++groceries;}
+        assert(groceries==3);
+        // Suda Haveno's harbour: one chandlery on Kajstrato (rods, bait, cool boxes), the
+        // Fiŝmerkato on the quay buying the catch.
+        int chandleries=0,markets=0;
+        for(const auto& shop:economy.shops()) {
+            if(shop.kind=="fishing") {assert(shop.name=="Chandlery" && shop.door.z>2000);++chandleries;}
+            if(shop.kind=="fishmarket") {assert(shop.name=="Fiŝmerkato");++markets;}
+        }
+        assert(chandleries==1 && markets==1);
+        for(const auto& [kind,item]:std::vector<std::pair<const char*,const char*>>{{"fishing","fishing_rod"},{"fishing","bait"},{"fishmarket","fish_moruo"}})
+            assert(std::any_of(economy.offers().begin(),economy.offers().end(),[&](const auto& o){return o.kind==kind && o.item==item;}));
+        for(const char* item:{"milk","ready_meal","canned_food","water"})
+            assert(std::any_of(economy.offers().begin(),economy.offers().end(),[&](const auto& o){return o.kind=="grocery" && o.item==item;}));
     }
     const economy::Shop* general=nullptr;
     for(const auto& shop:economy.shops()) if(shop.kind=="general") {general=&shop;break;}
@@ -41,6 +58,8 @@ int main() {
     };
     for(const auto& item:items.items()) {
         if(item.id.starts_with("armo_")) continue;   // Armilejo's own merchandise, sold only there
+        // Fishing tackle at the chandlery, fish at the Fiŝmerkato (docs/fishing.md).
+        if(item.id.starts_with("fish_") || item.id=="fishing_rod" || item.id=="bait" || item.id=="cool_box") continue;
         bool sold=false;
         for(const auto& o:economy.offers()) if(o.item==item.id && o.kind=="general") sold=true;
         assert(sold);

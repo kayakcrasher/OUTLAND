@@ -1,6 +1,8 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <algorithm>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::game::autos {
 namespace {
@@ -51,11 +53,11 @@ std::vector<Vector2> AutoMenu::clicks(bool focused) {
     std::unordered_set<int> current;
     const auto buffered = input::PointerEvents::presses();
     if (focused && !warm_) for (const auto& p : buffered) out.push_back(p);
-    const int count = std::max(0, GetTouchPointCount());
+    const int count = std::max(0, outland::input::touch_count());
     for (int i = 0; i < count; ++i) {
-        const int id = GetTouchPointId(i);
+        const int id = outland::input::touch_id(i);
         if (id < 0 || !current.insert(id).second) continue;
-        if (focused && !warm_ && buffered.empty() && !previous_.contains(id)) out.push_back(GetTouchPosition(i));
+        if (focused && !warm_ && buffered.empty() && !previous_.contains(id)) out.push_back(outland::input::touch_position(i));
     }
     if (focused && !warm_ && buffered.empty() && count == 0 && previous_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         out.push_back(GetMousePosition());
@@ -98,7 +100,10 @@ void AutoMenu::draw(long long money, int w, int h) const {
     DrawRectangleRec(head, accent);
     write(title_.c_str(), head.x + 14 * s, head.y + 10 * s, 26 * s, WHITE);
     const Rectangle sub = at(14, 66, 1, 18, w, h);
-    write(subtitle_.c_str(), sub.x, sub.y, std::max(10.0F, 16 * s), LIGHTGRAY);
+    // (A long line - the workshop's figures - shrinks to fit the panel.)
+    float sub_size = std::max(10.0F, 16 * s);
+    while (sub_size > 9 && measure(subtitle_.c_str(), sub_size) > p.width - 28 * s) sub_size -= .5F;
+    write(subtitle_.c_str(), sub.x, sub.y, sub_size, LIGHTGRAY);
     const char* cash = TextFormat("%lld kr", money);
     write(cash, p.x + p.width - 14 * s - measure(cash, 20 * s), sub.y + 20 * s, 20 * s, GOLD);
     const int n = static_cast<int>(rows_.size());

@@ -26,6 +26,8 @@ struct WorldKitReport {
     int north_blocks{0}, north_buildings{0}, l_stations{0}, l_bents{0};   // Norda Kvartalo and La Levita (world::north)
     bool sky_tower{false};   // Kristala Turo (world::tower)
     std::vector<Vector3> pizzerias;   // Picolando's (design origins)
+    int pizzeria_fronts{0};           // Picolando fronts paved (sidewalk, walkway, lay-by)
+    std::vector<Vector3> supermarkets;   // Freŝa's (design origins)
     int garden_buildings{0}, garden_homes{0};   // Ĝardenkvartalo (world kit garden_quarter())
     int east_blocks{0}, east_homes{0};   // the Chicago blocks east of La Levita (world kit east_blocks())
     int under_line{0};                // lamps and trees taken out from under La Levita's deck
@@ -33,6 +35,7 @@ struct WorldKitReport {
     int county_roads{0}, county_homes{0}, county_donors{0}, village_buildings{0}, village_homes{0};   // Sovaĝejo's country (world::county)
     int baptist_churches{0}, orthodox_churches{0};   // game::culture::Faith: the west's chapels, the east's churches
     int street_lights{0};   // added by street_lighting() along dark town streets
+    int pavements{0};       // sidewalk pieces town_pavements() laid along built-up streets without one
     int retagged{0}; // purpose markers inside a model building (they retag it, not make a place)
     int cleared{0};  // older pieces removed where a town was rebuilt (Espera's and Suda Haveno's villages)
     bool hospital{false};
@@ -45,6 +48,7 @@ struct WorldKitReport {
     bool stockyard{false};
     bool cargo_terminal{false}, freight_depot{false};
     std::vector<Vector3> radio_stations;   // Verda Popolko (Verda City), Radio Sovaĝejo, Espera Roko (doors), in that order
+    int forecourts{0};                     // stores' paved lots (clinics, Armilejo, Picolando)
     std::vector<Vector3> gun_shops;        // Armilejo's shops (doors): one in each of the five main cities
     std::vector<Vector3> gang_houses;      // the county gangs' houses (centres): Espera, Porto Luma, Suda Haveno, Roka
     // The motor trade (world/MotorTrade.hpp): Marnafto's stations (2 in Verda City, 1 in each big
@@ -58,9 +62,16 @@ struct WorldKitReport {
     // Sovaĝejo, and the road's pieces laid.
     int pullout_trailers{0}, upper_trailers{0}, mountain_roads{0};
     // Espera Strando, the beach town (layout::strando_*), and Altverdo's backroads (world/Backroads.hpp).
-    int strando_buildings{0}, strando_homes{0}, beach_props{0}, backroad_roads{0}, backroad_homes{0};
+    int strando_buildings{0}, strando_homes{0}, beach_props{0}, backroad_roads{0}, backroad_homes{0}, backroad_signs{0};
     int mountain_pines{0}, mountain_oaks{0}, rock_faces{0}, boulders{0};
     int island_pines{0}, island_oaks{0}, island_broadleaves{0};   // the rest of the island's woods
+    std::vector<Vector3> castle_houses;   // Kastelaj Domoj in Verda (design origins)
+    bool domaro_built{false}; Vector3 domaro{};   // Verda's housing project (its design origin)
+    int verdan_homes{0}, verdan_blocks{0};       // Kvartalo Verdana: island houses and arcaded blocks
+    bool suda_harbour{false};                     // Suda Haveno's harbour: quay, Kajstrato, the lighthouse
+    int assets_marinas{0};                        // the marinas put down (world::marina; 3)
+    int assets_garage{0};                         // Garaĝo Okcidenta and its door (world::home_garage; 2)
+    int assets_ramps{0};                          // the boat ramps (world::boat_ramps; 4)
     std::vector<KitBuilding> enterable;
     std::vector<Vector3> skipped;     // centres of lots left empty because something was there
     std::vector<std::string> missing; // catalog models that could not be placed

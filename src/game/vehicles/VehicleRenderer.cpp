@@ -1,8 +1,12 @@
 #include "outland/game/vehicles/Cabin.hpp"
 #include "outland/game/vehicles/VehicleRenderer.hpp"
+#include "outland/world/VerdaLayout.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <limits>
+#include <functional>
+#include <string>
 #include <unordered_map>
 #include <cmath>
 #include <raymath.h>
@@ -12,24 +16,37 @@ namespace {
 // A repaint: the body's own paint is the commonest vertex colour (the generators build bodies
 // in one paint and a darker shade of it); every vertex of that hue takes the new colour at its
 // own brightness. Glass, chrome, tyres and lamps keep theirs. A textured body is tinted instead.
+// The body's paint is the colour covering the most surface (by area, not by vertex count: a
+// detailed trim - window frames, a grille - has many small faces and would otherwise win).
+std::uint32_t body_colour(const Mesh& mesh, float& area) {
+    std::unordered_map<std::uint32_t, float> areas;
+    const auto key = [&](int i) { const unsigned char* c = mesh.colors + i * 4;
+        return static_cast<std::uint32_t>(c[0]) << 16 | static_cast<std::uint32_t>(c[1]) << 8 | static_cast<std::uint32_t>(c[2]); };
+    const auto paintable = [&](int i) { const unsigned char* c = mesh.colors + i * 4;
+        return c[0] + c[1] + c[2] >= 90 && c[3] >= 250; };   // skip near-black trim and glass
+    const int triangles = mesh.indices ? mesh.triangleCount : mesh.vertexCount / 3;
+    for (int t = 0; t < triangles; ++t) {
+        int v[3];
+        for (int k = 0; k < 3; ++k) v[k] = mesh.indices ? mesh.indices[t * 3 + k] : t * 3 + k;
+        if (v[0] >= mesh.vertexCount || v[1] >= mesh.vertexCount || v[2] >= mesh.vertexCount) continue;
+        const auto at = [&](int i) { return Vector3{mesh.vertices[i * 3], mesh.vertices[i * 3 + 1], mesh.vertices[i * 3 + 2]}; };
+        const float a = Vector3Length(Vector3CrossProduct(Vector3Subtract(at(v[1]), at(v[0])), Vector3Subtract(at(v[2]), at(v[0])))) * .5F;
+        for (int k = 0; k < 3; ++k) if (paintable(v[k])) areas[key(v[k])] += a / 3;
+    }
+    std::uint32_t top = 0;
+    area = 0;
+    for (const auto& [colour, covered] : areas) if (covered > area) { area = covered; top = colour; }
+    return top;
+}
 bool repaint(Model& model, Color paint) {
     bool coloured = false;
     for (int m = 0; m < model.meshCount; ++m) {
         auto& mesh = model.meshes[m];
-        if (!mesh.colors || mesh.vertexCount <= 0) continue;
+        if (!mesh.colors || !mesh.vertices || mesh.vertexCount <= 0) continue;
         coloured = true;
-        std::unordered_map<std::uint32_t, int> counts;
-        for (int i = 0; i < mesh.vertexCount; ++i) {
-            const unsigned char* c = mesh.colors + i * 4;
-            const int r = c[0], g = c[1], b = c[2];
-            // Paint has some colour or some brightness; skip near-black trim and glass.
-            if (r + g + b < 90 || c[3] < 250) continue;
-            ++counts[static_cast<std::uint32_t>(r) << 16 | static_cast<std::uint32_t>(g) << 8 | static_cast<std::uint32_t>(b)];
-        }
-        std::uint32_t top = 0;
-        int best = 0;
-        for (const auto& [key, n] : counts) if (n > best) { best = n; top = key; }
-        if (best == 0) continue;
+        float best = 0;
+        const std::uint32_t top = body_colour(mesh, best);
+        if (best <= 0) continue;
         const float pr = static_cast<float>(top >> 16 & 255), pg = static_cast<float>(top >> 8 & 255), pb = static_cast<float>(top & 255);
         const float plen = std::sqrt(pr * pr + pg * pg + pb * pb);
         for (int i = 0; i < mesh.vertexCount; ++i) {
@@ -123,10 +140,227 @@ void draw_glow(Color c, const VehicleDefinition& d) {
     for (const float x : {-d.width * .42F, d.width * .42F}) DrawCube({x, .16F, 0}, .05F, .03F, d.length * .7F, c);
     EndBlendMode();
 }
+// A livery (game::autos::liveries) on a body whose shape `p` gives, in its model space.
+// `number`: the race number (1-99) for the doors.
+void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col) {
+    // Two triangles each way round (a decal is seen from whichever side the camera is on; the
+    // batch draws later, so culling can't be switched off around it), with the face's normal.
+    const Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(d, a)));
+    rlCheckRenderBatchLimit(12);
+    rlBegin(RL_TRIANGLES);
+    rlColor4ub(col.r, col.g, col.b, col.a);
+    rlNormal3f(n.x, n.y, n.z);
+    rlVertex3f(a.x, a.y, a.z); rlVertex3f(b.x, b.y, b.z); rlVertex3f(c.x, c.y, c.z);
+    rlVertex3f(a.x, a.y, a.z); rlVertex3f(c.x, c.y, c.z); rlVertex3f(d.x, d.y, d.z);
+    rlNormal3f(-n.x, -n.y, -n.z);
+    rlVertex3f(a.x, a.y, a.z); rlVertex3f(c.x, c.y, c.z); rlVertex3f(b.x, b.y, b.z);
+    rlVertex3f(a.x, a.y, a.z); rlVertex3f(d.x, d.y, d.z); rlVertex3f(c.x, c.y, c.z);
+    rlEnd();
+}
+void draw_livery(int kind, const VehicleRenderer::Profile& p, Color ink, int number) {
+    using Profile = VehicleRenderer::Profile;
+    if (kind <= 0 || p.width <= 0) return;
+    const Color other = ink.r > 128 ? Color{24, 24, 28, 255} : Color{240, 240, 236, 255};
+    const float e = .012F, cx = p.cx;
+    // Along the top, down one column: a band `half` wide either side of it.
+    const auto strip = [&](std::size_t c, float half, Color col) {
+        const float x = cx + Profile::columns[c] * p.width;
+        for (int k = 0; k + 1 < Profile::slices; ++k) {
+            const float t0 = p.top[c][static_cast<std::size_t>(k)], t1 = p.top[c][static_cast<std::size_t>(k + 1)];
+            if (!std::isfinite(t0) || !std::isfinite(t1) || std::abs(t0 - t1) > .16F) continue;
+            const float z0 = p.z[static_cast<std::size_t>(k)], z1 = p.z[static_cast<std::size_t>(k + 1)];
+            quad({x - half, t0 + e, z0}, {x + half, t0 + e, z0}, {x + half, t1 + e, z1}, {x - half, t1 + e, z1}, col);
+        }
+    };
+    // Down each side at the waist: rows (from `low` to `high` above it), cell colours by `paint`.
+    const auto band = [&](float low, float high, const auto& paint) {
+        for (const float s : {1.0F, -1.0F})
+            for (int k = 0; k + 1 < Profile::slices; ++k) {
+                const float x0 = p.side[static_cast<std::size_t>(k)], x1 = p.side[static_cast<std::size_t>(k + 1)];
+                if (!std::isfinite(x0) || !std::isfinite(x1) || std::abs(x0 - x1) > .12F) continue;
+                const float z0 = p.z[static_cast<std::size_t>(k)], z1 = p.z[static_cast<std::size_t>(k + 1)];
+                const float a = cx + s * (x0 + e), b = cx + s * (x1 + e), y0 = p.waist + low, y1 = p.waist + high;
+                quad({a, y0, z0}, {b, y0, z1}, {b, y1, z1}, {a, y1, z0}, paint(k));
+            }
+    };
+    switch (kind) {
+    case 1:   // racing stripes
+        strip(1, p.width * .035F, ink);
+        strip(3, p.width * .035F, ink);
+        break;
+    case 2:   // side stripe
+        band(-.06F, .06F, [&](int) { return ink; });
+        break;
+    case 3: { // Verda stripes: green, white, green
+        const Color green{18, 118, 58, 255}, white{240, 240, 236, 255};
+        strip(0, p.width * .04F, green);
+        strip(2, p.width * .05F, white);
+        strip(4, p.width * .04F, green);
+        break;
+    }
+    case 4:   // checker band: two rows of squares
+        band(-.1F, 0, [&](int k) { return k % 2 ? ink : other; });
+        band(0, .1F, [&](int k) { return k % 2 ? other : ink; });
+        break;
+    case 5: { // race number: a roundel on each door, the number on it in seven-segment strokes
+        const int mid = Profile::slices / 2;
+        const float side = p.side[static_cast<std::size_t>(mid)];
+        if (!std::isfinite(side)) break;
+        const float zc = p.z[static_cast<std::size_t>(mid)], yc = p.waist + .06F, r = std::clamp(p.height * .2F, .14F, .34F);
+        static constexpr std::array<unsigned char, 10> segments{0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+        for (const float s : {1.0F, -1.0F}) {
+            const float x = cx + s * (side + e);
+            for (int i = 0; i < 20; ++i) {
+                const float a0 = static_cast<float>(i) / 20 * 2 * PI, a1 = static_cast<float>(i + 1) / 20 * 2 * PI;
+                rlCheckRenderBatchLimit(6);
+                rlBegin(RL_TRIANGLES);
+                rlColor4ub(other.r, other.g, other.b, 255);
+                rlNormal3f(s, 0, 0);
+                rlVertex3f(x, yc, zc);
+                rlVertex3f(x, yc + std::sin(a0) * r, zc + std::cos(a0) * r);
+                rlVertex3f(x, yc + std::sin(a1) * r, zc + std::cos(a1) * r);
+                rlVertex3f(x, yc, zc);
+                rlVertex3f(x, yc + std::sin(a1) * r, zc + std::cos(a1) * r);
+                rlVertex3f(x, yc + std::sin(a0) * r, zc + std::cos(a0) * r);
+                rlEnd();
+            }
+            // The digits, read the right way round from this side (its right is +z on the +x side:
+            // the body faces +z, so seen from its right the nose is on the viewer's right).
+            const float xd = cx + s * (side + e * 2), h = r * .56F, w = h * .55F, t = h * .14F;
+            const auto stroke = [&](float u0, float v0, float u1, float v1) {   // (u right, v up, digit cell space)
+                const float za = zc + s * u0, zb = zc + s * u1;
+                quad({xd, yc + v0, za}, {xd, yc + v0, zb}, {xd, yc + v1, zb}, {xd, yc + v1, za}, ink);
+            };
+            const int digits[2]{number / 10, number % 10};
+            const int count = number >= 10 ? 2 : 1;
+            for (int d = 0; d < count; ++d) {
+                const int digit = digits[count == 2 ? d : 1];
+                const float u = (static_cast<float>(d) - (static_cast<float>(count) - 1) * .5F) * w * 1.45F;
+                const unsigned char m = segments[static_cast<std::size_t>(digit)];
+                const float l = u - w * .5F, rr = u + w * .5F, top = h * .5F, bottom = -h * .5F;
+                if (m & 0x01) stroke(l, top - t, rr, top);
+                if (m & 0x02) stroke(rr - t, 0, rr, top);
+                if (m & 0x04) stroke(rr - t, bottom, rr, 0);
+                if (m & 0x08) stroke(l, bottom, rr, bottom + t);
+                if (m & 0x10) stroke(l, bottom, l + t, 0);
+                if (m & 0x20) stroke(l, 0, l + t, top);
+                if (m & 0x40) stroke(l, -t * .5F, rr, t * .5F);
+            }
+        }
+        break;
+    }
+    default: break;
+    }
+}
+}
+
+VehicleRenderer::Profile VehicleRenderer::profile(const Model& body) {
+    Profile p;
+    const auto b = assets::transformed_model_bounds(body);
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    p.width = b.max.x - b.min.x;
+    p.height = b.max.y - b.min.y;
+    p.waist = b.min.y + p.height * .4F;
+    const float cx = (b.min.x + b.max.x) * .5F;
+    const auto cast = [&](Vector3 from, Vector3 dir, bool up) {
+        RayCollision best{};
+        best.distance = 1e9F;
+        for (int m = 0; m < body.meshCount; ++m) {
+            const auto hit = GetRayCollisionMesh({from, dir}, body.meshes[m], body.transform);
+            if (hit.hit && hit.distance < best.distance) best = hit;
+        }
+        if (best.distance >= 1e9F) return nan;
+        const float facing = up ? std::abs(best.normal.y) : std::abs(best.normal.x);
+        return facing > (up ? .72F : .6F) ? (up ? best.point.y : best.point.x - cx) : nan;
+    };
+    for (int k = 0; k < Profile::slices; ++k) {
+        const float z = b.min.z + (static_cast<float>(k) + .5F) / Profile::slices * (b.max.z - b.min.z);
+        p.z[static_cast<std::size_t>(k)] = z;
+        for (std::size_t c = 0; c < Profile::columns.size(); ++c)
+            p.top[c][static_cast<std::size_t>(k)] = cast({cx + Profile::columns[c] * p.width, b.max.y + 1, z}, {0, -1, 0}, true);
+        p.side[static_cast<std::size_t>(k)] = cast({b.max.x + 1, p.waist, z}, {-1, 0, 0}, false);
+    }
+    // The factory paint (as a repaint finds it).
+    float best = 0;
+    for (int m = 0; m < body.meshCount; ++m) {
+        const auto& mesh = body.meshes[m];
+        if (!mesh.colors || !mesh.vertices) continue;
+        float area = 0;
+        const auto key = body_colour(mesh, area);
+        if (area > best) { best = area; p.factory = {static_cast<unsigned char>(key >> 16), static_cast<unsigned char>(key >> 8), static_cast<unsigned char>(key), 255}; }
+    }
+    if (best == 0 && body.materialCount > 0) p.factory = body.materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+    p.cx = cx;   // (the livery is drawn about the body's own centre line)
+    return p;
+}
+
+void VehicleRenderer::draw_wakes(const VehicleSystem &system, const world::VerdaRegion &region, Vector3 camera) {
+    // Each boat under way lays foam astern: a broadening, fading V of white on the water, and a
+    // curl of white off her bow.
+    constexpr float life = 5;
+    const float now = system.sea_time();
+    const float sea = world::layout::sea_level + .06F;
+    for (const auto &v : system.vehicles()) {
+        const auto *a = system.asset(region, v.id);
+        const auto *d = a ? system.definition(*a) : nullptr;
+        const auto *b = system.boat(v.id);
+        if (!a || !d || !d->boat() || !b || Vector3DistanceSqr(a->position, camera) > 260 * 260) continue;
+        const float scale = a->size.x / d->width;
+        const float half = d->length * scale * .5F, beam = d->width * scale;
+        auto &trail = wakes_[v.id];
+        const Vector3 stern = VehicleSystem::world_point({0, 0, -half}, a->position, a->rotation_y);
+        if (b->wake > .08F && (trail.empty() || Vector3DistanceSqr(trail.back().at, stern) > 1.2F * 1.2F))
+            trail.push_back({stern, a->rotation_y, now, b->wake, beam});
+        std::erase_if(trail, [&](const Foam &f) { const float age = std::fmod(now - f.born + 3600.0F, 3600.0F); return age > life; });
+        // The V astern: each drop of foam a band across the track, wider and fainter as it ages.
+        for (std::size_t i = 1; i < trail.size(); ++i) {
+            const auto &f0 = trail[i - 1], &f1 = trail[i];
+            const float age0 = std::fmod(now - f0.born + 3600.0F, 3600.0F), age1 = std::fmod(now - f1.born + 3600.0F, 3600.0F);
+            const float w0 = f0.beam * .45F + age0 * .75F, w1 = f1.beam * .45F + age1 * .75F;
+            const auto across = [](float yaw) { return Vector3{std::cos(yaw * DEG2RAD), 0, -std::sin(yaw * DEG2RAD)}; };
+            const Vector3 s0 = across(f0.yaw), s1 = across(f1.yaw);
+            const unsigned char k0 = static_cast<unsigned char>(95 * f0.strength * (1 - age0 / life)),
+                                k1 = static_cast<unsigned char>(95 * f1.strength * (1 - age1 / life));
+            for (const float side : {-1.0F, 1.0F}) {
+                // Two arms: the outer edges of the V, each a strip of foam.
+                const Vector3 a0{f0.at.x + s0.x * side * w0, sea, f0.at.z + s0.z * side * w0};
+                const Vector3 b0{f0.at.x + s0.x * side * (w0 - .45F), sea, f0.at.z + s0.z * side * (w0 - .45F)};
+                const Vector3 a1{f1.at.x + s1.x * side * w1, sea, f1.at.z + s1.z * side * w1};
+                const Vector3 b1{f1.at.x + s1.x * side * (w1 - .45F), sea, f1.at.z + s1.z * side * (w1 - .45F)};
+                const Color c0{240, 244, 246, k0}, c1{240, 244, 246, k1};
+                (void)c1;
+                DrawTriangle3D(a0, a1, b1, c0);
+                DrawTriangle3D(a0, b1, a1, c0);
+                DrawTriangle3D(a0, b1, b0, c0);
+                DrawTriangle3D(a0, b0, b1, c0);
+            }
+            // The churned water down the middle, behind the screw or the oars.
+            const Vector3 m0{f0.at.x, sea, f0.at.z}, m1{f1.at.x, sea, f1.at.z};
+            const float c = .22F * f0.beam * (1 - age0 / life);
+            const Vector3 l0 = Vector3Add(m0, Vector3Scale(s0, c)), r0 = Vector3Subtract(m0, Vector3Scale(s0, c));
+            const Vector3 l1 = Vector3Add(m1, Vector3Scale(s1, c)), r1 = Vector3Subtract(m1, Vector3Scale(s1, c));
+            const Color churn{226, 236, 240, static_cast<unsigned char>(k0 * .5F)};
+            DrawTriangle3D(l0, l1, r1, churn); DrawTriangle3D(l0, r1, l1, churn);
+            DrawTriangle3D(l0, r1, r0, churn); DrawTriangle3D(l0, r0, r1, churn);
+        }
+        // The bow wave: white curling back off either side of her stem.
+        if (b->wake > .15F) {
+            const Vector3 stem = VehicleSystem::world_point({0, 0, half * .92F}, a->position, a->rotation_y);
+            const unsigned char k = static_cast<unsigned char>(200 * b->wake);
+            for (const float side : {-1.0F, 1.0F}) {
+                const Vector3 out = VehicleSystem::world_point({side * beam * (.55F + .35F * b->wake), 0, half * .35F}, a->position, a->rotation_y);
+                const Vector3 in = VehicleSystem::world_point({side * beam * .45F, 0, half * .2F}, a->position, a->rotation_y);
+                const Vector3 p0{stem.x, sea, stem.z}, p1{out.x, sea, out.z}, p2{in.x, sea, in.z};
+                DrawTriangle3D(p0, p1, p2, Color{244, 248, 250, k});
+                DrawTriangle3D(p0, p2, p1, Color{244, 248, 250, k});
+            }
+        }
+    }
 }
 
 void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion &region,
                            Vector3 camera) {
+    draw_wakes(system, region, camera);
     for (const auto &v : system.vehicles()) {
         const auto *a = system.asset(region, v.id);
         const auto *d = a ? system.definition(*a) : nullptr;
@@ -150,20 +384,36 @@ void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion
         rlRotatef(a->rotation_y, 0, 1, 0);
         rlRotatef(-v.pitch, 1, 0, 0);
         rlRotatef(v.roll + lean_degrees(*d, v.steering, v.speed), 0, 0, 1);
-        // Bigger (or smaller) tyres lift (or drop) the body with them.
+        // Bigger (or smaller) tyres lift (or drop) the body with them; the suspension sets it
+        // lower or higher over the wheels.
         const float lift = (a->vehicle.wheel - 1) * d->wheel_radius * scale;
-        DrawModelEx(*body, {0, d->body_offset * scale + lift, 0}, {0, 1, 0}, 0, {scale, scale, scale},
+        const float ride = std::isfinite(a->vehicle.ride) ? a->vehicle.ride * scale : 0;
+        DrawModelEx(*body, {0, d->body_offset * scale + lift + ride, 0}, {0, 1, 0}, 0, {scale, scale, scale},
                     tint);
+        if (const int livery = a->vehicle.mods[12]; livery > 0 && livery < static_cast<int>(autos::liveries.size()) && !a->vehicle.destroyed) {
+            auto shape = profiles_.find(d->id);
+            if (shape == profiles_.end())
+                if (const auto *factory = models_.load(d->body, [&](Model &model) { return VehicleRegistry::normalize(model, d->length); }))
+                    shape = profiles_.emplace(d->id, profile(*factory)).first;
+            if (shape != profiles_.end()) {
+                rlPushMatrix();
+                rlTranslatef(0, d->body_offset * scale + lift + ride, 0);
+                rlScalef(scale, scale, scale);
+                const Color under = a->vehicle.painted ? a->vehicle.paint : shape->second.factory;
+                draw_livery(livery, shape->second, autos::livery_ink(under), static_cast<int>(std::hash<std::string>{}(a->id) % 98) + 1);
+                rlPopMatrix();
+            }
+        }
         if (a->vehicle.mods[3] > 0) {
             rlPushMatrix();
-            rlTranslatef(0, lift, 0);
+            rlTranslatef(0, lift + ride, 0);
             rlScalef(scale, scale, scale);
             draw_bumper(a->vehicle.mods[3], *d);
             rlPopMatrix();
         }
         if (a->vehicle.mods[8] > 0) {
             rlPushMatrix();
-            rlTranslatef(0, lift, 0);
+            rlTranslatef(0, lift + ride, 0);
             rlScalef(scale, scale, scale);
             draw_spoiler(a->vehicle.mods[8], *d, a->vehicle.painted ? a->vehicle.paint : Color{30, 30, 34, 255});
             rlPopMatrix();

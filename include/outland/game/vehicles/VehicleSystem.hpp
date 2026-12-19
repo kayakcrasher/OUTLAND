@@ -1,4 +1,5 @@
 #pragma once
+#include "outland/game/boats/Boat.hpp"
 #include "outland/game/combat/CombatWorld.hpp"
 #include "outland/game/vehicles/VehicleRegistry.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -23,10 +24,15 @@ struct VehicleRuntime {
     bool sleeping{true};
     float escape{0}; // metres a car that started inside an obstacle may still travel through it
     float wrecked{0}; // seconds a wreck has been out of the player's sight (towed home after tow_seconds)
+    // The player's car only: its vertical speed (m/s, up +), and whether it has left the ground
+    // (taken a crest too fast to follow it down).
+    float climb{0};
+    bool airborne{false};
 };
 struct VehicleEvents {
     bool started{}, stopped{}, door{}, horn{}, parking{}, collision{};
     float crash{}; // the player's car hit something this frame: the impact speed (m/s)
+    float landed{}; // the player's car came down from a jump this frame: how hard (m/s, downward)
 };
 // Backcountry yards keep dead cars as parts donors (marker ids "vehicle_spawn_<type>_donor_..."):
 // they never run and sit on blocks where their wheels were.
@@ -40,7 +46,10 @@ class VehicleSystem {
     static constexpr std::size_t max_vehicles = 360;
     // Wrecks are towed home and repaired after this long with the player this far away.
     static constexpr float tow_seconds = 90, tow_distance = 70;
+    // A swimmer's feet hang this far under the surface (the player in the sea: head and shoulders out).
+    static constexpr float swim_depth = 1.35F;
     explicit VehicleSystem(const VehicleRegistry &registry) : registry_(registry) {}
+    [[nodiscard]] const VehicleRegistry &registry() const { return registry_; }
     bool reconcile(world::VerdaRegion &region);
     bool spawn(world::VerdaRegion &region, Vector3 near, float yaw,
                std::string_view definition = "hatchback");
@@ -57,6 +66,9 @@ class VehicleSystem {
     [[nodiscard]] bool showroom_open() const { return showroom_open_; }
     bool enter(world::VerdaRegion &region, int index, Vector3 player);
     bool exit(world::VerdaRegion &region, Vector3 &destination, bool forced = false);
+    // The driven boat lies alongside a quay, jetty, breakwater or beach: where USE would step
+    // ashore (false out at sea, or not in a boat).
+    bool landing(const world::VerdaRegion &region, Vector3 &out) const;
     bool update(float dt, VehicleInput input, world::VerdaRegion &region, Vector3 player,
                 bool paused = false);
     combat::BulletHit trace(const world::VerdaRegion &region, Vector3 start, Vector3 end,
@@ -71,6 +83,8 @@ class VehicleSystem {
     bool blocked(const world::VerdaRegion &region, Vector3 position, float yaw,
                  const VehicleDefinition &definition, float scale,
                  std::string_view ignore = {}) const;
+    // Room for a vehicle of type `id` standing exactly there (nothing in the way, ground level enough).
+    bool fits(const world::VerdaRegion &region, Vector3 position, float yaw, std::string_view id) const;
     // Only something solid in the footprint. A moving vehicle meets slopes as gravity and grip
     // (it slows uphill, and slides back down what is too steep for it), not as a wall; only a
     // sheer step (a kerb wall, a quay edge) stops it like one.
@@ -79,6 +93,10 @@ class VehicleSystem {
                std::string_view ignore = {}) const;
     static constexpr float gravity = 9.81F * .75F;   // the pull along a grade (softened a little)
     static constexpr float ledge = .45F;             // a rise this sheer at the bumper is a wall
+    // Jumps (the player's car): gravity a little stronger than the real thing (a jump that hangs
+    // reads floaty), the speed below which it never leaves the ground (m/s: about 40 km/h), and
+    // the landing (m/s downward) past which it does the car harm.
+    static constexpr float jump_gravity = 14.0F, jump_speed = 11.0F, hard_landing = 13.0F;
     const VehicleDefinition *definition(const world::WorldAsset &asset) const {
         return registry_.find(asset.vehicle.definition);
     }
@@ -132,10 +150,20 @@ class VehicleSystem {
     bool place(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw);
     // Kinematic driving (a bus line): someone else moves the vehicle along its path each frame,
     // with this speed and steering for the wheels; physics leaves it alone until release().
-    // Kinematic vehicles can't be entered.
+    // Kinematic vehicles can't be entered (unless set_boardable).
     bool glide(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw,
                float speed, float steering, float dt);
-    void release(std::string_view id) { kinematic_.erase(std::string(id)); }
+    // Held exactly there (a car or a boat riding a trailer: game::towing): kinematic, tilted to
+    // `pitch`, and not solid to other vehicles or walls (the asset's collision off) until put
+    // down again (release, and its collision back on).
+    bool carry(world::VerdaRegion &region, std::string_view id, Vector3 position, float yaw, float pitch);
+    // A vehicle made where it is to be carried (no room or water looked for): spawn() for a car
+    // or boat that rides a trailer from the save.
+    bool spawn_carried(world::VerdaRegion &region, Vector3 at, float yaw, std::string_view definition);
+    void release(std::string_view id) { kinematic_.erase(std::string(id)); boardable_.erase(std::string(id)); }
+    // A gliding vehicle stopped where someone can walk up to it (a rig held up in the road): its
+    // door can be opened - the driver pulled out - though it is still gliding.
+    void set_boardable(std::string_view id, bool on) { if (on) boardable_.insert(std::string(id)); else boardable_.erase(std::string(id)); }
     bool kinematic(std::string_view id) const { return kinematic_.contains(std::string(id)); }
     void bind_occupant_damage(std::function<void(float)> damage) {
         occupant_damage_ = std::move(damage);
@@ -151,8 +179,29 @@ class VehicleSystem {
                     std::string &error) const;
     bool load_state(world::VerdaRegion &region, const std::string &path, std::string &error);
     static Vector3 world_point(Vector3 local, Vector3 origin, float yaw, float scale = 1);
+    // Boats (VehicleDefinition::boat): the hull a definition makes, the water at a point for one
+    // (its depth, and whether a quay, a jetty or another vehicle stands there), and where a
+    // boat is on the swell (nullptr: not a boat, or not yet afloat).
+    static boats::Hull hull_of(const VehicleDefinition &d, float scale);
+    boats::Water water_at(const world::VerdaRegion &region, float x, float z, std::string_view self) const;
+    const boats::Boat *boat(std::string_view id) const {
+        const auto found = boats_.find(std::string(id));
+        return found == boats_.end() ? nullptr : &found->second;
+    }
+    // Room for a boat there: water at least her draft deep under all of her, nothing in the way.
+    bool afloat(const world::VerdaRegion &region, Vector3 position, float yaw, const VehicleDefinition &d, float scale,
+                std::string_view ignore = {}) const;
+    // Where a vehicle rests at (x, z): a boat on the sea, anything else on the ground.
+    float rest_height(const VehicleDefinition &d, Vector3 p, float from) const;
+    // The swell's clock (seconds).
+    float sea_time() const { return sea_time_; }
 
   private:
+    // One boat's step (the player's, or one bobbing at her mooring).
+    bool update_boat(VehicleRuntime &v, world::WorldAsset &a, const VehicleDefinition &d, float scale,
+                     const VehicleInput &controls, bool driving, float dt, const world::VerdaRegion &r);
+    std::unordered_map<std::string, boats::Boat> boats_;
+    float sea_time_{0};
     // The vehicle (index) whose body the footprint at `p` reaches, other than `self`; -1 none.
     int vehicle_hit(const world::VerdaRegion &r, Vector3 p, float yaw, const VehicleDefinition &d, float scale,
                     std::string_view self) const;
@@ -180,6 +229,7 @@ class VehicleSystem {
     VehicleInput input_{};
     std::unordered_set<std::string> kinematic_;
     std::unordered_set<std::string> held_;
+    std::unordered_set<std::string> boardable_;
     std::function<bool(std::string_view, Vector3, Vector3, float)> barrier_;
     std::function<float(Vector3, float)> surface_;
 };

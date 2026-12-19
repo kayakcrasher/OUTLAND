@@ -54,6 +54,27 @@ std::optional<Call> Phone::choose(const PhoneContext& c) const {
         return Call{dario, "dario_family", {
             "Welcome to the family, properly this time. The boys like you.",
             "Sunday, chapel, half nine. They'll want to shake your hand on the steps."}, c.chapel, "the Baptist chapel"};
+    // How the work is going: Ron hears everything sooner or later.
+    if (c.pizza_grade >= 2 && fresh("ron_pizza"))
+        return Call{ron, "ron_pizza", {
+            "Rapidulo, they tell me! The ladies at church all order from Picolando now, hoping it's you at the door.",
+            "Bring me a Margerita one of these nights. I'll pay! ...Mostly."}, std::nullopt, ""};
+    if (c.truck_grade >= 2 && !c.trucker && fresh("ron_haul"))
+        return Call{ron, "ron_haul", {
+            "Tomaso Rado at the depot says you never bring a load in late. Rado! He never says anything nice about anybody.",
+            "Honest work, honest miles. That's the Verdan way, nevo."}, std::nullopt, ""};
+    if (c.trucker && fresh("ron_brotherhood"))
+        return Call{ron, "ron_brotherhood", {
+            "The brotherhood, eh? Good. Work is dignity - and loyalty goes both ways.",
+            "If the company forgets that, you remind them. Politely. The first time."}, std::nullopt, ""};
+    if (c.task_force && fresh("ron_task_force"))
+        return Call{ron, "ron_task_force", {
+            "The Gang Task Force. I heard. I'm proud of you - and I'm worried sick.",
+            "Wear the vest. And nevo... Dario's boys are still family, whatever they've done. Remember that."}, std::nullopt, ""};
+    if (c.homes >= 2 && fresh("ron_landlord"))
+        return Call{ron, "ron_landlord", {
+            "Two homes! When I was your age I had a bicycle with one pedal.",
+            "Be a fair landlord. Fix things when they break, and don't put the rent up at Christmas."}, std::nullopt, ""};
     if (c.played > 1800 && fresh("ron_soup"))
         return Call{ron, "ron_soup", {
             "Did you eat today? You sound thin. You can sound thin, I know these things.",

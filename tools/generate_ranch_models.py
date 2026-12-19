@@ -715,11 +715,57 @@ def feed_bunk():
 
 
 # --------------------------------------------------------------------------- outputs
+# --------------------------------------------------------------------------- the boat and car trailer
+# game::towing (keep in step): the coupler's ball 4.6 m ahead of the trailer's centre, .5 m up;
+# the tandem's middle 1.0 m behind the centre; the deck's top .74 m up, z -3.6..3.2.
+TOW_COUPLER = 4.6
+TOW_AXLES = (-.55, -1.45)
+TOW_DECK = .74
+TRAILER_GREEN = (18, 112, 62, 255)
+CARPET = (60, 66, 84, 255)
+TREAD = (150, 154, 158, 255)
+
+
+def trailer_tow():
+    """Verda Rimorko: a tandem-axle trailer for the back of a pickup - a steel treadplate deck
+    with two carpeted bunks for a boat's keel, a winch post with a bow stop at the front, ramps
+    stowed upright at the back for driving a car up. The A-frame tongue ends in the coupler on a
+    jack stand. Origin at the deck's middle at ground level; the coupler toward +Z."""
+    m = Mesh()
+    z0, z1 = -3.6, 3.2
+    m.box(-1.15, 1.15, TOW_DECK - .1, TOW_DECK, z0, z1, TREAD)                         # the deck
+    for side in (-1, 1):
+        m.box(side * 1.05, side * 1.2, .45, TOW_DECK + .02, z0, z1, TRAILER_GREEN)      # side beams
+        m.box(min(side * .38, side * .52), max(side * .38, side * .52), TOW_DECK, .9, z0 + .2, z1 - .8, CARPET)  # bunks
+        for z in TOW_AXLES:
+            m.wheel(side * .95, .34, z, .34, .22)
+        m.box(min(side * .8, side * 1.12), max(side * .8, side * 1.12), .66, .7, TOW_AXLES[1] - .5, TOW_AXLES[0] + .5, DARK)  # spring hangers
+        m.box(min(side * .72, side * 1.1), max(side * .72, side * 1.1), TOW_DECK, 1.55, z0 - .06, z0 + .02, ALU_DARK)  # ramps, stowed
+        m.box(min(side * 1.0, side * 1.18), max(side * 1.0, side * 1.18), .5, .62, z0 - .08, z0, TAIL)          # tail lights
+        for z in (z0 + .3, 0, z1 - .3):
+            m.box(min(side * 1.2, side * 1.23), max(side * 1.2, side * 1.23), .55, .63, z - .06, z + .06, AMBER)  # markers
+    m.box(-1.0, 1.0, .42, .5, z0 - .1, z0 + .1, DARK)                                     # rear cross member
+    for x in (-.55, .55):
+        m.box(x - .05, x + .05, .32, .4, TOW_AXLES[1] - .3, TOW_AXLES[0] + .3, DARK)    # axle beams (seen from below)
+    # The tongue: an A-frame from the deck's front corners to the coupler, the jack, the winch post.
+    for side in (-1, 1):
+        m.tube((side * 1.05, .55, z1), (side * .08, .52, TOW_COUPLER - .25), .06, TRAILER_GREEN)
+    m.box(-.1, .1, .45, .6, TOW_COUPLER - .45, TOW_COUPLER + .05, DARK)                 # coupler
+    m.box(-.07, .07, .58, .66, TOW_COUPLER - .12, TOW_COUPLER + .02, CHROME)
+    m.box(.2, .3, .08, .8, TOW_COUPLER - 1.0, TOW_COUPLER - .9, DARK)                    # jack stand
+    m.box(.12, .38, .0, .08, TOW_COUPLER - 1.1, TOW_COUPLER - .8, BLACK)
+    m.box(-.08, .08, TOW_DECK, 1.55, z1 - .5, z1 - .35, TRAILER_GREEN)                   # winch post
+    m.box(-.25, .25, 1.15, 1.4, z1 - .38, z1 - .2, BLACK)                                # winch drum
+    m.box(-.2, .2, 1.45, 1.65, z1 - .66, z1 - .5, CARPET)                                 # bow stop
+    return m
+
+
 VEHICLE_MODELS = [
     ("sxs_body.glb", side_by_side),
     ("semi_body.glb", semi_tractor),
     ("trailer_box.glb", trailer_box),
     ("trailer_cattle.glb", trailer_cattle),
+    ("trailer_tow.glb", trailer_tow),
 ]
 GEAR_MODELS = [
     ("cow_hereford.glb", lambda: cow((150, 62, 34, 255), (238, 232, 220, 255), (236, 230, 218, 255))),

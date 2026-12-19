@@ -82,6 +82,26 @@ int main() {
     for (int i = 0; i < 2000; ++i) busy.update(1, c);
     check(!busy.on_call(), "it waits while the player is busy");
 
+    // How the work is going: Ron rings about the career, each once.
+    {
+        PhoneContext w;
+        Phone ron;
+        check(!ron.choose(w), "no work yet, nothing to say");
+        w.pizza_grade = 2;
+        auto work = ron.choose(w);
+        check(work && work->topic == "ron_pizza" && work->caller == "Uncle Ron", "a Rapidulo at Picolando");
+        ron.set_done({"ron_pizza"});
+        w.truck_grade = 2;
+        check(ron.choose(w) && ron.choose(w)->topic == "ron_haul", "a good word from the depot");
+        w.trucker = true;
+        check(ron.choose(w) && ron.choose(w)->topic == "ron_brotherhood", "a brother doesn't hear about the depot's praise, but the brotherhood");
+        ron.set_done({"ron_pizza", "ron_brotherhood"});
+        w.homes = 2;
+        check(ron.choose(w) && ron.choose(w)->topic == "ron_landlord", "a landlord");
+        w.task_force = true;
+        check(ron.choose(w) && ron.choose(w)->topic == "ron_task_force", "the task force comes first");
+    }
+
     if (failures == 0) std::cout << "phone ok\n";
     return failures == 0 ? 0 : 1;
 }

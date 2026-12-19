@@ -17,8 +17,32 @@
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Ballparks.hpp"
+#include "outland/world/Picolando.hpp"
+#include <vector>
 
 namespace outland::world::foliage {
+namespace {
+// Picolando's paved fronts (civic/pizzeria_forecourt.glb, placed at the bounds' centre): found once.
+bool on_picolando_front(const VerdaRegion& region,float x,float z) {
+    struct Front { Vector3 at; float c, s; };
+    static const VerdaRegion* seen=nullptr;static std::vector<Front> fronts;
+    if(seen!=&region) {
+        seen=&region;fronts.clear();
+        for(const auto& town:region.settlements())
+            for(const auto& asset:town.assets)
+                if(asset.model_path==picolando::forecourt)
+                    fronts.push_back({asset.position,std::cos(asset.rotation_y*DEG2RAD),std::sin(asset.rotation_y*DEG2RAD)});
+    }
+    const float half_x=picolando::forecourt_half_x+.3F,half_z=(picolando::forecourt_z1-picolando::forecourt_z0)*.5F+.3F;
+    for(const auto& f:fronts) {
+        const float dx=x-f.at.x,dz=z-f.at.z;
+        const float lx=dx*f.c-dz*f.s,lz=dx*f.s+dz*f.c;
+        if(std::abs(lx)<half_x && std::abs(lz)<half_z) return true;
+    }
+    return false;
+}
+}
+
 
 namespace {
 
@@ -365,8 +389,9 @@ void FoliageSystem::draw(
                 ++evaluations_;
                 bool allowed=!physics::WorldCollision::blocked({world_x,0,world_z},region,.35F);
                 if(allowed && (highways::paved_ground(world_x,world_z) || highways::network(region).on_apron(world_x,world_z))) allowed=false;   // a gore, a roundabout, a drive-in's apron
-                if(allowed && region.coastal_layout() && layout::on_quay(world_x,world_z)) allowed=false;   // Porto Luma's concrete quay
+                if(allowed && region.coastal_layout() && (layout::on_quay(world_x,world_z) || layout::on_suda_quay(world_x,world_z))) allowed=false;   // the quays' stone and concrete
                 if(allowed && !terrain::TerrainEdits::grassy(world_x,world_z)) allowed=false;   // painted bare in the builder
+                if(allowed && on_picolando_front(region,world_x,world_z)) allowed=false;   // a pizzeria's paved front
                 if(allowed && terrain::TerrainHeight::coastal_layout())   // a ballpark's mown field and its car park
                     for(const auto& park:ballpark::parks) if(ballpark::footprint_distance(park,world_x,world_z)<1) {allowed=false;break;}
                 if(allowed) for(const auto& town:region.settlements()) {

@@ -44,7 +44,7 @@ private:
             p.hold==q.hold && p.style==q.style && p.aim_pitch==q.aim_pitch && p.crouch==q.crouch && p.stock==q.stock &&
             p.support==q.support && p.seated==q.seated && p.ride==q.ride && p.lap==q.lap && p.skydive==q.skydive && p.hang==q.hang && p.body_pitch==q.body_pitch &&
             p.body_roll==q.body_roll && p.hands_up==q.hands_up && p.cuffed==q.cuffed && p.downed==q.downed &&
-            p.play==q.play && p.play_phase==q.play_phase;
+            p.play==q.play && p.play_phase==q.play_phase && p.reel==q.reel && p.reeling==q.reeling;
     }
     std::unordered_map<const Model*,PoseKey> last_pose_;
     const CharacterRegistry& registry_;

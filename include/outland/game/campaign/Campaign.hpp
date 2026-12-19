@@ -42,7 +42,8 @@ struct CampaignState {
     std::string ron_truck;            // Uncle Ron's pickup (vehicle id)
     // Uncle Ron and the player's choices.
     bool heard_trucker{false}, heard_cop{false}, heard_gang{false};   // he has had his say about each
-    bool picked_up{false};            // he came for the player at the prison gate (once only)
+    bool picked_up{false};            // he has come for the player at the prison gate (he comes every time)
+    bool dario_picked_up{false};      // Uncle Dario has, for La Verda Mano's own
     bool ultimatum{false};            // "leave the gang, or leave my house"
     float ultimatum_left{0};          // seconds of play before he means it
     bool kicked_out{false};           // he meant it: the house is no longer the player's
@@ -111,8 +112,15 @@ public:
     static const std::vector<Line>& idle_lines(Path path, bool kicked_out);
     // His say on a road the player has just taken (once each).
     static const std::vector<Line>& reaction_lines(Path path);
-    // At the prison gate (the one time he comes): the ultimatum if the player runs with a gang.
-    static const std::vector<Line>& pickup_lines(bool gang);
+    // At the prison gate: Uncle Ron comes for the player every time (the first time, or again).
+    static const std::vector<Line>& pickup_lines(bool again);
+    // Ron, the next time he sees a nephew a gang collected from prison: the ultimatum.
+    static const std::vector<Line>& ultimatum_lines();
+    // Uncle Dario at the gate (La Verda Mano's own); a crew's driver for any other gang (`crew`:
+    // whose, as the speaker).
+    static constexpr const char* brother_name = "Uncle Dario";
+    static const std::vector<Line>& dario_pickup_lines(bool again);
+    static std::vector<Line> crew_pickup_lines(const char* crew);
     // The ultimatum ran out; and the player who left the gang after all.
     static const std::vector<Line>& kicked_out_lines();
     static const std::vector<Line>& welcome_back_lines();

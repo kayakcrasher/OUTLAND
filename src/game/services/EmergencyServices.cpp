@@ -329,6 +329,21 @@ void EmergencyServices::after_suspect(Unit& u, const ServicesFrame& frame, vehic
             if (distance < u.gap - 1) { u.gap = distance; u.stalled = 0; }
             else u.stalled += frame.dt;
             if (distance > 80 || (u.stalled > 4 && distance > 16)) { dispatch(u, them.position, true, cars); break; }
+            {
+                // A police car pulls a driver over from behind: one that has got ahead of them (or
+                // met them head on) swings round to their tail first, not stopping across their nose
+                // in the lane. (u.unseen counts how long it's been at it: after 8 s it settles for
+                // where it is.)
+                const Vector3 forward{std::sin(a), 0, std::cos(a)};
+                const float ahead = (car.position.x - them.position.x) * forward.x + (car.position.z - them.position.z) * forward.z;
+                if (ahead > -2 && distance < 30 && u.unseen < 8) {
+                    u.unseen += frame.dt;
+                    u.scene = 0;
+                    const Vector3 tail{them.position.x - forward.x * 11, them.position.y, them.position.z - forward.z * 11};
+                    chase(u, cars, tail, Vector3{}, frame.dt);
+                    break;
+                }
+            }
             // On their bumper for a couple of seconds and they pull over.
             u.scene = distance < 14 ? u.scene + frame.dt : std::max(0.0F, u.scene - frame.dt);
             if (u.scene > 2.0F || (distance < 16 && std::abs(them.speed) < 1)) {
@@ -375,7 +390,25 @@ std::string EmergencyServices::character(bool police) {
 void EmergencyServices::dispatch(Unit& u, Vector3 target, bool siren, vehicles::VehicleSystem& cars) {
     const int v = cars.find(u.vehicle);
     if (v < 0) { u.state = UnitState::Out; return; }
-    u.route = roads_.route(cars.vehicles()[static_cast<std::size_t>(v)].position, target);
+    const auto& car = cars.vehicles()[static_cast<std::size_t>(v)];
+    u.route = roads_.route(car.position, target);
+    // Leaving its bay (the HQ garage's, a station's): straight out past the doorway first, not
+    // turning for the road between the piers.
+    if (std::hypot(car.position.x - u.home.x, car.position.z - u.home.z) < 4 && u.route.points.size() >= 2) {
+        const Vector3 forward = vehicles::VehicleSystem::world_point({0, 0, 1}, {}, car.yaw);
+        const Vector3 out{car.position.x + forward.x * 9, 0, car.position.z + forward.z * 9};
+        u.route.points.insert(u.route.points.begin() + 1, out);
+        u.route.lane.insert(u.route.lane.begin(), 0.0F);
+        // Out of a shared garage (the HQ's) one at a time: side by side they turned into each other.
+        u.hold = 0;
+        for (const auto& other : units_) {
+            if (&other == &u || other.state != UnitState::Responding || other.hold < 0) continue;
+            const int o = cars.find(other.vehicle);
+            if (o < 0 || std::hypot(other.home.x - u.home.x, other.home.z - u.home.z) > 15) continue;
+            const Vector3 at = cars.vehicles()[static_cast<std::size_t>(o)].position;
+            if (std::hypot(at.x - other.home.x, at.z - other.home.z) < 20) u.hold = std::max(u.hold, other.hold + 3.0F);
+        }
+    }
     u.progress = u.stuck = u.reverse = u.scene = u.unseen = 0;
     u.attempts = 0;
     u.replan = 3;
@@ -426,6 +459,13 @@ bool EmergencyServices::homeward(Unit& u, const ServicesFrame& frame, vehicles::
 
 bool EmergencyServices::drive(Unit& u, vehicles::VehicleSystem& cars, float dt) {
     if (!u.route.complete || u.route.points.size() < 2) return true;
+    if (u.hold > 0) {
+        u.hold -= dt;
+        vehicles::VehicleInput wait;
+        wait.parking = true;
+        cars.set_autopilot(u.vehicle, wait);
+        return false;
+    }
     ai::steer_along(u.route, u.progress, u.stuck, u.reverse, u.attempts, u.vehicle, cars, dt,
                     u.siren ? 21.0F : 14.0F, u.siren ? 9.0F : 7.0F);
     return u.route.length - u.progress < 6 || u.attempts > 6;
@@ -448,8 +488,11 @@ void EmergencyServices::chase(Unit& u, vehicles::VehicleSystem& cars, Vector3 ta
     const float error = std::remainder(want - car.yaw, 360.0F);
     input.steer = std::clamp(error / 20.0F, -1.0F, 1.0F);
     const float distance = flat(car.position, target);
-    float limit = std::clamp(distance * .9F, 5.0F, 28.0F);
-    if (std::abs(error) > 60) limit = std::min(limit, 7.0F);
+    // Up close it keeps pace with the suspect (and a little more, to close and ram), rather than
+    // easing off and dropping back; far off, flat out.
+    const float pace = std::hypot(velocity.x, velocity.z);
+    float limit = std::clamp(std::max(distance * .9F, pace + 4.0F), 5.0F, 34.0F);
+    if (std::abs(error) > 60) limit = std::min(limit, std::max(9.0F, pace * .6F));
     if (limit > 1 && std::abs(car.speed) < .3F) u.stuck += dt;
     else u.stuck = 0;
     if (u.stuck > 1.5F) { u.stuck = 0; u.reverse = 1.0F; }
@@ -531,22 +574,31 @@ void EmergencyServices::police(Unit& u, const ServicesFrame& frame, vehicles::Ve
         case UnitState::Responding: {
             u.unseen = visible ? 0 : u.unseen + frame.dt;
             const Vector3 target = visible ? frame.player : frame.last_known;
-            if (frame.player_driving && visible && distance < 90) { u.state = UnitState::Pursuit; return; }
+            // Seen: after them - in a car, or running off on foot further away than the crew would walk.
+            const bool running = std::hypot(frame.player_velocity.x, frame.player_velocity.z) > 3.0F;
+            if (visible && (frame.player_driving ? distance < 140 : running && distance > 40 && distance < 90)) { u.state = UnitState::Pursuit; u.unseen = 0; return; }
             u.replan -= frame.dt;
             if (u.replan <= 0 && flat(target, u.target) > 25) dispatch(u, target, true, cars);
             const bool done = drive(u, cars, frame.dt);
-            if ((!frame.player_driving && visible && distance < 40) || done || flat(car.position, target) < 18) {
+            if (!frame.player_driving && visible && distance < 40) {
                 halt(u, cars);
                 u.state = UnitState::OnScene;
                 u.scene = 0;
                 crew_out(u, 2, true, frame.wanted >= 2, cars, region, npcs);
+            } else if (done || flat(car.position, target) < 18) {
+                // At the last place they were seen and no sign of them: search the streets round
+                // about (a new point each time, cars spread out) rather than parking up and
+                // standing about in the road.
+                const float a = static_cast<float>(++u.search) * 2.4F + static_cast<float>(u.vehicle.size()) * .7F;
+                const float r = 45.0F + static_cast<float>(u.search % 3) * 25.0F;
+                dispatch(u, {frame.last_known.x + std::sin(a) * r, frame.last_known.y, frame.last_known.z + std::cos(a) * r}, true, cars);
             }
             break;
         }
         case UnitState::Pursuit:
             u.unseen = visible ? 0 : u.unseen + frame.dt;
-            if (u.unseen > 5) { dispatch(u, frame.last_known, true, cars); break; }
-            if (!frame.player_driving && distance < 40) {
+            if (u.unseen > 8) { dispatch(u, frame.last_known, true, cars); break; }
+            if (!frame.player_driving && distance < 30) {
                 halt(u, cars);
                 u.state = UnitState::OnScene;
                 u.scene = 0;
@@ -559,7 +611,7 @@ void EmergencyServices::police(Unit& u, const ServicesFrame& frame, vehicles::Ve
             halt(u, cars);
             u.scene += frame.dt;
             const bool gone = frame.player_driving && distance > 20;
-            const bool lost = !visible && u.scene > 30;
+            const bool lost = !visible && u.scene > 12;
             if (gone || lost) {
                 if (crew_back(u, cars, npcs, frame.dt, false)) {
                     if (gone && visible) u.state = UnitState::Pursuit;
@@ -794,22 +846,47 @@ void draw_light_bars(const EmergencyServices& services, const vehicles::VehicleS
         if (v < 0) continue;
         const auto& car = cars.vehicles()[static_cast<std::size_t>(v)];
         if (flat(car.position, camera) > 350) continue;
-        const bool police = u.kind != UnitKind::Ambulance;
-        const Color left = RED, right = police ? Color{40, 110, 255, 255} : Color{255, 170, 30, 255};
-        const float y = police ? 1.6F : 1.98F, z = police ? -.1F : 1.8F;
+        if (u.kind == UnitKind::Ambulance) {draw_ambulance_lights(car.position, car.yaw, v, camera, time); continue;}
+        const Color left = RED, right{40, 110, 255, 255};
         const bool phase = std::fmod(time * 3.0F + static_cast<float>(v) * .37F, 1.0F) < .5F;
         for (const float side : {1.0F, -1.0F}) {
             const bool on = (side > 0) == phase;
             const Color c = side > 0 ? left : right;
-            const Vector3 p = vehicles::VehicleSystem::world_point({side * .42F, y, z}, car.position, car.yaw);
+            const Vector3 p = vehicles::VehicleSystem::world_point({side * .42F, 1.6F, -.1F}, car.position, car.yaw);
             DrawSphere(p, on ? .13F : .07F, on ? c : Fade(c, .5F));
             if (on) DrawSphere(p, .45F, Fade(c, .28F));
         }
-        if (!police) // the box's red corner lamps flash too
-            for (const float side : {1.0F, -1.0F}) {
-                const Vector3 p = vehicles::VehicleSystem::world_point({side * .9F, 2.6F, 1.12F}, car.position, car.yaw);
-                if (phase == (side < 0)) DrawSphere(p, .3F, Fade(RED, .35F));
-            }
+    }
+}
+
+void draw_ambulance_lights(Vector3 position, float yaw, int seed, Vector3 camera, float time) {
+    if (flat(position, camera) > 350) return;
+    const auto at = [&](float x, float y, float z) { return vehicles::VehicleSystem::world_point({x, y, z}, position, yaw); };
+    const auto lamp = [&](Vector3 p, Color c, bool on, float size, float glow) {
+        DrawSphere(p, on ? size : size * .55F, on ? c : Fade(c, .45F));
+        if (on) DrawSphere(p, glow, Fade(c, .26F));
+    };
+    const Color red{235, 30, 30, 255}, white{255, 250, 236, 255}, amber{255, 160, 30, 255};
+    // Two beats a second, each side flashing four times in its half (the European quad flash).
+    const float cycle = std::fmod(time * 1.6F + static_cast<float>(seed) * .37F, 1.0F);
+    const bool left_half = cycle < .5F;
+    const bool flash = std::fmod(cycle * 8, 1.0F) < .55F;
+    // The bar over the cab: red at the ends, white in the middle, the halves taking turns.
+    for (const float side : {1.0F, -1.0F}) {
+        const bool on = (side > 0) == left_half && flash;
+        lamp(at(side * .62F, 1.98F, 1.8F), red, on, .13F, .5F);
+        lamp(at(side * .22F, 1.98F, 1.8F), white, (side > 0) != left_half && flash, .1F, .35F);
+    }
+    // The box's top corners, front and back: diagonal pairs in turn, slower than the bar.
+    const bool diagonal = std::fmod(time * 2.2F + static_cast<float>(seed) * .21F, 1.0F) < .5F;
+    for (const float side : {1.0F, -1.0F})
+        for (const float end : {1.12F, -2.95F})
+            lamp(at(side * .98F, 2.58F, end), red, ((side > 0) == (end > 0)) == diagonal, .14F, .55F);
+    // Amber flashers along the box's sides, and the grille's white wig-wags.
+    const bool slow = std::fmod(time * 1.3F + static_cast<float>(seed) * .13F, 1.0F) < .5F;
+    for (const float side : {1.0F, -1.0F}) {
+        lamp(at(side * 1.12F, 2.15F, -.9F), amber, slow == (side > 0), .1F, .32F);
+        lamp(at(side * .38F, .86F, 3.0F), white, left_half == (side < 0) && flash, .11F, .4F);
     }
 }
 

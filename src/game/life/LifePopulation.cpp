@@ -3,6 +3,7 @@
 #include "outland/characters/CharacterRegistry.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/MountainRoad.hpp"
+#include "outland/world/Picolando.hpp"
 #include "outland/world/SovagejoCounty.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
@@ -182,16 +183,29 @@ void build_places(Island& island,const world::VerdaRegion& region) {
             if(retagged || marker.purpose==world::BuildingPurpose::Vacant) continue;
             Place place;place.id=marker.id;place.building_id=marker.id;place.settlement=static_cast<int>(s);
             // A marker just inside a model building (an Armilejo gun shop, say) notes that building's
-            // id, so what kind of shop it is can be told from the model (game::economy).
+            // id, so what kind of shop it is can be told from the model (game::economy). The
+            // smallest model round it is the building (not the quay or the pavement it stands on).
+            float smallest=std::numeric_limits<float>::max();
             for(const auto& model:owner.assets) {
                 if(model.model_path.find("/city/")==std::string::npos || !model.vehicle.definition.empty()) continue;
                 const float a=model.rotation_y*DEG2RAD,dx=marker.position.x-model.position.x,dz=marker.position.z-model.position.z;
                 const float lx=dx*std::cos(a)-dz*std::sin(a),lz=dx*std::sin(a)+dz*std::cos(a);
-                if(std::abs(lx)<=model.size.x/2 && std::abs(lz)<=model.size.z/2) {place.model_id=model.id;break;}
+                if(std::abs(lx)<=model.size.x/2 && std::abs(lz)<=model.size.z/2 && model.size.x*model.size.z<smallest) {
+                    place.model_id=model.id;smallest=model.size.x*model.size.z;
+                }
             }
             place.interior=marker.position;place.building_yaw=marker.rotation_y;place.building_size={3,3,3};
             place.door=door_position(marker.position,{0,0,0},marker.rotation_y,2.0F);
             place.kind=kind_of(marker.purpose);
+            // Picolando: the marker is just inside the door, but the place is the whole front room
+            // (11.5 x 4 m between the door and the counter) - eaters sit about it, not on the mat.
+            for(const auto& model:owner.assets) {
+                if(model.id!=place.model_id || !model.model_path.ends_with("civic/pizzeria.glb")) continue;
+                const float a=marker.rotation_y*DEG2RAD,in=world::picolando::dining_z-world::picolando::door.y;
+                place.interior={marker.position.x+std::sin(a)*in,marker.position.y,marker.position.z+std::cos(a)*in};
+                place.building_size=world::picolando::dining_size;
+                break;
+            }
             // The marker in Registaro de Verda's hall: the whole hall (24 x 22 m behind the portico)
             // is the workplace, and the island's parliament keeps a full house.
             for(const auto& seat:owner.assets) {
@@ -423,11 +437,12 @@ void assign_cars(Island& island,const world::VerdaRegion& region) {
         for(const auto& marker:town.gameplay_markers)
             if(marker.type==world::GameplayMarkerType::VehicleSpawn && marker.enabled && marker.id.find("_donor_")==std::string::npos && marker.id.find("_forsale_")==std::string::npos && marker.id.find("_garage_")==std::string::npos && marker.id.find("vehicle_spawn_bus_")==std::string::npos &&
                marker.id.find("vehicle_spawn_police_")==std::string::npos && marker.id.find("vehicle_spawn_ambulance_")==std::string::npos &&
-               marker.id.find("vehicle_spawn_pizza_")==std::string::npos &&
-               marker.id!=WalkingMan::car_marker) // donors never run, the car lot's are for sale; buses are the line's, patrol cars and ambulances the services', Picolando's cars the pizzerias', Paul Acosta's car his
+               marker.id.find("vehicle_spawn_pizza_")==std::string::npos && marker.id.find("vehicle_spawn_semi_")==std::string::npos &&
+               marker.id!=WalkingMan::car_marker) // donors never run, the car lot's are for sale; buses are the line's, patrol cars and ambulances the services', Picolando's cars the pizzerias', Paul Acosta's car his;
+                                                  // the big rigs are Verda Transporto's, the brotherhood's and the freight runs' (a trucker sent to drive one isn't stealing it)
                 parked.push_back({"vehicle_marker_"+town.id+"_"+marker.id,-1,-1,marker.position,marker.rotation_y});
         for(const auto& asset:town.assets)
-            if(!asset.vehicle.definition.empty() && asset.vehicle.marker.empty() && asset.vehicle.enabled && !asset.vehicle.destroyed)
+            if(!asset.vehicle.definition.empty() && asset.vehicle.definition!="semi" && asset.vehicle.marker.empty() && asset.vehicle.enabled && !asset.vehicle.destroyed)
                 parked.push_back({asset.id,-1,-1,asset.vehicle.home,asset.vehicle.home_yaw});
     }
     std::sort(parked.begin(),parked.end(),[](const Car& a,const Car& b){return a.vehicle<b.vehicle;});

@@ -354,11 +354,15 @@ void BusLine::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         // Ease to a stop with the nose a couple of metres short of them.
         if (bus.blocked) limit = std::min(limit, std::sqrt(2 * config_.brake * std::max(0.0F, nearest - 8.5F)));
         if (bus.dwell > 0) {
-            bus.dwell -= dt;
+            // The player beside it at the stop: the driver holds the doors (up to half a minute more).
+            const bool waiting_for_you = !bus.player && flat(bus.position, player) < 12 && bus.held < 30;
+            if (waiting_for_you && bus.dwell < 1) bus.held += dt;
+            else bus.dwell -= dt;
             limit = 0;
             if (bus.dwell <= 0) bus.next_stop = (bus.next_stop + 1) % static_cast<int>(stops_.size());
         } else if (to_stop < .6F && bus.speed < .4F) {
             bus.dwell = config_.dwell;
+            bus.held = 0;
             call_at(bus, bus.next_stop);
         }
         // Throttle and brakes; harder braking when something is close.

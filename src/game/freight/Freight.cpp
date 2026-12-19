@@ -3,7 +3,9 @@
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/game/ranch/Ranches.hpp"
 #include "outland/game/transit/BusLine.hpp"
+#include "outland/game/towing/Towing.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
+#include "outland/world/BoatRamps.hpp"
 #include "outland/world/Ranches.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -15,7 +17,6 @@
 namespace outland::game::freight {
 namespace {
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
-float terrain(Vector3 p) { return world::terrain::TerrainHeight::sample(p.x, p.z); }
 constexpr float front_axle = 2.36F, rear_axle = -2.0F;
 // The stop's place on the loop: the rig's centre this far past the stop point puts the trailer's
 // middle beside it (the chute).
@@ -205,6 +206,58 @@ bool Freight::build(const world::VerdaRegion& region, const vehicles::VehicleSys
     return !rigs_.empty();
 }
 
+int Freight::add_haulers(world::VerdaRegion& region, vehicles::VehicleSystem& cars, const characters::CharacterRegistry* characters,
+                         std::uint64_t seed) {
+    if (!region.coastal_layout()) return 0;
+    const world::roads::RoadGraph graph(region);
+    std::vector<FreightStop> at_ramp;
+    for (const auto& r : world::boat_ramps::ramps) {
+        if (!r.road) continue;
+        FreightStop s;
+        s.name = std::string(r.name);
+        s.point = graph.nearest(r.top()).point;
+        s.ranch = stop_ramp;
+        at_ramp.push_back(s);
+    }
+    if (at_ramp.size() < 2) return 0;
+    FreightStop city;
+    city.name = "Verda";
+    city.point = graph.nearest({0, 0, 84}).point;
+    std::vector<std::string> people;
+    if (characters)
+        for (const auto* d : characters->pool(characters::CharacterPool::Civilian))
+            if (d->id.find("police") == std::string::npos) people.push_back(d->id);
+    // Four runs: Suda and Porto Luma; Espera Strando, the city and Suda; Porto Luma and Espera Strando;
+    // Roka and the city.
+    const std::size_t n = at_ramp.size();
+    const std::vector<std::vector<FreightStop>> runs{
+        {at_ramp[2 % n], at_ramp[1 % n]},
+        {at_ramp[0], city, at_ramp[2 % n]},
+        {at_ramp[1 % n], at_ramp[0]},
+        {at_ramp[3 % n], city},
+    };
+    const char* boats[]{"boat_dinghy", "boat_rowing", "boat_dinghy", "boat_rowing"};
+    int made = 0;
+    for (std::size_t k = 0; k < runs.size(); ++k) {
+        Rig rig;
+        if (!lay_loop(graph, runs[k], rig, reversals_)) continue;
+        const Vector3 start = rig.loop.points.front();
+        if (!cars.spawn(region, start, 0, "truck")) continue;
+        rig.vehicle = cars.last_spawned();
+        if (auto* a = cars.asset(region, rig.vehicle)) a->vehicle.marker = "hauler_" + rig.vehicle;   // (island life leaves it be)
+        rig.driver = people.empty() ? std::string() : people[(seed * 977 + k * 6151) % people.size()];
+        rig.trailer = towing::model;
+        rig.hauler = true;
+        const auto* d = cars.registry().find(boats[k]);
+        rig.cargo = d ? d->body : std::string();
+        rig.cargo_keel = d ? -d->body_offset : 0;
+        rig.first_stop = static_cast<int>(k % rig.stops.size());
+        rigs_.push_back(std::move(rig));
+        ++made;
+    }
+    return made;
+}
+
 void Freight::pose(const Rig& rig, float progress, Vector3& centre, float& yaw, float& steering) const {
     float front_yaw = 0;
     const Vector3 front = world::roads::route_point(rig.loop, wrap(rig, progress + front_axle), &front_yaw);
@@ -236,6 +289,7 @@ void Freight::stop(world::VerdaRegion& region, vehicles::VehicleSystem& cars) {
     for (auto& rig : rigs_) {
         cars.release(rig.vehicle);
         rig.running = false;
+        if (rig.hauler) { cars.remove(region, rig.vehicle); hitches_.erase(rig.vehicle); continue; }
         if (const auto* asset = cars.asset(region, rig.vehicle))
             if (!asset->vehicle.destroyed) cars.place(region, rig.vehicle, asset->vehicle.home, asset->vehicle.home_yaw);
         hitches_.erase(rig.vehicle);
@@ -253,6 +307,7 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         const auto* asset = cars.asset(region, rig.vehicle);
         if (!asset || asset->vehicle.destroyed || (taken && taken->id == rig.vehicle)) {
             cars.release(rig.vehicle);
+            cars.set_boardable(rig.vehicle, false);
             rig.running = false;
             continue;
         }
@@ -287,9 +342,16 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         if (npcs) for (const auto& actor : npcs->actors())
             if (actor.active && actor.state != characters::NpcState::Dead && !actor.hidden) look(actor.position, 2.0F);
         // Cars: a car parked at the kerb may stand a hand's width into the lane - the rig squeezes
-        // past; one stopped in the lane for long, it edges round.
-        for (const auto& other : cars.vehicles())
-            if (other.id != rig.vehicle && (rig.passing <= 0 || std::abs(other.speed) > .3F)) look(other.position, std::abs(other.speed) > .3F ? 2.0F : 1.7F);
+        // past; one stopped in the lane for long, it edges round - but never through the player's
+        // car, nor any car where the player can see it (a rig can't steer off its line: "edging
+        // round" passes through, which is only for a stalled car out of sight).
+        const bool watched = flat(player, rig.position) < 120;
+        for (const auto& other : cars.vehicles()) {
+            if (other.id == rig.vehicle) continue;
+            const bool moving = std::abs(other.speed) > .3F;
+            const bool mine = taken && taken->id == other.id;
+            if (rig.passing <= 0 || moving || mine || watched) look(other.position, moving || mine ? 2.0F : 1.7F);
+        }
         rig.blocked = nearest < 1e8F;
         rig.waited = rig.blocked && rig.speed < .3F ? rig.waited + dt : 0;
         if (rig.waited > 20) { rig.passing = 10; rig.waited = 0; }
@@ -305,7 +367,10 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         } else if (to_stop < .6F && rig.speed < .4F) {
             // Arrived: deliver, load or unload.
             const bool seen = flat(player, rig.position) < 160;
-            if (!rig.cattle) {
+            if (rig.hauler) {
+                rig.dwell = stop.ranch == stop_ramp ? 18.0F : 8.0F;
+                if (seen && stop.ranch == stop_ramp) say("A pickup pulls up at " + stop.name + " with a boat on its trailer");
+            } else if (!rig.cattle) {
                 rig.dwell = town_dwell;
                 ++rig.deliveries;
                 if (seen)
@@ -343,7 +408,11 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
         pose(rig, rig.progress, rig.position, rig.yaw, steering);
         if (!cars.glide(region, rig.vehicle, rig.position, rig.yaw, rig.speed, steering, dt)) {
             cars.release(rig.vehicle);
+            cars.set_boardable(rig.vehicle, false);
             rig.running = false;
+        } else {
+            // Stopped (held up, or at a stop): the cab door opens - the trucker can be pulled out.
+            cars.set_boardable(rig.vehicle, rig.speed < 1);
         }
     }
 }
@@ -351,15 +420,25 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
 void Freight::follow_trailers(const world::VerdaRegion& region, const vehicles::VehicleSystem& cars) {
     for (const auto& car : cars.vehicles()) {
         const auto* asset = cars.asset(region, car.id);
-        if (!asset || asset->vehicle.definition != "semi") continue;
+        if (!asset) continue;
+        const Rig* hauler = nullptr;
+        if (asset->vehicle.definition == "truck")
+            for (const auto& rig : rigs_) if (rig.hauler && rig.vehicle == car.id) hauler = &rig;
+        if (asset->vehicle.definition != "semi" && !hauler) continue;
         auto& hitch = hitches_[car.id];
         if (hitch.dropped) continue;          // left standing where it was dropped
-        if (hitch.model.empty()) hitch.model = car.id.find("cattle") != std::string::npos ? cattle_trailer : box_trailer;   // (the depot's stock rig too)
+        if (hitch.model.empty()) {
+            hitch.model = hauler ? hauler->trailer : car.id.find("cattle") != std::string::npos ? cattle_trailer : box_trailer;   // (the depot's stock rig too)
+            hitch.ball = hauler != nullptr;
+            if (hauler) { hitch.cargo = hauler->cargo; hitch.cargo_keel = hauler->cargo_keel; }
+        }
+        const float pin_to_axles = hitch.ball ? towing::coupler_to_axles : kingpin_to_axles;
         const float a = asset->rotation_y * DEG2RAD;
         const Vector3 forward{std::sin(a), 0, std::cos(a)};
-        hitch.kingpin = Vector3Add(asset->position, Vector3Scale(forward, fifth_wheel));
-        if (!hitch.placed || flat(hitch.kingpin, hitch.axles) > kingpin_to_axles + 4) {
-            hitch.axles = Vector3Subtract(hitch.kingpin, Vector3Scale(forward, kingpin_to_axles));
+        const auto* type = cars.definition(*asset);
+        hitch.kingpin = Vector3Add(asset->position, Vector3Scale(forward, hitch.ball && type ? towing::ball(type->length * type->world_scale()) : fifth_wheel));
+        if (!hitch.placed || flat(hitch.kingpin, hitch.axles) > pin_to_axles + 4) {
+            hitch.axles = Vector3Subtract(hitch.kingpin, Vector3Scale(forward, pin_to_axles));
             hitch.placed = true;
         }
         // The tandem trails the kingpin: it is pulled along the line between them.
@@ -374,8 +453,18 @@ void Freight::follow_trailers(const world::VerdaRegion& region, const vehicles::
                 const float a = std::copysign(limit, fold), c = std::cos(a), s = std::sin(a);
                 d = {forward.x * c - forward.z * s, 0, forward.x * s + forward.z * c};
             }
-            hitch.axles = {hitch.kingpin.x - d.x * kingpin_to_axles, 0, hitch.kingpin.z - d.z * kingpin_to_axles};
+            hitch.axles = {hitch.kingpin.x - d.x * pin_to_axles, 0, hitch.kingpin.z - d.z * pin_to_axles};
         }
+        // Both ends on what the tractor is driving on (a bridge deck, not the ground below it).
+        const float from = asset->position.y + 1.5F;
+        hitch.kingpin.y = cars.ground(hitch.kingpin, from);
+        hitch.axles.y = cars.ground(hitch.axles, from);
+        // A rig cutting a corner on a bridge swings its tandem out over the edge: the ground there
+        // is far below the deck, but the trailer is still riding on the deck (and the fifth wheel).
+        // Never tipped steeper than the steepest road, the fifth wheel never off the tractor.
+        hitch.kingpin.y = std::clamp(hitch.kingpin.y, asset->position.y - 1.0F, asset->position.y + 1.0F);
+        const float steepest = pin_to_axles * std::tan(max_trailer_pitch * DEG2RAD);
+        hitch.axles.y = std::clamp(hitch.axles.y, hitch.kingpin.y - steepest, hitch.kingpin.y + steepest);
     }
     std::erase_if(hitches_, [&](const auto& entry) { return cars.find(entry.first) < 0; });
 }
@@ -426,11 +515,14 @@ std::vector<TrailerPose> Freight::trailers() const {
         TrailerPose pose;
         pose.vehicle = id;
         pose.model = hitch.model;
-        const float front = terrain(hitch.kingpin), back = terrain(hitch.axles);
-        pose.centre = Vector3Subtract(hitch.kingpin, Vector3Scale(d, kingpin_to_centre));
-        pose.centre.y = (front + back) * .5F;
+        pose.cargo = hitch.cargo;
+        pose.cargo_keel = hitch.cargo_keel;
+        const float front = hitch.kingpin.y, back = hitch.axles.y;   // (follow_trailers: the surface under each end)
+        const float to_centre = hitch.ball ? towing::coupler : kingpin_to_centre, to_axles = hitch.ball ? towing::coupler_to_axles : kingpin_to_axles;
+        pose.centre = Vector3Subtract(hitch.kingpin, Vector3Scale(d, to_centre));
+        pose.centre.y = hitch.ball ? back + (front - back) * (to_axles - to_centre) / to_axles : (front + back) * .5F;
         pose.yaw = std::atan2(d.x, d.z) * RAD2DEG;
-        pose.pitch = std::atan2(front - back, kingpin_to_axles) * RAD2DEG;
+        pose.pitch = std::atan2(front - back, to_axles) * RAD2DEG;
         out.push_back(pose);
     }
     return out;

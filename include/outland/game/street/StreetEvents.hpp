@@ -10,7 +10,7 @@ namespace outland::world { class VerdaRegion; }
 namespace outland::game::ai { class BattleRoyaleBots; class BotDrivers; }
 namespace outland::game::vehicles { class VehicleSystem; }
 
-// Street events (Explore, off duty): small surprises that come up as the player roams the island,
+// Street events (Explore, a Policio officer off duty): small surprises that come up as the officer roams the island,
 // a few minutes apart, each on the compass with a card under the money.
 //
 // - MUGGING: a man robbing someone outside a shop or a house. Close in and he runs or pulls his

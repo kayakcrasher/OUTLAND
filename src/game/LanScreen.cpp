@@ -1,9 +1,11 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/GameMode.hpp"
 #include "outland/game/ai/CombatBot.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <algorithm>
 #include <vector>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::game {
 namespace {
@@ -41,10 +43,10 @@ LanScreen::Action LanScreen::update(int w, int h, const net::LanSession& lan) {
     const auto buffered = input::PointerEvents::presses();
     points.assign(buffered.begin(), buffered.end());
     std::unordered_set<int> current;
-    const int count = std::max(0, GetTouchPointCount());
+    const int count = std::max(0, outland::input::touch_count());
     for (int i = 0; i < count; ++i) {
-        const int id = GetTouchPointId(i);
-        if (id >= 0 && current.insert(id).second && buffered.empty() && !previous_.contains(id)) points.push_back(GetTouchPosition(i));
+        const int id = outland::input::touch_id(i);
+        if (id >= 0 && current.insert(id).second && buffered.empty() && !previous_.contains(id)) points.push_back(outland::input::touch_position(i));
     }
     if (buffered.empty() && count == 0 && previous_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) points.push_back(GetMousePosition());
     previous_ = std::move(current);
