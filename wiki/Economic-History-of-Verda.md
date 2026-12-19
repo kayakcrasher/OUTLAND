@@ -94,3 +94,15 @@ The service supports affordable mobility
 and participation in the national economy.
 
 See [[La Nacia Busservo|La-Nacia-Busservo]].
+
+## Freŝa and national food distribution
+
+Freŝa originated through private
+family enterprise before becoming
+nationalized with the willing
+agreement of its founding family.
+
+It continues to operate under its
+established commercial identity.
+
+See [[Freŝa|Fresha]].

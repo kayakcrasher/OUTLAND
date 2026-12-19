@@ -372,3 +372,28 @@ See [[Marnafto]] and
 - The standard bus fare is five kronoj.
 
 See [[La Nacia Busservo|La-Nacia-Busservo]].
+
+## Established Truckers' Brotherhood Lore
+
+- La Frateco de Kamionistoj remains a
+  legitimate occupational fraternity.
+- It promotes driver solidarity and
+  better compensation.
+- Its culture values toughness,
+  independence and practical business sense.
+- Its members may navigate legal grey areas.
+- It is distinct from the five regional
+  criminal brotherhoods.
+
+See [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]].
+
+## Established Freŝa History
+
+- Freŝa originated as a private,
+  family-founded grocery enterprise.
+- Its founding family willingly
+  accepted nationalization.
+- Freŝa is now a state-owned
+  supermarket chain.
+
+See [[Freŝa|Fresha]].

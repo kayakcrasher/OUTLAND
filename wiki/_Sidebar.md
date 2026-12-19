@@ -76,6 +76,7 @@
 - [[La Frateco de Kamionistoj|La-Frateco-de-Kamionistoj]]
 - [[Picolando]]
 - [[Marnafto]]
+- [[Freŝa|Fresha]]
 - [[La Nacia Busservo|La-Nacia-Busservo]]
 
 **Sports**

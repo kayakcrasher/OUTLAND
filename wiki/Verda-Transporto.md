@@ -68,3 +68,11 @@ Verda Transporto specializes in freight.
 National public bus transportation is
 documented separately under
 [[La Nacia Busservo|La-Nacia-Busservo]].
+
+## Supermarket distribution
+
+Verda Transporto supplies the
+national supermarket chain
+[[Freŝa|Fresha]], connecting its
+stores with domestic freight
+and imported goods.
