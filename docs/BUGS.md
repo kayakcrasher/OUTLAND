@@ -20,9 +20,9 @@ commit hash.
 - **Status:** open / in progress / fixed (commit)
 ```
 
-> **Which code the build runs:** the playtest build includes boats, marinas and the Suda Haveno
-> harbour, which are **not on `main` yet**. They live on branch `claude/nifty-bell-8bcuw9` (built on
-> `claude/charming-sagan-7n7ess`). File and line references below point at that branch.
+> **Which code the build runs:** boats, marinas and the Suda Haveno harbour have been on `main`
+> since 2026-12-19. BUG-001 to BUG-003 were filed against branch `claude/nifty-bell-8bcuw9`, so their
+> file and line references point at that branch. BUG-004 on are filed against `main`.
 
 ## Open
 
@@ -109,6 +109,92 @@ commit hash.
     or x = 340 turning west onto the quay lane, would stay clear. Or shift the terraces.
   - The quay is ~32 m below the town (pad 35 m up, quay sea_level + 3). Over ~170 m that's a ~19%
     straight grade, so a grid-aligned dog-leg or switchback may be needed.
+- **Status:** open
+
+### BUG-004 — Car sinks through the Espera Strando pier deck
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier (`beach/strando_pier.glb`), vehicles on structures
+- **Severity:** major
+- **What happens:** A red coupe driven onto the pier sits sunk into the boardwalk. Its wheels and lower
+  body are below the planks, and it rests tilted against the railing. Screenshot at MON 14:53.
+- **Expected:** Cars drive on the pier deck like on a road (or are kept off the pier), and never sink
+  into it.
+- **Repro steps:** Drive a car from Placo Strando onto the pier and stop on the deck.
+- **Notes:** Pic `bug-reports/pics/bug-004-espera-pier-car-sunk.jpg`. The pier is placed in
+  `espera_strando()` in `src/dev/VerdaWorldKit.cpp` (around line 4079; its deck is 0.6 m above its
+  origin) and built by `strando_pier()` in `tools/generate_city_kit.py`. Check whether vehicle wheels
+  use the deck mesh or only terrain/road height there. Related to the earlier car-sinks-at-lot-edge
+  bug (`bug-reports/2026-12-16-bug-session.md` #10).
+- **Status:** open
+
+### BUG-005 — Railing blocks the way from the Espera Strando pier to the marina: you have to hop it
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier and Boatejo Espera Strando (marina)
+- **Severity:** major (the marina can't be reached on foot without jumping)
+- **What happens:** The pier's white railing runs across the top of the gangway down to the marina,
+  like a closed gate. To reach the boats you have to jump over it. Screenshots at MON 14:17 and 14:21.
+- **Expected:** An opening in the pier railing where the gangway meets it, so you walk straight down
+  to the marina.
+- **Repro steps:** Walk out along the Espera Strando pier to the gangway that leads to the marina.
+- **Notes:** Pics `bug-reports/pics/bug-005-espera-pier-marina-gate.jpg` and
+  `bug-reports/pics/bug-005-espera-pier-gangway.jpg`. Marina: `marina_strando` in
+  `include/outland/world/Marina.hpp` (around line 95), model from `marina()` in
+  `tools/generate_city_kit.py`. Pier railings: `strando_pier()` in the same file (it takes a `gap`
+  argument, so the gap for the gangway may be in the wrong place or not passed).
+- **Status:** open
+
+### BUG-006 — Request: a fishing supply booth at the end of the Espera Strando pier
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** Espera Strando pier, shops, fishing
+- **Severity:** feature request
+- **What happens:** There is nowhere at the pier to buy fishing gear.
+- **Expected:** A small fishing supply store in a mini booth on the pier head, at the far end of the pier.
+- **Notes:** The pier head is 20 x 14 m, with a red-roofed shelter, benches and a life ring
+  (`docs/espera-strando.md`). Check what the existing fishing shops sell (`docs/fishing.md`) and the
+  shop system before adding one. Its sign text in Esperanto (`docs/esperanto-signage.md`).
+- **Status:** open
+
+### BUG-007 — Roundabout road surface shows dark patches and mismatched pieces (Porto Luma approach)
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** roads, the roundabout/junction on the approach to Porto Luma (Porto Luma sign and town ahead)
+- **Severity:** minor (visual)
+- **What happens:** In the junction, the asphalt is a patchwork: darker and lighter slabs overlap, with a
+  dark band and blotches in the middle, and the white edge line of one road runs straight across the
+  other road's surface. It reads as several road pieces stacked on top of each other, flickering or
+  fighting for the same spot. Screenshot at MON 09:58, heading SE.
+- **Expected:** One continuous road surface through the roundabout, one shade of asphalt, and edge lines
+  only along the outer kerbs.
+- **Notes:** Pic `bug-reports/pics/bug-007-porto-luma-junction-texture.jpg`. Probably overlapping road
+  pieces at the same height (z-fighting) where the highway approach meets the town roads. Codex re-shaped
+  the highway approaches (`align()` in `src/world/Highways.cpp`, commit da88f5b); check whether this
+  junction is one of them. Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades only.
+- **Status:** open
+
+### BUG-008 — Interchange needs a touch-up: blocky retaining walls and a rough join to the road
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** highway interchange embankments and walls (same trip as BUG-007, heading W)
+- **Severity:** minor (visual and driving feel)
+- **What happens:** Beside the road, the interchange's embankment is a row of pale concrete panels with
+  jagged, stepped tops and visible facets, like separate blocks pushed together. Further along, the grass
+  bank, the guardrail and the road don't meet cleanly. Screenshots at MON 09:46 and 09:47.
+- **Expected:** Player: "Touch it up and make it connect more smoothly." A continuous wall or bank with an
+  even top line, and the slip roads joining the road with a smooth curve and grade.
+- **Notes:** Pics `bug-reports/pics/bug-008-interchange-walls.jpg` and
+  `bug-reports/pics/bug-008-interchange-embankment.jpg`. The concrete banks came from "Interchanges look
+  solid: concrete banks, slope paving, true colours" (8839c95) and "Interchanges: no invisible wall at the
+  ring's embankment edge" (ad3b5f5). Interchange geometry: `src/world/roads/HighwayNetwork.cpp` and
+  `src/world/Highways.cpp`. Codex's version of the roads wins over other work (`AGENTS.md`), so a fix should
+  keep Codex's approach alignment.
 - **Status:** open
 
 ## Fixed
