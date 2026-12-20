@@ -1,3 +1,6 @@
+#ifdef OUTLAND_STAIRS
+#include "outland/game/stairs/Camera.hpp"
+#endif
 #include "outland/game/vehicles/Cabin.hpp"
 #include "outland/input/NativeTouch.hpp"
 #include "outland/platform/Runtime.hpp"
@@ -2585,6 +2588,9 @@ void Renderer::run() {
     camera.projection =
         CAMERA_PERSPECTIVE;
 
+#ifdef OUTLAND_STAIRS
+    game::stairs::Motion stair_motion;
+#endif
     constexpr float walk_speed =
         6.0F;
 
@@ -7415,6 +7421,11 @@ void Renderer::run() {
                     )
                 );
 
+#ifdef OUTLAND_STAIRS
+            if(player.grounded && !creator_flying && !swimming && !driving && !riding_now)
+                player.position=game::stairs::walk(player.position,desired_position,verda_region,stair_motion.remaining>0);
+            else
+#endif
             player.position = creator_flying ? desired_position :
                 world::physics::WorldCollision::
                     resolve_player_body(
@@ -7725,6 +7736,10 @@ void Renderer::run() {
             std::sin(shot_pitch), std::cos(shot_yaw) * std::cos(shot_pitch)};
         const Vector3 gun_right{std::cos(shot_yaw), 0.0F, -std::sin(shot_yaw)};
 
+#ifdef OUTLAND_STAIRS
+        stair_motion.update(position_before_move,player.position,dt,player.grounded && player_health.alive() &&
+            !driving && !swimming && !creator_flying && !riding_now && !vaulted && !player_health.downed());
+#endif
         const Vector3 head_position{
             player.position.x,
             player.position.y + (controls.crouch ? 0.15F : 0.75F),
@@ -7741,45 +7756,58 @@ void Renderer::run() {
         ads_view_blend+=((ads ? 1.0F : 0.0F)-ads_view_blend)*(1.0F-std::exp(-dt*16.0F));
         if(!ads && ads_view_blend<.02F) ads_view_blend=0;
         const bool ads_view=ads_view_blend>.85F;
+        Vector3 view_origin=head_position;
+#ifdef OUTLAND_STAIRS
+        if(!controls.aim) view_origin.y+=stair_motion.eye;
+        const float stair_blend=stair_motion.close;
+#else
+        constexpr float stair_blend=0.F;
+#endif
         if (player.third_person && !scoped) {
-            const float distance = 3.6F; // over the right shoulder, as PUBG and Fortnite frame it
-            camera.position = Vector3Add(Vector3Subtract(head_position, Vector3Scale(look_direction,distance)),
-                Vector3Add(Vector3Scale(gun_right,-.7F), {0,.7F,0}));
-            auto obstruction = combat_world.trace_segment(head_position,camera.position,false,false);
+            const float distance = 3.6F-1.4F*stair_blend;
+            camera.position = Vector3Add(Vector3Subtract(view_origin, Vector3Scale(look_direction,distance)),
+                Vector3Add(Vector3Scale(gun_right,-.7F+.5F*stair_blend), {0,.7F,0}));
+            auto obstruction = combat_world.trace_segment(view_origin,camera.position,false,false);
             if (obstruction.hit()) {
                 // Under an awning or a doorway's lintel: at shoulder height the way back is often clear.
                 // (Pulled in along the high line instead, the camera ended up nose to the shop's sign.)
-                const Vector3 low=Vector3Add(Vector3Subtract(head_position,Vector3Scale(look_direction,distance)),
-                    Vector3Add(Vector3Scale(gun_right,-.7F),{0,-.15F,0}));
-                const auto low_hit=combat_world.trace_segment(head_position,low,false,false);
+                const Vector3 low=Vector3Add(Vector3Subtract(view_origin,Vector3Scale(look_direction,distance)),
+                    Vector3Add(Vector3Scale(gun_right,-.7F+.5F*stair_blend),{0,-.15F,0}));
+                const auto low_hit=combat_world.trace_segment(view_origin,low,false,false);
                 if(!low_hit.hit() || low_hit.fraction>obstruction.fraction+.15F) {camera.position=low;obstruction=low_hit;}
             }
             if (obstruction.hit()) {
-                camera.position=Vector3Lerp(head_position,camera.position,
+                camera.position=Vector3Lerp(view_origin,camera.position,
                     std::max(0.0F,obstruction.fraction-.08F));
             }
+#ifdef OUTLAND_STAIRS
+            if(stair_blend>.05F)
+                camera.position=game::stairs::clear_view(view_origin,camera.position,[&](Vector3 a,Vector3 b) {
+                    return combat_world.trace_segment(a,b,false,false).hit();
+                });
+#endif
             // Shop signs are boards on the facade, not in the collision: the camera stops in front of
             // one instead of going through it (inside a shop, it showed the sign's back from 30 cm).
             for(const auto& sign:sign_renderer.signage().signs) {
-                if(Vector3DistanceSqr(sign.position,head_position)>12*12) continue;
+                if(Vector3DistanceSqr(sign.position,view_origin)>12*12) continue;
                 const Vector3 n{std::sin(sign.yaw),0,std::cos(sign.yaw)},side{n.z,0,-n.x};
-                const float d0=Vector3DotProduct(Vector3Subtract(head_position,sign.position),n);
+                const float d0=Vector3DotProduct(Vector3Subtract(view_origin,sign.position),n);
                 const float d1=Vector3DotProduct(Vector3Subtract(camera.position,sign.position),n);
                 if((d0>0)==(d1>0) || std::abs(d0-d1)<1e-4F) continue;
                 const float t=d0/(d0-d1);
-                const Vector3 q=Vector3Lerp(head_position,camera.position,t);
+                const Vector3 q=Vector3Lerp(view_origin,camera.position,t);
                 if(std::abs(Vector3DotProduct(Vector3Subtract(q,sign.position),side))>sign.max_width*.5F+.3F || std::abs(q.y-sign.position.y)>1.2F) continue;
-                camera.position=Vector3Lerp(head_position,camera.position,std::max(0.0F,t-.12F));
+                camera.position=Vector3Lerp(view_origin,camera.position,std::max(0.0F,t-.12F));
             }
-            camera.target=Vector3Add(head_position,Vector3Scale(look_direction,25.0F));
+            camera.target=Vector3Add(view_origin,Vector3Scale(look_direction,25.0F));
             if(ads_view_blend>0) {
                 const float k=ads_view_blend*ads_view_blend*(3-2*ads_view_blend);
-                camera.position=Vector3Lerp(camera.position,head_position,k);
+                camera.position=Vector3Lerp(camera.position,view_origin,k);
                 camera.target=Vector3Add(camera.position,look_direction);
             }
         } else {
-            camera.position=head_position;
-            camera.target=Vector3Add(head_position,look_direction);
+            camera.position=view_origin;
+            camera.target=Vector3Add(view_origin,look_direction);
         }
 
         // The drop: the camera rides behind the helicopter's door, then follows the jumper, further
@@ -11839,6 +11867,10 @@ void Renderer::run() {
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
             if(stand_seat.on) body.seated=true;   // in the stands
+#ifdef OUTLAND_STAIRS
+            if(!stand_seat.on && !fishing.active() && body.play==characters::BodyPlay::None && !body.seated && body.crouch<.1F)
+                body.steps=stair_motion.sample(player.position,player.yaw,verda_region);
+#endif
             const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : fishing.active() ? fish_yaw : player.yaw, body);
             const auto* hat=store_open ? (store_ui.hat()>=0 ? &wardrobe_catalogue.hats()[static_cast<std::size_t>(store_ui.hat())] : nullptr) :
                 uniform ? nullptr : game::wardrobe::wearing_hat(loot_session.economy(),wardrobe_catalogue);

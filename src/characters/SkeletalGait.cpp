@@ -1,3 +1,6 @@
+#ifdef OUTLAND_STAIRS
+#include "outland/game/stairs/Legs.hpp"
+#endif
 #ifdef OUTLAND_WATERFRONT
 #include "outland/game/waterfront/Rowing.hpp"
 #endif
@@ -281,6 +284,18 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
     const int left_fore=find("LeftForeArm"),right_fore=find("RightForeArm");
     const int left_hand=find("LeftHand"),right_hand=find("RightHand");
     bool use_hands=armed;
+#ifdef OUTLAND_STAIRS
+    const bool stepping=body.steps.active && !dying && !seated && !airborne && !zombie &&
+        body.play==BodyPlay::None && left_foot>=0 && right_foot>=0;
+    if(stepping) {
+        game::stairs::fit_legs(body.steps,bind,metres,left,left_knee,left_foot,right,right_knee,right_foot,
+            left_thigh,left_flex,right_thigh,right_flex);
+        if(body.hold==BodyHold::None) lean=.24F;
+    }
+    const float ankle=stepping ? 1.F : .85F;
+#else
+    constexpr float ankle=.85F;
+#endif
 #ifdef OUTLAND_WATERFRONT
     use_hands=use_hands || (seated && body.rowing);
 #endif
@@ -459,8 +474,8 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         if(named(bone,"LeftLeg"))angle=-left_flex;
         if(named(bone,"RightLeg"))angle=-right_flex;
         // Feet stay near level: undo the shin's pitch, letting the toes lift a little in swing.
-        if(named(bone,"LeftFoot"))angle=-(left_thigh-left_flex)*.85F;
-        if(named(bone,"RightFoot"))angle=-(right_thigh-right_flex)*.85F;
+        if(named(bone,"LeftFoot"))angle=-(left_thigh-left_flex)*ankle;
+        if(named(bone,"RightFoot"))angle=-(right_thigh-right_flex)*ankle;
         if(zombie) {
             // Arms reach out in front; an attack chops down and back up.
             const float chop=attacking ? std::sin(std::clamp(time/.45F,0.0F,1.0F)*PI) : 0;
@@ -534,6 +549,11 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         // No feet: use the ends of the shins.
         for(const int b:{left_knee,right_knee}) lowest=std::min(lowest,Vector3DotProduct(Vector3Subtract(pose_[b].translation,bind[b].translation),up));
     }
+#ifdef OUTLAND_STAIRS
+    if(stepping) {
+        lowest=game::stairs::plant(body.steps,pose_.data(),bind,up,unit,left_foot,right_foot,left_toe,right_toe);
+    }
+#endif
     if(!afloat && !seated && !airborne && lowest<1e8F && std::abs(lowest)>1e-7F) {
         for(auto& p:pose_) p.translation=Vector3Subtract(p.translation,Vector3Scale(up,lowest));
         grip_=Vector3Subtract(grip_,Vector3Scale(up,lowest));
