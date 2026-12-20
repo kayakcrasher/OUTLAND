@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Gunfire dynamics and distance blending.
-option(OUTLAND_GUNMIX "Enable revised gun audio" OFF)
+option(OUTLAND_GUNMIX "Enable revised gun audio" ON)
 if(OUTLAND_GUNMIX)
     set_property(SOURCE src/engine/audio/GunAudio.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GUNMIX=1)
     if(OUTLAND_BUILD_TESTS)
