@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Verda City facade depth precision
-option(OUTLAND_CITYFIX "Stabilize Verda City building depth" OFF)
+option(OUTLAND_CITYFIX "Stabilize Verda City building depth" ON)
 if(OUTLAND_CITYFIX)
     set_property(SOURCE src/engine/render/Renderer.cpp src/engine/render/WorldShading.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_CITYFIX=1)
