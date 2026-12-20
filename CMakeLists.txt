@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Payroll story jobs share the career save and the normal dispatch queue.
-option(OUTLAND_CASEBOOK "Enable the missing payroll campaign" OFF)
+option(OUTLAND_CASEBOOK "Enable the missing payroll campaign" ON)
 if(OUTLAND_CASEBOOK)
     add_compile_definitions(OUTLAND_CASEBOOK=1)
     target_sources(outland_render PRIVATE src/game/casebook/Payroll.cpp)
