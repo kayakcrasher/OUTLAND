@@ -252,6 +252,33 @@ commit hash.
   churches touches Verda's culture, so check `docs/churches.md` and the lore before changing what they are.
 - **Status:** open
 
+### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Marnafto filling stations (seen in Espera, beside the Orthodox church), fuel, shop interiors
+- **Severity:** major (design)
+- **What happens:**
+  - **Pumps:** four squat pump boxes stand bunched under the canopy, two pairs close together, with
+    little room for a car to pull up beside one. They're only props: they don't do anything you can see.
+    Screenshots at MON 17:47 and 18:01.
+  - **Store inside:** an empty beige room with a plain counter (black top), two red-and-blue striped blocks
+    standing in for shelves, and bare walls. Player: "I went inside the store and died laughing."
+    Screenshots at MON 17:51 and 17:52.
+  - Side note: the shopkeeper's caption reads "Irena Kowalski, shopkeeper - working at home in Espera"
+    while she stands in the store.
+- **Expected:** Player: "MARNAFTO rework." Pumps properly spaced and placed in islands a car can pull up
+  to, with more function (pull up, pump fuel, pay). The store inside made like a small-town gas station:
+  shelves of snacks and drinks, a drinks cooler, a counter with a till, the clerk behind it, and the usual
+  small-shop clutter.
+- **Notes:** Pics in `bug-reports/pics/`: `bug-012-marnafto-pumps.jpg`, `bug-012-marnafto-forecourt.jpg`,
+  `bug-012-marnafto-from-road.jpg`, `bug-012-marnafto-store-inside.jpg`, `bug-012-marnafto-store-counter.jpg`.
+  Model: `gas_station()` and `marnafto_logo()` in `tools/generate_city_kit.py`
+  (`assets/verda/city/civic/gas_station.glb`). Pump positions: `gas_islands` and `gas_pumps_z0`/`z1` in
+  `include/outland/world/MotorTrade.hpp`; fuel and refuelling: `game::autos`. Placement: `src/dev/VerdaWorldKit.cpp`.
+  Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
+- **Status:** open
+
 ## Fixed
 
 _None yet._
