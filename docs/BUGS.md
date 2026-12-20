@@ -197,6 +197,38 @@ commit hash.
   keep Codex's approach alignment.
 - **Status:** open
 
+### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** shops everywhere (seen at La Forgesita Insulo, a pub/drinkejo at Espera Strando)
+- **Severity:** major
+- **What happens:** "USE - Shop: Pub" only shows near the front door. Walk inside to the bar and you
+  can't buy anything. Screenshot at MON 15:16, with the map showing the player at Espera Strando.
+- **Expected:** Player: "We need dedicated NPC worker for each shop." A clerk or bartender stands at
+  each shop's counter, and you buy by walking up to them and pressing USE.
+- **Notes:** Pics `bug-reports/pics/bug-009-pub-shop-at-entrance.jpg` and
+  `bug-reports/pics/bug-009-map-context.jpg`. The cause is in `src/engine/render/Renderer.cpp` (around
+  line 4225): a shop is served within 2.5 m of its door, or within 3.4 m of its `inside` point. That
+  point is the building's purpose marker, which the world kit places about 2.6 m inside the front wall
+  (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
+  Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
+  for every shop.
+- **Status:** open
+
+### BUG-010 — Request: jukeboxes play the radio, and USE changes the station
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** pub interiors (jukebox prop), radio
+- **Severity:** feature request
+- **What happens:** Jukeboxes stand in pubs as silent props.
+- **Expected:** Each jukebox plays one of the radio stations from where it stands, like a sound source in
+  the room, and pressing USE at it switches to the next station.
+- **Notes:** Jukebox prop: `jukebox.glb`, placed by `src/game/interiors/Furnishing.cpp` (around line 111)
+  and La Ringo (`docs/highways.md`). Stations: `docs/radio.md`.
+- **Status:** open
+
 ## Fixed
 
 _None yet._
