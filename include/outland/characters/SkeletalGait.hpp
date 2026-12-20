@@ -1,4 +1,7 @@
 #pragma once
+#ifdef OUTLAND_STAIRS
+#include "outland/game/stairs/Steps.hpp"
+#endif
 #include "outland/characters/AnimationController.hpp"
 #include <cmath>
 #include <vector>
@@ -49,6 +52,9 @@ struct BodyPose {
 #endif
     float reel{0};          // the reel handle's turn (BodyHold::Rod)
     bool reeling{false};    // the left hand on the reel handle instead of the rod's butt
+#ifdef OUTLAND_STAIRS
+    game::stairs::Feet steps{};
+#endif
 };
 // Authored procedural fallback, not a claim that source GLBs contain walk clips.
 // Deforms each body's own bind skeleton; unknown rigs keep their bind pose.

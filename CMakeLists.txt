@@ -545,6 +545,20 @@ if(OUTLAND_WAYFINDER)
     endif()
 endif()
 
+# Matched stair stepping, gait and camera
+option(OUTLAND_STAIRS "Enable traversal and animation for stair flights" OFF)
+if(OUTLAND_STAIRS)
+    add_compile_definitions(OUTLAND_STAIRS=1)
+    target_sources(outland_render PRIVATE src/game/stairs/Steps.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_stairs_tests tests/unit/stairs/test_steps.cpp)
+        target_link_libraries(outland_stairs_tests PRIVATE outland_render)
+        target_compile_definitions(outland_stairs_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_compile_options(outland_stairs_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_stairs_tests COMMAND outland_stairs_tests)
+    endif()
+endif()
+
 # Shopping and separate ammunition storage
 option(OUTLAND_SHOPPING "Enable the new shop and ammo reserve" ON)
 if(OUTLAND_SHOPPING)
