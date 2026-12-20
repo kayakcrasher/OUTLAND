@@ -68,6 +68,7 @@ private:
     static constexpr int voice_count = 6;
     struct Bank { std::vector<Sound> base; std::vector<std::array<Sound, voice_count>> voices; unsigned next{0}; };
     struct Pending { Bank* bank; float delay, volume, pan, pitch; };
+    void add_sound(Bank& bank, Sound sound);
     void load(Bank& bank, const std::string& path);
     void play(Bank& bank, float volume, float pan, float pitch);
     void unload(Bank& bank);

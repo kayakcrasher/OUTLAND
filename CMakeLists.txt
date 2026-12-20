@@ -531,6 +531,19 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Gunfire dynamics and distance blending.
+option(OUTLAND_GUNMIX "Enable revised gun audio" OFF)
+if(OUTLAND_GUNMIX)
+    set_property(SOURCE src/engine/audio/GunAudio.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GUNMIX=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_gunmix_tests tests/unit/gunmix/test_report.cpp)
+        target_link_libraries(outland_gunmix_tests PRIVATE outland_render)
+        target_compile_options(outland_gunmix_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_gunmix_tests COMMAND outland_gunmix_tests)
+        set_tests_properties(outland_gunmix_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Heavy tractor drivetrain audio and compression braking.
 option(OUTLAND_RIGSOUND "Enable big rig diesel audio" ON)
 if(OUTLAND_RIGSOUND)
