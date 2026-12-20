@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Heavy tractor drivetrain audio and compression braking.
-option(OUTLAND_RIGSOUND "Enable big rig diesel audio" OFF)
+option(OUTLAND_RIGSOUND "Enable big rig diesel audio" ON)
 if(OUTLAND_RIGSOUND)
     target_compile_definitions(outland_render PUBLIC OUTLAND_RIGSOUND=1)
     if(OUTLAND_BUILD_TESTS)
