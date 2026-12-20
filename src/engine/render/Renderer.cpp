@@ -1,3 +1,6 @@
+#ifdef OUTLAND_CITYFIX
+#include "outland/render/cityfix/Depth.hpp"
+#endif
 #ifdef OUTLAND_WAYFINDER
 #include "outland/game/wayfinder/Hud.hpp"
 #endif
@@ -10631,7 +10634,14 @@ void Renderer::run() {
 
         // High in the drop everything is far away: a farther near plane keeps the depth buffer
         // precise enough that roads do not flicker through the ground below.
+#ifdef OUTLAND_CITYFIX
+        const double scene_near=cityfix::near_plane(camera.position.x,camera.position.z,
+            !player.third_person || ads_view_blend>0 || scoped,
+            dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed,RL_CULL_DISTANCE_NEAR);
+        rlSetClipPlanes(scene_near,RL_CULL_DISTANCE_FAR);
+#else
         rlSetClipPlanes(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed ? .6 : RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
+#endif
         render::shading_frame(sky);
         BeginMode3D(camera);
         render::shading_begin();
@@ -12069,6 +12079,10 @@ void Renderer::run() {
             if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
         EndMode3D();
         talk_lift=0;
+#ifdef OUTLAND_CITYFIX
+        // Both world passes share depth. Restore the usual lens for menu portraits.
+        rlSetClipPlanes(RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
+#endif
         if(!direct_scene) {
             EndTextureMode();
             BeginDrawing();

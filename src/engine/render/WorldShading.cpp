@@ -1,3 +1,6 @@
+#ifdef OUTLAND_CITYFIX
+#include "outland/render/cityfix/Depth.hpp"
+#endif
 #include "outland/engine/render/WorldShading.hpp"
 #include <algorithm>
 #include <cmath>
@@ -160,6 +163,10 @@ void main() {
 
 struct State {
     bool ready{false};
+#ifdef OUTLAND_CITYFIX
+    int bias_location{-1};
+    float last_bias{};
+#endif
     Shader lit{}, flat{}, surface{}, present{};
     int present_texel{-1}, present_sharpen{-1};
     int lit_sun{-1}, lit_sun_color{-1}, lit_sky{-1}, lit_ground{-1}, lit_fog{-1}, lit_fog_color{-1};
@@ -240,8 +247,12 @@ void shading_initialize() {
     s.surface_fog = GetShaderLocation(s.surface, "fogRange");
     s.surface_fog_color = GetShaderLocation(s.surface, "fogColor");
     // (With the near plane at 5 cm: 4 cm at 50 m, 15 cm at 100 m, 60 cm at 200 m.)
+#ifdef OUTLAND_CITYFIX
+    s.bias_location = GetShaderLocation(s.surface, "depthBias");
+#else
     const float bias = 1.5e-6F;
     SetShaderValue(s.surface, GetShaderLocation(s.surface, "depthBias"), &bias, SHADER_UNIFORM_FLOAT);
+#endif
     s.ready = true;
     shading_frame(world::sky::sky_at(12));
     // The present pass (optional: without it the scene is drawn as before).
@@ -303,6 +314,13 @@ void shade_flat(Material& material) {
 void shading_frame(const world::sky::SkyState& sky) {
     auto& s = state();
     if (!s.ready) return;
+#ifdef OUTLAND_CITYFIX
+    const float bias = cityfix::pavement_bias(rlGetCullDistanceNear(), RL_CULL_DISTANCE_NEAR);
+    if (bias != s.last_bias) {
+        SetShaderValue(s.surface, s.bias_location, &bias, SHADER_UNIFORM_FLOAT);
+        s.last_bias = bias;
+    }
+#endif
     // The sun: warm and strong when it is high, fading as it sets; the sky light a little blue,
     // the ground's bounce a little green. At night the world is darkened afterwards (the ambient
     // multiply), so here the light just goes flat.

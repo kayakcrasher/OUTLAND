@@ -531,6 +531,19 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Verda City facade depth precision
+option(OUTLAND_CITYFIX "Stabilize Verda City building depth" OFF)
+if(OUTLAND_CITYFIX)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/engine/render/WorldShading.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_CITYFIX=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_cityfix_tests tests/unit/cityfix/test_depth.cpp)
+        target_include_directories(outland_cityfix_tests PRIVATE "${PROJECT_SOURCE_DIR}/include")
+        target_compile_options(outland_cityfix_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_cityfix_tests COMMAND outland_cityfix_tests)
+    endif()
+endif()
+
 # Optional Explore navigation and touch styling. No public ABI changes.
 option(OUTLAND_WAYFINDER "Explore dashboard and navigation" ON)
 if(OUTLAND_WAYFINDER)
