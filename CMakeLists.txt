@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Streetscape: character actions, combat and neighbourhood details.
-option(OUTLAND_STREETSCAPE "Enable Streetscape" OFF)
+option(OUTLAND_STREETSCAPE "Enable Streetscape" ON)
 if(OUTLAND_STREETSCAPE)
     add_compile_definitions(OUTLAND_STREETSCAPE=1)
     target_sources(outland_render PRIVATE src/game/streetscape/Street.cpp)
