@@ -20,9 +20,9 @@ commit hash.
 - **Status:** open / in progress / fixed (commit)
 ```
 
-> **Which code the build runs:** the playtest build includes boats, marinas and the Suda Haveno
-> harbour, which are **not on `main` yet**. They live on branch `claude/nifty-bell-8bcuw9` (built on
-> `claude/charming-sagan-7n7ess`). File and line references below point at that branch.
+> **Which code the build runs:** boats, marinas and the Suda Haveno harbour have been on `main`
+> since 2026-12-19. BUG-001 to BUG-003 were filed against branch `claude/nifty-bell-8bcuw9`, so their
+> file and line references point at that branch. BUG-004 on are filed against `main`.
 
 ## Open
 
@@ -109,6 +109,55 @@ commit hash.
     or x = 340 turning west onto the quay lane, would stay clear. Or shift the terraces.
   - The quay is ~32 m below the town (pad 35 m up, quay sea_level + 3). Over ~170 m that's a ~19%
     straight grade, so a grid-aligned dog-leg or switchback may be needed.
+- **Status:** open
+
+### BUG-004 — Car sinks through the Espera Strando pier deck
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier (`beach/strando_pier.glb`), vehicles on structures
+- **Severity:** major
+- **What happens:** A red coupe driven onto the pier sits sunk into the boardwalk. Its wheels and lower
+  body are below the planks, and it rests tilted against the railing. Screenshot at MON 14:53.
+- **Expected:** Cars drive on the pier deck like on a road (or are kept off the pier), and never sink
+  into it.
+- **Repro steps:** Drive a car from Placo Strando onto the pier and stop on the deck.
+- **Notes:** Pic `bug-reports/pics/bug-004-espera-pier-car-sunk.jpg`. The pier is placed in
+  `espera_strando()` in `src/dev/VerdaWorldKit.cpp` (around line 4079; its deck is 0.6 m above its
+  origin) and built by `strando_pier()` in `tools/generate_city_kit.py`. Check whether vehicle wheels
+  use the deck mesh or only terrain/road height there. Related to the earlier car-sinks-at-lot-edge
+  bug (`bug-reports/2026-12-16-bug-session.md` #10).
+- **Status:** open
+
+### BUG-005 — Railing blocks the way from the Espera Strando pier to the marina: you have to hop it
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier and Boatejo Espera Strando (marina)
+- **Severity:** major (the marina can't be reached on foot without jumping)
+- **What happens:** The pier's white railing runs across the top of the gangway down to the marina,
+  like a closed gate. To reach the boats you have to jump over it. Screenshots at MON 14:17 and 14:21.
+- **Expected:** An opening in the pier railing where the gangway meets it, so you walk straight down
+  to the marina.
+- **Repro steps:** Walk out along the Espera Strando pier to the gangway that leads to the marina.
+- **Notes:** Pics `bug-reports/pics/bug-005-espera-pier-marina-gate.jpg` and
+  `bug-reports/pics/bug-005-espera-pier-gangway.jpg`. Marina: `marina_strando` in
+  `include/outland/world/Marina.hpp` (around line 95), model from `marina()` in
+  `tools/generate_city_kit.py`. Pier railings: `strando_pier()` in the same file (it takes a `gap`
+  argument, so the gap for the gangway may be in the wrong place or not passed).
+- **Status:** open
+
+### BUG-006 — Request: a fishing supply booth at the end of the Espera Strando pier
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** Espera Strando pier, shops, fishing
+- **Severity:** feature request
+- **What happens:** There is nowhere at the pier to buy fishing gear.
+- **Expected:** A small fishing supply store in a mini booth on the pier head, at the far end of the pier.
+- **Notes:** The pier head is 20 x 14 m, with a red-roofed shelter, benches and a life ring
+  (`docs/espera-strando.md`). Check what the existing fishing shops sell (`docs/fishing.md`) and the
+  shop system before adding one. Its sign text in Esperanto (`docs/esperanto-signage.md`).
 - **Status:** open
 
 ## Fixed
