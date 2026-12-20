@@ -1,3 +1,6 @@
+#ifdef OUTLAND_WAYFINDER
+#include "outland/game/wayfinder/Hud.hpp"
+#endif
 #include "outland/game/vehicles/Cabin.hpp"
 #include "outland/input/NativeTouch.hpp"
 #include "outland/platform/Runtime.hpp"
@@ -3994,6 +3997,10 @@ void Renderer::run() {
         vehicles.begin_frame();
         bool creator_active = false;
         std::function<bool(Vector2)> reserved = [&](Vector2 point) {
+#ifdef OUTLAND_WAYFINDER
+            if(game_mode==game::GameMode::Explore && !lan_match && vehicles.driver() && !vehicles.boat(vehicles.driver()->id) &&
+               CheckCollisionPointRec(point,game::wayfinder::dashboard(screen_width,screen_height))) return true;
+#endif
             return CheckCollisionPointRec(point, audio_button);
         };
 #ifdef OUTLAND_DEV_TOOLS
@@ -7248,7 +7255,14 @@ void Renderer::run() {
                 const int id=outland::input::touch_id(i);
                 touches_now.push_back(id);
                 if(std::find(touches_before.begin(),touches_before.end(),id)==touches_before.end() &&
-                   Vector2Distance(outland::input::touch_position(i),dial)<70) vehicle_renderer.set_cab(!vehicle_renderer.cab());
+#ifdef OUTLAND_WAYFINDER
+                   (game_mode==game::GameMode::Explore && !lan_match && !vehicles.boat(vehicles.driver()->id) ?
+                    CheckCollisionPointRec(outland::input::touch_position(i),game::wayfinder::dashboard(screen_width,screen_height)) :
+                    Vector2Distance(outland::input::touch_position(i),dial)<70))
+#else
+                   Vector2Distance(outland::input::touch_position(i),dial)<70)
+#endif
+                   vehicle_renderer.set_cab(!vehicle_renderer.cab());
             }
             touches_before=std::move(touches_now);
         }
@@ -12065,6 +12079,9 @@ void Renderer::run() {
         if(!island_life.empty() && !creator_active) {
             const auto clock_label=island_life.clock().label();
             const int clock_width=MeasureText(clock_label.c_str(),18);
+#ifdef OUTLAND_WAYFINDER
+            if(game_mode!=game::GameMode::Explore || lan_match)
+#endif
             DrawText(clock_label.c_str(),screen_width/2-clock_width/2,10,18,BLACK);
             const Vector3 feet{player.position.x,player.position.y-1.0F,player.position.z};
             if(const auto* resident=poker_open ? nullptr : island_life.facing(feet,Vector3Subtract(camera.target,camera.position),3.5F)) {
@@ -12360,6 +12377,13 @@ void Renderer::run() {
             }
         }
         if (!creator_active) {
+#ifdef OUTLAND_WAYFINDER
+            if(game_mode==game::GameMode::Explore && !lan_match)
+                game::wayfinder::status(screen_width,player_health.current(),player_health.maximum(),
+                    loot_session.boost()/game::inventory::LootSession::boost_max,
+                    island_life.empty() ? "" : island_life.clock().label().c_str());
+            else
+#endif
             // Health: a slim bar over the compass's left end, out of the way of the view.
             {
                 const float share=std::clamp(player_health.current()/std::max(1.0F,player_health.maximum()),0.0F,1.0F);
@@ -13466,13 +13490,22 @@ void Renderer::run() {
                 gauge.fuel=asset->vehicle.fuel;
             }
             // Bottom middle, between the steering stick and the pedals.
+#ifdef OUTLAND_WAYFINDER
+            if(game_mode!=game::GameMode::Explore || lan_match || vehicles.boat(driver->id))
+#endif
             game::hud::draw_speedometer(gauge,{screen_width*.42F,screen_height-92.0F},66);
             // The car radio's "now playing", small and out of the way: tucked left of the gauge for a
             // few seconds after getting in, tuning or a new song. (Titles are Esperanto: the sign font.)
             if(const float shown=car_radio.note(); shown>0 && !map_screen.is_open() && !inventory_open) {
                 const Font& font=sign_renderer.font();
                 const std::string station=car_radio.note_station(),song=car_radio.note_title();
+#ifdef OUTLAND_WAYFINDER
+                const bool dash=game_mode==game::GameMode::Explore && !lan_match && !vehicles.boat(driver->id);
+                const float right=dash ? screen_width*.52F : screen_width*.42F-82;
+                const float top=dash ? game::wayfinder::dashboard(screen_width,screen_height).y-40 : screen_height-110.F;
+#else
                 const float right=screen_width*.42F-82,top=screen_height-110.0F;
+#endif
                 const auto line=[&](const std::string& text,float y,float size,Color ink) {
                     const float w=MeasureTextEx(font,text.c_str(),size,1).x;
                     DrawTextEx(font,text.c_str(),{right-w+1,y+1},size,1,Fade(BLACK,.6F*shown));
@@ -14127,7 +14160,26 @@ void Renderer::run() {
         }
         // The compass, in every circumstance: where the camera looks.
         if(!map_screen.is_open() && !poker_open)
+        {
+#ifdef OUTLAND_WAYFINDER
+            if(game_mode==game::GameMode::Explore && !lan_match) {
+                if(!inventory_open && !pause_menu.is_open() && !shop_open && !store_open && !motor_menu.is_open() &&
+                   !gear_menu.is_open() && !mode_session.terminal() && !creator_active) {
+                    if(screen_width<620)
+                        game::hud::draw_compass(game::hud::bearing(Vector3Subtract(camera.target,camera.position)),screen_width,32,camera.position,compass_marks,screen_width*2/3);
+                    else game::wayfinder::navigation(screen_width,game::hud::bearing(Vector3Subtract(camera.target,camera.position)),player.position,compass_marks);
+                    if(const auto* driver=vehicles.driver();driver && !vehicles.boat(driver->id)) {
+                        game::hud::Speedometer gauge;
+                        gauge.speed=driver->speed;gauge.boosting=driver->boosting;gauge.handbrake=controls.crouch;
+                        if(const auto* asset=vehicles.asset(verda_region,driver->id)) gauge.fuel=asset->vehicle.fuel;
+                        game::wayfinder::drive(game::wayfinder::dashboard(screen_width,screen_height),gauge,driver->position,driver->yaw,
+                                                verda_region,compass_marks);
+                    }
+                }
+            } else
+#endif
             game::hud::draw_compass(game::hud::bearing(Vector3Subtract(camera.target,camera.position)),screen_width,32,camera.position,compass_marks);
+        }
         // Battle Royale: a banner when a new circle is marked and when the zone starts to close.
         if(game_mode==game::GameMode::BattleRoyale && !mode_session.terminal() && !map_screen.is_open()) {
             const auto zone=mode_session.zone();

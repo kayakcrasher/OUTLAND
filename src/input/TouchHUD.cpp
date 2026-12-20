@@ -169,6 +169,11 @@ void draw_button_base(
             0.88F
         );
 
+#ifdef OUTLAND_WAYFINDER
+    DrawCircleV(center,radius,Fade(active ? Color{25,118,105,255} : Color{11,25,34,255},fill));
+    draw_ring(center,radius,Fade(active || primary ? Color{108,241,198,255} : Color{183,216,222,255},
+                                  active ? .97F : primary ? .75F : .42F));
+#else
     // Soft outer halo.
     if (active || primary) {
         DrawCircleV(
@@ -199,6 +204,7 @@ void draw_button_base(
                     : 0.58F
         )
     );
+#endif
 }
 
 
@@ -215,6 +221,10 @@ void draw_label(
         return;
     }
 
+#ifdef OUTLAND_WAYFINDER
+    int font_size=static_cast<int>(std::max(11.F,radius*.43F));
+    while(font_size>9 && MeasureText(text,font_size)>radius*1.78F) --font_size;
+#else
     const int font_size =
         static_cast<int>(
             std::max(
@@ -223,6 +233,7 @@ void draw_label(
             )
         );
 
+#endif
     const int text_width =
         MeasureText(
             text,
@@ -599,6 +610,7 @@ void TouchHUD::draw(
         if (police_car_) button(layout.lights, lights_on_ ? "LIGHTS ON" : "LIGHTS", lights_on_ || input.lights);
         button(layout.radio, "RADIO", input.radio);
         button(layout.inventory, "BAG", input.inventory);
+#ifndef OUTLAND_WAYFINDER
         // The pan area above the pedals: a faint hint while no thumb is on it.
         const Rectangle pan = InputSystem::pan_area(screen_width, screen_height);
         if (input.look_dx == 0 && input.look_dy == 0) {
@@ -607,6 +619,7 @@ void TouchHUD::draw(
             DrawText(hint, static_cast<int>(pan.x + pan.width / 2 - MeasureText(hint, size) / 2.0F), static_cast<int>(pan.y + pan.height - 22 * scale), size,
                      Color{255, 255, 255, 70});
         }
+#endif
         return;
     }
     if (gameplay) {

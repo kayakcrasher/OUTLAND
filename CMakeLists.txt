@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Optional Explore navigation and touch styling. No public ABI changes.
+option(OUTLAND_WAYFINDER "Explore dashboard and navigation" OFF)
+if(OUTLAND_WAYFINDER)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/input/TouchHUD.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_WAYFINDER=1)
+    target_sources(outland_render PRIVATE src/game/wayfinder/Hud.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_wayfinder_tests tests/unit/wayfinder/test_hud.cpp)
+        target_link_libraries(outland_wayfinder_tests PRIVATE outland_render)
+        target_compile_options(outland_wayfinder_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_wayfinder_tests COMMAND outland_wayfinder_tests)
+    endif()
+endif()
+
 # Shopping and separate ammunition storage
 option(OUTLAND_SHOPPING "Enable the new shop and ammo reserve" ON)
 if(OUTLAND_SHOPPING)
