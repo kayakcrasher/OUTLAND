@@ -531,6 +531,18 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Heavy tractor drivetrain audio and compression braking.
+option(OUTLAND_RIGSOUND "Enable big rig diesel audio" OFF)
+if(OUTLAND_RIGSOUND)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_RIGSOUND=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_rigsound_tests tests/unit/rigsound/test_diesel.cpp)
+        target_link_libraries(outland_rigsound_tests PRIVATE outland_render)
+        target_compile_options(outland_rigsound_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_rigsound_tests COMMAND outland_rigsound_tests)
+    endif()
+endif()
+
 # Streetscape: character actions, combat and neighbourhood details.
 option(OUTLAND_STREETSCAPE "Enable Streetscape" ON)
 if(OUTLAND_STREETSCAPE)

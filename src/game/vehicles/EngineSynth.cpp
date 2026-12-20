@@ -1,4 +1,7 @@
 #include "outland/game/vehicles/EngineSynth.hpp"
+#ifdef OUTLAND_RIGSOUND
+#include "outland/game/rigsound/Diesel.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -7,6 +10,9 @@ namespace outland::game::vehicles {
 
 EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     EngineProfile p;   // a small four (the hatchback)
+#ifdef OUTLAND_RIGSOUND
+    p.tractor = d == "semi";
+#endif
     p.pipe = 2.4F; p.muffler = 800;
     if (d == "sedan") { p.cylinders = 6; p.idle = 700; p.redline = 6200; p.body_hz = 95; p.rasp = .35F; p.gain = .9F; p.pipe = 3.0F; p.muffler = 750; }
     else if (d == "wagon") { p.idle = 800; p.redline = 6000; p.body_hz = 105; p.rasp = .4F; p.gain = .85F; p.pipe = 2.8F; p.muffler = 750; }
@@ -107,10 +113,22 @@ float Gearbox::gear_rpm(int k, float speed, const EngineProfile& p) {
     // Gear k tops out at (k/n)^0.7 of top speed at 92% of the redline. A petrol engine's top
     // gears are overdrives: tall, so it cruises at top speed near 60% of the redline, not
     // screaming at 92% (a big rig's diesel keeps close ratios and runs near its governed speed).
+#ifdef OUTLAND_RIGSOUND
+    if (p.tractor) return rigsound::rpm(k, speed, p.redline);
+#endif
     const bool governed = p.diesel && p.redline < 3000;
     const float share = static_cast<float>(k) / static_cast<float>(std::max(1, p.gears));
     const float top = std::pow(share, .7F) * (governed ? 1.0F : 1 + .5F * std::pow(share, 4.0F));
     return p.redline * .92F * speed / top;
+}
+
+// Keep the tractor above lugging speed while slowing down, so the engine
+// brake has revs to work with. Use the same schedule for rolling starts.
+static std::array<float, 2> shift_points(const EngineProfile& p, float gas) {
+#ifdef OUTLAND_RIGSOUND
+    if (p.tractor) return {p.redline * (.74F + .14F * gas), p.redline * (.50F + .05F * gas)};
+#endif
+    return {p.redline * (.36F + .52F * gas), p.redline * (.24F + .16F * gas)};
 }
 
 void Gearbox::match(float speed, float throttle, const EngineProfile& p) {
@@ -118,7 +136,7 @@ void Gearbox::match(float speed, float throttle, const EngineProfile& p) {
     speed = std::clamp(std::abs(speed), 0.0F, 1.2F);
     gas_ = std::clamp(throttle, 0.0F, 1.0F);
     if (!p.cvt) {
-        const float up = p.redline * (.36F + .52F * gas_), down = p.redline * (.24F + .16F * gas_);
+        const auto [up, down] = shift_points(p, gas_);
         while (gear_ < p.gears && gear_rpm(gear_, speed, p) > up && gear_rpm(gear_ + 1, speed, p) > down + p.redline * .04F) ++gear_;
     }
     rpm_ = p.idle;
@@ -141,8 +159,8 @@ float Gearbox::update(float dt, float speed, float throttle, const EngineProfile
         if (gas_ < 0) gas_ = gas;
         gas_ += (gas - gas_) * (1 - std::exp(-dt / (gas > gas_ ? .35F : .9F)));
         if (shift_ <= 0) {
-            // Gently, it changes up early (about 40% of the redline); floored, late (88%).
-            const float up = p.redline * (.36F + .52F * gas_), down = p.redline * (.24F + .16F * gas_);
+            // A steady light pedal shifts earlier than full throttle.
+            const auto [up, down] = shift_points(p, gas_);
             // Up only into a gear it would stay in, and (once settled in a gear) not again for a
             // moment - unless the revs are running into the limiter or falling past a stall.
             const bool settled = settle_ <= 0;
@@ -370,7 +388,10 @@ void EngineSynth::render_block(float* out, int frames) {
     last_load_ = load;
     // The engine brake: off the gas at speed, the rig's jake barks (harder on the brakes).
     const bool barking = p.jake && params_.running && load < .08F && rpm > p.idle * 1.25F && speed > 3;
-    const float jake_target = barking ? std::clamp(.65F + .35F * params_.brake, 0.0F, 1.0F) : 0.0F;
+    float jake_target = barking ? std::clamp(.65F + .35F * params_.brake, 0.0F, 1.0F) : 0.0F;
+#ifdef OUTLAND_RIGSOUND
+    if (p.tractor && barking) jake_target = rigsound::compression(rpm, p.idle, params_.brake);
+#endif
     // Air brakes: rolling, then stopped on the brakes - the sigh as they set.
     if (p.air_brakes) {
         if (speed > 2) held_ = 1;
@@ -515,7 +536,15 @@ void EngineSynth::render_block(float* out, int frames) {
         const float clat = crack_.run(clatter_ * noise()) * 2.2F;
         // Turbo: spools with load and revs; whistles as it spins; blows off when the throttle lifts.
         spool_ += (load * rev - spool_) * spool_rate;
-        whistle_ += (1800 + 5600 * spool_) / rate_;
+        float whistle_hz = 1800 + 5600 * spool_;
+#ifdef OUTLAND_RIGSOUND
+        if (p.tractor) {
+            // A diesel turbine winds down through shifts without a petrol blow-off valve.
+            blow_ = 0;
+            whistle_hz = 650 + 1850 * spool_;
+        }
+#endif
+        whistle_ += whistle_hz / rate_;
         whistle_ -= std::floor(whistle_);
         const float turbo = p.turbo * (std::sin(whistle_ * 2 * std::numbers::pi_v<float>) * spool_ * spool_ * .07F + hiss_.run(noise()) * blow_ * .6F);
         blow_ *= blow_fall;
@@ -579,13 +608,21 @@ void EngineSynth::render_block(float* out, int frames) {
                 read_[i] += speed_of[i];
                 if (read_[i] >= size) read_[i] -= size;
             }
+#ifdef OUTLAND_RIGSOUND
+            if (p.tractor) recorded *= .78F;
+#endif
             tone_ += (recorded - tone_) * tone_cut;
             gate_ += ((chop ? .2F : 1.0F) - gate_) * gain_rate;
             // The jake's bark and the pops still come from the synthesised exhaust; the intake roar
             // and the rasp lift it under load. (A diesel's knock is in the recording.)
-            const float synth = (dc_out_ * 1.1F + body * .5F) * jake_ * .9F + intake_ * .35F + rasp * .3F + (p.diesel ? 0.0F : clat * .7F);
+            float synth = (dc_out_ * 1.1F + body * .5F) * jake_ * .9F + intake_ * .35F + rasp * .3F + (p.diesel ? 0.0F : clat * .7F);
             fade_in_ = std::min(1.0F, fade_in_ + 1 / (rate_ * .02F));
             // The throttle eases the sound up and down (a step would click).
+#ifdef OUTLAND_RIGSOUND
+            if (p.tractor) {
+                synth += rigsound::pulse(dc_out_, body, clat, load, jake_);
+            }
+#endif
             level_ += (level - level_) * gain_rate;
             bright_ += (bright - bright_) * gain_rate;
             engine = ((tone_ + (recorded - tone_) * bright_) * level_ * gate_ * fade_in_ * kLoopLevel + synth) * gain_ * p.gain + (turbo + whine) * gain_;

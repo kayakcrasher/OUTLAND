@@ -1,3 +1,6 @@
+#ifdef OUTLAND_RIGSOUND
+#include "outland/game/rigsound/Diesel.hpp"
+#endif
 #include "outland/game/vehicles/VehicleAudio.hpp"
 #include <algorithm>
 #include <cmath>
@@ -272,6 +275,10 @@ void VehicleAudio::update(const VehicleSystem &system, const world::VerdaRegion 
         p.running = true;
         p.rpm = rpm;
         p.load = input.boost ? 1.0F : gas;
+#ifdef OUTLAND_RIGSOUND
+        if (mine.synth.profile().tractor)
+            p.load = rigsound::fueling(p.load, mine.box.shifting());
+#endif
         p.speed = v->speed;
         p.limiter = gas > .5F && rpm >= mine.synth.profile().redline * .985F;
         // The pedal the other way is the brake (a rig's engine brake bites harder with it).

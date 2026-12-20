@@ -41,6 +41,9 @@ struct EngineProfile {
     float muffler{900};       // Hz: where the muffler starts taking the edge off
     float squeal_hz{1120};    // the note its tyres sing sliding (bigger, heavier tyres lower)
     bool jake{false};         // an engine (compression-release) brake: barks on the overrun
+#ifdef OUTLAND_RIGSOUND
+    bool tractor{false};
+#endif
     bool air_brakes{false};   // sighs when it comes to a stop
 };
 
