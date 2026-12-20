@@ -78,6 +78,10 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
     bool posed=false;
     const bool swimming=body.play==BodyPlay::Swim || body.play==BodyPlay::Tread;
     if(animation && (
+#ifdef OUTLAND_STREETSCAPE
+        body.hold==BodyHold::Parcel || body.play==BodyPlay::OpenDoor ||
+        body.play==BodyPlay::EnterCar || body.play==BodyPlay::Climb ||
+#endif
 #ifdef OUTLAND_STAIRS
         body.steps.active ||
 #endif

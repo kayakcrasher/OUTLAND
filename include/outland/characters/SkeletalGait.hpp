@@ -10,7 +10,11 @@ namespace outland::characters {
 // Rod: a fishing rod in both hands (game::fishing). `aim_pitch` is then the rod's angle above
 // the horizontal in front (past pi/2 it points back over the shoulder, wound up to cast);
 // `reel` turns the reel's handle (radians) with the left hand while `reeling`.
-enum class BodyHold : unsigned char { None, Pistol, Shouldered, Rod };
+enum class BodyHold : unsigned char { None, Pistol, Shouldered, Rod
+#ifdef OUTLAND_STREETSCAPE
+    , Parcel
+#endif
+};
 enum class BodyStyle : unsigned char { Person, Zombie };
 // Ball games (game::sports): a fielder's crouch, the catcher's squat, the batting stance and the
 // swing, the pitch, a throw, a catch high or low, a cheer. BodyPose::play_phase runs 0..1 through
@@ -18,7 +22,11 @@ enum class BodyStyle : unsigned char { Person, Zombie };
 // Guard (fists up), Punch (a right through play_phase 0..1), Press (a bar overhead, one rep per
 // play_phase 0..1) and PullUp (hanging from a bar, one rep per play_phase; the caller lifts the
 // body by pullup_rise()).
-enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, Throw, Catch, Scoop, Cheer, Guard, Punch, Press, PullUp, Tread, Swim };
+enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, Throw, Catch, Scoop, Cheer, Guard, Punch, Press, PullUp, Tread, Swim
+#ifdef OUTLAND_STREETSCAPE
+    , EnterCar, OpenDoor, Climb
+#endif
+};
 // How far up the bar a pull-up has the body (0 hanging .. 1 chin over), for a rep's play_phase.
 inline float pullup_rise(float phase) { return .5F - .5F * std::cos(phase * 6.2831853F); }
 struct BodyPose {

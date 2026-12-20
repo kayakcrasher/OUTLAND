@@ -531,6 +531,19 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Streetscape: character actions, combat and neighbourhood details.
+option(OUTLAND_STREETSCAPE "Enable Streetscape" OFF)
+if(OUTLAND_STREETSCAPE)
+    add_compile_definitions(OUTLAND_STREETSCAPE=1)
+    target_sources(outland_render PRIVATE src/game/streetscape/Street.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_streetscape_tests tests/unit/streetscape/test_street.cpp)
+        target_link_libraries(outland_streetscape_tests PRIVATE outland_render)
+        target_compile_options(outland_streetscape_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_streetscape_tests COMMAND outland_streetscape_tests)
+    endif()
+endif()
+
 # Payroll story jobs share the career save and the normal dispatch queue.
 option(OUTLAND_CASEBOOK "Enable the missing payroll campaign" ON)
 if(OUTLAND_CASEBOOK)

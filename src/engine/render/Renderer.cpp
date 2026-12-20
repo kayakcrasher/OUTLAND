@@ -1,3 +1,7 @@
+#ifdef OUTLAND_STREETSCAPE
+#include "outland/game/streetscape/Motion.hpp"
+#include "outland/game/streetscape/Street.hpp"
+#endif
 #ifdef OUTLAND_CITYFIX
 #include "outland/render/cityfix/Depth.hpp"
 #endif
@@ -457,6 +461,9 @@ void draw_model_backed_world_assets(
                 const auto at=item.position;
 #endif
                 DrawModelEx(*model, at, {0.0F, 1.0F, 0.0F}, item.yaw + path.facing, {1.0F, 1.0F, 1.0F}, WHITE);
+#ifdef OUTLAND_STREETSCAPE
+                if(distance_sq<125*125) game::streetscape::decorate(path.path,at,item.yaw,2*(item.centre_y-item.position.y),camera_position);
+#endif
             }
         }
 }
@@ -1215,6 +1222,10 @@ void Renderer::run() {
     // Whether anything is in reach of USE (the touch USE button shows only then).
     bool use_available=false;
     double entered_at=-10;   // when the player last got in at a driver's door (GetTime)
+#ifdef OUTLAND_STREETSCAPE
+    game::streetscape::Motion street_motion;
+    std::string boarding_id;
+#endif
     int banner_turf=-1;float banner_time=0;   // the crew banner shows a few seconds on arriving
     float drive_hint=0;                       // the driving keys, shown for a while after getting in
     bool store_open=false;
@@ -2949,6 +2960,9 @@ void Renderer::run() {
                 justice.reset(nullptr,nullptr);crimes.clear();police_tracers.clear();
                 rebuild_signs();static_world.invalidate();
                 match_time=0;shop_open=false;current_shop=nullptr;
+#ifdef OUTLAND_STREETSCAPE
+                street_motion={};boarding_id.clear();entered_at=-10;
+#endif
                 last_player_feet={player.position.x,player.position.y-1.0F,player.position.z};
                 zone_seen_phase=-1;circle_banner_time=0;
                 dropping=drop_flying=drop_drivers_pending=false;bot_jumps.clear();bot_landed.clear();drop_clock=0;skydiver.board();
@@ -4578,6 +4592,9 @@ void Renderer::run() {
                 input_system.player().interact=false;
             }
         }
+#ifdef OUTLAND_STREETSCAPE
+        street_motion.tick(dt);
+#endif
         // Front doors open by themselves as anyone walks up (the player, residents, bots) and swing
         // shut behind them; shut, a door stops the player (WorldCollision::resolve_player_body).
         {
@@ -4589,6 +4606,10 @@ void Renderer::run() {
                 const float player_distance=std::hypot(door.x-feet.x,door.z-feet.z);
                 if(player_distance>60) {building.door=0;continue;}
                 bool open=player_distance<2.6F && !vehicles.driver();
+#ifdef OUTLAND_STREETSCAPE
+                if(open && player_distance<2.45F && std::abs(feet.y-door.y)<1.75F)
+                    street_motion.door(feet,player.yaw,door,building.door);
+#endif
                 for(const auto& actor:npcs.actors()) {
                     if(open) break;
                     if(actor.state!=characters::NpcState::Dead && std::hypot(actor.position.x-door.x,actor.position.z-door.z)<1.8F) open=true;
@@ -6584,6 +6605,9 @@ void Renderer::run() {
                 else if(vehicle>=0 && island_life.car_moving(id) && std::abs(vehicles.vehicles()[static_cast<std::size_t>(vehicle)].speed)>3) interaction_message="It's moving";
                 else if(vehicle>=0 && vehicles.enter(verda_region,vehicle,feet)){
                     vehicle_orbit=vehicle_pitch=0;input_system.cancel_controls();drive_hint=8;entered_at=GetTime();
+#ifdef OUTLAND_STREETSCAPE
+                    boarding_id=id;
+#endif
                     interaction_message=touch_ui ? "Steer left, GAS and BRAKE right; USE gets out; tap the speedometer for the cab view" : "";
                     // Somebody's boat off a marina's slip: cast off, and it's theft.
                     if(auto* a=vehicles.asset(verda_region,id);a && a->vehicle.marker.starts_with("moored_")) {
@@ -7493,6 +7517,9 @@ void Renderer::run() {
                 player.position={at.x,floor+1.0F,at.z};
                 player.vertical_velocity=0;player.grounded=true;swimming=false;
                 interaction_message="You climb out";interaction_remaining=1.5F;
+#ifdef OUTLAND_STREETSCAPE
+                street_motion.start_climb(Vector3Subtract(position_before_move,{0,1,0}),Vector3Subtract(player.position,{0,1,0}));
+#endif
                 break;
               }
             }
@@ -7542,6 +7569,9 @@ void Renderer::run() {
                 player.vertical_velocity = 0.0F;
                 player.grounded = true;
                 vaulted = true;
+#ifdef OUTLAND_STREETSCAPE
+                street_motion.start_climb(Vector3Subtract(position_before_move,{0,1,0}),Vector3Subtract(player.position,{0,1,0}));
+#endif
             }
         }
 
@@ -7764,9 +7794,30 @@ void Renderer::run() {
         stair_motion.update(position_before_move,player.position,dt,player.grounded && player_health.alive() &&
             !driving && !swimming && !creator_flying && !riding_now && !vaulted && !player_health.downed());
 #endif
+#ifdef OUTLAND_STREETSCAPE
+        // Low cover must intercept a waist-high ray but leave the sight line clear.
+        const bool low=controls.crouch && !driving && !riding_now && !swimming && !creator_flying && !player_health.downed();
+        bool steady=false;
+        if(low && controls.aim && weapons.available() && player.grounded && movement_amount<.12F) {
+            const auto obstacle=[&](float h) {
+                const auto a=Vector3Add(player.position,{0,h-1,0});
+                const auto b=Vector3Add(a,{std::sin(shot_yaw)*1.25F,0,std::cos(shot_yaw)*1.25F});
+                const auto k=combat_world.trace_segment(a,b,false,false).kind;
+                return k==game::combat::HitKind::Building || k==game::combat::HitKind::Vehicle ||
+                       k==game::combat::HitKind::Structure || k==game::combat::HitKind::Tree;
+            };
+            steady=game::streetscape::supported(low,controls.aim,player.grounded,movement_amount,obstacle(.76F),obstacle(1.13F));
+        }
+        street_motion.stance(dt,low,steady);
+        if(street_motion.near_door && !street_motion.previous_door && street_motion.reach<=0 && !controls.aim) street_motion.reach=.46F;
+#endif
         const Vector3 head_position{
             player.position.x,
+#ifdef OUTLAND_STREETSCAPE
+            player.position.y + .75F - .60F*street_motion.crouch,
+#else
             player.position.y + (controls.crouch ? 0.15F : 0.75F),
+#endif
             player.position.z
         };
 
@@ -8218,6 +8269,9 @@ void Renderer::run() {
         weapon_input.sprint=controls.sprint && !controls.aim && movement_amount>.1F;
         weapon_input.grounded=player.grounded;
         weapon_input.crouched=controls.crouch;
+#ifdef OUTLAND_STREETSCAPE
+        weapon_input.braced=street_motion.support>=1.F;
+#endif
         weapon_input.fire_mode=controls.fire_mode;
         weapon_input.movement=movement_amount;
         npc_reconcile_timer+=dt;
@@ -10729,6 +10783,19 @@ void Renderer::run() {
             if(type.rowed()) limits={}; // No cabin roof above the thwart.
 #endif
             const Vector3 origin{type.seat.x*scale,type.seat.y*scale-.82F,type.seat.z*scale};
+#ifdef OUTLAND_STREETSCAPE
+            const float entering=static_cast<float>(GetTime()-entered_at);
+            if(!anim && boarding_id==asset.id && !type.boat() && !type.two_wheeled() &&
+               type.height<2.4F && entering>=0 && entering<.72F) {
+                const auto pose=game::streetscape::board(origin,asset.size.x,entering);
+                body.seated=pose.sit>.35F;
+                body.play=characters::BodyPlay::EnterCar;
+                body.play_phase=pose.sit;
+                character_renderer.draw_player(pose.feet,pose.turn,body,pose.sit>.95F ? limits : Vector2{});
+                rlPopMatrix();
+                return;
+            }
+#endif
             body.seated=true;
             if(anim) {
                 characters::HeldGun crown;
@@ -11868,7 +11935,12 @@ void Renderer::run() {
                 } else if(yard_punch>=0) {body.play=characters::BodyPlay::Punch;body.play_phase=yard_punch;}
                 else if(prison_yard.player_fighting()) body.play=characters::BodyPlay::Guard;
             }
+#ifdef OUTLAND_STREETSCAPE
+            crouch_blend=street_motion.crouch;
+#endif
+#ifndef OUTLAND_STREETSCAPE
             crouch_blend+=((controls.crouch ? 1.0F : 0.0F)-crouch_blend)*(1.0F-std::exp(-dt*10.0F));
+#endif
             body.crouch=crouch_blend;
             body.downed=player_health.downed() ? 1.0F : 0.0F;
             if(swimming && !player_health.downed()) {
@@ -11902,6 +11974,33 @@ void Renderer::run() {
             character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
             if(stand_seat.on) body.seated=true;   // in the stands
+#ifdef OUTLAND_STREETSCAPE
+            bool box=false;
+            if(body.play==characters::BodyPlay::None && !body.seated && !swimming && !fishing.active() &&
+               !creator_active && player_health.alive() && !player_health.downed() && !controls.aim && !controls.fire) {
+                if(street_motion.climb>0 && Vector3DistanceSqr(character_feet,street_motion.to)<9) {
+                    character_feet=street_motion.climb_position(character_feet);
+                    body.hold=characters::BodyHold::None;
+                    body.play=characters::BodyPlay::Climb;
+                    body.play_phase=1-street_motion.climb/street_motion.duration;
+                } else if(street_motion.reach>0) {
+                    body.hold=characters::BodyHold::None;
+                    body.play=characters::BodyPlay::OpenDoor;
+                    body.play_phase=1-street_motion.reach/.46F;
+                } else {
+                    box=pizza.hired() && pizza.order().stage==game::pizza::Stage::Deliver;
+                    bool carrying=box || (career.job().kind==game::career::JobKind::Smuggle && career.job().taken);
+#ifdef OUTLAND_CASEBOOK
+                    carrying=carrying || (career.job().kind==game::career::JobKind::Payroll && career.job().done==2 &&
+                        (career.on_duty() ? career.state().police_file : career.state().gang_file).completed==1);
+#endif
+                    if(carrying && weapons.reload_remaining()<=0) {
+                        body.hold=characters::BodyHold::Parcel;
+                        body.aim_pitch=0;
+                    }
+                }
+            }
+#endif
 #ifdef OUTLAND_STAIRS
             if(!stand_seat.on && !fishing.active() && body.play==characters::BodyPlay::None && !body.seated && body.crouch<.1F)
                 body.steps=stair_motion.sample(player.position,player.yaw,verda_region);
@@ -11918,6 +12017,11 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
             // OUTLAND_DEV_HAT=1: the player wears a Vakero hat (to check how hats sit).
             if(static const bool hat=[]{const char* v=std::getenv("OUTLAND_DEV_HAT");return v && *v=='1';}();hat && !scoped) draw_cowboy_hat(held);
+#endif
+#ifdef OUTLAND_STREETSCAPE
+            if(held.held && body.hold==characters::BodyHold::Parcel)
+                game::streetscape::parcel(held.grip,held.aim,box);
+            else
 #endif
             if(held.held && !scoped && fishing.active()) draw_fishing_gear(held.grip,held.aim,held.up);
             else if(held.held && !scoped) {
@@ -12160,6 +12264,10 @@ void Renderer::run() {
         else if(red_dot_up) game::combat::CombatRenderer::draw_sight_view(sight,screen_width,screen_height,(fp_aim_blend-.6F)/.4F);
         // On iron sights the sights are the aim: the crosshair gives way to them.
         const bool irons_up=controls.aim && !driving && weapons.available() && sight==game::combat::Sight::Iron && !creator_active && fp_aim_blend>.7F;
+#ifdef OUTLAND_STREETSCAPE
+        if(weapon_input.braced && !scoped && !inventory_open && !map_screen.is_open())
+            DrawTextEx(GetFontDefault(),"BRACED",{screen_width*.5F-28,screen_height*.5F+48},14,1,{151,231,194,235});
+#endif
         const int gap=static_cast<int>((controls.aim ? 3 : 8)+movement_amount*5+recoil_pitch*180);
         const Color crosshair_color=weapons.hit_marker()>0 ?
             (weapons.last_headshot() ? ORANGE : GREEN) : RAYWHITE;
@@ -14082,6 +14190,7 @@ void Renderer::run() {
                 compass_marks.push_back({career.job().target,Glyph::Objective,career.on_duty() ? Color{90,150,255,255} : Color{255,196,70,255},career.job().title,true});
 #ifdef OUTLAND_CASEBOOK
             if(career.job().kind==game::career::JobKind::Payroll && career.job().done==2 &&
+                        (career.on_duty() ? career.state().police_file : career.state().gang_file).completed==1 &&
                (career.on_duty() ? career.state().police_file : career.state().gang_file).completed==1)
                 compass_marks.push_back({haul_world.depot,Glyph::Objective,Color{90,222,188,255},"PROTECT NAMES",true});
 #endif

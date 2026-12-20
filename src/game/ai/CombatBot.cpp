@@ -1,3 +1,6 @@
+#ifdef OUTLAND_STREETSCAPE
+#include "outland/game/streetscape/Motion.hpp"
+#endif
 #include "outland/game/ai/CombatBot.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -337,12 +340,17 @@ void CombatBot::decide(double now,const BotEnvironment& environment) {
         add(BotIntent::Engage,.75F+aggression*.3F+(distance<=effective_range() ? .15F : -.35F)-(h<.4F ? .3F : 0)-(loaded_==0 ? .6F : 0));
     Vector3 cover{},flank{};
     bool cover_found=false,flank_found=false;
+#ifdef OUTLAND_STREETSCAPE
+    const float urgency=reserve_>0 && loaded_<w.magazine ? streetscape::cover_bonus(under_fire,loaded_,reload_left_) : 0.F;
+#else
+    constexpr float urgency=0;
+#endif
     if(intent_==BotIntent::TakeCover && has_threat) {
         // Holding (or still running to) cover: the urge fades once the shooting stops.
-        add(BotIntent::TakeCover,.25F+(under_fire ? .45F : 0)+(1-h)*.7F-aggression*.35F+(loaded_==0 ? .35F : 0)-
+        add(BotIntent::TakeCover,urgency+.25F+(under_fire ? .45F : 0)+(1-h)*.7F-aggression*.35F+(loaded_==0 ? .35F : 0)-
             std::min(.5F,static_cast<float>(now-intent_since_)*.06F));
-    } else if(has_threat && (under_fire || h<.6F || loaded_==0)) {
-        const float score=.25F+(under_fire ? .45F : 0)+(1-h)*.7F-aggression*.35F+(loaded_==0 ? .35F : 0);
+    } else if(has_threat && (under_fire || h<.6F || loaded_==0 || urgency>0)) {
+        const float score=urgency+.25F+(under_fire ? .45F : 0)+(1-h)*.7F-aggression*.35F+(loaded_==0 ? .35F : 0);
         if(score>.35F && (cover_found=find_cover(threat,environment,cover))) add(BotIntent::TakeCover,score);
     }
     if(reserve_>0 && loaded_<w.magazine) {
@@ -407,6 +415,12 @@ void CombatBot::act(float dt,double now,const BotEnvironment& environment,std::v
             loaded_+=moved;reserve_-=moved;
         }
     }
+#ifdef OUTLAND_STREETSCAPE
+    // A short magazine is worth topping off once the bot actually reaches cover.
+    if(intent_==BotIntent::TakeCover && has_destination_ && Vector3DistanceSqr(position_,destination_)<2.25F &&
+       loaded_<=3 && loaded_<w.magazine && reserve_>0 && reload_left_<=0)
+        reload_left_=w.reload_seconds;
+#endif
     if(intent_==BotIntent::Reload && reload_left_<=0 && loaded_<w.magazine && reserve_>0) reload_left_=w.reload_seconds;
     if(loaded_==0 && reserve_>0 && reload_left_<=0) reload_left_=w.reload_seconds;
 

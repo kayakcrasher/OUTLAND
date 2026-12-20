@@ -1,3 +1,6 @@
+#ifdef OUTLAND_STREETSCAPE
+#include "outland/game/streetscape/Street.hpp"
+#endif
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/Policio.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
@@ -508,6 +511,12 @@ bool WorldCollision::blocked_impl(
                 const float dx=position.x-asset.position.x,dz=position.z-asset.position.z;
                 const float reach=asset.size.x+asset.size.z+player_radius;if(std::abs(dx)>reach||std::abs(dz)>reach)return false;
                 const float yaw=asset.rotation_y*DEG2RAD;
+#ifdef OUTLAND_STREETSCAPE
+                if(feet_y && *feet_y>=asset.position.y-.5F && *feet_y<asset.position.y+.9F &&
+                   game::streetscape::seating(asset.model_path,asset.position,asset.rotation_y) &&
+                   game::streetscape::touches_seat(dx*std::cos(yaw)-dz*std::sin(yaw),
+                       dx*std::sin(yaw)+dz*std::cos(yaw),player_radius)) return true;
+#endif
                 // Walkers use the asset's real shape: doorways, windows and hollow interiors.
                 if(feet_y && asset.vehicle.definition.empty())if(const auto* mesh=MeshCollisionLibrary::get(asset.model_path)) {
                     if(mesh_body_blocked(*mesh,{dx*std::cos(yaw)-dz*std::sin(yaw),0,dx*std::sin(yaw)+dz*std::cos(yaw)},*feet_y-asset.position.y,player_radius))return true;

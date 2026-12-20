@@ -147,6 +147,19 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             else {dir=blend(high,across,(k-top_at)/(1-top_at));fore=.25F;}
         };
         switch(body.play) {
+#ifdef OUTLAND_STREETSCAPE
+            case BodyPlay::OpenDoor: {
+                if(left_arm) return false;
+                const float reach=std::sin(PI*pp);
+                dir=v(.15F+.85F*reach,-1+.82F*reach,.12F);fore=.38F-.2F*reach;
+                return true;
+            }
+            case BodyPlay::Climb:
+                dir=v(.84F,.45F-1.32F*pp,.18F*side);
+                fore=.18F+.75F*std::sin(PI*pp);return true;
+            case BodyPlay::EnterCar:
+                dir=v(.7F,-.45F,side*.35F*(1-pp));fore=.75F;return true;
+#endif
             case BodyPlay::Swim: {
                 // Head-up breaststroke. Reach together, sweep wide, tuck to recover.
                 const float sweep=.5F-.5F*std::cos(pp*2*PI);
@@ -279,6 +292,19 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
         left_thigh=right_thigh=.35F*give;left_flex=right_flex=.75F*give;
     }
 
+#ifdef OUTLAND_STREETSCAPE
+    if(playing && body.play==BodyPlay::Climb) {
+        const float up_step=std::sin(PI*pp);
+        left_thigh=1.75F*up_step;left_flex=1.5F*up_step;
+        right_thigh=.65F*up_step;right_flex=1.28F*up_step;
+        lean=.56F*up_step;
+    }
+    if(playing && body.play==BodyPlay::EnterCar) {
+        left_thigh=1.87F*pp;right_thigh=1.87F*pp;
+        left_flex=1.15F*pp;right_flex=left_flex+.5F*std::sin(PI*pp);
+        lean=.58F*std::sin(PI*pp)-.08F*pp;
+    }
+#endif
     // The gun's frame (skeleton space), built once both shoulders are posed.
     const int left_arm=find("LeftArm"),right_arm=find("RightArm");
     const int left_fore=find("LeftForeArm"),right_fore=find("RightForeArm");
@@ -333,6 +359,15 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             left_hold=metres_at(origin,-handle.x,handle.y-.62F,handle.z+.25F);
             left_fingers=right_fingers=mix(0,-.25F,1);
             left_palm=right_palm=Vector3Scale(up,-1);
+        } else
+#endif
+#ifdef OUTLAND_STREETSCAPE
+        if(body.hold==BodyHold::Parcel) {
+            origin=metres_at(Vector3Lerp(left_shoulder,right_shoulder,.5F),0,-.34F,.37F);
+            right_hold=metres_at(origin,.155F,-.046F,0);
+            left_hold=metres_at(origin,-.155F,-.046F,0);
+            right_fingers=left_fingers=mix(0,0,1);
+            right_palm=left_palm=up;
         } else
 #endif
         if(body.hold==BodyHold::Pistol) {

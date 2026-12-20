@@ -13,6 +13,9 @@ struct WeaponInput {
     bool fire{false}, aim{false}, reload{false}, next_weapon{false}, sprint{false}, grounded{true};
     bool crouched{false}, fire_mode{false}; // fire_mode: toggle automatic / single shots
     float movement{0};
+#ifdef OUTLAND_STREETSCAPE
+    bool braced{false};
+#endif
 };
 struct ShotPose { Vector3 origin{}, direction{0,0,-1}; };
 struct Bullet {
