@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Optional Explore navigation and touch styling. No public ABI changes.
-option(OUTLAND_WAYFINDER "Explore dashboard and navigation" OFF)
+option(OUTLAND_WAYFINDER "Explore dashboard and navigation" ON)
 if(OUTLAND_WAYFINDER)
     set_property(SOURCE src/engine/render/Renderer.cpp src/input/TouchHUD.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_WAYFINDER=1)
@@ -546,7 +546,7 @@ if(OUTLAND_WAYFINDER)
 endif()
 
 # Matched stair stepping, gait and camera
-option(OUTLAND_STAIRS "Enable traversal and animation for stair flights" OFF)
+option(OUTLAND_STAIRS "Enable traversal and animation for stair flights" ON)
 if(OUTLAND_STAIRS)
     add_compile_definitions(OUTLAND_STAIRS=1)
     target_sources(outland_render PRIVATE src/game/stairs/Steps.cpp)
