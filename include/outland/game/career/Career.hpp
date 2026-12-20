@@ -46,7 +46,11 @@ namespace outland::game::career {
 
 enum class Side : std::uint8_t { Civilian, Gang, Police, Trucker };
 enum class JobKind : std::uint8_t { None, KillRivals, RobRig, DriveBy, Patrol, Raid, BreakUpWar, Quest, Smuggle, Extort, TakeTurf, CleanUp, HitChief, Callout,
-                                     RobStore, TagUp, Siege, Liberate, BuildPost, Contraband, Strike };
+                                     RobStore, TagUp, Siege, Liberate, BuildPost, Contraband, Strike
+#ifdef OUTLAND_CASEBOOK
+                                     , Payroll
+#endif
+};
 // A recruit's road onto the force: report to the Chief at Verda City HQ, qualify at the training
 // camp's range, report back for the badge and the Interceptor, then serve (calls).
 enum class PoliceStage : std::uint8_t { Report, Training, Graduated, Serving };
@@ -119,6 +123,9 @@ struct Job {
     bool routine{false};           // a routine call (counts toward the Gang Task Force)
     double held_since{-1};         // STRIKE: when the gate was last seen held (-1: not held now)
     float held{0};                 // ...and for how long in all (the clock stops while it's open)
+#ifdef OUTLAND_CASEBOOK
+    Vector3 watch_anchor{};
+#endif
     int pay{0};
     float respect{0};
 };
@@ -151,6 +158,13 @@ struct CareerState {
     int workout_day{-1};           // the island day of the last set...
     int workout_sets{0};           // ...and how many sets that day
     int yard_wins{0};              // inmates put down in the yard
+#ifdef OUTLAND_CASEBOOK
+    struct File {
+        int completed{};
+        bool protected_names{};
+        bool pause{}; // allow ordinary work between acts and after a failed job
+    } police_file, gang_file;
+#endif
     int cigarettes{0};             // the prison's money (kept between stays)
 };
 
@@ -222,6 +236,9 @@ public:
     // with nothing on takes it. `needed` suspects to stop (cuffed and in the car, or down).
     bool callout(Job call);
     // A serving officer with nothing on, due the next call (the game may put out a callout instead).
+#ifdef OUTLAND_CASEBOOK
+    [[nodiscard]] bool story_due(const CareerFrame&) const;
+#endif
     [[nodiscard]] bool due_call(double now) const {
         return serving() && !jailed_ && job_.kind == JobKind::None && next_offer_ >= 0 && now >= next_offer_;
     }

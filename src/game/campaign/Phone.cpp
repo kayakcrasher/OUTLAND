@@ -1,3 +1,6 @@
+#ifdef OUTLAND_CASEBOOK
+#include "outland/game/casebook/Calls.hpp"
+#endif
 #include "outland/game/campaign/Phone.hpp"
 #include "outland/game/culture/Faith.hpp"
 #include <algorithm>
@@ -93,6 +96,17 @@ void Phone::update(float dt, const PhoneContext& c) {
         return;
     }
     if (c.busy) return;
+#ifdef OUTLAND_CASEBOOK
+    if (auto story = career::payroll::follow_up(*this, c)) {
+        call_ = std::move(story);
+        ring_ = ring_seconds;
+        line_ = 0;
+        on_line_ = 0;
+        rang_ = true;
+        wait_ = std::max(wait_, 30.0F);
+        return;
+    }
+#endif
     wait_ -= dt;
     if (wait_ > 0) return;
     if (auto chosen = choose(c)) {

@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Payroll story jobs share the career save and the normal dispatch queue.
+option(OUTLAND_CASEBOOK "Enable the missing payroll campaign" OFF)
+if(OUTLAND_CASEBOOK)
+    add_compile_definitions(OUTLAND_CASEBOOK=1)
+    target_sources(outland_render PRIVATE src/game/casebook/Payroll.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_casebook_tests tests/unit/casebook/test_payroll.cpp
+            src/game/career/Career.cpp src/game/casebook/Payroll.cpp src/game/campaign/Phone.cpp)
+        target_include_directories(outland_casebook_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+        target_compile_options(outland_casebook_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_casebook_tests COMMAND outland_casebook_tests)
+    endif()
+endif()
+
 # Verda City facade depth precision
 option(OUTLAND_CITYFIX "Stabilize Verda City building depth" ON)
 if(OUTLAND_CITYFIX)
@@ -1059,6 +1073,9 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_trucking_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_trucking_tests COMMAND outland_trucking_tests)
     add_executable(outland_career_tests tests/unit/career/test_career.cpp src/game/career/Career.cpp)
+    if(OUTLAND_CASEBOOK)
+        target_sources(outland_career_tests PRIVATE src/game/casebook/Payroll.cpp)
+    endif()
     target_include_directories(outland_career_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_career_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_career_tests COMMAND outland_career_tests)

@@ -4849,6 +4849,13 @@ void Renderer::run() {
                 pc.cop=career.on_duty();
                 pc.gang=career.state().side==game::career::Side::Gang;
                 pc.green_hand=player_gang()==0;
+#ifdef OUTLAND_CASEBOOK
+                if((pc.gang || career.serving()) && career.message_time()<=0 && !career.state().chief_dead) {
+                    const auto& file=pc.cop ? career.state().police_file : career.state().gang_file;
+                    pc.payroll=file.completed;
+                    pc.names_safe=file.protected_names;
+                }
+#endif
                 pc.owns_car=!owned_cars.empty();
                 pc.races=campaign.races;pc.race_wins=campaign.race_wins;
                 pc.pizza_grade=pizza.grade();pc.truck_grade=game::freight::truck_grade(std::max(stats.loads(),trucking.trips()));
@@ -9684,7 +9691,11 @@ void Renderer::run() {
                         if(work.driving_police) if(const auto* car=vehicles.driver()) {call.police_car=car->id;call.car=car->position;}
                         // On the Gang Task Force: gang robberies and drive-bys. Before it: routine calls
                         // (domestics, drunk drivers, pharmacy robberies) between the patrols.
-                        if(career.due_call(match_time)) {
+                        if(career.due_call(match_time)
+#ifdef OUTLAND_CASEBOOK
+                           && !career.story_due(work)
+#endif
+                        ) {
                             if(career.task_force()) {
                                 if(career.state().callouts==0 || GetRandomValue(0,99)<65)
                                     callouts.dispatch(call,call_scenes,career,mafio,br_bots,vehicles,verda_region,static_cast<std::uint64_t>(GetRandomValue(1,1<<30)));
@@ -12558,6 +12569,12 @@ void Renderer::run() {
                     std::string status=job.kind==game::career::JobKind::Quest ? std::string() :
                         job.kind==game::career::JobKind::RobRig ? std::string(job.taken ? "rig taken - to the hideout" : "find the rig") :
                         std::to_string(job.done)+" of "+std::to_string(job.needed);
+#ifdef OUTLAND_CASEBOOK
+                    if(job.kind==game::career::JobKind::Payroll) {
+                        status="Step "+std::to_string(job.done+1)+"/"+std::to_string(job.needed);
+                        if(job.held>0) status+=TextFormat("  ·  %.1fs",job.held);
+                    }
+#endif
                     if(job.kind!=game::career::JobKind::Quest) status+=TextFormat("  ·  %d:%02d left",left/60,left%60);
                     status+=TextFormat("  ·  %.0f m",metres(job.target));
                     quests.push_back({std::string(job.title)+"  ·  "+who,job.detail,status,tint});
@@ -14063,6 +14080,11 @@ void Renderer::run() {
             }
             if(career.job().kind!=game::career::JobKind::None && flat(career.job().target)>14)
                 compass_marks.push_back({career.job().target,Glyph::Objective,career.on_duty() ? Color{90,150,255,255} : Color{255,196,70,255},career.job().title,true});
+#ifdef OUTLAND_CASEBOOK
+            if(career.job().kind==game::career::JobKind::Payroll && career.job().done==2 &&
+               (career.on_duty() ? career.state().police_file : career.state().gang_file).completed==1)
+                compass_marks.push_back({haul_world.depot,Glyph::Objective,Color{90,222,188,255},"PROTECT NAMES",true});
+#endif
             if(!campaign_path.empty() && !story.objective().empty() && uncle_ron.placed && flat(uncle_ron.at)>4)
                 compass_marks.push_back({uncle_ron.at,Glyph::Objective,Color{255,214,120,255},"UNCLE RON",true});
             // Uncle Dario at the Green Hand's bar: on the strip for a nephew with no road yet (close by for anyone else outside the law).

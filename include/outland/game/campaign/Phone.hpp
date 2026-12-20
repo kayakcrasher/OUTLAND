@@ -24,6 +24,10 @@ struct PhoneContext {
     int pizza_grade{0}, truck_grade{0}, homes{0};
     bool trucker{false}, task_force{false};
     int feast_tomorrow{-1};        // game::culture::feasts index, or -1
+#ifdef OUTLAND_CASEBOOK
+    int payroll{};
+    bool names_safe{};
+#endif
     bool busy{false};
     // Where the calls send the player (unset: no waypoint for that call).
     std::optional<Vector3> race_meet, orthodox_church, chapel, ron_home, hideout;

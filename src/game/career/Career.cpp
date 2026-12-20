@@ -1,3 +1,6 @@
+#ifdef OUTLAND_CASEBOOK
+#include "outland/game/casebook/Payroll.hpp"
+#endif
 #include "outland/game/career/Career.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -36,6 +39,9 @@ const char* job_name(JobKind kind) {
         case JobKind::BuildPost: return "THE PATROL";
         case JobKind::Contraband: return "CONTRABAND RUN";
         case JobKind::Strike: return "STRIKE";
+#ifdef OUTLAND_CASEBOOK
+        case JobKind::Payroll: return "PAYROLL";
+#endif
         case JobKind::None: break;
     }
     return "";
@@ -593,6 +599,10 @@ void Career::finish(bool success, const std::string& why) {
         gain(-job_.respect * .5F);
         say(why + " (-" + std::to_string(static_cast<int>(std::ceil(job_.respect * .5F))) + " respect)");
     }
+#ifdef OUTLAND_CASEBOOK
+    const auto closing = payroll::settle(state_, job_, success);
+    if (!closing.empty()) say(closing);
+#endif
     job_ = {};
     next_offer_ = -1;
 }
@@ -604,7 +614,25 @@ const CrewSpot* Career::home_of(const CareerFrame& frame) const {
     return home;
 }
 
+#ifdef OUTLAND_CASEBOOK
+bool Career::story_due(const CareerFrame& frame) const {
+    if (jailed_ || !frame.alive || job_.kind != JobKind::None) return false;
+    if (own_show() && asked_ != JobKind::KillRivals) return false;
+    if (serving() && frame.post_known && state_.outposts_built < max_built &&
+        state_.authority >= outpost_authority(state_.outposts_built)) return false;
+    return payroll::available(state_, frame);
+}
+#endif
+
 void Career::offer(const CareerFrame& frame) {
+#ifdef OUTLAND_CASEBOOK
+    if (story_due(frame)) {
+        asked_ = JobKind::None;
+        job_ = payroll::begin(state_, frame);
+        say(job_.title + " - " + job_.detail);
+        return;
+    }
+#endif
     const auto name_of = [&](int gang) {
         return gang >= 0 && static_cast<std::size_t>(gang) < frame.gang_names.size() ? frame.gang_names[static_cast<std::size_t>(gang)] : std::string("Krimuloj");
     };
@@ -859,6 +887,18 @@ void Career::update(const CareerFrame& frame) {
         return;
     }
     if (frame.now > job_.deadline) { finish(false, (job_.kind == JobKind::Callout ? job_.title : std::string(job_name(job_.kind))) + ": too slow"); return; }
+#ifdef OUTLAND_CASEBOOK
+    if (job_.kind == JobKind::Payroll) {
+        switch (payroll::advance(state_, job_, frame)) {
+            case payroll::Result::Completed: finish(true, ""); break;
+            case payroll::Result::Advanced: say(job_.detail); break;
+            case payroll::Result::Unavailable:
+                job_ = {}; next_offer_ = -1; say("Payroll lead lost. No penalty."); break;
+            case payroll::Result::Waiting: break;
+        }
+        return;
+    }
+#endif
     switch (job_.kind) {
         case JobKind::RobRig: {
             const bool at_wheel = !job_.vehicle.empty() && frame.driving == job_.vehicle;
@@ -996,7 +1036,11 @@ std::string Career::serialise() const {
         << state_.callouts << ' ' << (state_.prison_toured ? 1 : 0) << ' ' << state_.inmate << ' ' << (state_.inside_told ? 1 : 0) << ' '
         << state_.authority << ' ' << state_.outposts_built << ' ' << state_.union_raise << ' ' << (state_.rig_issued ? 1 : 0) << ' '
         << state_.routine_done << ' ' << (state_.task_force ? 1 : 0) << ' ' << (state_.bones ? 1 : 0) << ' ' << state_.scores << ' '
-        << state_.strength << ' ' << state_.workout_day << ' ' << state_.workout_sets << ' ' << state_.yard_wins << ' ' << state_.cigarettes << '\n';
+        << state_.strength << ' ' << state_.workout_day << ' ' << state_.workout_sets << ' ' << state_.yard_wins << ' ' << state_.cigarettes;
+#ifdef OUTLAND_CASEBOOK
+    payroll::save(out, state_);
+#endif
+    out << '\n';
     return out.str();
 }
 
@@ -1066,6 +1110,9 @@ bool Career::parse(const std::string& text) {
     s.yard_wins = yard_wins;
     s.cigarettes = std::min(cigarettes, 9999);
     if (s.side == Side::Gang && s.gang < 0) s = {};
+#ifdef OUTLAND_CASEBOOK
+    if (!payroll::load(in, s)) return false;
+#endif
     restore(s);
     next_offer_ = -1;
     return true;
