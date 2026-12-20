@@ -279,6 +279,25 @@ commit hash.
   Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
 - **Status:** open
 
+### BUG-013 — Vehicle interiors need a second look
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** vehicle cabins, all vehicles (seen on the white box van with the green stripe, Verda City)
+- **Severity:** minor (visual)
+- **What happens:** Through the windscreen and side window the cab is nearly empty: two dark, blocky seat
+  backs on a plain grey floor, with no dashboard, steering wheel or door panels to speak of. The driver
+  sits low and small in that space. Screenshots at MON 09:55 (from the front) and 09:58 (from the side).
+- **Expected:** Player: "Interiors of vehicles need a second look." Cabs that read as real interiors:
+  a dashboard and steering wheel, shaped seats, door cards, and the driver sitting naturally at the wheel.
+- **Notes:** Pics `bug-reports/pics/bug-013-van-cab-front.jpg` and `bug-reports/pics/bug-013-van-cab-side.jpg`.
+  These are Codex's vehicle designs: bodies from `tools/vehicle_coachwork.py`, `tools/vehicle_panels.py` and
+  the `tools/generate_*` vehicle scripts; seat and roof heights in `include/outland/game/vehicles/Cabin.hpp`;
+  seated drivers in `include/outland/characters/SeatFit.hpp` and `draw_driver` in
+  `src/engine/render/Renderer.cpp`. Under `AGENTS.md`, Codex's vehicle work wins conflicts, so improve the
+  cabins inside those designs rather than replacing them.
+- **Status:** open
+
 ## Fixed
 
 _None yet._
