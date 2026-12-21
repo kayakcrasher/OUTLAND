@@ -22,8 +22,19 @@ independence and perseverance.
 The brotherhood advocates solidarity
 among drivers and higher pay.
 
-Its members are prepared to operate
-outside the law.
+The brotherhood remains a legitimate
+working-class organisation.
+
+Its members are known for toughness,
+practical independence and the ability
+to conduct business under difficult
+conditions.
+
+Some drivers operate within legal grey
+areas when conducting their business.
+
+Such conduct does not define the
+brotherhood as a criminal organisation.
 
 ## Organisational identity
 

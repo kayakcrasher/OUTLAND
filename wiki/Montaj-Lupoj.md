@@ -98,4 +98,3 @@ undefined.
 Its regional ambitions must not
 be confused with the interests
 of all mountain residents.
-
