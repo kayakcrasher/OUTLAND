@@ -26,60 +26,6 @@ commit hash.
 
 ## Open
 
-### BUG-001 — Moored fishing boats look crude and unfinished
-- **Reported:** 2026-12-16
-- **Version:** current Android build
-- **Platform:** Android
-- **Area:** Suda Haveno harbour (and every trawler/rowing boat prop), boat models
-- **Severity:** major (visual quality)
-- **What happens:** Player: "Boats need a lot of work." From the screenshot (quay by the lighthouse):
-  - Each hull is one flat box: no shaped bow, no taper, no sheer line, no keel. It reads as a slab, not a boat.
-  - The masts, outrigger poles and gantry legs are bare thin boxes that look like posts sticking out of
-    the water, not connected to the boat. No rigging, booms or crossbars tie them together.
-  - The wheelhouse is a plain white cube with a flat red lid on top.
-  - The boats are static: they don't bob or sway on the water.
-  - The rowing boat is a single white box.
-- **Expected:** Recognisable small trawlers and a rowing boat: a shaped hull (pointed bow, rounded or
-  transom stern, sheer), a proper wheelhouse, rigging and booms connecting the outriggers, and ideally
-  a gentle bob on the water.
-- **Repro steps:** Go down to Suda Haveno's quay (the lighthouse) and look at the moored boats.
-- **Notes:**
-  - Location is actually **Suda Haveno's harbour** (Kajo de Suda, the lighthouse on the breakwater).
-  - All trawlers share one builder: `fishing_boat()` in `tools/generate_city_kit.py`. Suda Haveno places
-    them as `suda/trawler_{blue,green,yellow}.glb` (`trawler()`), and the fishers' jetty bakes three into
-    `civic/fishers_jetty.glb` (`fishers_jetty()`). Fixing `fishing_boat()` fixes all of them; then
-    regenerate the city kit.
-  - Rowing boats: `rowing_boats()` (`suda/rowing_boats.glb`) and the single box in `fishers_jetty()`.
-  - The aluminium boat in `boat_trailer()` may need the same treatment.
-  - Placement: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp`. Bobbing would need the boats drawn as
-    moving props, not static kit pieces.
-  - The rideable boats on nifty-bell ("restyled boats", commit 44c2981) are separate from these
-    moored props. Check them too.
-- **Status:** open
-
-
-### BUG-002 — Net-drying racks on Suda Haveno quay look like random green boards
-- **Reported:** 2026-12-17
-- **Version:** current Android build
-- **Platform:** Android
-- **Area:** Suda Haveno harbour, the quay (Kajo de Suda), east end in front of the Kajstrato terraces
-- **Severity:** minor (visual / reads as junk)
-- **What happens:** Player: "wtf is this? It's not even useful in any way." Down the middle of the
-  quay stands a line of wooden frames holding flat, solid dark-green and brown panels, with green and
-  brown blocks on the ground between them. They read as chalkboards or fences in the way, not as nets.
-- **Expected:** Clearly fishing nets hung to dry (draped, see-through mesh, floats, sagging), or move
-  them out of the walkway, or replace them with something that reads at a glance. It's also worth
-  giving them a purpose (e.g. part of a fishing activity), since the player called them useless.
-- **Repro steps:** Suda Haveno → down the ramp to the quay → walk east along the quay.
-- **Notes:**
-  - It's the "net racks at the east end" loop in `fishing_quay()`, `tools/generate_city_kit.py` on
-    nifty-bell (~line 6670): 4 racks, each two timber frames with a `net`/`net_brown` panel drawn as an
-    opaque flat box, plus "a net in a heap" (the blocks). Baked into `suda/fishing_quay.glb`.
-  - The nets need a mesh/alpha texture (or a draped shape with floats) instead of `flat()` colour.
-  - They sit right on the walkway in front of the terraces' shopfronts; consider pushing them to the
-    quay edge or into a corner.
-- **Status:** open
-
 ### BUG-003 — Suda Haveno harbour ramp road cuts diagonally across the grass, ignoring the town grid
 - **Reported:** 2026-12-17
 - **Version:** current Android build
@@ -109,55 +55,6 @@ commit hash.
     or x = 340 turning west onto the quay lane, would stay clear. Or shift the terraces.
   - The quay is ~32 m below the town (pad 35 m up, quay sea_level + 3). Over ~170 m that's a ~19%
     straight grade, so a grid-aligned dog-leg or switchback may be needed.
-- **Status:** open
-
-### BUG-004 — Car sinks through the Espera Strando pier deck
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** Espera Strando pier (`beach/strando_pier.glb`), vehicles on structures
-- **Severity:** major
-- **What happens:** A red coupe driven onto the pier sits sunk into the boardwalk. Its wheels and lower
-  body are below the planks, and it rests tilted against the railing. Screenshot at MON 14:53.
-- **Expected:** Cars drive on the pier deck like on a road (or are kept off the pier), and never sink
-  into it.
-- **Repro steps:** Drive a car from Placo Strando onto the pier and stop on the deck.
-- **Notes:** Pic `bug-reports/pics/bug-004-espera-pier-car-sunk.jpg`. The pier is placed in
-  `espera_strando()` in `src/dev/VerdaWorldKit.cpp` (around line 4079; its deck is 0.6 m above its
-  origin) and built by `strando_pier()` in `tools/generate_city_kit.py`. Check whether vehicle wheels
-  use the deck mesh or only terrain/road height there. Related to the earlier car-sinks-at-lot-edge
-  bug (`bug-reports/2026-12-16-bug-session.md` #10).
-- **Status:** open
-
-### BUG-005 — Railing blocks the way from the Espera Strando pier to the marina: you have to hop it
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** Espera Strando pier and Boatejo Espera Strando (marina)
-- **Severity:** major (the marina can't be reached on foot without jumping)
-- **What happens:** The pier's white railing runs across the top of the gangway down to the marina,
-  like a closed gate. To reach the boats you have to jump over it. Screenshots at MON 14:17 and 14:21.
-- **Expected:** An opening in the pier railing where the gangway meets it, so you walk straight down
-  to the marina.
-- **Repro steps:** Walk out along the Espera Strando pier to the gangway that leads to the marina.
-- **Notes:** Pics `bug-reports/pics/bug-005-espera-pier-marina-gate.jpg` and
-  `bug-reports/pics/bug-005-espera-pier-gangway.jpg`. Marina: `marina_strando` in
-  `include/outland/world/Marina.hpp` (around line 95), model from `marina()` in
-  `tools/generate_city_kit.py`. Pier railings: `strando_pier()` in the same file (it takes a `gap`
-  argument, so the gap for the gangway may be in the wrong place or not passed).
-- **Status:** open
-
-### BUG-006 — Request: a fishing supply booth at the end of the Espera Strando pier
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** all
-- **Area:** Espera Strando pier, shops, fishing
-- **Severity:** feature request
-- **What happens:** There is nowhere at the pier to buy fishing gear.
-- **Expected:** A small fishing supply store in a mini booth on the pier head, at the far end of the pier.
-- **Notes:** The pier head is 20 x 14 m, with a red-roofed shelter, benches and a life ring
-  (`docs/espera-strando.md`). Check what the existing fishing shops sell (`docs/fishing.md`) and the
-  shop system before adding one. Its sign text in Esperanto (`docs/esperanto-signage.md`).
 - **Status:** open
 
 ### BUG-007 — Roundabout road surface shows dark patches and mismatched pieces (Porto Luma approach)
@@ -214,19 +111,6 @@ commit hash.
   (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
   Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
   for every shop.
-- **Status:** open
-
-### BUG-010 — Request: jukeboxes play the radio, and USE changes the station
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** all
-- **Area:** pub interiors (jukebox prop), radio
-- **Severity:** feature request
-- **What happens:** Jukeboxes stand in pubs as silent props.
-- **Expected:** Each jukebox plays one of the radio stations from where it stands, like a sound source in
-  the room, and pressing USE at it switches to the next station.
-- **Notes:** Jukebox prop: `jukebox.glb`, placed by `src/game/interiors/Furnishing.cpp` (around line 111)
-  and La Ringo (`docs/highways.md`). Stations: `docs/radio.md`.
 - **Status:** open
 
 ### BUG-011 — Churches need a total redesign: the inside has no purpose, and the faithful crowd the road
@@ -319,6 +203,154 @@ commit hash.
   under `AGENTS.md`.
 - **Status:** open
 
+### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** La Ringo (the roadhouse diner on the ring highway), its off ramp, vehicle collision
+- **Severity:** major (sudden death)
+- **What happens:** Player: "I ramped the off ramp by La Ringa diner, caught air and died abruptly." The car
+  hit something invisible in mid-air and the crash killed the player. There are invisible barriers in
+  the air there. No screenshot.
+- **Expected:** A car that jumps off the ramp flies until it lands, with no solid shapes in empty air.
+- **Repro steps:** Drive fast up the off ramp beside La Ringo so the car leaves the ground, and keep going.
+- **Notes:** Candidates to check:
+  - Collision boxes of the interchange's concrete banks and walls taller than the visible model: see
+    "Interchanges look solid: concrete banks, slope paving" (8839c95) and the earlier invisible-wall fix,
+    "Interchanges: no invisible wall at the ring's embankment edge" (ad3b5f5).
+  - La Ringo's slip roads and forecourt (3c5f98d, ef5810b) and the rest-area pad in
+    `src/world/Highways.cpp` / `src/world/roads/HighwayNetwork.cpp`.
+  - Roadside signs and gantries whose collision box reaches higher or wider than the model.
+  Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
+  touch-up).
+- **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
+- **Status:** in progress
+
+## Fixed
+
+The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
+
+### BUG-001 — Moored fishing boats look crude and unfinished
+- **Reported:** 2026-12-16
+- **Version:** current Android build
+- **Platform:** Android
+- **Area:** Suda Haveno harbour (and every trawler/rowing boat prop), boat models
+- **Severity:** major (visual quality)
+- **What happens:** Player: "Boats need a lot of work." From the screenshot (quay by the lighthouse):
+  - Each hull is one flat box: no shaped bow, no taper, no sheer line, no keel. It reads as a slab, not a boat.
+  - The masts, outrigger poles and gantry legs are bare thin boxes that look like posts sticking out of
+    the water, not connected to the boat. No rigging, booms or crossbars tie them together.
+  - The wheelhouse is a plain white cube with a flat red lid on top.
+  - The boats are static: they don't bob or sway on the water.
+  - The rowing boat is a single white box.
+- **Expected:** Recognisable small trawlers and a rowing boat: a shaped hull (pointed bow, rounded or
+  transom stern, sheer), a proper wheelhouse, rigging and booms connecting the outriggers, and ideally
+  a gentle bob on the water.
+- **Repro steps:** Go down to Suda Haveno's quay (the lighthouse) and look at the moored boats.
+- **Notes:**
+  - Location is actually **Suda Haveno's harbour** (Kajo de Suda, the lighthouse on the breakwater).
+  - All trawlers share one builder: `fishing_boat()` in `tools/generate_city_kit.py`. Suda Haveno places
+    them as `suda/trawler_{blue,green,yellow}.glb` (`trawler()`), and the fishers' jetty bakes three into
+    `civic/fishers_jetty.glb` (`fishers_jetty()`). Fixing `fishing_boat()` fixes all of them; then
+    regenerate the city kit.
+  - Rowing boats: `rowing_boats()` (`suda/rowing_boats.glb`) and the single box in `fishers_jetty()`.
+  - The aluminium boat in `boat_trailer()` may need the same treatment.
+  - Placement: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp`. Bobbing would need the boats drawn as
+    moving props, not static kit pieces.
+  - The rideable boats on nifty-bell ("restyled boats", commit 44c2981) are separate from these
+    moored props. Check them too.
+- **Resolution:** Suda’s moored fleet uses the Waterfront models. Both fishers’ jetties now have three separate trawlers and a skiff each. Checked waterline, deck height, repeated installation and an isolated Suda render. Requires Waterfront for bobbing.
+- **Status:** fixed (12e0df7, b493678)
+
+### BUG-002 — Net-drying racks on Suda Haveno quay look like random green boards
+- **Reported:** 2026-12-17
+- **Version:** current Android build
+- **Platform:** Android
+- **Area:** Suda Haveno harbour, the quay (Kajo de Suda), east end in front of the Kajstrato terraces
+- **Severity:** minor (visual / reads as junk)
+- **What happens:** Player: "wtf is this? It's not even useful in any way." Down the middle of the
+  quay stands a line of wooden frames holding flat, solid dark-green and brown panels, with green and
+  brown blocks on the ground between them. They read as chalkboards or fences in the way, not as nets.
+- **Expected:** Clearly fishing nets hung to dry (draped, see-through mesh, floats, sagging), or move
+  them out of the walkway, or replace them with something that reads at a glance. It's also worth
+  giving them a purpose (e.g. part of a fishing activity), since the player called them useless.
+- **Repro steps:** Suda Haveno → down the ramp to the quay → walk east along the quay.
+- **Notes:**
+  - It's the "net racks at the east end" loop in `fishing_quay()`, `tools/generate_city_kit.py` on
+    nifty-bell (~line 6670): 4 racks, each two timber frames with a `net`/`net_brown` panel drawn as an
+    opaque flat box, plus "a net in a heap" (the blocks). Baked into `suda/fishing_quay.glb`.
+  - The nets need a mesh/alpha texture (or a draped shape with floats) instead of `flat()` colour.
+  - They sit right on the walkway in front of the terraces' shopfronts; consider pushing them to the
+    quay edge or into a corner.
+- **Resolution:** Verified the enabled Waterfront replacement for fishing_quay.glb. The generator produces sagging open mesh, ties and floats. All six generated Waterfront models match the checked-in files. The racks remain decorative.
+- **Status:** fixed (12e0df7)
+
+### BUG-004 — Car sinks through the Espera Strando pier deck
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier (`beach/strando_pier.glb`), vehicles on structures
+- **Severity:** major
+- **What happens:** A red coupe driven onto the pier sits sunk into the boardwalk. Its wheels and lower
+  body are below the planks, and it rests tilted against the railing. Screenshot at MON 14:53.
+- **Expected:** Cars drive on the pier deck like on a road (or are kept off the pier), and never sink
+  into it.
+- **Repro steps:** Drive a car from Placo Strando onto the pier and stop on the deck.
+- **Notes:** Pic `bug-reports/pics/bug-004-espera-pier-car-sunk.jpg`. The pier is placed in
+  `espera_strando()` in `src/dev/VerdaWorldKit.cpp` (around line 4079; its deck is 0.6 m above its
+  origin) and built by `strando_pier()` in `tools/generate_city_kit.py`. Check whether vehicle wheels
+  use the deck mesh or only terrain/road height there. Related to the earlier car-sinks-at-lot-edge
+  bug (`bug-reports/2026-12-16-bug-session.md` #10).
+- **Resolution:** The deck supports vehicles above the sea. A hatchback drove from z = -2529 to beyond -2713 in the integration test. Open water off the planks still blocks vehicles.
+- **Status:** fixed (0d8c6fa)
+
+### BUG-005 — Railing blocks the way from the Espera Strando pier to the marina: you have to hop it
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier and Boatejo Espera Strando (marina)
+- **Severity:** major (the marina can't be reached on foot without jumping)
+- **What happens:** The pier's white railing runs across the top of the gangway down to the marina,
+  like a closed gate. To reach the boats you have to jump over it. Screenshots at MON 14:17 and 14:21.
+- **Expected:** An opening in the pier railing where the gangway meets it, so you walk straight down
+  to the marina.
+- **Repro steps:** Walk out along the Espera Strando pier to the gangway that leads to the marina.
+- **Notes:** Pics `bug-reports/pics/bug-005-espera-pier-marina-gate.jpg` and
+  `bug-reports/pics/bug-005-espera-pier-gangway.jpg`. Marina: `marina_strando` in
+  `include/outland/world/Marina.hpp` (around line 95), model from `marina()` in
+  `tools/generate_city_kit.py`. Pier railings: `strando_pier()` in the same file (it takes a `gap`
+  argument, so the gap for the gangway may be in the wrong place or not passed).
+- **Resolution:** Moved the rail gap to the east side after the model rotation. Checked three walking lines across the gangway and collision with the adjacent rails.
+- **Status:** fixed (0d8c6fa)
+
+### BUG-006 — Request: a fishing supply booth at the end of the Espera Strando pier
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** Espera Strando pier, shops, fishing
+- **Severity:** feature request
+- **What happens:** There is nowhere at the pier to buy fishing gear.
+- **Expected:** A small fishing supply store in a mini booth on the pier head, at the far end of the pier.
+- **Notes:** The pier head is 20 x 14 m, with a red-roofed shelter, benches and a life ring
+  (`docs/espera-strando.md`). Check what the existing fishing shops sell (`docs/fishing.md`) and the
+  shop system before adding one. Its sign text in Esperanto (`docs/esperanto-signage.md`).
+- **Resolution:** Added a marked fishing booth on the east side of the pier head. The shop test buys a rod, bait and a cool box from the shipped catalog.
+- **Status:** fixed (0d8c6fa)
+
+### BUG-010 — Request: jukeboxes play the radio, and USE changes the station
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** pub interiors (jukebox prop), radio
+- **Severity:** feature request
+- **What happens:** Jukeboxes stand in pubs as silent props.
+- **Expected:** Each jukebox plays one of the radio stations from where it stands, like a sound source in
+  the room, and pressing USE at it switches to the next station.
+- **Notes:** Jukebox prop: `jukebox.glb`, placed by `src/game/interiors/Furnishing.cpp` (around line 111)
+  and La Ringo (`docs/highways.md`). Stations: `docs/radio.md`.
+- **Resolution:** Pub cabinets and both La Ringo diners tune the live stations. USE cycles stations within two metres. Verified range, cycling, station retention through furnishing rebuilds and radio playback state. Listening on Android is pending.
+- **Status:** fixed (8cee9f3)
+
 ### BUG-015 — Unfinished sidewalks in a residential street of Verda City
 - **Reported:** 2026-12-21
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -340,30 +372,5 @@ commit hash.
   `city/ground/sidewalk_strip_4.glb` and `sidewalk_strip_8.glb`. Check where it skips a street and how it
   joins at corners. Related to the "ground vs road surface" bugs in `bug-reports/2026-12-16-bug-session.md`
   (#3, #6, #10).
-- **Status:** open
-
-### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
-- **Reported:** 2026-12-21
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** La Ringo (the roadhouse diner on the ring highway), its off ramp, vehicle collision
-- **Severity:** major (sudden death)
-- **What happens:** Player: "I ramped the off ramp by La Ringa diner, caught air and died abruptly." The car
-  hit something invisible in mid-air and the crash killed the player. There are invisible barriers in
-  the air there. No screenshot.
-- **Expected:** A car that jumps off the ramp flies until it lands, with no solid shapes in empty air.
-- **Repro steps:** Drive fast up the off ramp beside La Ringo so the car leaves the ground, and keep going.
-- **Notes:** Candidates to check:
-  - Collision boxes of the interchange's concrete banks and walls taller than the visible model: see
-    "Interchanges look solid: concrete banks, slope paving" (8839c95) and the earlier invisible-wall fix,
-    "Interchanges: no invisible wall at the ring's embankment edge" (ad3b5f5).
-  - La Ringo's slip roads and forecourt (3c5f98d, ef5810b) and the rest-area pad in
-    `src/world/Highways.cpp` / `src/world/roads/HighwayNetwork.cpp`.
-  - Roadside signs and gantries whose collision box reaches higher or wider than the model.
-  Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
-  touch-up).
-- **Status:** open
-
-## Fixed
-
-_None yet._
+- **Resolution:** Verified the reported East Verda residential blocks, including all 72 front walks, adjacent corners, lamps and the rising eastern approach. Other neighbourhoods need their own checks.
+- **Status:** fixed (c6ea20b, 13303d4)
