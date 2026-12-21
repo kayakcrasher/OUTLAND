@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Parish churches.
-option(OUTLAND_PARISH "Church notices and interiors" OFF)
+option(OUTLAND_PARISH "Church notices and interiors" ON)
 if(OUTLAND_PARISH)
     set_property(SOURCE src/engine/render/Renderer.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_PARISH=1)
     target_sources(outland_render PRIVATE src/game/parish/Parish.cpp)
