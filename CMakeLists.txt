@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Pier access and vehicle contact fixes.
+option(OUTLAND_REPAIRS "Repair Strando pier and airborne vehicle contacts" OFF)
+if(OUTLAND_REPAIRS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleSystem.cpp src/world/physics/WorldCollision.cpp src/game/economy/Economy.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_REPAIRS=1)
+    target_sources(outland_render PRIVATE src/world/repairs/Pier.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_repairs_tests tests/unit/repairs/test_repairs.cpp)
+        target_link_libraries(outland_repairs_tests PRIVATE outland_render)
+        target_compile_options(outland_repairs_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_repairs_tests COMMAND outland_repairs_tests)
+        set_tests_properties(outland_repairs_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 option(OUTLAND_GRADE "Level Verda patrol station and connect streets" ON)
 if(OUTLAND_GRADE)
     set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GRADE=1)

@@ -923,6 +923,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             for (const float x : {-d->width * .5F, 0.0F, d->width * .5F}) {
                 const float before = ground(world_point({x, 0, end}, from, from_yaw, scale), from.y);
                 const float after = ground(world_point({x, 0, end}, to, yaw, scale), from.y);
+#ifdef OUTLAND_REPAIRS
+                if (v.airborne && after <= std::min(from.y,to.y)) continue;
+#endif
                 if (after - before > ledge) return true;
             }
             return false;
@@ -930,6 +933,13 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         for (int step = 0; step < steps; ++step) {
             auto p = world_point({v.slip * dt / steps, 0, v.speed * dt / steps}, a->position, yaw);
             p.y = ground(p, a->position.y);
+#ifdef OUTLAND_REPAIRS
+            // Test contacts along the jump arc, before checking for a landing.
+            const float elapsed=dt*(step+1)/steps;
+            const float arc=old_y+v.climb*elapsed-.5F*jump_gravity*elapsed*elapsed;
+            const bool jumping=driving && d->length*scale<8 && (v.airborne || travel>jump_speed);
+            if (jumping && arc>p.y+(v.airborne ? 0.F : .1F) && arc-p.y<60) p.y=arc;
+#endif
             if (v.escape > 0) v.escape -= travel * dt / steps;
             else if (solid(r, p, yaw, *shape, scale, a->id) || sheer(a->position, a->rotation_y, p) ||
                      (barrier_ && barrier_(v.id, a->position, p, yaw))) {
@@ -975,6 +985,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
                     for (const float off : {.1F, -.1F, .22F, -.22F, .4F, -.4F}) {
                         Vector3 q = Vector3Add(p, Vector3Scale(side, off));
                         q.y = ground(q, a->position.y);
+#ifdef OUTLAND_REPAIRS
+                        if (jumping && arc>q.y+(v.airborne ? 0.F : .1F) && arc-q.y<60) q.y=arc;
+#endif
                         if (solid(r, q, yaw, *shape, scale, a->id) || sheer(a->position, a->rotation_y, q) ||
                             (barrier_ && barrier_(v.id, a->position, q, yaw)))
                             continue;
@@ -1021,6 +1034,10 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         // it meets the ground again (a hard landing jars the car and the driver).
         // (Not a rig or a bus: a trailer behind, and forty tonnes, stay on the road.)
         if (driving && d->length * scale < 8) {
+#ifdef OUTLAND_REPAIRS
+            if (v.airborne || std::abs(old_speed)>jump_speed || travel>jump_speed)
+                a->position.y=ground(a->position,old_y);
+#endif
             const float ground_y = a->position.y;   // the moves above laid it on the ground
             const float flying_y = old_y + v.climb * dt - .5F * jump_gravity * dt * dt;
             if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : .1F) &&

@@ -1,3 +1,6 @@
+#ifdef OUTLAND_REPAIRS
+#include "outland/world/repairs/Pier.hpp"
+#endif
 #ifdef OUTLAND_GRADE
 #include "outland/world/grade/Street.hpp"
 #endif
@@ -1783,7 +1786,13 @@ void Renderer::run() {
     // metre above the wheels (WorldCollision::ground_height); everywhere else, the terrain.
     garage_here=world::garage::find(verda_region,garage_site);
     tower_here=world::tower::find(verda_region,tower_site);
+#ifdef OUTLAND_REPAIRS
+    const auto strando_pier=world::repairs::install(verda_region);
+#endif
     vehicles.bind_surface([&](Vector3 p,float from) {
+#ifdef OUTLAND_REPAIRS
+        if (const float deck=strando_pier.surface(p,from);std::isfinite(deck)) return deck;
+#endif
         // A boat ramp's slipway (world::boat_ramps): its concrete, down into the sea.
         if(verda_region.coastal_layout())
             for(const auto& r:world::boat_ramps::ramps)
@@ -2938,6 +2947,13 @@ void Renderer::run() {
                     island_life.reset(npcs,game::life::WorldClock::at(0,9,30));
                     // Linio 1: the island buses, each with a driver.
                     if(bus_line.build(verda_region,vehicles,&character_registry,++bus_seed)) bus_line.start(verda_region,vehicles);
+#ifdef OUTLAND_REPAIRS
+                    if (strando_pier.present) {
+                        auto places=island_life.places();
+                        strando_pier.add_shop(places);
+                        economy.build(places);
+                    } else
+#endif
                     economy.build(island_life.places());
                     furnish_island();
                     // Start outside a populated public shop, using authored purpose/door data.

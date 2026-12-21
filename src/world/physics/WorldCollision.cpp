@@ -214,6 +214,9 @@ bool WorldCollision::vehicle_footprint_blocked(
     const float angle = yaw * DEG2RAD, c = std::cos(angle), s = std::sin(angle);
     const auto slim = [&](const WorldAsset& asset) -> bool {
         if (asset.id == ignore_asset || !asset.collision || !asset.vehicle.definition.empty()) return false;
+#ifdef OUTLAND_REPAIRS
+        if (asset.size.y>0 && centre.y>asset.position.y+asset.size.y+.05F) return false;
+#endif
         float radius = 0, x = asset.position.x, z = asset.position.z;
         if (asset.model_path.empty()) radius = asset.type == AssetType::Tree ? .55F : .75F;
         else if (post_model(asset)) {const Post post = post_of(asset); x = post.x; z = post.z; radius = post.radius;}
@@ -249,7 +252,12 @@ bool WorldCollision::blocked_impl(
     // island's waters run (sea_reach past the shoreline). Creator flight remains independent.
     if(region.coastal_layout() && std::hypot(position.x,position.z)>1950 &&
        terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) {
+#ifdef OUTLAND_REPAIRS
+        if(vehicle && !boat && !(std::abs(position.x)<=10.01F && std::abs(position.z+2626.08F)<100.1F &&
+            position.y>=layout::beach_top+.55F && WorldCollision::ground_height(position,layout::beach_top+.6F,region,.05F)>=layout::beach_top+.55F)) return true;
+#else
         if(vehicle && !boat) return true;
+#endif
         if(std::hypot(position.x,position.z)>layout::shore_radius(position.x,position.z)+sea_reach) return true;
     }
     // A highway's median barrier stops cars (people climb over it).
@@ -466,6 +474,11 @@ bool WorldCollision::blocked_impl(
             if(asset.id==ignore_asset)return false;
             if(on_deck && asset.vehicle.definition.empty())return false;
             if(vehicle && light_prop(asset))return false;
+#ifdef OUTLAND_REPAIRS
+            // Bound the otherwise infinitely tall post, prop and parked-car tests.
+            if (vehicle && asset.size.y>0 && position.y>asset.position.y+asset.size.y+.05F &&
+                (asset.model_path.empty() || post_model(asset) || !asset.vehicle.definition.empty())) return false;
+#endif
             // Paving, lots and pads (a few centimetres high) are driven over, not into.
             if(vehicle && asset.vehicle.definition.empty() && asset.size.y<.35F)return false;
             // Buildings you drive into (a filling station's canopy, a workshop's bays, the car lot, the
