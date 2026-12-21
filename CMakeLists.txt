@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Roundabout entries and bridge banks.
+option(OUTLAND_JUNCTIONS "Continuous roundabout surfaces and retaining walls" OFF)
+if(OUTLAND_JUNCTIONS)
+    set_property(SOURCE src/engine/render/HighwayRender.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_JUNCTIONS=1)
+    target_sources(outland_render PRIVATE src/engine/junctions/Bank.cpp src/engine/junctions/Surface.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_junctions_tests tests/unit/junctions/test_junctions.cpp)
+        target_link_libraries(outland_junctions_tests PRIVATE outland_render)
+        target_compile_options(outland_junctions_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_junctions_tests COMMAND outland_junctions_tests)
+        set_tests_properties(outland_junctions_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Harbour avenue and matching terrain profile.
 option(OUTLAND_QUAY "Connect Suda Haveno avenue to the quay" ON)
 if(OUTLAND_QUAY)

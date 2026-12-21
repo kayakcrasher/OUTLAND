@@ -1,3 +1,7 @@
+#ifdef OUTLAND_JUNCTIONS
+#include "outland/engine/junctions/Surface.hpp"
+#include "outland/engine/junctions/Bank.hpp"
+#endif
 #include "outland/engine/render/HighwayRender.hpp"
 #include "outland/engine/render/WorldShading.hpp"
 #include "outland/world/Highways.hpp"
@@ -81,6 +85,9 @@ void strip(const Frame& a, const Frame& b, float sa, float sb, float o0, float o
     };
     const Vector3 p00 = at(a, o0), p01 = at(a, o1), p10 = at(b, o0b), p11 = at(b, o1b);
     const float u0 = sa / texture_along, u1 = sb / texture_along;
+#ifdef OUTLAND_JUNCTIONS
+    if (junctions::approach({p00,p01,p11,p10},above)) return;
+#endif
     // Counter-clockwise seen from above (the cross vector points to the road's right).
     rlTexCoord2f(u0, v0); rlVertex3f(p00.x, p00.y, p00.z);
     rlTexCoord2f(u1, v1); rlVertex3f(p11.x, p11.y, p11.z);
@@ -179,6 +186,13 @@ void guardrails(const std::vector<hw::Rail>& rails, float length, int segments, 
             const Vector3 p = point(s);
             box(p, f.heading, .16F, .2F, p.y - .5F, p.y + .72F, post);
         }
+#ifdef OUTLAND_JUNCTIONS
+        const float tail = std::fmod(rail.to - rail.from, 2.F);
+        if (s1 == rail.to && (tail == 0 || tail > .6F)) {
+            const auto p=point(s1);
+            box(p,frame(s1).heading,.16F,.2F,p.y-.5F,p.y+.72F,post);
+        }
+#endif
         // The beam: a W-section (a lighter upper face, a shaded lower one), both sides showing.
         plain_or(0);
         rlBegin(RL_TRIANGLES);
@@ -225,7 +239,11 @@ void bridge(const hw::Interchange& x) {
         const Vector3 c = ring_point(s, 0), d = ring_along(s);
         float y = deck;
         hw::deck(c.x, c.z, y, &d);
+#ifdef OUTLAND_JUNCTIONS
+        box(c,d,span/4+.2F,width,y-1.1F,y-.08F,concrete);
+#else
         box(c, d, span / 4 + .2F, width, y - 1.1F, y + lift - .02F, concrete);                     // the slab
+#endif
         for (const float side : {-1.0F, 1.0F})
             box(ring_point(s, side * hw::parapet), d, span / 4 + .2F, .5F, y, y + 1.05F, concrete);   // parapets
     }
@@ -264,6 +282,9 @@ void bridge(const hw::Interchange& x) {
         // Wing walls: the abutment's face carried on out to the slip roads, square to the ring,
         // holding back the end of the embankment (no green cone of land beside the abutment). Each
         // metre as high as the land just behind it.
+#ifdef OUTLAND_JUNCTIONS
+        for (float lateral:{-1.F,1.F}) junctions::retaining(x,side,lateral,under,y-1.F);
+#else
         for (const float lateral : {-1.0F, 1.0F})
             for (float l = hw::grade_flat + 1; l < hw::slip_offset - hw::slip_width * .5F; l += 1) {
                 float top = under;
@@ -274,11 +295,13 @@ void bridge(const hw::Interchange& x) {
                 if (top - under < .3F) break;
                 box(ring_point(s, lateral * (l + .5F)), d, 1.2F, 1.05F, under - .5F, std::min(top + .25F, y - 1.0F), dark);
             }
+#endif
         box(ring_point(side * hw::pier_along, 0), ring_along(side * hw::pier_along), 2.4F, 5, under, deck - 1.1F, dark);   // piers
         // Retaining walls: the ring's embankment beside each slip road while it climbs, faced in
         // concrete over the whole bank, from where it leaves the ring's verge to where it meets the
         // slip road's shoulder (following the land, so no grass shows through it), with a coping
         // along its top.
+#ifndef OUTLAND_JUNCTIONS
         for (const float lateral : {-1.0F, 1.0F}) {
             constexpr int across = 12;
             struct Post { std::array<Vector3, across + 1> p; Vector3 top; float high, low; };
@@ -336,6 +359,7 @@ void bridge(const hw::Interchange& x) {
             }
             flush();
         }
+#endif
     }
     // The island: a kerb round the land's own grass, under the bridge, inside a cobbled truck apron.
     const float island = hw::island_radius, lane_edge = hw::roundabout_radius - hw::roundabout_width * .5F;
@@ -584,6 +608,9 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
         if (a0 - a1 > PI) a1 += 2 * PI;
         const float f0 = static_cast<float>(begin) / segments, f1 = static_cast<float>(end) / segments;
         const float b0 = a0 + (a1 - a0) * f0, b1 = a0 + (a1 - a0) * f1;
+#ifdef OUTLAND_JUNCTIONS
+        junctions::sector(*at,b0,b1,r.plain.id,asphalt_tint);
+#else
         const auto ring = [&](float a, float radius, float above) {
             const float x = at->at.x + std::cos(a) * radius, z = at->at.z + std::sin(a) * radius;
             return Vector3{x, world::terrain::TerrainHeight::sample(x, z) + above, z};
@@ -611,6 +638,7 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
         band(hw::roundabout_radius + half - .45F, hw::roundabout_radius + half - .3F, lift + .01F, 0, white);
         band(hw::roundabout_radius - half + .3F, hw::roundabout_radius - half + .45F, lift + .01F, 0, white);
         plain_or(0);
+#endif
         return;
     }
     // A slip road: asphalt between white edge lines. Each piece is mitred to the pieces before and
@@ -667,6 +695,9 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
             const auto [a0, a1] = trim(o0, o1, ra.side, to_verge ? ra.verge : ra.paved);
             const auto [b0, b1] = trim(o0, o1, rb.side, to_verge ? rb.verge : rb.paved);
             if (a1 - a0 < .01F && b1 - b0 < .01F) return;
+#ifdef OUTLAND_JUNCTIONS
+            if (pass==1) above+=.025F;
+#endif
             strip(fa, fb, sa, sb, a0, a1, v0, v1, above, b0, b1);
         };
         for (int i = begin; i < end; ++i) {
