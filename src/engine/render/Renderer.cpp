@@ -1,3 +1,6 @@
+#ifdef OUTLAND_QUAY
+#include "outland/world/quay/Approach.hpp"
+#endif
 #ifdef OUTLAND_REPAIRS
 #include "outland/game/repairs/Jukebox.hpp"
 #endif
@@ -712,6 +715,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_GRADE
         if (loaded) world::grade::install(verda_region);
+#endif
+#ifdef OUTLAND_QUAY
+        if (loaded) world::quay::install(verda_region);
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))

@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Harbour avenue and matching terrain profile.
+option(OUTLAND_QUAY "Connect Suda Haveno avenue to the quay" OFF)
+if(OUTLAND_QUAY)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_QUAY=1)
+    target_sources(outland_render PRIVATE src/world/quay/Approach.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_quay_tests tests/unit/quay/test_quay.cpp)
+        target_link_libraries(outland_quay_tests PRIVATE outland_render)
+        target_compile_options(outland_quay_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_quay_tests COMMAND outland_quay_tests)
+        set_tests_properties(outland_quay_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Pier access and vehicle contact fixes.
 option(OUTLAND_REPAIRS "Repair piers, moored boats, airborne vehicle contacts and pub jukeboxes" ON)
 if(OUTLAND_REPAIRS)

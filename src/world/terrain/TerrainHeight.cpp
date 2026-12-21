@@ -1,3 +1,6 @@
+#ifdef OUTLAND_QUAY
+#include "outland/world/quay/Profile.hpp"
+#endif
 #ifdef OUTLAND_GRADE
 #include "outland/world/grade/Grade.hpp"
 #endif
@@ -493,6 +496,9 @@ float TerrainHeight::land(
             Vector3 haven{};
             for (const auto& site:L::sites) if (site.id=="south_haven") haven=site.center;
             const float top=std::max(6.0F,large_hills(haven.x,haven.z)+rolling_ground(haven.x,haven.z)+small_variation(haven.x,haven.z));
+#ifdef OUTLAND_QUAY
+            if (quay::aligned) return quay::bed(world_x,world_z,height,top,L::suda_quay_height);
+#endif
             const float ax=L::suda_ramp_top.x, az=L::suda_ramp_top.z, dx=L::suda_ramp_foot.x-ax, dz=L::suda_ramp_foot.z-az;
             const float t=std::clamp(((world_x-ax)*dx+(world_z-az)*dz)/(dx*dx+dz*dz),0.0F,1.0F);
             const float d=std::hypot(world_x-ax-dx*t,world_z-az-dz*t);
