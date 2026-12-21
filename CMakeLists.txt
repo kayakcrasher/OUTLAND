@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Sidewalk infill on the shipped town layout.
+option(OUTLAND_SIDEWALKS "Install missing pavement runs" OFF)
+if(OUTLAND_SIDEWALKS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_SIDEWALKS=1)
+    target_sources(outland_render PRIVATE src/world/sidewalks/Paving.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_sidewalks_tests tests/unit/sidewalks/test_paving.cpp)
+        target_link_libraries(outland_sidewalks_tests PRIVATE outland_render)
+        target_compile_options(outland_sidewalks_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_sidewalks_tests COMMAND outland_sidewalks_tests)
+        set_tests_properties(outland_sidewalks_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Gunfire dynamics and distance blending.
 option(OUTLAND_GUNMIX "Enable revised gun audio" ON)
 if(OUTLAND_GUNMIX)

@@ -1,3 +1,6 @@
+#ifdef OUTLAND_SIDEWALKS
+#include "outland/world/sidewalks/Paving.hpp"
+#endif
 #ifdef OUTLAND_STREETSCAPE
 #include "outland/game/streetscape/Motion.hpp"
 #include "outland/game/streetscape/Street.hpp"
@@ -695,6 +698,9 @@ void Renderer::run() {
     world::VerdaRegion verda_region(!FileExists(initial_map.c_str()));
     if(FileExists(initial_map.c_str())) {
         const bool loaded=creator::CreatorMapIO::load(verda_region,initial_map);
+#ifdef OUTLAND_SIDEWALKS
+        if (loaded) world::sidewalks::install(verda_region);
+#endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
