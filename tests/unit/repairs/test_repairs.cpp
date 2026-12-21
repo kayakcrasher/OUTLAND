@@ -71,8 +71,8 @@ int main() {
     assert(blocked(2.9F,-2687,-28.4F));
     for (float z:{-2690.F,-2690.5F,-2689.5F}) {
         float feet=-28.4F;
-        for (int i=0;i<=130;++i) {
-            float x=i*.1F;
+        for (int i=0;i<=260;++i) {
+            float x=(130-std::abs(i-130))*.1F;
             float y=WorldCollision::ground_height({x,feet,z},feet,region,.3F);
             if (std::abs(y-feet)>.2F || blocked(x,z,y))
                 std::fprintf(stderr,"gangway x=%f z=%f y=%f from %f\n",x,z,y,feet);
@@ -124,6 +124,25 @@ int main() {
     std::fprintf(stderr,"pier drive z=%f\n",cars.vehicles()[index].position.z);
     assert(cars.vehicles()[index].position.z < -2713);
 
+    // Short props used to block the full footprint at every height.
+    {
+        world::VerdaRegion course(true);
+        course.runtime_settlements().resize(1);
+        auto& town=course.runtime_settlements().front();
+        town={};
+        world::WorldAsset post;
+        post.id="test_post";
+        post.position={200,8,100};
+        post.size={.4F,1,.4F};
+        post.collision=true;
+        town.assets.push_back(post);
+        WorldCollision::invalidate_index();
+        for (float y:{8.F,12.F}) {
+            const Vector3 point{200,y,100};
+            assert(WorldCollision::vehicle_footprint_blocked(point,0,1,2,course)==(y==8));
+            assert(WorldCollision::vehicle_blocked(point,course,.2F)==(y==8));
+        }
+    }
     // A controlled jump with a low barrier below the flight path. A second
     // barrier at the wheels' actual height must still stop the car.
     for (bool tall:{false,true}) {
