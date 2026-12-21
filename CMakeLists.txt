@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Shop attendants and counter service.
-option(OUTLAND_COUNTERS "Staff shop counters" OFF)
+option(OUTLAND_COUNTERS "Staff shop counters" ON)
 if(OUTLAND_COUNTERS)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COUNTERS=1)
     target_sources(outland_render PRIVATE src/game/counters/Staff.cpp)
