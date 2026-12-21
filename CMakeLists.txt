@@ -531,7 +531,7 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
-option(OUTLAND_GRADE "Level Verda patrol station and connect streets" OFF)
+option(OUTLAND_GRADE "Level Verda patrol station and connect streets" ON)
 if(OUTLAND_GRADE)
     set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GRADE=1)
     target_sources(outland_render PRIVATE src/world/grade/Street.cpp)
