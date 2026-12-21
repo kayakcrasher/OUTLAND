@@ -1,3 +1,6 @@
+#include "outland/game/repairs/Jukebox.hpp"
+#include "outland/world/Highways.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/game/economy/Economy.hpp"
 #include "outland/world/repairs/Pier.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
@@ -14,6 +17,31 @@ int main() {
     world::physics::MeshCollisionLibrary::add_root(".");
     world::VerdaRegion region(true);
     assert(creator::CreatorMapIO::load(region,"maps/verda_world.map"));
+    game::repairs::Jukeboxes pubs;
+    pubs.collect(region);
+    for (const auto& rest:world::highways::rest_areas()) {
+        auto p=rest.front_door(-1.3F,4.5F);
+        p.y=world::terrain::TerrainHeight::sample(rest.building.x,rest.building.z)+.3F;
+        assert(pubs.listen(p)>.7F);
+    }
+    world::WorldAsset box;
+    box.model_path="assets/verda/furniture/jukebox.glb";
+    box.position={100,0,100};
+    region.runtime_settlements().front().assets.push_back(box);
+    WorldCollision::invalidate_index();
+    pubs.collect(region);
+    assert(pubs.listen({100,0,113})==0 && pubs.listen({100,3,100})==0);
+    const float distant=pubs.listen({100,0,108});
+    assert(distant>0 && pubs.listen({100,0,101})>distant);
+    const auto initial=pubs.receiver.station();
+    for (int i=1;i<=game::radio::station_count;++i) {
+        assert(pubs.listen({100,0,101},true)>0);
+        pubs.collect(region);
+        assert(pubs.listen({100,0,101})>0);
+        pubs.receiver.update(true,1234,.016F);
+        assert(pubs.receiver.station()==(initial+i)%game::radio::station_count);
+        assert(pubs.receiver.playing() && pubs.receiver.now().file);
+    }
     auto blocked=[&](float x,float z,float y) {
         return WorldCollision::body_blocked({x,y,z},y,region,.32F);
     };

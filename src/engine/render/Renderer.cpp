@@ -1,4 +1,7 @@
 #ifdef OUTLAND_REPAIRS
+#include "outland/game/repairs/Jukebox.hpp"
+#endif
+#ifdef OUTLAND_REPAIRS
 #include "outland/world/repairs/Pier.hpp"
 #endif
 #ifdef OUTLAND_GRADE
@@ -1699,6 +1702,9 @@ void Renderer::run() {
     wardrobe_catalogue.build(character_registry);
     // The pubs' and the lived-in homes' furniture, and Vestaĵejo Verda, as ordinary world assets
     // ("furnish_*"; they collide like any prop). Rebuilt with island life each session.
+#ifdef OUTLAND_REPAIRS
+    game::repairs::Jukeboxes jukeboxes;
+#endif
     const auto furnish_island=[&]{
         for(auto& town:verda_region.runtime_settlements())
             std::erase_if(town.assets,[](const world::WorldAsset& a){return a.id.starts_with("furnish_");});
@@ -1757,6 +1763,9 @@ void Renderer::run() {
             asset.collision=piece.solid;
             if(!towns.empty()) towns[near].assets.push_back(std::move(asset));
         }
+#ifdef OUTLAND_REPAIRS
+        jukeboxes.collect(verda_region);
+#endif
         world::physics::MeshCollisionLibrary::preload(verda_region);
         world::physics::WorldCollision::invalidate_index();
         static_world.invalidate();
@@ -4340,6 +4349,16 @@ void Renderer::run() {
             }
             return best;
         };
+#ifdef OUTLAND_REPAIRS
+        if(controls.interact && game_mode==game::GameMode::Explore && !creator_active && !vehicles.driver() &&
+           !map_screen.is_open() && !pause_menu.is_open() && !inventory_open && !shop_open && !store_open &&
+           !motor_menu.is_open() && !gear_menu.is_open() && !poker_open && !at_table && player_health.alive() &&
+           jukeboxes.listen(shop_feet,true)>0) {
+            input_system.player().interact=false;
+            interaction_message=game::radio::stations[jukeboxes.receiver.station()].name;
+            interaction_remaining=2;
+        }
+#endif
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && player_health.alive()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) {
@@ -7809,6 +7828,14 @@ void Renderer::run() {
             }
             car_radio.set_context(radio_hour,winner,loser);
             car_radio.update(vehicles.driver()!=nullptr && player_health.alive(),radio_clock,radio_paused ? 0.0F : dt);
+#ifdef OUTLAND_REPAIRS
+            const float gain=game_mode==game::GameMode::Explore && !vehicles.driver() && player_health.alive() ? jukeboxes.listen(shop_feet) : 0.F;
+            auto& pub=jukeboxes.receiver;
+            pub.set_context(radio_hour,winner,loser);
+            pub.update(gain>0,radio_clock,radio_paused ? 0.F : dt);
+            if(gain>0) radio_audio.update(pub,radio_paused,environment_audio.muted() ? 0.F : gain*environment_audio.volume()*settings.radio_volume);
+            else
+#endif
             radio_audio.update(car_radio,radio_paused,environment_audio.muted() ? 0.0F : environment_audio.volume()*settings.radio_volume);
         }
 
