@@ -319,6 +319,29 @@ commit hash.
   under `AGENTS.md`.
 - **Status:** open
 
+### BUG-015 — Unfinished sidewalks in a residential street of Verda City
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** sidewalks, a street of porch houses in Verda City (La Levita in view, Freŝa about 620 m away)
+- **Severity:** minor (visual)
+- **What happens:**
+  - Stretches of street have no sidewalk at all: the grass runs to the kerb on one side while the other
+    side has one.
+  - Sidewalk pieces stop short and start again, leaving lone slabs in the grass.
+  - At corners, raised slab ends overlap and step up and down instead of meeting cleanly.
+  - Walks from front doors don't reach a sidewalk.
+  Screenshots at MON 17:13 to 17:20.
+- **Expected:** Player: "Unfinished sidewalks." A continuous sidewalk along both sides of every built-up
+  street, flush corners, and front walks that join it.
+- **Notes:** Pics `bug-reports/pics/bug-015-sidewalks-street.jpg`, `bug-reports/pics/bug-015-sidewalks-missing.jpg`,
+  `bug-reports/pics/bug-015-sidewalks-corner.jpg` and `bug-reports/pics/bug-015-sidewalks-steps.jpg`.
+  Fill-in sidewalks come from `town_pavements()` in `src/dev/VerdaWorldKit.cpp` (around line 4880), using
+  `city/ground/sidewalk_strip_4.glb` and `sidewalk_strip_8.glb`. Check where it skips a street and how it
+  joins at corners. Related to the "ground vs road surface" bugs in `bug-reports/2026-12-16-bug-session.md`
+  (#3, #6, #10).
+- **Status:** open
+
 ## Fixed
 
 _None yet._
