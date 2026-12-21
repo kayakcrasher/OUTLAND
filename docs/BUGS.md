@@ -298,6 +298,27 @@ commit hash.
   cabins inside those designs rather than replacing them.
 - **Status:** open
 
+### BUG-014 — Espera's entrance doesn't line up with the town's blocks
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
+- **Severity:** major (layout)
+- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
+  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
+  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
+  1654 m N, just south of Espera.
+- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
+  "The entire town might have to shift to make the entrance match the block system."
+- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
+  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
+  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
+  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
+  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
+  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
+  under `AGENTS.md`.
+- **Status:** open
+
 ## Fixed
 
 _None yet._
