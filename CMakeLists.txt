@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Sidewalk infill on the shipped town layout.
-option(OUTLAND_SIDEWALKS "Install missing pavement runs" OFF)
+option(OUTLAND_SIDEWALKS "Install missing pavement runs" ON)
 if(OUTLAND_SIDEWALKS)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_SIDEWALKS=1)
     target_sources(outland_render PRIVATE src/world/sidewalks/Paving.cpp)
