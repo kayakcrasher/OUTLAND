@@ -436,3 +436,27 @@ See [[Vestaĵejo Verda|Vestajejo-Verda]].
   Morozov's original ambitions.
 - Exact construction and institutional
   establishment dates remain undefined.
+
+## Established Verda City neighborhoods
+
+The capital contains six named
+neighborhoods:
+
+- Urbocentro
+- Norda Kvartalo
+- Ĝardenkvartalo
+- Okcidenta Verda
+- Orienta Verda
+- Industria Kvartalo
+
+Uncle Ron resides in Okcidenta Verda.
+
+Uncle Dario operates from La Verda
+Mano's bar in Urbocentro.
+
+The personal residences of Uncle Dario
+and Ĉefo Marko Forta remain unestablished.
+
+Neighborhood histories and further
+notable residents remain open for
+future development.

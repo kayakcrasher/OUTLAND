@@ -52,3 +52,17 @@ Even Verdans who complain about the capital still consider it theirs.
 development of Verda City and was
 designed under [[Aleksander Morozov|Aleksander-Morozov]]
 during the Founding Experiment.
+
+## Neighborhoods
+
+Verda City contains six officially
+named neighborhoods, identified by
+blue roadside signs bearing their
+names above VERDA URBO.
+
+- [[Urbocentro]]
+- [[Norda Kvartalo|Norda-Kvartalo]]
+- [[Ĝardenkvartalo|Gardenkvartalo]]
+- [[Okcidenta Verda|Okcidenta-Verda]]
+- [[Orienta Verda|Orienta-Verda]]
+- [[Industria Kvartalo|Industria-Kvartalo]]

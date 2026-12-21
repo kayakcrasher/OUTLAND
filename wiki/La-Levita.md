@@ -75,3 +75,9 @@ characteristic of Norda Kvartalo.
 - [[Verda City|Verda-City]]
 - [[La Ringa|La-Ringa]]
 - [[The Founding Experiment|La-Eksperimento]]
+
+## Neighborhood connections
+
+- [[Norda Kvartalo|Norda-Kvartalo]]
+- [[Okcidenta Verda|Okcidenta-Verda]]
+- [[Orienta Verda|Orienta-Verda]]
