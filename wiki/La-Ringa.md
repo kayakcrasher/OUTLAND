@@ -42,6 +42,49 @@ For Verdans, however, La Ringa
 is a familiar and ordinary
 part of their national landscape.
 
+## National interchange register
+
+La Ringa has four major interchanges, numbered
+clockwise from the north.
+
+Their numerical designations reflect the practical
+approach of Verda's original central planning programme.
+They carry no individual ceremonial names.
+
+| Designation | Outward destination | X | Z |
+|---|---|---:|---:|
+| Eliro 1 | Espera | 0.00 | -1500.00 |
+| Eliro 2 | Porto Luma | 1451.82 | -376.23 |
+| Eliro 3 | Suda Haveno | 258.32 | 1477.54 |
+| Eliro 4 | Roka | -1453.68 | 368.65 |
+
+Coordinates are approximate world-space positions
+in metres, calculated from the highway geometry.
+Negative Z indicates north; positive X indicates east.
+
+All four interchanges also provide access toward
+Verda City.
+
+## Engineering and design
+
+La Ringa forms a circular national highway with
+a radius of 1,500 metres and a circumference of
+approximately 9.42 kilometres.
+
+Each major interchange features:
+
+- A 100-metre overpass.
+- A bridge rise of 7.5 metres.
+- A roundabout beneath the highway.
+- Four one-way slip roads.
+- Standardized Esperanto directional signage.
+
+The ring also serves as a protective levee
+against storm surges.
+
+Its standardized infrastructure remains a visible
+legacy of the founding experiment.
+
 ## Related articles
 
 - [[The Founding Experiment|La-Eksperimento]]
