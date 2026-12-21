@@ -43,7 +43,7 @@ commit hash.
   (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
   Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
   for every shop.
-- **Status:** open
+- **Status:** in progress (OUTLAND_COUNTERS). See [counter checks](counters-handoff.md).
 
 ### BUG-011 — Churches need a total redesign: the inside has no purpose, and the faithful crowd the road
 - **Reported:** 2026-12-20

@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Shop attendants and counter service.
+option(OUTLAND_COUNTERS "Staff shop counters" OFF)
+if(OUTLAND_COUNTERS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COUNTERS=1)
+    target_sources(outland_render PRIVATE src/game/counters/Staff.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_counters_tests tests/unit/counters/test_staff.cpp)
+        target_link_libraries(outland_counters_tests PRIVATE outland_render)
+        target_compile_options(outland_counters_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_counters_tests COMMAND outland_counters_tests)
+        set_tests_properties(outland_counters_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Roundabout entries and bridge banks.
 option(OUTLAND_JUNCTIONS "Continuous roundabout surfaces and retaining walls" ON)
 if(OUTLAND_JUNCTIONS)

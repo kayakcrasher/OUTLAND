@@ -1,3 +1,6 @@
+#ifdef OUTLAND_COUNTERS
+#include "outland/game/counters/Staff.hpp"
+#endif
 #ifdef OUTLAND_QUAY
 #include "outland/world/quay/Approach.hpp"
 #endif
@@ -1329,6 +1332,11 @@ void Renderer::run() {
     game::ModeSession mode_session;
     game::PlayUI play_ui;
     game::economy::Economy economy;
+#ifdef OUTLAND_COUNTERS
+    game::counters::Staff staff;
+    characters::AnimationController staff_pose;
+#endif
+
     std::string economy_error;
     if(!economy.load(item_registry,character_root+"/assets/verda/economy/offers.tsv",economy_error))
         TraceLog(LOG_WARNING,"Economy unavailable: %s",economy_error.c_str());
@@ -2970,6 +2978,12 @@ void Renderer::run() {
                     } else
 #endif
                     economy.build(island_life.places());
+#ifdef OUTLAND_COUNTERS
+                    staff=game::counters::assign(economy,island_life.places(),verda_region);
+                    for(std::size_t i=0;i<staff.size();++i)
+                        if(economy.shops()[i].id!="strando_tackle") staff[i].feet=floor_at(staff[i].feet);
+#endif
+
                     furnish_island();
                     // Start outside a populated public shop, using authored purpose/door data.
                     if(!explicit_spawn && !economy.shops().empty()) {
@@ -4271,6 +4285,12 @@ void Renderer::run() {
         vehicle_reconcile_timer+=dt;
         if(vehicle_reconcile_timer>=.5F){vehicle_dirty|=vehicles.reconcile(verda_region);vehicle_reconcile_timer=0;}
         const Vector3 shop_feet{player.position.x,player.position.y-1,player.position.z};
+#ifdef OUTLAND_COUNTERS
+        const auto* nearby_shop=game_mode==game::GameMode::Explore && !vehicles.driver() ?
+            game::counters::serve(economy,staff,shop_feet,[&](Vector3 head){
+                return !combat_world.trace_segment(Vector3Add(player.position,{0,.5F,0}),head,false,false).hit();
+            }) : nullptr;
+#else
         const auto reachable_shop=[&](Vector3 door){return !combat_world.trace_segment(
             {player.position.x,player.position.y+.5F,player.position.z},Vector3Add(door,{0,.8F,0}),false,false).hit();};
         const auto* nearby_shop=game_mode==game::GameMode::Explore && !vehicles.driver() ? economy.nearest(shop_feet,reachable_shop) : nullptr;
@@ -4282,6 +4302,7 @@ void Renderer::run() {
             const bool in_shop=to_counter<3.4F && std::abs(nearby_shop->inside.y-shop_feet.y)<1.6F;
             if(!in_shop && (to_door>2.5F || (to_door>1.2F && vehicles.nearest(verda_region,shop_feet)>=0))) nearby_shop=nullptr;
         }
+#endif
         // Vestaĵejo Verda: try on what a mannequin wears, or browse everything at the counter or
         // the fitting rooms (the store sells clothes, not the supplies counter's goods).
         int store_mannequin=-1;
@@ -10928,6 +10949,18 @@ void Renderer::run() {
                 for(int k=0;k<house.pass_plates();++k) plate(world_at(game::life::Roadhouse::pass_plate(k)),0);
             }
         }
+#ifdef OUTLAND_COUNTERS
+        if(game_mode==game::GameMode::Explore && !island_life.empty()) {
+            staff_pose.advance(characters::AnimationAction::Idle,dt,0);
+            for(std::size_t i=0;i<staff.size();++i) {
+                const auto& w=staff[i];
+                if(w.existing || Vector3DistanceSqr(w.feet,camera.position)>80*80 ||
+                   !view.sphere(Vector3Add(w.feet,{0,1,0}),1.3F)) continue;
+                if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,0xCAFEULL+i*7919ULL))
+                    character_renderer.draw(who->id,w.feet,w.yaw,1,&staff_pose,{});
+            }
+        }
+#endif
         // Freŝa: a cashier at the first till of each supermarket, facing the belt.
         if(!fresa_stores.empty() && game_mode==game::GameMode::Explore) {
             fresa_cashier_pose.advance(characters::AnimationAction::Idle,dt,0);
