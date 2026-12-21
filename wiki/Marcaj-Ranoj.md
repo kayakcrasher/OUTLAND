@@ -77,4 +77,3 @@ not eliminate competition
 between the two brotherhoods.
 
 See [[La Ora Ankro|La-Ora-Ankro]].
-

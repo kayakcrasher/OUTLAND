@@ -97,4 +97,3 @@ Golden Anchor in its conflict
 against La Verda Mano.
 
 See [[Marĉaj Ranoj|Marcaj-Ranoj]].
-

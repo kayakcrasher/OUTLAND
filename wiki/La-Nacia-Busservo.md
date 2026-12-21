@@ -118,3 +118,9 @@ national transport census.
 ## Source documentation
 
 - [Bus line implementation](https://github.com/kayakcrasher/OUTLAND/blob/main/docs/bus-line.md)
+
+## National administration
+
+La Nacia Busservo operates under
+[[La Nacia Transportservo|La-Nacia-Transportservo]],
+alongside [[La Levita|La-Levita]].

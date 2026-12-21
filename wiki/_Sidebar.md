@@ -112,3 +112,18 @@
 - [[La Vojo de Totaleco]]
 
 - [[Feraj Hundoj|Feraj-Hundoj]]
+
+### National transportation
+
+- [[La Levita|La-Levita]]
+- [[La Nacia Transportservo|La-Nacia-Transportservo]]
+- [[Aleksander Morozov|Aleksander-Morozov]]
+
+### Verda City neighborhoods
+
+- [[Urbocentro]]
+- [[Norda Kvartalo|Norda-Kvartalo]]
+- [[Ĝardenkvartalo|Gardenkvartalo]]
+- [[Okcidenta Verda|Okcidenta-Verda]]
+- [[Orienta Verda|Orienta-Verda]]
+- [[Industria Kvartalo|Industria-Kvartalo]]

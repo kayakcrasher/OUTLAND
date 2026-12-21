@@ -83,4 +83,3 @@ They do not seek independence
 from the Republic of Verda.
 
 See [[Montaj Lupoj|Montaj-Lupoj]].
-

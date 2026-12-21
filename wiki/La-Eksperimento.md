@@ -119,3 +119,15 @@ grew up with it.
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
 
 - [[Timeline of Verda|Timeline-of-Verda]]
+
+## Passenger transportation planning
+
+Aleksander Morozov directed the original
+transportation programme.
+
+[[La Levita|La-Levita]], Verda's first
+railway line, was constructed before
+the development of the capital.
+
+- [[Aleksander Morozov|Aleksander-Morozov]]
+- [[La Nacia Transportservo|La-Nacia-Transportservo]]
