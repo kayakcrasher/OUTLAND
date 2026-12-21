@@ -26,43 +26,6 @@ commit hash.
 
 ## Open
 
-### BUG-007 — Roundabout road surface shows dark patches and mismatched pieces (Porto Luma approach)
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** roads, the roundabout/junction on the approach to Porto Luma (Porto Luma sign and town ahead)
-- **Severity:** minor (visual)
-- **What happens:** In the junction, the asphalt is a patchwork: darker and lighter slabs overlap, with a
-  dark band and blotches in the middle, and the white edge line of one road runs straight across the
-  other road's surface. It reads as several road pieces stacked on top of each other, flickering or
-  fighting for the same spot. Screenshot at MON 09:58, heading SE.
-- **Expected:** One continuous road surface through the roundabout, one shade of asphalt, and edge lines
-  only along the outer kerbs.
-- **Notes:** Pic `bug-reports/pics/bug-007-porto-luma-junction-texture.jpg`. Probably overlapping road
-  pieces at the same height (z-fighting) where the highway approach meets the town roads. Codex re-shaped
-  the highway approaches (`align()` in `src/world/Highways.cpp`, commit da88f5b); check whether this
-  junction is one of them. Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades only.
-- **Status:** open
-
-### BUG-008 — Interchange needs a touch-up: blocky retaining walls and a rough join to the road
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** highway interchange embankments and walls (same trip as BUG-007, heading W)
-- **Severity:** minor (visual and driving feel)
-- **What happens:** Beside the road, the interchange's embankment is a row of pale concrete panels with
-  jagged, stepped tops and visible facets, like separate blocks pushed together. Further along, the grass
-  bank, the guardrail and the road don't meet cleanly. Screenshots at MON 09:46 and 09:47.
-- **Expected:** Player: "Touch it up and make it connect more smoothly." A continuous wall or bank with an
-  even top line, and the slip roads joining the road with a smooth curve and grade.
-- **Notes:** Pics `bug-reports/pics/bug-008-interchange-walls.jpg` and
-  `bug-reports/pics/bug-008-interchange-embankment.jpg`. The concrete banks came from "Interchanges look
-  solid: concrete banks, slope paving, true colours" (8839c95) and "Interchanges: no invisible wall at the
-  ring's embankment edge" (ad3b5f5). Interchange geometry: `src/world/roads/HighwayNetwork.cpp` and
-  `src/world/Highways.cpp`. Codex's version of the roads wins over other work (`AGENTS.md`), so a fix should
-  keep Codex's approach alignment.
-- **Status:** open
-
 ### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -337,6 +300,43 @@ The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repai
   shop system before adding one. Its sign text in Esperanto (`docs/esperanto-signage.md`).
 - **Resolution:** Added a marked fishing booth on the east side of the pier head. The shop test buys a rod, bait and a cool box from the shipped catalog.
 - **Status:** fixed (0d8c6fa)
+
+### BUG-007 — Roundabout road surface shows dark patches and mismatched pieces (Porto Luma approach)
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** roads, the roundabout/junction on the approach to Porto Luma (Porto Luma sign and town ahead)
+- **Severity:** minor (visual)
+- **What happens:** In the junction, the asphalt is a patchwork: darker and lighter slabs overlap, with a
+  dark band and blotches in the middle, and the white edge line of one road runs straight across the
+  other road's surface. It reads as several road pieces stacked on top of each other, flickering or
+  fighting for the same spot. Screenshot at MON 09:58, heading SE.
+- **Expected:** One continuous road surface through the roundabout, one shade of asphalt, and edge lines
+  only along the outer kerbs.
+- **Notes:** Pic `bug-reports/pics/bug-007-porto-luma-junction-texture.jpg`. Probably overlapping road
+  pieces at the same height (z-fighting) where the highway approach meets the town roads. Codex re-shaped
+  the highway approaches (`align()` in `src/world/Highways.cpp`, commit da88f5b); check whether this
+  junction is one of them. Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades only.
+- **Status:** fixed (35dc610, OUTLAND_JUNCTIONS enabled). Desktop geometry and render checks. Android playtest pending.
+
+### BUG-008 — Interchange needs a touch-up: blocky retaining walls and a rough join to the road
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** highway interchange embankments and walls (same trip as BUG-007, heading W)
+- **Severity:** minor (visual and driving feel)
+- **What happens:** Beside the road, the interchange's embankment is a row of pale concrete panels with
+  jagged, stepped tops and visible facets, like separate blocks pushed together. Further along, the grass
+  bank, the guardrail and the road don't meet cleanly. Screenshots at MON 09:46 and 09:47.
+- **Expected:** Player: "Touch it up and make it connect more smoothly." A continuous wall or bank with an
+  even top line, and the slip roads joining the road with a smooth curve and grade.
+- **Notes:** Pics `bug-reports/pics/bug-008-interchange-walls.jpg` and
+  `bug-reports/pics/bug-008-interchange-embankment.jpg`. The concrete banks came from "Interchanges look
+  solid: concrete banks, slope paving, true colours" (8839c95) and "Interchanges: no invisible wall at the
+  ring's embankment edge" (ad3b5f5). Interchange geometry: `src/world/roads/HighwayNetwork.cpp` and
+  `src/world/Highways.cpp`. Codex's version of the roads wins over other work (`AGENTS.md`), so a fix should
+  keep Codex's approach alignment.
+- **Status:** fixed (35dc610, OUTLAND_JUNCTIONS enabled). Desktop geometry and render checks. Android playtest pending.
 
 ### BUG-010 — Request: jukeboxes play the radio, and USE changes the station
 - **Reported:** 2026-12-20
