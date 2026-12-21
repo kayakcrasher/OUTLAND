@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Harbour avenue and matching terrain profile.
-option(OUTLAND_QUAY "Connect Suda Haveno avenue to the quay" OFF)
+option(OUTLAND_QUAY "Connect Suda Haveno avenue to the quay" ON)
 if(OUTLAND_QUAY)
     set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_QUAY=1)
     target_sources(outland_render PRIVATE src/world/quay/Approach.cpp)
