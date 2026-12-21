@@ -45,29 +45,6 @@ commit hash.
   for every shop.
 - **Status:** in progress (OUTLAND_COUNTERS). See [counter checks](counters-handoff.md).
 
-### BUG-011 — Churches need a total redesign: the inside has no purpose, and the faithful crowd the road
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** churches (seen at the Orthodox church, Preĝejo, beside a Marnafto filling station)
-- **Severity:** major (design)
-- **What happens:**
-  - Inside: a bare hall with plain walls, a few small round tables, and a flat yellow screen with blue
-    and red squares and a doorway (the iconostasis). There's nothing to do there. Screenshot at MON 17:36.
-  - Outside: a crowd of NPCs bunches up between the porch and the street, spilling to the road's
-    edge beside the traffic, at MON 16:47 (a Monday afternoon).
-- **Expected:** Player: "We need a total Church redesign." A church interior worth entering (something to
-  see or do there), and the faithful gathering on the church's own grounds (porch, steps, yard), not along
-  the road.
-- **Notes:** Pics `bug-reports/pics/bug-011-church-crowd-at-road.jpg`,
-  `bug-reports/pics/bug-011-church-inside.jpg` and `bug-reports/pics/bug-011-church-outside.jpg`.
-  Design and schedule: `docs/churches.md` (`game::culture::Service`, `src/game/culture/Faith.cpp`).
-  Models: `orthodox_church()` and the Baptist chapel in `tools/generate_city_kit.py`. The docs say the
-  faithful gather at the door on Sundays, and on feast days stay outside until 17:30, so a Monday crowd
-  at 16:47 may be a feast day. Either way, they stand where the door meets the street. Redesigning the
-  churches touches Verda's culture, so check `docs/churches.md` and the lore before changing what they are.
-- **Status:** open
-
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -351,6 +328,29 @@ The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repai
   and La Ringo (`docs/highways.md`). Stations: `docs/radio.md`.
 - **Resolution:** Pub cabinets and both La Ringo diners tune the live stations. USE cycles stations within two metres. Verified range, cycling, station retention through furnishing rebuilds and radio playback state. Listening on Android is pending.
 - **Status:** fixed (8cee9f3)
+
+### BUG-011 — Churches need a total redesign: the inside has no purpose, and the faithful crowd the road
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** churches (seen at the Orthodox church, Preĝejo, beside a Marnafto filling station)
+- **Severity:** major (design)
+- **What happens:**
+  - Inside: a bare hall with plain walls, a few small round tables, and a flat yellow screen with blue
+    and red squares and a doorway (the iconostasis). There's nothing to do there. Screenshot at MON 17:36.
+  - Outside: a crowd of NPCs bunches up between the porch and the street, spilling to the road's
+    edge beside the traffic, at MON 16:47 (a Monday afternoon).
+- **Expected:** Player: "We need a total Church redesign." A church interior worth entering (something to
+  see or do there), and the faithful gathering on the church's own grounds (porch, steps, yard), not along
+  the road.
+- **Notes:** Pics `bug-reports/pics/bug-011-church-crowd-at-road.jpg`,
+  `bug-reports/pics/bug-011-church-inside.jpg` and `bug-reports/pics/bug-011-church-outside.jpg`.
+  Design and schedule: `docs/churches.md` (`game::culture::Service`, `src/game/culture/Faith.cpp`).
+  Models: `orthodox_church()` and the Baptist chapel in `tools/generate_city_kit.py`. The docs say the
+  faithful gather at the door on Sundays, and on feast days stay outside until 17:30, so a Monday crowd
+  at 16:47 may be a feast day. Either way, they stand where the door meets the street. Redesigning the
+  churches touches Verda's culture, so check `docs/churches.md` and the lore before changing what they are.
+- **Status:** fixed (e5c918d with OUTLAND_PARISH enabled). Android playtest pending. See [parish checks](parish-handoff.md).
 
 ### BUG-015 — Unfinished sidewalks in a residential street of Verda City
 - **Reported:** 2026-12-21
