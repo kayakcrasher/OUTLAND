@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Roundabout entries and bridge banks.
-option(OUTLAND_JUNCTIONS "Continuous roundabout surfaces and retaining walls" OFF)
+option(OUTLAND_JUNCTIONS "Continuous roundabout surfaces and retaining walls" ON)
 if(OUTLAND_JUNCTIONS)
     set_property(SOURCE src/engine/render/HighwayRender.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_JUNCTIONS=1)
     target_sources(outland_render PRIVATE src/engine/junctions/Bank.cpp src/engine/junctions/Surface.cpp)
