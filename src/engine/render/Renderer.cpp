@@ -1,3 +1,6 @@
+#ifdef OUTLAND_PARISH
+#include "outland/game/parish/Parish.hpp"
+#endif
 #ifdef OUTLAND_COUNTERS
 #include "outland/game/counters/Staff.hpp"
 #endif
@@ -1269,6 +1272,10 @@ void Renderer::run() {
     std::vector<world::motor::Site> motor_sites;
     // The churches (game::culture::Faith): a word about each the first time the player walks up.
     std::vector<game::culture::Church> churches;
+#ifdef OUTLAND_PARISH
+    game::parish::Visit visit{};
+    std::vector<bool> candles;
+#endif
     int church_seen=-1;   // the church whose door the player stands at (-1: none)
     // Word gets around (game::culture::Gossip): the island's news, and what it says about the player.
     game::culture::Gossip gossip;std::string gossip_heard;
@@ -2937,6 +2944,9 @@ void Renderer::run() {
                 if(game::rules_for(game_mode).civilian_life) {
                     homes_for_sale=game::economy::plan_homes(verda_region);
                     motor_sites=world::motor::sites(verda_region);
+#ifdef OUTLAND_PARISH
+                    candles.clear();
+#endif
                     churches=game::culture::find_churches(verda_region);church_seen=-1;
                     gossip=game::culture::Gossip{};gossip_heard.clear();crowd_church=-1;crowd_size=0;feast_said_day=-1;
 
@@ -4785,7 +4795,11 @@ void Renderer::run() {
                 }
                 const Service phase=want>=0 ? gather.phase : Service::None;
                 const bool outside=phase==Service::Gathering || phase==Service::Porch;
+#ifdef OUTLAND_PARISH
+                const bool walking_off=false; // release the gathering before it walks into traffic
+#else
                 const bool walking_off=phase==Service::Leaving && crowd_church==want && crowd_size>0;
+#endif
                 if(!walking_off && (want!=crowd_church || phase!=crowd_phase || (outside && gather.people!=crowd_size))) {
                     for(int k=0;k<crowd_size;++k) npcs.despawn_bot(crowd_bot+k);
                     crowd_church=want;crowd_size=0;crowd_green=0;crowd_spots.clear();crowd_heading.clear();
@@ -4793,11 +4807,17 @@ void Renderer::run() {
                         const auto& church=churches[static_cast<std::size_t>(want)];
                         Vector3 out=Vector3Subtract(church.door,church.centre);out.y=0;
                         out=Vector3Length(out)>.1F ? Vector3Normalize(out) : Vector3{0,0,-1};
+#ifndef OUTLAND_PARISH
                         const Vector3 side{-out.z,0,out.x};
+#endif
                         const float face=std::atan2(-out.x,-out.z)*RAD2DEG;   // toward the church
                         for(int k=0;k<gather.people;++k) {
                             const auto r=static_cast<std::uint32_t>(want*131+k*977);
                             Vector3 at;float yaw=face+static_cast<float>(r%21)-10;
+#ifdef OUTLAND_PARISH
+                            at=game::parish::guest(church,k);
+                            if(phase==Service::Porch) yaw=church.yaw+(k%2?-90:90);
+#else
                             if(phase==Service::Gathering || gather.candles) {
                                 // Waiting for the doors: in loose rows facing the church.
                                 const int row=k/6,col=k%6;
@@ -4814,6 +4834,7 @@ void Renderer::run() {
                                 const Vector3 in=Vector3Subtract(centre,at);
                                 yaw=std::atan2(in.x,in.z)*RAD2DEG;
                             }
+#endif
                             const float top=at.y+3;
                             const Vector3 ground{at.x,world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region),at.z};
                             const bool green=k<gather.green_hand;
@@ -4994,13 +5015,29 @@ void Renderer::run() {
         // (Only when asked - walking past no longer fills the screen with it.)
         church_seen=-1;
         if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !churches.empty() && player_health.alive()) {
+#ifdef OUTLAND_PARISH
+            candles.resize(churches.size());
+            for(std::size_t i=0;i<churches.size();++i) {
+                visit=game::parish::nearby(churches[i],player.position);
+                if(visit!=game::parish::Visit::None) {church_seen=static_cast<int>(i);break;}
+            }
+#else
             float best=3.5F;
             for(std::size_t i=0;i<churches.size();++i) {
                 const float d=std::hypot(player.position.x-churches[i].door.x,player.position.z-churches[i].door.z);
                 if(d<best) {best=d;church_seen=static_cast<int>(i);}
             }
+#endif
             if(church_seen>=0 && input_system.player().interact && !creator_active && !inventory_open && !map_screen.is_open()) {
                 input_system.player().interact=false;
+#ifdef OUTLAND_PARISH
+                if(visit==game::parish::Visit::Candle) {
+                    candles[church_seen]=true;
+                    interaction_message="A candle for those at sea. May they come safely home.";
+                } else if(visit==game::parish::Visit::Bible)
+                    interaction_message="Matthew 5:9 - Blessed are the peacemakers: for they shall be called the children of God.";
+                else
+#endif
                 interaction_message=game::culture::church_notice(churches[static_cast<std::size_t>(church_seen)],island_life.empty() ? 0 : island_life.clock().day());
                 interaction_remaining=9;
             }
@@ -5115,7 +5152,14 @@ void Renderer::run() {
             const bool at_stash=stash && game::rules_for(game_mode).civilian_life && !vehicles.driver() && !game::economy::Stash::taken(loot_session.economy()) &&
                 std::hypot(feet.x-stash->at.x,feet.z-stash->at.z)<1.8F && std::abs(feet.y-stash->at.y)<1.5F;
             if(at_stash) {here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Take the holdall" : "E - Take the holdall";}
+#ifdef OUTLAND_PARISH
+            if(church_seen>=0 && !here) {
+                here=true;
+                if(store_prompt.empty()) store_prompt=std::string(touch_ui?"USE - ":"E - ")+game::parish::prompt(visit);
+            }
+#else
             if(church_seen>=0 && !here) {here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Read the church notice" : "E - Read the church notice";}
+#endif
             // Picolando's counter (before anyone standing about in the pizzeria).
             if(game_mode==game::GameMode::Explore && !career_path.empty() && !vehicles.driver() && !here && player_health.alive())
                 if(const int counter=pizza.at_counter(feet,pizza_world);counter>=0) {
@@ -11318,6 +11362,12 @@ void Renderer::run() {
                 }
             }
         }
+#ifdef OUTLAND_PARISH
+        if(game_mode==game::GameMode::Explore)
+            for(std::size_t i=0;i<churches.size();++i)
+                if(Vector3DistanceSqr(camera.position,churches[i].centre)<45*45)
+                    game::parish::interior(churches[i],i<candles.size() && candles[i]);
+#endif
         // The Sunday (or feast-day) service: the congregation inside, facing the front - in the
         // pews of a Baptist chapel, standing before the iconostasis in an Orthodox church - and the
         // minister at the pulpit (game::culture::Gathering; the model: tools/generate_city_kit.py).
@@ -11325,7 +11375,11 @@ void Renderer::run() {
             const auto& church=churches[static_cast<std::size_t>(sermon_church)];
             if(Vector3DistanceSqr(church.centre,camera.position)<90*90) {
                 const bool baptist=church.denomination==game::culture::Denomination::Baptist;
+#ifdef OUTLAND_PARISH
+                const auto place=[&](Vector3 local){return game::parish::at(church,local.x,local.y,local.z);};
+#else
                 const auto place=[&](Vector3 local){return game::vehicles::VehicleSystem::world_point(local,church.centre,church.yaw,1);};
+#endif
                 for(int k=0;k<sermon_people;++k) {
                     Vector3 local;
                     if(baptist) {

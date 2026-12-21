@@ -531,6 +531,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Parish churches.
+option(OUTLAND_PARISH "Church notices and interiors" OFF)
+if(OUTLAND_PARISH)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_PARISH=1)
+    target_sources(outland_render PRIVATE src/game/parish/Parish.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_parish_tests tests/unit/parish/test_parish.cpp)
+        target_link_libraries(outland_parish_tests PRIVATE outland_render)
+        target_compile_options(outland_parish_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_parish_tests COMMAND outland_parish_tests)
+        set_tests_properties(outland_parish_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Shop attendants and counter service.
 option(OUTLAND_COUNTERS "Staff shop counters" ON)
 if(OUTLAND_COUNTERS)

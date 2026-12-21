@@ -1,3 +1,6 @@
+#ifdef OUTLAND_PARISH
+#include "outland/game/parish/Parish.hpp"
+#endif
 #include "outland/game/culture/Signage.hpp"
 #include <cctype>
 #include "outland/world/Zones.hpp"
@@ -117,10 +120,26 @@ bool procedural(const world::VerdaRegion& region, const std::string& id) {
 }
 
 void shopfronts(const world::VerdaRegion& region, const life::Island& island, Signage& out) {
+#ifdef OUTLAND_PARISH
+    const auto parishes=find_churches(region);
+#endif
     const auto& towns = region.settlements();
     for (std::size_t i = 0; i < island.places.size(); ++i) {
         const auto& place = island.places[i];
         if (place.kind == PlaceKind::Home || place.kind == PlaceKind::Square || place.kind == PlaceKind::Ballpark) continue;
+#ifdef OUTLAND_PARISH
+        if(place.kind==PlaceKind::Church) {
+            bool mounted=false;
+            for(const auto& c:parishes) if(flat(c.centre,place.interior)<12) {
+                auto board=parish::plaque(c);
+                board.place=place.id;
+                out.signs.push_back(std::move(board));
+                mounted=true;
+                break;
+            }
+            if(mounted) continue;
+        }
+#endif
         const auto s = static_cast<std::size_t>(std::max(0, place.settlement));
         const Vector3 centre = s < towns.size() ? towns[s].center : place.interior;
         const bool capital = s < towns.size() && towns[s].id.find("capital") != std::string::npos;
