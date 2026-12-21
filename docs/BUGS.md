@@ -342,6 +342,28 @@ commit hash.
   (#3, #6, #10).
 - **Status:** open
 
+### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** La Ringo (the roadhouse diner on the ring highway), its off ramp, vehicle collision
+- **Severity:** major (sudden death)
+- **What happens:** Player: "I ramped the off ramp by La Ringa diner, caught air and died abruptly." The car
+  hit something invisible in mid-air and the crash killed the player. There are invisible barriers in
+  the air there. No screenshot.
+- **Expected:** A car that jumps off the ramp flies until it lands, with no solid shapes in empty air.
+- **Repro steps:** Drive fast up the off ramp beside La Ringo so the car leaves the ground, and keep going.
+- **Notes:** Candidates to check:
+  - Collision boxes of the interchange's concrete banks and walls taller than the visible model: see
+    "Interchanges look solid: concrete banks, slope paving" (8839c95) and the earlier invisible-wall fix,
+    "Interchanges: no invisible wall at the ring's embankment edge" (ad3b5f5).
+  - La Ringo's slip roads and forecourt (3c5f98d, ef5810b) and the rest-area pad in
+    `src/world/Highways.cpp` / `src/world/roads/HighwayNetwork.cpp`.
+  - Roadside signs and gantries whose collision box reaches higher or wider than the model.
+  Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
+  touch-up).
+- **Status:** open
+
 ## Fixed
 
 _None yet._
