@@ -48,6 +48,25 @@ int main() {
     assert(blocked(2.9F,-2690,-28.4F));
     const auto pier=world::repairs::install(region);
     assert(pier.present && world::repairs::install(region).present);
+    int decks=0,boats=0;
+    for (auto& town:region.settlements()) for (auto& a:town.assets) {
+        if (a.model_path=="assets/repairs/fishers_jetty.glb") {
+            ++decks;
+            float y=a.position.y+10;
+            for (float z:{-18.F,-5.F,8.F,21.F}) {
+                const auto p=a.position;
+                float floor=WorldCollision::ground_height(
+                    {p.x+z*std::sin(a.rotation_y*DEG2RAD),y,p.z+z*std::cos(a.rotation_y*DEG2RAD)},y,region,.1F);
+                assert(std::abs(floor-y)<.01F);
+            }
+        }
+        if (a.id.find("_mooring_")!=std::string::npos) {
+            ++boats;
+            assert(a.collision && world::physics::MeshCollisionLibrary::get(a.model_path));
+            assert(std::abs(a.position.y+(a.model_path.ends_with("skiff.glb") ? 32.3F : 33.5F))<.01F);
+        }
+    }
+    assert(decks==2 && boats==8);
     assert(blocked(-2.9F,-2690,-28.4F));
     assert(blocked(2.9F,-2687,-28.4F));
     for (float z:{-2690.F,-2690.5F,-2689.5F}) {

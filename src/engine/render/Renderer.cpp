@@ -3635,7 +3635,12 @@ void Renderer::run() {
                         for(const auto& a:town.assets) {
                             if(!a.model_path.ends_with("smugglers_jetty.glb") && !a.model_path.ends_with("fishers_jetty.glb")) continue;
                             const float r=a.rotation_y*DEG2RAD;
+#ifdef OUTLAND_REPAIRS
+                            const float inland=a.model_path=="assets/repairs/fishers_jetty.glb" ? 18.7F : 25.F;
+                            const Vector3 foot{a.position.x-std::sin(r)*inland,0,a.position.z-std::cos(r)*inland};
+#else
                             const Vector3 foot{a.position.x-std::sin(r)*25,0,a.position.z-std::cos(r)*25};
+#endif
                             smuggling_docks.push_back({town.name+" jetty",{foot.x,world::terrain::TerrainHeight::sample(foot.x,foot.z),foot.z}});
                         }
                     diesel_lanes.clear();

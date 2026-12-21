@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Pier access and vehicle contact fixes.
-option(OUTLAND_REPAIRS "Repair Strando pier, airborne vehicle contacts and pub jukeboxes" OFF)
+option(OUTLAND_REPAIRS "Repair piers, moored boats, airborne vehicle contacts and pub jukeboxes" OFF)
 if(OUTLAND_REPAIRS)
     set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleSystem.cpp src/world/physics/WorldCollision.cpp src/game/economy/Economy.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_REPAIRS=1)
     target_sources(outland_render PRIVATE src/world/repairs/Pier.cpp)
