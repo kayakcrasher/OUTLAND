@@ -420,3 +420,19 @@ See [[Armilejo]] and
   operates in central Verda City.
 
 See [[Vestaĵejo Verda|Vestajejo-Verda]].
+
+## National passenger transportation
+
+- La Levita was Verda's first railway.
+- It predates the development of Verda City.
+- Aleksander Morozov was a Russian-born
+  engineer and transportation planner.
+- Morozov remained after the Abandonment.
+- La Nacia Transportservo is state-owned.
+- It operates La Levita and La Nacia Busservo.
+- Verda Transporto remains a separate
+  commercial freight enterprise.
+- Intercity railway expansion continues
+  Morozov's original ambitions.
+- Exact construction and institutional
+  establishment dates remain undefined.
