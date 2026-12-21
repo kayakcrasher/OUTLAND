@@ -531,6 +531,19 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+option(OUTLAND_GRADE "Level Verda patrol station and connect streets" OFF)
+if(OUTLAND_GRADE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GRADE=1)
+    target_sources(outland_render PRIVATE src/world/grade/Street.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_grade_tests tests/unit/grade/test_grade.cpp)
+        target_link_libraries(outland_grade_tests PRIVATE outland_render)
+        target_compile_options(outland_grade_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_grade_tests COMMAND outland_grade_tests)
+        set_tests_properties(outland_grade_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Sidewalk infill on the shipped town layout.
 option(OUTLAND_SIDEWALKS "Install missing pavement runs" ON)
 if(OUTLAND_SIDEWALKS)

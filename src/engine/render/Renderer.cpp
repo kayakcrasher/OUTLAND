@@ -1,3 +1,6 @@
+#ifdef OUTLAND_GRADE
+#include "outland/world/grade/Street.hpp"
+#endif
 #ifdef OUTLAND_SIDEWALKS
 #include "outland/world/sidewalks/Paving.hpp"
 #endif
@@ -700,6 +703,9 @@ void Renderer::run() {
         const bool loaded=creator::CreatorMapIO::load(verda_region,initial_map);
 #ifdef OUTLAND_SIDEWALKS
         if (loaded) world::sidewalks::install(verda_region);
+#endif
+#ifdef OUTLAND_GRADE
+        if (loaded) world::grade::install(verda_region);
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
@@ -3209,6 +3215,9 @@ void Renderer::run() {
                         for(const auto& town:verda_region.settlements()) if(town.id=="capital_verda") capital=town.center;
                         // Open ground: nothing built or placed within reach (the ranches' fences included).
                         const auto free=[&](Vector3 at) {
+#ifdef OUTLAND_GRADE
+                            if (!world::grade::clear_ballpark(at)) return false;
+#endif
                             // Well clear of the farms (fields, pens and the yard in front of the gate) and the stockyard.
                             for(const auto& ranch:world::ranches::ranches) {
                                 const world::ranches::Frame frame(ranch.gate,ranch.up_track);
@@ -14021,6 +14030,9 @@ void Renderer::run() {
                         asset.position={post.at.x+c.x*std::cos(r)+c.y*std::sin(r),post.at.y,post.at.z-c.x*std::sin(r)+c.y*std::cos(r)};
                     }
                     asset.size={14,3.8F,6};
+#ifdef OUTLAND_GRADE
+                    world::grade::forecourt(towns[near],post.at);
+#endif
                     asset.collision=true;
                     towns[near].assets.push_back(std::move(asset));
                     world::physics::MeshCollisionLibrary::preload(verda_region);

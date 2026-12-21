@@ -1,3 +1,6 @@
+#ifdef OUTLAND_GRADE
+#include "outland/world/grade/Grade.hpp"
+#endif
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Highways.hpp"
@@ -208,7 +211,12 @@ float TerrainHeight::generated(
         }
         break;
     }
-    return highways::graded(world_x, world_z, land, &TerrainHeight::unpaved, &TerrainHeight::pad_weight);
+    const float bed=highways::graded(world_x, world_z, land, &TerrainHeight::unpaved, &TerrainHeight::pad_weight);
+#ifdef OUTLAND_GRADE
+    return grade::finish(world_x,world_z,bed);
+#else
+    return bed;
+#endif
 }
 
 // Mirrors the pads in unpaved() below: 1 on a pad's level ground, easing to 0 across its edge.
