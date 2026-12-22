@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Workshop service and tuning.
-option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" OFF)
+option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" ON)
 if(OUTLAND_WORKSHOP)
     # The inline engine catalogue must agree across save, renderer and test targets.
     add_compile_definitions(OUTLAND_WORKSHOP=1)
