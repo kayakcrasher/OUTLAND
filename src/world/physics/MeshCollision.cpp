@@ -12,6 +12,9 @@
 #ifdef OUTLAND_HOMESTEAD
 #include "outland/world/homestead/Homes.hpp"
 #endif
+#ifdef OUTLAND_SKYLINE
+#include "outland/world/skyline/Towers.hpp"
+#endif
 #include <memory>
 #include <unordered_map>
 
@@ -491,6 +494,9 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #endif
 #ifdef OUTLAND_HOMESTEAD
     if (const auto* home = homestead::model(model_path)) return get(*home);
+#endif
+#ifdef OUTLAND_SKYLINE
+    if (const auto* tower = skyline::model(model_path)) return get(*tower);
 #endif
     if (model_path.empty()) return nullptr;
     auto& lib = library();
