@@ -1,7 +1,13 @@
-#ifdef OUTLAND_WORKSHOP
+#ifdef OUTLAND_CROPS
+#include "outland/world/crops/Crops.hpp"
+#endif
+#ifdef OUTLAND_PAVEMENTS
+#include "outland/world/pavements/Pavements.hpp"
+#endif
 #ifdef OUTLAND_DRIVEWAYS
 #include "outland/world/driveways/Lamps.hpp"
 #endif
+#ifdef OUTLAND_WORKSHOP
 #include "outland/game/workshop/Shop.hpp"
 #endif
 #ifdef OUTLAND_PARISH
@@ -745,6 +751,15 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
+#endif
+#ifdef OUTLAND_CROPS
+        if (loaded) world::crops::install(verda_region);
+#endif
+#ifdef OUTLAND_PAVEMENTS
+        if (loaded) {
+            const auto mended=world::pavements::install(verda_region);
+            TraceLog(LOG_INFO,"Pavements mended: %d laid, %d lifted, %d fences set back, %d lamps turned, %d moved, %d stood",mended.laid,mended.lifted,mended.fences,mended.turned,mended.moved,mended.stood);
+        }
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))

@@ -27,10 +27,17 @@ over a stock tank, a fenced pasture with a feed bunk and troughs, and a corral b
 pasture with a loading chute. The cattle truck never stops on the highway: a dirt **cattle
 track** leaves the farm track at the yard, runs up between the wheat and the barn, along the
 back of the farm past the chute, and down the far side of the pasture onto the highway again,
-so a rig drives round without backing up (`ranches::cattle_track`, `ranches::load_frame`). There is a 3 x 3 corn field (2.2 m corn you can walk through) and a 3 x 2 wheat
+so a rig drives round without backing up (`ranches::cattle_track`, `ranches::load_frame`). There is a 3 x 3 corn field (2.4 m corn you can walk through) and a 3 x 2 wheat
 field, hay bales, the family's side-by-side in the yard, and loot in the barn and the house.
 The terrain levels a pad around each farm. Each ranch is its own settlement on the map, with a
 welcome sign.
+
+The crops are `assets/crops/corn.glb` and `assets/crops/wheat.glb`, 12 m tiles of separate plants on ploughed
+ridges and standing ears, made by `tools/crops_models.py` (original work, vertex colours only, under
+5,000 triangles a tile). `crops::install` puts them in place of the map's own two tiles
+(`assets/verda/ranch/crop_*.glb`) when the map loads, so another model can be swapped in by changing one
+name in `include/outland/world/crops/Crops.hpp`. People wade through a crop: `WorldCollision::ground_height`
+does not count its leaves as ground. The option is `OUTLAND_CROPS`, on by default. Test: `outland_crops_tests`.
 
 **Bovbazaro de Porto Luma** is the island's one big stockyard (cattle market). It sits on the ring
 road at the edge of Porto Luma. The cattle truck backs onto a chute into a receiving pen, which

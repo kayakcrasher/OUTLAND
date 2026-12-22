@@ -691,7 +691,8 @@ float WorldCollision::ground_height(
     }
     any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
         // Anything model-backed can be stood on (road pieces, floor slabs), whatever its blocker flag.
-        if (asset.model_path.empty() || !asset.vehicle.definition.empty()) return false;
+        // (But not a field's leaves: people wade through a crop.)
+        if (asset.model_path.empty() || !asset.vehicle.definition.empty() || asset.model_path.starts_with("assets/crops/")) return false;
         const float dx = position.x - asset.position.x, dz = position.z - asset.position.z;
         const float reach = asset.size.x + asset.size.z + 2;
         if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
