@@ -27,7 +27,7 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
-| `claude/funny-wozniak-q3e1ee` | Rural homestead asset pack: a dormered farmhouse with carport, and its yard pieces (models and builder catalogue, not placed in the world) | assets/ruralhomestead/, tools/ruralhomestead_*, creator catalogue | 2026-12-22 |
+| `claude/funny-wozniak-q3e1ee` | Invisible barriers and vehicle jumps (BUG-016): height-aware collision, better air off crests. Rural homestead pack is paused, no files made | world/physics/WorldCollision.cpp, world/roads/HighwayNetwork.cpp, game/vehicles/VehicleSystem.cpp | 2026-12-22 |
 | `claude/happy-mayer-l7w0db` | Roka, streets, the north-west highlands, this board | `world/{roka,pavements,crops,driveways,highlands}/`, terrain hooks | 2026-12-22 |
 | `claude/funny-allen-n353ah` | Fishing (BUG-019), Suda fishing district (BUG-018), bug log | `Renderer.cpp`, `src/input/`, `docs/fishing.md`, `docs/BUGS.md` | 2026-12-22 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
