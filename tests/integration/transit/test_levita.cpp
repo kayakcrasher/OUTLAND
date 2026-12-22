@@ -153,6 +153,34 @@ int main() {
         check(said.find("on La Levita to") != std::string::npos, "described aboard: " + said);
     }
 
+    // ---- A platform's waiting crowd keeps still between trains (BUG-017) ----
+    // The renderer seeds who waits where from lv::last_called(): between two calls it must not change
+    // however finely the clock runs (it used to flip between two values, so riders jumped about), and
+    // it must move on once a train has called.
+    {
+        int steady = 0, moved = 0, platforms = 0;
+        for (int station = 0; station < static_cast<int>(north::stations.size()); ++station)
+            for (int track = 0; track < 2; ++track) {
+                // A stretch with no train standing, just after one has left.
+                double t = 1000;
+                while (lv::train_standing(station, track, t) >= 0 || lv::train_standing(station, track, t - 1) < 0) t += .25;
+                const double next = t + lv::next_train_in(station, track, t);
+                if (next - t < 6) continue;
+                ++platforms;
+                const double seed = lv::last_called(station, track, t);
+                bool same = true;
+                for (double u = t; u < next - 1; u += 0.016) same = same && lv::last_called(station, track, u) == seed;
+                steady += same;
+                // After the next train has called and gone, a new crowd.
+                double after = next;
+                while (lv::train_standing(station, track, after) >= 0) after += .25;
+                moved += lv::last_called(station, track, after + 1) > seed;
+            }
+        check(platforms >= 8, "platforms checked for a steady crowd: " + std::to_string(platforms));
+        check(steady == platforms, "the waiting crowd keeps still between trains (" + std::to_string(steady) + "/" + std::to_string(platforms) + ")");
+        check(moved == platforms, "and changes once a train has called (" + std::to_string(moved) + "/" + std::to_string(platforms) + ")");
+    }
+
     if (failures) {std::cout << failures << " failures\n"; return 1;}
     std::cout << "La Levita rides: all good\n";
     return 0;

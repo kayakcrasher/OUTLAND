@@ -531,6 +531,37 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Workshop service and tuning.
+option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" ON)
+if(OUTLAND_WORKSHOP)
+    # The inline engine catalogue must agree across save, renderer and test targets.
+    add_compile_definitions(OUTLAND_WORKSHOP=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_workshop_tests tests/unit/workshop/test_shop.cpp)
+        target_link_libraries(outland_workshop_tests PRIVATE outland_render)
+        add_test(NAME outland_workshop_tests COMMAND outland_workshop_tests)
+        set_tests_properties(outland_workshop_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Market Street Creator modules and residents.
+option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
+if(OUTLAND_ARCADE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorController.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ARCADE=1)
+    if(OUTLAND_BUILD_TESTS AND OUTLAND_DEV_TOOLS)
+        add_executable(outland_arcade_tests tests/unit/arcade/test_arcade.cpp)
+        target_link_libraries(outland_arcade_tests PRIVATE outland_render)
+        target_compile_definitions(outland_arcade_tests PRIVATE OUTLAND_DEV_TOOLS=1)
+        if(MSVC)
+            target_compile_options(outland_arcade_tests PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(outland_arcade_tests PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME outland_arcade_tests COMMAND outland_arcade_tests)
+        set_tests_properties(outland_arcade_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Parish churches.
 option(OUTLAND_PARISH "Church notices and interiors" ON)
 if(OUTLAND_PARISH)

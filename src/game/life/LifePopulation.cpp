@@ -408,7 +408,16 @@ const characters::CharacterDefinition* choose_model(const characters::CharacterR
     std::vector<const characters::CharacterDefinition*> matches;
     for(const auto& asset:registry.assets()) if(asset.role=="npc" && asset.category==category) matches.push_back(&asset);
     if(matches.empty()) for(const auto& asset:registry.assets()) if(asset.role=="npc" && asset.pool==characters::CharacterPool::Civilian) matches.push_back(&asset);
-    return matches.empty() ? nullptr : matches[random.next()%matches.size()];
+    if(matches.empty()) return nullptr;
+    // A body the pack shipped without its skin draws plain white (a ghost on the platforms, in the
+    // pubs; BUG-017): never a resident. Its pick passes to the next one in the list, with no extra
+    // draw, so every other resident keeps the same body and name.
+    const std::size_t pick=random.next()%matches.size();
+    for(std::size_t k=0;k<matches.size();++k) {
+        const auto* model=matches[(pick+k)%matches.size()];
+        if(!model->skinless) return model;
+    }
+    return nullptr;
 }
 }
 

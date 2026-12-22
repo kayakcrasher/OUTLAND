@@ -53,6 +53,14 @@ int train_standing(int station, int track, double seconds) {
     return -1;
 }
 
+double last_called(int station, int track, double seconds, double step, double limit) {
+    if (!(step > 0)) step = 2;
+    double at = std::floor(seconds / step) * step;
+    const double earliest = at - limit;
+    while (at > earliest && train_standing(station, track, at) < 0) at -= step;
+    return at;
+}
+
 float next_train_in(int station, int track, double seconds) {
     if (station < 0) return 1e9F;
     const double round = north::round_time();

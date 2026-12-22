@@ -85,6 +85,10 @@ bool parse(std::string_view text, Mods& out) {
         if (!(in >> m.spoiler >> m.tint >> m.rims >> m.glow)) return false;
         if (in >> m.livery && !(in >> m.suspension >> m.brakes >> m.horn)) return false;
     }
+#ifdef OUTLAND_WORKSHOP
+    // Legacy short records predate the three new engines. Require all 16 fields for them.
+    if (m.engine >= 9 && in.fail()) return false;
+#endif
     if (!valid(m)) return false;
     out = m;
     return true;
@@ -167,6 +171,9 @@ bool parse(std::string_view text, OwnedCar& out) {
     }
     c.definition = words[0];
     if (!(fields >> c.mods.paint >> c.mods.engine >> c.mods.tires >> c.mods.bumper)) return false;
+#ifdef OUTLAND_WORKSHOP
+    if (c.mods.engine >= 9 && words.size() < 22) return false;
+#endif
     if (words.size() >= 12 && !(fields >> c.mods.plating >> c.mods.gun)) return false;
     if (words.size() >= 13 && !(fields >> c.mods.tank)) return false;
     if (words.size() >= 18 && !(fields >> c.mods.exhaust >> c.mods.spoiler >> c.mods.tint >> c.mods.rims >> c.mods.glow)) return false;
