@@ -70,7 +70,7 @@ commit hash.
   (`assets/verda/city/civic/gas_station.glb`). Pump positions: `gas_islands` and `gas_pumps_z0`/`z1` in
   `include/outland/world/MotorTrade.hpp`; fuel and refuelling: `game::autos`. Placement: `src/dev/VerdaWorldKit.cpp`.
   Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
-- **Status:** open
+- **Status:** assigned to Codex (maintainer, 2026-12-22)
 
 ### BUG-013 — Vehicle interiors need a second look
 - **Reported:** 2026-12-20
@@ -163,7 +163,27 @@ commit hash.
     (`tools/generate_city_kit.py`).
   - Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades; the slab may be a
     depth or draw-order problem of the same kind.
-- **Status:** open
+- **Progress (Claude, 2026-12-22):** looked at in the running game at Sudorienta (Xvfb). Three causes, fixed:
+  - **Jumping riders:** the platform crowd is redrawn each frame from a seed meant to hold until the next
+    train. It was measured back from the running clock in 2 s steps, so it flipped between two values
+    and every rider swapped spot (and face) every couple of seconds. It now comes from
+    `levita::last_called()`, on a fixed 2 s grid, and only changes when a train calls. Residents keep
+    their own spot (keyed on who they are, not their place in the list), and the load inside a train
+    no longer reshuffles every 30 s while it stands (keyed on when it arrived).
+  - **The green slab:** the station-name board hung at head height in the middle of each platform
+    (5.4 m out), right where riders wait, facing the tracks. From its own platform you saw its blank
+    back from a metre away. It now sits on the back railing (6.7 m out, short of the stair landing),
+    with the name on both faces.
+  - **White ghost NPCs:** residents picked their body from every NPC model, including
+    `character_female_01`, which the pack shipped without a texture. `choose_model()` now passes over
+    skinless bodies without an extra random draw, so every other resident keeps the same look. (This
+    ghost also showed up in pubs and on the street.)
+  - Tests: `outland_levita_tests` checks the crowd seed holds between trains and moves after one calls
+    on every platform; `outland_life_tests` checks no resident is a skinless body (fails on the old
+    picker). After pics: `bug-reports/pics/bug-017-after-far-board.png`, `bug-017-after-board-view.png`.
+  - **Sunk into a bench:** riders' spots along the platform could land on a bench; they now step clear
+    of the three benches.
+- **Status:** fixed (Claude, branch `claude/funny-allen-n353ah`)
 
 ## Fixed
 
