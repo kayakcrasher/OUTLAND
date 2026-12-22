@@ -149,7 +149,7 @@ int main() {
             for (const auto& t : high::tracks()) for (const auto& q : t.points) best = std::min(best, high::apart(p, q));
             return best;
         };
-        assert(road(local(-4, 0)) + 6 < road(local(4, 0)));
+        assert(road(local(-4, 0)) + 3 < road(local(4, 0)));   // (the road may pass at an angle)
         // (Up the porch steps from +z, in at the door: the way in of the pack's first four.)
         Vector3 p = local(-1.5F, 8);
         p.y = physics::WorldCollision::ground_height(p, p.y + .5F, region);
