@@ -46,7 +46,7 @@ up here too.
 Each behind `OUTLAND_HIGHLANDS`, but for the last:
 `TerrainHeight.cpp` (the land, the roads' beds), `TerrainWorld.cpp` (finer ground by the roads),
 `TerrainChunk.cpp` (rock on the steep slopes), `LifePopulation.cpp` (whose homes they are),
-`Signage.cpp`, `Renderer.cpp` (`install`), `CMakeLists.txt`; and `MapScreen.hpp` (the map shows
+`Signage.cpp`, `HelicopterDrop.cpp` (flights begin and end out at sea past the headlands), `Renderer.cpp` (`install`), `CMakeLists.txt`; and `MapScreen.hpp` (the map shows
 ±3,000 m, so that the headlands fit).
 
 ## Testing

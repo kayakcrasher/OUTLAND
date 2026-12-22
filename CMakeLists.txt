@@ -690,7 +690,7 @@ endif()
 # The north-west highlands: new land past Sovaĝa Monto, its dirt roads and beach.
 option(OUTLAND_HIGHLANDS "A second mountain range, dirt roads and a beach on the island's north-west" ON)
 if(OUTLAND_HIGHLANDS)
-    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp src/world/terrain/TerrainWorld.cpp src/world/terrain/TerrainChunk.cpp src/game/culture/Signage.cpp src/game/life/LifePopulation.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HIGHLANDS=1)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp src/world/terrain/TerrainWorld.cpp src/world/terrain/TerrainChunk.cpp src/game/culture/Signage.cpp src/game/life/LifePopulation.cpp src/game/aircraft/HelicopterDrop.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HIGHLANDS=1)
     target_sources(outland_render PRIVATE src/world/highlands/Highlands.cpp)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_highlands_tests tests/unit/highlands/test_highlands.cpp)
