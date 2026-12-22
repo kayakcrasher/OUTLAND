@@ -122,7 +122,9 @@ int main() {
 
     // Every working building has a sign over its door, flush on its facade.
     int working = 0, flush = 0;
-    for (const auto& place : island.places) working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square;
+    // (A building with its name in its model - Market Street's shops, the Fiŝmerkato - takes no board.)
+    for (const auto& place : island.places)
+        working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square && !own_sign(place, region);
     check(kinds[SignKind::Shopfront] == working, "a shopfront per workplace: " + std::to_string(kinds[SignKind::Shopfront]) + "/" + std::to_string(working));
     std::set<std::string> shop_names;
     int corners = 0;

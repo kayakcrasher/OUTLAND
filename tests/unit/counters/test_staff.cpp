@@ -14,7 +14,7 @@ int main() {
     game::economy::Economy economy;
     economy.build(life.places());
     auto staff=game::counters::assign(economy,life.places(),region);
-    assert(staff.size()==economy.shops().size() && staff.size()>=79);
+    assert(staff.size()==economy.shops().size() && staff.size()>=74);   // (79 before Kajstrato's terraces kept five as flats, BUG-018)
     int mapped=0,existing=0,bars=0;
     for(std::size_t i=0;i<staff.size();++i) {
         const auto& w=staff[i];
@@ -38,5 +38,5 @@ int main() {
         assert(game::counters::serve(economy,staff,shop.door,{})!=&shop);
     }
     printf("%zu locations, %d mapped, %d existing, %d taverns\n",staff.size(),mapped,existing,bars);
-    assert(bars==10 && existing==14 && mapped>=62);
+    assert(bars==10 && existing==14 && mapped>=57);   // (62 before five Kajstrato shops became flats; Market Street's three are mapped)
 }

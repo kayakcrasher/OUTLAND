@@ -195,7 +195,8 @@ void build_places(Island& island,const world::VerdaRegion& region) {
             // smallest model round it is the building (not the quay or the pavement it stands on).
             float smallest=std::numeric_limits<float>::max();
             for(const auto& model:owner.assets) {
-                if(model.model_path.find("/city/")==std::string::npos || !model.vehicle.definition.empty()) continue;
+                if((model.model_path.find("/city/")==std::string::npos && model.model_path.find("assets/arcade/")==std::string::npos) ||
+                   !model.vehicle.definition.empty()) continue;   // (and Market Street's shops, assets/arcade/)
                 const float a=model.rotation_y*DEG2RAD,dx=marker.position.x-model.position.x,dz=marker.position.z-model.position.z;
                 const float lx=dx*std::cos(a)-dz*std::sin(a),lz=dx*std::sin(a)+dz*std::cos(a);
                 if(std::abs(lx)<=model.size.x/2 && std::abs(lz)<=model.size.z/2 && model.size.x*model.size.z<smallest) {

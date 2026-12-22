@@ -127,6 +127,16 @@ bool procedural(const world::VerdaRegion& region, const std::string& id) {
     return false;
 }
 
+}   // namespace
+bool own_sign(const life::Place& place, const world::VerdaRegion& region) {
+    if (place.model_id.find("arcade_row") != std::string::npos) return true;
+    if (place.kind != PlaceKind::Shop || !world::layout::on_suda_quay(place.door.x, place.door.z)) return false;
+    for (const auto& town : region.settlements()) for (const auto& asset : town.assets)
+        if (asset.model_path.ends_with("suda/fish_market.glb") && flat(asset.position, place.door) < 30 &&
+            flat(asset.position, place.interior) < 12) return true;
+    return false;
+}
+namespace {
 void shopfronts(const world::VerdaRegion& region, const life::Island& island, Signage& out) {
 #ifdef OUTLAND_PARISH
     const auto parishes=find_churches(region);
@@ -232,6 +242,7 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         for (const auto& w : world::roka::workplaces())
             if (place.building_id == w.id) text = {std::string(w.title), std::string(w.note)};
 #endif
+        if (own_sign(place, region)) continue;   // (its name is on the building itself)
         if (text.title.empty()) continue;
         const auto colours = look(place.kind, place.sealed);
         Sign sign;

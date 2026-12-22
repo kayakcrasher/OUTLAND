@@ -18,7 +18,9 @@ constexpr Layout layouts[]{
     {"gun_shop",-.6F,1.7F,180,true},
     {"supermarket",-9.25F,-7.4F,90,true},
     {"pizzeria",-1,1.15F,180,true},
-    {"la_ringo",-3.5F,5.9F,180,true}
+    {"la_ringo",-3.5F,5.9F,180,true},
+    // Market Street (assets/arcade/): behind the counter (local z 1.2-1.95), facing the door.
+    {"assets/arcade/",-1,2.45F,180}
 };
 Station local(Vector3 origin,float degrees,float x,float z,float facing,bool reuse=false) {
     const float a=degrees*DEG2RAD;

@@ -24,7 +24,7 @@ int main() {
     int shops=0,lights=0,rows=0;
     for (const auto& town:region.settlements()) {
         for (const auto& a:town.assets) {
-            if (a.id.starts_with("creator_city_suda_harbour_row_")) ++rows;
+            if (a.id.starts_with("creator_city_suda_harbour_row_")) ++rows;   // (five: the third plot is Market Street, BUG-018)
             if (!a.id.starts_with("quay_avenue_")) continue;
             assert(ids.insert(a.id).second);
             if (a.collision) ++lights;
@@ -33,7 +33,7 @@ int main() {
         for (auto& m:town.gameplay_markers) if (m.position.x>269 && m.position.x<295 &&
             std::abs(m.position.z-2102.8F)<.01F) ++shops;
     }
-    assert(shops==4 && lights==12 && rows==6);
+    assert(shops==4 && lights==12 && rows==5);
     // The quay wall is scenery, so vehicle collision alone cannot find an obstructed entry.
     auto wall=physics::MeshCollisionLibrary::get("assets/quay/fishing_quay.glb");
     assert(wall);
