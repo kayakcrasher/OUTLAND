@@ -64,7 +64,7 @@ int install(VerdaRegion& region) {
         a.model_path = path(m);
         a.position = yard(piece.x, piece.z);
         // A building stands on the highest ground under it: no grass through its floor.
-        if (m.kind == creator::CreatorAssetCategory::Building)
+        if (m.shelf == Shelf::Building)
             for (const float u : {-.5F, 0.0F, .5F}) for (const float v : {-.5F, 0.0F, .5F})
                 a.position.y = std::max(a.position.y, yard(piece.x + u * m.size.x, piece.z + v * m.size.z).y);
         a.size = m.size;
