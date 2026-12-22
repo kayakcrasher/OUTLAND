@@ -50,7 +50,8 @@ Shared files changed: `CMakeLists.txt` (option, source, test), `Renderer.cpp` (o
 
 Test: `ctest --test-dir build/dev -R street_furniture --output-on-failure`.
 
+**Port textures repainted (Claude, with the maintainer's OK):** the port set's blue had gone on half a swatch off (x 16-48 of the image instead of 32-64), leaving the shelter's roof half green and its navy half violet. The same colour shift is now on the whole green swatch. Shapes and every other pixel are as Codex made them; a script that exports the port set again needs the same correction.
+
 ### Known limitations
 
-- The port set's blue is painted half a tile off in its textures (x 16-48 instead of 32-64 of the 256-pixel image), so the port shelter's roof is half blue, half green, and its navy parts are half violet. The fix belongs in the GLBs' embedded images.
 - The builder's catalogue still offers the old models. Those placed in dev mode change when the map is next loaded. Loading a map again from the builder's menu shows the old models until a restart.
