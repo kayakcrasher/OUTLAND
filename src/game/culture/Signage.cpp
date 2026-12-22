@@ -263,7 +263,12 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
             wall = {front.x, base + std::clamp(place.building_size.y * .6F, 3.0F, 3.6F), front.z};
         } else {
             const float base = ground(region, place.door, place.door.y);
-            const float lift = place.sealed ? 4.4F : std::clamp(place.building_size.y * .45F, 2.7F, 3.5F);
+            float lift = place.sealed ? 4.4F : std::clamp(place.building_size.y * .45F, 2.7F, 3.5F);
+#ifdef OUTLAND_SKYLINE
+            // The Verdan office tower has its own lettering over the door (3.7-4.7 m up): the name
+            // stands above it, on the ledge at 5.6 m.
+            if (place.sealed && near_model("towers/glass_blue_tower.glb")) lift = text.subtitle.empty() ? 6.2F : 6.45F;
+#endif
             wall = facade(region, place, facing, base + lift);
         }
         // Registaro de Verda's name runs across the portico's entablature (12-13.2 m up, its face

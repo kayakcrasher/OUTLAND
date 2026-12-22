@@ -6,8 +6,16 @@ Model: `assets/skyline/glass_blue_tower.glb`. No map edits, new lore or changes 
 `OUTLAND_SKYLINE` (ON) draws and collides with it wherever the old path is used:
 `include/outland/world/skyline/Towers.hpp`, called in `Renderer.cpp` (`get_world_asset_model`) and
 `MeshCollision.cpp` (`MeshCollisionLibrary::get`). Maps, saves, office workers and roof flags keep
-going by the old path. OFF brings the old tower back. Test: `outland_skyline_tests`. The windows
-are painted, so they do not light up at night (nor did the old tower's).
+going by the old path. OFF brings the old tower back. Test: `outland_skyline_tests`.
+
+After dark (`game::skyline::TowerGlow`, `src/game/skyline/Glow.cpp`) the offices, lobby, door lamps,
+lettering and crown stars shine: one additive draw call per tower in view, after the night's
+darkening; nothing by day. About 60% of the 1,760 windows are lit at dusk, 8% at 3 in the morning;
+those painted as lit go dark last. The windows are found by their place in the texture sheet, so a
+change to the sheet in `tools/skyline_tower.py` needs the same change at the top of `Glow.cpp`.
+The town's name for the building (Registara Palaco, Urbodomo) stands on the ledge above the
+lettering (`Signage.cpp`). Not measured on a phone; the light does not fall on the street or
+neighbours.
 
 The original blue office tower was already made in OUTLAND's city kit.
 This new interpretation combines the capital's stone detailing, bronze-framed

@@ -123,6 +123,7 @@
 #include "outland/world/homestead/Board.hpp"
 #endif
 #ifdef OUTLAND_SKYLINE
+#include "outland/game/skyline/Glow.hpp"
 #include "outland/world/skyline/Towers.hpp"
 #endif
 #include "outland/engine/render/WorldShading.hpp"
@@ -1437,6 +1438,9 @@ void Renderer::run() {
     std::vector<QueuedCrime> crimes;
     std::vector<game::ai::BotTracer> police_tracers;
     std::vector<world::sky::LightSource> scene_lights;
+#ifdef OUTLAND_SKYLINE
+    game::skyline::TowerGlow tower_glow;
+#endif
 #ifdef OUTLAND_ROKA
     bool roka_works=false;   // the works stand on this map: smoke, glow and skyline (game::roka)
     game::roka::NightLights roka_lights;
@@ -10881,6 +10885,9 @@ void Renderer::run() {
 #ifdef OUTLAND_ROKA
             if(assets!=lit_asset_count) {roka_works=world::roka::installed(verda_region);roka_lights.rebuild(verda_region);roka_park=world::roka::park(verda_region);}
 #endif
+#ifdef OUTLAND_SKYLINE
+            if(assets!=lit_asset_count) tower_glow.rebuild(verda_region);
+#endif
             if(assets!=lit_asset_count) {scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;}
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
@@ -12612,6 +12619,9 @@ void Renderer::run() {
         }
         roka_lit_count=0;
         if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),true);
+#endif
+#ifdef OUTLAND_SKYLINE
+        tower_glow.draw(camera.position,view,sky,draw_reach,[&](const std::string& path){return get_world_asset_model(path,character_registry);});
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));

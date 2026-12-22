@@ -1,18 +1,76 @@
 // The Verdan office tower wherever the blue glass one stands on the map: it fits the lot, its flag
-// stands on its roof, its offices keep their workers, and its doors can be walked up to.
+// stands on its roof, its offices keep their workers, its doors can be walked up to, and after dark
+// its windows shine on the outside of its walls.
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/culture/Signage.hpp"
 #include "outland/game/life/LifePopulation.hpp"
+#include "outland/game/skyline/Glow.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/skyline/Towers.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
 
 using namespace outland;
 using namespace outland::world;
 using physics::WorldCollision;
+
+namespace {
+// The tower's corners as the file has them: positions, normals and texture coordinates, one after
+// the other, at the start of its binary chunk (tools/generate_city_kit.py, Builder.glb).
+void check_glow(const physics::CollisionMesh& mesh) {
+    std::ifstream file("assets/skyline/glass_blue_tower.glb", std::ios::binary);
+    const std::string glb((std::istreambuf_iterator<char>(file)), {});
+    unsigned json = 0;
+    assert(glb.size() > 1000);
+    std::memcpy(&json, glb.data() + 12, 4);
+    const std::string head = glb.substr(20, json);
+    const auto count = static_cast<std::size_t>(std::stoul(head.substr(head.find("\"count\"") + 8)));
+    const char* bin = glb.data() + 28 + json;
+    std::vector<float> at(count * 3), normal(count * 3), uv(count * 2);
+    std::memcpy(at.data(), bin, count * 12);
+    std::memcpy(normal.data(), bin + count * 12, count * 12);
+    std::memcpy(uv.data(), bin + count * 24, count * 8);
+
+    const auto s = game::skyline::shine(at, uv, normal);
+    const auto corners = s.at.size() / 3;
+    std::printf("glow: %d windows, %zu triangles\n", s.windows, corners / 3);
+    assert(s.windows > 1000 && s.always > 0 && corners == static_cast<std::size_t>(s.always + s.windows * 6));
+    assert(s.uv.size() == corners * 2 && s.colour.size() == corners * 4);
+    int left = 0, low = 0, high = 0;
+    for (std::size_t t = 0; t < corners; t += 3) {
+        const auto p = [&](std::size_t k) { return Vector3{s.at[(t + k) * 3], s.at[(t + k) * 3 + 1], s.at[(t + k) * 3 + 2]}; };
+        const Vector3 a = p(0), b = p(1), c = p(2);
+        const Vector3 u{b.x - a.x, b.y - a.y, b.z - a.z}, v{c.x - a.x, c.y - a.y, c.z - a.z};
+        Vector3 n{u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x};
+        const float l = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+        assert(l > .001F);
+        n = {n.x / l, n.y / l, n.z / l};
+        const Vector3 m{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3};
+        assert(std::abs(n.y) < .01F && m.y > 0 && m.y < 63.1F && std::abs(m.x) < 11.05F && std::abs(m.z) < 13.05F);
+        // Its own wall is right behind it, and it faces away from that wall.
+        float f = 1;
+        Vector3 wall{};
+        assert(mesh.segment({m.x + n.x * .005F, m.y, m.z + n.z * .005F}, {m.x - n.x * .1F, m.y, m.z - n.z * .1F}, f, wall) && f * .105F < .04F);
+        if (t < static_cast<std::size_t>(s.always)) continue;
+        ++(m.y < 33 ? low : high);
+        left += m.x < 0;
+    }
+    // Windows on every side and all the way up, and the last ones lit are not all in one corner.
+    assert(left > s.windows / 2 && left < s.windows * 3 / 2 && low > s.windows / 2 && high > s.windows / 4);
+    for (float h = 0; h < 24; h += .25F) {
+        const float lit = game::skyline::offices_lit(h);
+        assert(lit > .05F && lit < .7F && std::abs(lit - game::skyline::offices_lit(h + .25F)) < .06F);
+    }
+    assert(game::skyline::offices_lit(18.5F) > .5F && game::skyline::offices_lit(3) < .12F);
+}
+}
 
 int main() {
     VerdaRegion region(true);
@@ -41,6 +99,17 @@ int main() {
         assert(flags == 1);
         const float r = a.rotation_y * DEG2RAD;
         const auto local = [&](float x, float z) { return Vector3{a.position.x + x * std::cos(r) + z * std::sin(r), a.position.y, a.position.z - x * std::sin(r) + z * std::cos(r)}; };
+        // Its name stands on the ledge, clear of the lettering over the door (up to 4.7 m).
+        int names = 0;
+        for (const auto& g : signage.signs) if (g.place == a.id) {
+            ++names;
+            float height = 0;
+            for (const auto& line : g.front) height += line.height;
+            const float up = g.position.y - a.position.y, out = std::hypot(g.position.x - a.position.x, g.position.z - a.position.z);
+            std::printf("%s: %.2f m up, %.2f m out\n", g.front.front().text.c_str(), up, out);
+            assert(up - height / 2 > 5.4F && up < 7 && out > 11.6F && out < 12.3F);
+        }
+        assert(names == 1);
         // Its offices' door is at the main entrance.
         bool office = false;
         for (const auto& p : island.places) if (std::hypot(p.interior.x - a.position.x, p.interior.z - a.position.z) < .1F && p.kind == game::life::PlaceKind::Office) {
@@ -65,6 +134,10 @@ int main() {
             assert(in > 11.4F && in < 12.8F && std::abs(p.y - a.position.y) < .4F);
         }
     }
+    check_glow(*physics::MeshCollisionLibrary::get("assets/skyline/glass_blue_tower.glb"));
+    game::skyline::TowerGlow glow;
+    glow.rebuild(region);
+    assert(glow.towers() == 2);
     std::printf("%d towers\n", towers);
     assert(towers == 2);
     std::printf("Skyline tests passed\n");
