@@ -44,7 +44,7 @@ Roka is described everywhere as Verda's industrial city, but on the map its work
 - Adding workplaces changes who works where and, because names come from the same random sequence, the names of residents across the island. The number of residents and the Krimulo's hideout stay the same.
 - It installs only on the shipped coastal Roka. If a builder's own piece stands where one of these would go, nothing is added at all.
 - A map saved from the in-game builder keeps the pieces, and is then not installed twice.
-- Frame rate has not been measured on a phone or a real GPU. Everything in view at once is about 27,000 triangles in 22 models, plus about 900 for smoke and glow. After dark the big buildings within 170 m are drawn twice, with a loop over 8 lamps in the fragment shader: this is the part to measure first on a phone.
+- Frame rate has not been measured on a phone or a real GPU. The works are about 27,000 triangles in 22 models, plus about 900 for smoke and glow; the ballpark is about 9,000 more in 10. A night game at the ballpark is probably the heaviest scene. After dark the big buildings within 170 m are drawn twice, with a loop over 8 lamps in the fragment shader: this is the part to measure first on a phone.
 - Not played through by hand: LAN, Battle Royale in Roka, and the builder on a map with the pieces in.
 
 ## Files added
@@ -83,7 +83,7 @@ OUTLAND_DEV_LEAGUE=game:4 OUTLAND_DEV_SPAWN="-1680,600,0" build/roka/outland
 
 `outland_roka_park_tests` checks: the ballpark installs once, only with the works, and refuses an edited map; sizes; nothing on the field, a seat, a bench or a bus bay; the walk in and up both terraces; everyone's place on a step; the boards; the floods by hour; the steam.
 
-Results for the works and the night lights, on this code merged with `main` at b2505fa (Linux, Debug, 2026-12-22): 166 of 166 tests pass with the option on, 165 of 165 with it off.
+Results on this code, the ballpark included, merged with `main` at 7130351 (Linux, Debug, 2026-12-22): 167 of 167 tests pass with the option on, 165 of 165 with it off.
 
 ## Open questions for the maintainer
 
