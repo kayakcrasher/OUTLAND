@@ -230,7 +230,23 @@ commit hash.
   `src/engine/render/Renderer.cpp` (`fishing.update`, `boat_fish`); touch layout `src/input/TouchHUD.cpp`
   (the boat already has a ROD/HELM button). Weapons are a guns-only system (`WeaponId`, 18 guns), so the
   rod is better as an extra slot in the cycle than as a 19th gun.
-- **Status:** open
+- **Progress (Claude, 2026-12-22):**
+  - **The rod is a slot in the weapon cycle:** guns → fishing rod → empty hands (GUN on touch, Q on the
+    keyboard), whenever there is a rod in the bag. With it in hand it fishes wherever you face; USE at the
+    water's edge still takes it out too. Walking off or jumping with the line out reels in, and the rod stays
+    in hand. The weapon readout says FISHING ROD with the bait left.
+  - **No more accidental catches on touch:** with the rod in hand the right trigger reads CAST and no longer
+    turns the view as the thumb slides (`InputSystem::set_rod`), and the left trigger is hidden. A swipe to
+    look can't cast, strike or reel any more.
+  - **From your boat:** the same slot. Selected on your boat (or with USE), the rod goes over the side once
+    she's stopped clear of the land.
+  - Small fish now show in grams ("Sardino - 45 g", not "0.0 kg").
+  - Checked in the running game (Xvfb, keyboard and mouse): Q cycles FISHING ROD → UNARMED → V9 PISTOL →
+    FISHING ROD; a cast from the Suda quay landed in the harbour, struck, fought and landed a sardine; on a
+    dinghy at sea, Q alone put the rod over the side, the cast landed in the open sea and a barracuda bit.
+    Pics: `bug-reports/pics/bug-019-rod-landed.png`, `bug-019-rod-on-boat.png`.
+  - Not checked: on a real touch screen (the CAST button), and a controller.
+- **Status:** fixed (Claude, branch `claude/funny-allen-n353ah`); needs a playtest on a phone
 
 ## Fixed
 

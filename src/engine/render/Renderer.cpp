@@ -945,6 +945,10 @@ void Renderer::run() {
     // Fishing from a boat (docs/fishing.md): stopped out at sea, USE takes the rod out; the player
     // stands at her rail (on the side the cast goes) and is still her skipper.
     bool boat_fish=false;
+    // The fishing rod in hands: a slot in the weapon cycle (the guns, then the rod, then empty hands)
+    // once there is a rod in the bag. On foot it fishes wherever you face; on your boat, once she's
+    // stopped clear of the land. (BUG-019: it used to come out only with USE at a quay's edge.)
+    bool rod_in_hands=false;
     Vector3 boat_fish_at{};   // where the angler stands (feet + 1, like player.position)
     // Each boat's fish hold (game::fishing::hold_room): every catch from a boat goes in hers first,
     // then the bag. Sold at a Boatejo's kiosk, at the Fiŝmerkato's price, while she lies in one of
@@ -4243,7 +4247,9 @@ void Renderer::run() {
                 const bool aboard=wheel && vehicles.boat(wheel->id);
                 input_system.set_boat_fishing(aboard && boat_fish);
                 touch_hud.set_boat(aboard,boat_fish);
-                const bool usable=use_available || shore_cast || fishing.active();
+                const bool rod_on_foot=rod_in_hands && !car;
+                input_system.set_rod(rod_on_foot);touch_hud.set_rod(rod_on_foot);
+                const bool usable=use_available || (shore_cast && !rod_in_hands) || boat_fish;   // (the rod in hand is put away with GUN, not USE)
                 input_system.set_usable(usable);touch_hud.set_usable(usable);
                 const bool can_throw=grenades.count()>0, can_heal=loot_session.can_heal(player_health);
                 input_system.set_kit(can_throw,can_heal);touch_hud.set_kit(can_throw,can_heal);
@@ -6795,13 +6801,13 @@ void Renderer::run() {
                 if(GetTime()-entered_at<.75) {}
                 // Fishing from her: USE puts the rod away (you're back at the helm).
                 else if(boat_fish) {
-                    boat_fish=false;fishing.stop();
+                    boat_fish=false;fishing.stop();rod_in_hands=false;
                     interaction_message="Rod away - back at the helm";interaction_remaining=2;
                 }
                 // Stopped out at sea with a rod in the bag: the rod comes out over the side.
                 else if(boat_def && boat_def->boat() && game::rules_for(game_mode).civilian_life && std::abs(vehicles.driver()->speed)<1.5F &&
                         loot_session.inventory().count("fishing_rod")>0 && !vehicles.landing(verda_region,shore)) {
-                    boat_fish=true;fishing.start();
+                    boat_fish=true;fishing.start();rod_in_hands=true;weapons.holster();
                     fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
                     interaction_message=touch_ui ? "Hold ROD to cast, release to throw. HELM puts it away, SWIM goes overboard"
                                                  : "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, SPACE goes over the side";
@@ -7264,10 +7270,10 @@ void Renderer::run() {
                 if(!d || !d->boat() || !fishing.active() || !player_health.alive() || loot_session.inventory().count("fishing_rod")<=0) {
                     boat_fish=false;fishing.stop();
                 } else if(take_helm) {
-                    boat_fish=false;fishing.stop();
+                    boat_fish=false;fishing.stop();rod_in_hands=false;
                     interaction_message="Rod away - under way";interaction_remaining=2;
                 } else if(controls.jump) {
-                    boat_fish=false;fishing.stop();
+                    boat_fish=false;fishing.stop();rod_in_hands=false;
                     Vector3 out{};
                     if(vehicles.exit(verda_region,out,true)) {
                         player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
@@ -7305,17 +7311,38 @@ void Renderer::run() {
                             shore_cast=fish_water_at(p.x+std::sin(player.yaw)*d,p.z+std::cos(player.yaw)*d,p.y-1);
                 }
             } else shore_cast=false;
-            // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
-            // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
+            // The rod in hands (rod_in_hands): selected in the weapon cycle (GUN / Q), or taken out with
+            // USE facing the water from its edge. On foot it fishes wherever you face; walking off or
+            // jumping with the line out reels in (the rod stays in hand). Cycling on puts it away.
+            const bool rod=loot_session.inventory().count("fishing_rod")>0;
+            if(rod_in_hands && (!rod || !player_health.alive() || swimming || !game::rules_for(game_mode).civilian_life ||
+                                (vehicles.driver() && !vehicles.boat(vehicles.driver()->id)))) {
+                rod_in_hands=false;
+                if(!boat_fish) fishing.stop();
+            }
+            // On your own boat, with the rod in hand: it goes over the side once she's stopped clear of
+            // the land (as USE does there).
+            if(rod_in_hands && vehicles.driver() && !boat_fish) {
+                Vector3 shore{};
+                const auto* boat=vehicles.asset(verda_region,vehicles.driver()->id);
+                if(boat && std::abs(vehicles.driver()->speed)<1.5F && !vehicles.landing(verda_region,shore)) {
+                    boat_fish=true;fishing.start();
+                    fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
+                    interaction_message=touch_ui ? "Rod out over the side - hold ROD to cast. HELM puts it away" : "Rod out over the side - hold FIRE to cast. USE puts it away";
+                    interaction_remaining=4;
+                }
+            }
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive() && !swimming &&
                !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open) {
-                const bool rod=loot_session.inventory().count("fishing_rod")>0;
+                namespace F=game::fishing;
                 const Vector3 ahead{std::sin(player.yaw),0,std::cos(player.yaw)};
-                if(fishing.active()) {
-                    if((controls.interact && !home_used) || std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F || controls.jump || !rod) {
-                        if(controls.interact && !home_used) {home_used=true;input_system.player().interact=false;}
-                        fishing.stop();
-                        interaction_message="Rod away";interaction_remaining=1.5F;
+                if(rod_in_hands) {
+                    if(!fishing.active()) {fishing.start();fish_yaw=player.yaw;}
+                    // Walking off or jumping with the line out reels it in; the rod stays in hand.
+                    const bool line_out=fishing.stage()!=F::Stage::Ready && fishing.stage()!=F::Stage::Winding;
+                    if(line_out && (std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F || controls.jump)) {
+                        fishing.start();fish_yaw=player.yaw;
+                        interaction_message="Reeled in";interaction_remaining=1.2F;
                     }
                 } else if(controls.interact && !home_used && rod &&
                           vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})<0) {   // (a boat alongside: USE boards her)
@@ -7324,9 +7351,10 @@ void Renderer::run() {
                     for(float d=4;d<=30 && !water;d+=2) water=fish_water_at(player.position.x+ahead.x*d,player.position.z+ahead.z*d,feet_y);
                     // Only at the edge: no long walk to the sea behind the reach of a cast.
                     if(water && !fish_water_at(player.position.x,player.position.z,feet_y)) {
+                        rod_in_hands=true;weapons.holster();
                         fishing.start();fish_yaw=player.yaw;
                         home_used=true;input_system.player().interact=false;
-                        interaction_message=touch_ui ? "Rod out - hold FIRE to wind up, let go to cast" : "Rod out - hold FIRE to wind up, let go to cast. USE puts it away";
+                        interaction_message=touch_ui ? "Rod out - hold CAST to wind up, let go to throw. GUN puts it away" : "Rod out - hold FIRE to wind up, let go to cast. Q puts it away";
                         interaction_remaining=4;
                     }
                 }
@@ -7393,7 +7421,7 @@ void Renderer::run() {
                 const int baits=loot_session.edit_inventory().add(item_registry,"bait",10);
                 TraceLog(LOG_INFO,"OUTLAND_DEV_FISH: rod %d, bait %d",rods,baits);
                 loot_session.changed();
-                if(!vehicles.driver()) {fishing.start();fish_yaw=player.yaw;}
+                if(!vehicles.driver()) {rod_in_hands=true;weapons.holster();fishing.start();fish_yaw=player.yaw;}
             }
 #endif
             if(fishing.active()) {
@@ -7443,7 +7471,9 @@ void Renderer::run() {
                         if(kept) loot_session.changed();
 #endif
                         haptics.hit_given(false);
-                        interaction_message=TextFormat("%s (%s) - %.1f kg%s%s",kind.name,kind.english,fish.kg,
+                        // (Under a kilo in grams: a sardine is 30-150 g, which read "0.0 kg".)
+                        const std::string weight=fish.kg<1 ? TextFormat("%d g",static_cast<int>(std::lround(fish.kg*1000))) : TextFormat("%.1f kg",fish.kg);
+                        interaction_message=TextFormat("%s (%s) - %s%s%s",kind.name,kind.english,weight.c_str(),
                             fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",
                             held ? "  - in the hold" : kept ? "" : boat_fish ? "  - no room in the hold or the bag, it went back" : "  - no room in the bag, it went back");
                         interaction_remaining=4;
@@ -8541,6 +8571,14 @@ void Renderer::run() {
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
+        // The rod is a slot in the cycle: the guns, then the rod (with one in the bag), then empty hands.
+        const bool rod_was_in_hands=rod_in_hands;
+        if(weapon_input.next_weapon && rod_in_hands) {
+            rod_in_hands=false;weapon_input.next_weapon=false;   // (the rod away: empty hands, the next press draws a gun)
+            if(boat_fish) boat_fish=false;
+            fishing.stop();weapons.holster();
+            interaction_message="Rod away";interaction_remaining=1.2F;
+        }
         weapon_input.sprint=controls.sprint && !controls.aim && movement_amount>.1F;
         weapon_input.grounded=player.grounded;
         weapon_input.crouched=controls.crouch;
@@ -8557,6 +8595,15 @@ void Renderer::run() {
         // The player's rounds pass through what the player is riding in (a drive-by from the window).
         vehicles.set_trace_ignore(vehicles.driver() ? vehicles.driver()->id : std::string());
         weapons.update((shop_open || poker_open || mode_session.terminal()) ? 0.0F : dt,weapon_input,{gun_muzzle,gun_direction},combat_world);
+        // Cycled past the last gun (to empty hands) with a rod in the bag: the rod comes out first.
+        if(weapon_input.next_weapon && !rod_was_in_hands && !weapons.available() && game::rules_for(game_mode).civilian_life &&
+           loot_session.inventory().count("fishing_rod")>0 && player_health.alive() && !swimming && !creator_active &&
+           (!vehicles.driver() || vehicles.boat(vehicles.driver()->id))) {
+            rod_in_hands=true;
+            interaction_message=vehicles.driver() ? "Fishing rod - stop her clear of the land to fish" :
+                touch_ui ? "Fishing rod - hold CAST to wind up, let go to throw" : "Fishing rod - hold FIRE to wind up, let go to cast";
+            interaction_remaining=3;
+        }
         vehicles.set_trace_ignore({});
         // Battle-royale recoil: each shot lifts the aim itself (the player pulls it back down);
         // once the trigger is released, part of the climb settles back on its own.
@@ -12826,7 +12873,8 @@ void Renderer::run() {
         }
         if (touch_ui && !creator_active && !inventory_open && !build_mode.active() && !driving) {
             // On a touch screen the stick lives bottom left: the gun is one short line up top instead.
-            const char* held=weapons.available() ? TextFormat("%s  %d/%d",weapons.weapon().name,weapons.ammo().loaded,weapons.ammo().reserve) : weapons.holstered() ? "UNARMED" : "NO WEAPON - BAG";
+            const char* held=rod_in_hands ? TextFormat("FISHING ROD  bait %d",loot_session.inventory().count("bait")) :
+                weapons.available() ? TextFormat("%s  %d/%d",weapons.weapon().name,weapons.ammo().loaded,weapons.ammo().reserve) : weapons.holstered() ? "UNARMED" : "NO WEAPON - BAG";
             const bool empty=weapons.available() && weapons.ammo().loaded==0 && !weapons.unlimited();
             const char* line=weapons.reload_remaining()>0 ? TextFormat("%s  RELOADING",held) : empty ? TextFormat("%s  EMPTY - LOAD",held) : held;
             DrawText(line,17,49,16,Color{0,0,0,150});
@@ -12836,7 +12884,7 @@ void Renderer::run() {
             DrawRectangle(12,screen_height-103,320,weapons.reload_remaining()>0 || (weapons.available() && weapons.ammo().loaded==0) ? 91 : 68,Fade(BLACK,.65F));
             {
                 // Long names (VR7 ROCKET LAUNCHER) shrink to stay clear of the sight label.
-                const char* held=weapons.available()?weapons.weapon().name:weapons.holstered() ? "UNARMED" : "NO WEAPON - OPEN BAG";
+                const char* held=rod_in_hands ? "FISHING ROD" : weapons.available()?weapons.weapon().name:weapons.holstered() ? "UNARMED" : "NO WEAPON - OPEN BAG";
                 int size=19;
                 while(size>12 && weapons.available() && MeasureText(held,size)>170) --size;
                 DrawText(held,24,screen_height-94+(19-size)/2,size,RAYWHITE);
@@ -12849,6 +12897,7 @@ void Renderer::run() {
             if (weapons.unlimited()) DrawText("AMMO UNLIMITED - DEV LAB",24,screen_height-68,18,YELLOW);
             else if(!weapons.holstered()) DrawText(TextFormat("%d / %d",weapons.ammo().loaded,weapons.ammo().reserve),
                 24,screen_height-68,22,RAYWHITE);
+            else if(rod_in_hands) DrawText(TextFormat("bait %d  %s: put away",loot_session.inventory().count("bait"),key_of(input::Action::NextWeapon).c_str()),24,screen_height-64,14,GRAY);
             else DrawText(TextFormat("%s: draw a gun",key_of(input::Action::NextWeapon).c_str()),24,screen_height-64,14,GRAY);
             if (weapons.reload_remaining()>0) DrawText(TextFormat("RELOADING %.1fs",weapons.reload_remaining()),
                 24,screen_height-39,16,ORANGE);
