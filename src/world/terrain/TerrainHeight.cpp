@@ -4,6 +4,9 @@
 #ifdef OUTLAND_GRADE
 #include "outland/world/grade/Grade.hpp"
 #endif
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Highways.hpp"
@@ -17,6 +20,9 @@
 #include "outland/world/Ballparks.hpp"
 #include "outland/world/MountainRoad.hpp"
 #include "outland/world/SovagejoCounty.hpp"
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Tracks.hpp"
+#endif
 #include "outland/world/Backroads.hpp"
 #include "outland/world/NorthQuarter.hpp"
 
@@ -197,6 +203,17 @@ float TerrainHeight::generated(
     const float world_x,
     const float world_z
 ) {
+#ifdef OUTLAND_DRIVEWAYS
+    // The freight yards' lots and driveways, between the highways' roadbeds and the yards' pads.
+    if (coastal_enabled) return driveways::graded(world_x, world_z, &TerrainHeight::bedded);
+#endif
+    return bedded(world_x, world_z);
+}
+
+float TerrainHeight::bedded(
+    const float world_x,
+    const float world_z
+) {
     float land = unpaved(world_x, world_z);
     if (!coastal_enabled) return land;
     // Each ballpark's bed (world/Ballparks.hpp): just under the park's ground beneath it, up to the
@@ -265,6 +282,10 @@ float TerrainHeight::pad_weight(
 float TerrainHeight::unpaved(const float world_x, const float world_z) {
     // Then Sovaĝa Monto's road cut and filled into it (world/MountainRoad.hpp).
     // (Sovaĝejo's country tracks and homes on top of the mountain road's shaping: world/SovagejoCounty.hpp.)
+#ifdef OUTLAND_HIGHLANDS
+    // (And the highlands' roads beyond it all: world/highlands/Tracks.hpp.)
+    if (coastal_enabled && highlands::in_box(world_x, world_z)) return highlands::graded(world_x, world_z, highlands::before(world_x, world_z));
+#endif
     return coastal_enabled ? backroads::graded(world_x, world_z, county::graded(world_x, world_z, mountain::graded(world_x, world_z, land(world_x, world_z, true)))) : land(world_x, world_z, false);
 }
 
@@ -453,6 +474,10 @@ float TerrainHeight::land(
             const float w=1-smooth(out/layout::strando_blend);
             height+= (layout::strando_level-height)*w;
         }
+#ifdef OUTLAND_HIGHLANDS
+        // The mountainous cape beyond Sovaĝa Monto, past the old shore (world/highlands/Land.hpp).
+        height=highlands::raised(world_x,world_z,height);
+#endif
         // Porto Luma's quay: the cargo terminal's apron and the fishers' quay south of it, one level
         // quay at the shore; the ramps down from the town to each end; the dredged berth along the
         // cargo end's face (layout::cargo_*, fish_z, quay_*).

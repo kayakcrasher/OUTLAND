@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Tracks.hpp"
+#endif
 #ifdef OUTLAND_PARISH
 #include "outland/game/parish/Parish.hpp"
 #endif
@@ -839,6 +842,47 @@ void mountain_signs(const world::VerdaRegion& region, Signage& out) {
     pole(top, 9, 3.0F, "monto:pinto");
 }
 
+#ifdef OUTLAND_HIGHLANDS
+// The highlands past Sovaĝa Monto (world::highlands): what lies up each road, on the driver's right
+// where it begins, and the height at the pass.
+void highland_signs(const world::VerdaRegion& region, Signage& out) {
+    namespace high = world::highlands;
+    const auto board = [&](const high::Track& track, float in, bool back, std::vector<SignLine> lines) {
+        // (Clear of the road it leaves, further along if need be.)
+        for (float s = in; s < in + 30; s += 4) {
+            const float along = back ? track.length() - s : s;
+            const Vector3 p = track.at(along), h = track.heading(along), run = back ? Vector3{-h.x, 0, -h.z} : h;
+            const Vector3 at{p.x - run.z * (high::bed_half + 1.6F), 0, p.z + run.x * (high::bed_half + 1.6F)};
+            if (!clear_spot(region, at, .6F)) continue;
+            Sign sign;
+            const bool homemade = world::zones::zone_at(at) == world::zones::ZoneId::Ferarbaro;
+            sign.kind = homemade ? SignKind::Homemade : SignKind::Distance;
+            sign.place = std::string("altaĵo:") + track.name + (back ? ":fino" : "");
+            sign.front = std::move(lines);
+            if (homemade) {sign.board = {196, 166, 116, 255}; sign.ink = {20, 80, 36, 255};}
+            sign.post = 1.0F;
+            sign.max_width = 2.8F;
+            sign.position = {at.x, ground(region, at, p.y + 2) + sign.post + static_cast<float>(sign.front.size()) * .3F, at.z};
+            sign.yaw = yaw_of({-run.x, 0, -run.z});
+            out.signs.push_back(std::move(sign));
+            return;
+        }
+    };
+    const auto& tracks = high::tracks();
+    if (tracks.size() < 6) return;
+    const std::string round = kilometres(tracks[0].length());
+    board(tracks[0], 16, false, {{"KABOVOJO", .38F}, {"PLAĜO · KABOJ " + round, .26F}});
+    board(tracks[0], 16, true, {{"KABOVOJO", .38F}, {"SOVAĜEJO " + round, .26F}});
+    board(tracks[1], 12, false, {{"PLAĜO", .4F}, {kilometres(tracks[1].length()), .26F}});
+    board(tracks[2], 12, false, {{"VALA VOJO", .36F}, {kilometres(tracks[2].length()), .26F}});
+    board(tracks[2], 12, true, {{"VALA VOJO", .36F}, {kilometres(tracks[2].length()), .26F}});
+    board(tracks[3], 12, false, {{"MONTA VOJO", .36F}, {"KRUTA · BELVIDEJO", .26F}});
+    board(tracks[3], 12, true, {{"MONTA VOJO", .36F}, {"KRUTA · BELVIDEJO", .26F}});
+    board(tracks[4], 12, false, {{"OKCIDENTA KABO", .34F}, {"TENDEJO", .28F}});
+    board(tracks[5], 12, false, {{"NORDA KABO", .36F}, {"BELVIDEJO", .28F}});
+}
+#endif
+
 // Sovaĝejo's country (world::county): a hand-painted board at the mouth of each track saying
 // where it goes, a board into Fajrejo, the families' names at their mailboxes, the odd thing for
 // sale by the track, and the Apelacio on poles over Fajrejo's lot and at the bigger homes.
@@ -1267,6 +1311,9 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     rest_area_signs(region, out);
     mountain_signs(region, out);
     county_signs(region, out);
+#ifdef OUTLAND_HIGHLANDS
+    highland_signs(region, out);
+#endif
     harbour_signs(region, out);
 #ifdef OUTLAND_ROKA
     roka_gate(region, out);

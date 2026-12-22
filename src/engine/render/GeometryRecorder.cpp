@@ -39,20 +39,47 @@ GeometryRecorder::~GeometryRecorder() {
     if (loaded_) rlUnloadRenderBatch(batch_);
 }
 
+bool GeometryRecorder::whole(const rlRenderBatch& batch, int vertices) {
+    int total = 0;
+    for (int d = 0; d < batch.drawCounter; ++d) total += batch.draws[d].vertexCount;
+    const float* uv = batch.vertexBuffer[0].texcoords;
+    return total >= marker_vertices && total < vertices - 64 && batch.drawCounter < RL_DEFAULT_BATCH_DRAWCALLS - 2 &&
+        uv[0] == marker_u && uv[1] == marker_v;
+}
+
 bool GeometryRecorder::record(const std::function<void()>& draw, RecordedGeometry& out) {
-    out.unload();
     if (!loaded_) {batch_ = rlLoadRenderBatch(1, capacity / 4); loaded_ = true;}
-    rlSetRenderBatchActive(&batch_);
+    if (record(batch_, capacity, draw, out)) return true;
+    // Too much for one batch (a highway bridge with its banks): a bigger one, for this drawing only.
+    for (int vertices = capacity * 2; vertices <= most; vertices *= 2) {
+        rlRenderBatch larger = rlLoadRenderBatch(1, vertices / 4);
+        const bool recorded = record(larger, vertices, draw, out);
+        rlUnloadRenderBatch(larger);
+        if (recorded) return true;
+    }
+    TraceLog(LOG_WARNING, "RENDER: a drawing is too big to record - drawn directly each frame");
+    return false;
+}
+
+bool GeometryRecorder::record(rlRenderBatch& batch, int vertices, const std::function<void()>& draw, RecordedGeometry& out) {
+    out.unload();
+    rlSetRenderBatchActive(&batch);
+    rlBegin(RL_TRIANGLES);   // the marker: a triangle of no size
+    rlTexCoord2f(marker_u, marker_v);
+    for (int k = 0; k < marker_vertices; ++k) rlVertex3f(0, 0, 0);
+    rlTexCoord2f(0, 0);
+    rlEnd();
     draw();
     // Read the batch back: each draw call holds vertices in order, padded to an alignment.
     struct Data { std::vector<float> positions, uvs; std::vector<unsigned char> colors; };
     std::map<unsigned int, Data> by_texture;
-    const auto& buffer = batch_.vertexBuffer[0];
+    const auto& buffer = batch.vertexBuffer[0];
     const unsigned int white = rlGetTextureIdDefault();
-    int offset = 0, total = 0;
-    for (int d = 0; d < batch_.drawCounter; ++d) {
-        const auto& call = batch_.draws[d];
+    int offset = 0;
+    for (int d = 0; d < batch.drawCounter; ++d) {
+        const auto& call = batch.draws[d];
         const auto add = [&](int v) {
+            if (v < marker_vertices) return;
             auto& data = by_texture[call.textureId == white ? 0 : call.textureId];
             data.positions.insert(data.positions.end(), buffer.vertices + v * 3, buffer.vertices + v * 3 + 3);
             data.uvs.insert(data.uvs.end(), buffer.texcoords + v * 2, buffer.texcoords + v * 2 + 2);
@@ -62,11 +89,10 @@ bool GeometryRecorder::record(const std::function<void()>& draw, RecordedGeometr
         else if (call.mode == RL_QUADS) for (int v = 0; v + 3 < call.vertexCount; v += 4) {
             for (const int k : {0, 1, 2, 0, 2, 3}) add(offset + v + k);
         }
-        total += call.vertexCount;
         offset += call.vertexCount + call.vertexAlignment;
     }
     // A drawing that filled the batch or its draw-call list was flushed part way: incomplete.
-    const bool complete = total < capacity - 64 && batch_.drawCounter < RL_DEFAULT_BATCH_DRAWCALLS - 2;
+    const bool complete = whole(batch, vertices);
     rlSetRenderBatchActive(nullptr); // draws this frame's copy and returns to raylib's batch
     if (!complete) return false;
     for (auto& [texture, data] : by_texture) {
