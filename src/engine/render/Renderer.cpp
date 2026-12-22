@@ -1988,8 +1988,14 @@ void Renderer::run() {
         });
     }
     vehicles.reconcile(verda_region);
-    const std::string vehicle_state_path=map_path+".vehicles";
+    // Each save slot keeps its own cars (beside its profile); the builder has the island's.
+    const std::string shared_vehicle_path=map_path+".vehicles";   // (every slot's, before they had their own)
+    std::string vehicle_state_path;
     bool vehicle_save_protected=false,vehicle_dirty=false;
+    // The island's cars before anyone played: every game starts from these.
+    std::vector<world::WorldAsset> original_fleet=vehicles.checkpoint(verda_region);
+    bool builder_had_fleet=false;
+    int slot_played=0;   // the slot last played in this run (0: none, or it was erased since)
     std::vector<world::WorldAsset> match_fleet;
     bool match_fleet_active=false, fleet_was_dirty=false;
     const auto restore_match_fleet=[&]{
@@ -2000,9 +2006,24 @@ void Renderer::run() {
     };
     float vehicle_save_timer=0,vehicle_reconcile_timer=0,vehicle_orbit=0,vehicle_pitch=0,vehicle_look_idle=0;
     float vehicle_stuck=0;constexpr float stuck_seconds=4;   // seconds at the wheel with the pedal down and going nowhere (R puts it back on the road)
-    if(FileExists(vehicle_state_path.c_str()) && !vehicles.load_state(verda_region,vehicle_state_path,vehicle_error)) {
-        vehicle_save_protected=true;TraceLog(LOG_ERROR,"Vehicle state protected: %s",vehicle_error.c_str());
-    }
+    // (Not a Battle Royale match's cars: they are nobody's save.)
+    const auto save_vehicles=[&] {
+        if(!vehicle_dirty || vehicle_save_protected || match_fleet_active || vehicle_state_path.empty()) return;
+        if(vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+        else TraceLog(LOG_ERROR,"Vehicle state save: %s",vehicle_error.c_str());
+    };
+    // The cars of the game about to start: the island's own, then as `path` left them (or `older`, a
+    // save from when the slots shared one file).
+    const auto load_vehicles=[&](const std::string& path,const std::string& older) {
+        vehicles.restore_fleet(verda_region,original_fleet);
+        vehicle_state_path=path;vehicle_save_protected=false;
+        const bool own=FileExists(path.c_str());
+        const std::string& from=own ? path : older;
+        vehicle_dirty=!own;   // (so the slot has its own file from now on)
+        if(!from.empty() && FileExists(from.c_str()) && !vehicles.load_state(verda_region,from,vehicle_error)) {
+            vehicle_save_protected=own;TraceLog(LOG_ERROR,"Vehicle state unreadable: %s",vehicle_error.c_str());
+        }
+    };
 #ifdef OUTLAND_DEV_TOOLS
     bool has_previous_location=false;
     Vector3 previous_location{};
@@ -2817,7 +2838,7 @@ void Renderer::run() {
         if(platform::save_requested() && game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab) {
             if(!loot_session.save(weapons) && loot_session.can_persist())
                 TraceLog(LOG_WARNING,"Platform checkpoint failed");
-            if(vehicle_dirty && !vehicle_save_protected && vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+            save_vehicles();
             platform::flush_saves();
         }
         nav_searches_this_frame=0;
@@ -2953,11 +2974,10 @@ void Renderer::run() {
                 if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
                 if(const int erase=home_screen.take_erase();erase>0) {
-                    const std::filesystem::path loot=game::inventory::LootSave::slot_path(map_path,erase);
-                    std::error_code ec;
-                    for(const auto& entry:std::filesystem::directory_iterator(loot.parent_path(),ec))
-                        if(entry.path().filename().string().starts_with(loot.filename().string())) std::filesystem::remove(entry.path(),ec);
-                    std::filesystem::remove(std::filesystem::path(loot).replace_extension(".builds"),ec);
+                    if(!game::inventory::LootSave::erase_slot(map_path,erase)) TraceLog(LOG_WARNING,"Save slot %d: not everything could be erased",erase);
+                    // (Nothing of it still in memory may be written back.)
+                    if(slot_played==erase) {slot_played=0;vehicle_dirty=false;vehicle_state_path.clear();}
+                    platform::flush_saves();
                     slots_refresh=0;
                 }
                 if(home_screen.slots_open() && (slots_refresh-=GetFrameTime())<=0) {
@@ -3058,6 +3078,27 @@ void Renderer::run() {
                 if(freight.running()) freight.stop(verda_region,vehicles);
                 if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
                 ranches.clear(vehicles);
+                // The cars this game starts with, and nothing under way from another one.
+                save_vehicles();
+                if(builder_had_fleet) {original_fleet=vehicles.checkpoint(verda_region);builder_had_fleet=false;}
+                if(game_mode==game::GameMode::Explore) {
+                    using game::inventory::LootSave;
+                    const int slot=LootSave::campaign_slot();
+                    const bool new_game=LootSave::slot_empty(map_path,slot);
+                    load_vehicles(LootSave::vehicles_path(map_path,slot),new_game ? std::string{} : shared_vehicle_path);
+                    if(new_game || slot!=slot_played) {
+                        prison_until=-1;contraband={};deal_pick=0;shakedown_wait=game::law::shakedown_max;
+                        escape_route=-1;escape_t=0;escape_fade=-1;workout_station=-1;workout_t=0;yard_punch=-1;yard_punch_wait=0;
+                        hit_and_run.clear();struck_at.clear();npc_hit_news=-1e9;next_hijack=-1;
+                        end_gate_pickup();ron_pending.clear();ron_pending_home=false;
+                        bus_ride=-1;train_ride={};riding_now=swimming=false;
+                        boat_fish=rod_in_hands=false;fishing.stop();
+                        valet_call=-1;valet_call_in=0;diesel_owed=0;diesel_paid=0;
+                        strike_rig.clear();shotgun_cars.clear();home_kept_note.clear();quiet_news.clear();
+                        aquarium_greeted=-1e9;aquarium_near=false;park_cheer_home={};park_cheer_away={};roka_scored=-1000;
+                    }
+                    slot_played=slot;
+                } else if(game_mode==game::GameMode::DevLab) {load_vehicles(shared_vehicle_path,{});builder_had_fleet=true;}
                 garage_here=world::garage::find(verda_region,garage_site);
                 tower_here=world::tower::find(verda_region,tower_site);lift_ride=-1;was_in_suite=false;
                 vehicles.reconcile(verda_region);
@@ -4181,7 +4222,7 @@ void Renderer::run() {
             if(result==game::PauseMenu::Result::Save) {
                 bool saved=game_mode==game::GameMode::DevLab || loot_session.save(weapons) || !loot_session.can_persist();
                 saved=save_campaign(false) && saved;
-                if(vehicle_dirty && !vehicle_save_protected && vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+                save_vehicles();
                 if(!builds_path.empty() && game::rules_for(game_mode).civilian_life) {
                     std::string builds_error;
                     if(!player_builds.save(builds_path,builds_error)) {saved=false;TraceLog(LOG_WARNING,"Player builds: %s",builds_error.c_str());}
@@ -8621,11 +8662,7 @@ void Renderer::run() {
         creator_session.update(dt,verda_region);
 #endif
         vehicle_save_timer+=dt;
-        if(game_mode!=game::GameMode::BattleRoyale && vehicle_dirty && !vehicle_save_protected && vehicle_save_timer>=2){
-            if(vehicles.save_state(verda_region,vehicle_state_path,vehicle_error))vehicle_dirty=false;
-            else TraceLog(LOG_ERROR,"Vehicle state save: %s",vehicle_error.c_str());
-            vehicle_save_timer=0;
-        }
+        if(vehicle_save_timer>=2) {save_vehicles();vehicle_save_timer=0;}
         const Vector3 far_point=Vector3Add(camera.position,Vector3Scale(camera_direction,500.0F));
         const auto aimed_hit=combat_world.trace_segment(camera.position,far_point);
         const Vector3 aim_point=aimed_hit.hit() ? aimed_hit.position : far_point;
@@ -15205,7 +15242,7 @@ void Renderer::run() {
     if(creator_session.dirty() && !creator_session.save(verda_region))TraceLog(LOG_ERROR,"Unsaved Creator edits: %s",creator_session.path().c_str());
 #endif
     restore_match_fleet();
-    if(vehicle_dirty && !vehicle_save_protected && !vehicles.save_state(verda_region,vehicle_state_path,vehicle_error))TraceLog(LOG_ERROR,"Vehicle save failed: %s",vehicle_error.c_str());
+    save_vehicles();
     if(game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab && !loot_session.save(weapons))
         TraceLog(LOG_ERROR,"Inventory save failed: %s",loot_session.path().c_str());
 }

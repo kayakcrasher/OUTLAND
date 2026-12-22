@@ -585,6 +585,15 @@ if(OUTLAND_SKYLINE)
     endif()
 endif()
 
+# Save slots: erasing one clears all of it, and each has its own cars (docs/saves-handoff.md).
+if(OUTLAND_BUILD_TESTS)
+    add_executable(outland_saves_tests tests/unit/saves/test_saves.cpp)
+    target_link_libraries(outland_saves_tests PRIVATE outland_render)
+    target_compile_options(outland_saves_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_saves_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_saves_tests COMMAND outland_saves_tests)
+endif()
+
 # The Lone Farm: its models in the builder, and one farm by the ring highway (docs/lone-farm-handoff.md).
 option(OUTLAND_LONE_FARM "The Lone Farm near Roka and its builder pieces" ON)
 if(OUTLAND_LONE_FARM)

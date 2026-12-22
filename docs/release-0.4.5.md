@@ -16,6 +16,10 @@ The step between 0.4.0 and 0.5.0. A pre-release: play it, and tell us what break
 - **Shops** with clerks and bartenders who serve you at the counter.
 - **Cars fly off crests**, and the invisible walls in the air are gone.
 
+## Save slots
+- Erasing a slot now really starts over: its cars, prison time and unfinished business go too.
+- Each slot keeps its own cars.
+
 ## Looks and sounds
 - Verda's own street lamps, bus shelters, stop signs and six trailer homes, with far fewer draw calls than the old ones.
 - Whole pavements, level driveways into the truckers' yards, whole highway bridges, new corn and wheat.
