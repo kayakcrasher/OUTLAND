@@ -161,6 +161,9 @@
 #include "outland/game/aircraft/HelicopterDrop.hpp"
 #include "outland/game/aircraft/DropRenderer.hpp"
 #include "outland/game/economy/Penthouse.hpp"
+#ifdef OUTLAND_STELA
+#include "outland/game/stela/Lift.hpp"
+#endif
 #include "outland/game/economy/SkyMansion.hpp"
 #include "outland/game/economy/SkyPenthouse.hpp"
 #include "outland/world/SkyTower.hpp"
@@ -418,6 +421,9 @@ private:
 #endif
 
 Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry) {
+#ifdef OUTLAND_STELA
+    if (path==game::economy::Penthouse::model) return get_world_asset_model(game::stela::detail,registry);
+#endif
 #ifdef OUTLAND_WORKSHOP
     if(game::workshop::replaces(path)) return get_world_asset_model(game::workshop::model,registry);
 #endif
@@ -458,7 +464,7 @@ void draw_model_backed_world_assets(
     const Vector3& camera_position,
     const characters::CharacterRegistry& registry,
     const ViewFrustum& view,
-    float reach = 1.0F
+    float reach = 1.0F, [[maybe_unused]] bool skyline = false
 ) {
     // `reach` stretches the distance for buildings (high above the island in the drop).
     const float max_distance = 320.0F * std::clamp(reach, 1.0F, 3.0F);
@@ -517,7 +523,12 @@ void draw_model_backed_world_assets(
                 if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
                 if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
                 const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
-                Model* model = get_world_asset_model(path.path, registry);
+                Model* model = nullptr;
+#ifdef OUTLAND_STELA
+                if (path.path==game::economy::Penthouse::model && game::stela::use_distant(skyline,dx*dx+dz*dz))
+                    model = get_world_asset_model(game::stela::distant,registry);
+#endif
+                if (!model) model = get_world_asset_model(path.path, registry);
                 if (model == nullptr) continue;
                 ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
 #ifdef OUTLAND_WATERFRONT
@@ -1408,6 +1419,9 @@ void Renderer::run() {
     Vector3 death_at{};             // ...from here, to the nearest clinic or the hospital
     // Explore: the Stela Turo penthouse, for sale; once bought, home (sleep there, wake there).
     game::economy::Penthouse penthouse;
+#ifdef OUTLAND_STELA
+    game::stela::Lift stela_lift;
+#endif
     bool was_in_penthouse=false;
     // Parkumejo Centra, the multi-storey car park downtown: cars drive on its decks and ramps, and the
     // mansion on its roof is for sale (game::economy::SkyMansion), with its own parking bay.
@@ -3904,6 +3918,9 @@ void Renderer::run() {
                     services.assign_player_car(career.on_duty() ? career.state().patrol_car : std::string());
                     // Back from the dead: out of the hospital's front door.
                     penthouse.locate(verda_region);was_in_penthouse=false;
+#ifdef OUTLAND_STELA
+                    stela_lift.close();
+#endif
                     // Dead in Explore: an ambulance took them to the nearest clinic or the hospital,
                     // and they come round there, patched up, by its front door.
                     if(respawn_at_hospital)
@@ -4079,6 +4096,16 @@ void Renderer::run() {
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
             return true;
         };
+#ifdef OUTLAND_STELA
+        const bool stela_available=game_mode==game::GameMode::Explore && !lan_match && !vehicles.driver() &&
+            player_health.alive() && !player_health.downed() && !mode_session.terminal() && penthouse.found();
+        if(!stela_available) stela_lift.close();
+        const bool stela_modal=stela_lift.active();
+        const auto at_stela=[&](Vector3 feet) {return stela_available && game::stela::floor_at(penthouse,feet)>=0;};
+#else
+        constexpr bool stela_modal=false;
+        constexpr auto at_stela=[](Vector3) {return false;};
+#endif
         // ESC, the MENU button, or the browser taking the mouse back (its ESC) pauses. ESC first
         // closes the poker table, the map, the bag or a shop.
         {
@@ -4088,7 +4115,7 @@ void Renderer::run() {
             const bool pad_back=input::gamepad::menu_pressed() || ((inventory_open || shop_open || store_open) && input::gamepad::back_pressed());
             const bool escape=IsKeyPressed(KEY_ESCAPE) || pad_back;
             const bool menu_tapped=!pause_menu.is_open() && pause_menu.tapped_menu_button(screen_width,screen_height,IsWindowFocused());
-            if(!pause_menu.is_open() && !poker_open && !map_screen.is_open()) {
+            if(!stela_modal && !pause_menu.is_open() && !poker_open && !map_screen.is_open()) {
                 if(escape && inventory_open) {inventory_open=false;input_system.cancel_controls();}
                 else if(escape && shop_open) {shop_open=false;input_system.cancel_controls();}
                 else if(escape && store_open) {store_open=false;input_system.cancel_controls();}
@@ -4265,13 +4292,13 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && !creator_active)reserved=[&](Vector2 point){return CheckCollisionPointRec(point,audio_button)||dev_lab.owns_point(point,screen_width,screen_height);};
 #endif
         // The map is modal like the bag; MAP / M opens it during play.
-        if(!map_screen.is_open() && !pause_menu.is_open() && game_mode!=game::GameMode::DevLab && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open && !mode_session.terminal() &&
+        if(!stela_modal && !map_screen.is_open() && !pause_menu.is_open() && game_mode!=game::GameMode::DevLab && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open && !mode_session.terminal() &&
            (map_screen.tapped_map_button(screen_width,screen_height,IsWindowFocused()) || (IsWindowFocused() && (settings.bindings.pressed(input::Action::Map,mouse_captured) || input::gamepad::pressed(GAMEPAD_BUTTON_MIDDLE_LEFT))))) {
             map_screen.open();input_system.cancel_controls();
         }
         if(map_screen.is_open() && mode_session.terminal()) map_screen.close();
         // The equipment panel is modal: BAG closes it and GUN changes equipment.
-        if(pause_menu.is_open()) {
+        if(pause_menu.is_open() || stela_modal) {
             input_system.update(screen_width,screen_height,true,true,[](Vector2){return true;});
             input_system.player()={};
         } else if(map_screen.is_open()) {
@@ -4351,7 +4378,7 @@ void Renderer::run() {
             // On a PC the builder keeps the mouse (crosshair building) until the assets open.
             dev_ui=game_mode==game::GameMode::DevLab && (dev_lab.tools_open() || (creator_active && (touch_ui || creator_touch_ui.inventory_open())));
 #endif
-            const bool want=!touch_ui && IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open &&
+            const bool want=!stela_modal && !touch_ui && IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open &&
                 !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !mode_session.terminal() && !dev_ui;
             input::PointerEvents::capture_mouse(want);
             mouse_wanted=want;
@@ -4393,9 +4420,27 @@ void Renderer::run() {
         if(controls.interact && phone.on_call() && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
             phone.next();input_system.player().interact=false;
         }
+#ifdef OUTLAND_STELA
+        if(stela_modal) {
+            stela_lift.input(screen_width,screen_height);
+            if(int floor=stela_lift.advance(dt);floor>=0) {
+                auto call=game::stela::landing(floor);
+                const auto at=penthouse.to_world(call);
+                call.z-=1;
+                const auto ahead=penthouse.to_world(call);
+                player.position={at.x,at.y+1,at.z};
+                player.vertical_velocity=0;
+                player.yaw=std::atan2(ahead.x-at.x,ahead.z-at.z);
+            }
+            if(!stela_lift.active()) input_system.cancel_controls();
+        } else if(controls.interact && stela_available && !build_mode.active() &&
+                  stela_lift.open(penthouse,{player.position.x,player.position.y-1,player.position.z})) {
+            input_system.cancel_controls(); // Consume USE before loot and property transactions.
+        }
+#endif
         {
             // BUILD (K): lay roads, homes and bus stops in Explore, on foot.
-            const bool can_build=game::rules_for(game_mode).civilian_life && !vehicles.driver() && !map_screen.is_open() &&
+            const bool can_build=!stela_modal && game::rules_for(game_mode).civilian_life && !vehicles.driver() && !map_screen.is_open() &&
                 !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !mode_session.terminal() && player_health.alive();
             build_mode.tick(dt);
             bool toggled_now=false;
@@ -5267,6 +5312,12 @@ void Renderer::run() {
                 if((lift_here=tower_site.at_elevator(feet,up)) && store_prompt.empty())
                     store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(up ? "Elevator up to the penthouse (25)" : "Elevator down to the lobby");
             }
+#ifdef OUTLAND_STELA
+            if(at_stela(feet)) {
+                lift_here=true;
+                store_prompt=touch_ui ? "USE - Stela Turo elevator" : "E - Stela Turo elevator";
+            }
+#endif
             {
                 int lot=-1;
                 if(const int k=car_on_show(feet,lot);k>=0 && store_prompt.empty()) {
@@ -7176,7 +7227,7 @@ void Renderer::run() {
             if(controls.next_weapon)loot_session.changed();
             // The penthouse: buy it (anywhere on its floor), or sleep in its bed once it is yours.
             bool home_used=false;
-            if(game::rules_for(game_mode).civilian_life && penthouse.inside(loot_feet) && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
+            if(game::rules_for(game_mode).civilian_life && penthouse.inside(loot_feet) && !at_stela(loot_feet) && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
                 const bool owned=game::economy::Penthouse::owned(loot_session.economy());
                 if(!was_in_penthouse) {interaction_message=owned ? "Home: the Stela Turo penthouse" : "Stela Turo penthouse - for sale";interaction_remaining=3;}
                 if(controls.interact && loot_session.world().nearest(loot_feet,2.8F,reachable_pickup)<0) {
@@ -11171,7 +11222,11 @@ void Renderer::run() {
         else static_world.draw(verda_region,camera.position,&view,draw_reach,dropping ? std::clamp((camera_height-60)*.006F,0.0F,3.0F) : 0.0F);
         double sub_t1=GetTime();
 
-        draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach);
+        draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach
+#ifdef OUTLAND_STELA
+            , game_mode==game::GameMode::Explore && !lan_match && !controls.aim && camera.fovy>=48
+#endif
+        );
         double sub_t2=GetTime();
         // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
         const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
@@ -14385,7 +14440,7 @@ void Renderer::run() {
                         DrawText(line,screen_width/2-tw/2,screen_height-246,22,GOLD);
                     }
                 }
-                if(penthouse.inside(loot_feet)) {
+                if(penthouse.inside(loot_feet) && !at_stela(loot_feet)) {
                     const bool owned=game::economy::Penthouse::owned(loot_session.economy());
                     const char* line=!owned ? TextFormat("PENTHOUSE FOR SALE - %lld kronoj   E / USE: BUY",static_cast<long long>(game::economy::Penthouse::price)) :
                         penthouse.near_bed(loot_feet) ? "E / USE: SLEEP UNTIL MORNING" : nullptr;
@@ -15091,6 +15146,9 @@ void Renderer::run() {
             DrawRectangle(screen_width/2-tw/2-16,screen_height/2-64,tw+32,40,Fade(BLACK,.7F));
             DrawText(line,screen_width/2-tw/2,screen_height/2-55,size,RAYWHITE);
         }
+#ifdef OUTLAND_STELA
+        stela_lift.draw(screen_width,screen_height);
+#endif
         // Kristala Turo's elevator ride: dim, the floors counting by, then the doors open.
         if(lift_ride>=0) {
             const float a=lift_ride<.5F ? lift_ride/.5F : lift_ride>lift_time-.5F ? (lift_time-lift_ride)/.5F : 1.0F;

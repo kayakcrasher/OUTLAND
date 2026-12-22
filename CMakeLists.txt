@@ -545,6 +545,20 @@ if(OUTLAND_WORKSHOP)
     endif()
 endif()
 
+# Stela Turo replacement and elevator, preserving the city kit asset key.
+option(OUTLAND_STELA "Stela Turo copper crown, skyline LOD and lift" ON)
+if(OUTLAND_STELA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+                 APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_STELA=1)
+    target_sources(outland_render PRIVATE src/game/stela/Lift.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_stela_tests tests/unit/stela/test_lift.cpp)
+        target_link_libraries(outland_stela_tests PRIVATE outland_render)
+        add_test(NAME outland_stela_tests COMMAND outland_stela_tests)
+        set_tests_properties(outland_stela_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Original mobile homes, preserving existing lot and marker IDs.
 option(OUTLAND_HOMESTEAD "Verdan trailer homes" ON)
 if(OUTLAND_HOMESTEAD)
