@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <initializer_list>
 #include <string>
-#include <unordered_set>
 #include <rlgl.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -171,7 +170,6 @@ struct State {
     int present_texel{-1}, present_sharpen{-1};
     int lit_sun{-1}, lit_sun_color{-1}, lit_sky{-1}, lit_ground{-1}, lit_fog{-1}, lit_fog_color{-1};
     int flat_fog{-1}, flat_fog_color{-1}, surface_fog{-1}, surface_fog_color{-1};
-    std::unordered_set<unsigned int> mipmapped;
 };
 State& state() {
     static State s;
@@ -209,9 +207,10 @@ bool anisotropy() {
 }
 
 void texture_quality(Texture2D& texture) {
-    auto& s = state();
-    if (texture.id == 0 || texture.id == rlGetTextureIdDefault() || !s.mipmapped.insert(texture.id).second) return;
-    if (texture.mipmaps <= 1) GenTextureMipmaps(&texture);
+    // A texture's own count says whether it has its mipmaps. (Not a list of ids: GL gives an unloaded
+    // texture's id to the next one loaded, and models back from the cache were taken for done.)
+    if (texture.id == 0 || texture.id == rlGetTextureIdDefault() || texture.mipmaps > 1) return;
+    GenTextureMipmaps(&texture);
     SetTextureFilter(texture, texture.mipmaps > 1 ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_BILINEAR);
     // Anisotropic filtering keeps roads and walls sharp at a glancing angle (desktop GL has it;
     // phones and browsers may not).
