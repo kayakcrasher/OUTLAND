@@ -1598,6 +1598,15 @@ void Renderer::run() {
             TraceLog(LOG_WARNING,"OUTLAND %s",error.c_str());verdans.clear();
         }
     }
+#ifdef OUTLAND_ARCADE
+    {
+        std::vector<game::life::Verdan> extra;
+        std::string error;
+        if(game::life::load_verdans(character_root+"/assets/arcade/residents.tsv",extra,error))
+            verdans.insert(verdans.end(),extra.begin(),extra.end());
+        else TraceLog(LOG_WARNING,"Market Street: %s",error.c_str());
+    }
+#endif
     struct VerdanOutfits {
         std::vector<Texture2D> textures;
         ~VerdanOutfits() {for(auto& t:textures) if(t.id) UnloadTexture(t);}
@@ -1605,7 +1614,12 @@ void Renderer::run() {
     for(const auto& v:verdans) {
         Texture2D t{};
         if(!v.outfit.empty()) {
+#ifdef OUTLAND_ARCADE
+            const std::string path=character_root+(v.outfit.starts_with("verdan_arcade_") ?
+                "/assets/arcade/" : "/assets/verda/characters/outfits/")+v.outfit+".png";
+#else
             const std::string path=character_root+"/assets/verda/characters/outfits/"+v.outfit+".png";
+#endif
             if(FileExists(path.c_str())) {t=LoadTexture(path.c_str());if(t.id) {GenTextureMipmaps(&t);SetTextureFilter(t,TEXTURE_FILTER_TRILINEAR);}}
         }
         verdan_outfits.textures.push_back(t);

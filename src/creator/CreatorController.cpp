@@ -1,6 +1,9 @@
 #include "outland/creator/CreatorController.hpp"
 
 #ifdef OUTLAND_DEV_TOOLS
+#ifdef OUTLAND_ARCADE
+#include "outland/game/arcade/Kit.hpp"
+#endif
 
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
@@ -69,6 +72,9 @@ float distance_to_segment_xz(
 } // namespace
 
 CreatorController::CreatorController() {
+#ifdef OUTLAND_ARCADE
+    game::arcade::add(registry_);
+#endif
     if (!registry_.empty()) {
         selected_asset_index_ = 0;
         selected_hotbar_slot_ = 0;
