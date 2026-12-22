@@ -135,6 +135,36 @@ commit hash.
 - **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
 - **Status:** in progress
 
+### BUG-017 — La Levita's Sudorienta station: waiting NPCs jump about, and lots of texture glitches
+- **Reported:** 2026-12-22
+- **Version:** Android playtest build with the new top bar HUD (exact commit unknown)
+- **Platform:** Android
+- **Area:** La Levita (the elevated railway), Sudorienta station platforms; waiting riders; station models
+- **Severity:** major
+- **What happens:**
+  - **NPCs jump:** the people waiting on the platforms keep jumping about ("jump like crazy").
+    Screenshots at MON 10:33 to 10:50, while waiting for the clockwise train.
+  - **Texture glitches:**
+    - Looking across the tracks, a huge flat dark-green slab fills the view, where the far side's
+      wind screen or canopy should be.
+    - A man stands sunk into a bench, his legs inside the seat.
+    - The station's posts, screens and canopy edges show patchy, flickering surfaces.
+- **Expected:** Riders stand or sit still while they wait, and walk normally when they move, without
+  jumping. The station's screens, canopies, benches and posts are drawn cleanly, and people don't
+  stand inside benches.
+- **Notes:** Pics `bug-reports/pics/bug-017-levita-green-slab.jpg`, `bug-reports/pics/bug-017-levita-platform-far.jpg`,
+  `bug-reports/pics/bug-017-levita-platform-near.jpg` and `bug-reports/pics/bug-017-levita-bench.jpg`.
+  - Who waits on a platform is drawn by the renderer from `train_riders()`; a platform fills up the longer
+    since its last train (`docs/norda-kvartalo.md`). Check whether the riders' positions are re-picked
+    every frame or snap between spots (it would look like jumping), and their stair and step heights.
+  - The new stair-movement code (`OUTLAND_STAIRS`) also changes how feet meet steps; check it isn't lifting
+    them on the platform.
+  - Station models: La Levita in `include/outland/world/NorthQuarter.hpp` and the city kit
+    (`tools/generate_city_kit.py`).
+  - Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades; the slab may be a
+    depth or draw-order problem of the same kind.
+- **Status:** open
+
 ## Fixed
 
 The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
