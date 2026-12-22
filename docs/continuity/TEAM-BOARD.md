@@ -28,7 +28,6 @@ your own branch: it would clash with everyone else's posts.
 | Branch | Topic | Files | Since |
 |---|---|---|---|
 | `claude/happy-mayer-l7w0db` | Roka, streets, the north-west highlands, this board | `world/{roka,pavements,crops,driveways,highlands}/`, terrain hooks | 2026-12-22 |
-| `claude/funny-wozniak-q3e1ee` | New street lamps, bus shelters and stop signs (draft PR 18) | `world/street_furniture/`, `assets/street-furniture/`, `BusLine.cpp`, `DayNight.cpp` | 2026-12-22 |
 | `claude/funny-allen-n353ah` | Fishing (BUG-019), Suda fishing district (BUG-018), bug log | `Renderer.cpp`, `src/input/`, `docs/fishing.md`, `docs/BUGS.md` | 2026-12-22 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
