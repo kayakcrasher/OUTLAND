@@ -259,8 +259,10 @@ void bridge(const hw::Interchange& x) {
             constexpr float cell = 1.0F;
             const float reach_in = 16;   // from the abutment toward the island
             const auto paved_at = [&](float t, float l) {
-                const Vector3 q = ring_point(side * t, l);
-                return Vector3{q.x, drawn_land_top(q.x, q.z) + .08F, q.z};
+                const Vector3 q = ring_point(side * t, l), way = ring_along(side * t);
+                float top = drawn_land_top(q.x, q.z) + .08F, over = 0;
+                if (hw::deck(q.x, q.z, over, &way)) top = std::min(top, over - .3F);   // inside the slab, not up through the road
+                return Vector3{q.x, top, q.z};
             };
             plain_or(0);
             rlBegin(RL_TRIANGLES);

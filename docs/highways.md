@@ -89,6 +89,11 @@ clockwise from the north: **1 Espera, 2 Porto Luma, 3 Suda Haveno, 4 Roka**.
   on it (`highways::paved_ground`). The concrete, kerbs and white lines are drawn untextured:
   raylib's `rlSetTexture(0)` keeps the last texture (the asphalt), which had made them dark brown,
   so `HighwayRender.cpp` sets the plain white texture instead (`plain_or`).
+- **Recorded whole.** A bridge with its banks is about 92,000 vertices, more than one usual recording
+  (`GeometryRecorder::capacity`, 65,536). rlgl empties a full batch and starts again without saying so,
+  so all four bridges were once kept as their last third: no road, slab or parapets over half the
+  roundabout. A marker at the start of each recording now shows that it happened, and the drawing is
+  recorded again in a bigger batch (up to `most`). A drawing too big even for that is logged.
 - **No grass where a car goes.** Where a slip road tapers into or out of the ring, the gore
   between its edge and the ring's verge is paved (`highways::gore_at`, while the gap is under
   `gore_gap`, 7 m), so the merge is one sheet of asphalt. Grass tufts keep off every carriageway,
