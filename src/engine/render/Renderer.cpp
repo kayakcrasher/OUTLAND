@@ -1,3 +1,6 @@
+#ifdef OUTLAND_WORKSHOP
+#include "outland/game/workshop/Shop.hpp"
+#endif
 #ifdef OUTLAND_PARISH
 #include "outland/game/parish/Parish.hpp"
 #endif
@@ -383,6 +386,9 @@ private:
 #endif
 
 Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry) {
+#ifdef OUTLAND_WORKSHOP
+    if(game::workshop::replaces(path)) return get_world_asset_model(game::workshop::model,registry);
+#endif
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
         if (character) return character->pool == characters::CharacterPool::Arms ||
@@ -1263,11 +1269,17 @@ void Renderer::run() {
     // The motor trade (game::autos): Marnafto's pumps, the Meĥanikejo bays, the car lot's desk.
     game::autos::AutoMenu motor_menu;
     enum class MotorScreen{None,Pump,Workshop,Paint,Engine,Tires,Bumper,Dealer,Boats,Marina,Valet,Call,HomeGarage,Delivery,Depot,Plating,Gun,Tanks,Exhaust,Spoiler,Tint,Rims,Glow,
+#ifdef OUTLAND_WORKSHOP
+                           Builds,Estimate,Service,Performance,Style,
+#endif
                            Livery,Suspension,Brakes,Horn};
     // The workshop's rows in order (then Repair).
     static constexpr std::array<MotorScreen,13> workshop_rows{MotorScreen::Paint,MotorScreen::Livery,MotorScreen::Engine,MotorScreen::Tires,
         MotorScreen::Suspension,MotorScreen::Brakes,MotorScreen::Bumper,MotorScreen::Exhaust,MotorScreen::Spoiler,MotorScreen::Tint,
         MotorScreen::Rims,MotorScreen::Glow,MotorScreen::Horn};
+#ifdef OUTLAND_WORKSHOP
+    int package_index=0;
+#endif
     MotorScreen motor_screen=MotorScreen::None;
     std::vector<world::motor::Site> motor_sites;
     // The churches (game::culture::Faith): a word about each the first time the player walks up.
@@ -5850,9 +5862,40 @@ void Renderer::run() {
                 case MotorScreen::Plating: title="KIRASO";subtitle="Steel against bullets";part_rows(autos::platings,mods.plating);break;
                 case MotorScreen::Gun: title="TEGMENTA PAFILO";subtitle="A gun on the roof - gangs think twice";part_rows(autos::guns,mods.gun);break;
                 case MotorScreen::Tanks: title="BENZINUJOJ";subtitle="More road between the diesel lanes";part_rows(autos::tanks,mods.tank);break;
+#ifdef OUTLAND_WORKSHOP
+                case MotorScreen::Builds:
+                    title="TUNING PACKS";subtitle="Select a build for a fitted-parts quote";
+                    rows=game::workshop::builds(mods,car && car->vehicle.definition=="semi");
+                    break;
+                case MotorScreen::Estimate: {
+                    auto q=game::workshop::quote(mods,car && car->vehicle.definition=="semi",package_index);
+                    title=game::workshop::packages[package_index].name;
+                    subtitle=game::workshop::comparison(mods,q.mods);
+                    rows=std::move(q.changes);
+                    rows.push_back({"Install package","Only changed parts are charged",game::workshop::kr(q.price),rows.size()>0});
+                    break;
+                }
+                case MotorScreen::Service:
+                    title="SERVICE";subtitle="Choose the work to carry out";
+                    if(car) rows=game::workshop::service(car->vehicle);
+                    break;
+                case MotorScreen::Performance:
+                case MotorScreen::Style:
+#endif
                 case MotorScreen::Workshop: {
                     title="MEĤANIKEJO";subtitle=car_figures(car,mods);back="LEAVE";
                     const int repair=car ? autos::repair_cost(car->vehicle) : 0;
+#ifdef OUTLAND_WORKSHOP
+                    if(screen==MotorScreen::Workshop) {
+                        rows={{"Service",repair?"Inspect damage and repair":"No damage",repair?kr(repair):"OK"},
+                              {"Tuning packs","Compare builds before fitting","5 builds"},
+                              {"Performance","Engine, tyres, brakes and handling","6 jobs"},
+                              {"Customise","Paint, livery, wheels and accessories","7 jobs"}};
+                        break;
+                    }
+                    title=screen==MotorScreen::Performance?"PERFORMANCE":"CUSTOMISE";
+                    back="BACK";
+#endif
                     rows.push_back({"Paint",mods.paint>=0 ? autos::paints[static_cast<std::size_t>(mods.paint)].name : "Factory colour",""});
                     rows.push_back({"Livery",autos::liveries[static_cast<std::size_t>(mods.livery)].name,""});
                     rows.push_back({"Engine",autos::engines[static_cast<std::size_t>(mods.engine)].name,""});
@@ -5866,8 +5909,17 @@ void Renderer::run() {
                     rows.push_back({"Rims",autos::rims[static_cast<std::size_t>(mods.rims)].name,""});
                     rows.push_back({"Underglow",autos::glows[static_cast<std::size_t>(mods.glow)].name,""});
                     rows.push_back({"Horn",autos::horns[static_cast<std::size_t>(mods.horn)].name,""});
+#ifdef OUTLAND_WORKSHOP
+                    auto all=std::move(rows);
+                    rows.clear();
+                    if(screen==MotorScreen::Performance)
+                        for(int i:game::workshop::performance) rows.push_back(all[i]);
+                    else for(int i:game::workshop::styling) rows.push_back(all[i]);
+                    break;
+#else
                     rows.push_back({"Repair",repair>0 ? "body, engine and tyres" : "nothing to fix",repair>0 ? kr(repair) : "",repair>0});
                     break;
+#endif
                 }
                 case MotorScreen::Paint:
                     title="FARBO";subtitle="A new colour, sprayed while you wait";
@@ -6470,8 +6522,24 @@ void Renderer::run() {
                         open_motor(MotorScreen::Depot,motor_screen==MotorScreen::Engine ? 1 : motor_screen==MotorScreen::Plating ? 2 : motor_screen==MotorScreen::Gun ? 3 :
                                                       motor_screen==MotorScreen::Tanks ? 4 : motor_screen==MotorScreen::Paint ? 5 : 6);
                     else if(motor_screen==MotorScreen::Delivery) open_motor(MotorScreen::Boats,std::max(boat_choice,0));
+#ifdef OUTLAND_WORKSHOP
+                    else if(motor_screen==MotorScreen::Estimate) open_motor(MotorScreen::Builds,package_index);
+                    else if(motor_screen==MotorScreen::Builds || motor_screen==MotorScreen::Service ||
+                            motor_screen==MotorScreen::Performance || motor_screen==MotorScreen::Style)
+                        open_motor(MotorScreen::Workshop,motor_screen==MotorScreen::Service?0:motor_screen==MotorScreen::Builds?1:motor_screen==MotorScreen::Performance?2:3);
+                    else if(const auto it=std::find(workshop_rows.begin(),workshop_rows.end(),motor_screen);it!=workshop_rows.end()){
+                        int index=static_cast<int>(it-workshop_rows.begin());
+                        auto reopen=[&](const auto& list,MotorScreen group){
+                            auto pos=std::find(std::begin(list),std::end(list),index);
+                            if(pos!=std::end(list)) open_motor(group,static_cast<int>(pos-std::begin(list)));
+                        };
+                        reopen(game::workshop::performance,MotorScreen::Performance);
+                        reopen(game::workshop::styling,MotorScreen::Style);
+                    }
+#else
                     else if(const auto row=std::find(workshop_rows.begin(),workshop_rows.end(),motor_screen);row!=workshop_rows.end())
                         open_motor(MotorScreen::Workshop,static_cast<int>(row-workshop_rows.begin()));
+#endif
                     else leave_motor();
                 } else if(chosen>=0 && (motor_screen==MotorScreen::Marina || motor_screen==MotorScreen::Valet || motor_screen==MotorScreen::Call)) {
                     const int j=chosen<static_cast<int>(storage_rows.size()) ? storage_rows[static_cast<std::size_t>(chosen)] : -2;
@@ -6564,11 +6632,44 @@ void Renderer::run() {
                     case MotorScreen::Plating: {auto m=mods;m.plating=chosen;fit(m,autos::platings[static_cast<std::size_t>(chosen)].price,chosen ? "Plated - let them shoot" : "The plating comes off");open_motor(MotorScreen::Plating,chosen);break;}
                     case MotorScreen::Tanks: {auto m=mods;m.tank=chosen;fit(m,autos::tanks[static_cast<std::size_t>(chosen)].price,chosen ? "The new tanks are in - more road between fills" : "Back to the factory tanks");open_motor(MotorScreen::Tanks,chosen);break;}
                     case MotorScreen::Gun: {auto m=mods;m.gun=chosen;fit(m,autos::guns[static_cast<std::size_t>(chosen)].price,chosen ? "The gun is on the roof - FIRE at the wheel works it" : "The gun comes off");open_motor(MotorScreen::Gun,chosen);break;}
+#ifdef OUTLAND_WORKSHOP
+                    case MotorScreen::Service: {
+                        int fee=game::workshop::cost(car->vehicle,chosen);
+                        if(fee>0 && pay(fee)){
+                            game::workshop::repair(car->vehicle,chosen);
+                            vehicle_dirty=true;
+                            motor_menu.set_status("Service complete");
+                        }
+                        open_motor(MotorScreen::Service,chosen);
+                        break;
+                    }
+                    case MotorScreen::Builds:
+                        package_index=chosen;
+                        open_motor(MotorScreen::Estimate,0);
+                        break;
+                    case MotorScreen::Estimate: {
+                        auto q=game::workshop::quote(mods,car->vehicle.definition=="semi",package_index);
+                        if(!q.changes.empty() && chosen==static_cast<int>(q.changes.size()))
+                            fit(q.mods,q.price,"Package installed");
+                        open_motor(MotorScreen::Builds,package_index);
+                        break;
+                    }
+                    case MotorScreen::Performance:
+                        open_motor(workshop_rows[game::workshop::performance[chosen]],0);break;
+                    case MotorScreen::Style:
+                        open_motor(workshop_rows[game::workshop::styling[chosen]],0);break;
+#endif
                     case MotorScreen::Workshop:
+#ifdef OUTLAND_WORKSHOP
+                        open_motor(chosen==0?MotorScreen::Service:chosen==1?MotorScreen::Builds:
+                                   chosen==2?MotorScreen::Performance:MotorScreen::Style,0);
+                        break;
+#else
                         if(chosen<static_cast<int>(workshop_rows.size())) {open_motor(workshop_rows[static_cast<std::size_t>(chosen)],0);break;}
                         if(pay(autos::repair_cost(car->vehicle))) {autos::repair(car->vehicle);vehicle_dirty=true;motor_menu.set_status("Good as new");}
                         open_motor(MotorScreen::Workshop,static_cast<int>(workshop_rows.size()));
                         break;
+#endif
                     case MotorScreen::Paint: {
                         auto m=mods;m.paint=chosen-1;
                         fit(m,chosen==0 ? 0 : autos::paints[static_cast<std::size_t>(chosen-1)].price,chosen==0 ? "Back to the factory colour" : "A fresh coat of paint");

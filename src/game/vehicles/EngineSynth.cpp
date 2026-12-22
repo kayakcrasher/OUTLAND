@@ -46,6 +46,11 @@ EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     case 6: p.turbo = std::max(p.turbo, .55F); p.body_hz *= .92F; break;
     case 7: p.turbo = std::max(p.turbo, .85F); p.body_hz *= .88F; p.gain *= 1.1F; break;
     case 8: p.turbo = 1; p.body_hz *= .82F; p.gain *= 1.2F; break;
+#ifdef OUTLAND_WORKSHOP
+    case 9: p.cylinders=4; p.body_hz*=.9F; p.rasp=.48F; break;
+    case 10: p.turbo=.94F; p.redline+=850; p.rasp=.65F; break;
+    case 11: p.turbo=.72F; p.body_hz*=.89F; p.gain*=1.06F; break;
+#endif
     default: break;
     }
     // Exhausts (game::autos::exhausts): louder and deeper; straight pipes crackle.

@@ -531,6 +531,19 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Workshop service and tuning.
+option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" OFF)
+if(OUTLAND_WORKSHOP)
+    # The inline engine catalogue must agree across save, renderer and test targets.
+    add_compile_definitions(OUTLAND_WORKSHOP=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_workshop_tests tests/unit/workshop/test_shop.cpp)
+        target_link_libraries(outland_workshop_tests PRIVATE outland_render)
+        add_test(NAME outland_workshop_tests COMMAND outland_workshop_tests)
+        set_tests_properties(outland_workshop_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Market Street Creator modules and residents.
 option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
 if(OUTLAND_ARCADE)

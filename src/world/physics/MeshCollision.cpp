@@ -1,3 +1,6 @@
+#ifdef OUTLAND_WORKSHOP
+#include "outland/game/workshop/Shop.hpp"
+#endif
 #include "outland/world/physics/MeshCollision.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -480,6 +483,9 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_WORKSHOP
+    if(game::workshop::replaces(model_path)) return get(game::workshop::model);
+#endif
     if (model_path.empty()) return nullptr;
     auto& lib = library();
     if (const auto found = lib.meshes.find(model_path); found != lib.meshes.end()) return found->second.get();

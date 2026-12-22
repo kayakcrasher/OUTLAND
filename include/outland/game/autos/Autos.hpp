@@ -68,7 +68,11 @@ inline constexpr std::array<Paint, 23> paints{{
     {"Sunset orange", {244, 128, 50, 255}, 1600},
 }};
 // (The first three keep their places: saves store the index.)
+#ifdef OUTLAND_WORKSHOP
+inline constexpr std::array<Engine, 12> engines{{
+#else
 inline constexpr std::array<Engine, 9> engines{{
+#endif
     {"Factory engine", "as it left the works", 0, 1, 1, 0, false},
     {"Tuned engine", "+30% power", 2500, 1.3F, 1.05F, 0, false},
     {"V8 big block", "+65% power, +15% top speed", 7000, 1.65F, 1.15F, 1, false},
@@ -78,6 +82,11 @@ inline constexpr std::array<Engine, 9> engines{{
     {"Big-bore diesel", "+40% pull, +8% top speed, climbs 2 deg steeper", 5000, 1.4F, 1.08F, 2, true},
     {"Twin-turbo diesel", "+80% pull, +15% top speed, climbs 4 deg steeper", 11000, 1.8F, 1.15F, 4, true},
     {"Road-train diesel", "+130% pull, +22% top speed, climbs 6 deg steeper", 22000, 2.3F, 1.22F, 6, true},
+#ifdef OUTLAND_WORKSHOP
+    {"Roka torque four", "+38% power, +4 deg climb", 3400, 1.38F, 1.02F, 4, false},
+    {"Espera rally turbo", "+72% power, +11% speed, +3 deg climb", 8800, 1.72F, 1.11F, 3, false},
+    {"Luma haul diesel", "+60% pull, +5 deg climb", 7900, 1.6F, 1.06F, 5, true},
+#endif
 }};
 // The engines a vehicle can take, cheapest first (the factory one first): diesels for a big rig.
 [[nodiscard]] std::vector<int> engine_choices(bool rig);
