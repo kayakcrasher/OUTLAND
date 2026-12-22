@@ -28,7 +28,7 @@ Windows and entrances are open geometry. Furniture is static.
 
 ## Integration
 
-- CMakeLists.txt registers OUTLAND_HOMESTEAD (OFF) and the movement test.
+- CMakeLists.txt registers OUTLAND_HOMESTEAD (ON since 2026-12-22, at the maintainer's word) and the movement test.
 - include/outland/world/homestead/Homes.hpp resolves only the six original paths.
   src/engine/render/Renderer.cpp and src/world/physics/MeshCollision.cpp share the
   substitution for saved lots and Creator. The original assets remain packaged.

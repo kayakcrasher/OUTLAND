@@ -546,7 +546,7 @@ if(OUTLAND_WORKSHOP)
 endif()
 
 # Original mobile homes, preserving existing lot and marker IDs.
-option(OUTLAND_HOMESTEAD "Verdan trailer homes" OFF)
+option(OUTLAND_HOMESTEAD "Verdan trailer homes" ON)
 if(OUTLAND_HOMESTEAD)
     add_compile_definitions(OUTLAND_HOMESTEAD=1)
     if(OUTLAND_BUILD_TESTS)
