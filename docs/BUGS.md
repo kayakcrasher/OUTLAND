@@ -112,29 +112,6 @@ commit hash.
   under `AGENTS.md`.
 - **Status:** open
 
-### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
-- **Reported:** 2026-12-21
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** La Ringo (the roadhouse diner on the ring highway), its off ramp, vehicle collision
-- **Severity:** major (sudden death)
-- **What happens:** Player: "I ramped the off ramp by La Ringa diner, caught air and died abruptly." The car
-  hit something invisible in mid-air and the crash killed the player. There are invisible barriers in
-  the air there. No screenshot.
-- **Expected:** A car that jumps off the ramp flies until it lands, with no solid shapes in empty air.
-- **Repro steps:** Drive fast up the off ramp beside La Ringo so the car leaves the ground, and keep going.
-- **Notes:** Candidates to check:
-  - Collision boxes of the interchange's concrete banks and walls taller than the visible model: see
-    "Interchanges look solid: concrete banks, slope paving" (8839c95) and the earlier invisible-wall fix,
-    "Interchanges: no invisible wall at the ring's embankment edge" (ad3b5f5).
-  - La Ringo's slip roads and forecourt (3c5f98d, ef5810b) and the rest-area pad in
-    `src/world/Highways.cpp` / `src/world/roads/HighwayNetwork.cpp`.
-  - Roadside signs and gantries whose collision box reaches higher or wider than the model.
-  Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
-  touch-up).
-- **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
-- **Status:** in progress (`claude/funny-wozniak-q3e1ee`, see the team board)
-
 ### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
 - **Reported:** 2026-12-22
 - **Version:** Android APK built from `main` at 7130351
@@ -158,6 +135,33 @@ commit hash.
 ## Fixed
 
 The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
+
+### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** La Ringo (the roadhouse diner on the ring highway), its off ramp, vehicle collision
+- **Severity:** major (sudden death)
+- **What happens:** Player: "I ramped the off ramp by La Ringa diner, caught air and died abruptly." The car
+  hit something invisible in mid-air and the crash killed the player. There are invisible barriers in
+  the air there. No screenshot.
+- **Expected:** A car that jumps off the ramp flies until it lands, with no solid shapes in empty air.
+- **Repro steps:** Drive fast up the off ramp beside La Ringo so the car leaves the ground, and keep going.
+- **Notes:** Candidates to check:
+  - Collision boxes of the interchange's concrete banks and walls taller than the visible model: see
+    "Interchanges look solid: concrete banks, slope paving" (8839c95) and the earlier invisible-wall fix,
+    "Interchanges: no invisible wall at the ring's embankment edge" (ad3b5f5).
+  - La Ringo's slip roads and forecourt (3c5f98d, ef5810b) and the rest-area pad in
+    `src/world/Highways.cpp` / `src/world/roads/HighwayNetwork.cpp`.
+  - Roadside signs and gantries whose collision box reaches higher or wider than the model.
+  Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
+  touch-up).
+- **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
+- **Fixed by:** nothing solid stands in empty air any more, and a car's jumps are smooth (`OUTLAND_AIRTIME`,
+  [airtime](airtime-handoff.md)). The exact launch was never identified, so every slip road by La Ringo was driven at
+  108 km/h: before, 11 of 38 cars got off the ground; now 32 of 39 do. Six of those met something in the
+  air, each of them drawn: two trees, the bar and grill itself, a barrier and two guardrails.
+- **Status:** fixed (`claude/funny-wozniak-q3e1ee`); needs a playtest on a phone
 
 ### BUG-017 — La Levita's Sudorienta station: waiting NPCs jump about, and lots of texture glitches
 - **Reported:** 2026-12-22

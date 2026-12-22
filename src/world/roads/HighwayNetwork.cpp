@@ -21,6 +21,12 @@ constexpr float town_apron = 45;     // plain asphalt (no lane lines, no barrier
 constexpr float roundabout_taper = 50, roundabout_half = 7.5F, roundabout_apron = 12;   // into an interchange's roundabout
 constexpr float crossover_every = 420, crossover_half = 11;   // median openings along the open road
 constexpr float jersey_top = .82F;   // Jersey_barrier.glb's height
+#ifdef OUTLAND_AIRTIME
+constexpr float rail_half = .15F;    // a guardrail: a steel beam on its posts
+float land_top(Vector2 a, Vector2 b) {
+    return std::max({terrain::TerrainHeight::sample(a.x, a.y), terrain::TerrainHeight::sample((a.x + b.x) * .5F, (a.y + b.y) * .5F), terrain::TerrainHeight::sample(b.x, b.y)});
+}
+#endif
 constexpr float boulevard_ease = 60;  // from a highway's full width to a city boulevard's, over this far
 
 struct Piece {
@@ -292,7 +298,21 @@ void Network::build(const VerdaRegion& region) {
             // Near an interchange, in short runs that each know their level.
             const bool near = std::any_of(interchanges().begin(), interchanges().end(), [&](const Interchange& x) {
                 return std::hypot(x.at.x - (a.x + b.x) * .5F, x.at.z - (a.y + b.y) * .5F) < span.to - span.from + 60; });
+#ifdef OUTLAND_AIRTIME
+            if (!near) {
+                // In lengths that each know the ground they stand on: a run with no top is a wall
+                // up to the sky, and a car jumping the median crashed in mid-air.
+                const int count = std::max(1, static_cast<int>(std::ceil((span.to - span.from) / 8)));
+                for (int k = 0; k < count; ++k) {
+                    const float f0 = static_cast<float>(k) / static_cast<float>(count), f1 = static_cast<float>(k + 1) / static_cast<float>(count);
+                    const Vector2 from{a.x + (b.x - a.x) * f0, a.y + (b.y - a.y) * f0}, to{a.x + (b.x - a.x) * f1, a.y + (b.y - a.y) * f1};
+                    add_run({from, to, 0, false, false, land_top(from, to) + jersey_top});
+                }
+                continue;
+            }
+#else
             if (!near) {add_run({a, b}); continue;}
+#endif
             const int count = std::max(1, static_cast<int>(std::ceil((span.to - span.from) / 4)));
             for (int k = 0; k < count; ++k) {
                 const Vector2 from{a.x + (b.x - a.x) * k / count, a.y + (b.y - a.y) * k / count};
@@ -302,7 +322,11 @@ void Network::build(const VerdaRegion& region) {
                 float y = 0;
                 if (deck(mx, mz, y, &heading)) add_run({from, to, y, true, false, y + jersey_top});                   // on the bridge
                 else if (deck(mx, mz, y)) {const float g = terrain::TerrainHeight::sample(mx, mz); add_run({from, to, g, true, false, g + jersey_top});}   // under it
+#ifdef OUTLAND_AIRTIME
+                else add_run({from, to, 0, false, false, land_top(from, to) + jersey_top});
+#else
                 else add_run({from, to});
+#endif
             }
         }
     }
@@ -474,7 +498,11 @@ void Network::guardrails(const VerdaRegion& region) {
                         const Vector2 p0{a.x + d.x * f0 + right.x * side * out, a.y + d.y * f0 + right.y * side * out};
                         const Vector2 p1{a.x + d.x * f1 + right.x * side * out, a.y + d.y * f1 + right.y * side * out};
                         const float g = terrain::TerrainHeight::sample((p0.x + p1.x) * .5F, (p0.y + p1.y) * .5F);
+#ifdef OUTLAND_AIRTIME
+                        add_run({p0, p1, g, true, false, g + .74F, rail_half});   // (as thin as it is drawn)
+#else
                         add_run({p0, p1, g, true, false, g + .74F});   // the beam's top, as drawn
+#endif
                     }
                 }
             }
@@ -563,7 +591,7 @@ bool Network::hit(Vector3 p, float radius, bool walls) const {
         const Vector2 d = sub(run.b, run.a), q{p.x - run.a.x, p.z - run.a.y};
         const float l2 = dot(d, d);
         const float t = l2 < 1e-6F ? 0 : std::clamp(dot(q, d) / l2, 0.0F, 1.0F);
-        if (std::hypot(q.x - d.x * t, q.y - d.y * t) < radius + barrier_half) return true;
+        if (std::hypot(q.x - d.x * t, q.y - d.y * t) < radius + run.half) return true;
     }
     return false;
 }

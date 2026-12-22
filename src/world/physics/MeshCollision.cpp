@@ -12,6 +12,9 @@
 #ifdef OUTLAND_HOMESTEAD
 #include "outland/world/homestead/Homes.hpp"
 #endif
+#ifdef OUTLAND_SKYLINE
+#include "outland/world/skyline/Towers.hpp"
+#endif
 #include <memory>
 #include <unordered_map>
 
@@ -486,11 +489,18 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_STELA
+    if (model_path=="assets/verda/city/towers/stela_turo.glb")
+        return get("assets/stela-distance/stela_turo.glb");
+#endif
 #ifdef OUTLAND_WORKSHOP
     if(game::workshop::replaces(model_path)) return get(game::workshop::model);
 #endif
 #ifdef OUTLAND_HOMESTEAD
     if (const auto* home = homestead::model(model_path)) return get(*home);
+#endif
+#ifdef OUTLAND_SKYLINE
+    if (const auto* tower = skyline::model(model_path)) return get(*tower);
 #endif
     if (model_path.empty()) return nullptr;
     auto& lib = library();

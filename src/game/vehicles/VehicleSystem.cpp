@@ -1,3 +1,4 @@
+#include "outland/game/airtime/Flight.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/VerdaLayout.hpp"
@@ -730,7 +731,7 @@ float VehicleSystem::offroad_pace(const VehicleDefinition &d, float wheel) {
 }
 bool VehicleSystem::solid(const world::VerdaRegion &r, Vector3 p, float yaw,
                           const VehicleDefinition &d, float scale,
-                          std::string_view ignore) const {
+                          std::string_view ignore, bool flying) const {
     // The existing central inspection structure is solid to a vehicle footprint.
     // Its conservative broad phase runs only near the capital's origin.
     if (training_structure_ && std::abs(p.x) < 2 + d.length * scale && std::abs(p.z) < 2 + d.length * scale) {
@@ -748,7 +749,7 @@ bool VehicleSystem::solid(const world::VerdaRegion &r, Vector3 p, float yaw,
             // cresting a hill), so it can clear a wall's top or a guardrail rather than meet an
             // invisible one standing on the ground below it.
             point.y = std::max(ground(point, p.y), p.y);
-            if (world::physics::WorldCollision::vehicle_blocked(point, r, .2F, ignore))
+            if (world::physics::WorldCollision::vehicle_blocked(point, r, .2F, ignore, flying))
                 return true;
         }
     return world::physics::WorldCollision::vehicle_footprint_blocked(p, yaw, d.width * .5F * scale, d.length * .5F * scale, r, ignore);
@@ -762,6 +763,10 @@ int VehicleSystem::vehicle_hit(const world::VerdaRegion &r, Vector3 p, float yaw
         const auto *od = oa ? definition(*oa) : nullptr;
         if (!oa || !od || !oa->vehicle.enabled || !oa->collision || distance(oa->position, p) > 22 * 22) continue;
         const float os = scale_of(*oa, *od);
+#ifdef OUTLAND_AIRTIME
+        // One over the other - on a bridge and under it, or jumping it - they don't meet.
+        if (p.y > oa->position.y + od->height * os || p.y + d.height * scale < oa->position.y) continue;
+#endif
         for (const float x : {-d.width * .5F, 0.0F, d.width * .5F})
             for (const float z : {-d.length * .5F, 0.0F, d.length * .5F}) {
                 const Vector3 q = local_point(world_point({x, 0, z}, p, yaw, scale), oa->position, oa->rotation_y, os);
@@ -851,6 +856,7 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         const float performance =
             std::clamp(a->vehicle.engine / 100, .0F, 1.0F) * (.45F + .55F * tire);
         const float old_speed = v.speed;
+        bool sunk = false;   // (it went into the sea this frame)
         const float old_y = a->position.y;   // (where it was, in the air or not: see airborne below)
         const float throttle = std::clamp(controls.throttle, -1.0F, 1.0F);
         const bool opposing = v.speed * throttle < -.2F;
@@ -884,11 +890,20 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             const bool hold = std::abs(throttle) < .05F && std::abs(v.speed) < 1.5F && std::abs(grade) <= limit;
             if (!hold && std::isfinite(grade)) acceleration -= gravity * std::sin(grade * DEG2RAD);
         }
-        v.speed += acceleration * dt;
-        const float resistance = d->drag + v.speed * v.speed * .0011F + std::abs(v.speed) * .01F +
+        float resistance = d->drag + v.speed * v.speed * .0011F + std::abs(v.speed) * .01F +
                                  (controls.brake ? d->brake * .6F * a->vehicle.brakes : 0) +
                                  (controls.parking ? d->brake * 1.8F : 0);
+#ifdef OUTLAND_AIRTIME
+        // Off the ground the wheels neither drive nor brake it and no hill pulls at it: it keeps
+        // the speed it left with, but for the air.
+        const bool aloft = v.airborne;
+        if (aloft) {acceleration = 0;resistance = airtime::drag(v.speed);}
+#endif
+        v.speed += acceleration * dt;
         v.speed = std::copysign(std::max(0.0F, std::abs(v.speed) - resistance * dt), v.speed);
+#ifdef OUTLAND_AIRTIME
+        if (!aloft)
+#endif
         v.speed = std::clamp(v.speed, -d->reverse * performance, top);
         // At a crawl the wheels turn further (parking, a car park's aisles, a yard): up to 40% more
         // lock below walking pace, none by 30 km/h.
@@ -898,12 +913,20 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         v.steering += (target - v.steering) * std::min(1.0F, dt * 8);
         // The handbrake locks the rear wheels: the tail swings round.
         const float yaw_delta = v.speed / std::max(.5F, (d->front_z - d->rear_z) * scale) *
-                                std::tan(v.steering * DEG2RAD) * RAD2DEG * dt * (controls.brake ? 1.6F : 1.0F);
+                                std::tan(v.steering * DEG2RAD) * RAD2DEG * dt * (controls.brake ? 1.6F : 1.0F)
+#ifdef OUTLAND_AIRTIME
+                                * (aloft ? airtime::air_steer : 1.0F)
+#endif
+                                ;
         float yaw = std::remainder(v.yaw + yaw_delta, 360.0F);
         // Turning leaves the old direction of travel behind as sideways slip; grip bleeds it off
         // (barely, with the handbrake on), which is a drift.
         v.slip -= v.speed * std::sin(yaw_delta * DEG2RAD);
         const float grip = (controls.brake ? 1.2F : 8.0F * (.5F + .5F * tire)) * a->vehicle.grip;
+#ifdef OUTLAND_AIRTIME
+        if (aloft) v.speed = v.speed * std::cos(yaw_delta * DEG2RAD) + v.slip * std::sin(yaw_delta * DEG2RAD);   // (turning the nose doesn't turn its path)
+        else
+#endif
         v.slip *= std::exp(-grip * dt);
         if (std::abs(v.slip) < .01F) v.slip = 0;
         const float travel = std::sqrt(v.speed * v.speed + v.slip * v.slip);
@@ -915,7 +938,17 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         VehicleDefinition tuned;
         const VehicleDefinition* shape = d;
         if (a->vehicle.slope != 0) { tuned = *d; tuned.max_slope += a->vehicle.slope; shape = &tuned; }
-        if (v.escape <= 0 && std::abs(v.speed) > .001F && solid(r, a->position, a->rotation_y, *shape, scale, a->id))
+#ifdef OUTLAND_AIRTIME
+        constexpr float fall = airtime::gravity;
+        const float springs = airtime::springs(travel);
+        // The player's car (not a rig or a bus), and fast enough to leave the ground.
+        const bool light = driving && d->length * scale < 8, flying = light && (v.airborne || travel > jump_speed);
+        if (!flying) v.gap = 0;
+#else
+        constexpr float fall = jump_gravity, springs = .1F;
+        constexpr bool flying = false;
+#endif
+        if (v.escape <= 0 && std::abs(v.speed) > .001F && solid(r, a->position, a->rotation_y, *shape, scale, a->id, flying))
             v.escape = d->length * scale + .5F;
         // A sheer rise at the leading bumper (a wall's foot, a quay's edge) is met like a wall.
         const auto sheer = [&](Vector3 from, float from_yaw, Vector3 to) {
@@ -923,6 +956,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             for (const float x : {-d->width * .5F, 0.0F, d->width * .5F}) {
                 const float before = ground(world_point({x, 0, end}, from, from_yaw, scale), from.y);
                 const float after = ground(world_point({x, 0, end}, to, yaw, scale), from.y);
+#ifdef OUTLAND_AIRTIME
+                if (v.airborne && after <= to.y + .3F) continue;   // (coming down on rising ground is a landing)
+#endif
 #ifdef OUTLAND_REPAIRS
                 if (v.airborne && after <= std::min(from.y,to.y)) continue;
 #endif
@@ -936,12 +972,42 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
 #ifdef OUTLAND_REPAIRS
             // Test contacts along the jump arc, before checking for a landing.
             const float elapsed=dt*(step+1)/steps;
-            const float arc=old_y+v.climb*elapsed-.5F*jump_gravity*elapsed*elapsed;
+            const float arc=old_y+v.gap+v.climb*elapsed-.5F*fall*elapsed*elapsed;
             const bool jumping=driving && d->length*scale<8 && (v.airborne || travel>jump_speed);
-            if (jumping && arc>p.y+(v.airborne ? 0.F : .1F) && arc-p.y<60) p.y=arc;
+            if (jumping && arc>p.y+(v.airborne ? 0.F : springs) && arc-p.y<60) p.y=arc;
+#endif
+#ifdef OUTLAND_AIRTIME
+            // Into the sea: off a cliff or a quay it goes in, the driver swims, and the car is
+            // pulled out where it left the land. Driven down a beach it stops in the surf.
+            const Vector3 nose{0, 0, v.speed >= 0 ? d->length * .5F : -d->length * .5F};
+            const Vector3 leading = world_point(nose, p, yaw, scale);
+            const auto wet = [&] {   // (any corner of it)
+                for (const float x : {-d->width * .5F, 0.0F, d->width * .5F}) for (const float z : {-d->length * .5F, 0.0F, d->length * .5F})
+                    if (world::physics::WorldCollision::at_sea(world_point({x, 0, z}, p, yaw, scale), r)) return true;
+                return false;
+            };
+            if (light && p.y <= world::layout::sea_level + world::physics::WorldCollision::splash && wet() &&
+                (v.airborne || world::terrain::TerrainHeight::sample(leading.x, leading.z) < [&] {   // (backing out of the surf is fine)
+                    const Vector3 was = world_point(nose, a->position, a->rotation_y, scale);
+                    return world::terrain::TerrainHeight::sample(was.x, was.z);
+                }())) {
+                v.speed = v.slip = 0;
+                if ((v.airborne || a->position.y > world::layout::sea_level + 1.5F) && v.ashore) {
+                    events_.sank = sunk = true;
+                    events_.sank_at = {p.x, world::layout::sea_level, p.z};
+                    a->position = v.dry_before;
+                    a->rotation_y = v.dry_yaw_before;
+                    a->vehicle.health = std::max(std::min(a->vehicle.health, 10.0F), a->vehicle.health - 20);
+                    v.climb = 0;
+                    v.airborne = false;
+                    driver_id_.clear();
+                }
+                changed = true;
+                break;
+            }
 #endif
             if (v.escape > 0) v.escape -= travel * dt / steps;
-            else if (solid(r, p, yaw, *shape, scale, a->id) || sheer(a->position, a->rotation_y, p) ||
+            else if (solid(r, p, yaw, *shape, scale, a->id, flying) || sheer(a->position, a->rotation_y, p) ||
                      (barrier_ && barrier_(v.id, a->position, p, yaw))) {
                 // Another vehicle in the way: momentum goes into it. A heavy one (a rig, a bus)
                 // shoves a car aside and barely slows; a car into a rig mostly stops. The one
@@ -986,9 +1052,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
                         Vector3 q = Vector3Add(p, Vector3Scale(side, off));
                         q.y = ground(q, a->position.y);
 #ifdef OUTLAND_REPAIRS
-                        if (jumping && arc>q.y+(v.airborne ? 0.F : .1F) && arc-q.y<60) q.y=arc;
+                        if (jumping && arc>q.y+(v.airborne ? 0.F : springs) && arc-q.y<60) q.y=arc;
 #endif
-                        if (solid(r, q, yaw, *shape, scale, a->id) || sheer(a->position, a->rotation_y, q) ||
+                        if (solid(r, q, yaw, *shape, scale, a->id, flying) || sheer(a->position, a->rotation_y, q) ||
                             (barrier_ && barrier_(v.id, a->position, q, yaw)))
                             continue;
                         p = q;
@@ -1033,22 +1099,33 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
         // land falls away quicker than gravity can bring the car down after it, and it flies until
         // it meets the ground again (a hard landing jars the car and the driver).
         // (Not a rig or a bus: a trailer behind, and forty tonnes, stay on the road.)
-        if (driving && d->length * scale < 8) {
+        if (driving && d->length * scale < 8 && !sunk) {
 #ifdef OUTLAND_REPAIRS
             if (v.airborne || std::abs(old_speed)>jump_speed || travel>jump_speed)
                 a->position.y=ground(a->position,old_y);
 #endif
             const float ground_y = a->position.y;   // the moves above laid it on the ground
-            const float flying_y = old_y + v.climb * dt - .5F * jump_gravity * dt * dt;
-            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : .1F) &&
+            const float flying_y = old_y + v.gap + v.climb * dt - .5F * fall * dt * dt;
+            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : springs) &&
                 (v.airborne || std::abs(v.speed) > jump_speed) && flying_y - ground_y < 60) {
                 a->position.y = flying_y;
-                v.climb -= jump_gravity * dt;
+                v.climb -= fall * dt;
                 v.airborne = true;
+                v.gap = 0;
                 changed = true;
             } else {
+                const bool touching = v.airborne;
+#ifdef OUTLAND_AIRTIME
+                // How fast the ground itself falls (or climbs) under a car going this way.
+                const float under = airtime::slope_rate(ground(world_point({0, 0, 1.5F}, a->position, v.yaw), a->position.y) -
+                                                        ground(world_point({0, 0, -1.5F}, a->position, v.yaw), a->position.y), 3, v.speed);
+#endif
                 if (v.airborne) {
+#ifdef OUTLAND_AIRTIME
+                    const float impact = airtime::impact(v.climb, under);   // (a slope running away with it is a soft landing)
+#else
                     const float impact = std::max(0.0F, -v.climb);
+#endif
                     events_.landed = std::max(events_.landed, impact);
                     if (impact > 6) events_.crash = std::max(events_.crash, impact * .8F);
                     if (impact > hard_landing) {
@@ -1060,7 +1137,24 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
                 // The ground's own rise and fall under the wheels, smoothed (the land is drawn in
                 // flat triangles: every edge would otherwise be a little ramp).
                 const float follow = std::clamp((ground_y - old_y) / std::max(dt, 1e-3F), -25.0F, 25.0F);
+#ifdef OUTLAND_AIRTIME
+                // Over a crest the body carries on upward while the springs let the wheels down after
+                // the road: how far it has got adds up from frame to frame, so a long smooth hill
+                // throws the car as well as a sharp one, at any frame rate.
+                if (touching) {v.climb = under;v.gap = 0;}
+                else if (flying && flying_y > ground_y) {v.gap = flying_y - ground_y;v.climb -= fall * dt;}
+                else {v.gap = 0;v.climb += (follow - v.climb) * std::min(1.0F, dt * 30);}
+                if (ground_y > world::layout::sea_level + 1 && (!v.ashore || distance(v.dry, a->position) > 10 * 10)) {
+                    v.dry_before = v.ashore ? v.dry : a->position;
+                    v.dry_yaw_before = v.ashore ? v.dry_yaw : a->rotation_y;
+                    v.dry = a->position;
+                    v.dry_yaw = a->rotation_y;
+                    v.ashore = true;
+                }
+#else
+                (void)touching;
                 v.climb += (follow - v.climb) * std::min(1.0F, dt * 30);
+#endif
             }
         } else {
             v.climb = 0;
