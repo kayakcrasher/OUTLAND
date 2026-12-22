@@ -1,4 +1,5 @@
 #include "outland/game/roka/Air.hpp"
+#include "outland/world/roka/Park.hpp"
 #include "outland/world/roka/Works.hpp"
 #include <raymath.h>
 #include <rlgl.h>
@@ -78,7 +79,9 @@ Puff puff(Vector3 mouth, float width, int k, float time) {
 }
 
 double near_plane(float x, float z, bool close_view, double elsewhere) {
-    const double edge = std::max(std::abs(x - works::centre_x), std::abs(z - works::centre_z)) - 240.0;
+    const auto& park = world::ballpark::parks[4].centre;
+    const double edge = std::min(std::max(std::abs(x - works::centre_x), std::abs(z - works::centre_z)) - 240.0,
+                                 std::max(std::abs(x - park.x), std::abs(z - park.z)) - 90.0);
     const double city = close_view ? .15 : .30;
     if (edge >= 150 || city <= elsewhere) return elsewhere;
     return elsewhere + (city - elsewhere) * std::clamp(1 - edge / 150, 0.0, 1.0);
@@ -146,6 +149,59 @@ void draw_glow(Vector3 camera, const world::sky::SkyState& sky, float time) {
         for (const auto& c : works::chimneys())
             facing_sprite(place(ground, c.x, c.up + .5F, c.z), size, camera, dim({255, 44, 30, 255}, on), black);
     }
+    EndBlendMode();
+    soft_end();
+}
+
+Puff steam(Vector3 mouth, int k, float since) {
+    const float u = (since - static_cast<float>(k) * .42F) / 7.5F;
+    if (u <= 0 || u >= 1) return {mouth, 0, 0};
+    const float rise = 26 * std::sqrt(u), drift = 20 * u * u, sway = std::sin(k * 2.4F + mouth.x) * 1.8F * u;
+    return {{mouth.x + .8F * drift - .6F * sway, mouth.y + rise, mouth.z + .6F * drift + .8F * sway},
+            1.0F + 6.5F * u, std::min(1.0F, u * 14) * .85F * (1 - u)};
+}
+
+float floodlights(const world::sky::SkyState& sky) {
+    return sky.lamps * (sky.hour > 5.5F && sky.hour < 22 ? 1.0F : .22F);
+}
+
+void draw_steam(const world::ballpark::Site& park, Vector3 camera, const world::sky::SkyState& sky, float since, bool lit) {
+    if (park.team < 0 || lit != (floodlights(sky) > .3F) || since < 0 || since > steam_time || flat(camera, park.origin) > skyline_range) return;
+    const Color white = lit ? Color{168, 174, 188, 255} : blend({244, 244, 240, 255}, world::sky::before_multiply(sky.horizon, sky.ambient), .15F);
+    soft_begin();
+    for (const auto& mouth : works::park_stacks)
+        for (int k = 0; k < steam_puffs; ++k) {
+            const auto p = steam(park.to_world(mouth), k, since);
+            if (p.radius <= 0) continue;
+            facing_sprite(p.at, p.radius, camera, {white.r, white.g, white.b, static_cast<unsigned char>(255 * p.alpha)}, {white.r, white.g, white.b, 0});
+        }
+    soft_end();
+}
+
+void draw_park_glow(const world::ballpark::Site& park, Vector3 camera, const world::sky::SkyState& sky, float since) {
+    if (park.team < 0) return;
+    const float far = flat(camera, park.origin), visible = std::clamp((skyline_range - far) / 250, 0.0F, 1.0F);
+    const float on = floodlights(sky) * visible;
+    const float fire = since >= 0 && since < 7 ? (1 - since / 7) * (.25F + .75F * (1 - sky.daylight)) * visible : 0;
+    if (on < .01F && fire < .01F) return;
+    const Color black{0, 0, 0, 255};
+    soft_begin();
+    BeginBlendMode(BLEND_ADDITIVE);
+    if (on >= .01F)
+        for (const auto& mast : works::park_masts) {
+            // The lamps shine on the field: from behind the head there is only the haze round it.
+            const Vector3 head = park.to_world({mast.x, mast.y + .6F, mast.z});
+            const Vector3 in = Vector3Normalize(Vector3Subtract(park.origin, head)), eye = Vector3Normalize(Vector3Subtract(camera, head));
+            const float face = std::clamp(.35F + .65F * (in.x * eye.x + in.z * eye.z), .15F, 1.0F) * on;
+            const float size = 1.5F + Vector3Distance(camera, head) * .006F;
+            facing_sprite(head, size, camera, dim({255, 252, 236, 255}, face), black);
+            facing_sprite(head, size * 3.6F, camera, dim({190, 206, 235, 255}, face * .38F), black);
+        }
+    if (fire >= .01F)
+        for (const auto& mouth : works::park_stacks) {
+            facing_sprite(park.to_world({mouth.x, mouth.y + 1, mouth.z}), 3.2F, camera, dim({255, 140, 56, 255}, fire * .8F), black);
+            facing_sprite(park.to_world({mouth.x, mouth.y + 3, mouth.z}), 9, camera, dim({255, 96, 40, 255}, fire * .4F), black);
+        }
     EndBlendMode();
     soft_end();
 }

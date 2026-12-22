@@ -1,4 +1,5 @@
 #include "outland/world/roka/Works.hpp"
+#include "Footprint.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
@@ -56,21 +57,6 @@ constexpr Vent fires[]{
     {-155.5F, 17.2F, -85, 5},   // the heat out of the roof's monitor
 };
 
-struct Box { float x, z, hx, hz, c, s; };
-Box footprint(float x, float z, Vector3 size, float yaw) {
-    return {x, z, size.x * .5F, size.z * .5F, std::cos(yaw * DEG2RAD), std::sin(yaw * DEG2RAD)};
-}
-bool overlap(const Box& a, const Box& b) {
-    const float dx = b.x - a.x, dz = b.z - a.z;
-    for (const Box* q : {&a, &b})
-        for (const Vector2 axis : {Vector2{q->c, -q->s}, Vector2{q->s, q->c}}) {
-            const auto reach = [&](const Box& k) {
-                return k.hx * std::abs(k.c * axis.x - k.s * axis.y) + k.hz * std::abs(k.s * axis.x + k.c * axis.y);
-            };
-            if (std::abs(dx * axis.x + dz * axis.y) >= reach(a) + reach(b) - .01F) return false;
-        }
-    return true;
-}
 bool ground_piece(std::string_view model) { return model == "works_apron"; }
 // What the kit scattered about the yards by hash: moved out of the way of a building.
 bool clutter(const WorldAsset& a) {

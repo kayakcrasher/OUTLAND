@@ -1,4 +1,5 @@
 #pragma once
+#include "outland/world/Ballparks.hpp"
 #include "outland/world/sky/DayNight.hpp"
 #include <raylib.h>
 
@@ -16,7 +17,8 @@ Puff puff(Vector3 mouth, float width, int k, float time);
 
 // The lens in Roka. This far from the origin single precision blurs the depth buffer, and with the
 // usual 5 cm near plane lettering 20 m off broke up against its board. The capital's own lens
-// (cityfix::near_plane: 30 cm, 15 cm in first person) is used over the city, easing off outside it.
+// (cityfix::near_plane: 30 cm, 15 cm in first person) is used over the city and its ballpark, easing
+// off outside them.
 double near_plane(float x, float z, bool close_view, double elsewhere);
 
 // Inside BeginMode3D, after everything solid and before the night's darkening. `reach` is how far
@@ -24,4 +26,16 @@ double near_plane(float x, float z, bool close_view, double elsewhere);
 void draw_air(Vector3 camera, const world::sky::SkyState& sky, float time, float reach = 1);
 // Inside BeginMode3D, after the darkening, with the lamps.
 void draw_glow(Vector3 camera, const world::sky::SkyState& sky, float time);
+
+// Roka's ballpark (world::roka::park; nothing if its team is -1). When Roka score at home the two
+// chimneys by the scoreboard blow off steam for `steam_time` seconds: `since` is how long ago.
+inline constexpr int steam_puffs = 12;
+inline constexpr float steam_time = 13;
+Puff steam(Vector3 mouth, int k, float since);   // radius 0 before it comes out and after it is gone
+// (`lit`: after the darkening, in the floodlights' beams; otherwise before it, with the smoke.)
+void draw_steam(const world::ballpark::Site& park, Vector3 camera, const world::sky::SkyState& sky, float since, bool lit);
+// The floodlights' heads, seen from across the city, and the fire under the steam.
+void draw_park_glow(const world::ballpark::Site& park, Vector3 camera, const world::sky::SkyState& sky, float since);
+// The floodlights: how bright, 0 .. 1. On from dusk to ten, one in five left on after.
+float floodlights(const world::sky::SkyState& sky);
 }

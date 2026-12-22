@@ -13,6 +13,7 @@
 #ifdef OUTLAND_ROKA
 #include "outland/game/roka/Air.hpp"
 #include "outland/game/roka/Night.hpp"
+#include "outland/world/roka/Park.hpp"
 #include "outland/world/roka/Works.hpp"
 #endif
 #ifdef OUTLAND_REPAIRS
@@ -737,7 +738,7 @@ void Renderer::run() {
         if (loaded) world::quay::install(verda_region);
 #endif
 #ifdef OUTLAND_ROKA
-        if (loaded) world::roka::install(verda_region);
+        if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
@@ -1383,6 +1384,11 @@ void Renderer::run() {
 #ifdef OUTLAND_ROKA
     bool roka_works=false;   // the works stand on this map: smoke, glow and skyline (game::roka)
     game::roka::NightLights roka_lights;
+    world::ballpark::Site roka_park;    // the ballpark, with its terraces and chimneys (team -1: without)
+    struct LitPerson { std::string id; Vector3 feet{}; float yaw{0}; const characters::AnimationController* anim{nullptr}; characters::BodyPose pose; };
+    std::vector<LitPerson> roka_lit;    // this frame's crowd and players under its floodlights (kept, to reuse its memory)
+    std::size_t roka_lit_count=0;
+    double roka_scored=-1000;           // match_time of the home side's last run there
     const game::roka::NightLights::Models roka_model=[&](const std::string& path){return get_world_asset_model(path,character_registry);};
 #endif
     std::size_t lit_asset_count=static_cast<std::size_t>(-1);
@@ -10365,6 +10371,9 @@ void Renderer::run() {
                                     show((g.final ? "THE FINAL: " : "PLAY BALL: ")+nick(g.away)+" at "+nick(g.home),6,true);
                                     break;
                                 case EventKind::Run:
+#ifdef OUTLAND_ROKA
+                                    if(g.home==4 && e.team==4) roka_scored=match_time;
+#endif
                                     (e.team==g.home ? park_cheer_home : park_cheer_away)[static_cast<std::size_t>(g.home)]=match_time+5;
                                     if(here) {
                                         // Who did it, and how.
@@ -10814,7 +10823,7 @@ void Renderer::run() {
             std::size_t assets=0;
             for(const auto& settlement:verda_region.settlements()) assets+=settlement.assets.size();
 #ifdef OUTLAND_ROKA
-            if(assets!=lit_asset_count) {roka_works=world::roka::installed(verda_region);roka_lights.rebuild(verda_region);}
+            if(assets!=lit_asset_count) {roka_works=world::roka::installed(verda_region);roka_lights.rebuild(verda_region);roka_park=world::roka::park(verda_region);}
 #endif
             if(assets!=lit_asset_count) {scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;}
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
@@ -11294,6 +11303,24 @@ void Renderer::run() {
             run_pose.advance(characters::AnimationAction::Run,dt,7.0F);
             walk_pose.advance(characters::AnimationAction::Walk,dt,1.5F);
             const auto jersey=[&](int team){return team>=0 && team<5 ? outfits.team[static_cast<std::size_t>(team)].id : 0U;};
+#ifdef OUTLAND_ROKA
+            // Under Roka's floodlights people are drawn once the night has been laid over the scene.
+            roka_lit_count=0;
+            const bool roka_floods=game::roka::floodlights(sky)>.3F;
+#endif
+            const auto draw_at_park=[&](int park,const std::string& id,Vector3 feet_at,float yaw,float scale,const characters::AnimationController* anim,const characters::BodyPose& pose) {
+#ifdef OUTLAND_ROKA
+                if(roka_floods && roka_park.team==park) {
+                    if(roka_lit_count==roka_lit.size()) roka_lit.emplace_back();
+                    auto& who=roka_lit[roka_lit_count++];
+                    who.id=id;who.feet=feet_at;who.yaw=yaw;who.anim=anim;who.pose=pose;
+                    return;
+                }
+#else
+                (void)park;
+#endif
+                character_renderer.draw(id,feet_at,yaw,scale,anim,pose);
+            };
             for(int p=0;p<5;++p) {
                 const auto& site=parks[static_cast<std::size_t>(p)];
                 if(site.team<0 || Vector3DistanceSqr(site.origin,camera.position)>280*280) continue;
@@ -11334,15 +11361,29 @@ void Renderer::run() {
                             const auto& r=residents[static_cast<std::size_t>(fan.resident)];
                             if(!island_life.in_the_stands(r)) continue;
                             const int row=fan.seat%BP::rows, place=fan.seat/BP::rows;
+#ifdef OUTLAND_ROKA
+                            // Roka's park has terraces: two in three of a crowd would rather stand.
+                            const bool standing=roka_park.team==p && k%3!=1;
+                            const auto stood=standing ? world::roka::terrace_place(site,fan.home,k) : world::roka::Standing{};
+                            const Vector3 seat=standing ? stood.at : site.seat(fan.home,row,place);
+#else
                             const Vector3 seat=site.seat(fan.home,row,place);
+#endif
                             if(Vector3DistanceSqr(seat,camera.position)>170*170 || !view.sphere(seat,1.2F)) continue;
                             if(stand_seat.on && Vector3DistanceSqr(seat,stand_seat.at)<.6F*.6F) continue;   // the player's seat
                             const bool cheering=(fan.home ? park_cheer_home : park_cheer_away)[static_cast<std::size_t>(p)]>match_time;
                             characters::BodyPose pose;
                             const bool up=cheering && (k%3!=0);
                             pose.seated=!up;pose.lap=true;
+#ifdef OUTLAND_ROKA
+                            if(standing) {
+                                pose.seated=pose.lap=false;
+                                draw_at_park(p,r.character_id,seat,stood.yaw+static_cast<float>((k*29)%24)-12,1,up ? &cheer_pose : &crowd_pose,pose);
+                                continue;
+                            }
+#endif
                             const Vector3 at=up ? seat : Vector3{seat.x,seat.y-.42F,seat.z};
-                            character_renderer.draw(r.character_id,at,site.seat_yaw(fan.home)+static_cast<float>((k*29)%24)-12,1,up ? &cheer_pose : &crowd_pose,pose);
+                            draw_at_park(p,r.character_id,at,site.seat_yaw(fan.home)+static_cast<float>((k*29)%24)-12,1,up ? &cheer_pose : &crowd_pose,pose);
                         }
                 }
                 // The game itself (game::sports::scene): the pitch, the swing, the ball in play, the
@@ -11390,7 +11431,7 @@ void Renderer::run() {
                             case Motion::Cheer:pose.play=characters::BodyPlay::Cheer;feet.y+=.35F*std::abs(std::sin(f.phase*2*PI));break;
                             default:break;
                         }
-                        character_renderer.draw(f.role==Role::Umpire ? std::string("character_18_police") : outfit_body,feet,body.yaw,1,anim,pose);
+                        draw_at_park(p,f.role==Role::Umpire ? std::string("character_18_police") : outfit_body,feet,body.yaw,1,anim,pose);
                     }
                     // Forget the players of plays long gone.
                     if(field_bodies.size()>400) std::erase_if(field_bodies,[&](const auto& kv){return match_time-kv.second.seen>10;});
@@ -12495,6 +12536,7 @@ void Renderer::run() {
         render::shading_end();
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_air(camera.position,sky,static_cast<float>(GetTime()),draw_reach);
+        if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),false);
 #endif
         EndMode3D();
 
@@ -12508,11 +12550,18 @@ void Renderer::run() {
         BeginMode3D(camera);
 #ifdef OUTLAND_ROKA
         if(roka_works) roka_lights.draw(camera.position,view,sky,static_cast<float>(GetTime()),settings.graphics==game::GameSettings::Graphics::Fast,roka_model);
+        for(std::size_t k=0;k<roka_lit_count;++k) {
+            const auto& who=roka_lit[k];
+            character_renderer.draw(who.id,who.feet,who.yaw,1,who.anim,who.pose);
+        }
+        roka_lit_count=0;
+        if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),true);
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
+        if(roka_works) game::roka::draw_park_glow(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored));
 #endif
         if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky);
         render::draw_signals(island_life.signals(),island_life.signal_clock(),camera.position,true);

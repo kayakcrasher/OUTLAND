@@ -2,6 +2,7 @@
 #include "outland/game/parish/Parish.hpp"
 #endif
 #ifdef OUTLAND_ROKA
+#include "outland/world/roka/Park.hpp"
 #include "outland/world/roka/Works.hpp"
 #endif
 #include "outland/game/culture/Signage.hpp"
@@ -1218,6 +1219,39 @@ static void roka_gate(const world::VerdaRegion& region, Signage& out) {
 }
 #endif
 
+#ifdef OUTLAND_ROKA
+// Roka's ballpark: its name over the way in, the city's half of the saying over the scoreboard, whose
+// terrace is whose, and the works' boards on the outfield fence.
+static void roka_park(const world::VerdaRegion& region, Signage& out) {
+    namespace BP = world::ballpark;
+    const auto park = world::roka::park(region);
+    if (park.team < 0) return;
+    const auto board = [&](const char* id, Vector3 at, float yaw, float width, const char* line, float height, Color ground, Color ink) {
+        Sign sign;
+        sign.kind = SignKind::Notice;
+        sign.place = std::string("roka_park_") + id;
+        sign.position = park.to_world(at);
+        sign.yaw = park.yaw + yaw;
+        sign.max_width = width;
+        sign.front = {{line, height}};
+        sign.board = ground; sign.ink = ink;
+        out.signs.push_back(std::move(sign));
+    };
+    constexpr Color charcoal{34, 34, 38, 255}, red{176, 38, 28, 255}, cream{240, 232, 212, 255}, gold{238, 214, 150, 255};
+    board("name", world::roka::park_name, 180, 8.6F, "BASBALEJO DE ROKA", .62F, charcoal, gold);
+    board("saying", world::roka::park_saying, 180, 19, "ROKA FARAS ĜIN", 1.15F, charcoal, gold);
+    for (const bool home : {true, false})   // on the roof's edge, over the field
+        board(home ? "home" : "away", BP::along(home, world::roka::terrace_t, world::roka::terrace_d - 3.68F, 5.95F), BP::facing_field(home), 12,
+              home ? "ROKA" : "GASTOJ", .68F, home ? red : charcoal, cream);
+    // One to a panel of the fence, which is 24 panels round: flat on its panel, facing the plate.
+    constexpr std::array<std::pair<int, const char*>, 4> boards{{{5, "ŜTALEJO"}, {9, "MAŜINFABRIKO"}, {14, "MAGAZENO"}, {18, "PICOLANDO"}}};
+    for (const auto& [panel, line] : boards) {
+        const float a = (-45 + 3.75F * (static_cast<float>(panel) + .5F)) * DEG2RAD, r = BP::fence_radius - .11F;
+        board(line, {r * std::sin(a), 1.25F, BP::plate.z + r * std::cos(a)}, a * RAD2DEG + 180, 5.5F, line, .8F, panel % 2 ? red : cream, panel % 2 ? cream : charcoal);
+    }
+}
+#endif
+
 Signage build_signage(const world::VerdaRegion& region, const life::Island& island) {
     Signage out;
     shopfronts(region, island, out);
@@ -1235,6 +1269,7 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     harbour_signs(region, out);
 #ifdef OUTLAND_ROKA
     roka_gate(region, out);
+    roka_park(region, out);
 #endif
     // Roadside boards never stand in each other: a welcome or distance board within 14 m of a
     // highway sign, or of another welcome or distance board, is left out (the first one stays).

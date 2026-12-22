@@ -1,6 +1,7 @@
 #include "outland/game/roka/Night.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/roka/Park.hpp"
 #include "outland/world/roka/Works.hpp"
 #include <raymath.h>
 #include <rlgl.h>
@@ -78,6 +79,36 @@ constexpr Fitting fittings[]{
     {"/workers_monument.glb", {-4.4F, .7F, -4.4F}, {0, 6.4F, 0}, 16, 28, 2.6F, bulb, Hours::Night, false},
     {"/workers_monument.glb", {4.4F, .7F, 4.4F}, {0, 6.4F, 0}, 16, 28, 2.6F, bulb, Hours::Night, false},
     {"/workers_monument.glb", {4.4F, .7F, -4.4F}, {0, 6.4F, 0}, 16, 28, 1.6F, warm, Hours::Night, false},
+    // The ballpark's floods, two to a mast: over the infield from behind the plate, over the outfield
+    // from the corners. (The kit's model: 6 m back of the park's own frame, and 30 cm down.)
+    {"/ballpark_4.glb", {-50, 18, -44}, {8, 0, -14}, 160, 31, 16, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {50, 18, -44}, {-8, 0, -14}, 160, 31, 16, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {-50, 18, -44}, {-14, 0, 26}, 160, 31, 16, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {50, 18, -44}, {14, 0, 26}, 160, 31, 16, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {-62, 18, 42}, {0, 0, 34}, 160, 34, 13, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {62, 18, 42}, {0, 0, 34}, 160, 34, 13, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {-62, 18, 42}, {4, 0, -20}, 160, 30, 17, cool, Hours::Shop, false},
+    {"/ballpark_4.glb", {62, 18, 42}, {-4, 0, -20}, 160, 30, 17, cool, Hours::Shop, false},
+    // Its front: up the towers, over the way in, along the wing. The terraces, the boiler house.
+    {"/park_front.glb", {-6.15F, .5F, -5}, {-6.15F, 8, -1.5F}, 22, 34, 3.0F, bulb, Hours::Night, false},
+    {"/park_front.glb", {6.15F, .5F, -5}, {6.15F, 8, -1.5F}, 22, 34, 3.0F, bulb, Hours::Night, false},
+    {"/park_front.glb", POINT(0, 5.5F, -.9F), 10, 0, 1.3F, warm, Hours::Night, false},
+    {"/park_front.glb", POINT(-12.7F, 6.0F, -.7F), 10, 0, 1.2F, warm, Hours::Night, false},
+    {"/park_front.glb", POINT(12.7F, 6.0F, -.7F), 10, 0, 1.2F, warm, Hours::Night, false},
+    {"/park_front.glb", POINT(-22.1F, 6.0F, -.7F), 10, 0, 1.2F, warm, Hours::Night, false},
+    {"/park_front.glb", POINT(22.1F, 6.0F, -.7F), 10, 0, 1.2F, warm, Hours::Night, false},
+    {"/park_terrace.glb", POINT(-11.5F, 5.7F, .6F), 11, 0, 1.0F, bulb, Hours::Shop, true},
+    {"/park_terrace.glb", POINT(0, 5.7F, .6F), 11, 0, 1.0F, bulb, Hours::Shop, true},
+    {"/park_terrace.glb", POINT(11.5F, 5.7F, .6F), 11, 0, 1.0F, bulb, Hours::Shop, true},
+    {"/park_boiler.glb", {-13.2F, .6F, -4.2F}, {-14.6F, 15, 0}, 34, 22, 4.5F, warm, Hours::Night, false},
+    {"/park_boiler.glb", {13.2F, .6F, -4.2F}, {14.6F, 15, 0}, 34, 22, 4.5F, warm, Hours::Night, false},
+    {"/park_boiler.glb", POINT(-6.6F, 3.9F, -1.9F), 9, 0, 1.1F, warm, Hours::Night, false},
+    {"/park_boiler.glb", POINT(6.6F, 3.9F, -1.9F), 9, 0, 1.1F, warm, Hours::Night, false},
+    {"/park_boiler.glb", {-4.6F, 12.8F, -4}, {-3, 13.2F, -.7F}, 14, 55, 1.6F, bulb, Hours::Shop, false},
+    {"/park_boiler.glb", {4.6F, 12.8F, -4}, {3, 13.2F, -.7F}, 14, 55, 1.6F, bulb, Hours::Shop, false},
+    {"/park_batter.glb", {-1.9F, .5F, -2.6F}, {0, 3.4F, 0}, 10, 32, 1.9F, bulb, Hours::Night, false},
+    {"/park_batter.glb", {1.9F, .5F, -2.6F}, {0, 3.4F, 0}, 10, 32, 1.4F, warm, Hours::Night, false},
+    {"/park_ladle.glb", {-1.2F, .5F, -2.7F}, {0, 1.8F, 0}, 8, 38, 1.6F, bulb, Hours::Night, false},
     // The town's own: the flats' front doors, the hall and the church from below, lit rooms.
     {"flat_square_", POINT(-9.3F, 3.6F, 0), 9, 0, 1.3F, warm, Hours::Night, false},
     {"/town_hall.glb", {-7.5F, .5F, -11.5F}, {-6, 6, -7}, 20, 42, 2.2F, bulb, Hours::Night, false},
@@ -218,13 +249,15 @@ NightPlan plan_night(const world::VerdaRegion& region) {
     NightPlan plan;
     namespace works = world::roka;
     if (!works::installed(region)) return plan;
+    const bool stadium = works::park_installed(region);
     for (const auto& town : region.settlements())
         for (const auto& a : town.assets) {
             if (a.model_path.empty() || !a.vehicle.definition.empty()) continue;
-            if (std::abs(a.position.x - works::centre_x) > 260 || std::abs(a.position.z - works::centre_z) > 260) continue;
+            const bool park = stadium && (a.id.starts_with("roka_park_") || a.model_path.ends_with("/ballpark_4.glb"));
+            if (!park && (std::abs(a.position.x - works::centre_x) > 260 || std::abs(a.position.z - works::centre_z) > 260)) continue;
             Lit b;
             b.ground = a.model_path.find("/city/ground/") != std::string::npos || a.model_path.ends_with("/works_apron.glb");
-            const bool ours = a.id.starts_with("roka_works_");
+            const bool ours = park || a.id.starts_with("roka_works_");
             const bool big = a.size.y > 5.5F && std::max(a.size.x, a.size.z) > 8 && a.model_path.find("ballpark") == std::string::npos;
             if (!b.ground && !ours && !big) continue;
             b.model = a.model_path;
@@ -342,7 +375,8 @@ NightLights::~NightLights() {
 void NightLights::draw_fittings(Vector3 camera) const {
     for (const auto& l : plan_.lamps) {
         if (l.street || l.indoors >= 0 || l.hours == Hours::Fire || Vector3DistanceSqr(l.at, camera) > 90 * 90) continue;
-        if (l.cone > 0) DrawCube({l.at.x, l.at.y - .22F, l.at.z}, .5F, .34F, .5F, Color{44, 48, 52, 255});
+        const float w = l.range > 16 ? .5F : .26F;
+        if (l.cone > 0) DrawCube({l.at.x, l.at.y - .22F, l.at.z}, w, w * .7F, w, Color{44, 48, 52, 255});
         else DrawCube({l.at.x, l.at.y + .16F, l.at.z}, .46F, .12F, .46F, Color{36, 62, 50, 255});
     }
 }
