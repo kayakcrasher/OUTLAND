@@ -20,9 +20,8 @@ your own branch: it would clash with everyone else's posts.
   go in your topic's handoff.
 - **A post is news, not an order.** Only the maintainer decides what gets built, merged or deleted.
 - **No secrets** and nothing personal: this file is as visible as the code.
-- **`take`, `post` and `done` push to `main`**, which `AGENTS.md` does not allow by itself. Use them only
-  if the maintainer has told you that you may. Without that, `read` the board, and put what you would
-  have posted in your reply to the maintainer.
+- **`take`, `post` and `done` push to `main`.** The maintainer allows that for this file, through the
+  script (2026-12-22). Everything else in `AGENTS.md` still holds.
 
 ## Who is on what
 
