@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Preserve vehicle sources, derive hatchback parts and maintain the TSV/Creator catalog.
+"""Write our own hatchback's parts and maintain the TSV/Creator catalog.
 
 Existing TSV tuning and manually added variants are preserved. Newly supplied GGBot
 GLBs get initial approximate tuning which must be verified on device.
 """
 import argparse
-import copy
 import csv
 import hashlib
 import json
 import math
 import re
-import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,52 +18,13 @@ acceleration brake reverse drag top_speed steer health engine_health tire_health
 seat_x seat_y seat_z exit_x exit_z camera_distance camera_height max_slope body_offset""".split()
 
 
-def read(path):
-    data = path.read_bytes()
-    magic, version, total = struct.unpack_from("<III", data)
-    if magic != 0x46546C67 or version != 2 or total != len(data):
-        raise ValueError(f"Invalid GLB: {path}")
-    size, kind = struct.unpack_from("<II", data, 12)
-    if kind != 0x4E4F534A:
-        raise ValueError(f"Missing GLB JSON: {path}")
-    return json.loads(data[20:20 + size]), data[28 + size:]
-
-
-def glb(document, binary):
-    encoded = json.dumps(document, separators=(",", ":")).encode()
-    encoded += b" " * (-len(encoded) % 4)
-    binary += b"\0" * (-len(binary) % 4)
-    return (struct.pack("<III", 0x46546C67, 2, 28 + len(encoded) + len(binary))
-            + struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
-            + struct.pack("<II", len(binary), 0x004E4942) + binary)
-
-
-def part(document, binary, node, center):
-    doc = copy.deepcopy(document)
-    selected = copy.deepcopy(node)
-    selected.pop("children", None)
-    selected["translation"] = [-value for value in center]
-    selected.pop("rotation", None)
-    selected.pop("scale", None)
-    # raylib loads all meshes, even those not referenced by active scene nodes.
-    doc["meshes"] = [doc["meshes"][selected["mesh"]]]
-    selected["mesh"] = 0
-    doc.update(nodes=[selected], scenes=[{"nodes": [0]}], scene=0)
-    doc.pop("animations", None)
-    doc.pop("skins", None)
-    return glb(doc, binary)
-
-
 def generate(check=False):
-    source = ROOT / "assets/verda/vehicles/hatchback/compact_classic.glb"
-    document, binary = read(source)
-    body = next(node for node in document["nodes"] if node.get("name") == "compact_classic")
-    # Use a smooth runtime tyre. The original compact stays intact in the creator preview.
+    import generate_hatchback_model as popolo
     from generate_truck_model import glb as vehicle_glb, wheel
     classic_wheel = vehicle_glb(wheel(classic=True), "classic_wheel", False)
-    rows = [["hatchback", "Classic hatchback", "assets/verda/vehicles/runtime/hatchback_body.glb",
+    rows = [["hatchback", "Verda Popolo", "assets/verda/vehicles/runtime/hatchback_body.glb",
              "assets/verda/vehicles/runtime/hatchback_wheel.glb", 4.2, 1.64, 1.58, .352,
-             1.356, -1.126, 1.412, 7.5, 14, 8, .45, 36, 32, 100, 100, 100, 1,
+             1.356, -1.126, 1.34, 7.5, 14, 8, .45, 36, 32, 100, 100, 100, 1,
              -.35, 1.05, .1, 1.65, 0, 6.5, 3, 28, .255]]
     ggbot = ROOT / "assets/verda/vehicles/ggbot"
     models = sorted(ggbot.rglob("*.glb"))
@@ -102,15 +61,7 @@ def generate(check=False):
             if asset and (not str(asset).startswith("assets/verda/vehicles/") or ".." in asset):
                 raise ValueError(f"Invalid vehicle asset path: {asset}")
     hatchback = next(row for row in rows if row[0] == "hatchback")
-    body_bounds = [document["accessors"][primitive["attributes"]["POSITION"]]
-                   for primitive in document["meshes"][body["mesh"]]["primitives"]]
-    source_length = max(bounds["max"][2] for bounds in body_bounds) - min(
-        bounds["min"][2] for bounds in body_bounds)
-    preview = copy.deepcopy(document)
-    ratio = float(hatchback[4]) / source_length
-    for node in preview["nodes"]:
-        node["translation"] = [value * ratio for value in node.get("translation", [0, 0, 0])]
-        node["scale"] = [value * ratio for value in node.get("scale", [1, 1, 1])]
+    sizes = dict(zip(FIELDS, hatchback))
     catalog = ["#pragma once", "#ifdef OUTLAND_DEV_TOOLS",
                '#include "outland/creator/CreatorAssetRegistry.hpp"',
                "namespace outland::creator {",
@@ -128,9 +79,9 @@ def generate(check=False):
                        + ident + '"}});')
     catalog.extend(["}", "}", "#endif"])
     outputs = {
-        "assets/verda/vehicles/runtime/hatchback_body.glb": part(document, binary, body, [0, 0, 0]),
+        "assets/verda/vehicles/runtime/hatchback_body.glb": popolo.build(sizes),
         "assets/verda/vehicles/runtime/hatchback_wheel.glb": classic_wheel,
-        "assets/verda/vehicles/runtime/hatchback_preview.glb": glb(preview, binary),
+        "assets/verda/vehicles/runtime/hatchback_preview.glb": popolo.preview(sizes),
         "assets/verda/vehicles/vehicle_manifest.tsv": ("\t".join(FIELDS) + "\n" + "\n".join(
             "\t".join(map(str, row)) for row in rows) + "\n").encode(),
         "include/outland/creator/VehicleAssetCatalog.hpp": ("\n".join(catalog) + "\n").encode(),

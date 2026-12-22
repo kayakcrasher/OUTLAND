@@ -321,7 +321,7 @@ if(Python3_Interpreter_FOUND)
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_wheel.glb"
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_preview.glb"
         COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/prepare_vehicle_assets.py"
-        DEPENDS tools/prepare_vehicle_assets.py assets/verda/vehicles/hatchback/compact_classic.glb ${OUTLAND_VEHICLE_MODELS}
+        DEPENDS tools/prepare_vehicle_assets.py tools/generate_hatchback_model.py tools/generate_truck_model.py ${OUTLAND_VEHICLE_MODELS}
         VERBATIM)
     add_custom_target(outland_vehicle_catalog DEPENDS "${PROJECT_SOURCE_DIR}/include/outland/creator/VehicleAssetCatalog.hpp")
     add_dependencies(outland_render outland_vehicle_catalog)

@@ -22,6 +22,9 @@ physics, collision and rendering follow it through the asset's size. A seated bo
 higher than 1.42 m under the roof (`Renderer` car_hips), and passengers, churchgoers and fans sit
 with their hands in their laps (`BodyPose::lap`) rather than on a wheel.
 
+> Since 22 December 2026 the downloaded hatchback this note describes is gone: `hatchback` is our own
+> Verda Popolo. See `docs/hatchback-handoff.md`.
+
 **One production definition is present: `hatchback` / Classic hatchback.** Its
 length is 4.2 m, steering limit 30 degrees, nominal top speed 28 m/s (100.8 km/h),
 reverse limit 7 m/s, and slope limit 28 degrees. These are initial game tuning,
