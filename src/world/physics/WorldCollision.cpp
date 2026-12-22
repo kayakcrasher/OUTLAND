@@ -176,7 +176,7 @@ namespace {
 // model from the collision mesh's triangles near the ground.
 bool post_model(const WorldAsset& asset) {
     return asset.model_path.find("lamppost") != std::string::npos || asset.model_path.find("street_light") != std::string::npos ||
-           asset.model_path.find("traffic_light") != std::string::npos;
+           asset.model_path.find("traffic_light") != std::string::npos || asset.model_path.find("street-lamp") != std::string::npos;
 }
 struct Post { float x{0}, z{0}, radius{.3F}; };
 Post post_of(const WorldAsset& asset) {

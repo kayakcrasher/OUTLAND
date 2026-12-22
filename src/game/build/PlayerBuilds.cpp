@@ -1,6 +1,7 @@
 #include "outland/game/build/PlayerBuilds.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/street_furniture/Furniture.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -17,12 +18,17 @@ namespace {
 using world::physics::WorldCollision;
 constexpr const char* bus_stop_model = "assets/verda/transit/bus_stop.glb";
 constexpr const char* lamp_model = "assets/verda/transit/lamppost.glb";
+#ifdef OUTLAND_STREET_FURNITURE
+constexpr Vector3 stop_size{4.26F, 3.2F, 2.31F}, lamp_size{1.05F, 6.6F, 1.05F};
+#else
+constexpr Vector3 stop_size{4.17F, 3.19F, 1.36F}, lamp_size{1.05F, 10.5F, 1.05F};
+#endif
 constexpr std::array<PieceInfo, piece_count> infos{{
     {"ROAD", "Tap PLACE at each end of the road", {8, .1F, 0}, 0},
     {"COTTAGE", "A single-storey home for a family of four", {13, 4, 10}, 4},
     {"HOUSE", "A two-storey home: room for eight", {11, 7, 9}, 8},
-    {"BUS STOP", "Beside a road: buses bring newcomers to your empty homes", {4.17F, 3.19F, 1.36F}, 0},
-    {"STREET LAMP", "Lights your street at night", {1.05F, 10.5F, 1.05F}, 0},
+    {"BUS STOP", "Beside a road: buses bring newcomers to your empty homes", stop_size, 0},
+    {"STREET LAMP", "Lights your street at night", lamp_size, 0},
     {"TREE", "Shade for the front yard", {1, 7, 1}, 0},
 }};
 const char* kind_name(Piece piece) {
@@ -103,7 +109,7 @@ std::string PlayerBuilds::check(const world::VerdaRegion& region, const Placed& 
     }
     if (c.piece == Piece::BusStop) {
         for (const auto& town : region.settlements()) for (const auto& asset : town.assets)
-            if (asset.model_path.ends_with("transit/bus_stop.glb") || asset.model_path.ends_with("transit/bus_stop_alt.glb"))
+            if (world::street_furniture::line_stop(asset))
                 if (flat(asset.position, c.position) < 60) return "Another bus stop is within 60 m";
         if (WorldCollision::body_blocked({c.position.x, c.position.y, c.position.z}, c.position.y, region, .5F)) return "Something is in the way";
         return "";
@@ -207,6 +213,10 @@ void PlayerBuilds::apply(world::VerdaRegion& region) {
             }
         }
     }
+#ifdef OUTLAND_STREET_FURNITURE
+    // Once every street of the player's is down: stops and lamps turn to face theirs.
+    for (auto& town : towns) for (auto& asset : town.assets) if (mine(asset.id)) world::street_furniture::dress(asset, region);
+#endif
 }
 
 int PlayerBuilds::vacant_home_near(Vector3 stop, float radius) const {

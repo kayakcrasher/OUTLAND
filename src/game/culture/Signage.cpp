@@ -17,6 +17,7 @@
 #include "outland/world/SovagejoCounty.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/street_furniture/Furniture.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -460,8 +461,8 @@ void trailer_flags(const world::VerdaRegion& region, Signage& out) {
 void bus_stops(const world::VerdaRegion& region, Signage& out) {
     for (const auto& town : region.settlements()) for (const auto& asset : town.assets) {
         // The island line's stops (Transit kit shelters) carry their town's name.
-        const bool line = asset.model_path.ends_with("transit/bus_stop.glb") || asset.model_path.ends_with("transit/bus_stop_alt.glb");
-        if (asset.model_path.find("Bus stops/") == std::string::npos && !line) continue;
+        const bool line = world::street_furniture::line_stop(asset);
+        if (asset.model_path.find("Bus stops/") == std::string::npos && !world::street_furniture::shelter(asset.model_path)) continue;
         Sign sign;
         sign.kind = SignKind::BusStop;
         sign.place = asset.id;

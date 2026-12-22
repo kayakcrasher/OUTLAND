@@ -1,6 +1,6 @@
 # Verdan street furniture
 
-Asset-only delivery in `assets/street-furniture/`. No placements, registration, lighting or gameplay changes.
+The models are in `assets/street-furniture/`. **In the game** (below) covers how they replace the old ones; the rest describes the models.
 
 ## Local coordinates
 
@@ -25,3 +25,32 @@ Metres, right-handed, +Y up. The origin is the horizontal centre of the full bou
 ## Verification
 
 Inspected GLB bounds, triangle indices, normals and embedded PNGs. Loaded and rendered all six through the desktop ModelCache and WorldShading in an isolated preview. The game map and Android build were not used.
+
+## In the game
+
+Implemented, on by default (`OUTLAND_STREET_FURNITURE`; OFF gives the old models back).
+
+`street_furniture::install` (`src/world/street_furniture/Furniture.cpp`) swaps the models when the map loads, after every other pass, because those find lamps and stops by their old file names. `maps/verda_world.map` is not changed, and every asset keeps its id.
+
+| Old model | New | Placed |
+| --- | --- | --- |
+| `street_light`, `street_light_clean` (906 in the map, 12 more on the Suda Haveno avenue) | street lamp | same spot, same heading |
+| `transit/lamppost`, `lamppost_01` (11 telegraph poles that shone as lamps) | street lamp | post on the same spot, arm to the road |
+| `transit/bus_stop`, `bus_stop_alt` (7, Linio 1's stops) | bus shelter | open to the road, back wall where the old one's was |
+| `busstop_clean_bench` (14 wooden shelters) | bus shelter | turned a quarter to face the road (they stood end-on) |
+| `transit/bus_stop_sign*` (7) | stop sign | same spot, same heading |
+
+- **Room for the shelters:** the new ones are bigger. Each slides along its pavement, no further than it must, until no lamp, tree, sign or other shelter is in it. Four move more than half a metre: Linio 1's in Espera (2.5 m), Porto Luma (2.8 m) and Roka (0.7 m), and Roka's wooden one (1 m).
+- **Town or port set:** port within 450 m of Porto Luma and Suda Haveno, where that is the nearest settlement; town everywhere else.
+- **Bus line:** `street_furniture::line_stop` tells Linio 1's stops from the wooden shelters, which now share a model, by id. A shelter whose id starts `creator_urban_bus_stops_` is not a stop.
+- **What the player builds** (bus stop, street lamp) uses the town or port set too and faces the street. The old bus stop was put down with its back to it.
+- **Left alone:** the benches and two-seat units of the bus stop pack, and the ferry's `waiting_shelter`.
+
+Shared files changed: `CMakeLists.txt` (option, source, test), `Renderer.cpp` (one call after the map loads), `BusLine.cpp`, `Signage.cpp` and `PlayerBuilds.cpp` (ask `street_furniture` what a stop is), `DayNight.cpp` (the new lamp's light), `WorldCollision.cpp` (cars hit its post, not its arm).
+
+Test: `ctest --test-dir build/dev -R street_furniture --output-on-failure`.
+
+### Known limitations
+
+- The port set's blue is painted half a tile off in its textures (x 16-48 instead of 32-64 of the 256-pixel image), so the port shelter's roof is half blue, half green, and its navy parts are half violet. The fix belongs in the GLBs' embedded images.
+- The builder's catalogue still offers the old models. Those placed in dev mode change when the map is next loaded. Loading a map again from the builder's menu shows the old models until a restart.

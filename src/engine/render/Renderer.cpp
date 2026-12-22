@@ -25,6 +25,9 @@
 #ifdef OUTLAND_GRADE
 #include "outland/world/grade/Street.hpp"
 #endif
+#ifdef OUTLAND_STREET_FURNITURE
+#include "outland/world/street_furniture/Furniture.hpp"
+#endif
 #ifdef OUTLAND_SIDEWALKS
 #include "outland/world/sidewalks/Paving.hpp"
 #endif
@@ -743,6 +746,13 @@ void Renderer::run() {
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
+#ifdef OUTLAND_STREET_FURNITURE
+        // Last: the passes above find lamps and stops by their old models.
+        if (loaded) {
+            const auto swapped=world::street_furniture::install(verda_region);
+            TraceLog(LOG_INFO,"Street furniture: %d lamps, %d shelters, %d stop signs",swapped.lamps,swapped.shelters,swapped.signs);
+        }
+#endif
     } else {
         const std::string defaults="maps/verda_loot_defaults.map";
         const std::string path=FileExists(defaults.c_str())?defaults:std::string(GetApplicationDirectory())+defaults;
