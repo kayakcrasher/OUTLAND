@@ -118,6 +118,10 @@
 #include "outland/game/career/Crew.hpp"
 #include "outland/game/career/Callouts.hpp"
 #include "outland/assets/ModelCache.hpp"
+#ifdef OUTLAND_HOMESTEAD
+#include "outland/world/homestead/Homes.hpp"
+#include "outland/world/homestead/Board.hpp"
+#endif
 #include "outland/engine/render/WorldShading.hpp"
 #include "outland/engine/render/FrameTimings.hpp"
 #include "outland/engine/render/RenderScale.hpp"
@@ -409,6 +413,9 @@ private:
 Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry) {
 #ifdef OUTLAND_WORKSHOP
     if(game::workshop::replaces(path)) return get_world_asset_model(game::workshop::model,registry);
+#endif
+#ifdef OUTLAND_HOMESTEAD
+    if (const auto* home = world::homestead::model(path)) return get_world_asset_model(*home, registry);
 #endif
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
@@ -743,6 +750,9 @@ void Renderer::run() {
     world::VerdaRegion verda_region(!FileExists(initial_map.c_str()));
     if(FileExists(initial_map.c_str())) {
         const bool loaded=creator::CreatorMapIO::load(verda_region,initial_map);
+#ifdef OUTLAND_HOMESTEAD
+        if (loaded) world::homestead::clear_kitchen(verda_region);
+#endif
 #ifdef OUTLAND_SIDEWALKS
         if (loaded) world::sidewalks::install(verda_region);
 #endif

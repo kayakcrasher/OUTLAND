@@ -9,6 +9,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#ifdef OUTLAND_HOMESTEAD
+#include "outland/world/homestead/Homes.hpp"
+#endif
 #include <memory>
 #include <unordered_map>
 
@@ -485,6 +488,9 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #ifdef OUTLAND_WORKSHOP
     if(game::workshop::replaces(model_path)) return get(game::workshop::model);
+#endif
+#ifdef OUTLAND_HOMESTEAD
+    if (const auto* home = homestead::model(model_path)) return get(*home);
 #endif
     if (model_path.empty()) return nullptr;
     auto& lib = library();

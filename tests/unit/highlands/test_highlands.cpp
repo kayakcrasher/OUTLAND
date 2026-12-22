@@ -137,6 +137,33 @@ int main() {
         const float floor = physics::WorldCollision::ground_height({m.position.x, m.position.y + .5F, m.position.z}, m.position.y + .5F, region);
         assert(std::abs(floor - m.position.y) < .6F && floor > land(m.position.x, m.position.z) + .1F);
     }
+    // The trailers have their porches (their -x side) to the road, and a person walks in from there.
+    int trailers = 0;
+    for (const auto& a : town.assets) {
+        if (!a.id.starts_with("highlands_") || a.model_path.find("/residential/trailers/") == std::string::npos) continue;
+        ++trailers;
+        const float r = a.rotation_y * DEG2RAD;
+        const auto local = [&](float x, float z) { return Vector3{a.position.x + x * std::cos(r) + z * std::sin(r), a.position.y, a.position.z - x * std::sin(r) + z * std::cos(r)}; };
+        const auto road = [&](Vector3 p) {
+            float best = 1e9F;
+            for (const auto& t : high::tracks()) for (const auto& q : t.points) best = std::min(best, high::apart(p, q));
+            return best;
+        };
+        assert(road(local(-4, 0)) + 3 < road(local(4, 0)));   // (the road may pass at an angle)
+        // (Up the porch steps from +z, in at the door: the way in of the pack's first four.)
+        Vector3 p = local(-1.5F, 8);
+        p.y = physics::WorldCollision::ground_height(p, p.y + .5F, region);
+        for (const Vector3 to : {local(-1.5F, .56F), local(.25F, .56F)}) for (int step = 0; step < 300; ++step) {
+            const float dx = to.x - p.x, dz = to.z - p.z, l = std::hypot(dx, dz);
+            if (l < .05F) break;
+            p = physics::WorldCollision::resolve_body_movement(p, {p.x + .05F * dx / l, p.y, p.z + .05F * dz / l}, p.y, region, .35F);
+            p.y = physics::WorldCollision::ground_height(p, p.y, region);
+        }
+        const Vector3 in = local(.25F, .56F);
+        std::printf("trailer at %.0f %.0f: %.2f m from its living room, floor %.2f\n", a.position.x, a.position.z, std::hypot(p.x - in.x, p.z - in.z), p.y - a.position.y);
+        assert(std::hypot(p.x - in.x, p.z - in.z) < .1F && std::abs(p.y - a.position.y - .85F) < .1F);
+    }
+    assert(trailers == 2);
     // The boards at the turnings.
     const auto island = outland::game::life::build_island(region, nullptr);
     const auto signage = outland::game::culture::build_signage(region, island);

@@ -193,9 +193,9 @@ void settle(Builder& b) {
                 break;
             }
             case Place::Trailer: {
-                // Its long side to the road; its door is on its own +x side.
+                // Its long side to the road; its door and porch, on its own -x side, to it too.
                 const Vector3 centre = at(0, -2);
-                const float along = yaw_toward({-site.front.z, 0, site.front.x});
+                const float along = yaw_toward({site.front.z, 0, -site.front.x});
                 if (b.put(trailers + (trailer++ % 2 ? "trailer_04.glb" : "trailer_01.glb"), centre, along)) b.home(inside(centre, along, .25F, .85F, .56F), 90 + along);
                 b.car(trailer % 2 ? "truck" : "hatchback", at(-7, 5), yaw + 95);
                 b.prop(country + "woodpile.glb", at(6, -8), yaw + 90);
