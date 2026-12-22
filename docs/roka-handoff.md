@@ -67,7 +67,7 @@ OUTLAND_DEV_SPAWN="-1862,450,270" build/roka/outland
 
 `outland_roka_tests` checks, on the shipped map: installing once and refusing an edited map; every model against its table size and the level ground; routes unchanged; a lorry down the works road, under the gate and round the freight loop; cars into both halls; walking the furnace stairs, the gallery, the office, the dock and the warehouse; staff, doors and signs; the Krimulo's hideout; loot on floors; the night lights (every works and shop lit, none of it through walls, only fires by day); and the smoke and lens.
 
-RESULTS_HERE
+Results on this code merged with `main` at b2505fa (Linux, Debug, 2026-12-22): 166 of 166 tests pass with the option on, 165 of 165 with it off.
 
 ## Open questions for the maintainer
 
