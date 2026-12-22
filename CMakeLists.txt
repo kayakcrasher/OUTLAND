@@ -544,6 +544,18 @@ if(OUTLAND_WORKSHOP)
     endif()
 endif()
 
+# Original mobile homes, preserving existing lot and marker IDs.
+option(OUTLAND_HOMESTEAD "Verdan trailer homes" OFF)
+if(OUTLAND_HOMESTEAD)
+    add_compile_definitions(OUTLAND_HOMESTEAD=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_homestead_tests tests/unit/homestead/test_homes.cpp)
+        target_link_libraries(outland_homestead_tests PRIVATE outland_render)
+        add_test(NAME outland_homestead_tests COMMAND outland_homestead_tests)
+        set_tests_properties(outland_homestead_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Market Street Creator modules and residents.
 option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
 if(OUTLAND_ARCADE)
