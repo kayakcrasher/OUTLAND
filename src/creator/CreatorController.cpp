@@ -1,6 +1,9 @@
 #include "outland/creator/CreatorController.hpp"
 
 #ifdef OUTLAND_DEV_TOOLS
+#ifdef OUTLAND_LONE_FARM
+#include "outland/world/lone_farm/Farm.hpp"
+#endif
 #ifdef OUTLAND_ARCADE
 #include "outland/game/arcade/Kit.hpp"
 #endif
@@ -74,6 +77,9 @@ float distance_to_segment_xz(
 CreatorController::CreatorController() {
 #ifdef OUTLAND_ARCADE
     game::arcade::add(registry_);
+#endif
+#ifdef OUTLAND_LONE_FARM
+    world::lone_farm::add(registry_);
 #endif
     if (!registry_.empty()) {
         selected_asset_index_ = 0;

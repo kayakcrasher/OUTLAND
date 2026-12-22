@@ -1,6 +1,6 @@
 # Lone Farm | Rural buildings and yard pieces
 
-**Status** — standalone OUTLAND asset pack on `codex/lone-farm`. All eleven
+**Status** — in the game since 2026-12-22 (see "In the game"). All eleven
 files in `assets/lone-farm/` are individually placeable glTF 2.0 binaries.
 Each has one mesh, one opaque material, an embedded PNG and a ground-centred
 pivot at the middle of its full XZ bounds. Use scale 1, metres, +Y up. Both
@@ -56,8 +56,7 @@ asset licence or attribution is required for the new work.
 The interiors and cottage are fictional game designs. Only the ground floor
 is accessible. Windows are solid, doors on walking routes are open, and all
 furniture and fittings are static. No basement, animals, terrain, roads,
-trees, ponds, interactions or map placements are included. No shared files,
-engine hooks, Creator entries, saves or build options changed.
+trees, ponds or interactions are included in the models.
 
 ## Rebuild and verify in OUTLAND
 
@@ -85,3 +84,17 @@ passed. All models loaded in the desktop model cache. Inspected renders of
 the three buildings with OUTLAND's world shader, checked triangle winding
 against normals and verified identical GLB bytes after runtime staging.
 Full game and Android playtests remain open.
+
+## In the game
+
+`OUTLAND_LONE_FARM` (ON by default, at the maintainer's word). Added by Claude on
+`claude/funny-wozniak-q3e1ee`; the models are Codex's, unchanged.
+
+- **In the world:** one farm (`src/world/lone_farm/Farm.cpp`), laid when the map loads, inside the
+  ring highway about 380 m from Roka, at (-1445, -66). The farmhouse, a stable, a fenced paddock
+  with a gate, the yard's props, a truck in the carport and a dirt track to the highway. It is a
+  home for two. The map file is unchanged; if anything of a player's own stands there, none is put.
+- **In the builder:** all eleven pieces, named "Lone Farm - ...". The cottage is only here.
+- **Tests:** `outland_lone_farm_models_tests` (Codex's) and `outland_lone_farm_farm_tests`: every
+  piece on the ground, the house and stable walked through, a truck driven in from the highway.
+- **Not done:** no name for the farm or its people, no animals. Not tried on Android.

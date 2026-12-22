@@ -42,3 +42,9 @@ frames a second, the coast) and `outland_vehicle_jump_tests`.
 - Not tried on Android.
 - A car can come to rest on a flat roof. The "stuck" prompt (RELOAD / R) puts it back on a road.
 - Rigs and buses still never leave the ground.
+
+## Measured
+
+The same 203 hatchback runs with the option OFF and ON (every third of the roads' crests, and across the highways):
+31 cars left the ground before, 143 after; 38 seconds in the air before, 218 after. At La Ringo's slip
+roads: 11 of 38 before, 32 of 39 after. What still stops a car in the air is drawn: trees, buildings, rails.

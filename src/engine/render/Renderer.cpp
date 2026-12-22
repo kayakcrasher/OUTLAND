@@ -1,6 +1,9 @@
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Highlands.hpp"
 #endif
+#ifdef OUTLAND_LONE_FARM
+#include "outland/world/lone_farm/Farm.hpp"
+#endif
 #ifdef OUTLAND_CROPS
 #include "outland/world/crops/Crops.hpp"
 #endif
@@ -783,6 +786,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_CROPS
         if (loaded) world::crops::install(verda_region);
+#endif
+#ifdef OUTLAND_LONE_FARM
+        if (loaded) TraceLog(LOG_INFO,"Lone Farm: %d pieces",world::lone_farm::install(verda_region));
 #endif
 #ifdef OUTLAND_PAVEMENTS
         if (loaded) {

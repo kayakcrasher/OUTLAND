@@ -571,6 +571,22 @@ if(OUTLAND_SKYLINE)
     endif()
 endif()
 
+# The Lone Farm: its models in the builder, and one farm by the ring highway (docs/lone-farm-handoff.md).
+option(OUTLAND_LONE_FARM "The Lone Farm near Roka and its builder pieces" ON)
+if(OUTLAND_LONE_FARM)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorController.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LONE_FARM=1)
+    target_sources(outland_render PRIVATE src/world/lone_farm/Farm.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        foreach(name models farm)
+            add_executable(outland_lone_farm_${name}_tests tests/unit/lone-farm/test_${name}.cpp)
+            target_link_libraries(outland_lone_farm_${name}_tests PRIVATE outland_render)
+            target_compile_options(outland_lone_farm_${name}_tests PRIVATE -UNDEBUG)
+            add_test(NAME outland_lone_farm_${name}_tests COMMAND outland_lone_farm_${name}_tests)
+            set_tests_properties(outland_lone_farm_${name}_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        endforeach()
+    endif()
+endif()
+
 # Market Street Creator modules and residents.
 option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
 if(OUTLAND_ARCADE)
