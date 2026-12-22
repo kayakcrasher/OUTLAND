@@ -1,5 +1,6 @@
 #include "outland/world/sky/DayNight.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/street_furniture/Furniture.hpp"
 #include <raymath.h>
 #include <rlgl.h>
 #include <algorithm>
@@ -114,6 +115,13 @@ std::vector<LightSource> collect_lights(const VerdaRegion& region) {
             LightSource light;
             light.bulb = local(asset.position, asset.rotation_y, .9F, 6.15F, 0);
             light.ground = local(asset.position, asset.rotation_y, 1.8F, 0, 0);
+            light.radius = 11;
+            lights.push_back(light);
+        } else if (street_furniture::lamp(path)) {
+            // Verda's own lamps: the lens just under the housing.
+            LightSource light;
+            light.bulb = local(asset.position, asset.rotation_y, .705F, 6.1F, 0);
+            light.ground = local(asset.position, asset.rotation_y, 1.6F, 0, 0);
             light.radius = 11;
             lights.push_back(light);
         } else if (path.find("transit/lamppost") != std::string::npos) {

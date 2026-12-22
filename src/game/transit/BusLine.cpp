@@ -4,6 +4,7 @@
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/roads/Turnaround.hpp"
+#include "outland/world/street_furniture/Furniture.hpp"
 #include "outland/world/roads/LineOrder.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -12,9 +13,6 @@
 namespace outland::game::transit {
 namespace {
 float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
-bool is_shelter(const std::string& path) {
-    return path.ends_with("transit/bus_stop.glb") || path.ends_with("transit/bus_stop_alt.glb");
-}
 }
 
 float BusLine::wrap(float distance) const {
@@ -31,7 +29,7 @@ bool BusLine::build(const world::VerdaRegion& region, const vehicles::VehicleSys
     // Stops: every shelter, named for its town. The capital's comes first; the rest go clockwise
     // from the north.
     for (const auto& town : region.settlements()) for (const auto& asset : town.assets) {
-        if (!is_shelter(asset.model_path)) continue;
+        if (!world::street_furniture::line_stop(asset)) continue;
         const world::Settlement* nearest = nullptr;
         for (const auto& other : region.settlements())
             if (!nearest || flat(other.center, asset.position) < flat(nearest->center, asset.position)) nearest = &other;
