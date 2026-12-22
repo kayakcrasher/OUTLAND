@@ -288,7 +288,8 @@ void draw_fire_button(
     Vector2 center,
     float radius,
     float opacity,
-    bool active
+    bool active,
+    const char* label = "FIRE"
 ) {
     draw_button_base(
         center,
@@ -336,7 +337,6 @@ void draw_fire_button(
         RAYWHITE
     );
 
-    const char* label = "FIRE";
 
     const int font_size =
         static_cast<int>(
@@ -679,11 +679,12 @@ void TouchHUD::draw(
         base_button_radius *
             layout.fire.scale,
         layout.fire.opacity,
-        input.fire
+        input.fire,
+        rod_ ? "CAST" : "FIRE"
     );
 
-    // Left trigger: same glyph, smaller, above the movement stick.
-    draw_fire_button(
+    // Left trigger: same glyph, smaller, above the movement stick (not with the rod in hands).
+    if (!rod_) draw_fire_button(
         position_of(
             layout.fire_left,
             screen_width,

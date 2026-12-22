@@ -185,7 +185,7 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
             if (hit(p, layout_.jump, 43)) return Control::Jump;
             if (hit(p, layout_.view, 43)) return more_ ? Control::View : Control::More;
             if (hit(p, layout_.fire, 43)) return Control::Fire;
-            if (hit(p, layout_.fire_left, 43)) return Control::FireLeft;
+            if (!rod_ && hit(p, layout_.fire_left, 43)) return Control::FireLeft;
             if (more_ && hit(p, layout_.fire_mode, 43)) return Control::FireMode;
             if (hit(p, layout_.aim, 43)) return Control::Aim;
             if (hit(p, layout_.reload, 43)) return Control::Reload;
@@ -250,7 +250,7 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
         case Control::Sprint: player_.sprint = true; break;
         case Control::Crouch: player_.crouch = true; break;
         // Fire and keep aiming: the thumb on FIRE steers the sights as it slides.
-        case Control::Fire: case Control::FireLeft: player_.fire = true; drag(p, last); break;
+        case Control::Fire: case Control::FireLeft: player_.fire = true; if (!rod_) drag(p, last); break;
         case Control::FireMode: player_.fire_mode |= fresh; if (fresh) more_until_ = seconds_now() + 4; break;
         case Control::Aim:
             if (fresh) aim_pressed_at_ = seconds_now();

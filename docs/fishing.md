@@ -10,9 +10,15 @@ fish built** (the foundation: playable, to be tuned from play). Step 1 was shore
    - Rod: 120 kr.
    - Bait: 4 kr each.
    - Cool box: 60 kr.
-2. **Face the water and press USE.** You have to stand at the edge: on a quay, a jetty, the
-   breakwater, rocks or a beach, with open water 4–30 m ahead. USE again, walking off or jumping
-   puts the rod away.
+2. **Take the rod out.** It's a slot in the weapon cycle: press **GUN** (touch) or **Q** to go
+   through your guns, then the **fishing rod**, then empty hands. With the rod in hand, the weapon
+   readout says FISHING ROD and how much bait you have. You can also press **USE** facing the water
+   from a quay's, a jetty's or a beach's edge. Cycling on (GUN / Q) puts it away.
+   - On touch, the right-hand trigger reads **CAST**. It only fishes: sliding your thumb on it
+     doesn't turn the view (swipe elsewhere to look), so looking round can't cast, strike or reel by
+     accident. The left trigger goes while the rod is out.
+   - The rod works wherever you face. A cast that lands on dry ground says so and spends no bait.
+   - Walking off or jumping with the line out reels it in; the rod stays in your hand.
 3. **Cast.** Hold FIRE to wind up; the bar shows how far the cast will go (9.3–28 m).
    Teal means water. If the bar turns coral, turn towards water before releasing FIRE.
    When fishing from a boat, use the camera to aim.
@@ -30,6 +36,8 @@ fish built** (the foundation: playable, to be tuned from play). Step 1 was shore
 
 ## Fishing from a boat
 
+On your own boat, take the rod out (GUN / Q, or **USE**) once she's stopped clear of the land: it
+goes over the side. (Select it while she's moving and it comes out as soon as she stops.)
 On mobile, hold **STOP** until the boat settles, then tap **USE** in open water.
 Hold **ROD** to wind up, release to cast, tap at the bite and hold to reel.
 Tap **HELM** to put the rod away or **SWIM** to leave the boat.
