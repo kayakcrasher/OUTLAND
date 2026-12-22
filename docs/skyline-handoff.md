@@ -1,7 +1,14 @@
 # Verdan office tower
 
-Standalone replacement candidate in `assets/skyline/glass_blue_tower.glb`.
-No runtime hooks, map edits, new lore or changes to existing generated assets.
+Status: in the game since 2026-12-22, in both places (Verda City and Porto Lumo) and the Creator.
+Model: `assets/skyline/glass_blue_tower.glb`. No map edits, new lore or changes to existing assets.
+
+`OUTLAND_SKYLINE` (ON) draws and collides with it wherever the old path is used:
+`include/outland/world/skyline/Towers.hpp`, called in `Renderer.cpp` (`get_world_asset_model`) and
+`MeshCollision.cpp` (`MeshCollisionLibrary::get`). Maps, saves, office workers and roof flags keep
+going by the old path. OFF brings the old tower back. Test: `outland_skyline_tests`. The windows
+are painted, so they do not light up at night (nor did the old tower's).
+
 The original blue office tower was already made in OUTLAND's city kit.
 This new interpretation combines the capital's stone detailing, bronze-framed
 glazing, green-star emblems and a stepped, patinated copper roof.

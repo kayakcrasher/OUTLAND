@@ -122,6 +122,9 @@
 #include "outland/world/homestead/Homes.hpp"
 #include "outland/world/homestead/Board.hpp"
 #endif
+#ifdef OUTLAND_SKYLINE
+#include "outland/world/skyline/Towers.hpp"
+#endif
 #include "outland/engine/render/WorldShading.hpp"
 #include "outland/engine/render/FrameTimings.hpp"
 #include "outland/engine/render/RenderScale.hpp"
@@ -416,6 +419,9 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
 #endif
 #ifdef OUTLAND_HOMESTEAD
     if (const auto* home = world::homestead::model(path)) return get_world_asset_model(*home, registry);
+#endif
+#ifdef OUTLAND_SKYLINE
+    if (const auto* tower = world::skyline::model(path)) return get_world_asset_model(*tower, registry);
 #endif
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {

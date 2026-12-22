@@ -557,6 +557,19 @@ if(OUTLAND_HOMESTEAD)
     endif()
 endif()
 
+# The Verdan office tower in place of the blue glass one.
+option(OUTLAND_SKYLINE "Verdan office tower in Verda City and Porto Lumo" ON)
+if(OUTLAND_SKYLINE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_SKYLINE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_skyline_tests tests/unit/skyline/test_skyline.cpp)
+        target_link_libraries(outland_skyline_tests PRIVATE outland_render)
+        target_compile_options(outland_skyline_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_skyline_tests COMMAND outland_skyline_tests)
+        set_tests_properties(outland_skyline_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Market Street Creator modules and residents.
 option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
 if(OUTLAND_ARCADE)
