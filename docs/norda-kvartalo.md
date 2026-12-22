@@ -131,7 +131,11 @@ Code: `game::transit::levita` (`Levita.hpp`), wired into the renderer; residents
 - A resident who walks to the station as a body goes up the stair and leaves the world; the
   renderer draws who waits on each platform and who rides each train (`train_riders()`), along with
   the city's other passengers: a platform fills up the longer since its last train, and empties
-  when one calls.
+  when one calls. A platform's crowd is seeded from when a train last called
+  (`levita::last_called()`, a fixed 2 s grid), so it holds still between trains; each resident keeps
+  their own spot, clear of the benches.
+- Each platform's name board sits on its back railing, short of the stair, with the name on both faces
+  (read from across the tracks, from the trains and from the street).
 
 ## Tests
 `outland_north_quarter_tests` checks:

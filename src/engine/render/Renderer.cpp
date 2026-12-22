@@ -1695,10 +1695,17 @@ void Renderer::run() {
                 for(const float side:{-1.0F,1.0F}) {
                     auto board=sign;
                     board.place=a.id+(side<0 ? "_a" : "_b");
-                    board.position=local(side*5.4F,world::north::l_platform+2.3F,0);
+                    // Along the back railing (the platform runs 3.9-6.9 m out), short of the stair's landing
+                    // at the +Z end: read from across the tracks and from the trains. (In mid-platform, at
+                    // 5.4 m, it hung at head height right where riders wait, and from its own platform
+                    // you saw only its blank back, a big green slab blocking the view - BUG-017.)
+                    // Sat on the railing (its top 1.1 m up), low enough that the camera, behind a rider
+                    // standing on the platform, looks over it rather than into its face.
+                    board.position=local(side*6.7F,world::north::l_platform+1.65F,-3.0F);
                     board.yaw=a.rotation_y+(side<0 ? 90.0F : 270.0F);   // (faces across, toward the tracks)
                     board.max_width=5.0F;
                     board.front={{name,.5F},{"LA LEVITA · ĈIRKAŬ LA URBO",.2F}};
+                    board.back=board.front;   // (and the name for the street below)
                     board.board=Color{18,60,44,255};board.ink=WHITE;
                     signage.signs.push_back(std::move(board));
                 }
@@ -11069,22 +11076,35 @@ void Renderer::run() {
                 const float s0=north::station_s(i);
                 for(int track=0;track<2;++track) {
                     if(lv::train_standing(static_cast<int>(i),track,now)>=0) continue;
-                    // Since the last train left (a step back through the timetable).
-                    double since=0;
-                    while(since<240 && lv::train_standing(static_cast<int>(i),track,now-since-1)<0) since+=2;
-                    const auto epoch=static_cast<std::uint64_t>((now-since)/2);
-                    std::vector<std::string> crowd;
-                    for(const auto& rider:riders) if(!rider.aboard && rider.station==static_cast<int>(i) && rider.track==track) crowd.push_back(people[static_cast<std::size_t>(rider.resident)].character_id);
+                    // Since the last train called, on a fixed 2 s grid: it only moves when a train calls, so
+                    // the waiting crowd keeps its places and faces until then (BUG-017: measured back
+                    // from the running clock, it flipped between two crowds every few frames).
+                    const double called=lv::last_called(static_cast<int>(i),track,now);
+                    const double since=now-called;
+                    const auto epoch=static_cast<std::uint64_t>(std::max(0.0,called)/2);
+                    // Each waiting body keeps its own spot: a resident by who they are, the city's other
+                    // passengers by their place in this wait, so one boarding never moves the rest.
+                    struct Waiting { std::string id; std::uint64_t spot; };
+                    std::vector<Waiting> crowd;
+                    for(const auto& rider:riders) if(!rider.aboard && rider.station==static_cast<int>(i) && rider.track==track)
+                        crowd.push_back({people[static_cast<std::size_t>(rider.resident)].character_id,hash(0x51ULL+static_cast<std::uint64_t>(rider.resident))});
                     const int extra=std::min(9,static_cast<int>(since/18.0)+static_cast<int>(hash(i*7+track)%3));
-                    for(int k=0;k<extra;++k) crowd.push_back(face(hash(epoch*131+i*17+static_cast<std::uint64_t>(track*5+k))));
+                    for(int k=0;k<extra;++k) {
+                        const auto seed=hash(epoch*131+i*17+static_cast<std::uint64_t>(track*5+k));
+                        crowd.push_back({face(seed),seed});
+                    }
                     const float side=track==0 ? -1.0F : 1.0F;
                     Vector2 h{};north::at(s0,&h);
                     const float facing=std::atan2(side*h.y,-side*h.x)*RAD2DEG;   // toward the track
                     for(std::size_t k=0;k<crowd.size() && k<12;++k) {
-                        if(crowd[k].empty()) continue;
-                        const float along=-16+static_cast<float>(hash(epoch+k*977+i)%3000)/100.0F;
-                        const Vector2 p=north::beside(s0+along,side*(5.9F+static_cast<float>(k%2)*.5F));
-                        character_renderer.draw(crowd[k],{p.x,street+north::l_platform,p.y},facing+static_cast<float>((k*53)%40)-20,1,&train_rider_pose,characters::BodyPose{});
+                        if(crowd[k].id.empty()) continue;
+                        const auto spot=hash(crowd[k].spot+i);
+                        float along=-16+static_cast<float>(spot%3000)/100.0F;
+                        // Clear of the benches (2 m long at -10, 0 and 10 m, reaching to 5.7 m out): a body
+                        // stood on one looked sunk into the seat.
+                        for(const float bench:{-10.0F,0.0F,10.0F}) if(std::abs(along-bench)<1.4F) along=bench+(along<bench ? -1.4F : 1.4F);
+                        const Vector2 p=north::beside(s0+along,side*(5.9F+static_cast<float>((spot>>20)%2)*.5F));
+                        character_renderer.draw(crowd[k].id,{p.x,street+north::l_platform,p.y},facing+static_cast<float>((spot>>24)%40)-20,1,&train_rider_pose,characters::BodyPose{});
                     }
                 }
             }
@@ -11097,9 +11117,19 @@ void Renderer::run() {
                 for(const auto& rider:riders)
                     if(rider.aboard && rider.track==t.track && (rider.resident%2)==(k%2)) aboard.push_back(people[static_cast<std::size_t>(rider.resident)].character_id);
                 // The leg it is on: a new load of passengers at each station.
-                int leg=0;
-                for(double back=0;back<200 && lv::standing_at(k,now-back)<0;back+=3) leg=static_cast<int>((now-back)/3);
-                const auto load=hash(static_cast<std::uint64_t>(k)*7919+static_cast<std::uint64_t>(lv::standing_at(k,now)>=0 ? static_cast<int>(now/30) : leg));
+                // (On a fixed 3 s grid, so the load can't flip between two as the clock runs.)
+                const double grid=std::floor(now/3)*3;
+                int leg=static_cast<int>(grid/3);
+                for(double back=grid;back>grid-200 && lv::standing_at(k,back)<0;back-=3) leg=static_cast<int>(back/3);
+                // Standing at a station: the load that came aboard there, from when it arrived (not a fresh
+                // shuffle every 30 s while it stands).
+                if(lv::standing_at(k,now)>=0) {
+                    // (The first grid time it stands at: just after it pulls in, the next one.)
+                    double arrived=lv::standing_at(k,grid)>=0 ? grid : grid+3;
+                    while(arrived>grid-200 && lv::standing_at(k,arrived-3)>=0) arrived-=3;
+                    leg=-1-static_cast<int>(arrived/3);
+                }
+                const auto load=hash(static_cast<std::uint64_t>(k)*7919+static_cast<std::uint64_t>(static_cast<std::int64_t>(leg)));
                 const int extra=6+static_cast<int>(load%11);
                 for(int j=0;j<extra;++j) aboard.push_back(face(hash(load+static_cast<std::uint64_t>(j)*31)));
                 for(std::size_t j=0;j<aboard.size() && j<22;++j) {

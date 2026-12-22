@@ -111,6 +111,8 @@ int main() {
     for(const auto& r:residents) {
         check(r.home>=0 && places[static_cast<std::size_t>(r.home)].home_capacity>0,"everyone has a home");
         check(!r.character_id.empty(),"everyone has a body model");
+        // (Not a skinless body: it draws plain white, a ghost - BUG-017.)
+        if(const auto* body=registry.find(r.character_id)) check(!body->skinless,"no resident is a white ghost: "+r.character_id);
         check(std::find(r.household.begin(),r.household.end(),r.id)!=r.household.end(),"household includes self");
         check(r.days[0].front().minute==0,"day plans start at midnight");
         if(r.work>=0) check(r.occupation!=Occupation::Retired && r.occupation!=Occupation::Unemployed,"workers have jobs");

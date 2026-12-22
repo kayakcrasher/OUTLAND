@@ -21,6 +21,11 @@ Platform platform_at(Vector3 feet, float street);
 int station_at(float s);
 // The train standing at `station` on `track` (-1: none there now).
 int train_standing(int station, int track, double seconds);
+// When a train last stood at `station` on `track`, on a fixed grid of `step` seconds (the latest grid
+// time at or before `seconds` with a train there; the earliest searched, `seconds` - `limit`, if none).
+// It only changes when a train calls, so a platform's waiting crowd keyed on it stays put between
+// trains instead of reshuffling as the clock runs.
+double last_called(int station, int track, double seconds, double step = 2, double limit = 240);
 // Seconds until a train next stands at `station` on `track` (0 if one stands there now).
 float next_train_in(int station, int track, double seconds);
 // The station train `k` stands at (-1: running), and the next it calls at.
