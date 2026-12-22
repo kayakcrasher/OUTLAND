@@ -28,11 +28,17 @@ struct VehicleRuntime {
     // (taken a crest too fast to follow it down).
     float climb{0};
     bool airborne{false};
+    float gap{0};      // how far its springs are stretched over a crest, wheels still down (game::airtime)
+    Vector3 dry{}, dry_before{};   // where it last stood on land, and some way before that (a car
+    float dry_yaw{0}, dry_yaw_before{0};   // that flies into the sea is pulled out there)
+    bool ashore{false};
 };
 struct VehicleEvents {
     bool started{}, stopped{}, door{}, horn{}, parking{}, collision{};
     float crash{}; // the player's car hit something this frame: the impact speed (m/s)
     float landed{}; // the player's car came down from a jump this frame: how hard (m/s, downward)
+    bool sank{};    // the player's car flew into the sea this frame: the driver is out of it, in the
+    Vector3 sank_at{};   // water here, and the car is back on land where it took off
 };
 // Backcountry yards keep dead cars as parts donors (marker ids "vehicle_spawn_<type>_donor_..."):
 // they never run and sit on blocks where their wheels were.
@@ -90,7 +96,7 @@ class VehicleSystem {
     // sheer step (a kerb wall, a quay edge) stops it like one.
     bool solid(const world::VerdaRegion &region, Vector3 position, float yaw,
                const VehicleDefinition &definition, float scale,
-               std::string_view ignore = {}) const;
+               std::string_view ignore = {}, bool flying = false) const;
     static constexpr float gravity = 9.81F * .75F;   // the pull along a grade (softened a little)
     static constexpr float ledge = .45F;             // a rise this sheer at the bumper is a wall
     // Jumps (the player's car): gravity a little stronger than the real thing (a jump that hangs

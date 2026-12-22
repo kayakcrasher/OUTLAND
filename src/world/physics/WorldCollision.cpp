@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <unordered_map>
 #include <vector>
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -67,9 +68,10 @@ bool WorldCollision::vehicle_blocked(
     const Vector3 position,
     const VerdaRegion& region,
     const float radius,
-    const std::string_view ignore_asset
+    const std::string_view ignore_asset,
+    const bool flying
 ) {
-    return blocked_impl(position, region, radius, ignore_asset, nullptr, true);
+    return blocked_impl(position, region, radius, ignore_asset, nullptr, true, false, flying);
 }
 bool WorldCollision::boat_blocked(
     const Vector3 position,
@@ -203,6 +205,52 @@ Post post_of(const WorldAsset& asset) {
 
 void WorldCollision::invalidate_index() { ++index_generation; }
 
+namespace {
+// The drawn roof of a house, shop or warehouse (VerdanArchitecture::draw_roof, roof_vertices)
+// `local_x` metres to the side of its ridge.
+float roof_height(const Building& building, const float local_x) {
+    const float eaves = terrain::TerrainHeight::sample(building.position.x, building.position.z) + .44F + building.size.y;
+    return eaves + building.size.x * .22F * std::max(0.0F, 1 - std::abs(local_x) / (building.size.x * .5F + .35F));
+}
+}
+
+bool WorldCollision::at_sea(const Vector3 position, const VerdaRegion& region) {
+    return region.coastal_layout() && std::hypot(position.x, position.z) > 1950 &&
+           terrain::TerrainHeight::sample(position.x, position.z) <= layout::sea_level;
+}
+
+float WorldCollision::rooftop(const Vector3 position, const float from, const VerdaRegion& region) {
+    constexpr float none = std::numeric_limits<float>::quiet_NaN();
+    const float land = terrain::TerrainHeight::sample(position.x, position.z);
+    if (!(from > land + 1.5F)) return none;
+    if (float deck = 0; highways::deck(position.x, position.z, deck) && from > deck - 2) return none;
+    float roof = land;
+    for (const Settlement& settlement : region.settlements()) for (const Building& building : settlement.buildings) {
+        const float dx = position.x - building.position.x, dz = position.z - building.position.z;
+        const float reach = building.size.x + building.size.z;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) continue;
+        const float angle = building.rotation_y * DEG2RAD;
+        const float x = dx * std::cos(angle) - dz * std::sin(angle), z = dx * std::sin(angle) + dz * std::cos(angle);
+        if (std::abs(x) > building.size.x * .5F + .35F || std::abs(z) > building.size.z * .5F + .35F) continue;
+        if (const float y = roof_height(building, x); y <= from + .5F) roof = std::max(roof, y);
+    }
+    any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
+        // (Something a car could stand on: not a tree's leaves, a crop or a bench.)
+        if (asset.model_path.empty() || !asset.collision || !asset.vehicle.definition.empty() || asset.type == AssetType::Tree ||
+            std::min(asset.size.x, asset.size.z) < 3 || asset.model_path.starts_with("assets/crops/") ||
+            asset.model_path.find("tree") != std::string::npos || asset.model_path.find("Tree") != std::string::npos) return false;
+        const float dx = position.x - asset.position.x, dz = position.z - asset.position.z, reach = asset.size.x + asset.size.z;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
+        const auto* mesh = MeshCollisionLibrary::get(asset.model_path);
+        const float yaw = asset.rotation_y * DEG2RAD;
+        float floor = 0;
+        if (mesh && mesh->floor_below(dx * std::cos(yaw) - dz * std::sin(yaw), dx * std::sin(yaw) + dz * std::cos(yaw), from + .5F - asset.position.y, floor))
+            roof = std::max(roof, floor + asset.position.y);
+        return false;
+    });
+    return roof > land + .3F ? roof : none;
+}
+
 bool WorldCollision::vehicle_footprint_blocked(
     const Vector3 centre,
     const float yaw,
@@ -216,6 +264,9 @@ bool WorldCollision::vehicle_footprint_blocked(
         if (asset.id == ignore_asset || !asset.collision || !asset.vehicle.definition.empty()) return false;
 #ifdef OUTLAND_REPAIRS
         if (asset.size.y>0 && centre.y>asset.position.y+asset.size.y+.05F) return false;
+#endif
+#ifdef OUTLAND_AIRTIME
+        if (asset.size.y>0 && (centre.y>asset.position.y+asset.size.y+.05F || centre.y+1.6F<asset.position.y-.3F)) return false;   // over it, or under it
 #endif
         float radius = 0, x = asset.position.x, z = asset.position.z;
         if (asset.model_path.empty()) radius = asset.type == AssetType::Tree ? .55F : .75F;
@@ -246,12 +297,21 @@ bool WorldCollision::blocked_impl(
     const std::string_view ignore_asset,
     const float* feet_y,
     const bool vehicle,
-    const bool boat
+    const bool boat,
+    [[maybe_unused]] const bool flying
 ) {
+#ifdef OUTLAND_AIRTIME
+    // The height the body takes up: nothing wholly over or under it is in its way.
+    const float low = feet_y ? *feet_y : position.y, high = low + (vehicle ? 1.6F : 1.9F);
+#endif
     // The sea off the shore: cars stay out of it; swimmers and boats go out as far as the
     // island's waters run (sea_reach past the shoreline). Creator flight remains independent.
     if(region.coastal_layout() && std::hypot(position.x,position.z)>1950 &&
-       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) {
+       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level
+#ifdef OUTLAND_AIRTIME
+       && !(vehicle && !boat && flying && position.y>layout::sea_level+splash)   // (a car in the air over the water)
+#endif
+       ) {
 #ifdef OUTLAND_REPAIRS
         if(vehicle && !boat && !(std::abs(position.x)<=10.01F && std::abs(position.z+2626.08F)<100.1F &&
             position.y>=layout::beach_top+.55F && WorldCollision::ground_height(position,layout::beach_top+.6F,region,.05F)>=layout::beach_top+.55F)) return true;
@@ -284,6 +344,10 @@ bool WorldCollision::blocked_impl(
             // Match the rendered house's local coordinates for any yaw.
             const float local_x = dx * std::cos(angle) - dz * std::sin(angle);
             const float local_z = dx * std::sin(angle) + dz * std::cos(angle);
+#ifdef OUTLAND_AIRTIME
+            // Over the roof (the walls below have no height of their own).
+            if ((vehicle || feet_y) && low > roof_height(building, local_x) - .3F) continue;
+#endif
             // OUTLAND buildings are playable spaces.
             // Match the modular shell rendered by VerdanArchitecture:
             // back wall, two side walls, and two front wall sections
@@ -474,6 +538,13 @@ bool WorldCollision::blocked_impl(
             if(asset.id==ignore_asset)return false;
             if(on_deck && asset.vehicle.definition.empty())return false;
             if(vehicle && light_prop(asset))return false;
+#ifdef OUTLAND_AIRTIME
+            // Trees, posts, props and cars are only as tall as they are, and stand where they
+            // stand: a car under a bridge is not in the way of one on it, nor the other way about.
+            // (Someone on foot who drops onto a car would sink into it: only well clear counts.)
+            if((vehicle || feet_y) && asset.size.y>0 &&
+               (low>asset.position.y+asset.size.y+(!vehicle && !asset.vehicle.definition.empty() ? 2.0F : .05F) || high<asset.position.y-.3F)) return false;
+#endif
 #ifdef OUTLAND_REPAIRS
             // Bound the otherwise infinitely tall post, prop and parked-car tests.
             if (vehicle && asset.size.y>0 && position.y>asset.position.y+asset.size.y+.05F &&
@@ -688,6 +759,10 @@ float WorldCollision::ground_height(
         if (std::abs(local_x) > building.size.x * .5F + foundation_margin || std::abs(local_z) > building.size.z * .5F + foundation_margin) continue;
         const float top = terrain::TerrainHeight::sample(building.position.x, building.position.z) + foundation;
         if (feet_y + step >= top) ground = std::max(ground, top);
+#ifdef OUTLAND_AIRTIME
+        // Come down on the roof, it holds you.
+        if (const float roof = roof_height(building, local_x); feet_y + step >= roof) ground = std::max(ground, roof);
+#endif
     }
     any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
         // Anything model-backed can be stood on (road pieces, floor slabs), whatever its blocker flag.

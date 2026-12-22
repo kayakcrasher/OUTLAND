@@ -645,6 +645,19 @@ if(OUTLAND_REPAIRS)
     endif()
 endif()
 
+# Jumps, and no walls in empty air (docs/airtime-handoff.md).
+option(OUTLAND_AIRTIME "Cars fly off crests; nothing solid stands above, below or beside what is drawn" ON)
+if(OUTLAND_AIRTIME)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleSystem.cpp src/world/physics/WorldCollision.cpp src/world/roads/HighwayNetwork.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_AIRTIME=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_airtime_tests tests/unit/airtime/test_airtime.cpp)
+        target_link_libraries(outland_airtime_tests PRIVATE outland_render)
+        target_compile_options(outland_airtime_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_airtime_tests COMMAND outland_airtime_tests)
+        set_tests_properties(outland_airtime_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Freight yards' and truck depot's driveways.
 option(OUTLAND_DRIVEWAYS "Level, kerb-free ways in to the truckers' lots" ON)
 if(OUTLAND_DRIVEWAYS)

@@ -1933,7 +1933,12 @@ void Renderer::run() {
         if(verda_region.coastal_layout())
             for(const auto& r:world::boat_ramps::ramps)
                 if(r.on(p,.3F)) return std::max(r.surface(r.to_local(p).z),world::terrain::TerrainHeight::sample(p.x,p.z));
+#ifdef OUTLAND_AIRTIME
+        // (Up in the air it can come down on a roof.)
+        if(!garage_here || !garage_site.over(p,1.5F)) return world::physics::WorldCollision::rooftop(p,from,verda_region);
+#else
         if(!garage_here || !garage_site.over(p,1.5F)) return std::numeric_limits<float>::quiet_NaN();
+#endif
         return world::physics::WorldCollision::ground_height({p.x,from,p.z},from,verda_region,1.0F);
     });
     // Off the roads and paved ground (the towns' and yards' level pads count as paved): rough.
@@ -7031,6 +7036,16 @@ void Renderer::run() {
             ;
         const double cars_t0=GetTime();
         vehicle_dirty|=vehicles.update(dt,driving_input,verda_region,{player.position.x,player.position.y-1,player.position.z},vehicle_paused);
+#ifdef OUTLAND_AIRTIME
+        // Jumped into the sea: out of the car and swimming; the car is back where it took off.
+        if(vehicles.events().sank) {
+            const Vector3 at=vehicles.events().sank_at;
+            player.position={at.x,world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth+1,at.z};
+            player.vertical_velocity=0;player.grounded=true;vehicle_renderer.reset_camera();
+            gun_audio.land(8);haptics.land(8);vehicle_dirty=true;
+            interaction_message="Splash! Swim ashore - your car was pulled out where it took off";interaction_remaining=6;
+        }
+#endif
         if(vehicles.events().crash>0) {gun_audio.crash(vehicles.events().crash);haptics.crash(vehicles.events().crash);}
         // Stuck (off a bridge, in a ditch, wedged on a bank, a rig that can't climb out): after a
         // few seconds of the pedal down and no way on, RELOAD / R puts it back on the nearest road,
