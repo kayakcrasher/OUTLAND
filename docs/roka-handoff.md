@@ -1,6 +1,6 @@
 # Roka: the industrial city, built
 
-Roka is described everywhere as Verda's industrial city, but on the map its works were two gutted halls and a hangar on grass, and the first thing the highway met was two empty car parks. `OUTLAND_ROKA` (off by default) adds the industry when the shipped map loads. The map file is not changed.
+Roka is described everywhere as Verda's industrial city, but on the map its works were two gutted halls and a hangar on grass, and the first thing the highway met was two empty car parks. `OUTLAND_ROKA` (on by default; `-DOUTLAND_ROKA=OFF` leaves the city as it was) adds the industry when the shipped map loads. The map file is not changed.
 
 ## Status
 
@@ -87,7 +87,6 @@ Results for the works and the night lights, on this code merged with `main` at b
 
 ## Open questions for the maintainer
 
-- Turn `OUTLAND_ROKA` on by default?
 - Is `PLACO DE LA LABORISTOJ` right for the sign? `docs/cities.md` and the current sign disagree.
 - `BASBALEJO DE ROKA` only says what it is. Should the ground have a proper name?
 - The three works have plain trade names. Should they have proper ones?

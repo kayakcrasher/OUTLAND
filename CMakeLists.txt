@@ -646,7 +646,7 @@ if(OUTLAND_GRADE)
 endif()
 
 # Roka's industrial landmarks.
-option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" OFF)
+option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" ON)
 if(OUTLAND_ROKA)
     set_property(SOURCE src/engine/render/Renderer.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ROKA=1)
     target_sources(outland_render PRIVATE src/world/roka/Works.cpp src/world/roka/Park.cpp src/game/roka/Air.cpp src/game/roka/Night.cpp)
