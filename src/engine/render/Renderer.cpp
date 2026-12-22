@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Highlands.hpp"
+#endif
 #ifdef OUTLAND_CROPS
 #include "outland/world/crops/Crops.hpp"
 #endif
@@ -751,6 +754,12 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
+#endif
+#ifdef OUTLAND_HIGHLANDS
+        if (loaded) {
+            const auto laid=world::highlands::install(verda_region);
+            TraceLog(LOG_INFO,"Highlands: %d road pieces, %d trees, %d rocks, %d homes, %d props, %d cars",laid.roads,laid.trees,laid.rocks,laid.homes,laid.props,laid.cars);
+        }
 #endif
 #ifdef OUTLAND_CROPS
         if (loaded) world::crops::install(verda_region);

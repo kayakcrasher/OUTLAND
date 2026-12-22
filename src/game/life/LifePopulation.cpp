@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Tracks.hpp"
+#endif
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/life/WalkingMan.hpp"
 #include "outland/characters/CharacterRegistry.hpp"
@@ -109,6 +112,11 @@ std::size_t nearest_town(const std::vector<world::Settlement>& settlements,Vecto
     // ...and its country round about, Fajrejo too (world::county).
     if(world::terrain::TerrainHeight::coastal_layout() && (world::mountain::near(position.x,position.z,40) || world::county::near(position.x,position.z,25)))
         for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#ifdef OUTLAND_HIGHLANDS
+    // ...and the highlands past them (world::highlands).
+    if(world::terrain::TerrainHeight::coastal_layout() && world::highlands::near(position.x,position.z,25))
+        for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#endif
     std::size_t home_town=0;float best=std::numeric_limits<float>::max();
     for(std::size_t t=0;t<settlements.size();++t) {
         const float d=flat_distance(position,settlements[t].center);

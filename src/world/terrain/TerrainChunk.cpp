@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Land.hpp"
+#endif
 #ifdef OUTLAND_DRIVEWAYS
 #include "outland/world/driveways/Driveways.hpp"
 #endif
@@ -186,7 +189,11 @@ void TerrainChunk::build() {
         const float y=h(x,z);
         if(TerrainHeight::coastal_layout() && y>layout::sea_level+6) {
             const float px=origin_x+x*step,pz=origin_z+z*step;
+#ifdef OUTLAND_HIGHLANDS
+            if(mountain::massif(px,pz)<6 && !(highlands::in_box(px,pz) && highlands::massif(px,pz)>=6)) return natural;
+#else
             if(mountain::massif(px,pz)<6) return natural;
+#endif
             const float steep=std::hypot(h(x+1,z)-h(x-1,z),h(x,z+1)-h(x,z-1))/(2*step);
             const auto smooth=[](float v){v=std::clamp(v,0.0F,1.0F);return v*v*(3-2*v);};
             const Color high=ColorLerp(natural,scree,smooth((y-200)/70)*.8F);

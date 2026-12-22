@@ -687,6 +687,20 @@ if(OUTLAND_PAVEMENTS)
     endif()
 endif()
 
+# The north-west highlands: new land past Sovaĝa Monto, its dirt roads and beach.
+option(OUTLAND_HIGHLANDS "A second mountain range, dirt roads and a beach on the island's north-west" ON)
+if(OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp src/world/terrain/TerrainWorld.cpp src/world/terrain/TerrainChunk.cpp src/game/culture/Signage.cpp src/game/life/LifePopulation.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HIGHLANDS=1)
+    target_sources(outland_render PRIVATE src/world/highlands/Highlands.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_highlands_tests tests/unit/highlands/test_highlands.cpp)
+        target_link_libraries(outland_highlands_tests PRIVATE outland_render)
+        target_compile_options(outland_highlands_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_highlands_tests COMMAND outland_highlands_tests)
+        set_tests_properties(outland_highlands_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Roka's industrial landmarks.
 option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" ON)
 if(OUTLAND_ROKA)
