@@ -27,5 +27,5 @@ The step between 0.4.0 and 0.5.0. A pre-release: play it, and tell us what break
 
 ## Before you install
 - **Android:** uninstall the older OUTLAND first. Each build is signed with its own key, so it will not install over another. **Uninstalling deletes your saves.**
-- Tested by 178 automated tests on a computer. Not yet played through on a phone.
+- Tested by 179 automated tests on a computer. Not yet played through on a phone.
 - Known bugs: `docs/BUGS.md`.
