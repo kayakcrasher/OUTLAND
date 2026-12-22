@@ -283,6 +283,7 @@ add_library(
     src/game/lan/LanPlay.cpp
     src/game/lan/SquadRevive.cpp
     src/world/sky/DayNight.cpp
+    src/world/street_furniture/Furniture.cpp
     src/world/assets/VerdanArchitecture.cpp
     src/world/assets/VerdanProps.cpp
     src/world/terrain/TerrainHeight.cpp
@@ -732,6 +733,22 @@ if(OUTLAND_SIDEWALKS)
         target_compile_options(outland_sidewalks_tests PRIVATE -UNDEBUG)
         add_test(NAME outland_sidewalks_tests COMMAND outland_sidewalks_tests)
         set_tests_properties(outland_sidewalks_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Verda's own street lamps, bus shelters and stop signs.
+option(OUTLAND_STREET_FURNITURE "Swap the downloaded lamps and bus stops for Verda's own" ON)
+if(OUTLAND_STREET_FURNITURE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/build/PlayerBuilds.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_STREET_FURNITURE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_street_furniture_tests tests/unit/street_furniture/test_furniture.cpp)
+        target_link_libraries(outland_street_furniture_tests PRIVATE outland_render)
+        target_compile_options(outland_street_furniture_tests PRIVATE -UNDEBUG)
+        if(OUTLAND_QUAY)
+            target_compile_definitions(outland_street_furniture_tests PRIVATE OUTLAND_QUAY=1)
+        endif()
+        add_test(NAME outland_street_furniture_tests COMMAND outland_street_furniture_tests)
+        set_tests_properties(outland_street_furniture_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 
