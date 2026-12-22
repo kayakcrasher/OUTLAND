@@ -1,3 +1,6 @@
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/world/terrain/TerrainChunk.hpp"
 
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -69,6 +72,17 @@ void TerrainChunk::pave(const VerdaRegion& region) {
             if(road.width<=0 || std::hypot(road.end.x-road.start.x,road.end.z-road.start.z)<.001F) continue;
             strips.push_back({{road.start.x,road.start.z},{road.end.x,road.end.z},road.width*.5F});
         }
+#ifdef OUTLAND_DRIVEWAYS
+    // The freight yards' driveways, wider toward the highway than the road under them.
+    for(const auto& yard:layout::freight_yards) {
+        const auto cut=driveways::yard_cut(yard);
+        constexpr int pieces=5;
+        for(int i=0;i<pieces;++i) {
+            const auto a=cut.at(cut.length*i/pieces,0),b=cut.at(cut.length*(i+1)/pieces,0);
+            strips.push_back({{a.x,a.z},{b.x,b.z},cut.half_at(cut.length*(i+1)/pieces)});
+        }
+    }
+#endif
     pave(std::move(strips));
 }
 std::uint64_t TerrainChunk::paving_revision() { return paving().revision; }

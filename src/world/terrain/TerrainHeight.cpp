@@ -4,6 +4,9 @@
 #ifdef OUTLAND_GRADE
 #include "outland/world/grade/Grade.hpp"
 #endif
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Highways.hpp"
@@ -194,6 +197,17 @@ float TerrainHeight::sample(
 }
 
 float TerrainHeight::generated(
+    const float world_x,
+    const float world_z
+) {
+#ifdef OUTLAND_DRIVEWAYS
+    // The freight yards' lots and driveways, between the highways' roadbeds and the yards' pads.
+    if (coastal_enabled) return driveways::graded(world_x, world_z, &TerrainHeight::bedded);
+#endif
+    return bedded(world_x, world_z);
+}
+
+float TerrainHeight::bedded(
     const float world_x,
     const float world_z
 ) {

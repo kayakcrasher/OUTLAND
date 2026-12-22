@@ -1,4 +1,7 @@
 #ifdef OUTLAND_WORKSHOP
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Lamps.hpp"
+#endif
 #include "outland/game/workshop/Shop.hpp"
 #endif
 #ifdef OUTLAND_PARISH
@@ -736,6 +739,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_QUAY
         if (loaded) world::quay::install(verda_region);
+#endif
+#ifdef OUTLAND_DRIVEWAYS
+        if (loaded) world::driveways::install(verda_region);
 #endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}

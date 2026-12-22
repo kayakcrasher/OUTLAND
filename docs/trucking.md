@@ -25,6 +25,7 @@ ramps, the quay and the berth), `dev::build_verda_towns` (`cargo_terminal()`, `f
   to unload, and head back out the way you came. Containers stand beyond the loop.
   Deliveries to those towns are dropped there, not in the town's streets
   (`dev::freight_yards`, marker `freight_yard_<town>`).
+  Their driveways, and the depot's: [driveways.md](driveways.md).
 - **Verda City's avenue.** The east-west boulevard (z = 0) that carries the Roka and Porto Luma
   highways into town stays 16 m wide right through the west and east suburbs, instead of
   narrowing to a 10 m suburban street. Its lamps, benches, trees and parked cars stand back with

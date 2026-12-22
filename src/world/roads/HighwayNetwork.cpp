@@ -1,3 +1,6 @@
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -322,6 +325,28 @@ void Network::build(const VerdaRegion& region) {
     islands();
     guardrails(region);
     drive_ins(region);
+#ifdef OUTLAND_DRIVEWAYS
+    // The freight yards' and the depot's (where the map has them).
+    const auto cut_in = [&](const driveways::Cut& cut, bool street) {
+        for (const auto& town : region.settlements())
+            for (const auto& asset : town.assets) {
+                if (!asset.model_path.ends_with("ground/parking_lot_68.glb")) continue;
+                const auto inside = [&](float across) {   // the inner end, on this lot, in from its pavement
+                    const auto p = cut.at(0, across);
+                    const float a = asset.rotation_y * DEG2RAD, dx = p.x - asset.position.x, dz = p.z - asset.position.z;
+                    return std::abs(dx * std::cos(a) - dz * std::sin(a)) < driveways::lot_half + .1F &&
+                           std::abs(dx * std::sin(a) + dz * std::cos(a)) < driveways::lot_half + .1F;
+                };
+                if (!inside(-cut.half) || !inside(cut.half)) continue;
+                aprons_.push_back({cut.at(0, -cut.half), cut.at(0, cut.half), cut.at(cut.length, -cut.road_half), cut.at(cut.length, cut.road_half),
+                                   asset.position.y + driveways::lot_top, 0, driveways::kerb, .09F, street});
+                return;
+            }
+    };
+    for (const auto& yard : layout::freight_yards) cut_in(driveways::yard_cut(yard), false);
+    for (const auto& cut : driveways::depot_cuts) cut_in(cut, true);
+    for (const auto& rest : rest_areas()) for (const auto& cut : driveways::rest_cuts(rest)) cut_in(cut, true);
+#endif
 }
 
 // Each drive-in's apron: its lot's front (local -z: it faces the road) out to the nearest road's
@@ -371,10 +396,12 @@ void Network::drive_ins(const VerdaRegion& region) {
 
 bool Network::on_apron(float x, float z) const {
     for (const auto& a : aprons_) {
-        // (A parallelogram: from the lot's front edge to the road's.)
-        const Vector2 o{a.lot_left.x, a.lot_left.z}, e1 = sub({a.lot_right.x, a.lot_right.z}, o), e2 = sub({a.road_left.x, a.road_left.z}, o);
-        const Vector2 q = sub({x, z}, o);
-        const float u = dot(q, e1) / dot(e1, e1), v = dot(q, e2) / dot(e2, e2);
+        // (From the lot's front edge straight out to the road's, wider there if it flares.)
+        const Vector2 o{(a.lot_left.x + a.lot_right.x) * .5F, (a.lot_left.z + a.lot_right.z) * .5F};
+        const Vector2 e1 = sub({a.lot_right.x, a.lot_right.z}, {a.lot_left.x, a.lot_left.z}), road = sub({a.road_right.x, a.road_right.z}, {a.road_left.x, a.road_left.z});
+        const Vector2 e2 = sub({(a.road_left.x + a.road_right.x) * .5F, (a.road_left.z + a.road_right.z) * .5F}, o), q = sub({x, z}, o);
+        const float v = dot(q, e2) / dot(e2, e2), lot = len(e1);
+        const float u = dot(q, e1) / (lot * (lot + (len(road) - lot) * std::clamp(v, 0.0F, 1.0F))) + .5F;
         if (u >= -.02F && u <= 1.02F && v >= -.05F && v <= 1.05F) return true;
     }
     return false;
