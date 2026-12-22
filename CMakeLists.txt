@@ -532,7 +532,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Market Street Creator modules and residents.
-option(OUTLAND_ARCADE "Market Street buildings and residents" OFF)
+option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
 if(OUTLAND_ARCADE)
     set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorController.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ARCADE=1)
     if(OUTLAND_BUILD_TESTS AND OUTLAND_DEV_TOOLS)
