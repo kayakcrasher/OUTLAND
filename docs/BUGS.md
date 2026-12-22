@@ -185,6 +185,53 @@ commit hash.
     of the three benches.
 - **Status:** fixed (Claude, branch `claude/funny-allen-n353ah`)
 
+### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
+- **Severity:** major
+- **What happens:** The fishing district is a row of near-identical shops you can't go into.
+  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
+  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
+    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
+  - The terrace models are exterior shells: you can't walk into any of the shops.
+- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
+  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
+- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
+  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
+  homes in the flats above (island life houses people there). Purpose markers and placements:
+  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
+  (staffed counters).
+- **Status:** open
+
+### BUG-019 — Fishing: fish caught "for no reason", the rod should be equipped like a gun, fish from a boat
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** fishing (`game::fishing`, `docs/fishing.md`), touch controls, boats
+- **Severity:** major
+- **What happens:**
+  - **Fish caught by themselves:** with the rod out, fish get caught without the player meaning to.
+    Checked on desktop (Xvfb, `OUTLAND_DEV_FISH=1` on the Suda quay, no input for several minutes): nothing
+    happens, so the rod doesn't fish on its own. The likely cause is on touch: the right-hand FIRE button
+    sits in the look area, and a thumb dragging on FIRE counts as both FIRE and look
+    (`src/input/InputSystem.cpp`, `Control::Fire`: "the thumb on FIRE steers the sights as it slides").
+    Turning to face the water with the rod out winds up and casts; a later swipe strikes the bite; holding
+    to look reels it in.
+  - **Taking the rod out:** today you must stand at a quay's or beach's edge facing open water and press USE.
+    Player: "You need to be able to equip the fishing pole like a gun and be able to use it."
+  - **From a boat:** it exists (stop the boat clear of land, USE; `docs/fishing.md`) but the player didn't
+    find it. Player: "You need to be able to fish from your boat too."
+- **Expected:** The rod is a slot in the GUN cycle once you own one: select it and it's in your hands, on
+  foot or on your own boat. FIRE (on touch, a dedicated CAST button that doesn't double as look) winds up
+  and casts where you look; a cast onto dry ground says so. No catch without a deliberate strike and reel.
+- **Notes:** Fishing session: `src/game/fishing/Fishing.cpp`; wiring and boat fishing in
+  `src/engine/render/Renderer.cpp` (`fishing.update`, `boat_fish`); touch layout `src/input/TouchHUD.cpp`
+  (the boat already has a ROD/HELM button). Weapons are a guns-only system (`WeaponId`, 18 guns), so the
+  rod is better as an extra slot in the cycle than as a 19th gun.
+- **Status:** open
+
 ## Fixed
 
 The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
