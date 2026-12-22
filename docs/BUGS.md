@@ -133,7 +133,31 @@ commit hash.
   Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
   touch-up).
 - **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
-- **Status:** in progress
+- **Status:** in progress (`claude/funny-wozniak-q3e1ee`, see the team board)
+
+### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
+- **Severity:** major
+- **What happens:** The fishing district is a row of near-identical shops you can't go into.
+  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
+  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
+    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
+  - The terrace models are exterior shells: you can't walk into any of the shops.
+- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
+  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
+- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
+  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
+  homes in the flats above (island life houses people there). Purpose markers and placements:
+  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
+  (staffed counters).
+- **Status:** open
+
+## Fixed
+
+The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
 
 ### BUG-017 — La Levita's Sudorienta station: waiting NPCs jump about, and lots of texture glitches
 - **Reported:** 2026-12-22
@@ -183,27 +207,7 @@ commit hash.
     picker). After pics: `bug-reports/pics/bug-017-after-far-board.png`, `bug-017-after-board-view.png`.
   - **Sunk into a bench:** riders' spots along the platform could land on a bench; they now step clear
     of the three benches.
-- **Status:** fixed (Claude, branch `claude/funny-allen-n353ah`)
-
-### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
-- **Reported:** 2026-12-22
-- **Version:** Android APK built from `main` at 7130351
-- **Platform:** Android
-- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
-- **Severity:** major
-- **What happens:** The fishing district is a row of near-identical shops you can't go into.
-  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
-  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
-    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
-  - The terrace models are exterior shells: you can't walk into any of the shops.
-- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
-  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
-- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
-  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
-  homes in the flats above (island life houses people there). Purpose markers and placements:
-  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
-  (staffed counters).
-- **Status:** open
+- **Status:** fixed (88827ca, on main via PR 15)
 
 ### BUG-019 — Fishing: fish caught "for no reason", the rod should be equipped like a gun, fish from a boat
 - **Reported:** 2026-12-22
@@ -246,11 +250,7 @@ commit hash.
     dinghy at sea, Q alone put the rod over the side, the cast landed in the open sea and a barracuda bit.
     Pics: `bug-reports/pics/bug-019-rod-landed.png`, `bug-019-rod-on-boat.png`.
   - Not checked: on a real touch screen (the CAST button), and a controller.
-- **Status:** fixed (Claude, branch `claude/funny-allen-n353ah`); needs a playtest on a phone
-
-## Fixed
-
-The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
+- **Status:** fixed (677ff06, on main via PR 19); needs a playtest on a phone (the CAST button)
 
 ### BUG-001 — Moored fishing boats look crude and unfinished
 - **Reported:** 2026-12-16
