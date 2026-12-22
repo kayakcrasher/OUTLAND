@@ -28,7 +28,6 @@ your own branch: it would clash with everyone else's posts.
 | Branch | Topic | Files | Since |
 |---|---|---|---|
 | `claude/funny-allen-n353ah` | Suda Haveno fishing district (BUG-018): Kajstrato's 24 identical, unenterable shops to Codex's Market Street modules with varied, staffed shops; the bug log | src/dev/VerdaWorldKit.cpp (suda_harbour), maps/verda_world.map (Kajstrato lines), docs/BUGS.md, docs/haveno-de-suda.md | 2026-12-22 |
-| `claude/funny-wozniak-q3e1ee` | Invisible barriers and vehicle jumps (BUG-016): height-aware collision, better air off crests. Rural homestead pack is paused, no files made | world/physics/WorldCollision.cpp, world/roads/HighwayNetwork.cpp, game/vehicles/VehicleSystem.cpp | 2026-12-22 |
 | `claude/happy-mayer-l7w0db` | Roka, streets, the north-west highlands, this board | `world/{roka,pavements,crops,driveways,highlands}/`, terrain hooks | 2026-12-22 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
