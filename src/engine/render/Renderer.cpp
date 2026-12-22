@@ -7,6 +7,11 @@
 #ifdef OUTLAND_QUAY
 #include "outland/world/quay/Approach.hpp"
 #endif
+#ifdef OUTLAND_ROKA
+#include "outland/game/roka/Air.hpp"
+#include "outland/game/roka/Night.hpp"
+#include "outland/world/roka/Works.hpp"
+#endif
 #ifdef OUTLAND_REPAIRS
 #include "outland/game/repairs/Jukebox.hpp"
 #endif
@@ -725,6 +730,9 @@ void Renderer::run() {
 #ifdef OUTLAND_QUAY
         if (loaded) world::quay::install(verda_region);
 #endif
+#ifdef OUTLAND_ROKA
+        if (loaded) world::roka::install(verda_region);
+#endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
@@ -1360,6 +1368,11 @@ void Renderer::run() {
     std::vector<QueuedCrime> crimes;
     std::vector<game::ai::BotTracer> police_tracers;
     std::vector<world::sky::LightSource> scene_lights;
+#ifdef OUTLAND_ROKA
+    bool roka_works=false;   // the works stand on this map: smoke, glow and skyline (game::roka)
+    game::roka::NightLights roka_lights;
+    const game::roka::NightLights::Models roka_model=[&](const std::string& path){return get_world_asset_model(path,character_registry);};
+#endif
     std::size_t lit_asset_count=static_cast<std::size_t>(-1);
     game::sound::SoundBus sound_bus; // every noise on Verda this session, heard by bots, NPCs and residents
     double match_time=0;
@@ -10678,6 +10691,9 @@ void Renderer::run() {
         {
             std::size_t assets=0;
             for(const auto& settlement:verda_region.settlements()) assets+=settlement.assets.size();
+#ifdef OUTLAND_ROKA
+            if(assets!=lit_asset_count) {roka_works=world::roka::installed(verda_region);roka_lights.rebuild(verda_region);}
+#endif
             if(assets!=lit_asset_count) {scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;}
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
@@ -10834,9 +10850,15 @@ void Renderer::run() {
         // High in the drop everything is far away: a farther near plane keeps the depth buffer
         // precise enough that roads do not flicker through the ground below.
 #ifdef OUTLAND_CITYFIX
+#ifdef OUTLAND_ROKA
+        const double usual_near=roka_works ? game::roka::near_plane(camera.position.x,camera.position.z,
+            !player.third_person || ads_view_blend>0 || scoped,RL_CULL_DISTANCE_NEAR) : RL_CULL_DISTANCE_NEAR;
+#else
+        const double usual_near=RL_CULL_DISTANCE_NEAR;
+#endif
         const double scene_near=cityfix::near_plane(camera.position.x,camera.position.z,
             !player.third_person || ads_view_blend>0 || scoped,
-            dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed,RL_CULL_DISTANCE_NEAR);
+            dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed,usual_near);
         rlSetClipPlanes(scene_near,RL_CULL_DISTANCE_FAR);
 #else
         rlSetClipPlanes(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed ? .6 : RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
@@ -12322,7 +12344,13 @@ void Renderer::run() {
             if(zone.next_radius<zone.radius-1) game::draw_next_circle(zone.next_center,zone.next_radius,camera.position,static_cast<float>(GetTime()));
         }
         if(perf.enabled()) perf.mark(FrameStage::Characters,GetTime());
+#ifdef OUTLAND_ROKA
+        if(roka_works) roka_lights.draw_fittings(camera.position);
+#endif
         render::shading_end();
+#ifdef OUTLAND_ROKA
+        if(roka_works) game::roka::draw_air(camera.position,sky,static_cast<float>(GetTime()),draw_reach);
+#endif
         EndMode3D();
 
         // Night: darken everything drawn so far, then add what shines (lamps, fires, headlights,
@@ -12333,8 +12361,14 @@ void Renderer::run() {
             EndBlendMode();
         }
         BeginMode3D(camera);
+#ifdef OUTLAND_ROKA
+        if(roka_works) roka_lights.draw(camera.position,view,sky,static_cast<float>(GetTime()),settings.graphics==game::GameSettings::Graphics::Fast,roka_model);
+#endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
+#ifdef OUTLAND_ROKA
+        if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
+#endif
         if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky);
         render::draw_signals(island_life.signals(),island_life.signal_clock(),camera.position,true);
         if(services.active()) game::services::draw_light_bars(services,vehicles,camera.position,static_cast<float>(GetTime()));

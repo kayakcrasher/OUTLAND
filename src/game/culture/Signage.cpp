@@ -1,6 +1,9 @@
 #ifdef OUTLAND_PARISH
 #include "outland/game/parish/Parish.hpp"
 #endif
+#ifdef OUTLAND_ROKA
+#include "outland/world/roka/Works.hpp"
+#endif
 #include "outland/game/culture/Signage.hpp"
 #include <cctype>
 #include "outland/world/Zones.hpp"
@@ -219,6 +222,11 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
             for (const auto& town : towns) for (const auto& asset : town.assets)
                 if (asset.model_path.ends_with("civic/hospital.glb") && flat(asset.position, place.door) < 30)
                     text = {"HOSPITALO DE VERDA", "URĜA HELPO · AMBULANCOJ"};
+#ifdef OUTLAND_ROKA
+        // Roka's works each go by what they make.
+        for (const auto& w : world::roka::workplaces())
+            if (place.building_id == w.id) text = {std::string(w.title), std::string(w.note)};
+#endif
         if (text.title.empty()) continue;
         const auto colours = look(place.kind, place.sealed);
         Sign sign;
@@ -384,6 +392,10 @@ void squares(const world::VerdaRegion& region, const life::Island& island, Signa
             sign.post = 1.0F;
             sign.position = {spot.x - face.x * 1.6F, base + 1.5F, spot.z - face.z * 1.6F};
             sign.front = {{"PLACO DE LA RESPUBLIKO", .3F}, {"FONDITA 1946", .18F}};
+#ifdef OUTLAND_ROKA
+            // Roka's is Placo de la Laboristoj (docs/cities.md).
+            if (towns[s].id == "west_roka" && world::roka::installed(region)) sign.front[0].text = "PLACO DE LA LABORISTOJ";
+#endif
             sign.back = sign.front;
             sign.max_width = 4.2F;
             sign.board = {40, 40, 40, 255}; sign.ink = {230, 200, 120, 255};
@@ -1186,6 +1198,26 @@ void neighbourhoods(const world::VerdaRegion& region, Signage& out) {
     }
 }
 
+#ifdef OUTLAND_ROKA
+// The works gate's board, over the road: the city's saying, a half each way.
+static void roka_gate(const world::VerdaRegion& region, Signage& out) {
+    if (!world::roka::installed(region)) return;
+    const auto board = [&](float side, const char* line) {
+        Sign sign;
+        sign.kind = SignKind::Notice;
+        sign.place = "roka_works_gate";
+        sign.position = {world::roka::centre_x + world::roka::gate_x + side * .36F, world::roka::pad() + world::roka::gate_board, world::roka::centre_z};
+        sign.yaw = side * 90;
+        sign.max_width = 12.4F;
+        sign.front = {{line, .85F}};
+        sign.board = {34, 36, 38, 255}; sign.ink = {238, 214, 150, 255};
+        out.signs.push_back(std::move(sign));
+    };
+    board(1, "ROKA FARAS ĜIN");
+    board(-1, "SOVAĜEJO TENAS ĜIN VIVA");
+}
+#endif
+
 Signage build_signage(const world::VerdaRegion& region, const life::Island& island) {
     Signage out;
     shopfronts(region, island, out);
@@ -1201,6 +1233,9 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     mountain_signs(region, out);
     county_signs(region, out);
     harbour_signs(region, out);
+#ifdef OUTLAND_ROKA
+    roka_gate(region, out);
+#endif
     // Roadside boards never stand in each other: a welcome or distance board within 14 m of a
     // highway sign, or of another welcome or distance board, is left out (the first one stays).
     {

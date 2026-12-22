@@ -614,6 +614,20 @@ if(OUTLAND_GRADE)
     endif()
 endif()
 
+# Roka's industrial landmarks.
+option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" OFF)
+if(OUTLAND_ROKA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ROKA=1)
+    target_sources(outland_render PRIVATE src/world/roka/Works.cpp src/game/roka/Air.cpp src/game/roka/Night.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_roka_tests tests/unit/roka/test_works.cpp)
+        target_link_libraries(outland_roka_tests PRIVATE outland_render)
+        target_compile_options(outland_roka_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_roka_tests COMMAND outland_roka_tests)
+        set_tests_properties(outland_roka_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Sidewalk infill on the shipped town layout.
 option(OUTLAND_SIDEWALKS "Install missing pavement runs" ON)
 if(OUTLAND_SIDEWALKS)
