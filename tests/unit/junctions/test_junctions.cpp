@@ -1,16 +1,48 @@
 #include "outland/engine/junctions/Bank.hpp"
 #include "outland/engine/junctions/Surface.hpp"
+#include "outland/engine/render/GeometryRecorder.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include <cassert>
+#include <vector>
 
 using namespace outland;
 using namespace engine::junctions;
 namespace hw=world::highways;
 
+namespace {
+// A bridge once came out as its last third: rlgl had emptied the full batch and started again, and
+// what was left looked like a whole recording. (Batches made up here: no window needed.)
+void overflow_is_noticed() {
+    using Recorder=engine::GeometryRecorder;
+    std::vector<float> uv(16,0.F);
+    rlVertexBuffer buffer{};
+    buffer.texcoords=uv.data();
+    std::vector<rlDrawCall> calls(RL_DEFAULT_BATCH_DRAWCALLS);
+    rlRenderBatch batch{};
+    batch.vertexBuffer=&buffer;
+    batch.draws=calls.data();
+    batch.drawCounter=2;
+    calls[0].vertexCount=Recorder::marker_vertices;
+    calls[1].vertexCount=26310;
+    const auto whole=[&](int vertices=Recorder::capacity) {return Recorder::whole(batch,vertices);};
+    assert(!whole());                       // no marker: emptied on the way
+    uv[0]=Recorder::marker_u;uv[1]=Recorder::marker_v;
+    assert(whole());
+    calls[1].vertexCount=Recorder::capacity;
+    assert(!whole() && whole(Recorder::capacity*2));
+    calls[1].vertexCount=26310;
+    batch.drawCounter=RL_DEFAULT_BATCH_DRAWCALLS;
+    assert(!whole());
+    batch.drawCounter=1;calls[0].vertexCount=0;
+    assert(!whole());                       // emptied, and nothing drawn since
+}
+}
+
 int main() {
+    overflow_is_noticed();
     world::VerdaRegion region(true);
     assert(creator::CreatorMapIO::load(region,"maps/verda_world.map"));
     const auto& network=hw::network(region);
@@ -37,11 +69,13 @@ int main() {
             assert(area>28.3F && area<28.45F);
         }
         assert(gaps==6);
+        std::size_t vertices=0;
         for (float side:{-1.F,1.F}) {
             assert(entrance(j,{j.at.x+side*outer*j.outward.x,y,j.at.z+side*outer*j.outward.z}));
             for (float lateral:{-1.F,1.F}) {
                 const auto bank=profile(j,side,lateral);
                 assert(bank.size()>2);
+                vertices+=(bank.size()-1)*(12*12+12+3*12)+2*12+24*12;   // as retaining() draws it
                 for (std::size_t i=1;i<bank.size();++i) {
                     const auto& row=bank[i].surface;
                     assert(std::abs(row.front().y-bank[i-1].surface.front().y)<.4F);
@@ -51,5 +85,7 @@ int main() {
                 }
             }
         }
+        // The banks are most of a bridge: they must leave room for the road, slab and rails.
+        assert(vertices<engine::GeometryRecorder::most/2);
     }
 }

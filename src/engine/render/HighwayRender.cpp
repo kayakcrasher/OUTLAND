@@ -259,8 +259,10 @@ void bridge(const hw::Interchange& x) {
             constexpr float cell = 1.0F;
             const float reach_in = 16;   // from the abutment toward the island
             const auto paved_at = [&](float t, float l) {
-                const Vector3 q = ring_point(side * t, l);
-                return Vector3{q.x, drawn_land_top(q.x, q.z) + .08F, q.z};
+                const Vector3 q = ring_point(side * t, l), way = ring_along(side * t);
+                float top = drawn_land_top(q.x, q.z) + .08F, over = 0;
+                if (hw::deck(q.x, q.z, over, &way)) top = std::min(top, over - .3F);   // inside the slab, not up through the road
+                return Vector3{q.x, top, q.z};
             };
             plain_or(0);
             rlBegin(RL_TRIANGLES);
@@ -529,62 +531,55 @@ void draw(const world::Road& road, const hw::RoadInfo& info, int begin, int end)
 }
 
 
-void draw_aprons(const std::vector<hw::Apron>& aprons, Vector3 camera, float reach) {
+void draw_apron(const hw::Apron& a) {
     auto& r = resources();
-    plain_or(r.plain.id);
+    plain_or(a.street ? 0 : r.plain.id);
     rlBegin(RL_TRIANGLES);
-    rlColor4ub(asphalt_tint.r, asphalt_tint.g, asphalt_tint.b, asphalt_tint.a);
+    const Color tint = a.street ? Color{76, 80, 77, 255} : asphalt_tint;   // (as world::geometry::road's)
+    rlColor4ub(tint.r, tint.g, tint.b, tint.a);
     rlNormal3f(0, 1, 0);
-    for (const auto& a : aprons) {
-        const Vector3 mid{(a.lot_left.x + a.road_right.x) * .5F, 0, (a.lot_left.z + a.road_right.z) * .5F};
-        if (std::hypot(mid.x - camera.x, mid.z - camera.z) > reach) continue;
-        const float width = std::hypot(a.lot_right.x - a.lot_left.x, a.lot_right.z - a.lot_left.z);
-        const float depth = std::hypot(a.road_left.x - a.lot_left.x, a.road_left.z - a.lot_left.z);
-        const int nu = std::max(1, static_cast<int>(std::ceil(width / 2))), nv = std::max(1, static_cast<int>(std::ceil(depth)));
-        // On the land, a little above it; at the lot's edge no lower than the lot's forecourt.
-        const auto at = [&](int i, int j) {
-            const float u = static_cast<float>(i) / nu, v = static_cast<float>(j) / nv;
-            const float x = a.lot_left.x + (a.lot_right.x - a.lot_left.x) * u + (a.road_left.x - a.lot_left.x) * v;
-            const float z = a.lot_left.z + (a.lot_right.z - a.lot_left.z) * u + (a.road_left.z - a.lot_left.z) * v;
-            const float land = world::terrain::TerrainHeight::sample(x, z) + .07F;
-            const float lot = a.lot_y + .04F + (land - a.lot_y - .04F) * v;
-            rlTexCoord2f(u * width / texture_across, v * depth / texture_along);
-            rlVertex3f(x, std::max(land, lot), z);
-        };
-        for (int i = 0; i < nu; ++i)
-            for (int j = 0; j < nv; ++j)
-                for (const bool flip : {false, true}) {   // (either way round)
-                    if (!flip) {at(i, j); at(i + 1, j + 1); at(i + 1, j); at(i, j); at(i, j + 1); at(i + 1, j + 1);}
-                    else {at(i, j); at(i + 1, j); at(i + 1, j + 1); at(i, j); at(i + 1, j + 1); at(i, j + 1);}
-                }
-    }
+    const float width = std::hypot(a.lot_right.x - a.lot_left.x, a.lot_right.z - a.lot_left.z);
+    const float depth = std::hypot((a.road_left.x + a.road_right.x - a.lot_left.x - a.lot_right.x) * .5F, (a.road_left.z + a.road_right.z - a.lot_left.z - a.lot_right.z) * .5F);
+    const int nu = std::max(1, static_cast<int>(std::ceil(width / 2))), nv = std::max(1, static_cast<int>(std::ceil(depth - .01F)));
+    // On the land, a little above it; at the lot's edge no lower than the lot's forecourt.
+    const auto at = [&](int i, int j) {
+        const float u = static_cast<float>(i) / nu, v = static_cast<float>(j) / nv;
+        const float x = Lerp(Lerp(a.lot_left.x, a.lot_right.x, u), Lerp(a.road_left.x, a.road_right.x, u), v);
+        const float z = Lerp(Lerp(a.lot_left.z, a.lot_right.z, u), Lerp(a.road_left.z, a.road_right.z, u), v);
+        const float land = world::terrain::TerrainHeight::sample(x, z) + a.lift;
+        const float lot = a.over <= 0 ? a.lot_y + .04F + (land - a.lot_y - .04F) * v : v * depth < a.over + .01F ? a.lot_y + .04F : land;
+        rlTexCoord2f(u * width / texture_across, v * depth / texture_along);
+        rlVertex3f(x, std::max(land, lot), z);
+    };
+    for (int i = 0; i < nu; ++i)
+        for (int j = 0; j < nv; ++j)
+            for (const bool flip : {false, true}) {   // (either way round)
+                if (!flip) {at(i, j); at(i + 1, j + 1); at(i + 1, j); at(i, j); at(i, j + 1); at(i + 1, j + 1);}
+                else {at(i, j); at(i + 1, j); at(i + 1, j + 1); at(i, j); at(i + 1, j + 1); at(i, j + 1);}
+            }
     rlEnd();
     plain_or(0);
-    // Each lot's concrete skirt: from its level down into the land, round its edge.
+    const float dl = std::hypot(a.road_left.x - a.lot_left.x, a.road_left.z - a.lot_left.z);
+    if (a.lot_depth <= 0 || dl < .01F) return;
+    // The lot's concrete skirt: from its level down into the land, round its edge.
     rlBegin(RL_TRIANGLES);
     const Color skirt{176, 172, 164, 255};
     rlColor4ub(skirt.r, skirt.g, skirt.b, 255);
-    for (const auto& a : aprons) {
-        const Vector3 mid{(a.lot_left.x + a.lot_right.x) * .5F, 0, (a.lot_left.z + a.lot_right.z) * .5F};
-        if (std::hypot(mid.x - camera.x, mid.z - camera.z) > reach) continue;
-        const float dl = std::hypot(a.road_left.x - a.lot_left.x, a.road_left.z - a.lot_left.z);
-        if (dl < .01F) continue;
-        const Vector3 back{-(a.road_left.x - a.lot_left.x) / dl * a.lot_depth, 0, -(a.road_left.z - a.lot_left.z) / dl * a.lot_depth};
-        const Vector3 corners[4]{a.lot_left, a.lot_right, Vector3Add(a.lot_right, back), Vector3Add(a.lot_left, back)};
-        for (int k = 0; k < 4; ++k) {
-            const Vector3 p = corners[k], q = corners[(k + 1) % 4];
-            const int n = std::max(1, static_cast<int>(std::ceil(std::hypot(q.x - p.x, q.z - p.z) / 2)));
-            for (int i = 0; i < n; ++i) {
-                const float t0 = static_cast<float>(i) / n, t1 = static_cast<float>(i + 1) / n;
-                const Vector3 u{p.x + (q.x - p.x) * t0, 0, p.z + (q.z - p.z) * t0}, w{p.x + (q.x - p.x) * t1, 0, p.z + (q.z - p.z) * t1};
-                const float top = a.lot_y + .02F;
-                const float bu = world::terrain::TerrainHeight::sample(u.x, u.z) - .3F, bw = world::terrain::TerrainHeight::sample(w.x, w.z) - .3F;
-                if (bu >= top && bw >= top) continue;
-                for (const bool flip : {false, true}) {
-                    const auto v = [](float x, float y, float z) { rlVertex3f(x, y, z); };
-                    if (!flip) {v(u.x, bu, u.z); v(w.x, bw, w.z); v(w.x, top, w.z); v(u.x, bu, u.z); v(w.x, top, w.z); v(u.x, top, u.z);}
-                    else {v(u.x, bu, u.z); v(w.x, top, w.z); v(w.x, bw, w.z); v(u.x, bu, u.z); v(u.x, top, u.z); v(w.x, top, w.z);}
-                }
+    const Vector3 back{-(a.road_left.x - a.lot_left.x) / dl * a.lot_depth, 0, -(a.road_left.z - a.lot_left.z) / dl * a.lot_depth};
+    const Vector3 corners[4]{a.lot_left, a.lot_right, Vector3Add(a.lot_right, back), Vector3Add(a.lot_left, back)};
+    for (int k = 0; k < 4; ++k) {
+        const Vector3 p = corners[k], q = corners[(k + 1) % 4];
+        const int n = std::max(1, static_cast<int>(std::ceil(std::hypot(q.x - p.x, q.z - p.z) / 2)));
+        for (int i = 0; i < n; ++i) {
+            const float t0 = static_cast<float>(i) / n, t1 = static_cast<float>(i + 1) / n;
+            const Vector3 u{p.x + (q.x - p.x) * t0, 0, p.z + (q.z - p.z) * t0}, w{p.x + (q.x - p.x) * t1, 0, p.z + (q.z - p.z) * t1};
+            const float top = a.lot_y + .02F;
+            const float bu = world::terrain::TerrainHeight::sample(u.x, u.z) - .3F, bw = world::terrain::TerrainHeight::sample(w.x, w.z) - .3F;
+            if (bu >= top && bw >= top) continue;
+            for (const bool flip : {false, true}) {
+                const auto v = [](float x, float y, float z) { rlVertex3f(x, y, z); };
+                if (!flip) {v(u.x, bu, u.z); v(w.x, bw, w.z); v(w.x, top, w.z); v(u.x, bu, u.z); v(w.x, top, w.z); v(u.x, top, u.z);}
+                else {v(u.x, bu, u.z); v(w.x, top, w.z); v(w.x, bw, w.z); v(u.x, bu, u.z); v(u.x, top, u.z); v(w.x, top, w.z);}
             }
         }
     }

@@ -1,3 +1,9 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Land.hpp"
+#endif
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/world/terrain/TerrainChunk.hpp"
 
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -69,6 +75,17 @@ void TerrainChunk::pave(const VerdaRegion& region) {
             if(road.width<=0 || std::hypot(road.end.x-road.start.x,road.end.z-road.start.z)<.001F) continue;
             strips.push_back({{road.start.x,road.start.z},{road.end.x,road.end.z},road.width*.5F});
         }
+#ifdef OUTLAND_DRIVEWAYS
+    // The freight yards' driveways, wider toward the highway than the road under them.
+    for(const auto& yard:layout::freight_yards) {
+        const auto cut=driveways::yard_cut(yard);
+        constexpr int pieces=5;
+        for(int i=0;i<pieces;++i) {
+            const auto a=cut.at(cut.length*i/pieces,0),b=cut.at(cut.length*(i+1)/pieces,0);
+            strips.push_back({{a.x,a.z},{b.x,b.z},cut.half_at(cut.length*(i+1)/pieces)});
+        }
+    }
+#endif
     pave(std::move(strips));
 }
 std::uint64_t TerrainChunk::paving_revision() { return paving().revision; }
@@ -172,7 +189,11 @@ void TerrainChunk::build() {
         const float y=h(x,z);
         if(TerrainHeight::coastal_layout() && y>layout::sea_level+6) {
             const float px=origin_x+x*step,pz=origin_z+z*step;
+#ifdef OUTLAND_HIGHLANDS
+            if(mountain::massif(px,pz)<6 && !(highlands::in_box(px,pz) && highlands::massif(px,pz)>=6)) return natural;
+#else
             if(mountain::massif(px,pz)<6) return natural;
+#endif
             const float steep=std::hypot(h(x+1,z)-h(x-1,z),h(x,z+1)-h(x,z-1))/(2*step);
             const auto smooth=[](float v){v=std::clamp(v,0.0F,1.0F);return v*v*(3-2*v);};
             const Color high=ColorLerp(natural,scree,smooth((y-200)/70)*.8F);

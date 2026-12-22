@@ -1,3 +1,15 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Highlands.hpp"
+#endif
+#ifdef OUTLAND_CROPS
+#include "outland/world/crops/Crops.hpp"
+#endif
+#ifdef OUTLAND_PAVEMENTS
+#include "outland/world/pavements/Pavements.hpp"
+#endif
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Lamps.hpp"
+#endif
 #ifdef OUTLAND_WORKSHOP
 #include "outland/game/workshop/Shop.hpp"
 #endif
@@ -737,8 +749,26 @@ void Renderer::run() {
 #ifdef OUTLAND_QUAY
         if (loaded) world::quay::install(verda_region);
 #endif
+#ifdef OUTLAND_DRIVEWAYS
+        if (loaded) world::driveways::install(verda_region);
+#endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
+#endif
+#ifdef OUTLAND_HIGHLANDS
+        if (loaded) {
+            const auto laid=world::highlands::install(verda_region);
+            TraceLog(LOG_INFO,"Highlands: %d road pieces, %d trees, %d rocks, %d homes, %d props, %d cars",laid.roads,laid.trees,laid.rocks,laid.homes,laid.props,laid.cars);
+        }
+#endif
+#ifdef OUTLAND_CROPS
+        if (loaded) world::crops::install(verda_region);
+#endif
+#ifdef OUTLAND_PAVEMENTS
+        if (loaded) {
+            const auto mended=world::pavements::install(verda_region);
+            TraceLog(LOG_INFO,"Pavements mended: %d laid, %d lifted, %d fences set back, %d lamps turned, %d moved, %d stood",mended.laid,mended.lifted,mended.fences,mended.turned,mended.moved,mended.stood);
+        }
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))

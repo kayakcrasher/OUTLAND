@@ -1,3 +1,6 @@
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/engine/render/StaticWorld.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/engine/render/HighwayRender.hpp"
@@ -55,7 +58,7 @@ std::map<std::pair<std::size_t, std::size_t>, unsigned> road_joints(const std::v
 }
 
 void StaticWorld::invalidate() {
-    buildings_.clear(); trees_.clear(); roads_.clear();
+    buildings_.clear(); trees_.clear(); roads_.clear(); aprons_.clear();
     indexed_ = false;
 }
 
@@ -80,6 +83,11 @@ void StaticWorld::index(const world::VerdaRegion& region) {
         }
         for (std::size_t r = 0; r < town.roads.size(); ++r) {
             const auto& road = town.roads[r];
+#ifdef OUTLAND_DRIVEWAYS
+            // (A freight yard's way in: its apron and the lot cover it.)
+            const Vector3 mid = Vector3Lerp(road.start, road.end, .3F);
+            if (world::driveways::stem(road.start, road.end) && world::highways::network(region).on_apron(mid.x, mid.z)) continue;
+#endif
             const int segments = world::geometry::road_segments(road);
             for (int begin = 0; begin < segments; begin += road_chunk) {
                 const int end = std::min(segments, begin + road_chunk);
@@ -138,7 +146,25 @@ void StaticWorld::draw(const world::VerdaRegion& region, Vector3 camera, const V
         }
         chunk.mesh->draw(true); ++draws_;
     }
-    highway::draw_aprons(highways.aprons(), camera, 340 * reach);
+    // The aprons, each recorded like a stretch of road (they lie on the land: many samples of it).
+    if (aprons_.size() != highways.aprons().size()) {aprons_.clear(); aprons_.resize(highways.aprons().size());}
+    for (std::size_t i = 0; i < aprons_.size(); ++i) {
+        const auto& apron = highways.aprons()[i];
+        auto& chunk = aprons_[i];
+        Vector3 centre = Vector3Lerp(apron.lot_left, apron.road_right, .5F);
+        centre.y = apron.lot_y;
+        const float radius = flat(apron.lot_left, apron.road_right) * .5F + apron.lot_depth + 4;
+        if (flat(centre, camera) > 340 * reach || !visible(centre, radius)) continue;
+        const auto draw_apron = [&] { highway::draw_apron(apron); };
+        if (chunk.failed || (!chunk.mesh && (budget <= 0 || lifted))) {draw_apron(); continue;}
+        if (!chunk.mesh) {
+            --budget;
+            chunk.mesh = std::make_unique<RecordedGeometry>();
+            chunk.failed = !recorder_.record(draw_apron, *chunk.mesh);
+            continue;
+        }
+        chunk.mesh->draw(true); ++draws_;
+    }
     rlDrawRenderBatchActive();
     render::shading_surface_end();
     if (lifted) { rlDrawRenderBatchActive(); rlPopMatrix(); }
