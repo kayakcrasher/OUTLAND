@@ -532,6 +532,21 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Verda City bank, express lifts and office facades.
+option(OUTLAND_BANKA "Banko de Verda and city offices" OFF)
+if(OUTLAND_BANKA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+                 src/world/physics/WorldCollision.cpp src/game/culture/Signage.cpp
+                 APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_BANKA=1)
+    target_sources(outland_render PRIVATE src/game/banka/Bank.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_banka_tests tests/unit/banka/test_bank.cpp)
+        target_link_libraries(outland_banka_tests PRIVATE outland_render)
+        add_test(NAME outland_banka_tests COMMAND outland_banka_tests)
+        set_tests_properties(outland_banka_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Workshop service and tuning.
 option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" ON)
 if(OUTLAND_WORKSHOP)
