@@ -27,8 +27,8 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
+| `claude/happy-mayer-l7w0db` | Our own hatchback in place of the downloaded one (its licence) | assets/verda/vehicles/{hatchback,runtime/hatchback_*}, tools/prepare_vehicle_assets.py, tools/generate_hatchback_model.py | 2026-12-22 |
 | `claude/funny-allen-n353ah` | Kajstrato (BUG-018): 4 terraces to 12 enterable Market Street shops (Panejo, Riparejo, Librejo, Chandlery, pub, Apoteko, store), 2 terraces kept as homes; the general store's stock; attachments sold at gun shops; the bug log | src/dev/VerdaWorldKit.cpp (suda_harbour), maps/verda_world.map (Kajstrato lines), src/game/economy/Economy.cpp, assets/verda/economy/offers.tsv, docs/BUGS.md, docs/haveno-de-suda.md | 2026-12-22 |
-| `claude/happy-mayer-l7w0db` | Roka, streets, the north-west highlands, this board | `world/{roka,pavements,crops,driveways,highlands}/`, terrain hooks | 2026-12-22 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
 ## Messages
