@@ -93,6 +93,21 @@ int main() {
     check(WorldCollision::mesh_vault_target({low_wall.x - .7F, low_wall.y + 1, low_wall.z}, low_wall.y, {1, 0, 0}, region, landing) &&
           landing.x > low_wall.x + .4F, "vault the low wall");
     check(!WorldCollision::mesh_vault_target({low_wall.x - .7F, low_wall.y + 1, low_wall.z + 5}, low_wall.y, {1, 0, 0}, region, landing), "no vault without an obstacle");
+    // Nor through a wall, whatever stands beside it (each thing near was once asked by itself, and any
+    // that was clear let you through all the others).
+    const auto vaults = [&](Vector3 base, float z) {
+        return WorldCollision::mesh_vault_target({base.x - .7F, base.y + 1, base.z + z}, base.y, {1, 0, 0}, region, landing);
+    };
+    place("assets/verda/industrial/shacks/Barrel.glb", 420, 403, 0);
+    place("assets/verda/industrial/shacks/Barrel.glb", 440, 403, 0);
+    const auto fence = place("assets/verda/industrial/shacks/Chainlink Fence.glb", 500, 400, 90);
+    place("assets/verda/industrial/shacks/Barrel.glb", 500, 403, 0);
+    WorldCollision::invalidate_index();
+    check(!through(fence, 0), "a fence blocks walking");
+    check(!vaults(closed_wall, 0), "no vault through a shut door");
+    check(!vaults(door_wall, 1.1F), "no vault through a wall");
+    check(!vaults(fence, 0), "no vault through a fence");
+    check(vaults(low_wall, 0), "the low wall is still climbed");
 
     // Bullets and sight pass through knocked-out windows and doorways, not walls.
     game::combat::CombatWorld combat(region);

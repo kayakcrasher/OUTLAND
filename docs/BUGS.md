@@ -134,6 +134,20 @@ commit hash.
 
 ## Fixed
 
+### BUG-020 — Jumping goes through walls
+- **Reported:** 2026-12-23
+- **Platform:** all
+- **Area:** everywhere (`WorldCollision::mesh_vault_target`)
+- **Severity:** major
+- **What happens:** "When the player hits jump, they can jump through walls."
+- **Notes:** JUMP at something waist-high climbs over it. The way over it was checked against each model
+  nearby by itself, so any one that was clear (a bin, a tree) let the player through all the others, and
+  house walls weren't checked at all. Tried at 49,874 places round everything on the map: 11,908 climbs
+  went through something solid before, none since; 1,645 climbs over low walls and in at windows remain.
+  Tall fences can't be jumped through any more either. Over a rooftop's parapet the player now falls
+  instead of landing on the street at once.
+- **Status:** fixed (2026-12-23), tests in `tests/integration/world/test_mesh_collision.cpp`
+
 The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
 
 ### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it

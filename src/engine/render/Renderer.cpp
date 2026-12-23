@@ -8274,18 +8274,16 @@ void Renderer::run() {
                 player.position.z =
                     vault_landing.z;
 
-                // Snap onto the ground (terrain or building floor) on the destination side.
-                player.position.y =
-                    world::physics::WorldCollision::ground_height(
-                        player.position,
-                        player.position.y - 1.0F,
-                        verda_region
-                    ) + 1.0F;
+                // Snap onto the ground (terrain or building floor) on the destination side; over
+                // a parapet, with nothing behind it, it's a fall.
+                const float landing_ground=world::physics::WorldCollision::ground_height(
+                    player.position,player.position.y-1.0F,verda_region);
+                player.grounded=player.position.y-1.0F-landing_ground<=0.6F;
+                if(player.grounded) player.position.y=landing_ground+1.0F;
 
                 // Cancel vertical jump velocity so vaulting
                 // does not immediately launch the player.
                 player.vertical_velocity = 0.0F;
-                player.grounded = true;
                 vaulted = true;
 #ifdef OUTLAND_STREETSCAPE
                 street_motion.start_climb(Vector3Subtract(position_before_move,{0,1,0}),Vector3Subtract(player.position,{0,1,0}));
