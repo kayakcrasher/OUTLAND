@@ -1,3 +1,6 @@
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include <cctype>
 #include "outland/game/economy/Economy.hpp"
 #include <algorithm>
@@ -76,6 +79,9 @@ void Economy::build(const std::vector<life::Place>& places) {
         name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
 #ifdef OUTLAND_REPAIRS
         if(place.id=="strando_tackle") {kind="fishing";name="Fiŝkaptado";}
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+        if(place.building_id==world::fora_haveno::shed_post) name="Boat repair shop";
 #endif
         shops_.push_back({place.id,name,kind,place.door,place.indoor ? place.interior : place.door});
         if(kind=="general" && chandlery(place,places)) {shops_.back().kind="fishing";shops_.back().name="Chandlery";}

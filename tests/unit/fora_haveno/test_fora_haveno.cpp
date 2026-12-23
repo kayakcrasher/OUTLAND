@@ -1,15 +1,19 @@
 // Fora Haveno, the far harbour: level ground and deep water, a dirt road the only way in, streets
 // with nothing standing in them, every door reached on foot, and a lighthouse to climb.
+#include "outland/characters/NpcSystem.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/culture/Signage.hpp"
 #include "outland/game/economy/Economy.hpp"
 #include "outland/game/life/LifePopulation.hpp"
+#include "outland/game/life/LifeSimulation.hpp"
+#include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/fora_haveno/ForaHaveno.hpp"
 #include "outland/world/fora_haveno/Light.hpp"
 #include "outland/world/fora_haveno/Town.hpp"
 #include "outland/world/highlands/Highlands.hpp"
 #include "outland/world/highlands/Tracks.hpp"
 #include "outland/world/pavements/Pavements.hpp"
+#include "outland/world/navigation/NavGrid.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/roads/RoadGraph.hpp"
@@ -18,6 +22,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <map>
 #include <set>
 
 using namespace outland::world;
@@ -85,7 +90,7 @@ int main() {
     const auto report = fora::install(region);
     std::printf("%d models, %d homes, %d shops, %d lamps, %d boats, %d trees, %d rocks, %d cars, %d missing; %d in the highlands\n", report.models, report.homes,
                 report.shops, report.lamps, report.boats, report.trees, report.rocks, report.cars, report.missing, wilds.trees);
-    check(report.missing == 0 && report.models > 90 && report.homes >= 24 && report.shops >= 7 && report.lamps > 25 && report.boats == 5, "what was built");
+    check(report.missing == 0 && report.models > 90 && report.homes >= 24 && report.shops >= 7 && report.lamps > 25 && report.boats == 6, "what was built");
     const auto towns = region.settlements().size();
     check(fora::install(region).models == 0 && region.settlements().size() == towns, "a second install");
     const auto& town = region.settlements().back();
@@ -151,7 +156,7 @@ int main() {
     // Buildings stand on their ground and clear of one another; trees and lamps clear of buildings.
     std::vector<const WorldAsset*> houses;
     for (const auto& a : town.assets) if (a.type == AssetType::House && a.model_path.find("lighthouse") == std::string::npos) houses.push_back(&a);
-    check(houses.size() == 24 - 1, "how many buildings", static_cast<float>(houses.size()));
+    check(houses.size() == 25, "how many buildings", static_cast<float>(houses.size()));
     const auto inside = [](const WorldAsset& a, Vector3 p, float margin) {
         const float r = a.rotation_y * DEG2RAD, dx = p.x - a.position.x, dz = p.z - a.position.z;
         return std::abs(dx * std::cos(r) - dz * std::sin(r)) < a.size.x * .5F + margin && std::abs(dx * std::sin(r) + dz * std::cos(r)) < a.size.z * .5F + margin;
@@ -171,7 +176,7 @@ int main() {
 
     // Boats float; the shore stones and trees are on the land.
     for (const auto& a : town.assets) {
-        if (a.model_path.find("trawler") != std::string::npos || a.model_path.find("rowing") != std::string::npos) check(land(a.position) < layout::sea_level - 3, "a boat aground", a.position.x, a.position.z);
+        if (a.model_path.find("trawler") != std::string::npos || a.model_path.find("rowing") != std::string::npos || a.model_path.find("towboat") != std::string::npos) check(land(a.position) < layout::sea_level - 3, "a boat aground", a.position.x, a.position.z);
         if (a.type == AssetType::Tree) check(std::abs(a.position.y - land(a.position)) < .1F, "a tree off the ground");
     }
 
@@ -186,7 +191,7 @@ int main() {
         // (The chapel's door has one leaf open, on the right going in; the fish market's aisle is
         // open at the ends, not between its stalls.)
         const float r = m.rotation_y * DEG2RAD;
-        const bool church = m.purpose == BuildingPurpose::Church, market = fora::local(m.position.x, m.position.z).y < fora::quay_deep;
+        const bool church = m.purpose == BuildingPurpose::Church, market = m.purpose == BuildingPurpose::Shop && fora::local(m.position.x, m.position.z).y < fora::quay_deep;
         const auto from = [&](float right, float out) { return Vector3{m.position.x - std::sin(r) * out + std::cos(r) * right, m.position.y + .4F, m.position.z - std::cos(r) * out - std::sin(r) * right}; };
         Vector3 p = floor_at(market ? from(-15, 0) : from(church ? .5F : 0, church ? 8.0F : 7.0F));
         if (church) walk(region, p, from(.5F, 0));
@@ -266,6 +271,73 @@ int main() {
         check(here >= 1 && here <= island.places[i].home_capacity, "a crowded house", static_cast<float>(here));
     }
     std::printf("%d to %d people to a home\n", least, most);
+    // The two families: one name over the tackle shop, the repair shed and the towboat, with nobody
+    // else at work there; another at the lighthouse, where someone has the watch all night.
+    {
+        using outland::game::life::Occupation;
+        const auto place = [&](const char* name) {
+            for (std::size_t i = 0; i < island.places.size(); ++i) if (island.places[i].building_id == name) return static_cast<int>(i);
+            check(false, name);
+            return -1;
+        };
+        const int shop = place(fora::tackle_post), flat_above = place(fora::tackle_home), shed = place(fora::shed_post), berth = place(fora::towboat_post);
+        const int light = place(fora::lighthouse_post), house = place(fora::keepers_home);
+        std::set<std::string> trade, keepers;
+        std::map<int, int> at_work;
+        int trade_people = 0, keeper_people = 0;
+        for (const auto& r : island.residents) {
+            const bool family = r.home == shop || r.home == flat_above, keeper = r.home == house;
+            if (family) {trade.insert(r.family_name); ++trade_people; check(r.work == shop || r.work == shed || r.work == berth, "one of the family works elsewhere");}
+            if (keeper) {keepers.insert(r.family_name); ++keeper_people; check(r.work == light || r.occupation == Occupation::Retired, "a keeper works elsewhere");}
+            if (r.work == shop || r.work == shed || r.work == berth) {check(family, "a stranger in the family's trade"); ++at_work[r.work];}
+            if (r.work == light) {check(keeper && r.occupation == Occupation::LighthouseKeeper, "a stranger at the lighthouse"); ++at_work[r.work];}
+        }
+        check(trade.size() == 1 && keepers.size() == 1 && *trade.begin() != *keepers.begin(), "the families' names");
+        check(trade_people == 6 && keeper_people == 4 && at_work[shop] == 2 && at_work[shed] == 2 && at_work[berth] == 2 && at_work[light] == 3, "who does what", static_cast<float>(trade_people), static_cast<float>(keeper_people));
+        for (int day = 0; day < 7; ++day) for (const int hour : {0, 2, 4, 6, 9, 14, 17, 20, 23}) {
+            int watch = 0;
+            for (const auto& r : island.residents) watch += r.work == light && outland::game::life::planned_activity(r, static_cast<outland::game::life::Weekday>(day), hour * 60 + 40) == outland::game::life::Activity::Work;
+            check(watch >= 1 || (hour >= 6 && hour < 17), "nobody at the light", static_cast<float>(day), static_cast<float>(hour));
+        }
+        // From the house to the light on foot, and out to the back of the yard.
+        Vector3 p = fora::yard(-2.2F, 8.6F, .4F);
+        for (const Vector2 to : {Vector2{-2.2F, 5.5F}, {2, 1.4F}, {12, 1.4F}}) check(walk(region, p, fora::yard(to.x, to.y, 0)) < .1F, "from the keepers' door to the light", to.x, to.y);
+        p = fora::yard(2.6F, 1, 0);
+        for (const Vector2 to : {Vector2{2.6F, 14.2F}, {-7.5F, 14.4F}}) check(walk(region, p, fora::yard(to.x, to.y, 0)) < .1F, "round the keepers' house", to.x, to.y);
+        walk(region, p, fora::yard(-7.5F, 22, 0));
+        check(p.y > fora::low, "off the back of the yard", p.y);
+        // The way there can be found, from the house and from the town; the sea is no way anywhere.
+        outland::world::navigation::NavGrid grid(region);
+        outland::world::navigation::NavPath path;
+        const Vector3 watch_at = island.places[static_cast<std::size_t>(light)].door;
+        check(grid.find_path(fora::yard(-2.2F, 5.5F, 0), watch_at, path) && path.complete, "a route from the keepers' house to the light");
+        check(grid.find_path(fora::at(-60, 5, fora::low + fora::quay_top), watch_at, path) && path.complete, "a route from the quay to the light");
+        for (const Vector3 point : path.points) check(point.y > fora::low - .6F, "a route through the water", point.x, point.z);
+        check(!grid.walkable(fora::at(-40, -50, fora::berth)), "the bed of the harbour");
+        // Whoever has the watch is seen on the mole, not under it, and stays there.
+        outland::game::life::LifeSimulation life;
+        life.build(region, nullptr);
+        outland::game::vehicles::VehicleRegistry models;
+        outland::game::vehicles::VehicleSystem vehicles(models);
+        life.bind_vehicles(&vehicles, &region);
+        outland::characters::NpcSystem npcs;
+        npcs.set_path_finder([&](Vector3 from, Vector3 to, outland::world::navigation::NavPath& found) { return grid.find_path(from, to, found); });
+        for (const int hour : {14, 22, 2}) {
+            life.reset(npcs, outland::game::life::WorldClock::at(1, hour, 0));
+            const Vector3 player = fora::yard(20, 0, 0);
+            outland::characters::NpcContext context;
+            context.player_position = player;
+            for (int i = 0; i < 200; ++i) {life.update(.1F, player, npcs); npcs.update(.1F, context, region);}
+            int seen = 0;
+            for (const auto& r : life.residents()) if (r.physical && r.work == light) {
+                ++seen;
+                std::printf("%02d:00 a keeper at %.1f %.1f, %.2f up\n", hour, fora::local(r.body.x, r.body.z).x, fora::local(r.body.x, r.body.z).y, r.body.y - fora::low);
+                check(r.body.y > fora::low - .2F, "a keeper under the mole", r.body.y);
+            }
+            check(seen > 0, "no keeper to be seen", static_cast<float>(hour));
+        }
+        std::printf("trade: %s, keepers: %s\n", trade.begin()->c_str(), keepers.begin()->c_str());
+    }
     int hands = 0;
     for (const auto& r : island.residents) if (r.work >= 0 && island.places[static_cast<std::size_t>(r.work)].settlement == index) {++hands; check(r.settlement == index, "someone from another town works here");}
     check(hands > 10, "people at work", static_cast<float>(hands));
@@ -291,6 +363,9 @@ int main() {
     std::set<std::string> markets;
     for (const auto& board : signage.signs) if (fora::near(board.position.x, board.position.z, 5) && !board.front.empty() && board.front.front().text == "FIŜMERKATO") markets.insert(board.place);
     check(markets.size() == 1, "one fish market in the town", static_cast<float>(markets.size()));
+    std::set<std::string> said;
+    for (const auto& board : signage.signs) if (fora::near(board.position.x, board.position.z, 8)) for (const auto& l : board.front) said.insert(l.text);
+    for (const char* word : {"RIPAREJO DE BOATOJ", "TRENŜIPO", "LUMTURO", "HAVENO"}) check(said.contains(word), word);
     bool turning = false, welcome = false;
     for (const auto& s : signage.signs) for (const auto& l : s.front) if (l.text.find("FORA HAVENO") != std::string::npos) {
         turning |= s.place == "altaĵo:Haveno vojo";

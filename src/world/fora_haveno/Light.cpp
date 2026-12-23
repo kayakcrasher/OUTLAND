@@ -31,6 +31,12 @@ void sprite(Vector3 at, float radius, Vector3 camera, Color colour) {
 }
 }
 
+Vector3 yard(float x, float z, float y) {
+    const float length = std::hypot(mole_head.x - mole_elbow.x, mole_head.y - mole_elbow.y);
+    const Vector2 way{(mole_head.x - mole_elbow.x) / length, (mole_head.y - mole_elbow.y) / length};
+    const float s = keepers_along + x;
+    return at(mole_elbow.x + way.x * s - way.y * z, mole_elbow.y + way.y * s + way.x * z, low + quay_top + y);
+}
 Vector3 lamp() { return at(mole_head.x, mole_head.y, low + quay_top + lamp_height); }
 float bearing(float time) { return std::fmod(time, turn_seconds) / turn_seconds * 2 * PI; }
 float flash(Vector3 p, float time) {
@@ -74,6 +80,25 @@ void draw_outline(Vector3 camera, const sky::SkyState& sky, float reach) {
     };
     wall({mole_elbow.x, 0}, mole_elbow, mole_half - .2F);
     wall(mole_elbow, mole_head, mole_half - .2F);
+    // The keepers' yard and house.
+    const Vector3 y0 = yard(-keepers_half, 9.9F, 0), y1 = yard(keepers_half, 9.9F, 0);
+    const auto line = [](Vector3 p) { return local(p.x, p.z); };
+    wall(line(y0), line(y1), 5.9F);
+    rlDrawRenderBatchActive();
+    rlDisableBackfaceCulling();
+    const Color slate = in_haze({78, 86, 94, 255});
+    const auto face = [&](Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color colour) { DrawTriangle3D(a, b, c, colour); DrawTriangle3D(a, c, d, colour); };
+    constexpr float x0 = -6.1F, x1 = 1.7F, z0 = 7.5F, z1 = 13.3F, zm = 10.4F, eaves = 2.8F, ridge = 5.0F;
+    for (const float z : {z0, z1}) {
+        face(yard(x0, z, 0), yard(x1, z, 0), yard(x1, z, eaves), yard(x0, z, eaves), white);
+        face(yard(x0, z, eaves), yard(x1, z, eaves), yard(x1, zm, ridge), yard(x0, zm, ridge), slate);
+    }
+    for (const float x : {x0, x1}) {
+        face(yard(x, z0, 0), yard(x, z1, 0), yard(x, z1, eaves), yard(x, z0, eaves), white);
+        DrawTriangle3D(yard(x, z0, eaves), yard(x, z1, eaves), yard(x, zm, ridge), white);
+    }
+    rlDrawRenderBatchActive();
+    rlEnableBackfaceCulling();
 }
 
 void draw_light(Vector3 camera, const sky::SkyState& sky, float time) {
@@ -114,6 +139,23 @@ void draw_light(Vector3 camera, const sky::SkyState& sky, float time) {
                 rlEnd();
             }
         }
+    }
+    // The keepers' windows, lit till the watch changes hands, and the lamp by their door.
+    if (far < 500) {
+        const Color warm = scaled({255, 196, 104, 255}, .62F * sky.lamps * std::clamp((500 - far) / 150, 0.0F, 1.0F));
+        const auto pane = [&](float x0, float z0, float x1, float z1) {
+            rlBegin(RL_TRIANGLES);
+            rlColor4ub(warm.r, warm.g, warm.b, 255);
+            const Vector3 a = yard(x0, z0, 1.1F), b = yard(x1, z1, 1.1F), c = yard(x1, z1, 2.25F), d = yard(x0, z0, 2.25F);
+            for (const Vector3 p : {a, b, c, a, c, d}) rlVertex3f(p.x, p.y, p.z);
+            rlEnd();
+        };
+        pane(-5.3F, 7.38F, -4.1F, 7.38F);
+        pane(-.3F, 7.38F, .9F, 7.38F);
+        pane(-4.8F, 13.42F, -3.6F, 13.42F);
+        pane(-.2F, 13.42F, .8F, 13.42F);
+        pane(-6.22F, 9.8F, -6.22F, 11.0F);
+        sprite(yard(-1.3F, 7.1F, 2.05F), 1.1F, camera, scaled({255, 206, 130, 255}, .5F * sky.lamps * std::clamp((500 - far) / 150, 0.0F, 1.0F)));
     }
     // The lamp itself, and its flash as a beam comes past the eye: bigger with distance, so it reads.
     // (Set toward the eye, out of the lantern's glass.)

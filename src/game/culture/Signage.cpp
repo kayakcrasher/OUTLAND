@@ -8,6 +8,10 @@
 #include "outland/world/roka/Park.hpp"
 #include "outland/world/roka/Works.hpp"
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/game/fora_haveno/Families.hpp"
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/game/culture/Signage.hpp"
 #include <cctype>
 #include "outland/world/Zones.hpp"
@@ -211,6 +215,13 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         if (place.kind == PlaceKind::Dock && text.title == "FIŜMERKATO" &&
             std::any_of(island.places.begin(), island.places.end(), [&](const life::Place& p) { return p.model_id.find("fish_market") != std::string::npos && flat(p.door, place.door) < 80; }))
             text.title = "HAVENO";
+#ifdef OUTLAND_FORA_HAVENO
+        // The far harbour's family trade goes by one name, and its lighthouse is open to climb.
+        if (place.building_id == world::fora_haveno::shed_post) text = {"RIPAREJO DE BOATOJ", "ĈE " + upper(fora_haveno::trade_name(island))};
+        if (place.building_id == world::fora_haveno::towboat_post) text = {"TRENŜIPO", "ĈE " + upper(fora_haveno::trade_name(island))};
+        if (place.building_id == world::fora_haveno::tackle_post) text.subtitle = "ĈE " + upper(fora_haveno::trade_name(island));
+        if (place.kind == PlaceKind::Lighthouse) text = {"LUMTURO", "ENIRO LIBERA"};
+#endif
         // Armilejo, the gun shop chain.
         if (place.kind == PlaceKind::Shop && near_model("civic/gun_shop.glb")) text = {"ARMILEJO", "POR DIO, PATRUJO KAJ KALIBRO!"};
         // The motor trade: Marnafto's kiosks, the workshops' offices, the car lot's sales office.
@@ -279,6 +290,37 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
 #endif
             wall = facade(region, place, facing, base + lift);
         }
+#ifdef OUTLAND_FORA_HAVENO
+        // On the far harbour's quay, and at its lighthouse, there is no wall: the board stands on a post
+        // beside the place, lettered on both sides.
+        if ((place.kind == PlaceKind::Dock || place.kind == PlaceKind::Lighthouse) && world::terrain::TerrainHeight::coastal_layout() &&
+            world::fora_haveno::near(place.door.x, place.door.z, 8)) {
+            const Vector3 beside{facing.z, 0, -facing.x};
+            const float base = ground(region, place.door, place.door.y);
+            sign.post = 1.7F;
+            sign.max_width = 3.4F;
+            sign.front = sign.back = {{text.title, .38F}, {text.subtitle, .22F}};
+            sign.yaw = yaw_of({-facing.x, 0, -facing.z});
+            sign.position = {place.door.x + beside.x * 2.6F, base + sign.post + .45F, place.door.z + beside.z * 2.6F};
+            if (place.kind == PlaceKind::Lighthouse) {sign.board = {240, 236, 222, 255}; sign.ink = {24, 84, 52, 255};}
+            out.signs.push_back(std::move(sign));
+            continue;
+        }
+        // The repair shed's doors stand open: its name goes on the gable over them, and once more on
+        // the street side (one shopfront to a business: that one is a notice).
+        if (place.building_id == world::fora_haveno::shed_post) {
+            namespace town = world::fora_haveno;
+            sign.max_width = 5.6F;
+            sign.front = {{text.title, .5F}, {text.subtitle, .24F}};
+            for (const float side : {-1.0F, 1.0F}) {
+                sign.yaw = yaw_of({-facing.x * side, 0, -facing.z * side});
+                sign.position = town::at(town::boat_shed.x, town::boat_shed.y + side * 5.16F, town::low + town::quay_top + (side < 0 ? 5.25F : 3.6F));
+                out.signs.push_back(sign);
+                sign.kind = SignKind::Notice;
+            }
+            continue;
+        }
+#endif
         // Registaro de Verda's name runs across the portico's entablature (12-13.2 m up, its face
         // 10.5 m in front of the model's centre), over the columns.
         if (parliament)

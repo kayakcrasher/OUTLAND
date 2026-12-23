@@ -3,7 +3,8 @@
 
 Writes assets/fora-haveno/city/*.glb and ground/*.glb (shops are told by the /city/ model round them,
 so a paving a doorstep lies on is kept out of there): the quay, the mole, the lighthouse (you can climb it), the
-square and its steps, the flags before the terraces, and a fourth terrace. Every texture is drawn here or by
+square and its steps, the flags before the terraces, a fourth terrace, the boat repair shed, the towboat and
+the lighthouse keepers' house. Every texture is drawn here or by
 tools/generate_city_kit.py; nothing is downloaded. Units: metres, Y up.
 
 One frame for all of them, the town's (include/outland/world/fora_haveno/Town.hpp): x along the quay,
@@ -17,6 +18,7 @@ from pathlib import Path
 import random
 import sys
 
+import generate_boat_models as boats
 import generate_city_kit as kit
 from roka_models import limb, beam, sheet
 
@@ -243,7 +245,7 @@ def mole():
     ux, uz = weather(elbow, head, -1)
     l2 = math.hypot(head[0] - elbow[0], head[1] - elbow[1])
     vx, vz = (head[0] - elbow[0]) / l2, (head[1] - elbow[1]) / l2
-    for s in range(12, 58, 13):
+    for s in range(12, 40, 13):                              # (past them the keepers' yard opens off it)
         bollard(b, elbow[0] + vx * s + ux * (half - .7), elbow[1] + vz * s + uz * (half - .7), top)
     for z in (-28.0, -62.0):
         x = root[0] + half
@@ -428,6 +430,355 @@ def lighthouse():
     return b
 
 
+# ------------------------------------------------------------------ the family's boat repair shed and towboat
+def merge(b, part, move=(0, 0, 0), turn=0):
+    """Puts what another builder drew into this one, turned `turn` degrees about Y (as the game turns
+    things) and moved."""
+    a = math.radians(turn)
+    c, s = math.cos(a), math.sin(a)
+    spin = lambda q: (q[0] * c + q[2] * s, q[1], q[2] * c - q[0] * s)
+    b.materials.update({k: v for k, v in part.materials.items() if k not in b.materials})
+    for m, (pos, nor, uvs, idx) in part.prims.items():
+        P, N, U, I = b.prims.setdefault(m, ([], [], [], []))
+        base = len(P)
+        P += [tuple(spin(q)[i] + move[i] for i in range(3)) for q in pos]
+        N += [spin(n) for n in nor]
+        U += uvs
+        I += [base + i for i in idx]
+
+
+def gable_ends(b, wall, x0, x1, y0, height, z0, z1):
+    """The wall under a kit gable's two slopes, seen from outside (the kit's own faces inward)."""
+    xm = (x0 + x1) / 2
+    _, tu, tv = b.materials[wall]
+    for z, n in ((z0, -1), (z1, 1)):
+        q = [(x0, y0, z), (x1, y0, z), (xm, y0 + height, z), (xm, y0 + height, z)]
+        if n < 0:
+            q = [q[1], q[0], q[2], q[3]]
+        b.raw(wall, q, (0, 0, n), [(c[0] / tu, -c[1] / tv) for c in q])
+
+
+def wheel(b, material, x, y, z, r, w, sides=8):
+    """A tyre or a hoop standing across X: a ring in the YZ plane."""
+    for k in range(sides):
+        a, c = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
+        limb(b, material, (x, y + r * math.sin(a), z + r * math.cos(a)), (x, y + r * math.sin(c), z + r * math.cos(c)), w, sides=5, caps=False)
+
+
+def screw(b, material, x, y, z, r):
+    """A four-bladed propeller lying on its back."""
+    b.ring(material, x, z, r * .22, r * .16, y, y + r * .4, 8, True)
+    for k in range(4):
+        a = math.pi / 2 * k + .4
+        at = lambda d, t, up: (x + math.cos(a + t) * d, y + up, z + math.sin(a + t) * d)
+        sheet(b, material, [at(r * .2, -.5, .05), at(r, -.32, .02), at(r, .3, r * .3), at(r * .2, .5, r * .28)])
+
+
+def boat_shed():
+    """The marine repair shed (front -Z, to the water; 13 x 10 m): tarred boards and white trim under a
+    tin roof, wide doors standing open. A boat is up on the cradle with planks off her side; about her
+    the bench, an engine on the hoist, propellers, timber, paint and rope. A door to the street behind."""
+    b = kit.Builder()
+    kit.north_glass(b)
+    b.material("boards", kit.clapboard((52, 74, 70), (36, 52, 50), 1041), 3, 3)
+    b.material("inner", kit.clapboard((134, 112, 84), (104, 84, 60), 1043), 3, 3)
+    b.material("tin", kit.corrugated((128, 136, 138), (146, 84, 46), 1045), 1.2, 1.2)
+    b.material("floor", kit.flat((142, 138, 130), 8), 3, 3)
+    b.material("trim", kit.flat((236, 234, 226), 3), 1, 1)
+    b.material("timber", kit.wood(), 1, 1)
+    b.material("iron", kit.flat((40, 42, 44), 3), 1, 1)
+    b.material("bronze", kit.flat((182, 134, 62), 8), 1, 1)
+    b.material("engine", kit.flat((58, 104, 74), 5), 1, 1)
+    b.material("rope", kit.flat((186, 160, 112), 10), 1, 1)
+    b.material("tin_red", kit.flat((176, 48, 38), 4), 1, 1)
+    b.material("tin_blue", kit.flat((44, 92, 148), 4), 1, 1)
+    w, d, h, f = 6.5, 5.0, 4.6, .06
+    front = [(-4.9, 4.4, f, 4.1)]
+    back = [(3.6, 4.7, f, 2.2), (-3.6, -1.4, 1.3, 2.5), (.2, 2.4, 1.3, 2.5)]
+    sides = [(-2.6, -.8, 1.4, 2.6, -1), (1.0, 2.8, 1.4, 2.6, -1), (-2.6, -.8, 1.4, 2.6, 1), (1.0, 2.8, 1.4, 2.6, 1)]
+    kit.country_room(b, w, d, h, "boards", "inner", f, front, back, sides)
+    kit.glass_in(b, back, 'x', d, 1)
+    kit.glass_in(b, [o for o in sides if o[4] < 0], 'z', -w, -1)
+    kit.glass_in(b, [o for o in sides if o[4] > 0], 'z', w, 1)
+    kit.gable(b, "boards", "tin", -w - .02, w + .02, h, 2.5, -d - .02, d + .02, overhang=.4)
+    gable_ends(b, "boards", -w - .02, w + .02, h, 2.5, -d - .03, d + .03)
+    for x in (-w, w):                                        # corner boards, the door's frame
+        for z in (-d, d):
+            b.solid((x - .1, 0, z - .1), (x + .1, h, z + .1), "trim")
+    b.solid((-5.05, 4.1, -d - .08), (4.55, 4.3, -d + .05), "trim")
+    for x in (-5.05, 4.4):
+        b.solid((x, 0, -d - .08), (x + .15, 4.1, -d + .05), "trim")
+    for x0, x1 in ((3.45, 3.6), (4.7, 4.85)):
+        b.solid((x0, 0, d - .05), (x1, 2.2, d + .08), "trim")
+    b.solid((3.45, 2.2, d - .05), (4.85, 2.35, d + .08), "trim")
+    b.solid((-.12, h + 1.35, -d - 1.5), (.12, h + 1.6, -d + .1), "timber")        # the hoist beam, over the name board
+    # The boat on her cradle, stern to the back wall, the bow out toward the doors.
+    part = kit.Builder()
+    boats.materials(part, (238, 236, 228), (196, 154, 52), (44, 84, 132), seed=1047)
+    hull = boats.Hull(6.6, 2.3, .8, .85, .5, transom=.75, fine=.5, rake=.6, band=.16, stations=18)
+    hull.build(part, "paint", "band", "bottom", inside="inside")
+    hull.cap(part, "wood", .07)
+    for z in (-1.9, -.2, 1.5):
+        boats.thwart(part, "wood", z, hull, .5)
+    merge(b, part, (-2.9, 1.35, .2), 180)
+    for z in (-1.9, .2, 2.3):
+        b.solid((-3.9, f, z - .12), (-1.9, f + .22, z + .12), "timber")
+        b.solid((-3.0, f + .22, z - .12), (-2.8, .6, z + .12), "timber")
+        for side in (-1, 1):
+            beam(b, "timber", (-2.9 + side * .95, f + .1, z), (-2.9 + side * .98, 1.5, z), .12)
+    for k, (z0, z1, y) in enumerate(((-.9, 1.2, 1.62), (-.5, 1.7, 1.8), (-1.1, .7, 1.98))):   # new planks going on, still bare
+        x = -2.9 + 1.13 + .012 * k
+        b.solid((x, y, z0), (x + .05, y + .16, z1), "timber")
+    # The bench along the +X wall, its vice and tools; an engine hangs from the hoist before it.
+    b.solid((5.4, f + .82, -2.4), (6.25, f + .92, 1.6), "timber")
+    for z in (-2.3, -.5, 1.4):
+        b.solid((5.5, f, z), (5.6, f + .82, z + .1), "timber")
+        b.solid((6.1, f, z), (6.2, f + .82, z + .1), "timber")
+    b.solid((5.4, f + .3, -2.3), (6.2, f + .36, 1.5), "timber")
+    b.solid((5.45, f + .92, -1.9), (5.75, f + 1.15, -1.6), "iron")
+    for k, colour in enumerate(("tin_red", "tin_blue", "trim", "tin_red", "bronze")):
+        b.ring(colour, 6.0, -1.0 + k * .32, .11, .11, f + .92, f + 1.14, 8, True)
+    b.solid((6.22, 1.35, -.6), (6.3, 1.4, .8), "timber")
+    for k in range(6):
+        b.solid((6.2, 2.75, -2.2 + k * .5), (6.29, 3.15 + .1 * (k % 3), -2.12 + k * .5), "iron")
+    ex, ez = 3.9, 3.0
+    for side in (-.8, .8):
+        for lean in (-.6, .6):
+            beam(b, "iron", (ex + side, f, ez + lean), (ex + side, 2.7, ez), .07)
+    beam(b, "iron", (ex - .85, 2.7, ez), (ex + .85, 2.7, ez), .1)
+    beam(b, "iron", (ex, 2.7, ez), (ex, 1.75, ez), .03)
+    b.solid((ex - .3, 1.0, ez - .5), (ex + .3, 1.55, ez + .5), "engine")
+    for k in range(3):
+        b.ring("engine", ex, ez - .32 + k * .32, .12, .12, 1.55, 1.75, 8, True)
+    b.ring("iron", ex, ez - .62, .28, .28, 1.05, 1.5, 10, True)
+    # Along the back and the -X wall: timber on brackets, propellers, rope, drums, a rudder.
+    for k in range(3):
+        b.solid((-6.25, 2.75, -4.2 + .1 * k), (-5.7 - .12 * k, 2.85 + .12 * k, 3.6 - .3 * k), "timber")
+    for z in (-3.6, 0, 3.2):
+        b.solid((-6.3, 2.62, z), (-5.6, 2.72, z + .1), "iron")
+    screw(b, "bronze", -5.5, f, 3.9, .55)
+    screw(b, "bronze", -.4, f, 4.2, .42)
+    for x, z in ((-5.7, -3.9), (-5.65, 2.4)):
+        for k in range(3):
+            b.ring("rope", x, z, .42 - .04 * k, .42 - .04 * k, f + k * .1, f + .1 + k * .1, 10, True)
+    for x, z, colour in ((.9, 4.4, "tin_blue"), (1.6, 4.45, "tin_red"), (5.9, 4.3, "tin_blue")):
+        b.ring(colour, x, z, .3, .3, f, f + .88, 10, True)
+    # Outside, by the doors: a spare rudder, an anchor's worth of chain, a drum of oil.
+    b.solid((5.55, 0, -5.6), (6.2, .75, -5.5), "tin_red")
+    b.solid((5.8, .75, -5.6), (6.2, 1.3, -5.5), "tin_red")
+    b.solid((6.2, 0, -5.62), (6.32, 1.9, -5.48), "iron")
+    b.ring("tin_blue", -5.9, -5.6, .3, .3, 0, .88, 10, True)
+    return b
+
+
+def towboat():
+    """The towboat, 13.5 m: a black hull under a green band with a red bottom, a high white wheelhouse
+    with a green roof, a buff funnel with a green ring, the towing hook and bow over a long clear
+    after deck, tyres down her sides and a rope fender on the stem. Along z, the bow at +Z, the
+    waterline at y = 0."""
+    b = kit.Builder()
+    boats.materials(b, (34, 38, 42), GREEN, (142, 44, 36), seed=1051)
+    b.material("glass", kit.flat((52, 72, 90), 2), 1, 1)
+    b.material("green", kit.flat(GREEN, 4), 1, 1)
+    b.material("buff", kit.flat((222, 176, 104), 4), 1, 1)
+    b.material("tyre", kit.flat((24, 24, 26), 3), 1, 1)
+    b.material("rope", kit.flat((186, 160, 112), 10), 1, 1)
+    b.material("brass", kit.flat((206, 164, 72), 8), 1, 1)
+    b.material("orange", kit.flat((232, 104, 36), 4), 1, 1)
+    hull = boats.Hull(13.5, 4.7, 1.7, 1.35, 1.25, stern_rise=.1, transom=.82, fine=.45, rake=.7, band=.3, stations=26)
+    hull.build(b, "paint", "band", "bottom", inside="white")
+    hull.cap(b, "black", .1)
+    hull.strake(b, "white", .95)
+    hull.deck(b, "floor", .6)
+    deck = hull.at(0)[1] - .6
+    # The deckhouse, and the wheelhouse on its fore end.
+    b.solid((-1.35, deck, -1.6), (1.35, deck + 1.5, 3.4), "white")
+    b.solid((-1.5, deck + 1.5, -1.75), (1.5, deck + 1.62, 3.55), "green")
+    up = deck + 1.62
+    b.solid((-1.15, up, .9), (1.15, up + 2.05, 3.0), "white")
+    b.solid((-1.4, up + 2.05, .65), (1.4, up + 2.2, 3.35), "green")
+    for k in range(3):
+        x = -1.02 + k * .71
+        b.solid((x, up + .95, 2.98), (x + .62, up + 1.75, 3.03), "glass")
+        b.solid((x, up + .95, .87), (x + .62, up + 1.75, .92), "glass")
+    for side in (-1, 1):
+        for z in (1.05, 2.0):
+            b.solid((side * 1.15 - .03, up + .95, z), (side * 1.15 + .03, up + 1.75, z + .8), "glass")
+        for z in (-1.0, .4, 1.8):                            # portholes, square enough
+            b.solid((side * 1.35 - .03, deck + .75, z), (side * 1.35 + .03, deck + 1.1, z + .36), "glass")
+        b.solid((side * 1.3 - .06, up + .2, 1.3), (side * 1.3 + .06, up + .75, 1.85), "orange")      # life rings
+        b.solid((side * 1.4 - .1, up + 1.95, 2.7), (side * 1.4 + .1, up + 2.2, 2.9), "brass")
+    b.solid((-.4, deck, -1.63), (.4, deck + 1.35, -1.58), "wood")                    # the door aft
+    # The funnel, the mast with its towing lights, the searchlight, the horn.
+    b.ring("buff", 0, -.5, .48, .44, up, up + 1.7, 12)
+    b.ring("green", 0, -.5, .47, .46, up + .9, up + 1.25, 12)
+    b.ring("black", 0, -.5, .47, .47, up + 1.7, up + 2.05, 12, True)
+    top = up + 2.2
+    limb(b, "white", (0, top, 1.1), (0, top + 2.6, .9), .07, .05, 6)
+    beam(b, "white", (-.7, top + 1.7, .97), (.7, top + 1.7, .97), .05)
+    for y in (1.0, 1.4, 2.2):
+        b.solid((-.1, top + y, 1.02), (.1, top + y + .2, 1.18), "brass")
+    b.ring("brass", .7, 2.8, .16, .2, top, top + .32, 8, True)
+    # The towing gear: the hook on its post, the bow the line rides over, the bitts, a coil of hawser.
+    b.solid((-.28, deck, -2.6), (.28, deck + .8, -2.2), "steel")
+    b.solid((-.1, deck + .6, -2.95), (.1, deck + .78, -2.5), "black")
+    q = [(-2.0, deck, -3.7), (-1.75, deck + 1.0, -3.7), (-.9, deck + 1.55, -3.7), (.9, deck + 1.55, -3.7), (1.75, deck + 1.0, -3.7), (2.0, deck, -3.7)]
+    for p0, p1 in zip(q, q[1:]):
+        limb(b, "steel", p0, p1, .07, sides=6)
+    for x in (-.55, .55):
+        b.ring("steel", x, -5.6, .13, .13, deck, deck + .75, 8, True)
+        b.ring("steel", x * .7, 5.1, .11, .11, hull.at(5.1)[1] - .6, hull.at(5.1)[1] + .1, 8, True)
+    beam(b, "steel", (-.8, deck + .5, -5.6), (.8, deck + .5, -5.6), .09)
+    for k in range(3):
+        b.ring("rope", -.95, -4.6, .55 - .05 * k, .55 - .05 * k, deck + k * .12, deck + .12 + k * .12, 12, True)
+    # Tyres down either side; the fender on the stem.
+    for z in (-5.2, -3.4, -1.6, .2, 2.0, 3.7):
+        x, y, _ = hull.at(z)
+        for side in (-1, 1):
+            wheel(b, "tyre", side * (x + .1), y - .55, z, .36, .13)
+            beam(b, "rope", (side * (x + .06), y + .05, z), (side * (x + .1), y - .2, z), .03)
+    bow = hull.L * .5
+    y = hull.at(bow)[1]
+    limb(b, "rope", (0, y + .05, bow + .05), (0, y - .9, bow - .15), .2, .12, 8)
+    for side in (-1, 1):
+        x, sheer, _ = hull.at(bow - .9)
+        limb(b, "rope", (0, y - .1, bow + .05), (side * (x + .08), sheer - .15, bow - .9), .17, .12, 7)
+    return b
+
+
+# ------------------------------------------------------------------ the lighthouse keepers' house
+def keepers_house():
+    """The lighthouse keepers' house, on a stone yard built out from the mole's harbour side: a white
+    cottage 8 x 6 m, green shutters, slate roof, a brick chimney at each end. You can walk
+    in: a stove, a table, the log on its desk, bunks behind a partition. Round it the oil store, the
+    washing line, tubs of vegetables, a bench over the harbour. The frame: x along the mole toward the
+    head, z out from the mole's middle line; y = 0 as everywhere here."""
+    b = kit.Builder()
+    common(b)
+    kit.north_glass(b)
+    top, z0, z1, x0, x1 = QUAY_TOP, MOLE_HALF - .05, 16.0, -9.0, 9.0
+    b.box((x0, -13, z0), (x1, top, z1), {'+y': "setts", '-x': "wall", '+x': "wall", '+z': "wall"})
+    for lo, hi in (((x0 - .1, z0), (x0 + .5, z1 + .1)), ((x1 - .5, z0), (x1 + .1, z1 + .1)), ((x0 + .5, z1 - .5), (x1 - .5, z1 + .1))):
+        b.solid((lo[0], top - .3, lo[1]), (hi[0], top + .06, hi[1]), "coping")
+    for p0, p1 in (((x0 + .2, z0 + .3), (x0 + .2, z1 - .2)), ((x0 + .2, z1 - .2), (x1 - .2, z1 - .2)), ((x1 - .2, z1 - .2), (x1 - .2, z0 + .3))):
+        a, c = (p0[0], top + .06, p0[1]), (p1[0], top + .06, p1[1])
+        n = round(math.dist(a, c) / 2.2)
+        for k in range(n + 1):
+            q = tuple(a[i] + (c[i] - a[i]) * k / n for i in range(3))
+            beam(b, "iron", q, (q[0], q[1] + 1.05, q[2]), .06)
+        for up in (1.03, .56):
+            rail(b, (a[0], a[1] + up, a[2]), (c[0], c[1] + up, c[2]), .035)
+    # The house, drawn about its own middle (front -Z) and set down on the yard.
+    h = kit.Builder()
+    kit.north_glass(h)
+    h.material("render", kit.flat((240, 238, 230), 4), 2, 2)
+    h.material("plaster", kit.flat((226, 218, 198), 4), 3, 3)
+    h.material("floor", kit.wood(), 2, 2)
+    h.material("slate", kit.shingles((78, 86, 94), 1061), 1.5, 1.5)
+    h.material("green", kit.flat(GREEN, 4), 1, 1)
+    h.material("plinth", kit.fieldstone(1063), 1.2, 1.2)
+    h.material("brick", kit.brick((140, 74, 56), seed=1065), 1.2, 1.2)
+    h.material("shutter", kit.louvres(GREEN, 1067), .6, .6)
+    h.material("wood", kit.wood(), 1, 1)
+    h.material("iron", kit.flat((34, 36, 38), 3), 1, 1)
+    h.material("brass", kit.flat((206, 164, 72), 8), 1, 1)
+    h.material("linen", kit.flat((232, 228, 216), 4), 1, 1)
+    h.material("blanket", kit.flat((52, 92, 134), 8), 1, 1)
+    h.material("blanket_red", kit.flat((160, 56, 48), 8), 1, 1)
+    h.material("paper", kit.flat((240, 232, 204), 5), 1, 1)
+    w, d, height, f = 4.0, 3.0, 2.8, .3
+    front = [(-.55, .55, f, f + 2.1), (-3.1, -1.9, f + .8, f + 1.95), (1.9, 3.1, f + .8, f + 1.95)]
+    back = [(-2.6, -1.4, f + .8, f + 1.95), (2.0, 3.0, f + .8, f + 1.95)]
+    sides = [(-.6, .6, f + .8, f + 1.95, -1)]
+    kit.country_room(h, w, d, height, "render", "plaster", f, front, back, sides)
+    for axis, openings, face, out in (('x', front, -d, -1), ('x', back, d, 1), ('z', [o[:4] for o in sides], -w, -1)):
+        kit.glass_in(h, openings, axis, face, out)
+        for o in openings:
+            if o[2] > .5:
+                kit.shutters(h, axis, face, out, *o[:4])
+    h.solid((-w - .06, 0, -d - .06), (w + .06, f - .02, d + .06), "plinth")
+    roof = kit.Builder()                                     # (the ridge along X: built along Z, then turned)
+    roof.materials = h.materials
+    kit.gable(roof, "render", "slate", -d - .02, d + .02, height, 2.3, -w - .02, w + .02, overhang=.35)
+    gable_ends(roof, "render", -d - .02, d + .02, height, 2.3, -w - .03, w + .03)
+    merge(h, roof, turn=90)
+    for x in (-w + .1, w - .8):
+        h.solid((x, height + 1.0, -.4), (x + .7, height + 3.1, .4), "brick")
+        h.solid((x - .08, height + 3.1, -.48), (x + .78, height + 3.22, .48), "plinth")
+        h.ring("brick", x + .35, 0, .16, .14, height + 3.22, height + 3.6, 8, True)
+    h.solid((-.95, 0, -d - .9), (.95, f / 2, -d - .06), "plinth")
+    h.solid((-.75, 0, -d - .5), (.75, f - .02, -d - .06), "plinth")
+    for x in (-.7, .55):                                     # the door's frame, its hood, the lamp by it
+        h.solid((x, f, -d - .06), (x + .15, f + 2.1, -d + .04), "green")
+    h.solid((-.95, f + 2.1, -d - .75), (.95, f + 2.22, -d + .02), "green")
+    h.solid((-.52, f, -d + .22), (-.47, f + 2.05, -d + 1.2), "green")               # the door, standing open
+    h.solid((.8, f + 1.6, -d - .2), (.98, f + 1.9, -d - .02), "brass")
+    # Indoors. The kitchen end: stove, table and stools, dresser; the desk with the log and the glass.
+    h.solid((-3.75, f, .9), (-2.95, f + .85, 1.7), "iron")
+    h.solid((-3.8, f + .85, .85), (-2.9, f + .92, 1.75), "iron")
+    h.ring("iron", -3.45, 1.3, .08, .08, f + .92, height - .1, 8)
+    h.ring("brass", -3.15, 1.15, .14, .1, f + .92, f + 1.12, 8, True)
+    h.solid((-2.7, f + .7, -1.5), (-1.3, f + .77, -.6), "wood")
+    for x in (-2.62, -1.46):
+        for z in (-1.42, -.76):
+            h.solid((x, f, z), (x + .08, f + .7, z + .08), "wood")
+    for x, z in ((-3.1, -1.05), (-2.0, -.2), (-1.0, -1.7)):
+        h.ring("wood", x, z, .18, .18, f + .4, f + .46, 8, True)
+        h.ring("wood", x, z, .06, .1, f, f + .4, 6)
+    h.ring("linen", -2.2, -1.1, .13, .13, f + .77, f + .8, 8, True)
+    h.ring("brass", -1.7, -.95, .07, .05, f + .77, f + 1.02, 8, True)
+    h.solid((-1.2, f, 2.35), (.3, f + .95, 2.78), "wood")
+    h.solid((-1.2, f + .95, 2.6), (.3, f + 1.9, 2.78), "wood")
+    for k in range(4):
+        h.ring("linen", -1.0 + k * .35, 2.52, .12, .12, f + 1.0, f + 1.12, 8, True)
+    h.solid((.68, f, -.1), (.78, height - .13, 2.78), "plaster")                    # the partition, a gap at the front
+    h.solid((.68, f + 2.1, -2.78), (.78, height - .13, -.1), "plaster")
+    h.solid((-.05, f + .72, .6), (.66, f + .78, 1.7), "wood")
+    for z in (.65, 1.57):
+        h.solid((0, f, z), (.62, f + .72, z + .06), "wood")
+    h.solid((.1, f + .78, .95), (.5, f + .82, 1.35), "paper")
+    h.solid((.64, f + 1.3, .95), (.68, f + 1.62, 1.27), "brass")                    # the glass (a barometer)
+    # Behind it, two pairs of bunks and a chest.
+    for z, colour in ((.75, "blanket"), (-1.55, "blanket_red")):
+        for up in (.35, 1.4):
+            h.solid((2.0, f + up, z), (3.78, f + up + .1, z + .85), "wood")
+            h.solid((2.05, f + up + .1, z + .04), (3.72, f + up + .22, z + .81), "linen")
+            h.solid((2.05, f + up + .2, z + .02), (3.2, f + up + .26, z + .83), colour)
+        for x in (1.95, 3.72):
+            for zz in (z - .02, z + .8):
+                h.solid((x, f, zz), (x + .07, f + 1.85, zz + .07), "wood")
+    h.solid((2.2, f, 2.2), (3.4, f + .55, 2.75), "green")
+    # Out in the yard: x, z of the house's middle.
+    hx, hz = -2.2, 10.4
+    merge(b, h, (hx, top, hz))
+    m = b.materials                                          # (the house's own, now the yard's too)
+    assert "slate" in m
+    b.material("oil", kit.flat((176, 48, 38), 4), 1, 1)
+    b.material("soil", kit.flat((78, 58, 42), 10), 1, 1)
+    b.material("leaf", kit.flat((66, 122, 58), 12), 1, 1)
+    b.material("shirt", kit.flat((92, 140, 178), 6), 1, 1)
+    b.solid((4.6, top, 12.4), (7.8, top + 2.2, 14.8), "render")                      # the oil store
+    b.raw("slate", [(4.4, top + 2.2, 12.1), (4.4, top + 2.8, 15.0), (8.0, top + 2.8, 15.0), (8.0, top + 2.2, 12.1)], (0, .98, -.2), [(0, 0), (0, 2), (2.4, 2), (2.4, 0)])
+    b.solid((4.4, top + 2.08, 12.1), (8.0, top + 2.2, 12.4), "green")
+    b.box((4.6, top + 2.2, 14.6), (7.8, top + 2.74, 14.8), {'+z': "render"})
+    b.solid((5.7, top, 12.34), (6.7, top + 1.9, 12.42), "green")
+    for x in (4.95, 7.35):
+        b.ring("oil", x, 11.95, .28, .28, top, top + .85, 10, True)
+    for x in (4.2, 8.0):                                     # the washing line
+        beam(b, "iron", (x, top, 9.4), (x, top + 2.1, 9.4), .07)
+        beam(b, "iron", (x, top + 2.05, 9.0), (x, top + 2.05, 9.8), .05)
+    beam(b, "linen", (4.2, top + 2.05, 9.4), (8.0, top + 2.05, 9.4), .02)
+    for x, wide, long, cloth in ((4.5, .9, 1.2, "linen"), (5.6, .6, .75, "shirt"), (6.4, .5, .7, "blanket_red"), (7.05, .7, 1.1, "linen")):
+        sheet(b, cloth, [(x, top + 2.04, 9.4), (x + wide, top + 2.04, 9.4), (x + wide, top + 2.04 - long, 9.46), (x, top + 2.04 - long, 9.46)])
+    for x in (-8.0, 3.2):                                    # vegetables in tubs under the walls
+        b.solid((x, top, 8.6), (x + .8, top + .5, 11.8), "bench")
+        b.solid((x + .06, top + .5, 8.66), (x + .74, top + .54, 11.74), "soil")
+        for k in range(6):
+            b.ring("leaf", x + .4, 8.95 + k * .52, .2, .05, top + .54, top + .82, 6, True)
+    bench(b, 1.0, 15.2, top, 1)
+    return b
+
+
 # ------------------------------------------------------------------ the square
 def placo_apron():
     """The square: a paved court open to the quay street, an old anchor on a granite block in the
@@ -518,6 +869,9 @@ PIECES = {
     "city/placo_apron": placo_apron,
     "ground/front_apron": front_apron,
     "city/harbour_row_d": harbour_row_d,
+    "city/boat_shed": boat_shed,
+    "city/towboat": towboat,
+    "city/keepers_house": keepers_house,
 }
 
 

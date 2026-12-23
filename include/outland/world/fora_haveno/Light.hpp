@@ -9,6 +9,8 @@ inline constexpr float model_range = 320;    // the world stops drawing a model 
 inline constexpr float outline_range = 1100, light_range = 3200;
 inline constexpr float turn_seconds = 16;    // two beams: a flash every eight seconds
 
+// A point of the lighthouse keepers' yard: x along the mole toward its head, z out from its middle.
+Vector3 yard(float x, float z, float y);
 Vector3 lamp();                              // the middle of the lantern
 float bearing(float time);                   // where the first beam points, radians
 // How squarely a beam points at someone standing at `at`: 0 .. 1.

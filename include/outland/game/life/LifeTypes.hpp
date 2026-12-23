@@ -27,7 +27,8 @@ struct WorldClock {
 
 enum class PlaceKind : std::uint8_t {
     Home, Garage, Industrial, Dock, Shop, Pub, Church, Police, Clinic, Office, Farm, Square,
-    Ballpark    // a county's ballpark (world::ballpark): in at the gate, out of the world in the stands
+    Ballpark,   // a county's ballpark (world::ballpark): in at the gate, out of the world in the stands
+    Lighthouse  // Fora Haveno's, kept by the family beside it (game::fora_haveno)
 };
 const char* place_name(PlaceKind kind);
 
@@ -48,7 +49,8 @@ struct Place {
 
 enum class Occupation : std::uint8_t {
     Mechanic, Dockworker, FactoryWorker, Shopkeeper, Publican, Pastor, PoliceOfficer, Doctor,
-    Clerk, Farmer, Retired, Unemployed
+    Clerk, Farmer, Retired, Unemployed,
+    LighthouseKeeper, BoatMechanic, TowboatHand   // Fora Haveno's two families (game::fora_haveno)
 };
 const char* occupation_name(Occupation occupation);
 

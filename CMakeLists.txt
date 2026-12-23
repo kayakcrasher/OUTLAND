@@ -785,7 +785,7 @@ option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON
 if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     # (For every target: the highlands' list of roads is a header, and all must see the same one.)
     add_compile_definitions(OUTLAND_FORA_HAVENO=1)
-    target_sources(outland_render PRIVATE src/world/fora_haveno/ForaHaveno.cpp src/world/fora_haveno/Light.cpp)
+    target_sources(outland_render PRIVATE src/world/fora_haveno/ForaHaveno.cpp src/world/fora_haveno/Light.cpp src/game/fora_haveno/Families.cpp)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_fora_haveno_tests tests/unit/fora_haveno/test_fora_haveno.cpp)
         target_link_libraries(outland_fora_haveno_tests PRIVATE outland_render)

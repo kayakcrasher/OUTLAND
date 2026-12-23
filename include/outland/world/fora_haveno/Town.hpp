@@ -47,6 +47,16 @@ inline constexpr Vector2 mole_elbow{-94, -84}, mole_head{-26, -106};
 inline constexpr float mole_half = 4, head_radius = 9.5F, quay_top = .12F;
 inline constexpr float gallery = 19.8F, lamp_height = 24.2F;   // over the lighthouse's foot
 
+// The family trade at the quay's west end - the tackle shop in the terrace, the boat repair shed on
+// the quay, the towboat at her berth - and the lighthouse keepers' yard, built out from the mole's
+// harbour side this far along its second leg.
+inline constexpr Vector2 boat_shed{-73.5F, 15}, towboat{-79.5F, -3.2F};
+inline constexpr float keepers_along = 50;
+inline constexpr float keepers_reach = 16, keepers_half = 9;    // how far the yard goes out from the mole's middle, and along it
+// Their markers, by name: who lives and works there is settled in game::fora_haveno.
+inline constexpr const char *tackle_post = "fora_place_tackle", *tackle_home = "fora_home_tackle", *shed_post = "fora_place_boat_shed",
+                            *towboat_post = "fora_quay_towboat", *lighthouse_post = "fora_place_lighthouse", *keepers_home = "fora_home_keepers";
+
 // The land under the town, `x`, `z` in its own frame (inside the level ground).
 inline float level(float x, float z) {
     const auto rise = [](float from, float to, float v) { return std::clamp((v - from) / (to - from), 0.0F, 1.0F); };
@@ -102,6 +112,10 @@ inline bool near(float world_x, float world_z, float margin) {
         const float dx = b.x - a.x, dz = b.y - a.y, t = std::clamp(((p.x - a.x) * dx + (p.y - a.y) * dz) / (dx * dx + dz * dz), 0.0F, 1.0F);
         return std::hypot(p.x - a.x - dx * t, p.y - a.y - dz * t) < head_radius + margin;
     };
+    const float length = std::hypot(mole_head.x - mole_elbow.x, mole_head.y - mole_elbow.y);
+    const Vector2 way{(mole_head.x - mole_elbow.x) / length, (mole_head.y - mole_elbow.y) / length}, off{p.x - mole_elbow.x, p.y - mole_elbow.y};
+    const float along = off.x * way.x + off.y * way.y - keepers_along, out = off.y * way.x - off.x * way.y;
+    if (std::abs(along) < keepers_half + margin && out > -margin && out < keepers_reach + margin) return true;
     return leg({mole_elbow.x, 0}, mole_elbow) || leg(mole_elbow, mole_head);
 }
 

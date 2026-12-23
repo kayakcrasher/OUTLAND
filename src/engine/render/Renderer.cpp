@@ -4,6 +4,7 @@
 #ifdef OUTLAND_FORA_HAVENO
 #include "outland/world/fora_haveno/ForaHaveno.hpp"
 #include "outland/world/fora_haveno/Light.hpp"
+#include "outland/world/fora_haveno/Town.hpp"
 #endif
 #ifdef OUTLAND_LONE_FARM
 #include "outland/world/lone_farm/Farm.hpp"
@@ -3270,6 +3271,10 @@ void Renderer::run() {
                             if(place>=0 && place<static_cast<int>(lived_in.size())) ++lived_in[static_cast<std::size_t>(place)];
                     std::vector<std::string> not_for_gangs;
                     for(const auto& home:homes_for_sale) not_for_gangs.push_back(home.building);
+#ifdef OUTLAND_FORA_HAVENO
+                    // (Nor in the houses of the far harbour's two families.)
+                    for(const char* home:{world::fora_haveno::tackle_post,world::fora_haveno::tackle_home,world::fora_haveno::keepers_home}) not_for_gangs.push_back(home);
+#endif
                     mafio.start(island_life.places(),verda_region,br_bots,session_seed,lived_in,not_for_gangs);
                     house_tags.clear();fresh_tags.clear();tags_found.fill(0);
 #ifdef OUTLAND_DEV_TOOLS

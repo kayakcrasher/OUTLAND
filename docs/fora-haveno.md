@@ -19,6 +19,12 @@ Status: **implemented**, behind `OUTLAND_FORA_HAVENO` (ON; needs `OUTLAND_HIGHLA
 - **The lighthouse** at the mole's head, 28 m tall. Its door is open: 97 steps wind up to the watch
   room, whose door opens on the railed gallery. After dark two beams turn over the sea (a flash every
   eight seconds, seen from 3 km). By day its outline shows from about 1 km.
+- **The family trade**: one family, six people in two neighbouring homes, runs the tackle shop on the
+  quay street, the boat repair shed at the quay's west end (a boat on the cradle; walk in from the sea
+  or the street side; it trades as a boat repair shop) and the towboat moored beside it. Nobody else
+  works there. All three carry their name.
+- **The lighthouse keepers**: a family of four in a cottage on its own yard off the mole. Three share
+  the light: evening watch 16:00 to midnight, night watch to 07:00, upkeep by day. The fourth is retired.
 - **The square**: an anchor, benches and flowers, and steps up to the Baptist chapel.
 - **Four terraces** on the quay street (four shops, a pub, flats), a general store, a mechanic, and
   fifteen houses up the hill. About 80 people live there.
@@ -27,7 +33,8 @@ Status: **implemented**, behind `OUTLAND_FORA_HAVENO` (ON; needs `OUTLAND_HIGHLA
 
 Made for the town by `tools/fora_haveno_models.py` (standard library only; every texture is drawn in
 code; run with `--check` to compare), in `assets/fora-haveno/`: `harbour_apron`, `mole`,
-`fora_lighthouse`, `placo_apron`, `front_apron`, `harbour_row_d`.
+`fora_lighthouse`, `placo_apron`, `front_apron`, `harbour_row_d`,
+`boat_shed`, `towboat`, `keepers_house`.
 
 Everything else comes from OUTLAND's own generators: `assets/verda/city/`, `assets/street-furniture/`
 and `assets/sidewalks/`. The unit test fails if a model from any other folder is used. The people and
@@ -38,6 +45,7 @@ the parked cars are the game's shared ones; the characters are still downloaded 
 - `include/outland/world/fora_haveno/Town.hpp`: the plan, the streets and the ground under them
 - `src/world/fora_haveno/ForaHaveno.cpp`: puts everything in place when the map loads
 - `src/world/fora_haveno/Light.cpp`: the lamp, its beams and the far outline
+- `src/game/fora_haveno/Families.cpp`: the two families, their work and the keepers' watches
 - `tests/unit/fora_haveno/test_fora_haveno.cpp`
 
 ## Shared files changed
@@ -52,14 +60,19 @@ the parked cars are the game's shared ones; the characters are still downloaded 
 - `Economy.cpp`: each harbour has its own chandlery (there was one for the island, the westernmost)
 - `Signage.cpp`: the board at the turning. In both harbours the fish market is signed FIŜMERKATO, on its
   beam on either side, and the tackle shop FIŜKAPTILOJ (this part is not behind the option)
-- `Renderer.cpp`: installs the town and draws its light
+- `Renderer.cpp`: installs the town and draws its light; no gang takes the two families' homes
+- `LifeTypes`: the lighthouse as a place; lighthouse keeper, boat mechanic, towboat hand as work
+- `LifeSimulation.cpp`, `NavGrid.cpp`: people stand and find their way on top of the quay and mole
+  (they were put on the sea bed under them)
 
 `maps/` is not touched.
 
 ## Names
 
 *Fora Haveno* is the maintainer's "Far Harbor" in Esperanto, like *Suda Haveno*. *Haveno vojo* is a
-working name. No history has been written for the town.
+working name. The town's own page is
+`wiki/Fora-Haveno.md`. The two families' names are left open there, so the game draws them as it does
+everyone's; none is fixed.
 
 ## Test
 
@@ -75,5 +88,7 @@ To start there: `OUTLAND_DEV_SPAWN="-2627.7,-2534.7,25" OUTLAND_DEV_STORY=skip` 
 
 - The terraces, like Suda Haveno's, are fronts only: shops trade at the door.
 - Not tried on a phone.
+- The towboat stays moored: it does not sail, and there is no towing service to buy.
+- One of the island's gang crews (Montaj Lupoj) can still be based in the town, against its wiki page.
 - The mole's and quay's models are drawn from up to about 320 m, like everything else; further off
   only the lighthouse's and the mole's outlines show.

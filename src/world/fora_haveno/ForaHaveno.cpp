@@ -49,10 +49,11 @@ public:
         return true;
     }
     // What a building is used for: a marker just inside its door, (right, up, back) from its origin.
-    void use(BuildingPurpose purpose, float x, float z, float turn, float y, Vector3 inside) {
+    void use(BuildingPurpose purpose, float x, float z, float turn, float y, Vector3 inside, const char* named = nullptr) {
         const float r = turn * DEG2RAD;
         GameplayMarker m;
         m.id = "fora_" + std::string(purpose == BuildingPurpose::Home ? "home_" : purpose == BuildingPurpose::Dock ? "quay_" : "place_") + std::to_string(++uses_);
+        if (named) m.id = named;
         m.type = GameplayMarkerType::BuildingPurpose;
         m.purpose = purpose;
         m.position = at(x + inside.x * std::cos(r) + inside.z * std::sin(r), z - inside.x * std::sin(r) + inside.z * std::cos(r), y + inside.y);
@@ -115,9 +116,18 @@ void harbour(Builder& b, Report& report) {
     const float top = low + quay_top;
     b.put(own + "harbour_apron.glb", 0, 0, 0, low);
     b.put(own + "mole.glb", 0, 0, 0, low);
-    // The lighthouse, its door back along the mole.
+    // The lighthouse, its door back along the mole; its keepers stand their watch before the door.
     const float along = std::atan2(mole_elbow.y - mole_head.y, mole_head.x - mole_elbow.x) * RAD2DEG;
     b.put(own + "fora_lighthouse.glb", mole_head.x, mole_head.y, along, top + .02F, AssetType::House);
+    b.use(BuildingPurpose::Dock, mole_head.x, mole_head.y, along + 90, top + .02F, {-1.7F, .1F, -5.6F}, lighthouse_post);
+    // Their house, on its yard off the mole.
+    const float run = std::hypot(mole_head.x - mole_elbow.x, mole_head.y - mole_elbow.y);
+    const Vector2 yard{mole_elbow.x + (mole_head.x - mole_elbow.x) / run * keepers_along, mole_elbow.y + (mole_head.y - mole_elbow.y) / run * keepers_along};
+    if (b.put(own + "keepers_house.glb", yard.x, yard.y, along, low, AssetType::House)) b.use(BuildingPurpose::Home, yard.x, yard.y, along, top, {-2.2F, .3F, 8.6F}, keepers_home);
+    // The family's repair shed at the quay's west end, a boat on the cradle in it, and their towboat.
+    if (b.put(own + "boat_shed.glb", boat_shed.x, boat_shed.y, 0, top, AssetType::House)) b.use(BuildingPurpose::Garage, boat_shed.x, boat_shed.y, 0, top, {1.6F, .1F, -2.4F}, shed_post);
+    report.boats += b.put(own + "towboat.glb", towboat.x, towboat.y, 90, layout::sea_level, AssetType::Wall, false);
+    b.use(BuildingPurpose::Dock, -82, 3.6F, 0, top, {0, .1F, 0}, towboat_post);
     // The fish market on the quay, the jetty off it past the market, the fleet along the wall.
     if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, 0});
     b.put(city + "civic/fishers_jetty.glb", 74, -22, 180, top - 10);
@@ -131,7 +141,7 @@ void harbour(Builder& b, Report& report) {
     b.use(BuildingPurpose::Dock, -10, 3.5F, 0, top, {0, .1F, 0});
     b.put(country + "boat_trailer.glb", -87, 9, 20, top);
     b.car("truck", 82, 17.5F, 90, top);
-    b.car("hatchback", -76, 18, -90, top);
+    b.car("hatchback", -55, 18, -90, top);
     b.loot("general", 24, 12, top);
     b.loot("medical", -92, 14, top);
     // Lamps: the street's, along the quay's back edge; the quay's own; the mole's, by its parapet.
@@ -165,7 +175,9 @@ void terraces(Builder& b) {
         if (!b.put(row.folder + row.model, row.x, z, 0, low + paving, AssetType::House)) continue;
         for (int k = 0; k < 4; ++k) {
             const auto purpose = k == 0 ? BuildingPurpose::Shop : k == 2 && row.pub ? BuildingPurpose::Pub : BuildingPurpose::Home;
-            b.use(purpose, row.x, z, 0, low + paving, {-12 + 6.0F * static_cast<float>(k) + 4.8F, .2F, -5.3F});
+            // (The westernmost shop, and the flat next door: the family's with the shed and the towboat.)
+            const char* named = &row != rows ? nullptr : k == 0 ? tackle_post : k == 1 ? tackle_home : nullptr;
+            b.use(purpose, row.x, z, 0, low + paving, {-12 + 6.0F * static_cast<float>(k) + 4.8F, .2F, -5.3F}, named);
         }
     }
     for (const float x : {-63.0F, 63.0F}) b.put("assets/fora-haveno/ground/front_apron.glb", x, 0, 0, low);
