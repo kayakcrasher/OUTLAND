@@ -293,6 +293,7 @@ add_library(
     src/world/Backroads.cpp
     src/world/MotorTrade.cpp
     src/world/terrain/TerrainChunk.cpp
+    src/world/terrain/Dig.cpp
     src/world/terrain/TerrainWorld.cpp
 
     src/creator/CreatorMapIO.cpp
@@ -602,6 +603,14 @@ if(OUTLAND_SKYLINE)
         add_test(NAME outland_skyline_tests COMMAND outland_skyline_tests)
         set_tests_properties(outland_skyline_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
+endif()
+
+# The pit cut in the drawn land for the police headquarters' basement.
+if(OUTLAND_BUILD_TESTS)
+    add_executable(outland_dig_tests tests/unit/terrain/test_dig.cpp)
+    target_link_libraries(outland_dig_tests PRIVATE outland_render)
+    target_compile_options(outland_dig_tests PRIVATE -UNDEBUG)
+    add_test(NAME outland_dig_tests COMMAND outland_dig_tests)
 endif()
 
 # Save slots: erasing one clears all of it, and each has its own cars (docs/saves-handoff.md).
