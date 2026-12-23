@@ -27,8 +27,8 @@ float ground_at(Vector3 p, const world::VerdaRegion& region) {
     const float terrain = world::terrain::TerrainHeight::sample(p.x, p.z);
     return world::physics::WorldCollision::ground_height({p.x, terrain + 1.2F, p.z}, terrain + 1.2F, region);
 }
-constexpr std::array<const char*, 10> men{"Rafael", "Diego", "Joaquin", "Emilio", "Santiago", "Mateo", "Tomas", "Rodrigo", "Ernesto", "Lalo"};
-constexpr std::array<const char*, 10> women{"Lupe", "Rosa", "Elena", "Carmen", "Ines", "Marisol", "Ana", "Pilar", "Dolores", "Paloma"};
+constexpr std::array<const char*, 10> men{"Daniel", "William", "Ivan", "Thomas", "Viktor", "James", "Marko", "Robert", "Mikhail", "Peter"};
+constexpr std::array<const char*, 10> women{"Anna", "Mary", "Elena", "Sarah", "Mira", "Elizabeth", "Natalia", "Helen", "Katarina", "Margaret"};
 // The chute (world/Ranches.hpp, model ramp): the ground end and the top, in the ranch frame.
 constexpr float chute_foot_v = rr::chute.y + 2.2F + 3.2F, chute_top_v = rr::chute.y + 2.2F - 1.7F, chute_height = 1.35F;
 bool frame_of(const world::Settlement& town, rr::Frame& frame) {

@@ -28,11 +28,11 @@ struct Ranch {
 // Sites on open, gently rolling land beside a highway out in each county, clear of towns and
 // roads (chosen once by searching the island; the terrain levels a pad round each farm).
 inline constexpr std::array<Ranch, 5> ranches{{
-    {"ranch_kampoj", "Ranĉo Verdaj Kampoj", "Garza", zones::ZoneId::Verdkerno, {-12.50F, -551.00F}, {-1.0F, 0.0F}},
-    {"ranch_montaro", "Ranĉo Montaro", "Montoya", zones::ZoneId::Altverdo, {-408.61F, -1455.97F}, {-0.15129F, -0.98849F}},
-    {"ranch_sunlevigo", "Ranĉo Sunleviĝo", "Villarreal", zones::ZoneId::Lumamaro, {731.56F, -180.10F}, {-0.22282F, -0.97486F}},
-    {"ranch_kanoj", "Ranĉo Kanoj", "Cortez", zones::ZoneId::Marcfluo, {-18.44F, 1487.09F}, {-0.04145F, -0.99914F}},
-    {"ranch_pinarbo", "Ranĉo Pinarbo", "Salazar", zones::ZoneId::Ferarbaro, {-1478.46F, -160.52F}, {0.97928F, 0.20252F}},
+    {"ranch_kampoj", "Ranĉo Verdaj Kampoj", "Whitaker", zones::ZoneId::Verdkerno, {-12.50F, -551.00F}, {-1.0F, 0.0F}},
+    {"ranch_montaro", "Ranĉo Montaro", "MacLeod", zones::ZoneId::Altverdo, {-408.61F, -1455.97F}, {-0.15129F, -0.98849F}},
+    {"ranch_sunlevigo", "Ranĉo Sunleviĝo", "Volkov", zones::ZoneId::Lumamaro, {731.56F, -180.10F}, {-0.22282F, -0.97486F}},
+    {"ranch_kanoj", "Ranĉo Kanoj", "Horvat", zones::ZoneId::Marcfluo, {-18.44F, 1487.09F}, {-0.04145F, -0.99914F}},
+    {"ranch_pinarbo", "Ranĉo Pinarbo", "Campbell", zones::ZoneId::Ferarbaro, {-1478.46F, -160.52F}, {0.97928F, 0.20252F}},
 }};
 
 // A rectangle in the ranch frame (u0..u1 along the road, v0..v1 up the track).
