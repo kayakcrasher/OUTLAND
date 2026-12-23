@@ -147,6 +147,21 @@ commit hash.
     (its place is just inside the door), which could block the way in.
 - **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
 
+### BUG-020 — The dev collision audit (OUTLAND_COLLISION_AUDIT=1) crashes and flags swapped models
+- **Reported:** 2026-12-23 (Claude, during the optimisation audit)
+- **Version:** `main` at 9a4adde
+- **Platform:** Linux dev build
+- **Area:** dev tools, `src/engine/render/Renderer.cpp` (the `OUTLAND_COLLISION_AUDIT` block)
+- **Severity:** minor (dev tool)
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1 ./outland` segfaults partway: it now runs before the window is
+  created ("The GLFW library is not initialized"). Before it dies it reports 9 mismatches, all models the game
+  swaps at load (skyline tower, Stela Turo, Workshop, the six trailers): it compares the collision mesh with the
+  original model, while the game draws and collides with the replacement.
+- **Expected:** The audit runs after the window exists and resolves the same model swaps the renderer does
+  (`get_world_asset_model`), so a mismatch means a real difference between what's drawn and what's solid.
+- **Notes:** See `docs/optimisation-audit-2026-12.md`.
+- **Status:** open
+
 ## Fixed
 
 The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
