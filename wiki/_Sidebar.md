@@ -14,6 +14,8 @@
 
 **Cities and Settlements**
 
+- [[Fora Haveno|Fora-Haveno]]
+
 - [[Verda City|Verda-City]]
 - [[Porto Luma|Porto-Luma]]
 - [[Roka]]
@@ -25,6 +27,8 @@
   - [[Akvario de Suda Haveno|Akvario-de-Suda-Haveno]]
 
 **Geography**
+
+- [[Verdan Highlands|Verdan-Highlands]]
 
 - [[Sovaĝejo|Sovagejo]]
 - [[Sovaĝa Monto|Sovaga-Monto]]
@@ -58,6 +62,8 @@
 - [[Ĉefo Marko Forta|Marko-Forta]]
 
 **Society and Culture**
+
+- [[Hill Coastal Folk|Hill-Coastal-Folk]]
 
 - [[Verdan Culture|Verdan-Culture]]
 - [[La Lumturistoj|La-Lumturistoj]]
@@ -127,3 +133,5 @@
 - [[Okcidenta Verda|Okcidenta-Verda]]
 - [[Orienta Verda|Orienta-Verda]]
 - [[Industria Kvartalo|Industria-Kvartalo]]
+
+- [[La Ŝosea Patrolo|La-Sosea-Patrolo]]

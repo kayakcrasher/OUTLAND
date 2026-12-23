@@ -1,0 +1,99 @@
+# Fora Haveno
+
+**Far Harbour**
+
+Fora Haveno is a remote maritime town
+situated at the far end of the Verdan
+Highlands, within the greater Sovaĝa
+mountain region.
+
+With approximately eighty residents,
+it represents the foremost expression
+of Verda's Hill Coastal culture.
+
+## History
+
+The mountainous territories were
+disregarded during the original
+American-Soviet central planning
+programme.
+
+Fora Haveno belongs to the Verda
+that developed beyond the ambitions
+of the founding experiment.
+
+Its precise founding date and earliest
+settlers remain unrecorded.
+
+## Geography
+
+The town occupies a coastal position
+beneath the mountains of northwestern
+Verda.
+
+Its only road connection is Haveno
+vojo, a dirt road connected to the
+Okcidenta Kabo track.
+
+The town itself contains six paved
+blocks arranged across two levels.
+
+## Maritime life
+
+The harbour contains a granite quay,
+fishing vessels, net racks, a fish
+market and a timber jetty.
+
+A substantial breakwater protects
+the harbour entrance.
+
+The green-and-white lighthouse stands
+at the head of the breakwater, rising
+28 metres above its base.
+
+Its watch room is reached by 97 steps.
+
+The lighthouse guides vessels along
+the remote northwestern coastline.
+
+## Community
+
+The town contains residential houses,
+waterfront terraces, shops, a pub,
+a general store and a mechanic.
+
+A Baptist chapel overlooks the
+public square, where an anchor
+reflects the town's maritime identity.
+
+Fora Haveno embodies the independence,
+loyalty and self-reliance associated
+with the Highland Verdans.
+
+## The Years of Lead
+
+None of the five criminal brotherhoods
+established a foothold in Fora Haveno.
+
+The community's independence extends
+to its rejection of criminal rule.
+
+Fora Haveno is not a rival brotherhood
+or an organized criminal faction.
+
+Its people remain loyal to Verda
+while preserving their distinctive
+regional identity.
+
+Fora Haveno remains permanently
+outside brotherhood territorial
+domination.
+
+## See also
+
+- [[Verdan Highlands|Verdan-Highlands]]
+- [[Hill Coastal Folk|Hill-Coastal-Folk]]
+- [[Sovaĝa Monto|Sovaga-Monto]]
+- [[Borda Vojo|Borda-Vojo]]
+- [[La Lumturistoj|La-Lumturistoj]]
+- [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]

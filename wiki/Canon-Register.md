@@ -460,3 +460,63 @@ and Ĉefo Marko Forta remain unestablished.
 Neighborhood histories and further
 notable residents remain open for
 future development.
+
+## National security institutions
+
+- The Policio de Verda originated during the joint
+  American-Soviet founding experiment.
+- The founding security programme included a
+  defensive military and auxiliary volunteer militias.
+- La Ŝosea Patrolo was planned alongside La Ringa.
+- Highway Patrol officers are popularly called Roadies.
+- The Highway Patrol has primary responsibility for
+  intercity highways.
+- Local police retain authority on national highways
+  and may transfer pursuits to the Highway Patrol.
+- The subsequent history of the military and volunteer
+  militias remains undefined.
+
+## Fora Haveno society and economy
+
+- The people of Fora Haveno are
+  deeply religious.
+- Fishing supports most of the town.
+- A resident family maintains the
+  lighthouse for generous government
+  compensation.
+- One family operates the towboat
+  service, marine repair business
+  and fishing supply shop.
+- Fora Haveno maintains a largely
+  self-sustaining local economy.
+- Some residents seek employment
+  in larger towns and save money
+  to return home.
+- Family names, business names
+  and compensation amounts remain
+  undefined.
+
+See [[Fora Haveno|Fora-Haveno]].
+
+## Verdan Highlands and Fora Haveno
+
+- The Highlands are geographically part
+  of the Sovaĝa mountain range.
+- The original central planning programme
+  disregarded the mountainous region.
+- Fora Haveno is the foremost expression
+  of Hill Coastal culture.
+- Highland Verdans are fiercely independent
+  and loyal to Verda.
+- No criminal brotherhood has established
+  a foothold in Fora Haveno.
+- Fora Haveno cannot fall under permanent
+  brotherhood territorial domination.
+- Mountain heritage does not imply
+  Montaj Lupoj membership.
+- County boundaries, founding dates
+  and founding families remain undefined.
+
+See [[Fora Haveno|Fora-Haveno]],
+[[Verdan Highlands|Verdan-Highlands]]
+and [[Hill Coastal Folk|Hill-Coastal-Folk]].
