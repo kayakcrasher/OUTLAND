@@ -499,6 +499,10 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #ifdef OUTLAND_BANKA
     if(model_path==game::banka::bank) return get(game::banka::full);
 #endif
+#ifdef OUTLAND_POLICE_HQ
+    if (model_path == "assets/verda/city/civic/police_hq.glb")
+        return get("assets/police-hq/cefejo.glb");
+#endif
 #ifdef OUTLAND_STELA
     if (model_path=="assets/verda/city/towers/stela_turo.glb")
         return get("assets/stela-distance/stela_turo.glb");

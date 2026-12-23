@@ -47,6 +47,10 @@ ModelCache::~ModelCache() { clear(); }
 Model* ModelCache::load(const std::string& path, const std::function<bool(Model&)>& prepare, bool animations) {
     deferred_=false;
     if (path.empty()) return nullptr;
+#ifdef OUTLAND_POLICE_HQ
+    if (path == "assets/verda/city/civic/police_hq.glb")
+        return load("assets/police-hq/cefejo.glb", prepare, animations);
+#endif
     // A hot draw must not stat the filesystem again (Termux shared storage can be slow).
     auto known=resolved_paths_.find(path);
     if(known==resolved_paths_.end() && remaining_loads_==0) {deferred_=true;return nullptr;}
