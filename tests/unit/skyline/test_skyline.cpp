@@ -137,11 +137,14 @@ int main() {
     check_glow(*physics::MeshCollisionLibrary::get("assets/skyline/glass_blue_tower.glb"));
     game::skyline::TowerGlow glow;
     glow.rebuild(region);
+    int shining = 2;
 #ifdef OUTLAND_BANKA
-    assert(glow.towers() == 2 + 1 + 8);   // (and the bank and the eight central offices: game::banka)
-#else
-    assert(glow.towers() == 2);
+    shining += 1 + 8;   // (the bank and the eight central offices: game::banka)
 #endif
+#ifdef OUTLAND_POLICE_HQ
+    shining += 1;       // (the police headquarters)
+#endif
+    assert(glow.towers() == shining);
     std::printf("%d towers\n", towers);
     assert(towers == 2);
     std::printf("Skyline tests passed\n");

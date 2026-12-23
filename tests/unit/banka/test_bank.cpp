@@ -1,3 +1,4 @@
+#include "../../support/GlbPanels.hpp"
 #include "outland/game/banka/Bank.hpp"
 #include "outland/game/banka/Glow.hpp"
 #include "outland/game/combat/CombatWorld.hpp"
@@ -5,11 +6,7 @@
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <fstream>
 #include <iostream>
-#include <iterator>
 #include <string>
 #include <vector>
 #include <map>
@@ -112,34 +109,8 @@ int main() {
     CHECK(site.lit(site.world_point({0,2,-11.3F}))==0 && site.lit(site.world_point({0,2,-20}))==0 && site.lit(site.world_point({0,73,0}))==0);
     // After dark: rows of windows on every front, on the wall or just before it, fewer by night.
     const auto glow=[](const char* path,game::skyline::Shine (*find)(std::span<const float>,std::span<const float>,std::span<const float>)) {
-        std::ifstream file(path,std::ios::binary);
-        const std::string data((std::istreambuf_iterator<char>(file)),{});
-        std::uint32_t json=0;
-        std::memcpy(&json,data.data()+12,4);
-        // (One mesh of positions, normals and texture places, four corners to a panel: tools/banka_build.py.)
-        const std::string head=data.substr(20,json);
-        const auto number=[&](std::size_t from,const char* key) {
-            const auto at=head.find(std::string("\"")+key+"\":",from);
-            return at==std::string::npos ? 0UL : std::strtoul(head.c_str()+at+std::strlen(key)+3,nullptr,10);
-        };
-        const auto accessors=head.find("\"accessors\""),views=head.find("\"bufferViews\""),attributes=head.find("\"attributes\"");
-        const auto entry=[&](std::size_t list,std::size_t index) {
-            std::size_t at=head.find('[',list)+1;
-            int depth=0;
-            for(std::size_t k=at,n=0;k<head.size();++k) {
-                if(head[k]=='{' && depth++==0) {if(n==index) return k;++n;}
-                if(head[k]=='}') --depth;
-            }
-            return std::string::npos;
-        };
-        const auto floats=[&](const char* name,int each) {
-            const auto a=entry(accessors,number(attributes,name)),v=entry(views,number(a,"bufferView"));
-            std::vector<float> out(number(a,"count")*static_cast<std::size_t>(each));
-            std::memcpy(out.data(),data.data()+20+json+8+number(v,"byteOffset"),out.size()*4);
-            return out;
-        };
-        const auto p=floats("POSITION",3),n=floats("NORMAL",3),t=floats("TEXCOORD_0",2);
-        return find(p,t,n);
+        const auto m=test::glb_panels(path);
+        return find(m.at,m.uv,m.normal);
     };
     for(const char* k:{"1","2","3","4"}) {
         const auto s=glow(office_model(std::string("creator_city_concrete_office_kit")+k),office_shine);
