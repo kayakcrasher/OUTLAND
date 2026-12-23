@@ -1,6 +1,10 @@
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Highlands.hpp"
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/ForaHaveno.hpp"
+#include "outland/world/fora_haveno/Light.hpp"
+#endif
 #ifdef OUTLAND_LONE_FARM
 #include "outland/world/lone_farm/Farm.hpp"
 #endif
@@ -793,6 +797,12 @@ void Renderer::run() {
         if (loaded) {
             const auto laid=world::highlands::install(verda_region);
             TraceLog(LOG_INFO,"Highlands: %d road pieces, %d trees, %d rocks, %d homes, %d props, %d cars",laid.roads,laid.trees,laid.rocks,laid.homes,laid.props,laid.cars);
+        }
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+        if (loaded) {
+            const auto town=world::fora_haveno::install(verda_region);
+            TraceLog(town.missing ? LOG_WARNING : LOG_INFO,"Fora Haveno: %d models, %d homes, %d shops, %d lamps, %d boats, %d missing",town.models,town.homes,town.shops,town.lamps,town.boats,town.missing);
         }
 #endif
 #ifdef OUTLAND_CROPS
@@ -12757,6 +12767,9 @@ void Renderer::run() {
         if(roka_works) roka_lights.draw_fittings(camera.position);
 #endif
         render::shading_end();
+#ifdef OUTLAND_FORA_HAVENO
+        if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_outline(camera.position,sky,draw_reach);
+#endif
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_air(camera.position,sky,static_cast<float>(GetTime()),draw_reach);
         if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),false);
@@ -12785,6 +12798,9 @@ void Renderer::run() {
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
+#ifdef OUTLAND_FORA_HAVENO
+        if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_light(camera.position,sky,static_cast<float>(GetTime()));
+#endif
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
         if(roka_works) game::roka::draw_park_glow(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored));

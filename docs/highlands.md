@@ -27,6 +27,7 @@ land is shaped in `TerrainHeight`, and everything on it is put there when the ma
 | **Monta vojo** (woodland) | 2.3 km | the valley | over the pass (133 m), down to the north coast |
 | **Okcidenta Kabo** | 0.2 km | Kabovojo | the camp on the western headland |
 | **Norda Kabo** | 0.3 km | Kabovojo | the lookout on the northern headland |
+| **Haveno vojo** | 0.2 km | Okcidenta Kabo | the harbour town, [Fora Haveno](fora-haveno.md) (`OUTLAND_FORA_HAVENO`) |
 
 The names only describe the roads (cape road, beach track, valley road, mountain road, west cape,
 north cape). They are not lore, and are easy to change.

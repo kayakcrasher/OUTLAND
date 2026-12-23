@@ -74,10 +74,14 @@ void Economy::build(const std::vector<life::Place>& places) {
         if(kind=="general" && place.model_id.find("harbour_row")!=std::string::npos) harbour.push_back(shops_.size()-1);
     }
     // The chandlery: Kajstrato's first shop off the harbour ramp (the west end of Suda Haveno's
-    // quay) sells the tackle - rods, bait, cool boxes (docs/fishing.md).
-    if(!harbour.empty()) {
-        auto& chandlery=shops_[*std::min_element(harbour.begin(),harbour.end(),[&](std::size_t a,std::size_t b){return shops_[a].door.x<shops_[b].door.x;})];
-        chandlery.kind="fishing";chandlery.name="Chandlery";
+    // quay) sells the tackle - rods, bait, cool boxes (docs/fishing.md). Each harbour has its own:
+    // the shop with no other of its terraces to the west of it.
+    for(const auto at:harbour) {
+        auto& shop=shops_[at];
+        const bool first=std::none_of(harbour.begin(),harbour.end(),[&](std::size_t other){
+            const auto& o=shops_[other];
+            return other!=at && std::hypot(o.door.x-shop.door.x,o.door.z-shop.door.z)<800 && (o.door.x<shop.door.x || (o.door.x==shop.door.x && other<at));});
+        if(first) {shop.kind="fishing";shop.name="Chandlery";}
     }
 }
 const Shop* Economy::nearest(Vector3 feet, const std::function<bool(Vector3)>& reachable) const {

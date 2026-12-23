@@ -47,7 +47,12 @@ struct Site {
 // Kabovojo goes right round the outside, from Borda vojo above Supra Sovaĝejo to Marborda vojo on the
 // north coast. Plaĝa vojeto drops from it to the beach; Vala vojo runs up the valley behind the range,
 // and Monta vojo climbs from there over the pass between the two highest tops.
-inline constexpr std::array<Course, 6> courses{{
+#ifdef OUTLAND_FORA_HAVENO
+inline constexpr std::size_t course_count = 7;   // (and Haveno vojo, to the far harbour)
+#else
+inline constexpr std::size_t course_count = 6;
+#endif
+inline constexpr std::array<Course, course_count> courses{{
 #include "outland/world/highlands/Courses.inc"
 }};
 inline constexpr std::array<SiteDef, 7> site_defs{{

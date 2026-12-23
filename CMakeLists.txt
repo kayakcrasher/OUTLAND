@@ -780,6 +780,21 @@ if(OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# Fora Haveno, the harbour town at the far end of the highlands, and its dirt road (docs/fora-haveno.md).
+option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON)
+if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    # (For every target: the highlands' list of roads is a header, and all must see the same one.)
+    add_compile_definitions(OUTLAND_FORA_HAVENO=1)
+    target_sources(outland_render PRIVATE src/world/fora_haveno/ForaHaveno.cpp src/world/fora_haveno/Light.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_haveno_tests tests/unit/fora_haveno/test_fora_haveno.cpp)
+        target_link_libraries(outland_fora_haveno_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_haveno_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_fora_haveno_tests COMMAND outland_fora_haveno_tests)
+        set_tests_properties(outland_fora_haveno_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Roka's industrial landmarks.
 option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" ON)
 if(OUTLAND_ROKA)

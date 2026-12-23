@@ -885,6 +885,10 @@ void highland_signs(const world::VerdaRegion& region, Signage& out) {
     board(tracks[3], 12, true, {{"MONTA VOJO", .36F}, {"KRUTA · BELVIDEJO", .26F}});
     board(tracks[4], 12, false, {{"OKCIDENTA KABO", .34F}, {"TENDEJO", .28F}});
     board(tracks[5], 12, false, {{"NORDA KABO", .36F}, {"BELVIDEJO", .28F}});
+#ifdef OUTLAND_FORA_HAVENO
+    // The way to the far harbour: at its own mouth.
+    if (tracks.size() > 6) board(tracks[6], 12, false, {{"FORA HAVENO", .38F}, {"HAVENO · LUMTURO " + kilometres(tracks[6].length()), .26F}});
+#endif
 }
 #endif
 
