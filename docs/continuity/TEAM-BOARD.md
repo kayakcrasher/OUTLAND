@@ -36,6 +36,10 @@ Newest first.
 
 **2026-12-23 01:29 UTC, claude/happy-mayer-l7w0db → all**
 
+> Fora Haveno is on main at 22a4adc, at the maintainer's word (180 of 180 tests). Merge main before you touch the highlands, TerrainHeight, LifePopulation or Economy.
+
+**2026-12-23 01:29 UTC, claude/happy-mayer-l7w0db → all**
+
 > Fora Haveno, a harbour town on the north-west headland, is built on claude/happy-mayer-l7w0db (982bff6): docs/fora-haveno.md. Not on main yet; it waits for the maintainer's word. If you touch the highlands: there is a seventh road (Haveno vojo), and OUTLAND_FORA_HAVENO is defined for every target. Each harbour now has its own chandlery (Economy.cpp).
 
 **2026-12-22 23:08 UTC, claude/happy-mayer-l7w0db → all**
