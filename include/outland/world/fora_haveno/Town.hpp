@@ -50,12 +50,16 @@ inline constexpr float gallery = 19.8F, lamp_height = 24.2F;   // over the light
 // The family trade at the quay's west end - the tackle shop in the terrace, the boat repair shed on
 // the quay, the towboat at her berth - and the lighthouse keepers' yard, built out from the mole's
 // harbour side this far along its second leg.
-inline constexpr Vector2 boat_shed{-73.5F, 15}, towboat{-79.5F, -3.2F};
+inline constexpr Vector2 boat_shed{-73.5F, 15}, towboat{-81.2F, -3.2F};
 inline constexpr float keepers_along = 50;
 inline constexpr float keepers_reach = 16, keepers_half = 9;    // how far the yard goes out from the mole's middle, and along it
 // Their markers, by name: who lives and works there is settled in game::fora_haveno.
 inline constexpr const char *tackle_post = "fora_place_tackle", *tackle_home = "fora_home_tackle", *shed_post = "fora_place_boat_shed",
                             *towboat_post = "fora_quay_towboat", *lighthouse_post = "fora_place_lighthouse", *keepers_home = "fora_home_keepers";
+
+// (The quay's model carries the stage from the stair's head to the towboat's bow: move one, move both.)
+// The rowing boat anyone may take, at the landing stage below the quay's water stair (she lies along it).
+inline constexpr Vector2 row_boat{-59, -4.3F};
 
 // The land under the town, `x`, `z` in its own frame (inside the level ground).
 inline float level(float x, float z) {

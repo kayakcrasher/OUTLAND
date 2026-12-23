@@ -3271,10 +3271,6 @@ void Renderer::run() {
                             if(place>=0 && place<static_cast<int>(lived_in.size())) ++lived_in[static_cast<std::size_t>(place)];
                     std::vector<std::string> not_for_gangs;
                     for(const auto& home:homes_for_sale) not_for_gangs.push_back(home.building);
-#ifdef OUTLAND_FORA_HAVENO
-                    // (Nor in the houses of the far harbour's two families.)
-                    for(const char* home:{world::fora_haveno::tackle_post,world::fora_haveno::tackle_home,world::fora_haveno::keepers_home}) not_for_gangs.push_back(home);
-#endif
                     mafio.start(island_life.places(),verda_region,br_bots,session_seed,lived_in,not_for_gangs);
                     house_tags.clear();fresh_tags.clear();tags_found.fill(0);
 #ifdef OUTLAND_DEV_TOOLS
@@ -3304,6 +3300,9 @@ void Renderer::run() {
                             if(place.settlement<0 || static_cast<std::size_t>(place.settlement)>=verda_region.settlements().size()) continue;
                             const auto& town=verda_region.settlements()[static_cast<std::size_t>(place.settlement)];
                             if(town.id.starts_with("ranch_")) continue;
+#ifdef OUTLAND_FORA_HAVENO
+                            if(town.id==world::fora_haveno::id) continue;   // (the gangs keep away)
+#endif
                             Vector3 out=Vector3Subtract(place.door,place.interior);out.y=0;
                             if(Vector3Length(out)<.1F) continue;
                             game::career::CallScene scene;
@@ -3860,6 +3859,9 @@ void Renderer::run() {
                     // quay meets it (the jetty's land end is its model's -Z).
                     for(const auto& town:verda_region.settlements())
                         for(const auto& a:town.assets) {
+#ifdef OUTLAND_FORA_HAVENO
+                            if(town.id==world::fora_haveno::id) continue;   // (no gang's cargo there)
+#endif
                             if(!a.model_path.ends_with("smugglers_jetty.glb") && !a.model_path.ends_with("fishers_jetty.glb")) continue;
                             const float r=a.rotation_y*DEG2RAD;
 #ifdef OUTLAND_REPAIRS
@@ -5940,6 +5942,15 @@ void Renderer::run() {
                         if(auto* a=vehicles.asset(verda_region,id)) a->vehicle.marker="moored_"+id;
                     }
                 }
+#ifdef OUTLAND_FORA_HAVENO
+                // The far harbour's own rowing boat, at the foot of the water stair: anyone may take her.
+                {
+                    namespace fora=world::fora_haveno;
+                    const auto at=fora::at(fora::row_boat.x,fora::row_boat.y,world::layout::sea_level);
+                    if(vehicles.fits(verda_region,at,fora::yaw+90,"boat_rowing") && vehicles.spawn(verda_region,at,fora::yaw+90,"boat_rowing"))
+                        vehicles.place(verda_region,vehicles.last_spawned(),at,fora::yaw+90);
+                }
+#endif
 #ifdef OUTLAND_DEV_TOOLS
                 // OUTLAND_DEV_AQUARIUM: La Granda Forfluo's save line to start from ("v1 S 00h...").
                 if(const char* aq=std::getenv("OUTLAND_DEV_AQUARIUM"); aq && *aq) {

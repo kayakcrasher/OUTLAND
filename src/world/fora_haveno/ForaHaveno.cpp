@@ -126,7 +126,7 @@ void harbour(Builder& b, Report& report) {
     if (b.put(own + "keepers_house.glb", yard.x, yard.y, along, low, AssetType::House)) b.use(BuildingPurpose::Home, yard.x, yard.y, along, top, {-2.2F, .3F, 8.6F}, keepers_home);
     // The family's repair shed at the quay's west end, a boat on the cradle in it, and their towboat.
     if (b.put(own + "boat_shed.glb", boat_shed.x, boat_shed.y, 0, top, AssetType::House)) b.use(BuildingPurpose::Garage, boat_shed.x, boat_shed.y, 0, top, {1.6F, .1F, -2.4F}, shed_post);
-    report.boats += b.put(own + "towboat.glb", towboat.x, towboat.y, 90, layout::sea_level, AssetType::Wall, false);
+    report.boats += b.put(own + "towboat.glb", towboat.x, towboat.y, 90, layout::sea_level);   // (solid: walk aboard)
     b.use(BuildingPurpose::Dock, -82, 3.6F, 0, top, {0, .1F, 0}, towboat_post);
     // The fish market on the quay, the jetty off it past the market, the fleet along the wall.
     if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, 0});
@@ -136,7 +136,7 @@ void harbour(Builder& b, Report& report) {
         static constexpr const char* hulls[]{"trawler_green.glb", "trawler_blue.glb", "trawler_yellow.glb"};
         report.boats += b.put(suda + hulls[hull++], x, -2.9F, x < 0 ? 90.0F : -90.0F, layout::sea_level, AssetType::Wall, false);
     }
-    report.boats += b.put(suda + "rowing_boats.glb", -56, -2.4F, 90, layout::sea_level, AssetType::Wall, false);
+    report.boats += b.put(suda + "rowing_boats.glb", -51, -5.0F, 90, layout::sea_level, AssetType::Wall, false);
     report.boats += b.put(suda + "rowing_boats.glb", -87.6F, -46, 0, layout::sea_level, AssetType::Wall, false);
     b.use(BuildingPurpose::Dock, -10, 3.5F, 0, top, {0, .1F, 0});
     b.put(country + "boat_trailer.glb", -87, 9, 20, top);

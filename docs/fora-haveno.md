@@ -16,6 +16,8 @@ Status: **implemented**, behind `OUTLAND_FORA_HAVENO` (ON; needs `OUTLAND_HIGHLA
 - **The harbour**: a 196 m granite quay with bollards, ladders, a water stair, a hand crane and net
   racks; three trawlers and two pairs of rowing boats; the fish market; a timber jetty; water 5 to 7 m
   deep; a mole that runs 84 m out and 71 m across the mouth.
+- **The water stair**: down to a timber landing stage, where a rowing boat lies that anyone may take.
+  From its head another stage runs level across to the towboat's bow, with steps down onto her deck.
 - **The lighthouse** at the mole's head, 28 m tall. Its door is open: 97 steps wind up to the watch
   room, whose door opens on the railed gallery. After dark two beams turn over the sea (a flash every
   eight seconds, seen from 3 km). By day its outline shows from about 1 km.
@@ -60,7 +62,9 @@ the parked cars are the game's shared ones; the characters are still downloaded 
 - `Economy.cpp`: each harbour has its own chandlery (there was one for the island, the westernmost)
 - `Signage.cpp`: the board at the turning. In both harbours the fish market is signed FIŜMERKATO, on its
   beam on either side, and the tackle shop FIŜKAPTILOJ (this part is not behind the option)
-- `Renderer.cpp`: installs the town and draws its light; no gang takes the two families' homes
+- `Renderer.cpp`: installs the town and draws its light; moors the rowing boat; no contraband comes ashore
+  at its jetty, and no gang robberies or drive-bys are called in there
+- `Mafio.cpp`: no gang has a crew in the town, so it is nobody's turf
 - `LifeTypes`: the lighthouse as a place; lighthouse keeper, boat mechanic, towboat hand as work
 - `LifeSimulation.cpp`, `NavGrid.cpp`: people stand and find their way on top of the quay and mole
   (they were put on the sea bed under them)
@@ -89,6 +93,5 @@ To start there: `OUTLAND_DEV_SPAWN="-2627.7,-2534.7,25" OUTLAND_DEV_STORY=skip` 
 - The terraces, like Suda Haveno's, are fronts only: shops trade at the door.
 - Not tried on a phone.
 - The towboat stays moored: it does not sail, and there is no towing service to buy.
-- One of the island's gang crews (Montaj Lupoj) can still be based in the town, against its wiki page.
 - The mole's and quay's models are drawn from up to about 320 m, like everything else; further off
   only the lighthouse's and the mole's outlines show.

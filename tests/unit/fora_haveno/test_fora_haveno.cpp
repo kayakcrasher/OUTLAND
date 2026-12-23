@@ -6,6 +6,7 @@
 #include "outland/game/economy/Economy.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/life/LifeSimulation.hpp"
+#include "outland/game/mafia/Mafio.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/fora_haveno/ForaHaveno.hpp"
 #include "outland/world/fora_haveno/Light.hpp"
@@ -337,6 +338,36 @@ int main() {
             check(seen > 0, "no keeper to be seen", static_cast<float>(hour));
         }
         std::printf("trade: %s, keepers: %s\n", trade.begin()->c_str(), keepers.begin()->c_str());
+    }
+    // No gang has a crew here (the other towns have theirs).
+    {
+        outland::game::ai::BattleRoyaleBots bots;
+        outland::game::mafia::Mafio mafio;
+        check(mafio.start(island.places, region, bots, 11) > 5, "the gangs elsewhere");
+        for (const auto& crew : mafio.crews()) check(crew.settlement != index && !fora::near(crew.door.x, crew.door.z, 50), "a gang in the town", crew.door.x, crew.door.z);
+    }
+    // The water stair leads somewhere: down to the landing stage, along it to the boats, and back up;
+    // from its head over the stage to the towboat, down to her foredeck, aft along her side, and back.
+    {
+        const auto route = [&](std::vector<Vector2> way, const char* what) {
+            Vector3 p = fora::at(way[0].x, way[0].y, fora::low + fora::quay_top + .1F);
+            const auto go = [&](Vector2 to) { check(walk(region, p, fora::at(to.x, to.y), .35F) < .1F, what, fora::local(p.x, p.z).x, p.y - layout::sea_level); };
+            for (const Vector2 to : way) go(to);
+            const float end = p.y - layout::sea_level;
+            for (auto to = way.rbegin(); to != way.rend(); ++to) go(*to);
+            check(p.y > fora::low, "back on the quay", p.y);
+            return end;
+        };
+        const float stage = route({{-70.2F, 2}, {-70.2F, -1}, {-63.5F, -1}, {-59, -1.7F}, {-47.6F, -1.7F}}, "the water stair");
+        check(std::abs(stage - .4F) < .05F, "the landing stage's height", stage);
+        const float side = fora::towboat.y - 1.55F;
+        const float aboard = route({{-70.2F, 2}, {-70.2F, -1}, {-73, -3.2F}, {-77, -3.2F}, {-77.2F, side + .3F}, {-78.4F, side}, {-83.5F, side}, {-86, -3.2F}}, "aboard the towboat");
+        check(aboard > .8F && aboard < 1.6F, "on her after deck", aboard);
+        outland::game::vehicles::VehicleRegistry types;
+        std::string error;
+        check(types.load("assets/verda/vehicles/vehicle_manifest.tsv", error), "the vehicles");
+        outland::game::vehicles::VehicleSystem boats(types);
+        check(boats.fits(region, fora::at(fora::row_boat.x, fora::row_boat.y, layout::sea_level), fora::yaw + 90, "boat_rowing"), "room for the rowing boat");
     }
     int hands = 0;
     for (const auto& r : island.residents) if (r.work >= 0 && island.places[static_cast<std::size_t>(r.work)].settlement == index) {++hands; check(r.settlement == index, "someone from another town works here");}

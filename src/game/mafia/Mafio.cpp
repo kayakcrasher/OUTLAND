@@ -1,4 +1,7 @@
 #include "outland/game/mafia/Mafio.hpp"
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/world/Picolando.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/VerdaRegion.hpp"
@@ -67,6 +70,9 @@ int Mafio::start(const std::vector<life::Place>& places, const world::VerdaRegio
     for (std::size_t s = 0; s < towns.size(); ++s) {
         const auto& town = towns[s];
         if (town.id.starts_with("ranch_")) continue; // the Vakeroj's ranches answer to nobody
+#ifdef OUTLAND_FORA_HAVENO
+        if (town.id == world::fora_haveno::id) continue; // no brotherhood ever got a foothold there
+#endif
         const life::Place* best = nullptr;
         float best_score = 1e9F;
         const bool capital = town.id == "capital_verda";

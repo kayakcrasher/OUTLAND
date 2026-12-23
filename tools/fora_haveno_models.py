@@ -27,6 +27,8 @@ SEA = -3.0
 
 # The town's plan (as Town.hpp has it).
 QUAY_HALF, QUAY_DEEP, QUAY_TOP = 98.0, 24.0, .12
+TOWBOAT_BOW, TOWBOAT_DECK = -81.2 + 6.75, 1.62    # Town.hpp's towboat: her stem, and her foredeck over the water
+STAGE_END = -47.0          # the landing stage runs along the quay from the water stair to here
 MOLE = ((-94.0, 0.0), (-94.0, -84.0), (-26.0, -106.0))     # root, elbow, head
 MOLE_HALF, HEAD = 4.0, 9.5
 SQUARE_HALF, SQUARE_Z0, SQUARE_STEP, SQUARE_Z1 = 25.0, 34.5, 52.0, 80.0
@@ -116,11 +118,13 @@ def common(b):
 # ------------------------------------------------------------------ the quay
 def harbour_apron():
     """Fora Haveno's quay: 196 x 24 m of granite setts, a coping along the edge, bollards, rings and
-    ladders, timber fenders, a stair down to the water, a hand crane, net racks, pots, fish boxes and
+    ladders, timber fenders, a stair down to a landing
+    stage, a hand crane, net racks, pots, fish boxes and
     benches. The street behind it is flush with its back edge but for a low kerb."""
     b = kit.Builder()
     common(b)
     b.material("timber", kit.flat((92, 70, 50), 8), 1, 2)
+    b.material("timber_dark", kit.flat((48, 36, 27), 6), 1, 2)
     b.material("net", kit.flat((70, 96, 88), 12), 1, 1)
     b.material("net_brown", kit.flat((122, 92, 60), 12), 1, 1)
     b.material("pot", kit.flat((150, 118, 76), 10), 1, 1)
@@ -135,25 +139,79 @@ def harbour_apron():
     b.solid((-h, top - .3, -.1), (h, top + .1, 1.1), "coping")
     x = -h + 6
     while x < h - 2:                                          # fenders
-        b.solid((x - .18, -4.6, -.42), (x + .18, top - .3, -.1), "timber")
+        if not -71 < x < -61:                                 # (none in the stair)
+            b.solid((x - .18, -4.6, -.42), (x + .18, top - .3, -.1), "timber")
         x += 6
     for k in range(16):                                      # bollards, a mooring ring between
         x = -h + 9 + k * 12
         bollard(b, x, .75, top + .1)
-        b.solid((x + 5.6, top - .05, .1), (x + 6.4, top + .14, .18), "iron")
+        if k != 1:                                            # (nor a ring to trip on at its head)
+            b.solid((x + 5.6, top - .05, .1), (x + 6.4, top + .14, .18), "iron")
     for x in (-38.0, 6.0, 50.0):                             # ladders
         for side in (-.3, .3):
             b.solid((x + side - .04, -4.5, -.2), (x + side + .04, top + .1, -.1), "iron")
         for y in range(-4, 0):
             b.solid((x - .3, y + .1, -.26), (x + .3, y + .16, -.1), "iron")
-    # The stair down to the water, along the face: 14 steps of 21 cm to a landing just over it.
-    x0, count = -70.0, 14
+    # The stair down along the face, 14 steps, and the timber landing stage at its foot, where the
+    # rowing boats lie. A rail guards the drop, open at the stair's head; another runs down the steps.
+    x0, count, foot = -70.0, 14, SEA + .4
     for k in range(count):
-        y = top - (k + 1) * (top - SEA - .15) / count
-        b.box((x0 + k * .36, -6, -2.0), (x0 + (k + 1) * .36, y, -.1), {'+y': "coping", '-z': "wall", '+x': "coping"})
+        y = top - (k + 1) * (top - foot) / count
+        b.box((x0 + k * .36, -6, -2.0), (x0 + (k + 1) * .36, y, .02), {'+y': "coping", '-z': "wall", '+x': "coping"})
     end = x0 + count * .36
-    b.box((end, -6, -2.0), (end + 3, SEA + .15, -.1), {'+y': "coping", '-z': "wall", '+x': "wall"})
-    b.box((x0 - .3, -6, -2.0), (x0, top, -.1), {'-x': "wall", '-z': "wall", '+y': "coping"})
+    b.box((end, -6, -2.0), (end + 3, foot, .02), {'+y': "coping", '-z': "wall", '+x': "wall"})
+    for k in range(int((STAGE_END - end - 3) / .4)):
+        x = end + 3 + k * .4
+        b.solid((x + .015, foot - .08, -2.6), (x + .385, foot, -.45), "timber")
+    # (Under the gaps between the boards, a floor: feet are points, and would go through.)
+    b.solid((end + 2.95, foot - .1, -2.6), (STAGE_END, foot - .03, -.45), "timber_dark")
+    for z in (-2.45, -.7):
+        b.solid((end + 3, foot - .3, z - .1), (STAGE_END, foot - .08, z + .1), "timber")
+    x = end + 4
+    while x < STAGE_END + .1:                                 # its piles, those on the outside to tie up to
+        b.solid((x - .13, -8, -2.86), (x + .13, foot + .85, -2.6), "timber")
+        b.solid((x - .15, foot + .5, -2.88), (x + .15, foot + .6, -2.58), "coping")
+        b.solid((x - .1, -8, -.65), (x + .1, foot - .08, -.45), "timber")
+        x += 3.6
+    for q0, q1, y0, y1, z in ((x0 + 1.5, end + 3, top + .1, top + .1, .05), (x0 + .2, end, top - .2, foot, -1.9)):
+        for up in (.5, 1.0):
+            rail(b, (q0, y0 + up, z), (q1, y1 + up, z), .035)
+        for k in range(5):
+            t = k / 4
+            y = y0 + (y1 - y0) * t
+            rail(b, (q0 + (q1 - q0) * t, y - .1, z), (q0 + (q1 - q0) * t, y + 1.0, z), .04)
+    b.box((x0 - .3, -6, -2.0), (x0 + .02, top, -.06), {'-x': "wall", '-z': "wall", '+y': "coping"})
+    # From the stair's head a timber stage at the quay's own level runs across to the towboat's bow, and
+    # three steps go down from it to her foredeck: quay, stair and boat are one walk.
+    s0, s1, deck, out = TOWBOAT_BOW - .25, x0 - .3, top + .1, -3.9
+    n = int((s1 - s0) / .4)
+    w = (s1 - s0) / n
+    for k in range(n):
+        b.solid((s0 + k * w + .012, deck - .1, out), (s0 + (k + 1) * w - .012, deck - .004, -.06), "timber")
+    b.solid((s0, deck - .11, out), (s1 + .05, deck - .03, -.06), "timber_dark")
+    for z in (out + .15, -1.9, -.55):
+        b.solid((s0, deck - .32, z - .1), (s1, deck - .1, z + .1), "timber")
+    for x in (s0 + .8, s1 - .15):
+        b.solid((x - .15, -9, out - .02), (x + .15, deck - .1, out + .28), "timber")
+    aisle, half = -3.2, .47                                   # the towboat's middle line; half the steps' width
+    rise = (deck - (SEA + TOWBOAT_DECK)) / 4
+    for k in range(3):
+        y = deck - (k + 1) * rise
+        b.solid((s0 - (k + 1) * .5, y - .07, aisle - half), (s0 - k * .5 + .03, y, aisle + half), "timber")
+    for side in (-1, 1):
+        z = aisle + side * (half + .04)
+        beam(b, "timber", (s0, deck - .2, z), (s0 - 1.55, deck - .2 - 3.1 * rise, z), .09)
+        for up in (.5, 1.0):
+            rail(b, (s0, deck + up, z), (s0 - 1.45, deck + up - 2.9 * rise, z), .035)
+        rail(b, (s0 - 1.45, deck - 3.1 * rise, z), (s0 - 1.45, deck + 1.0 - 2.9 * rise, z), .04)
+    for q0, q1 in (((s0 + .05, out + .06), (s1 - .05, out + .06)), ((s1 - .05, out + .06), (s1 - .05, -2.1)), ((s0 + .05, aisle + half + .04), (s0 + .05, -.2)),
+                   ((s0 + .05, out + .06), (s0 + .05, aisle - half - .04))):
+        for up in (.5, 1.0):
+            rail(b, (q0[0], deck + up, q0[1]), (q1[0], deck + up, q1[1]), .035)
+        n = max(1, round(math.dist(q0, q1) / 1.3))
+        for k in range(n + 1):
+            x, z = q0[0] + (q1[0] - q0[0]) * k / n, q0[1] + (q1[1] - q0[1]) * k / n
+            rail(b, (x, deck - .1, z), (x, deck + 1.0, z), .04)
     # The hand crane that lands the catch.
     cx, cz = 14.0, 3.4
     b.ring("coping", cx, cz, 1.3, 1.2, top, top + .5, 8, True)
@@ -574,7 +632,7 @@ def boat_shed():
 def towboat():
     """The towboat, 13.5 m: a black hull under a green band with a red bottom, a high white wheelhouse
     with a green roof, a buff funnel with a green ring, the towing hook and bow over a long clear
-    after deck, tyres down her sides and a rope fender on the stem. Along z, the bow at +Z, the
+    after deck, side decks wide enough to walk, tyres down her sides and a rope fender on the stem. Along z, the bow at +Z, the
     waterline at y = 0."""
     b = kit.Builder()
     boats.materials(b, (34, 38, 42), GREEN, (142, 44, 36), seed=1051)
@@ -592,22 +650,22 @@ def towboat():
     hull.deck(b, "floor", .6)
     deck = hull.at(0)[1] - .6
     # The deckhouse, and the wheelhouse on its fore end.
-    b.solid((-1.35, deck, -1.6), (1.35, deck + 1.5, 3.4), "white")
-    b.solid((-1.5, deck + 1.5, -1.75), (1.5, deck + 1.62, 3.55), "green")
+    b.solid((-1.0, deck, -1.6), (1.0, deck + 1.5, 3.4), "white")
+    b.solid((-1.06, deck + 1.5, -1.68), (1.06, deck + 1.62, 3.48), "green")
     up = deck + 1.62
-    b.solid((-1.15, up, .9), (1.15, up + 2.05, 3.0), "white")
-    b.solid((-1.4, up + 2.05, .65), (1.4, up + 2.2, 3.35), "green")
+    b.solid((-.92, up, .9), (.92, up + 2.05, 3.0), "white")
+    b.solid((-1.15, up + 2.05, .65), (1.15, up + 2.2, 3.35), "green")
     for k in range(3):
-        x = -1.02 + k * .71
-        b.solid((x, up + .95, 2.98), (x + .62, up + 1.75, 3.03), "glass")
-        b.solid((x, up + .95, .87), (x + .62, up + 1.75, .92), "glass")
+        x = -.83 + k * .57
+        b.solid((x, up + .95, 2.98), (x + .52, up + 1.75, 3.03), "glass")
+        b.solid((x, up + .95, .87), (x + .52, up + 1.75, .92), "glass")
     for side in (-1, 1):
         for z in (1.05, 2.0):
-            b.solid((side * 1.15 - .03, up + .95, z), (side * 1.15 + .03, up + 1.75, z + .8), "glass")
+            b.solid((side * .92 - .03, up + .95, z), (side * .92 + .03, up + 1.75, z + .8), "glass")
         for z in (-1.0, .4, 1.8):                            # portholes, square enough
-            b.solid((side * 1.35 - .03, deck + .75, z), (side * 1.35 + .03, deck + 1.1, z + .36), "glass")
-        b.solid((side * 1.3 - .06, up + .2, 1.3), (side * 1.3 + .06, up + .75, 1.85), "orange")      # life rings
-        b.solid((side * 1.4 - .1, up + 1.95, 2.7), (side * 1.4 + .1, up + 2.2, 2.9), "brass")
+            b.solid((side * 1.0 - .03, deck + .75, z), (side * 1.0 + .03, deck + 1.1, z + .36), "glass")
+        b.solid((side * .95 - .06, up + .2, 1.3), (side * .95 + .06, up + .75, 1.85), "orange")      # life rings
+        b.solid((side * 1.15 - .1, up + 1.95, 2.7), (side * 1.15 + .1, up + 2.2, 2.9), "brass")
     b.solid((-.4, deck, -1.63), (.4, deck + 1.35, -1.58), "wood")                    # the door aft
     # The funnel, the mast with its towing lights, the searchlight, the horn.
     b.ring("buff", 0, -.5, .48, .44, up, up + 1.7, 12)
@@ -618,16 +676,16 @@ def towboat():
     beam(b, "white", (-.7, top + 1.7, .97), (.7, top + 1.7, .97), .05)
     for y in (1.0, 1.4, 2.2):
         b.solid((-.1, top + y, 1.02), (.1, top + y + .2, 1.18), "brass")
-    b.ring("brass", .7, 2.8, .16, .2, top, top + .32, 8, True)
+    b.ring("brass", .6, 2.8, .16, .2, top, top + .32, 8, True)
     # The towing gear: the hook on its post, the bow the line rides over, the bitts, a coil of hawser.
     b.solid((-.28, deck, -2.6), (.28, deck + .8, -2.2), "steel")
     b.solid((-.1, deck + .6, -2.95), (.1, deck + .78, -2.5), "black")
-    q = [(-2.0, deck, -3.7), (-1.75, deck + 1.0, -3.7), (-.9, deck + 1.55, -3.7), (.9, deck + 1.55, -3.7), (1.75, deck + 1.0, -3.7), (2.0, deck, -3.7)]
+    q = [(-2.05, deck, -3.7), (-1.95, deck + 1.55, -3.7), (-1.2, deck + 2.15, -3.7), (1.2, deck + 2.15, -3.7), (1.95, deck + 1.55, -3.7), (2.05, deck, -3.7)]
     for p0, p1 in zip(q, q[1:]):
         limb(b, "steel", p0, p1, .07, sides=6)
     for x in (-.55, .55):
         b.ring("steel", x, -5.6, .13, .13, deck, deck + .75, 8, True)
-        b.ring("steel", x * .7, 5.1, .11, .11, hull.at(5.1)[1] - .6, hull.at(5.1)[1] + .1, 8, True)
+        b.ring("steel", x * 1.95, 4.75, .1, .1, hull.at(4.75)[1] - .6, hull.at(4.75)[1] + .1, 8, True)
     beam(b, "steel", (-.8, deck + .5, -5.6), (.8, deck + .5, -5.6), .09)
     for k in range(3):
         b.ring("rope", -.95, -4.6, .55 - .05 * k, .55 - .05 * k, deck + k * .12, deck + .12 + k * .12, 12, True)
