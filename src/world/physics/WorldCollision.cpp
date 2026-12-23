@@ -545,8 +545,12 @@ bool WorldCollision::blocked_impl(
             // Trees, posts, props and cars are only as tall as they are, and stand where they
             // stand: a car under a bridge is not in the way of one on it, nor the other way about.
             // (Someone on foot who drops onto a car would sink into it: only well clear counts.)
+            float under=0;
+#ifdef OUTLAND_BANKA
+            if(asset.model_path==game::banka::bank) under=game::banka::depth;   // (its vault is below its foot)
+#endif
             if((vehicle || feet_y) && asset.size.y>0 &&
-               (low>asset.position.y+asset.size.y+(!vehicle && !asset.vehicle.definition.empty() ? 2.0F : .05F) || high<asset.position.y-.3F)) return false;
+               (low>asset.position.y+asset.size.y+(!vehicle && !asset.vehicle.definition.empty() ? 2.0F : .05F) || high<asset.position.y-under-.3F)) return false;
 #endif
 #ifdef OUTLAND_REPAIRS
             // Bound the otherwise infinitely tall post, prop and parked-car tests.

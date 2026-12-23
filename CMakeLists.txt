@@ -533,12 +533,13 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Verda City bank, express lifts and office facades.
-option(OUTLAND_BANKA "Banko de Verda and city offices" OFF)
+option(OUTLAND_BANKA "Banko de Verda and city offices" ON)
 if(OUTLAND_BANKA)
     set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
                  src/world/physics/WorldCollision.cpp src/game/culture/Signage.cpp
+                 src/game/combat/CombatWorld.cpp src/game/skyline/Glow.cpp
                  APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_BANKA=1)
-    target_sources(outland_render PRIVATE src/game/banka/Bank.cpp)
+    target_sources(outland_render PRIVATE src/game/banka/Bank.cpp src/game/banka/Glow.cpp)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_banka_tests tests/unit/banka/test_bank.cpp)
         target_link_libraries(outland_banka_tests PRIVATE outland_render)
@@ -595,6 +596,9 @@ if(OUTLAND_SKYLINE)
         add_executable(outland_skyline_tests tests/unit/skyline/test_skyline.cpp)
         target_link_libraries(outland_skyline_tests PRIVATE outland_render)
         target_compile_options(outland_skyline_tests PRIVATE -UNDEBUG)
+        if(OUTLAND_BANKA)
+            target_compile_definitions(outland_skyline_tests PRIVATE OUTLAND_BANKA=1)
+        endif()
         add_test(NAME outland_skyline_tests COMMAND outland_skyline_tests)
         set_tests_properties(outland_skyline_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
@@ -1319,7 +1323,7 @@ if(OUTLAND_BUILD_TESTS)
     add_executable(outland_signage_tests tests/integration/culture/test_signage.cpp)
     target_link_libraries(outland_signage_tests PRIVATE outland_render)
     target_compile_options(outland_signage_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
-    target_compile_definitions(outland_signage_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_compile_definitions(outland_signage_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}" $<$<BOOL:${OUTLAND_BANKA}>:OUTLAND_BANKA=1>)
     add_test(NAME outland_signage_tests COMMAND outland_signage_tests)
 
     add_executable(outland_traffic_tests tests/integration/life/test_traffic.cpp)

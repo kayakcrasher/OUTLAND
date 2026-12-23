@@ -1,5 +1,6 @@
 #pragma once
 #include <raylib.h>
+#include <cmath>
 #include <string>
 #include <string_view>
 namespace outland::world { class VerdaRegion; }
@@ -14,6 +15,13 @@ inline constexpr float floors[]{-4.8F,.2F,66.2F,71.2F};
 inline constexpr float depth=5;
 const char* office_model(std::string_view id);
 const char* model(float horizontal_squared);
+// Takes the city's own trees from before the portico, where they hid the bank's name. How many.
+int clear_front(world::VerdaRegion& region);
+// Over the vault, where the ground is dug out (as world::policio::in_cellar): of the bank last located.
+struct Site { bool found{}; Vector3 at{}; };
+inline Site site;
+inline bool in_vault(float x,float z) {return site.found && std::abs(x-site.at.x)<11.9F && std::abs(z-site.at.z)<11.9F;}
+inline float vault_floor() {return site.at.y+floors[0];}
 
 enum class Role { Visitor, Police, Gang };
 struct Action { std::string message; int reward{}; };
@@ -30,6 +38,9 @@ public:
     bool tick(float dt,Vector3& arrival);
     void interrupt();
     void draw(int w,int h) const;
+    // How much of the rooms' own light there is at the eye: 0 outside, less in the hall (its doors are
+    // open to the street) than in the vault and the directors' office.
+    float lit(Vector3 eye) const;
     void light_sign(Vector3 eye,float lamps) const;
 private:
     enum class Place { None, Door, Counter, File, Box, Drop };

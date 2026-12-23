@@ -12,6 +12,23 @@ constexpr const char* orders[]{"","Find the red file in the directors' office","
 constexpr float duration=1.65F;
 }
 
+int clear_front(world::VerdaRegion& region) {
+    Bank there;
+    there.locate(region);
+    if(!there.found()) return 0;
+    const Vector3 door=there.world_point({0,0,-12}),out=there.world_point({0,0,-13});
+    const float dx=out.x-door.x,dz=out.z-door.z;
+    int cleared=0;
+    for(auto& town:region.runtime_settlements())
+        cleared+=static_cast<int>(std::erase_if(town.assets,[&](const world::WorldAsset& a) {
+            if(!a.id.starts_with("creator_kit_tree_")) return false;
+            const float x=a.position.x-door.x,z=a.position.z-door.z;
+            const float ahead=x*dx+z*dz,aside=std::abs(x*dz-z*dx);
+            return ahead>0 && ahead<13 && aside<8;
+        }));
+    return cleared;
+}
+
 const char* office_model(std::string_view id) {
     constexpr const char* skins[]{"assets/banka/oficejo_briko.glb","assets/banka/oficejo_bluo.glb",
                                  "assets/banka/oficejo_arko.glb","assets/banka/oficejo_kupro.glb"};
@@ -26,11 +43,13 @@ const char* model(float d2) {
 
 void Bank::locate(const world::VerdaRegion& region) {
     *this={};
+    site={};
     for(const auto& town:region.settlements()) for(const auto& a:town.assets)
         if(a.model_path==bank) {
             center_=a.position;
             angle_=a.rotation_y*DEG2RAD;
             found_=true;
+            site={true,center_};
             return;
         }
 }
@@ -162,6 +181,16 @@ void Bank::draw(int w,int h) const {
         DrawText("BANKO DE VERDA",(w-MeasureText("BANKO DE VERDA",size*2/3))/2,h/2-size,size*2/3,brass);
         DrawText(line,(w-MeasureText(line,size))/2,h/2,size,WHITE);
     }
+}
+
+float Bank::lit(Vector3 eye) const {
+    const float dx=eye.x-center_.x,dz=eye.z-center_.z,y=eye.y-center_.y;
+    if(!found_ || std::abs(dx)>17 || std::abs(dz)>17) return 0;
+    const float c=std::cos(angle_),s=std::sin(angle_);
+    const float x=c*dx-s*dz,z=s*dx+c*dz;
+    if(std::abs(x)>11.5F || std::abs(z)>11.5F) return 0;
+    if(y<-.1F || (y>floors[2]-.2F && y<floors[3]-.3F)) return .9F;
+    return y<5.7F ? .6F*std::clamp((z+11)/4,0.F,1.F) : 0;
 }
 
 void Bank::light_sign(Vector3 eye,float lamps) const {

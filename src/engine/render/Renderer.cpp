@@ -817,6 +817,9 @@ void Renderer::run() {
 #ifdef OUTLAND_DRIVEWAYS
         if (loaded) world::driveways::install(verda_region);
 #endif
+#ifdef OUTLAND_BANKA
+        if (loaded) TraceLog(LOG_INFO,"Banko de Verda: %d trees cleared from its front",game::banka::clear_front(verda_region));
+#endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
 #endif
@@ -11310,7 +11313,13 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
+#ifdef OUTLAND_BANKA
+        auto sky=world::sky::sky_at(hour);
+        // Indoors at the bank the lights are on after dark.
+        if(const float indoors=city_bank.lit(camera.position)*sky.lamps;indoors>0) sky.ambient=ColorLerp(sky.ambient,Color{255,240,214,255},indoors);
+#else
         const auto sky=world::sky::sky_at(hour);
+#endif
         last_daylight=sky.daylight;
         {
             std::size_t assets=0;
@@ -11542,9 +11551,6 @@ void Renderer::run() {
 #endif
         );
         double sub_t2=GetTime();
-#ifdef OUTLAND_BANKA
-        if(game_mode==game::GameMode::Explore) city_bank.light_sign(camera.position,sky.lamps);
-#endif
         // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
         const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
                                    const std::string& id,const characters::AnimationController* anim,
@@ -13088,6 +13094,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_SKYLINE
         tower_glow.draw(camera.position,view,sky,draw_reach,[&](const std::string& path){return get_world_asset_model(path,character_registry);});
+#endif
+#ifdef OUTLAND_BANKA
+        if(game_mode==game::GameMode::Explore) city_bank.light_sign(camera.position,sky.lamps);
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
