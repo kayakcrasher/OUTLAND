@@ -121,3 +121,11 @@ It appears throughout the country on:
 In OUTLAND, most player interface elements remain in English for accessibility while the world itself speaks Esperanto.
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+## Hill Coastal culture
+
+The [[Hill Coastal Folk|Hill-Coastal-Folk]]
+combine mountain and maritime traditions.
+
+[[Fora Haveno|Fora-Haveno]] represents
+the foremost expression of this identity.

@@ -131,3 +131,10 @@ the development of the capital.
 
 - [[Aleksander Morozov|Aleksander-Morozov]]
 - [[La Nacia Transportservo|La-Nacia-Transportservo]]
+
+## Mountain territories
+
+The original central planning programme
+disregarded the mountainous region.
+
+See [[Verdan Highlands|Verdan-Highlands]].
