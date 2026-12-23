@@ -33,6 +33,8 @@ the Esperanto names and titles; the descriptions under them stay in English.
    tank is filled (at the car price). The rowing boat needs none.
 6. **Aground?** In the shallows the hull grinds, slows down and stops. Back off with **S**. If she's
    stuck, **R** gives a tow into deeper water, like a car's recovery.
+7. **Wrecked, dry, or in the water far from land?** Call Fora Haveno's towboat: **R** at the helm,
+   **USE** swimming, or the pause menu. She takes you and your boat to harbour (docs/towboat.md).
 
 Your boats are saved with your cars and count toward the same limit of 12. They come back at the
 slip or the spot where you left them. Old saves' boats at the berths off the Suda quay are moved

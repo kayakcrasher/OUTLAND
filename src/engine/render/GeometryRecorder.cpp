@@ -1,6 +1,7 @@
 #include "outland/engine/render/GeometryRecorder.hpp"
 #include "outland/engine/render/WorldShading.hpp"
 #include <raymath.h>
+#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -30,7 +31,7 @@ void RecordedGeometry::draw(bool surface) const {
     else render::shade_flat(material);   // recorded shapes have no normals: hazed, not lit
     for (const auto& piece : pieces_) {
         material.maps[MATERIAL_MAP_DIFFUSE].texture.id = piece.texture ? piece.texture : white;
-        DrawMesh(piece.mesh, material, MatrixIdentity());
+        DrawMesh(piece.mesh, material, MatrixTranslate(piece.origin.x, piece.origin.y, piece.origin.z));
     }
     material.maps[MATERIAL_MAP_DIFFUSE].texture.id = white;
 }
@@ -99,6 +100,12 @@ bool GeometryRecorder::record(rlRenderBatch& batch, int vertices, const std::fun
         if (data.positions.empty()) continue;
         RecordedGeometry::Piece piece;
         piece.texture = texture;
+        piece.origin = {std::round(data.positions[0]), std::round(data.positions[1]), std::round(data.positions[2])};
+        for (std::size_t v = 0; v + 2 < data.positions.size(); v += 3) {
+            data.positions[v] -= piece.origin.x;
+            data.positions[v + 1] -= piece.origin.y;
+            data.positions[v + 2] -= piece.origin.z;
+        }
         auto& mesh = piece.mesh;
         mesh.vertexCount = static_cast<int>(data.positions.size() / 3);
         mesh.triangleCount = mesh.vertexCount / 3;

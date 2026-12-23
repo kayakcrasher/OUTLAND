@@ -136,7 +136,7 @@ void harbour(Builder& b, Report& report) {
         static constexpr const char* hulls[]{"trawler_green.glb", "trawler_blue.glb", "trawler_yellow.glb"};
         report.boats += b.put(suda + hulls[hull++], x, -2.9F, x < 0 ? 90.0F : -90.0F, layout::sea_level, AssetType::Wall, false);
     }
-    report.boats += b.put(suda + "rowing_boats.glb", -51, -5.0F, 90, layout::sea_level, AssetType::Wall, false);
+    report.boats += b.put(suda + "rowing_boats.glb", -25, -2.7F, 90, layout::sea_level, AssetType::Wall, false);
     report.boats += b.put(suda + "rowing_boats.glb", -87.6F, -46, 0, layout::sea_level, AssetType::Wall, false);
     b.use(BuildingPurpose::Dock, -10, 3.5F, 0, top, {0, .1F, 0});
     b.put(country + "boat_trailer.glb", -87, 9, 20, top);

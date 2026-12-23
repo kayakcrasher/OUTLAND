@@ -795,6 +795,20 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# Fora Haveno's towboat, called out by players in trouble at sea (docs/towboat.md).
+option(OUTLAND_TOWBOAT "The towboat rescues players whose boats are wrecked" ON)
+if(OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    add_compile_definitions(OUTLAND_TOWBOAT=1)
+    target_sources(outland_render PRIVATE src/game/towboat/Towboat.cpp src/game/towboat/Draw.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_towboat_tests tests/unit/towboat/test_towboat.cpp)
+        target_link_libraries(outland_towboat_tests PRIVATE outland_render)
+        target_compile_options(outland_towboat_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_towboat_tests COMMAND outland_towboat_tests)
+        set_tests_properties(outland_towboat_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Roka's industrial landmarks.
 option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" ON)
 if(OUTLAND_ROKA)

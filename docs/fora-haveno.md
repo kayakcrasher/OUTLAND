@@ -92,6 +92,6 @@ To start there: `OUTLAND_DEV_SPAWN="-2627.7,-2534.7,25" OUTLAND_DEV_STORY=skip` 
 
 - The terraces, like Suda Haveno's, are fronts only: shops trade at the door.
 - Not tried on a phone.
-- The towboat stays moored: it does not sail, and there is no towing service to buy.
+- The towboat comes out only for players in trouble at sea (docs/towboat.md); nobody is seen aboard her.
 - The mole's and quay's models are drawn from up to about 320 m, like everything else; further off
   only the lighthouse's and the mole's outlines show.
