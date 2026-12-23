@@ -2,6 +2,9 @@
 #include "outland/game/workshop/Shop.hpp"
 #endif
 #include "outland/world/physics/MeshCollision.hpp"
+#ifdef OUTLAND_BANKA
+#include "outland/game/banka/Bank.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cctype>
@@ -348,7 +351,11 @@ bool load_collision_mesh(const std::string& path, CollisionMesh& mesh, std::stri
     }
     if (raw.empty()) { error = "no triangles"; return false; }
     // Same ground-centring as ModelCache (bounds of every loaded vertex).
-    const Vector3 offset{-(lo.x + hi.x) * .5F, -lo.y, -(lo.z + hi.z) * .5F};
+    Vector3 offset{-(lo.x + hi.x) * .5F, -lo.y, -(lo.z + hi.z) * .5F};
+#ifdef OUTLAND_BANKA
+    // Align the bank's basement to the street anchor used by the renderer.
+    if(path.ends_with(game::banka::full)) offset.y-=game::banka::depth;
+#endif
     // Wall pieces (one storey) lose their glass. Tall prebuilt facades are hollow shells with no
     // floors inside, so they keep their glass and painted interiors and act as solid cover.
     const bool building_scale = hi.y - lo.y > 1.5F && hi.y - lo.y <= 4.5F;
@@ -489,6 +496,9 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_BANKA
+    if(model_path==game::banka::bank) return get(game::banka::full);
+#endif
 #ifdef OUTLAND_STELA
     if (model_path=="assets/verda/city/towers/stela_turo.glb")
         return get("assets/stela-distance/stela_turo.glb");
