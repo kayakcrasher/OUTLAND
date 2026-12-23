@@ -520,3 +520,25 @@ See [[Fora Haveno|Fora-Haveno]].
 See [[Fora Haveno|Fora-Haveno]],
 [[Verdan Highlands|Verdan-Highlands]]
 and [[Hill Coastal Folk|Hill-Coastal-Folk]].
+
+## Fora Haveno society and economy
+
+- The people of Fora Haveno are
+  deeply religious.
+- Fishing supports most of the town.
+- A resident family maintains the
+  lighthouse for generous government
+  compensation.
+- One family operates the towboat
+  service, marine repair business
+  and fishing supply shop.
+- Fora Haveno maintains a largely
+  self-sustaining local economy.
+- Some residents seek employment
+  in larger towns and save money
+  to return home.
+- Family names, business names
+  and compensation amounts remain
+  undefined.
+
+See [[Fora Haveno|Fora-Haveno]].
