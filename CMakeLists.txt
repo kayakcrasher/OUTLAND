@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(
     Outland
-    VERSION 0.4.0
+    VERSION 0.4.5
     DESCRIPTION "Offline 3D open-world combat sandbox"
     LANGUAGES C CXX
 )
@@ -321,7 +321,7 @@ if(Python3_Interpreter_FOUND)
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_wheel.glb"
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_preview.glb"
         COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/prepare_vehicle_assets.py"
-        DEPENDS tools/prepare_vehicle_assets.py assets/verda/vehicles/hatchback/compact_classic.glb ${OUTLAND_VEHICLE_MODELS}
+        DEPENDS tools/prepare_vehicle_assets.py tools/generate_hatchback_model.py tools/generate_truck_model.py ${OUTLAND_VEHICLE_MODELS}
         VERBATIM)
     add_custom_target(outland_vehicle_catalog DEPENDS "${PROJECT_SOURCE_DIR}/include/outland/creator/VehicleAssetCatalog.hpp")
     add_dependencies(outland_render outland_vehicle_catalog)
@@ -585,6 +585,15 @@ if(OUTLAND_SKYLINE)
     endif()
 endif()
 
+# Save slots: erasing one clears all of it, and each has its own cars (docs/saves-handoff.md).
+if(OUTLAND_BUILD_TESTS)
+    add_executable(outland_saves_tests tests/unit/saves/test_saves.cpp)
+    target_link_libraries(outland_saves_tests PRIVATE outland_render)
+    target_compile_options(outland_saves_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_saves_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_saves_tests COMMAND outland_saves_tests)
+endif()
+
 # The Lone Farm: its models in the builder, and one farm by the ring highway (docs/lone-farm-handoff.md).
 option(OUTLAND_LONE_FARM "The Lone Farm near Roka and its builder pieces" ON)
 if(OUTLAND_LONE_FARM)
@@ -768,6 +777,35 @@ if(OUTLAND_HIGHLANDS)
         target_compile_options(outland_highlands_tests PRIVATE -UNDEBUG)
         add_test(NAME outland_highlands_tests COMMAND outland_highlands_tests)
         set_tests_properties(outland_highlands_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Fora Haveno, the harbour town at the far end of the highlands, and its dirt road (docs/fora-haveno.md).
+option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON)
+if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    # (For every target: the highlands' list of roads is a header, and all must see the same one.)
+    add_compile_definitions(OUTLAND_FORA_HAVENO=1)
+    target_sources(outland_render PRIVATE src/world/fora_haveno/ForaHaveno.cpp src/world/fora_haveno/Light.cpp src/game/fora_haveno/Families.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_haveno_tests tests/unit/fora_haveno/test_fora_haveno.cpp)
+        target_link_libraries(outland_fora_haveno_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_haveno_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_fora_haveno_tests COMMAND outland_fora_haveno_tests)
+        set_tests_properties(outland_fora_haveno_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Fora Haveno's towboat, called out by players in trouble at sea (docs/towboat.md).
+option(OUTLAND_TOWBOAT "The towboat rescues players whose boats are wrecked" ON)
+if(OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    add_compile_definitions(OUTLAND_TOWBOAT=1)
+    target_sources(outland_render PRIVATE src/game/towboat/Towboat.cpp src/game/towboat/Draw.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_towboat_tests tests/unit/towboat/test_towboat.cpp)
+        target_link_libraries(outland_towboat_tests PRIVATE outland_render)
+        target_compile_options(outland_towboat_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_towboat_tests COMMAND outland_towboat_tests)
+        set_tests_properties(outland_towboat_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 

@@ -23,6 +23,9 @@
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Tracks.hpp"
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/world/Backroads.hpp"
 #include "outland/world/NorthQuarter.hpp"
 
@@ -477,6 +480,10 @@ float TerrainHeight::land(
 #ifdef OUTLAND_HIGHLANDS
         // The mountainous cape beyond Sovaĝa Monto, past the old shore (world/highlands/Land.hpp).
         height=highlands::raised(world_x,world_z,height);
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+        // The far harbour town's ground, and its dredged berth (world/fora_haveno/Town.hpp).
+        height=fora_haveno::shaped(world_x,world_z,height);
 #endif
         // Porto Luma's quay: the cargo terminal's apron and the fishers' quay south of it, one level
         // quay at the shore; the ramps down from the town to each end; the dredged berth along the

@@ -26,6 +26,9 @@ struct Offer { std::string id, kind, item; int buy{0}, sell{0}, stock{0}; };
 // door: where you're served from the pavement; inside: the counter's floor (an indoor shop's
 // interior, else the door again), where you're served once you've walked in.
 struct Shop { std::string id, name, kind; Vector3 door{}; Vector3 inside{}; };
+// Whether a shop is its harbour's chandlery (rods, bait, cool boxes): the westernmost shop of the
+// harbour's terraces. Its sign says so too (game::culture).
+bool chandlery(const life::Place& shop, const std::vector<life::Place>& places);
 class Economy {
 public:
     bool load(const inventory::ItemRegistry&, const std::string& path, std::string& error);

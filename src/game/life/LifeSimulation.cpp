@@ -8,6 +8,9 @@
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/NorthQuarter.hpp"
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -68,7 +71,8 @@ float outdoor_share(Activity activity,PlaceKind kind) {
             switch(kind) {
                 case PlaceKind::Garage:return .55F;case PlaceKind::Industrial:return .25F;
                 case PlaceKind::Police:return .2F;case PlaceKind::Pub:return .2F;case PlaceKind::Shop:return .15F;
-                case PlaceKind::Church:return .1F;case PlaceKind::Office:return .1F;default:return .05F;
+                case PlaceKind::Church:return .1F;case PlaceKind::Office:return .1F;
+                case PlaceKind::Lighthouse:return .7F;default:return .05F;
             }
         default:return 1;
     }
@@ -473,6 +477,14 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
         auto& r=island_.residents[static_cast<std::size_t>(id)];
         auto start=abstract_position(r);
         start.y=world::terrain::TerrainHeight::sample(start.x,start.z);
+#ifdef OUTLAND_FORA_HAVENO
+        // On the far harbour's quay or mole the ground is their top, not the sea bed; on a short cut
+        // over the water between them (off-screen, trips are straight lines) nobody is seen yet.
+        if(region_ && region_->coastal_layout() && start.y<=world::layout::sea_level+.3F && world::fora_haveno::close(start.x,start.z)) {
+            start.y=world::fora_haveno::low+world::fora_haveno::quay_top;
+            if(world::physics::WorldCollision::ground_height(start,start.y,*region_,.5F)<start.y-.5F) continue;
+        }
+#endif
         // On a raised ground floor or porch (a bungalow's is a metre up) the body stands on it,
         // not on the slab beneath, where it would be shut in under the floor.
         if(region_) {

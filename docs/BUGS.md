@@ -139,7 +139,7 @@ commit hash.
   - Files: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp` and its lines in `maps/verda_world.map`; the shops'
     kinds and names in `src/game/economy/Economy.cpp`; places see Market Street's models
     (`src/game/life/LifePopulation.cpp`); the clerk's spot (`src/game/counters/Staff.cpp`); buildings with their
-    name in the model take no board (`culture::own_sign`, also the Fiŝmerkato).
+    name in the model take no board (`culture::own_sign`).
   - With it: general stores sell only everyday things; the sights moved to Armilejo; a Meblejo (furniture
     store) in Verda City and Espera, as no furniture store existed. Pics: `bug-reports/pics/bug-018-after-*.png`.
   - Still to do: Codex has been asked (team board) for Market Street fronts for a chandlery, a tavern, a café and

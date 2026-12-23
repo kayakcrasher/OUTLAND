@@ -181,6 +181,9 @@ class VehicleSystem {
     std::vector<world::WorldAsset> checkpoint(const world::VerdaRegion&) const;
     void restore_checkpoint(world::VerdaRegion&, const std::vector<world::WorldAsset>&);
     void reset_match_fleet(world::VerdaRegion&);
+    // Another game begins: the fleet as `original` (a checkpoint of the island before anyone played),
+    // and every car an earlier game bought, was given or left about is gone.
+    void restore_fleet(world::VerdaRegion&, const std::vector<world::WorldAsset>& original);
     bool save_state(const world::VerdaRegion &region, const std::string &path,
                     std::string &error) const;
     bool load_state(world::VerdaRegion &region, const std::string &path, std::string &error);

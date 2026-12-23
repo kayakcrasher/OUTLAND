@@ -1,6 +1,14 @@
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Highlands.hpp"
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/ForaHaveno.hpp"
+#include "outland/world/fora_haveno/Light.hpp"
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
+#ifdef OUTLAND_TOWBOAT
+#include "outland/game/towboat/Towboat.hpp"
+#endif
 #ifdef OUTLAND_LONE_FARM
 #include "outland/world/lone_farm/Farm.hpp"
 #endif
@@ -487,6 +495,9 @@ void draw_model_backed_world_assets(
                     asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
                 // (Garaĝo Okcidenta's roller door: drawn as far down as it is - Renderer, world::home_garage.)
                 if (world::home_garage::by_door(asset.model_path)) continue;
+#ifdef OUTLAND_TOWBOAT
+                if (asset.model_path.ends_with("fora-haveno/city/towboat.glb")) continue;   // (at her berth or out: game::towboat)
+#endif
 #ifdef OUTLAND_WATERFRONT
                 const auto display=game::waterfront::display_model(asset.model_path);
 #else
@@ -795,6 +806,12 @@ void Renderer::run() {
             TraceLog(LOG_INFO,"Highlands: %d road pieces, %d trees, %d rocks, %d homes, %d props, %d cars",laid.roads,laid.trees,laid.rocks,laid.homes,laid.props,laid.cars);
         }
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+        if (loaded) {
+            const auto town=world::fora_haveno::install(verda_region);
+            TraceLog(town.missing ? LOG_WARNING : LOG_INFO,"Fora Haveno: %d models, %d homes, %d shops, %d lamps, %d boats, %d missing",town.models,town.homes,town.shops,town.lamps,town.boats,town.missing);
+        }
+#endif
 #ifdef OUTLAND_CROPS
         if (loaded) world::crops::install(verda_region);
 #endif
@@ -948,6 +965,14 @@ void Renderer::run() {
     bool riding_now=false;           // in the passenger seat while the crew drives
     int bus_ride=-1;                 // the bus the player rides (game::transit::BusLine), -1 on foot
     game::transit::levita::Ride train_ride;   // aboard La Levita (world::north)
+#ifdef OUTLAND_TOWBOAT
+    // La trenŝipo (docs/towboat.md): on a rescue; the boat last under the player's hand, whether they
+    // are well off the land, and whether her berth stands empty.
+    game::towboat::Towboat towboat;
+    std::string towboat_boat;
+    bool towboat_offshore=false,towboat_away=false,towboat_called=false,towboat_mine=false;
+    float towboat_look=0,towboat_fade=0;
+#endif
     // The street under the line (read once the island is laid out).
     const auto levita_street=[]{static const float street=world::terrain::TerrainHeight::sample(0,0);return street;};
     characters::AnimationController bus_rider_pose;   // the people sitting on the buses
@@ -1988,8 +2013,14 @@ void Renderer::run() {
         });
     }
     vehicles.reconcile(verda_region);
-    const std::string vehicle_state_path=map_path+".vehicles";
+    // Each save slot keeps its own cars (beside its profile); the builder has the island's.
+    const std::string shared_vehicle_path=map_path+".vehicles";   // (every slot's, before they had their own)
+    std::string vehicle_state_path;
     bool vehicle_save_protected=false,vehicle_dirty=false;
+    // The island's cars before anyone played: every game starts from these.
+    std::vector<world::WorldAsset> original_fleet=vehicles.checkpoint(verda_region);
+    bool builder_had_fleet=false;
+    int slot_played=0;   // the slot last played in this run (0: none, or it was erased since)
     std::vector<world::WorldAsset> match_fleet;
     bool match_fleet_active=false, fleet_was_dirty=false;
     const auto restore_match_fleet=[&]{
@@ -2000,9 +2031,24 @@ void Renderer::run() {
     };
     float vehicle_save_timer=0,vehicle_reconcile_timer=0,vehicle_orbit=0,vehicle_pitch=0,vehicle_look_idle=0;
     float vehicle_stuck=0;constexpr float stuck_seconds=4;   // seconds at the wheel with the pedal down and going nowhere (R puts it back on the road)
-    if(FileExists(vehicle_state_path.c_str()) && !vehicles.load_state(verda_region,vehicle_state_path,vehicle_error)) {
-        vehicle_save_protected=true;TraceLog(LOG_ERROR,"Vehicle state protected: %s",vehicle_error.c_str());
-    }
+    // (Not a Battle Royale match's cars: they are nobody's save.)
+    const auto save_vehicles=[&] {
+        if(!vehicle_dirty || vehicle_save_protected || match_fleet_active || vehicle_state_path.empty()) return;
+        if(vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+        else TraceLog(LOG_ERROR,"Vehicle state save: %s",vehicle_error.c_str());
+    };
+    // The cars of the game about to start: the island's own, then as `path` left them (or `older`, a
+    // save from when the slots shared one file).
+    const auto load_vehicles=[&](const std::string& path,const std::string& older) {
+        vehicles.restore_fleet(verda_region,original_fleet);
+        vehicle_state_path=path;vehicle_save_protected=false;
+        const bool own=FileExists(path.c_str());
+        const std::string& from=own ? path : older;
+        vehicle_dirty=!own;   // (so the slot has its own file from now on)
+        if(!from.empty() && FileExists(from.c_str()) && !vehicles.load_state(verda_region,from,vehicle_error)) {
+            vehicle_save_protected=own;TraceLog(LOG_ERROR,"Vehicle state unreadable: %s",vehicle_error.c_str());
+        }
+    };
 #ifdef OUTLAND_DEV_TOOLS
     bool has_previous_location=false;
     Vector3 previous_location{};
@@ -2817,7 +2863,7 @@ void Renderer::run() {
         if(platform::save_requested() && game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab) {
             if(!loot_session.save(weapons) && loot_session.can_persist())
                 TraceLog(LOG_WARNING,"Platform checkpoint failed");
-            if(vehicle_dirty && !vehicle_save_protected && vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+            save_vehicles();
             platform::flush_saves();
         }
         nav_searches_this_frame=0;
@@ -2953,11 +2999,10 @@ void Renderer::run() {
                 if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
                 if(const int erase=home_screen.take_erase();erase>0) {
-                    const std::filesystem::path loot=game::inventory::LootSave::slot_path(map_path,erase);
-                    std::error_code ec;
-                    for(const auto& entry:std::filesystem::directory_iterator(loot.parent_path(),ec))
-                        if(entry.path().filename().string().starts_with(loot.filename().string())) std::filesystem::remove(entry.path(),ec);
-                    std::filesystem::remove(std::filesystem::path(loot).replace_extension(".builds"),ec);
+                    if(!game::inventory::LootSave::erase_slot(map_path,erase)) TraceLog(LOG_WARNING,"Save slot %d: not everything could be erased",erase);
+                    // (Nothing of it still in memory may be written back.)
+                    if(slot_played==erase) {slot_played=0;vehicle_dirty=false;vehicle_state_path.clear();}
+                    platform::flush_saves();
                     slots_refresh=0;
                 }
                 if(home_screen.slots_open() && (slots_refresh-=GetFrameTime())<=0) {
@@ -3058,6 +3103,30 @@ void Renderer::run() {
                 if(freight.running()) freight.stop(verda_region,vehicles);
                 if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
                 ranches.clear(vehicles);
+                // The cars this game starts with, and nothing under way from another one.
+                save_vehicles();
+                if(builder_had_fleet) {original_fleet=vehicles.checkpoint(verda_region);builder_had_fleet=false;}
+                if(game_mode==game::GameMode::Explore) {
+                    using game::inventory::LootSave;
+                    const int slot=LootSave::campaign_slot();
+                    const bool new_game=LootSave::slot_empty(map_path,slot);
+                    load_vehicles(LootSave::vehicles_path(map_path,slot),new_game ? std::string{} : shared_vehicle_path);
+                    if(new_game || slot!=slot_played) {
+                        prison_until=-1;contraband={};deal_pick=0;shakedown_wait=game::law::shakedown_max;
+                        escape_route=-1;escape_t=0;escape_fade=-1;workout_station=-1;workout_t=0;yard_punch=-1;yard_punch_wait=0;
+                        hit_and_run.clear();struck_at.clear();npc_hit_news=-1e9;next_hijack=-1;
+                        end_gate_pickup();ron_pending.clear();ron_pending_home=false;
+                        bus_ride=-1;train_ride={};riding_now=swimming=false;
+#ifdef OUTLAND_TOWBOAT
+                        towboat.moor();towboat_boat.clear();towboat_called=towboat_mine=false;
+#endif
+                        boat_fish=rod_in_hands=false;fishing.stop();
+                        valet_call=-1;valet_call_in=0;diesel_owed=0;diesel_paid=0;
+                        strike_rig.clear();shotgun_cars.clear();home_kept_note.clear();quiet_news.clear();
+                        aquarium_greeted=-1e9;aquarium_near=false;park_cheer_home={};park_cheer_away={};roka_scored=-1000;
+                    }
+                    slot_played=slot;
+                } else if(game_mode==game::GameMode::DevLab) {load_vehicles(shared_vehicle_path,{});builder_had_fleet=true;}
                 garage_here=world::garage::find(verda_region,garage_site);
                 tower_here=world::tower::find(verda_region,tower_site);lift_ride=-1;was_in_suite=false;
                 vehicles.reconcile(verda_region);
@@ -3248,6 +3317,9 @@ void Renderer::run() {
                             if(place.settlement<0 || static_cast<std::size_t>(place.settlement)>=verda_region.settlements().size()) continue;
                             const auto& town=verda_region.settlements()[static_cast<std::size_t>(place.settlement)];
                             if(town.id.starts_with("ranch_")) continue;
+#ifdef OUTLAND_FORA_HAVENO
+                            if(town.id==world::fora_haveno::id) continue;   // (the gangs keep away)
+#endif
                             Vector3 out=Vector3Subtract(place.door,place.interior);out.y=0;
                             if(Vector3Length(out)<.1F) continue;
                             game::career::CallScene scene;
@@ -3804,6 +3876,9 @@ void Renderer::run() {
                     // quay meets it (the jetty's land end is its model's -Z).
                     for(const auto& town:verda_region.settlements())
                         for(const auto& a:town.assets) {
+#ifdef OUTLAND_FORA_HAVENO
+                            if(town.id==world::fora_haveno::id) continue;   // (no gang's cargo there)
+#endif
                             if(!a.model_path.ends_with("smugglers_jetty.glb") && !a.model_path.ends_with("fishers_jetty.glb")) continue;
                             const float r=a.rotation_y*DEG2RAD;
 #ifdef OUTLAND_REPAIRS
@@ -4167,13 +4242,22 @@ void Renderer::run() {
                 const bool kept=game_mode==game::GameMode::Explore && game::rules_for(game_mode).civilian_life && !vehicles.driver() &&
                     std::any_of(owned_cars.begin(),owned_cars.end(),[](const game::autos::OwnedCar& c){return c.stored=="garage";});
                 pause_menu.set_call(kept && valet_call<0 ? "VOKU MIAN AŬTON" : "");
+#ifdef OUTLAND_TOWBOAT
+                if(towboat_mine) pause_menu.set_call("VOKU LA TRENŜIPON");   // (in trouble at sea)
+#endif
             }
             const auto result=touch_editor.is_open() ? game::PauseMenu::Result::None :
                 pause_menu.update(settings,screen_width,screen_height,IsWindowFocused(),GetFrameTime(),can_quit_game);
             if(result==game::PauseMenu::Result::EditTouchLayout) touch_editor.open(settings);
             if(result==game::PauseMenu::Result::SettingsChanged) {apply_settings();store_settings();}
             if(result==game::PauseMenu::Result::Resume) input_system.cancel_controls();
-            if(result==game::PauseMenu::Result::Call) {call_pressed=true;input_system.cancel_controls();}
+            if(result==game::PauseMenu::Result::Call) {
+#ifdef OUTLAND_TOWBOAT
+                towboat_called=towboat_mine;
+                if(!towboat_mine)
+#endif
+                    call_pressed=true;
+                input_system.cancel_controls();}
             if(result==game::PauseMenu::Result::Leave) {
                 if(gear_menu.is_open()) {gear_menu.close();gear_screen=GearScreen::None;}
                 leave_side(side_to_leave());pending=Pending::None;input_system.cancel_controls();
@@ -4181,7 +4265,7 @@ void Renderer::run() {
             if(result==game::PauseMenu::Result::Save) {
                 bool saved=game_mode==game::GameMode::DevLab || loot_session.save(weapons) || !loot_session.can_persist();
                 saved=save_campaign(false) && saved;
-                if(vehicle_dirty && !vehicle_save_protected && vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+                save_vehicles();
                 if(!builds_path.empty() && game::rules_for(game_mode).civilian_life) {
                     std::string builds_error;
                     if(!player_builds.save(builds_path,builds_error)) {saved=false;TraceLog(LOG_WARNING,"Player builds: %s",builds_error.c_str());}
@@ -5884,6 +5968,15 @@ void Renderer::run() {
                         if(auto* a=vehicles.asset(verda_region,id)) a->vehicle.marker="moored_"+id;
                     }
                 }
+#ifdef OUTLAND_FORA_HAVENO
+                // The far harbour's own rowing boat, at the foot of the water stair: anyone may take her.
+                {
+                    namespace fora=world::fora_haveno;
+                    const auto at=fora::at(fora::row_boat.x,fora::row_boat.y,world::layout::sea_level);
+                    if(vehicles.fits(verda_region,at,fora::yaw+90,"boat_rowing") && vehicles.spawn(verda_region,at,fora::yaw+90,"boat_rowing"))
+                        vehicles.place(verda_region,vehicles.last_spawned(),at,fora::yaw+90);
+                }
+#endif
 #ifdef OUTLAND_DEV_TOOLS
                 // OUTLAND_DEV_AQUARIUM: La Granda Forfluo's save line to start from ("v1 S 00h...").
                 if(const char* aq=std::getenv("OUTLAND_DEV_AQUARIUM"); aq && *aq) {
@@ -6410,6 +6503,120 @@ void Renderer::run() {
                     valet_call=-1;
                 } else if(c.stored!="garage") valet_call=-1;
             }
+#ifdef OUTLAND_TOWBOAT
+            // ---- La trenŝipo de Fora Haveno (docs/towboat.md): in the water far from land, or at the
+            // helm of a wreck or a dry tank, she's called, comes, and takes you and your boat to harbour.
+            {
+                namespace tb=game::towboat;
+                if(driven && vehicles.boat(driven->id)) towboat_boat=driven->id;
+                const auto broken=[&](const world::WorldAsset* a) {
+                    const auto* d=a ? vehicles.definition(*a) : nullptr;
+                    return d && d->boat() && tb::in_trouble(a->vehicle.destroyed,a->vehicle.health,a->vehicle.engine,a->vehicle.fuel,d->rowed());
+                };
+                const auto* lost=towboat_boat.empty() ? nullptr : vehicles.asset(verda_region,towboat_boat);
+                const bool at_helm=driven && lost && driven->id==towboat_boat;
+                // Their boat comes too: the one they're at the helm of, or the wreck they swam from.
+                const bool tow=broken(lost) && (at_helm || Vector3Distance(lost->position,player.position)<90);
+                const bool in_need=player_health.alive() && !towboat.aboard() && ((at_helm && tow) || (!driven && swimming));
+                towboat_mine=in_need && !towboat.out();
+                if((towboat_look-=dt)<=0) {
+                    towboat_look=.5F;
+                    towboat_offshore=!driven && swimming;
+                    for(int k=0;k<8 && towboat_offshore;++k) for(const float r:{16.0F,40.0F}) {
+                        const float a=static_cast<float>(k)*PI/4;
+                        // (Shallows, or a quay or its boats to climb out by.)
+                        const Vector3 there{player.position.x+std::sin(a)*r,world::layout::sea_level-.3F,player.position.z+std::cos(a)*r};
+                        const float depth=world::layout::sea_level-world::terrain::TerrainHeight::sample(there.x,there.z);
+                        if(depth<1 || (depth<7 && world::physics::WorldCollision::boat_blocked(there,verda_region,.25F))) {towboat_offshore=false;break;}
+                    }
+                }
+                const bool free_hands=!inventory_open && !motor_menu.is_open() && !(shop_open||store_open) && !creator_active;
+                const auto& bound=settings.bindings[input::Action::Reload];
+                const std::string reload_key=input::Bindings::name(bound[0]!=0 ? bound[0] : bound[1]);
+                const std::string key=at_helm ? (touch_ui ? "RELOAD - " : reload_key+" - ") : (touch_ui ? "USE - " : "E - ");
+                const bool pressed=free_hands && (at_helm ? controls.reload : controls.interact);
+                const std::string price=tow ? (wallet.money>=tb::fee ? " ("+std::to_string(tb::fee)+" kr)" : " (on the house)") : " (free)";
+                if(towboat_mine && (at_helm || (towboat_offshore && vehicles.nearest(verda_region,lot_feet)<0) || towboat_called) && (store_prompt.empty() || towboat_called)) {
+                    if(store_prompt.empty()) store_prompt=key+"Voku la trenŝipon: the towboat comes for you"+price;
+                    if(!at_helm) use_available=true;
+                    if(pressed || towboat_called) {
+                        if(!at_helm) input_system.player().interact=false;
+                        const Vector3 who{player.position.x,world::layout::sea_level,player.position.z};
+                        // (The other boats about, found once: her lane is sounded in a couple of thousand places.)
+                        std::vector<Vector3> others;   // (y: half her length)
+                        for(const auto& v:vehicles.vehicles()) {
+                            if(v.id==towboat_boat || std::abs(v.position.x-who.x)>450 || std::abs(v.position.z-who.z)>450 || std::abs(v.position.y-who.y)>3) continue;
+                            const auto* a=vehicles.asset(verda_region,v.id);
+                            if(const auto* d=a ? vehicles.definition(*a) : nullptr;d && d->boat()) others.push_back({v.position.x,d->length*.5F+.5F,v.position.z});
+                        }
+                        const bool coming=towboat.call(at_helm ? lost->position : who,[&](float x,float z) {
+                            game::boats::Water w{world::layout::sea_level-world::terrain::TerrainHeight::sample(x,z),false};
+                            w.solid=w.depth<tb::draught || std::any_of(others.begin(),others.end(),[&](Vector3 o){return std::hypot(o.x-x,o.z-z)<o.y;}) ||
+                                world::physics::WorldCollision::boat_blocked({x,world::layout::sea_level-.3F,z},verda_region,.25F,towboat_boat);
+                            return w;
+                        });
+                        interaction_message=coming ? "La trenŝipo de Fora Haveno is on her way - stay where you are" : "The towboat can't get in to you here - make for open water";
+                        interaction_remaining=5;
+                        if(coming) sound_bus.emit(game::sound::SoundKind::Horn,towboat.position(),game::sound::radius::horn*3,0,match_time);
+                    }
+                } else if(towboat.stage()==tb::Stage::Coming && in_need && store_prompt.empty())
+                    {
+                    // (Where to look for her, as the camera faces.)
+                    const Vector3 to=Vector3Subtract(towboat.position(),player.position),look=Vector3Subtract(camera.target,camera.position);
+                    const float ahead=to.x*look.x+to.z*look.z,right=to.z*look.x-to.x*look.z;
+                    store_prompt=TextFormat("La trenŝipo is coming, %s - %.0f m",std::abs(ahead)>=std::abs(right) ? (ahead>0 ? "ahead of you" : "behind you") :
+                                            right>0 ? "on your right" : "on your left",towboat.gap(player.position));
+                }
+                else if(towboat.stage()==tb::Stage::Alongside && in_need) {
+                    if(!towboat.in_reach(player.position,at_helm)) {
+                        if(store_prompt.empty()) store_prompt=TextFormat("Swim to la trenŝipo - %.0f m",towboat.gap(player.position));
+                    } else {
+                        store_prompt=key+(tow ? "Take her line and climb aboard"+price : std::string("Climb aboard"));
+                        if(!at_helm) use_available=true;
+                        if(pressed) {
+                            input_system.player().interact=false;
+                            Vector3 out{};
+                            if(at_helm) vehicles.exit(verda_region,out,true);
+                            if(boat_fish) {boat_fish=false;fishing.stop();rod_in_hands=false;}
+                            const auto* d=tow ? vehicles.definition(*lost) : nullptr;
+                            towboat.board(d ? d->length*.5F : 0,d ? lost->position : Vector3{},d ? lost->rotation_y : 0);
+                            if(tow && wallet.money>=tb::fee) {wallet.money-=tb::fee;loot_session.changed();}
+                            weapons.holster();input_system.cancel_controls();
+                            player.yaw=(towboat.yaw()+150)*DEG2RAD;player.pitch=-.12F;
+                            interaction_message=tow ? "Safe aboard, and your boat is on the line" : "Safe aboard";interaction_remaining=4;
+                        }
+                    }
+                } else if(towboat.aboard()) {
+                    const auto to=tb::harbours(player.position).front();
+                    store_prompt=std::string(touch_ui ? "USE - " : "E - ")+"Straight to "+to.name;use_available=true;
+                    if(free_hands && controls.interact) {input_system.player().interact=false;towboat.hurry();}
+                    if(!player_health.alive()) towboat.moor();
+                    else if(towboat.arrived()) {
+                        // Ashore; their boat patched up, with enough in the tank to get about, at a berth.
+                        const char* where="";
+                        if(towboat.towing_boat() && lost) if(const auto* d=vehicles.definition(*lost)) {
+                            auto* boat=vehicles.asset(verda_region,towboat_boat);
+                            for(const auto& berth:to.berths(d->length)) {
+                                if(!vehicles.fits(verda_region,berth.at,berth.yaw,d->id) || !vehicles.place(verda_region,towboat_boat,berth.at,berth.yaw)) continue;
+                                boat->vehicle.destroyed=false;
+                                boat->vehicle.health=std::max(boat->vehicle.health,60.0F);boat->vehicle.engine=std::max(boat->vehicle.engine,60.0F);
+                                boat->vehicle.fuel=std::max(boat->vehicle.fuel,.3F);
+                                where=" - your boat is patched up and moored close by";
+                                for(auto& c:owned_cars) if(c.vehicle==towboat_boat) {c.at=boat->position;c.yaw=boat->rotation_y;c.fuel=boat->vehicle.fuel;store_owned();loot_session.changed();}
+                                break;
+                            }
+                            vehicle_dirty=true;
+                        }
+                        towboat.moor();towboat_fade=1;
+                        player.position=Vector3Add(to.ashore,{0,1,0});player.vertical_velocity=0;player.grounded=true;
+                        player.yaw=to.yaw*DEG2RAD;player.pitch=0;
+                        interaction_message="Ashore at "+to.name+where;interaction_remaining=6;
+                    }
+                }
+                if(towboat.given_up() || ((towboat.stage()==tb::Stage::Coming || towboat.stage()==tb::Stage::Alongside) && !driven && !swimming && player.grounded)) towboat.dismiss();
+                towboat_called=false;
+            }
+#endif
             // ---- Akvario de Suda Haveno (docs/aquarium.md): the desk, where Ana Horvat tells you about
             // the night the tanks drained and takes the lost fish home; and the lost fish themselves,
             // netted as you come up to one - from the quay or swimming, or from a boat out at sea.
@@ -7521,6 +7728,13 @@ void Renderer::run() {
                     }
                     def=nullptr;
                 }
+#ifdef OUTLAND_TOWBOAT
+                // OUTLAND_DEV_WRECK=1: and she's a wreck; =2: only out of fuel (to try the towboat).
+                if(const char* wreck=std::getenv("OUTLAND_DEV_WRECK");wreck && vehicles.driver())
+                    if(auto* a=vehicles.asset(verda_region,vehicles.driver()->id)) {
+                        if(*wreck=='2') a->vehicle.fuel=0; else {a->vehicle.health=a->vehicle.engine=0;a->vehicle.destroyed=true;}
+                    }
+#endif
                 for(int slip=0;def && slip<yard.slips();++slip) {
                     const Vector3 berth=yard.berth(slip,def->length);
                     const float yaw=yard.berth_yaw(slip);
@@ -8380,6 +8594,24 @@ void Renderer::run() {
                 player.position=Vector3Add(place.feet,{0,1,0});player.vertical_velocity=0;
             } else train_ride.leave();
         }
+#ifdef OUTLAND_TOWBOAT
+        // La trenŝipo at sea: on her after deck once aboard, their boat behind her on the line.
+        if(towboat.out()) {
+            const float sea_clock=vehicles.sea_time();
+            if(towboat.update(dt,player.position,world::layout::sea_level,sea_clock)) sound_bus.emit(game::sound::SoundKind::Horn,towboat.position(),game::sound::radius::horn,0,match_time);
+            if(towboat.aboard()) {
+                player.position=Vector3Add(towboat.deck(),{0,1,0});player.vertical_velocity=0;swimming=false;
+                if(towboat.towing_boat()) vehicles.place(verda_region,towboat_boat,towboat.tow(),towboat.tow_yaw());
+            }
+        }
+        if(towboat.out()!=towboat_away) {
+            // Her berth is empty (or not): nothing there to walk on or run into.
+            towboat_away=towboat.out();
+            for(auto& town:verda_region.runtime_settlements()) if(town.id==world::fora_haveno::id)
+                for(auto& a:town.assets) if(a.model_path.ends_with("fora-haveno/city/towboat.glb")) a.collision=!towboat_away;
+        }
+        towboat_fade=std::max(0.0F,towboat_fade-dt*.8F);
+#endif
         // On the bus: a seat halfway down, the camera behind the bus; off if it leaves the line.
         if(bus_ride>=0) {
             const bool ok=bus_ride<static_cast<int>(bus_line.buses().size()) && bus_line.buses()[static_cast<std::size_t>(bus_ride)].running &&
@@ -8427,6 +8659,16 @@ void Renderer::run() {
         if(vehicles.driver())vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world);
         else if(bus_ride>=0) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,bus_line.buses()[static_cast<std::size_t>(bus_ride)].vehicle);
         else if(riding_now) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,player_crew.ride_car());
+#ifdef OUTLAND_TOWBOAT
+        if(towboat.aboard()) {
+            // Off her quarter, looking where the player looks.
+            const Vector3 focus=towboat.point({0,3,-3});
+            const Vector3 way{std::sin(player.yaw)*std::cos(player.pitch),std::sin(player.pitch),std::cos(player.yaw)*std::cos(player.pitch)};
+            camera.position=Vector3Subtract(focus,Vector3Scale(way,17));
+            camera.position.y=std::max(camera.position.y,world::layout::sea_level+1.2F);
+            camera.target=focus;
+        }
+#endif
         const Vector3 camera_direction=Vector3Normalize(Vector3Subtract(camera.target,camera.position));
 
 #ifdef OUTLAND_DEV_TOOLS
@@ -8621,11 +8863,7 @@ void Renderer::run() {
         creator_session.update(dt,verda_region);
 #endif
         vehicle_save_timer+=dt;
-        if(game_mode!=game::GameMode::BattleRoyale && vehicle_dirty && !vehicle_save_protected && vehicle_save_timer>=2){
-            if(vehicles.save_state(verda_region,vehicle_state_path,vehicle_error))vehicle_dirty=false;
-            else TraceLog(LOG_ERROR,"Vehicle state save: %s",vehicle_error.c_str());
-            vehicle_save_timer=0;
-        }
+        if(vehicle_save_timer>=2) {save_vehicles();vehicle_save_timer=0;}
         const Vector3 far_point=Vector3Add(camera.position,Vector3Scale(camera_direction,500.0F));
         const auto aimed_hit=combat_world.trace_segment(camera.position,far_point);
         const Vector3 aim_point=aimed_hit.hit() ? aimed_hit.position : far_point;
@@ -8699,7 +8937,11 @@ void Renderer::run() {
         }
         if (!controls.fire) trigger_ready=true;
         game::combat::WeaponInput weapon_input;
-        weapon_input.fire=controls.fire && trigger_ready && !fishing.active() && !swimming && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() && !creator_active && !inventory_open;
+        weapon_input.fire=controls.fire && trigger_ready && !fishing.active() && !swimming && (!driving || drive_by) && bus_ride<0 && !train_ride.riding() &&
+#ifdef OUTLAND_TOWBOAT
+            !towboat.aboard() &&
+#endif
+            !creator_active && !inventory_open;
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
@@ -11959,6 +12201,24 @@ void Renderer::run() {
                     if(a.model_path.ends_with("civic/cargo_ship.glb") || a.model_path.ends_with("civic/ship_brow.glb") || a.model_path.ends_with("civic/cattle_gangway.glb"))
                         harbour_pieces.push_back(a);
             }
+#ifdef OUTLAND_TOWBOAT
+            // La trenŝipo: at her berth in Fora Haveno, or out on a rescue with one of the family on deck.
+            {
+                static world::WorldAsset berth;
+                static std::size_t berth_world=static_cast<std::size_t>(-1);
+                if(berth_world!=world_size()) {
+                    berth_world=world_size();berth={};
+                    for(const auto& town:verda_region.settlements()) if(town.id==world::fora_haveno::id)
+                        for(const auto& a:town.assets) if(a.model_path.ends_with("fora-haveno/city/towboat.glb")) berth=a;
+                }
+                const Vector3 at=towboat.out() ? towboat.position() : berth.position;
+                if(!berth.model_path.empty() && Vector3DistanceSqr(at,camera.position)<(towboat.out() ? 600.0F*600.0F : 320.0F*320.0F) && view.sphere({at.x,at.y+3,at.z},towboat.out() ? 40.0F : 10.0F))
+                    if(Model* model=get_world_asset_model(berth.model_path,character_registry)) {
+                        if(towboat.out()) game::towboat::draw(towboat,*model,{0,berth.position.y-world::layout::sea_level,.12F},vehicles.sea_time());
+                        else DrawModelEx(*model,berth.position,{0,1,0},berth.rotation_y,{1,1,1},WHITE);
+                    }
+            }
+#endif
             for(const auto& a:harbour_pieces) {
                 const bool ship=a.model_path.ends_with("civic/cargo_ship.glb");
                 if(ship ? pose.at_sea : !pose.alongside) continue;
@@ -12469,7 +12729,12 @@ void Renderer::run() {
                 game::aircraft::draw_parachute(chute,Vector3Add(player.position,{0,.55F,0}),skydiver.heading(),open,skydiver.swing(),skydiver.bank());
             }
         }
-        if ((player.third_person || boat_fish) && (!driving || boat_fish) && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
+#ifdef OUTLAND_TOWBOAT
+        const bool on_towboat=towboat.aboard();
+#else
+        constexpr bool on_towboat=false;
+#endif
+        if ((player.third_person || boat_fish || on_towboat) && (!driving || boat_fish) && !riding_now && bus_ride<0 && !scoped && !ads_view && !(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed)) {
 
             Vector3 character_feet{player.position.x,player.position.y-1.0F,player.position.z};
 
@@ -12720,6 +12985,9 @@ void Renderer::run() {
         if(roka_works) roka_lights.draw_fittings(camera.position);
 #endif
         render::shading_end();
+#ifdef OUTLAND_FORA_HAVENO
+        if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_outline(camera.position,sky,draw_reach);
+#endif
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_air(camera.position,sky,static_cast<float>(GetTime()),draw_reach);
         if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),false);
@@ -12748,11 +13016,17 @@ void Renderer::run() {
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
+#ifdef OUTLAND_FORA_HAVENO
+        if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_light(camera.position,sky,static_cast<float>(GetTime()));
+#endif
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
         if(roka_works) game::roka::draw_park_glow(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored));
 #endif
         if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky);
+#ifdef OUTLAND_TOWBOAT
+        if(towboat.out()) world::sky::draw_headlights(towboat.position(),towboat.yaw(),sky);
+#endif
         render::draw_signals(island_life.signals(),island_life.signal_clock(),camera.position,true);
         if(services.active()) game::services::draw_light_bars(services,vehicles,camera.position,static_cast<float>(GetTime()));
         if(const int lit=lights_car.empty() ? -1 : vehicles.find(lights_car);lit>=0) {
@@ -14169,6 +14443,9 @@ void Renderer::run() {
             DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-static_cast<int>(talk_lift)-160,static_cast<int>(lw+24),26,Fade(BLACK,.55F));
             DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-155)},16,1,Color{150,220,255,255});
         }
+#ifdef OUTLAND_TOWBOAT
+        if(towboat_fade>0) DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,std::min(1.0F,towboat_fade)));
+#endif
         if (interaction_remaining > 0) {
             // Word-wrapped to most of the screen's width, the last line where a single one sits.
             std::vector<std::string> lines;
@@ -14458,8 +14735,13 @@ void Renderer::run() {
         else if(!store_prompt.empty() && !inventory_open && !(shop_open||poker_open)) {
             const Font& font=sign_renderer.font();
             const float size=20,width=MeasureTextEx(font,store_prompt.c_str(),size,1).x;
-            DrawRectangle(static_cast<int>(screen_width/2-width/2-10),screen_height-134,static_cast<int>(width+20),30,Fade(BLACK,.55F));
-            DrawTextEx(font,store_prompt.c_str(),{screen_width/2-width/2,static_cast<float>(screen_height-129)},size,1,YELLOW);
+#ifdef OUTLAND_TOWBOAT
+            const int clear_of_dial=vehicles.driver() && vehicles.boat(vehicles.driver()->id) ? 112 : 0;   // (at a helm: over the speedometer)
+#else
+            constexpr int clear_of_dial=0;
+#endif
+            DrawRectangle(static_cast<int>(screen_width/2-width/2-10),screen_height-134-clear_of_dial,static_cast<int>(width+20),30,Fade(BLACK,.55F));
+            DrawTextEx(font,store_prompt.c_str(),{screen_width/2-width/2,static_cast<float>(screen_height-129-clear_of_dial)},size,1,YELLOW);
         }
         if(shop_open && current_shop) play_ui.draw_shop(economy,*current_shop,loot_session.economy(),item_registry,loot_session.inventory(),shop_status,screen_width,screen_height);
         // Squad revive: down (the bleed and the pick-up), or picking a teammate up.
@@ -15205,7 +15487,7 @@ void Renderer::run() {
     if(creator_session.dirty() && !creator_session.save(verda_region))TraceLog(LOG_ERROR,"Unsaved Creator edits: %s",creator_session.path().c_str());
 #endif
     restore_match_fleet();
-    if(vehicle_dirty && !vehicle_save_protected && !vehicles.save_state(verda_region,vehicle_state_path,vehicle_error))TraceLog(LOG_ERROR,"Vehicle save failed: %s",vehicle_error.c_str());
+    save_vehicles();
     if(game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab && !loot_session.save(weapons))
         TraceLog(LOG_ERROR,"Inventory save failed: %s",loot_session.path().c_str());
 }

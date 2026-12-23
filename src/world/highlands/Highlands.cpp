@@ -1,6 +1,9 @@
 #include "outland/world/highlands/Highlands.hpp"
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/highlands/Tracks.hpp"
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include <algorithm>
@@ -46,6 +49,9 @@ class Taken {
 public:
     void add(float x, float z, float reach) { cells_[key(x, z)].push_back({x, reach, z}); }
     [[nodiscard]] bool clear(float x, float z, float margin) const {
+#ifdef OUTLAND_FORA_HAVENO
+        if (fora_haveno::near(x, z, margin + 3)) return false;
+#endif
         if (near(x, z, margin) || (x > -2000 && backroads::near(x, z, margin))) return false;
         for (const float ox : {-cell, 0.0F, cell}) for (const float oz : {-cell, 0.0F, cell})
             if (const auto found = cells_.find(key(x + ox, z + oz)); found != cells_.end())

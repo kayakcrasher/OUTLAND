@@ -90,7 +90,7 @@ other car.
 
 | Car | Price |
 |---|---|
-| Classic hatchback | 6,000 kr |
+| Verda Popolo (hatchback) | 6,000 kr |
 | Verda Fulmo (motorcycle) | 7,500 kr |
 | Vakero side-by-side | 8,500 kr |
 | Verda Familio (estate) | 9,500 kr |

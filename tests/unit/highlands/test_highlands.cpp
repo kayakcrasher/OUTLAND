@@ -173,6 +173,6 @@ int main() {
         assert(!high::near(sign.position.x, sign.position.z, -.4F));
     }
     std::printf("%d boards\n", boards);
-    assert(boards == 9);
+    assert(boards == (high::courses.size() > 6 ? 10 : 9));   // (and Fora Haveno's, when it is there)
     std::puts("highlands tests passed");
 }

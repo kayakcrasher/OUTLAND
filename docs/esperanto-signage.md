@@ -16,6 +16,8 @@ Verda is an Esperanto-speaking island (see [verda-lore.md](verda-lore.md)), so e
 | Offices | The first is REGISTARA PALACO in the capital and URBODOMO elsewhere; the rest are POŜTOFICEJO, BANKO DE VERDA, RADIO VERDA, INSTITUTO 47 and others |
 | Garage | GARAĜO / AŬTOMEKANIKEJO, "BENZINO · OLEO · RADOJ" |
 | Works | FABRIKO N-RO 7, KONSERVFABRIKO, SEGEJO and others, "ENIRO NUR POR LABORISTOJ" |
+| A harbour's fish market and tackle shop | FIŜMERKATO, FIŜKAPTILOJ, with the owner below. (A quay beside a fish market is HAVENO, not FIŜMERKATO.) |
+| Fora Haveno's family trade and lighthouse | RIPAREJO DE BOATOJ, TRENŜIPO, both "ĈE" the family; LUMTURO "ENIRO LIBERA" |
 | Docks | HAVENO, FIŜMERKATO, HAVENOFICEJO, "NE FUMU" |
 | Fields | KOLĤOZO «VERDA ESPERO», on a post |
 

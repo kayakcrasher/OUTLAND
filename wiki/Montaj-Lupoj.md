@@ -98,3 +98,13 @@ undefined.
 Its regional ambitions must not
 be confused with the interests
 of all mountain residents.
+
+## Highland cultural distinction
+
+Mountain heritage does not imply
+membership in the brotherhood.
+
+[[Fora Haveno|Fora-Haveno]] remains
+independent of all criminal brotherhoods.
+
+See [[Hill Coastal Folk|Hill-Coastal-Folk]].

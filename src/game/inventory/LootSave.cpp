@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <limits>
 #include <sstream>
+#include <vector>
 namespace outland::game::inventory {
 namespace {
 bool valid(const ItemRegistry &registry, const LootSnapshot &state) {
@@ -38,6 +39,34 @@ std::string LootSave::slot_path(const std::string &map_path, int slot) {
     return (std::filesystem::path(map_path).parent_path().parent_path() / "profiles" /
             (slot == 1 ? std::string("explore.loot") : "explore_" + std::to_string(slot) + ".loot"))
         .string();
+}
+namespace {
+// (Listed before anything is removed: a directory changed while it is read can skip entries.)
+std::vector<std::filesystem::path> slot_files(const std::filesystem::path &loot) {
+    std::vector<std::filesystem::path> files;
+    const auto name = loot.filename().string();
+    const auto builds = std::filesystem::path(loot).replace_extension(".builds").filename().string();
+    std::error_code ec;
+    for (std::filesystem::directory_iterator at(loot.parent_path(), ec), end; !ec && at != end; at.increment(ec)) {
+        const auto file = at->path().filename().string();
+        if (file == name || file.starts_with(name + ".") || file == builds || file.starts_with(builds + "."))
+            files.push_back(at->path());
+    }
+    return files;
+}
+} // namespace
+bool LootSave::slot_empty(const std::string &map_path, int slot) {
+    return slot_files(slot_path(map_path, slot)).empty();
+}
+bool LootSave::erase_slot(const std::string &map_path, int slot) {
+    for (const auto &file : slot_files(slot_path(map_path, slot))) {
+        std::error_code ec;
+        std::filesystem::remove(file, ec);
+    }
+    return slot_empty(map_path, slot);
+}
+std::string LootSave::vehicles_path(const std::string &map_path, int slot) {
+    return slot_path(map_path, slot) + ".vehicles";
 }
 std::string LootSave::profile_path(const std::string &map_path, GameMode mode) {
     if (mode != GameMode::BattleRoyale) return slot_path(map_path, active_slot);

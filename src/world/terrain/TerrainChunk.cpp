@@ -1,6 +1,9 @@
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Land.hpp"
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #ifdef OUTLAND_DRIVEWAYS
 #include "outland/world/driveways/Driveways.hpp"
 #endif
@@ -187,6 +190,10 @@ void TerrainChunk::build() {
     constexpr Color rock{126,120,110,255}, scree{138,136,112,255};
     const auto ground=[&](int x,int z) {
         const float y=h(x,z);
+#ifdef OUTLAND_FORA_HAVENO
+        // (Gardens, not sand, in the far harbour town, low as it lies.)
+        if(TerrainHeight::coastal_layout() && fora_haveno::on_level(origin_x+x*step,origin_z+z*step)) return natural;
+#endif
         if(TerrainHeight::coastal_layout() && y>layout::sea_level+6) {
             const float px=origin_x+x*step,pz=origin_z+z*step;
 #ifdef OUTLAND_HIGHLANDS

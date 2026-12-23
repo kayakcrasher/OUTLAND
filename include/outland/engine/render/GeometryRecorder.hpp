@@ -11,7 +11,9 @@ namespace outland::engine {
 // as Termux's virgl, costs more than drawing them).
 class RecordedGeometry {
 public:
-    struct Piece { Mesh mesh{}; unsigned int texture{0}; };
+    // (Its vertices are kept from `origin`, near them: thousands of metres out from the world's middle,
+    // the rounding of world positions was more than what parts a sign's letters from its board.)
+    struct Piece { Mesh mesh{}; unsigned int texture{0}; Vector3 origin{}; };
     RecordedGeometry() = default;
     RecordedGeometry(const RecordedGeometry&) = delete;
     RecordedGeometry& operator=(const RecordedGeometry&) = delete;
@@ -29,7 +31,7 @@ private:
 
 // Records raylib's immediate-mode drawing (DrawCube, DrawSphere, rlBegin...) into RecordedGeometry.
 // Must be called inside BeginMode3D (the recorded geometry is also drawn once, as usual). Vertices
-// are kept in world space, so transforms pushed while drawing are baked in. Line drawing is dropped.
+// are kept where they lie in the world, so transforms pushed while drawing are baked in. Line drawing is dropped.
 class GeometryRecorder {
 public:
     static constexpr int capacity = 65536;     // vertices in the usual recording

@@ -389,6 +389,17 @@ void VehicleSystem::restore_checkpoint(world::VerdaRegion& region,const std::vec
     }
     vehicles_.clear();reconcile(region);
 }
+void VehicleSystem::restore_fleet(world::VerdaRegion& region,const std::vector<world::WorldAsset>& original) {
+    std::set<std::string> known;
+    for(const auto& a:original) known.insert(a.id);
+    for(auto& town:region.runtime_settlements())
+        std::erase_if(town.assets,[&](const world::WorldAsset& a) {
+            if(a.vehicle.definition.empty() || !a.id.starts_with("creator_vehicle_") || known.contains(a.id)) return false;
+            autopilot_.erase(a.id);kinematic_.erase(a.id);boats_.erase(a.id);
+            return true;
+        });
+    restore_checkpoint(region,original);
+}
 void VehicleSystem::reset_match_fleet(world::VerdaRegion& region) {
     leave_session();
     for(auto& town:region.runtime_settlements()) for(auto& a:town.assets) if(!a.vehicle.definition.empty() && !parts_donor(a.vehicle.marker)) {

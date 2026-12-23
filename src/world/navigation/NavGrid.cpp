@@ -3,6 +3,9 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -78,13 +81,24 @@ void NavGrid::evaluate(int x,int z,Cell& out) {
     const auto at=centre(x,z,0);
     const float terrain=terrain::TerrainHeight::sample(at.x,at.z);
     if(!std::isfinite(terrain)) return;
-    if(region_.coastal_layout() && terrain<=layout::sea_level+.3F) return; // the sea
+    float lowest=-1e9F;
+    if(region_.coastal_layout() && terrain<=layout::sea_level+.3F) { // the sea
+#ifdef OUTLAND_FORA_HAVENO
+        // (The far harbour's quay and mole stand in it: their tops are ground, what is under water is not.)
+        if(!fora_haveno::near(at.x,at.z,1)) return;
+        lowest=layout::sea_level+.3F;
+        if(!indexed_) build_index();
+        if(open_ground(at.x,at.z)) return;
+#else
+        return;
+#endif
+    }
     if(!indexed_) build_index();
     if(open_ground(at.x,at.z)) {out.y[0]=terrain;out.count=1;return;}
     // Surfaces from the top down: roofs, upper floors, stairs, the ground floor, the terrain. Each
     // next query starts far enough below the last that a body would not fit between them.
     float y=WorldCollision::ground_height({at.x,terrain,at.z},terrain+settings_.max_height,region_,settings_.step);
-    for(int i=0;i<8 && out.count<max_levels && std::isfinite(y);++i) {
+    for(int i=0;i<8 && out.count<max_levels && std::isfinite(y) && y>lowest;++i) {
         if(!WorldCollision::body_blocked({at.x,y,at.z},y,region_,settings_.radius)) out.y[out.count++]=y;
         if(y<=terrain+.05F) break;
         const float next=WorldCollision::ground_height({at.x,y,at.z},y-1.9F,region_,settings_.step);

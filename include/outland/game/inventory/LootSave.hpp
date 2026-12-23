@@ -23,6 +23,12 @@ class LootSave {
     [[nodiscard]] static int campaign_slot();
     static std::string profile_path(const std::string &map_path, GameMode mode);
     static std::string slot_path(const std::string &map_path, int slot);
+    // Everything the slot holds: a new game (nothing saved in it yet), and erasing it - every file
+    // that starts from its profile, and its builds. False if any of them is still there.
+    static bool slot_empty(const std::string &map_path, int slot);
+    static bool erase_slot(const std::string &map_path, int slot);
+    // The slot's own cars: where they were left, their damage and their fuel.
+    static std::string vehicles_path(const std::string &map_path, int slot);
     static bool save(const ItemRegistry &, const LootSnapshot &, const std::string &path,
                      std::string &error);
     static bool load(const ItemRegistry &, LootSnapshot &, const std::string &path,

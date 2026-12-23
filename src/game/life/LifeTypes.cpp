@@ -31,7 +31,7 @@ const char* place_name(PlaceKind kind) {
         case PlaceKind::Church:return "church";case PlaceKind::Police:return "police station";
         case PlaceKind::Clinic:return "clinic";case PlaceKind::Office:return "town hall";
         case PlaceKind::Farm:return "fields";case PlaceKind::Square:return "square";
-        case PlaceKind::Ballpark:return "ballpark";
+        case PlaceKind::Ballpark:return "ballpark";case PlaceKind::Lighthouse:return "lighthouse";
     }
     return "place";
 }
@@ -43,6 +43,8 @@ const char* occupation_name(Occupation occupation) {
         case Occupation::PoliceOfficer:return "police officer";case Occupation::Doctor:return "doctor";
         case Occupation::Clerk:return "clerk";case Occupation::Farmer:return "farmer";
         case Occupation::Retired:return "retired";case Occupation::Unemployed:return "out of work";
+        case Occupation::LighthouseKeeper:return "lighthouse keeper";case Occupation::BoatMechanic:return "boat mechanic";
+        case Occupation::TowboatHand:return "towboat hand";
     }
     return "resident";
 }

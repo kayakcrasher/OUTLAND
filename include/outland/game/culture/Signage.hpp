@@ -55,8 +55,7 @@ struct Signage {
 // residents who run them. Deterministic for the same region and island.
 Signage build_signage(const world::VerdaRegion& region, const life::Island& island);
 // A workplace whose building carries its own name in the model, so it takes no board over its door:
-// Market Street's shops (assets/arcade/: PANEJO, LIBROJ, RIPARO over the window) and Suda Haveno's
-// Fiŝmerkato (an open hall, its fish roundel on each gable).
+// Market Street's shops (assets/arcade/: PANEJO, LIBROJ, RIPARO over the window).
 bool own_sign(const life::Place& place, const world::VerdaRegion& region);
 
 // Which of Verda City's neighbourhoods a point is in, given as an offset from the capital's

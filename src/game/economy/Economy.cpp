@@ -1,3 +1,6 @@
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include <cctype>
 #include "outland/game/economy/Economy.hpp"
 #include <map>
@@ -45,10 +48,17 @@ bool Economy::load(const inventory::ItemRegistry& items, const std::string& path
     if(in.bad() || parsed.empty()) {error="Empty shop catalog";return false;}
     offers_=std::move(parsed);return true;
 }
+// Kajstrato's first shop off the harbour ramp (the west end of Suda Haveno's quay) sells the tackle
+// (docs/fishing.md). Each harbour has its own: the shop with no other of its terraces to the west.
+bool chandlery(const life::Place& shop,const std::vector<life::Place>& places) {
+    const auto terrace=[](const life::Place& p) {return p.kind==life::PlaceKind::Shop && p.model_id.find("harbour_row")!=std::string::npos;};
+    return terrace(shop) && std::none_of(places.begin(),places.end(),[&](const life::Place& o) {
+        return &o!=&shop && terrace(o) && std::hypot(o.door.x-shop.door.x,o.door.z-shop.door.z)<800 &&
+               (o.door.x<shop.door.x || (o.door.x==shop.door.x && &o<&shop));});
+}
 void Economy::build(const std::vector<life::Place>& places) {
     shops_.clear();
-    std::vector<std::size_t> harbour;   // Kajstrato's shops (Suda Haveno's harbour terraces)
-    std::map<int,std::vector<std::size_t>> general_in;   // each town's general stores
+    std::map<int,std::vector<std::size_t>> general_in;   // each town's general stores (for the Meblejo)
     for(const auto& place:places) {
         std::string kind;
         switch(place.kind) {
@@ -78,9 +88,13 @@ void Economy::build(const std::vector<life::Place>& places) {
 #ifdef OUTLAND_REPAIRS
         if(place.id=="strando_tackle") {kind="fishing";name="Fiŝkaptado";}
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+        if(place.building_id==world::fora_haveno::shed_post) name="Boat repair shop";
+#endif
         shops_.push_back({place.id,name,kind,place.door,place.indoor ? place.interior : place.door});
-        if(kind=="general" && place.model_id.find("harbour_row")!=std::string::npos) harbour.push_back(shops_.size()-1);
-        else if(kind=="general" && name=="General store") general_in[place.settlement].push_back(shops_.size()-1);   // (not Librejo)
+        if(kind=="general" && chandlery(place,places)) {shops_.back().kind="fishing";shops_.back().name="Chandlery";}
+        else if(kind=="general" && name=="General store" && place.model_id.find("harbour_row")==std::string::npos)
+            general_in[place.settlement].push_back(shops_.size()-1);   // (not Librejo, nor a harbour terrace's)
     }
     // The Meblejo: in every town with more than one general store, the first of them (by its id,
     // so the same one in every game) sells the furniture. General stores keep to everyday things
@@ -89,12 +103,6 @@ void Economy::build(const std::vector<life::Place>& places) {
         if(stores.size()<2) continue;
         auto& meblejo=shops_[*std::min_element(stores.begin(),stores.end(),[&](std::size_t a,std::size_t b){return shops_[a].id<shops_[b].id;})];
         meblejo.kind="furniture";meblejo.name="Meblejo";
-    }
-    // The chandlery: Kajstrato's first shop off the harbour ramp (the west end of Suda Haveno's
-    // quay) sells the tackle - rods, bait, cool boxes (docs/fishing.md).
-    if(!harbour.empty()) {
-        auto& chandlery=shops_[*std::min_element(harbour.begin(),harbour.end(),[&](std::size_t a,std::size_t b){return shops_[a].door.x<shops_[b].door.x;})];
-        chandlery.kind="fishing";chandlery.name="Chandlery";
     }
 }
 const Shop* Economy::nearest(Vector3 feet, const std::function<bool(Vector3)>& reachable) const {

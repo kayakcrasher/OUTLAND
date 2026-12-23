@@ -1,6 +1,10 @@
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Tracks.hpp"
 #endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/game/fora_haveno/Families.hpp"
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/life/WalkingMan.hpp"
 #include "outland/characters/CharacterRegistry.hpp"
@@ -112,6 +116,11 @@ std::size_t nearest_town(const std::vector<world::Settlement>& settlements,Vecto
     // ...and its country round about, Fajrejo too (world::county).
     if(world::terrain::TerrainHeight::coastal_layout() && (world::mountain::near(position.x,position.z,40) || world::county::near(position.x,position.z,25)))
         for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#ifdef OUTLAND_FORA_HAVENO
+    // The far harbour's own, though its road is the highlands' (world::fora_haveno).
+    if(world::terrain::TerrainHeight::coastal_layout() && world::fora_haveno::near(position.x,position.z,8))
+        for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id==world::fora_haveno::id) return t;
+#endif
 #ifdef OUTLAND_HIGHLANDS
     // ...and the highlands past them (world::highlands).
     if(world::terrain::TerrainHeight::coastal_layout() && world::highlands::near(position.x,position.z,25))
@@ -206,6 +215,9 @@ void build_places(Island& island,const world::VerdaRegion& region) {
             place.interior=marker.position;place.building_yaw=marker.rotation_y;place.building_size={3,3,3};
             place.door=door_position(marker.position,{0,0,0},marker.rotation_y,2.0F);
             place.kind=kind_of(marker.purpose);
+#ifdef OUTLAND_FORA_HAVENO
+            if(marker.id==world::fora_haveno::lighthouse_post) place.kind=PlaceKind::Lighthouse;
+#endif
             // Picolando: the marker is just inside the door, but the place is the whole front room
             // (11.5 x 4 m between the door and the counter) - eaters sit about it, not on the mat.
             for(const auto& model:owner.assets) {
@@ -298,6 +310,10 @@ std::vector<Block> day_plan(const Resident& r,Weekday day,int jitter) {
     const auto rest_saturday=[&]{plan={{0,A::Sleep},{510,A::Home},{600,A::Shopping},{690,A::Home},{840,A::Visit},{1050,A::Home},{1170,evening},{1410,A::Sleep}};};
     const auto rest_sunday=[&]{plan={{0,A::Sleep},{480,A::Home},{570,r.churchgoer ? A::Worship : A::Home},{690,A::Visit},{900,A::Stroll},{1020,A::Home},{1320,A::Sleep}};};
     switch(r.occupation) {
+#ifdef OUTLAND_FORA_HAVENO
+        case Occupation::LighthouseKeeper:plan=fora_haveno::watch(r,day);break;
+        case Occupation::TowboatHand:
+#endif
         case Occupation::Dockworker:
             if(weekday) plan={{0,A::Sleep},{270,A::Home},{330,A::Work},{660,A::Lunch},{705,A::Work},{870,evening},{1020,A::Home},{1260,A::Sleep}};
             else if(saturday) plan={{0,A::Sleep},{300,A::Home},{360,A::Work},{720,evening},{900,A::Home},{1080,A::Visit},{1260,A::Home},{1380,A::Sleep}};
@@ -504,11 +520,42 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         const int stated=settlements[s].survivors;
         const int target=std::max(1,static_cast<int>(std::lround((stated>0 ? std::min(stated,capacity) : capacity)*density)));
         int remaining=target;
+#ifdef OUTLAND_FORA_HAVENO
+        // (Shared out evenly: rounded house by house, the last would be left with all the odd ones.
+        // The town's two families are as many as they are, and the rest share what is left.)
+        const bool even=settlements[s].id==world::fora_haveno::id;
+        int room=0,others=target,given=0;
+        std::string trade,keepers;   // their two names, never the same one
+        if(even) for(const int h:homes) if(const int n=fora_haveno::household(island.places[static_cast<std::size_t>(h)].building_id)) {
+            others=std::max(0,others-n);capacity-=island.places[static_cast<std::size_t>(h)].home_capacity;
+        }
+#endif
         for(std::size_t h=0;h<homes.size() && remaining>0;++h) {
             const auto& home=island.places[static_cast<std::size_t>(homes[h])];
-            const int share=h+1==homes.size() ? remaining :
+            int share=h+1==homes.size() ? remaining :
                 std::clamp(static_cast<int>(std::lround(static_cast<float>(target)*home.home_capacity/capacity)),1,remaining);
-            const std::string family=pick(family_names,random);
+#ifdef OUTLAND_FORA_HAVENO
+            if(even) {
+                share=fora_haveno::household(home.building_id);
+                if(!share) {
+                    room+=home.home_capacity;
+                    share=std::max(1,static_cast<int>(std::lround(static_cast<float>(others)*room/std::max(1,capacity)))-given);
+                    given+=share;
+                }
+            }
+#endif
+            std::string family=pick(family_names,random);
+#ifdef OUTLAND_FORA_HAVENO
+            if(even && fora_haveno::trade(home.building_id)) {
+                while(trade.empty() && family==keepers) family=pick(family_names,random);
+                if(trade.empty()) trade=family;
+                family=trade;
+            }
+            if(even && fora_haveno::keepers(home.building_id)) {
+                while(family==trade) family=pick(family_names,random);
+                keepers=family;
+            }
+#endif
             std::vector<int> members;
             for(int m=0;m<share;++m) {
                 Resident resident;resident.id=static_cast<int>(island.residents.size());
@@ -535,8 +582,14 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         employed[static_cast<std::size_t>(id)]=taken[slot]=true;
         worker.occupation=slots[slot].occupation;worker.work=slots[slot].place;
     };
+#ifdef OUTLAND_FORA_HAVENO
+    // The far harbour's two families work together, and nobody else has a post with them.
+    for(std::size_t i=0;i<slots.size();++i) if(fora_haveno::post(island.places[static_cast<std::size_t>(slots[i].place)].building_id)) taken[i]=true;
+    for(const int id:fora_haveno::settle(island)) employed[static_cast<std::size_t>(id)]=true;
+#endif
     // Essential posts (pastor, police, publican, shopkeeper, doctor) go to the nearest resident.
     for(std::size_t i=0;i<slots.size() && priority(slots[i].occupation)<=4;++i) {
+        if(taken[i]) continue;
         int best=-1;float best_distance=std::numeric_limits<float>::max();
         for(const auto& resident:island.residents) {
             if(employed[static_cast<std::size_t>(resident.id)] || resident.occupation==Occupation::Retired) continue;
@@ -572,6 +625,10 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
             if(taken[i]) continue;
             const auto& place=island.places[static_cast<std::size_t>(slots[i].place)];
             if(commute && place.settlement==resident.settlement) continue;
+#ifdef OUTLAND_FORA_HAVENO
+            // (Nobody crosses the island to work at the end of a dirt road: the far harbour's own do.)
+            if(place.settlement!=resident.settlement && place.settlement>=0 && settlements[static_cast<std::size_t>(place.settlement)].id==world::fora_haveno::id) continue;
+#endif
             const float d=flat_distance(home_door(resident),place.door);
             if(commute && d<350) continue;   // another town is a drive away, not next door
             if(d<best_distance) {best_distance=d;best=static_cast<int>(i);}
@@ -605,7 +662,7 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         }
         // Nights of their own: night shifts at the works, the docks and the hospital; a few who
         // cruise the roads (if they have a car - see below), party at the weekend or go round the pubs.
-        if(r.faction==Faction::None && r.occupation!=Occupation::Pastor && r.occupation!=Occupation::Retired) {
+        if(r.faction==Faction::None && r.occupation!=Occupation::Pastor && r.occupation!=Occupation::Retired && r.occupation!=Occupation::LighthouseKeeper) {
             const bool shifts=r.occupation==Occupation::FactoryWorker || r.occupation==Occupation::Dockworker || r.occupation==Occupation::Doctor;
             const float roll=random.unit();
             if(shifts && roll<.18F) r.lifestyle=Lifestyle::NightShift;
