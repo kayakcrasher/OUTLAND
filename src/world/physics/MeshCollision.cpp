@@ -489,6 +489,10 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_POLICE_HQ
+    if (model_path == "assets/verda/city/civic/police_hq.glb")
+        return get("assets/police-hq/cefejo.glb");
+#endif
 #ifdef OUTLAND_STELA
     if (model_path=="assets/verda/city/towers/stela_turo.glb")
         return get("assets/stela-distance/stela_turo.glb");

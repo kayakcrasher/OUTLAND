@@ -532,6 +532,19 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Verda City police headquarters. Keep the map ID for career and training.
+option(OUTLAND_POLICE_HQ "Use the walkable four-level Verda police headquarters" OFF)
+if(OUTLAND_POLICE_HQ)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_POLICE_HQ=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_police_hq_tests tests/unit/police-hq/test_routes.cpp)
+        target_link_libraries(outland_police_hq_tests PRIVATE outland_render)
+        add_test(NAME outland_police_hq_tests COMMAND outland_police_hq_tests)
+        set_tests_properties(outland_police_hq_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Workshop service and tuning.
 option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" ON)
 if(OUTLAND_WORKSHOP)
