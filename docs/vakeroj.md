@@ -15,11 +15,11 @@ rigs). Models: `tools/generate_ranch_models.py`. Tests: `outland_ranch_tests`.
 ## The ranches
 | Ranch | Family | County | Where |
 |---|---|---|---|
-| Ranĉo Verdaj Kampoj | Garza | Verdkerno | off the north highway, out of Verda City |
-| Ranĉo Montaro | Montoya | Altverdo | north ring road |
-| Ranĉo Sunleviĝo | Villarreal | Lumamaro | east highway to Porto Luma |
-| Ranĉo Kanoj | Cortez | Marĉfluo | south ring road |
-| Ranĉo Pinarbo | Salazar | Ferarbaro | west ring road |
+| Ranĉo Verdaj Kampoj | Whitaker | Verdkerno | off the north highway, out of Verda City |
+| Ranĉo Montaro | MacLeod | Altverdo | north ring road |
+| Ranĉo Sunleviĝo | Volkov | Lumamaro | east highway to Porto Luma |
+| Ranĉo Kanoj | Horvat | Marĉfluo | south ring road |
+| Ranĉo Pinarbo | Campbell | Ferarbaro | west ring road |
 
 Each ranch has a farm track off the highway to the yard, a two-storey farmhouse (home), a red
 gambrel barn (open at both ends, with a hayloft, stalls and hay), two grain bins, a windmill
@@ -56,7 +56,7 @@ the son drives the side-by-side round the farm roads (laps of the fields, with a
 yard), and the daughter minds the barn and the corral. They come in to the porch for lunch
 (12:00-13:00) and are home in the farmhouse at night (20:00-6:00). Every one wears a
 **cattleman hat** (made for the game; drawn on the head of any body, `HeldGun::crown`) and
-carries a **shotgun**. Close by, a tag shows their name ("Rafael Garza · Vakero").
+carries a **shotgun**. Close by, a tag shows their name ("Daniel Whitaker · Vakero").
 
 They keep to themselves. **Shoot at one of them, shoot their cattle, or drive off in their
 side-by-side**, and the whole family comes for you with shotguns for 90 s, or until you die.
