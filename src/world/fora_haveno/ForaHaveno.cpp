@@ -160,7 +160,7 @@ void terraces(Builder& b) {
     struct Row { const std::string& folder; const char* model; float x; bool pub; };
     const Row rows[]{{suda, "harbour_row_c.glb", -75.6F, false}, {suda, "harbour_row_b.glb", -50.4F, true},
                      {own, "harbour_row_d.glb", 50.4F, false}, {suda, "harbour_row_a.glb", 75.6F, false}};
-    constexpr float z = 39.55F;   // (their doorsteps at the back of the pavement)
+    constexpr float z = 40.2F;   // (any nearer and the street would lose its pavement: world::pavements)
     for (const auto& row : rows) {
         if (!b.put(row.folder + row.model, row.x, z, 0, low + paving, AssetType::House)) continue;
         for (int k = 0; k < 4; ++k) {
@@ -168,6 +168,7 @@ void terraces(Builder& b) {
             b.use(purpose, row.x, z, 0, low + paving, {-12 + 6.0F * static_cast<float>(k) + 4.8F, .2F, -5.3F});
         }
     }
+    for (const float x : {-63.0F, 63.0F}) b.put("assets/fora-haveno/ground/front_apron.glb", x, 0, 0, low);
     // Their yards climb the slope behind: trees, sheds' worth of wood.
     for (const float side : {-1.0F, 1.0F}) {
         b.tree(side * 83, 58, TreeKind::Oak, 8);

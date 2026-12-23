@@ -26,8 +26,8 @@ Status: **implemented**, behind `OUTLAND_FORA_HAVENO` (ON; needs `OUTLAND_HIGHLA
 ## Assets
 
 Made for the town by `tools/fora_haveno_models.py` (standard library only; every texture is drawn in
-code; run with `--check` to compare), in `assets/fora-haveno/city/`: `harbour_apron`, `mole`,
-`fora_lighthouse`, `placo_apron`, `harbour_row_d`.
+code; run with `--check` to compare), in `assets/fora-haveno/`: `harbour_apron`, `mole`,
+`fora_lighthouse`, `placo_apron`, `front_apron`, `harbour_row_d`.
 
 Everything else comes from OUTLAND's own generators: `assets/verda/city/`, `assets/street-furniture/`
 and `assets/sidewalks/`. The unit test fails if a model from any other folder is used. The people and

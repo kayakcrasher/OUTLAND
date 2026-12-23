@@ -138,6 +138,16 @@ int main() {
         check(!WorldCollision::body_blocked({p.x, land(p), p.z}, land(p), region, 1.4F), "something in the road", s);
     }
 
+    // The streets have their pavements, right up to the terraces' doorsteps.
+    for (float x = 40; x <= 86; x += 2) for (const float side : {-1.0F, 1.0F}) for (const float z : {32.5F, 34.3F, 35.0F}) {
+        const auto p = fora::at(side * x, z, fora::low);
+        check(std::abs(WorldCollision::ground_height(p, fora::low, region) - fora::low - .15F) < .06F, "no pavement before the terraces", side * x, z);
+    }
+    for (float x = 44; x <= 82; x += 2) for (const float side : {-1.0F, 1.0F}) for (const float z : {fora::middle_street + 4.7F, fora::back_street - 4.7F}) {
+        const auto p = fora::at(side * x, z, fora::high);
+        check(WorldCollision::ground_height(p, fora::high, region) > fora::high + .1F, "no pavement in the upper town", side * x, z);
+    }
+
     // Buildings stand on their ground and clear of one another; trees and lamps clear of buildings.
     std::vector<const WorldAsset*> houses;
     for (const auto& a : town.assets) if (a.type == AssetType::House && a.model_path.find("lighthouse") == std::string::npos) houses.push_back(&a);

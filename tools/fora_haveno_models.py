@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fora Haveno's own pieces, built from OUTLAND's city kit materials (standard library only).
 
-Writes assets/fora-haveno/city/*.glb: the quay, the mole, the lighthouse (you can climb it), the
-square and its steps, and a fourth harbour terrace. Every texture is drawn here or by
+Writes assets/fora-haveno/city/*.glb and ground/*.glb (shops are told by the /city/ model round them,
+so a paving a doorstep lies on is kept out of there): the quay, the mole, the lighthouse (you can climb it), the
+square and its steps, the flags before the terraces, and a fourth terrace. Every texture is drawn here or by
 tools/generate_city_kit.py; nothing is downloaded. Units: metres, Y up.
 
 One frame for all of them, the town's (include/outland/world/fora_haveno/Town.hpp): x along the quay,
@@ -19,7 +20,7 @@ import sys
 import generate_city_kit as kit
 from roka_models import limb, beam, sheet
 
-OUT = Path(__file__).resolve().parents[1] / "assets/fora-haveno/city"
+OUT = Path(__file__).resolve().parents[1] / "assets/fora-haveno"
 SEA = -3.0
 
 # The town's plan (as Town.hpp has it).
@@ -497,17 +498,26 @@ def placo_apron():
     return b
 
 
+def front_apron():
+    """Granite flags between the quay street's pavement and a pair of terraces' doorsteps."""
+    b = kit.Builder()
+    common(b)
+    b.box((-25.2, -.5, 34.51), (25.2, .15, 36.2), {'+y': "coping", '-x': "coping", '+x': "coping"})
+    return b
+
+
 def harbour_row_d():
     """A fourth terrace for the quay street, in the kit's own pattern: slate blue, cream, sea, ochre."""
     return kit.harbour_row(1037, ("slate", "cream", "sea", "ochre"), ((36, 96, 70), None, None, (170, 52, 40)))
 
 
 PIECES = {
-    "harbour_apron": harbour_apron,
-    "mole": mole,
-    "fora_lighthouse": lighthouse,
-    "placo_apron": placo_apron,
-    "harbour_row_d": harbour_row_d,
+    "city/harbour_apron": harbour_apron,
+    "city/mole": mole,
+    "city/fora_lighthouse": lighthouse,
+    "city/placo_apron": placo_apron,
+    "ground/front_apron": front_apron,
+    "city/harbour_row_d": harbour_row_d,
 }
 
 
@@ -515,11 +525,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="verify the committed files instead of writing")
     check = parser.parse_args().check
-    OUT.mkdir(parents=True, exist_ok=True)
     stale = 0
     for name, build in PIECES.items():
         b = build()
-        data = b.glb(name)
+        data = b.glb(name.split("/")[1])
         points = [p for prim in b.prims.values() for p in prim[0]]
         lo = [min(p[i] for p in points) for i in range(3)]
         hi = [max(p[i] for p in points) for i in range(3)]
@@ -530,9 +539,10 @@ def main():
             if not same:
                 print(f"{path.name}: out of date")
             continue
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         triangles = sum(len(prim[3]) // 3 for prim in b.prims.values())
-        print(f"{name:16} x {lo[0]:7.2f}..{hi[0]:7.2f}  y {lo[1]:6.2f}..{hi[1]:6.2f}  z {lo[2]:7.2f}..{hi[2]:7.2f}  {triangles:5} tris  {len(b.prims):2} materials  {len(data) // 1024:4} KB")
+        print(f"{name:21} x {lo[0]:7.2f}..{hi[0]:7.2f}  y {lo[1]:6.2f}..{hi[1]:6.2f}  z {lo[2]:7.2f}..{hi[2]:7.2f}  {triangles:5} tris  {len(b.prims):2} materials  {len(data) // 1024:4} KB")
     if check:
         print("Fora Haveno models:", "stale" if stale else "up to date")
     return 1 if stale else 0
