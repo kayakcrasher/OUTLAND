@@ -134,7 +134,7 @@ commit hash.
 
 ## Fixed
 
-### BUG-020 — Jumping goes through walls
+### BUG-021 — Jumping goes through walls
 - **Reported:** 2026-12-23
 - **Platform:** all
 - **Area:** everywhere (`WorldCollision::mesh_vault_target`)
