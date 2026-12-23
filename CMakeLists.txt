@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(
     Outland
-    VERSION 0.4.0
+    VERSION 0.4.5
     DESCRIPTION "Offline 3D open-world combat sandbox"
     LANGUAGES C CXX
 )
@@ -283,6 +283,7 @@ add_library(
     src/game/lan/LanPlay.cpp
     src/game/lan/SquadRevive.cpp
     src/world/sky/DayNight.cpp
+    src/world/street_furniture/Furniture.cpp
     src/world/assets/VerdanArchitecture.cpp
     src/world/assets/VerdanProps.cpp
     src/world/terrain/TerrainHeight.cpp
@@ -320,7 +321,7 @@ if(Python3_Interpreter_FOUND)
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_wheel.glb"
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_preview.glb"
         COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/prepare_vehicle_assets.py"
-        DEPENDS tools/prepare_vehicle_assets.py assets/verda/vehicles/hatchback/compact_classic.glb ${OUTLAND_VEHICLE_MODELS}
+        DEPENDS tools/prepare_vehicle_assets.py tools/generate_hatchback_model.py tools/generate_truck_model.py ${OUTLAND_VEHICLE_MODELS}
         VERBATIM)
     add_custom_target(outland_vehicle_catalog DEPENDS "${PROJECT_SOURCE_DIR}/include/outland/creator/VehicleAssetCatalog.hpp")
     add_dependencies(outland_render outland_vehicle_catalog)
@@ -544,6 +545,71 @@ if(OUTLAND_WORKSHOP)
     endif()
 endif()
 
+# Stela Turo replacement and elevator, preserving the city kit asset key.
+option(OUTLAND_STELA "Stela Turo copper crown, skyline LOD and lift" ON)
+if(OUTLAND_STELA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+                 APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_STELA=1)
+    target_sources(outland_render PRIVATE src/game/stela/Lift.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_stela_tests tests/unit/stela/test_lift.cpp)
+        target_link_libraries(outland_stela_tests PRIVATE outland_render)
+        add_test(NAME outland_stela_tests COMMAND outland_stela_tests)
+        set_tests_properties(outland_stela_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Original mobile homes, preserving existing lot and marker IDs.
+option(OUTLAND_HOMESTEAD "Verdan trailer homes" ON)
+if(OUTLAND_HOMESTEAD)
+    add_compile_definitions(OUTLAND_HOMESTEAD=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_homestead_tests tests/unit/homestead/test_homes.cpp)
+        target_link_libraries(outland_homestead_tests PRIVATE outland_render)
+        add_test(NAME outland_homestead_tests COMMAND outland_homestead_tests)
+        set_tests_properties(outland_homestead_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The Verdan office tower in place of the blue glass one.
+option(OUTLAND_SKYLINE "Verdan office tower in Verda City and Porto Lumo" ON)
+if(OUTLAND_SKYLINE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_SKYLINE=1)
+    target_sources(outland_render PRIVATE src/game/skyline/Glow.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_skyline_tests tests/unit/skyline/test_skyline.cpp)
+        target_link_libraries(outland_skyline_tests PRIVATE outland_render)
+        target_compile_options(outland_skyline_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_skyline_tests COMMAND outland_skyline_tests)
+        set_tests_properties(outland_skyline_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Save slots: erasing one clears all of it, and each has its own cars (docs/saves-handoff.md).
+if(OUTLAND_BUILD_TESTS)
+    add_executable(outland_saves_tests tests/unit/saves/test_saves.cpp)
+    target_link_libraries(outland_saves_tests PRIVATE outland_render)
+    target_compile_options(outland_saves_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_saves_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_saves_tests COMMAND outland_saves_tests)
+endif()
+
+# The Lone Farm: its models in the builder, and one farm by the ring highway (docs/lone-farm-handoff.md).
+option(OUTLAND_LONE_FARM "The Lone Farm near Roka and its builder pieces" ON)
+if(OUTLAND_LONE_FARM)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorController.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LONE_FARM=1)
+    target_sources(outland_render PRIVATE src/world/lone_farm/Farm.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        foreach(name models farm)
+            add_executable(outland_lone_farm_${name}_tests tests/unit/lone-farm/test_${name}.cpp)
+            target_link_libraries(outland_lone_farm_${name}_tests PRIVATE outland_render)
+            target_compile_options(outland_lone_farm_${name}_tests PRIVATE -UNDEBUG)
+            add_test(NAME outland_lone_farm_${name}_tests COMMAND outland_lone_farm_${name}_tests)
+            set_tests_properties(outland_lone_farm_${name}_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        endforeach()
+    endif()
+endif()
+
 # Market Street Creator modules and residents.
 option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
 if(OUTLAND_ARCADE)
@@ -632,6 +698,33 @@ if(OUTLAND_REPAIRS)
     endif()
 endif()
 
+# Jumps, and no walls in empty air (docs/airtime-handoff.md).
+option(OUTLAND_AIRTIME "Cars fly off crests; nothing solid stands above, below or beside what is drawn" ON)
+if(OUTLAND_AIRTIME)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleSystem.cpp src/world/physics/WorldCollision.cpp src/world/roads/HighwayNetwork.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_AIRTIME=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_airtime_tests tests/unit/airtime/test_airtime.cpp)
+        target_link_libraries(outland_airtime_tests PRIVATE outland_render)
+        target_compile_options(outland_airtime_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_airtime_tests COMMAND outland_airtime_tests)
+        set_tests_properties(outland_airtime_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Freight yards' and truck depot's driveways.
+option(OUTLAND_DRIVEWAYS "Level, kerb-free ways in to the truckers' lots" ON)
+if(OUTLAND_DRIVEWAYS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/engine/render/StaticWorld.cpp src/world/roads/HighwayNetwork.cpp src/world/terrain/TerrainChunk.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_DRIVEWAYS=1)
+    target_sources(outland_render PRIVATE src/world/driveways/Lamps.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_driveways_tests tests/unit/driveways/test_driveways.cpp)
+        target_link_libraries(outland_driveways_tests PRIVATE outland_render)
+        target_compile_options(outland_driveways_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_driveways_tests COMMAND outland_driveways_tests)
+        set_tests_properties(outland_driveways_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 option(OUTLAND_GRADE "Level Verda patrol station and connect streets" ON)
 if(OUTLAND_GRADE)
     set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GRADE=1)
@@ -642,6 +735,63 @@ if(OUTLAND_GRADE)
         target_compile_options(outland_grade_tests PRIVATE -UNDEBUG)
         add_test(NAME outland_grade_tests COMMAND outland_grade_tests)
         set_tests_properties(outland_grade_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The ranches' crops.
+option(OUTLAND_CROPS "Better corn and wheat in the ranches' fields" ON)
+if(OUTLAND_CROPS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_CROPS=1)
+    target_sources(outland_render PRIVATE src/world/crops/Crops.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_crops_tests tests/unit/crops/test_crops.cpp)
+        target_link_libraries(outland_crops_tests PRIVATE outland_render)
+        target_compile_options(outland_crops_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_crops_tests COMMAND outland_crops_tests)
+        set_tests_properties(outland_crops_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Pavements and street lamps.
+option(OUTLAND_PAVEMENTS "Whole town pavements, and street lamps that light the street" ON)
+if(OUTLAND_PAVEMENTS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_PAVEMENTS=1)
+    target_sources(outland_render PRIVATE src/world/pavements/Paving.cpp src/world/pavements/Lamps.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_pavements_tests tests/unit/pavements/test_pavements.cpp)
+        target_link_libraries(outland_pavements_tests PRIVATE outland_render)
+        target_compile_options(outland_pavements_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_pavements_tests COMMAND outland_pavements_tests)
+        set_tests_properties(outland_pavements_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The north-west highlands: new land past Sovaĝa Monto, its dirt roads and beach.
+option(OUTLAND_HIGHLANDS "A second mountain range, dirt roads and a beach on the island's north-west" ON)
+if(OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp src/world/terrain/TerrainWorld.cpp src/world/terrain/TerrainChunk.cpp src/game/culture/Signage.cpp src/game/life/LifePopulation.cpp src/game/aircraft/HelicopterDrop.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HIGHLANDS=1)
+    target_sources(outland_render PRIVATE src/world/highlands/Highlands.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_highlands_tests tests/unit/highlands/test_highlands.cpp)
+        target_link_libraries(outland_highlands_tests PRIVATE outland_render)
+        target_compile_options(outland_highlands_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_highlands_tests COMMAND outland_highlands_tests)
+        set_tests_properties(outland_highlands_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Fora Haveno, the harbour town at the far end of the highlands, and its dirt road (docs/fora-haveno.md).
+option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON)
+if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    # (For every target: the highlands' list of roads is a header, and all must see the same one.)
+    add_compile_definitions(OUTLAND_FORA_HAVENO=1)
+    target_sources(outland_render PRIVATE src/world/fora_haveno/ForaHaveno.cpp src/world/fora_haveno/Light.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_haveno_tests tests/unit/fora_haveno/test_fora_haveno.cpp)
+        target_link_libraries(outland_fora_haveno_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_haveno_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_fora_haveno_tests COMMAND outland_fora_haveno_tests)
+        set_tests_properties(outland_fora_haveno_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 
@@ -676,6 +826,22 @@ if(OUTLAND_SIDEWALKS)
         target_compile_options(outland_sidewalks_tests PRIVATE -UNDEBUG)
         add_test(NAME outland_sidewalks_tests COMMAND outland_sidewalks_tests)
         set_tests_properties(outland_sidewalks_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Verda's own street lamps, bus shelters and stop signs.
+option(OUTLAND_STREET_FURNITURE "Swap the downloaded lamps and bus stops for Verda's own" ON)
+if(OUTLAND_STREET_FURNITURE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/build/PlayerBuilds.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_STREET_FURNITURE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_street_furniture_tests tests/unit/street_furniture/test_furniture.cpp)
+        target_link_libraries(outland_street_furniture_tests PRIVATE outland_render)
+        target_compile_options(outland_street_furniture_tests PRIVATE -UNDEBUG)
+        if(OUTLAND_QUAY)
+            target_compile_definitions(outland_street_furniture_tests PRIVATE OUTLAND_QUAY=1)
+        endif()
+        add_test(NAME outland_street_furniture_tests COMMAND outland_street_furniture_tests)
+        set_tests_properties(outland_street_furniture_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 

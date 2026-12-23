@@ -112,6 +112,30 @@ commit hash.
   under `AGENTS.md`.
 - **Status:** open
 
+### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
+- **Severity:** major
+- **What happens:** The fishing district is a row of near-identical shops you can't go into.
+  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
+  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
+    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
+  - The terrace models are exterior shells: you can't walk into any of the shops.
+- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
+  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
+- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
+  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
+  homes in the flats above (island life houses people there). Purpose markers and placements:
+  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
+  (staffed counters).
+- **Status:** open
+
+## Fixed
+
+The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
+
 ### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
 - **Reported:** 2026-12-21
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -133,7 +157,11 @@ commit hash.
   Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
   touch-up).
 - **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
-- **Status:** in progress
+- **Fixed by:** nothing solid stands in empty air any more, and a car's jumps are smooth (`OUTLAND_AIRTIME`,
+  [airtime](airtime-handoff.md)). The exact launch was never identified, so every slip road by La Ringo was driven at
+  108 km/h: before, 11 of 38 cars got off the ground; now 32 of 39 do. Six of those met something in the
+  air, each of them drawn: two trees, the bar and grill itself, a barrier and two guardrails.
+- **Status:** fixed (`claude/funny-wozniak-q3e1ee`); needs a playtest on a phone
 
 ### BUG-017 — La Levita's Sudorienta station: waiting NPCs jump about, and lots of texture glitches
 - **Reported:** 2026-12-22
@@ -183,27 +211,7 @@ commit hash.
     picker). After pics: `bug-reports/pics/bug-017-after-far-board.png`, `bug-017-after-board-view.png`.
   - **Sunk into a bench:** riders' spots along the platform could land on a bench; they now step clear
     of the three benches.
-- **Status:** fixed (Claude, branch `claude/funny-allen-n353ah`)
-
-### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
-- **Reported:** 2026-12-22
-- **Version:** Android APK built from `main` at 7130351
-- **Platform:** Android
-- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
-- **Severity:** major
-- **What happens:** The fishing district is a row of near-identical shops you can't go into.
-  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
-  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
-    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
-  - The terrace models are exterior shells: you can't walk into any of the shops.
-- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
-  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
-- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
-  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
-  homes in the flats above (island life houses people there). Purpose markers and placements:
-  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
-  (staffed counters).
-- **Status:** open
+- **Status:** fixed (88827ca, on main via PR 15)
 
 ### BUG-019 — Fishing: fish caught "for no reason", the rod should be equipped like a gun, fish from a boat
 - **Reported:** 2026-12-22
@@ -230,11 +238,23 @@ commit hash.
   `src/engine/render/Renderer.cpp` (`fishing.update`, `boat_fish`); touch layout `src/input/TouchHUD.cpp`
   (the boat already has a ROD/HELM button). Weapons are a guns-only system (`WeaponId`, 18 guns), so the
   rod is better as an extra slot in the cycle than as a 19th gun.
-- **Status:** open
-
-## Fixed
-
-The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
+- **Progress (Claude, 2026-12-22):**
+  - **The rod is a slot in the weapon cycle:** guns → fishing rod → empty hands (GUN on touch, Q on the
+    keyboard), whenever there is a rod in the bag. With it in hand it fishes wherever you face; USE at the
+    water's edge still takes it out too. Walking off or jumping with the line out reels in, and the rod stays
+    in hand. The weapon readout says FISHING ROD with the bait left.
+  - **No more accidental catches on touch:** with the rod in hand the right trigger reads CAST and no longer
+    turns the view as the thumb slides (`InputSystem::set_rod`), and the left trigger is hidden. A swipe to
+    look can't cast, strike or reel any more.
+  - **From your boat:** the same slot. Selected on your boat (or with USE), the rod goes over the side once
+    she's stopped clear of the land.
+  - Small fish now show in grams ("Sardino - 45 g", not "0.0 kg").
+  - Checked in the running game (Xvfb, keyboard and mouse): Q cycles FISHING ROD → UNARMED → V9 PISTOL →
+    FISHING ROD; a cast from the Suda quay landed in the harbour, struck, fought and landed a sardine; on a
+    dinghy at sea, Q alone put the rod over the side, the cast landed in the open sea and a barracuda bit.
+    Pics: `bug-reports/pics/bug-019-rod-landed.png`, `bug-019-rod-on-boat.png`.
+  - Not checked: on a real touch screen (the CAST button), and a controller.
+- **Status:** fixed (677ff06, on main via PR 19); needs a playtest on a phone (the CAST button)
 
 ### BUG-001 — Moored fishing boats look crude and unfinished
 - **Reported:** 2026-12-16

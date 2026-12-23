@@ -37,8 +37,16 @@ public:
         Vector3 position,
         const VerdaRegion& region,
         float radius,
-        std::string_view ignore_asset = {}
+        std::string_view ignore_asset = {},
+        bool flying = false   // over the sea in mid-air: only the water itself stops it
     );
+    // The sea, as cars meet it: off the shore, past the waterline.
+    static bool at_sea(Vector3 position, const VerdaRegion& region);
+    // How far above the water a flying car's wheels are when it goes in.
+    static constexpr float splash = .3F;
+    // What a car up in the air could come down on: the roof of a house, a shop, a warehouse, a
+    // stack of containers at most half a metre above `from`. NaN down on the land or on a bridge.
+    static float rooftop(Vector3 position, float from, const VerdaRegion& region);
     // For a boat on the water (game::boats): vehicle_blocked, but the sea itself is open to it
     // (out to the edge of the island's waters).
     static bool boat_blocked(
@@ -128,7 +136,8 @@ private:
         std::string_view ignore_asset,
         const float* feet_y,
         bool vehicle = false,
-        bool boat = false
+        bool boat = false,
+        bool flying = false
     );
     static bool circle_hits_box(
         float player_x,

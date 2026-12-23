@@ -78,6 +78,9 @@ public:
     void set_driving(bool driving) { driving_ = driving; }
     // At the wheel with a gun for a drive-by: the left FIRE button works while driving.
     void set_boat_fishing(bool on) { boat_fishing_ = on; }
+    // The fishing rod in hands on foot: FIRE (CAST) only fishes - it no longer turns the view as the
+    // thumb slides, so a swipe to look can't cast, strike or reel - and the left FIRE goes away.
+    void set_rod(bool on) { rod_ = on; }
     void set_drive_by(bool on) { drive_by_ = on; }
     // At the wheel of a police car: the LIGHTS button works.
     void set_police_car(bool on) { police_car_ = on; }
@@ -117,7 +120,7 @@ private:
     float button_size_{1.0F};
     Vector2 stick_center_{-1, -1}; // a floating movement stick's centre while held
     bool mouse_quarantined_{false},had_native_touch_{false};
-    bool boat_fishing_{false}, was_boat_fishing_{false};
+    bool boat_fishing_{false}, was_boat_fishing_{false}, rod_{false};
     bool gameplay_{true}, driving_{false}, was_driving_{false}, drive_by_{false}, police_car_{false}, tagger_{false}, officer_{false}, usable_{false}, grenade_{true}, heal_{true};
     // Aim button: a tap toggles aiming down sights, a hold aims while held.
     bool aim_toggled_{false}, aim_held_{false};

@@ -32,10 +32,12 @@ private:
     struct Tree { Vector3 position; world::TreeKind kind; float height; };
     struct Trees { std::vector<Tree> positions; Vector3 centre{}; std::array<std::unique_ptr<RecordedGeometry>, 3> lods; bool failed{false}; };
     struct RoadChunk { std::size_t settlement, index; int begin, end; Vector3 centre; float radius; std::unique_ptr<RecordedGeometry> mesh; bool failed{false}; unsigned joints{0}; };
+    struct ApronMesh { std::unique_ptr<RecordedGeometry> mesh; bool failed{false}; };
     bool indexed_{false};
     std::vector<Building> buildings_;
     std::vector<Trees> trees_;
     std::vector<RoadChunk> roads_;
+    std::vector<ApronMesh> aprons_;
     GeometryRecorder recorder_;
     int draws_{0};
 };

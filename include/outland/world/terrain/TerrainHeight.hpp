@@ -28,6 +28,9 @@ public:
     static float unbedded(float world_x, float world_z);
 
 private:
+    // The land with the ballparks' beds and the highways' roadbeds.
+    [[nodiscard]]
+    static float bedded(float world_x, float world_z);
     // The land before the highways' roadbeds are cut and filled.
     [[nodiscard]]
     static float unpaved(float world_x, float world_z);

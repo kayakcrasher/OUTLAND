@@ -1,3 +1,9 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Tracks.hpp"
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/life/WalkingMan.hpp"
 #include "outland/characters/CharacterRegistry.hpp"
@@ -109,6 +115,16 @@ std::size_t nearest_town(const std::vector<world::Settlement>& settlements,Vecto
     // ...and its country round about, Fajrejo too (world::county).
     if(world::terrain::TerrainHeight::coastal_layout() && (world::mountain::near(position.x,position.z,40) || world::county::near(position.x,position.z,25)))
         for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#ifdef OUTLAND_FORA_HAVENO
+    // The far harbour's own, though its road is the highlands' (world::fora_haveno).
+    if(world::terrain::TerrainHeight::coastal_layout() && world::fora_haveno::near(position.x,position.z,8))
+        for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id==world::fora_haveno::id) return t;
+#endif
+#ifdef OUTLAND_HIGHLANDS
+    // ...and the highlands past them (world::highlands).
+    if(world::terrain::TerrainHeight::coastal_layout() && world::highlands::near(position.x,position.z,25))
+        for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#endif
     std::size_t home_town=0;float best=std::numeric_limits<float>::max();
     for(std::size_t t=0;t<settlements.size();++t) {
         const float d=flat_distance(position,settlements[t].center);
@@ -563,6 +579,10 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
             if(taken[i]) continue;
             const auto& place=island.places[static_cast<std::size_t>(slots[i].place)];
             if(commute && place.settlement==resident.settlement) continue;
+#ifdef OUTLAND_FORA_HAVENO
+            // (Nobody crosses the island to work at the end of a dirt road: the far harbour's own do.)
+            if(place.settlement!=resident.settlement && place.settlement>=0 && settlements[static_cast<std::size_t>(place.settlement)].id==world::fora_haveno::id) continue;
+#endif
             const float d=flat_distance(home_door(resident),place.door);
             if(commute && d<350) continue;   // another town is a drive away, not next door
             if(d<best_distance) {best_distance=d;best=static_cast<int>(i);}

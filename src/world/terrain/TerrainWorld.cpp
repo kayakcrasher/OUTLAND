@@ -1,3 +1,9 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Tracks.hpp"
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/world/terrain/TerrainWorld.hpp"
 #include "outland/world/VerdaLayout.hpp"
@@ -47,6 +53,14 @@ int TerrainWorld::resolution_for(int chunk_x, int chunk_z, int ring) {
             for (std::size_t i = 0; i < track.points.size(); i += 4) mark(track.points[i].x, track.points[i].z, backroads::bed_half + 20);
         for (const auto& track : county::tracks())
             for (std::size_t i = 0; i < track.points.size(); i += 4) mark(track.points[i].x, track.points[i].z, county::bed_half + 20);
+#ifdef OUTLAND_HIGHLANDS
+        for (const auto& track : highlands::tracks())
+            for (std::size_t i = 0; i < track.points.size(); i += 5) mark(track.points[i].x, track.points[i].z, highlands::bed_half + 20);
+        for (const auto& site : highlands::sites()) mark(site.centre.x, site.centre.z, site.flat + site.blend);
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+        for (const float x : {-75.0F, 0.0F, 75.0F}) for (const float z : {0.0F, 70.0F, 140.0F}) {const auto p = fora_haveno::at(x, z); mark(p.x, p.z, 60);}
+#endif
         for (const auto& site : backroads::sites()) mark(site.centre.x, site.centre.z, site.flat + site.blend);
         for (const auto& site : county::sites()) mark(site.centre.x, site.centre.z, site.flat + site.blend);
         mark(county::village().centre.x, county::village().centre.z, county::village().flat + county::village().blend + 40);

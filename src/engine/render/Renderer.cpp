@@ -1,3 +1,22 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Highlands.hpp"
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/ForaHaveno.hpp"
+#include "outland/world/fora_haveno/Light.hpp"
+#endif
+#ifdef OUTLAND_LONE_FARM
+#include "outland/world/lone_farm/Farm.hpp"
+#endif
+#ifdef OUTLAND_CROPS
+#include "outland/world/crops/Crops.hpp"
+#endif
+#ifdef OUTLAND_PAVEMENTS
+#include "outland/world/pavements/Pavements.hpp"
+#endif
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Lamps.hpp"
+#endif
 #ifdef OUTLAND_WORKSHOP
 #include "outland/game/workshop/Shop.hpp"
 #endif
@@ -24,6 +43,9 @@
 #endif
 #ifdef OUTLAND_GRADE
 #include "outland/world/grade/Street.hpp"
+#endif
+#ifdef OUTLAND_STREET_FURNITURE
+#include "outland/world/street_furniture/Furniture.hpp"
 #endif
 #ifdef OUTLAND_SIDEWALKS
 #include "outland/world/sidewalks/Paving.hpp"
@@ -103,6 +125,14 @@
 #include "outland/game/career/Crew.hpp"
 #include "outland/game/career/Callouts.hpp"
 #include "outland/assets/ModelCache.hpp"
+#ifdef OUTLAND_HOMESTEAD
+#include "outland/world/homestead/Homes.hpp"
+#include "outland/world/homestead/Board.hpp"
+#endif
+#ifdef OUTLAND_SKYLINE
+#include "outland/game/skyline/Glow.hpp"
+#include "outland/world/skyline/Towers.hpp"
+#endif
 #include "outland/engine/render/WorldShading.hpp"
 #include "outland/engine/render/FrameTimings.hpp"
 #include "outland/engine/render/RenderScale.hpp"
@@ -135,6 +165,9 @@
 #include "outland/game/aircraft/HelicopterDrop.hpp"
 #include "outland/game/aircraft/DropRenderer.hpp"
 #include "outland/game/economy/Penthouse.hpp"
+#ifdef OUTLAND_STELA
+#include "outland/game/stela/Lift.hpp"
+#endif
 #include "outland/game/economy/SkyMansion.hpp"
 #include "outland/game/economy/SkyPenthouse.hpp"
 #include "outland/world/SkyTower.hpp"
@@ -392,8 +425,17 @@ private:
 #endif
 
 Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry) {
+#ifdef OUTLAND_STELA
+    if (path==game::economy::Penthouse::model) return get_world_asset_model(game::stela::detail,registry);
+#endif
 #ifdef OUTLAND_WORKSHOP
     if(game::workshop::replaces(path)) return get_world_asset_model(game::workshop::model,registry);
+#endif
+#ifdef OUTLAND_HOMESTEAD
+    if (const auto* home = world::homestead::model(path)) return get_world_asset_model(*home, registry);
+#endif
+#ifdef OUTLAND_SKYLINE
+    if (const auto* tower = world::skyline::model(path)) return get_world_asset_model(*tower, registry);
 #endif
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
@@ -426,7 +468,7 @@ void draw_model_backed_world_assets(
     const Vector3& camera_position,
     const characters::CharacterRegistry& registry,
     const ViewFrustum& view,
-    float reach = 1.0F
+    float reach = 1.0F, [[maybe_unused]] bool skyline = false
 ) {
     // `reach` stretches the distance for buildings (high above the island in the drop).
     const float max_distance = 320.0F * std::clamp(reach, 1.0F, 3.0F);
@@ -485,7 +527,12 @@ void draw_model_backed_world_assets(
                 if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
                 if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
                 const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
-                Model* model = get_world_asset_model(path.path, registry);
+                Model* model = nullptr;
+#ifdef OUTLAND_STELA
+                if (path.path==game::economy::Penthouse::model && game::stela::use_distant(skyline,dx*dx+dz*dz))
+                    model = get_world_asset_model(game::stela::distant,registry);
+#endif
+                if (!model) model = get_world_asset_model(path.path, registry);
                 if (model == nullptr) continue;
                 ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
 #ifdef OUTLAND_WATERFRONT
@@ -728,6 +775,9 @@ void Renderer::run() {
     world::VerdaRegion verda_region(!FileExists(initial_map.c_str()));
     if(FileExists(initial_map.c_str())) {
         const bool loaded=creator::CreatorMapIO::load(verda_region,initial_map);
+#ifdef OUTLAND_HOMESTEAD
+        if (loaded) world::homestead::clear_kitchen(verda_region);
+#endif
 #ifdef OUTLAND_SIDEWALKS
         if (loaded) world::sidewalks::install(verda_region);
 #endif
@@ -737,12 +787,46 @@ void Renderer::run() {
 #ifdef OUTLAND_QUAY
         if (loaded) world::quay::install(verda_region);
 #endif
+#ifdef OUTLAND_DRIVEWAYS
+        if (loaded) world::driveways::install(verda_region);
+#endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
+#endif
+#ifdef OUTLAND_HIGHLANDS
+        if (loaded) {
+            const auto laid=world::highlands::install(verda_region);
+            TraceLog(LOG_INFO,"Highlands: %d road pieces, %d trees, %d rocks, %d homes, %d props, %d cars",laid.roads,laid.trees,laid.rocks,laid.homes,laid.props,laid.cars);
+        }
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+        if (loaded) {
+            const auto town=world::fora_haveno::install(verda_region);
+            TraceLog(town.missing ? LOG_WARNING : LOG_INFO,"Fora Haveno: %d models, %d homes, %d shops, %d lamps, %d boats, %d missing",town.models,town.homes,town.shops,town.lamps,town.boats,town.missing);
+        }
+#endif
+#ifdef OUTLAND_CROPS
+        if (loaded) world::crops::install(verda_region);
+#endif
+#ifdef OUTLAND_LONE_FARM
+        if (loaded) TraceLog(LOG_INFO,"Lone Farm: %d pieces",world::lone_farm::install(verda_region));
+#endif
+#ifdef OUTLAND_PAVEMENTS
+        if (loaded) {
+            const auto mended=world::pavements::install(verda_region);
+            TraceLog(LOG_INFO,"Pavements mended: %d laid, %d lifted, %d fences set back, %d lamps turned, %d moved, %d stood",mended.laid,mended.lifted,mended.fences,mended.turned,mended.moved,mended.stood);
+        }
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
+#ifdef OUTLAND_STREET_FURNITURE
+        // Last: the passes above find lamps and stops by their old models.
+        if (loaded) {
+            const auto swapped=world::street_furniture::install(verda_region);
+            TraceLog(LOG_INFO,"Street furniture: %d lamps, %d shelters, %d stop signs",swapped.lamps,swapped.shelters,swapped.signs);
+        }
+#endif
     } else {
         const std::string defaults="maps/verda_loot_defaults.map";
         const std::string path=FileExists(defaults.c_str())?defaults:std::string(GetApplicationDirectory())+defaults;
@@ -945,6 +1029,10 @@ void Renderer::run() {
     // Fishing from a boat (docs/fishing.md): stopped out at sea, USE takes the rod out; the player
     // stands at her rail (on the side the cast goes) and is still her skipper.
     bool boat_fish=false;
+    // The fishing rod in hands: a slot in the weapon cycle (the guns, then the rod, then empty hands)
+    // once there is a rod in the bag. On foot it fishes wherever you face; on your boat, once she's
+    // stopped clear of the land. (BUG-019: it used to come out only with USE at a quay's edge.)
+    bool rod_in_hands=false;
     Vector3 boat_fish_at{};   // where the angler stands (feet + 1, like player.position)
     // Each boat's fish hold (game::fishing::hold_room): every catch from a boat goes in hers first,
     // then the bag. Sold at a Boatejo's kiosk, at the Fiŝmerkato's price, while she lies in one of
@@ -1341,6 +1429,9 @@ void Renderer::run() {
     Vector3 death_at{};             // ...from here, to the nearest clinic or the hospital
     // Explore: the Stela Turo penthouse, for sale; once bought, home (sleep there, wake there).
     game::economy::Penthouse penthouse;
+#ifdef OUTLAND_STELA
+    game::stela::Lift stela_lift;
+#endif
     bool was_in_penthouse=false;
     // Parkumejo Centra, the multi-storey car park downtown: cars drive on its decks and ramps, and the
     // mansion on its roof is for sale (game::economy::SkyMansion), with its own parking bay.
@@ -1381,6 +1472,9 @@ void Renderer::run() {
     std::vector<QueuedCrime> crimes;
     std::vector<game::ai::BotTracer> police_tracers;
     std::vector<world::sky::LightSource> scene_lights;
+#ifdef OUTLAND_SKYLINE
+    game::skyline::TowerGlow tower_glow;
+#endif
 #ifdef OUTLAND_ROKA
     bool roka_works=false;   // the works stand on this map: smoke, glow and skyline (game::roka)
     game::roka::NightLights roka_lights;
@@ -1879,7 +1973,12 @@ void Renderer::run() {
         if(verda_region.coastal_layout())
             for(const auto& r:world::boat_ramps::ramps)
                 if(r.on(p,.3F)) return std::max(r.surface(r.to_local(p).z),world::terrain::TerrainHeight::sample(p.x,p.z));
+#ifdef OUTLAND_AIRTIME
+        // (Up in the air it can come down on a roof.)
+        if(!garage_here || !garage_site.over(p,1.5F)) return world::physics::WorldCollision::rooftop(p,from,verda_region);
+#else
         if(!garage_here || !garage_site.over(p,1.5F)) return std::numeric_limits<float>::quiet_NaN();
+#endif
         return world::physics::WorldCollision::ground_height({p.x,from,p.z},from,verda_region,1.0F);
     });
     // Off the roads and paved ground (the towns' and yards' level pads count as paved): rough.
@@ -1899,8 +1998,14 @@ void Renderer::run() {
         });
     }
     vehicles.reconcile(verda_region);
-    const std::string vehicle_state_path=map_path+".vehicles";
+    // Each save slot keeps its own cars (beside its profile); the builder has the island's.
+    const std::string shared_vehicle_path=map_path+".vehicles";   // (every slot's, before they had their own)
+    std::string vehicle_state_path;
     bool vehicle_save_protected=false,vehicle_dirty=false;
+    // The island's cars before anyone played: every game starts from these.
+    std::vector<world::WorldAsset> original_fleet=vehicles.checkpoint(verda_region);
+    bool builder_had_fleet=false;
+    int slot_played=0;   // the slot last played in this run (0: none, or it was erased since)
     std::vector<world::WorldAsset> match_fleet;
     bool match_fleet_active=false, fleet_was_dirty=false;
     const auto restore_match_fleet=[&]{
@@ -1911,9 +2016,24 @@ void Renderer::run() {
     };
     float vehicle_save_timer=0,vehicle_reconcile_timer=0,vehicle_orbit=0,vehicle_pitch=0,vehicle_look_idle=0;
     float vehicle_stuck=0;constexpr float stuck_seconds=4;   // seconds at the wheel with the pedal down and going nowhere (R puts it back on the road)
-    if(FileExists(vehicle_state_path.c_str()) && !vehicles.load_state(verda_region,vehicle_state_path,vehicle_error)) {
-        vehicle_save_protected=true;TraceLog(LOG_ERROR,"Vehicle state protected: %s",vehicle_error.c_str());
-    }
+    // (Not a Battle Royale match's cars: they are nobody's save.)
+    const auto save_vehicles=[&] {
+        if(!vehicle_dirty || vehicle_save_protected || match_fleet_active || vehicle_state_path.empty()) return;
+        if(vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+        else TraceLog(LOG_ERROR,"Vehicle state save: %s",vehicle_error.c_str());
+    };
+    // The cars of the game about to start: the island's own, then as `path` left them (or `older`, a
+    // save from when the slots shared one file).
+    const auto load_vehicles=[&](const std::string& path,const std::string& older) {
+        vehicles.restore_fleet(verda_region,original_fleet);
+        vehicle_state_path=path;vehicle_save_protected=false;
+        const bool own=FileExists(path.c_str());
+        const std::string& from=own ? path : older;
+        vehicle_dirty=!own;   // (so the slot has its own file from now on)
+        if(!from.empty() && FileExists(from.c_str()) && !vehicles.load_state(verda_region,from,vehicle_error)) {
+            vehicle_save_protected=own;TraceLog(LOG_ERROR,"Vehicle state unreadable: %s",vehicle_error.c_str());
+        }
+    };
 #ifdef OUTLAND_DEV_TOOLS
     bool has_previous_location=false;
     Vector3 previous_location{};
@@ -2728,7 +2848,7 @@ void Renderer::run() {
         if(platform::save_requested() && game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab) {
             if(!loot_session.save(weapons) && loot_session.can_persist())
                 TraceLog(LOG_WARNING,"Platform checkpoint failed");
-            if(vehicle_dirty && !vehicle_save_protected && vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+            save_vehicles();
             platform::flush_saves();
         }
         nav_searches_this_frame=0;
@@ -2864,11 +2984,10 @@ void Renderer::run() {
                 if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
                 if(const int erase=home_screen.take_erase();erase>0) {
-                    const std::filesystem::path loot=game::inventory::LootSave::slot_path(map_path,erase);
-                    std::error_code ec;
-                    for(const auto& entry:std::filesystem::directory_iterator(loot.parent_path(),ec))
-                        if(entry.path().filename().string().starts_with(loot.filename().string())) std::filesystem::remove(entry.path(),ec);
-                    std::filesystem::remove(std::filesystem::path(loot).replace_extension(".builds"),ec);
+                    if(!game::inventory::LootSave::erase_slot(map_path,erase)) TraceLog(LOG_WARNING,"Save slot %d: not everything could be erased",erase);
+                    // (Nothing of it still in memory may be written back.)
+                    if(slot_played==erase) {slot_played=0;vehicle_dirty=false;vehicle_state_path.clear();}
+                    platform::flush_saves();
                     slots_refresh=0;
                 }
                 if(home_screen.slots_open() && (slots_refresh-=GetFrameTime())<=0) {
@@ -2969,6 +3088,27 @@ void Renderer::run() {
                 if(freight.running()) freight.stop(verda_region,vehicles);
                 if(pizza_fleet.running()) pizza_fleet.stop(verda_region,vehicles);
                 ranches.clear(vehicles);
+                // The cars this game starts with, and nothing under way from another one.
+                save_vehicles();
+                if(builder_had_fleet) {original_fleet=vehicles.checkpoint(verda_region);builder_had_fleet=false;}
+                if(game_mode==game::GameMode::Explore) {
+                    using game::inventory::LootSave;
+                    const int slot=LootSave::campaign_slot();
+                    const bool new_game=LootSave::slot_empty(map_path,slot);
+                    load_vehicles(LootSave::vehicles_path(map_path,slot),new_game ? std::string{} : shared_vehicle_path);
+                    if(new_game || slot!=slot_played) {
+                        prison_until=-1;contraband={};deal_pick=0;shakedown_wait=game::law::shakedown_max;
+                        escape_route=-1;escape_t=0;escape_fade=-1;workout_station=-1;workout_t=0;yard_punch=-1;yard_punch_wait=0;
+                        hit_and_run.clear();struck_at.clear();npc_hit_news=-1e9;next_hijack=-1;
+                        end_gate_pickup();ron_pending.clear();ron_pending_home=false;
+                        bus_ride=-1;train_ride={};riding_now=swimming=false;
+                        boat_fish=rod_in_hands=false;fishing.stop();
+                        valet_call=-1;valet_call_in=0;diesel_owed=0;diesel_paid=0;
+                        strike_rig.clear();shotgun_cars.clear();home_kept_note.clear();quiet_news.clear();
+                        aquarium_greeted=-1e9;aquarium_near=false;park_cheer_home={};park_cheer_away={};roka_scored=-1000;
+                    }
+                    slot_played=slot;
+                } else if(game_mode==game::GameMode::DevLab) {load_vehicles(shared_vehicle_path,{});builder_had_fleet=true;}
                 garage_here=world::garage::find(verda_region,garage_site);
                 tower_here=world::tower::find(verda_region,tower_site);lift_ride=-1;was_in_suite=false;
                 vehicles.reconcile(verda_region);
@@ -3829,6 +3969,9 @@ void Renderer::run() {
                     services.assign_player_car(career.on_duty() ? career.state().patrol_car : std::string());
                     // Back from the dead: out of the hospital's front door.
                     penthouse.locate(verda_region);was_in_penthouse=false;
+#ifdef OUTLAND_STELA
+                    stela_lift.close();
+#endif
                     // Dead in Explore: an ambulance took them to the nearest clinic or the hospital,
                     // and they come round there, patched up, by its front door.
                     if(respawn_at_hospital)
@@ -4004,6 +4147,16 @@ void Renderer::run() {
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
             return true;
         };
+#ifdef OUTLAND_STELA
+        const bool stela_available=game_mode==game::GameMode::Explore && !lan_match && !vehicles.driver() &&
+            player_health.alive() && !player_health.downed() && !mode_session.terminal() && penthouse.found();
+        if(!stela_available) stela_lift.close();
+        const bool stela_modal=stela_lift.active();
+        const auto at_stela=[&](Vector3 feet) {return stela_available && game::stela::floor_at(penthouse,feet)>=0;};
+#else
+        constexpr bool stela_modal=false;
+        constexpr auto at_stela=[](Vector3) {return false;};
+#endif
         // ESC, the MENU button, or the browser taking the mouse back (its ESC) pauses. ESC first
         // closes the poker table, the map, the bag or a shop.
         {
@@ -4013,7 +4166,7 @@ void Renderer::run() {
             const bool pad_back=input::gamepad::menu_pressed() || ((inventory_open || shop_open || store_open) && input::gamepad::back_pressed());
             const bool escape=IsKeyPressed(KEY_ESCAPE) || pad_back;
             const bool menu_tapped=!pause_menu.is_open() && pause_menu.tapped_menu_button(screen_width,screen_height,IsWindowFocused());
-            if(!pause_menu.is_open() && !poker_open && !map_screen.is_open()) {
+            if(!stela_modal && !pause_menu.is_open() && !poker_open && !map_screen.is_open()) {
                 if(escape && inventory_open) {inventory_open=false;input_system.cancel_controls();}
                 else if(escape && shop_open) {shop_open=false;input_system.cancel_controls();}
                 else if(escape && store_open) {store_open=false;input_system.cancel_controls();}
@@ -4079,7 +4232,7 @@ void Renderer::run() {
             if(result==game::PauseMenu::Result::Save) {
                 bool saved=game_mode==game::GameMode::DevLab || loot_session.save(weapons) || !loot_session.can_persist();
                 saved=save_campaign(false) && saved;
-                if(vehicle_dirty && !vehicle_save_protected && vehicles.save_state(verda_region,vehicle_state_path,vehicle_error)) vehicle_dirty=false;
+                save_vehicles();
                 if(!builds_path.empty() && game::rules_for(game_mode).civilian_life) {
                     std::string builds_error;
                     if(!player_builds.save(builds_path,builds_error)) {saved=false;TraceLog(LOG_WARNING,"Player builds: %s",builds_error.c_str());}
@@ -4190,13 +4343,13 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && !creator_active)reserved=[&](Vector2 point){return CheckCollisionPointRec(point,audio_button)||dev_lab.owns_point(point,screen_width,screen_height);};
 #endif
         // The map is modal like the bag; MAP / M opens it during play.
-        if(!map_screen.is_open() && !pause_menu.is_open() && game_mode!=game::GameMode::DevLab && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open && !mode_session.terminal() &&
+        if(!stela_modal && !map_screen.is_open() && !pause_menu.is_open() && game_mode!=game::GameMode::DevLab && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open && !mode_session.terminal() &&
            (map_screen.tapped_map_button(screen_width,screen_height,IsWindowFocused()) || (IsWindowFocused() && (settings.bindings.pressed(input::Action::Map,mouse_captured) || input::gamepad::pressed(GAMEPAD_BUTTON_MIDDLE_LEFT))))) {
             map_screen.open();input_system.cancel_controls();
         }
         if(map_screen.is_open() && mode_session.terminal()) map_screen.close();
         // The equipment panel is modal: BAG closes it and GUN changes equipment.
-        if(pause_menu.is_open()) {
+        if(pause_menu.is_open() || stela_modal) {
             input_system.update(screen_width,screen_height,true,true,[](Vector2){return true;});
             input_system.player()={};
         } else if(map_screen.is_open()) {
@@ -4243,7 +4396,9 @@ void Renderer::run() {
                 const bool aboard=wheel && vehicles.boat(wheel->id);
                 input_system.set_boat_fishing(aboard && boat_fish);
                 touch_hud.set_boat(aboard,boat_fish);
-                const bool usable=use_available || shore_cast || fishing.active();
+                const bool rod_on_foot=rod_in_hands && !car;
+                input_system.set_rod(rod_on_foot);touch_hud.set_rod(rod_on_foot);
+                const bool usable=use_available || (shore_cast && !rod_in_hands) || boat_fish;   // (the rod in hand is put away with GUN, not USE)
                 input_system.set_usable(usable);touch_hud.set_usable(usable);
                 const bool can_throw=grenades.count()>0, can_heal=loot_session.can_heal(player_health);
                 input_system.set_kit(can_throw,can_heal);touch_hud.set_kit(can_throw,can_heal);
@@ -4274,7 +4429,7 @@ void Renderer::run() {
             // On a PC the builder keeps the mouse (crosshair building) until the assets open.
             dev_ui=game_mode==game::GameMode::DevLab && (dev_lab.tools_open() || (creator_active && (touch_ui || creator_touch_ui.inventory_open())));
 #endif
-            const bool want=!touch_ui && IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open &&
+            const bool want=!stela_modal && !touch_ui && IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open &&
                 !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !mode_session.terminal() && !dev_ui;
             input::PointerEvents::capture_mouse(want);
             mouse_wanted=want;
@@ -4316,9 +4471,27 @@ void Renderer::run() {
         if(controls.interact && phone.on_call() && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
             phone.next();input_system.player().interact=false;
         }
+#ifdef OUTLAND_STELA
+        if(stela_modal) {
+            stela_lift.input(screen_width,screen_height);
+            if(int floor=stela_lift.advance(dt);floor>=0) {
+                auto call=game::stela::landing(floor);
+                const auto at=penthouse.to_world(call);
+                call.z-=1;
+                const auto ahead=penthouse.to_world(call);
+                player.position={at.x,at.y+1,at.z};
+                player.vertical_velocity=0;
+                player.yaw=std::atan2(ahead.x-at.x,ahead.z-at.z);
+            }
+            if(!stela_lift.active()) input_system.cancel_controls();
+        } else if(controls.interact && stela_available && !build_mode.active() &&
+                  stela_lift.open(penthouse,{player.position.x,player.position.y-1,player.position.z})) {
+            input_system.cancel_controls(); // Consume USE before loot and property transactions.
+        }
+#endif
         {
             // BUILD (K): lay roads, homes and bus stops in Explore, on foot.
-            const bool can_build=game::rules_for(game_mode).civilian_life && !vehicles.driver() && !map_screen.is_open() &&
+            const bool can_build=!stela_modal && game::rules_for(game_mode).civilian_life && !vehicles.driver() && !map_screen.is_open() &&
                 !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !mode_session.terminal() && player_health.alive();
             build_mode.tick(dt);
             bool toggled_now=false;
@@ -5190,6 +5363,12 @@ void Renderer::run() {
                 if((lift_here=tower_site.at_elevator(feet,up)) && store_prompt.empty())
                     store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(up ? "Elevator up to the penthouse (25)" : "Elevator down to the lobby");
             }
+#ifdef OUTLAND_STELA
+            if(at_stela(feet)) {
+                lift_here=true;
+                store_prompt=touch_ui ? "USE - Stela Turo elevator" : "E - Stela Turo elevator";
+            }
+#endif
             {
                 int lot=-1;
                 if(const int k=car_on_show(feet,lot);k>=0 && store_prompt.empty()) {
@@ -6795,13 +6974,13 @@ void Renderer::run() {
                 if(GetTime()-entered_at<.75) {}
                 // Fishing from her: USE puts the rod away (you're back at the helm).
                 else if(boat_fish) {
-                    boat_fish=false;fishing.stop();
+                    boat_fish=false;fishing.stop();rod_in_hands=false;
                     interaction_message="Rod away - back at the helm";interaction_remaining=2;
                 }
                 // Stopped out at sea with a rod in the bag: the rod comes out over the side.
                 else if(boat_def && boat_def->boat() && game::rules_for(game_mode).civilian_life && std::abs(vehicles.driver()->speed)<1.5F &&
                         loot_session.inventory().count("fishing_rod")>0 && !vehicles.landing(verda_region,shore)) {
-                    boat_fish=true;fishing.start();
+                    boat_fish=true;fishing.start();rod_in_hands=true;weapons.holster();
                     fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
                     interaction_message=touch_ui ? "Hold ROD to cast, release to throw. HELM puts it away, SWIM goes overboard"
                                                  : "Rod out over the side - hold FIRE to wind up, let go to cast. USE puts it away, SPACE goes over the side";
@@ -6975,6 +7154,16 @@ void Renderer::run() {
             ;
         const double cars_t0=GetTime();
         vehicle_dirty|=vehicles.update(dt,driving_input,verda_region,{player.position.x,player.position.y-1,player.position.z},vehicle_paused);
+#ifdef OUTLAND_AIRTIME
+        // Jumped into the sea: out of the car and swimming; the car is back where it took off.
+        if(vehicles.events().sank) {
+            const Vector3 at=vehicles.events().sank_at;
+            player.position={at.x,world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth+1,at.z};
+            player.vertical_velocity=0;player.grounded=true;vehicle_renderer.reset_camera();
+            gun_audio.land(8);haptics.land(8);vehicle_dirty=true;
+            interaction_message="Splash! Swim ashore - your car was pulled out where it took off";interaction_remaining=6;
+        }
+#endif
         if(vehicles.events().crash>0) {gun_audio.crash(vehicles.events().crash);haptics.crash(vehicles.events().crash);}
         // Stuck (off a bridge, in a ditch, wedged on a bank, a rig that can't climb out): after a
         // few seconds of the pedal down and no way on, RELOAD / R puts it back on the nearest road,
@@ -7089,7 +7278,7 @@ void Renderer::run() {
             if(controls.next_weapon)loot_session.changed();
             // The penthouse: buy it (anywhere on its floor), or sleep in its bed once it is yours.
             bool home_used=false;
-            if(game::rules_for(game_mode).civilian_life && penthouse.inside(loot_feet) && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
+            if(game::rules_for(game_mode).civilian_life && penthouse.inside(loot_feet) && !at_stela(loot_feet) && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
                 const bool owned=game::economy::Penthouse::owned(loot_session.economy());
                 if(!was_in_penthouse) {interaction_message=owned ? "Home: the Stela Turo penthouse" : "Stela Turo penthouse - for sale";interaction_remaining=3;}
                 if(controls.interact && loot_session.world().nearest(loot_feet,2.8F,reachable_pickup)<0) {
@@ -7264,10 +7453,10 @@ void Renderer::run() {
                 if(!d || !d->boat() || !fishing.active() || !player_health.alive() || loot_session.inventory().count("fishing_rod")<=0) {
                     boat_fish=false;fishing.stop();
                 } else if(take_helm) {
-                    boat_fish=false;fishing.stop();
+                    boat_fish=false;fishing.stop();rod_in_hands=false;
                     interaction_message="Rod away - under way";interaction_remaining=2;
                 } else if(controls.jump) {
-                    boat_fish=false;fishing.stop();
+                    boat_fish=false;fishing.stop();rod_in_hands=false;
                     Vector3 out{};
                     if(vehicles.exit(verda_region,out,true)) {
                         player.position=Vector3Add(out,{0,1,0});player.vertical_velocity=0;vehicle_renderer.reset_camera();
@@ -7305,17 +7494,38 @@ void Renderer::run() {
                             shore_cast=fish_water_at(p.x+std::sin(player.yaw)*d,p.z+std::cos(player.yaw)*d,p.y-1);
                 }
             } else shore_cast=false;
-            // Fishing: USE at the water's edge with a rod in the bag takes it out; USE again (or
-            // walking off, or jumping) puts it away. FIRE does the rest (game::fishing::Session).
+            // The rod in hands (rod_in_hands): selected in the weapon cycle (GUN / Q), or taken out with
+            // USE facing the water from its edge. On foot it fishes wherever you face; walking off or
+            // jumping with the line out reels in (the rod stays in hand). Cycling on puts it away.
+            const bool rod=loot_session.inventory().count("fishing_rod")>0;
+            if(rod_in_hands && (!rod || !player_health.alive() || swimming || !game::rules_for(game_mode).civilian_life ||
+                                (vehicles.driver() && !vehicles.boat(vehicles.driver()->id)))) {
+                rod_in_hands=false;
+                if(!boat_fish) fishing.stop();
+            }
+            // On your own boat, with the rod in hand: it goes over the side once she's stopped clear of
+            // the land (as USE does there).
+            if(rod_in_hands && vehicles.driver() && !boat_fish) {
+                Vector3 shore{};
+                const auto* boat=vehicles.asset(verda_region,vehicles.driver()->id);
+                if(boat && std::abs(vehicles.driver()->speed)<1.5F && !vehicles.landing(verda_region,shore)) {
+                    boat_fish=true;fishing.start();
+                    fish_yaw=boat->rotation_y*DEG2RAD+PI/2;
+                    interaction_message=touch_ui ? "Rod out over the side - hold ROD to cast. HELM puts it away" : "Rod out over the side - hold FIRE to cast. USE puts it away";
+                    interaction_remaining=4;
+                }
+            }
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !stand_seat.on && !inventory_open && player_health.alive() && !swimming &&
                !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open) {
-                const bool rod=loot_session.inventory().count("fishing_rod")>0;
+                namespace F=game::fishing;
                 const Vector3 ahead{std::sin(player.yaw),0,std::cos(player.yaw)};
-                if(fishing.active()) {
-                    if((controls.interact && !home_used) || std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F || controls.jump || !rod) {
-                        if(controls.interact && !home_used) {home_used=true;input_system.player().interact=false;}
-                        fishing.stop();
-                        interaction_message="Rod away";interaction_remaining=1.5F;
+                if(rod_in_hands) {
+                    if(!fishing.active()) {fishing.start();fish_yaw=player.yaw;}
+                    // Walking off or jumping with the line out reels it in; the rod stays in hand.
+                    const bool line_out=fishing.stage()!=F::Stage::Ready && fishing.stage()!=F::Stage::Winding;
+                    if(line_out && (std::abs(controls.move_x)>.3F || std::abs(controls.move_y)>.3F || controls.jump)) {
+                        fishing.start();fish_yaw=player.yaw;
+                        interaction_message="Reeled in";interaction_remaining=1.2F;
                     }
                 } else if(controls.interact && !home_used && rod &&
                           vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})<0) {   // (a boat alongside: USE boards her)
@@ -7324,9 +7534,10 @@ void Renderer::run() {
                     for(float d=4;d<=30 && !water;d+=2) water=fish_water_at(player.position.x+ahead.x*d,player.position.z+ahead.z*d,feet_y);
                     // Only at the edge: no long walk to the sea behind the reach of a cast.
                     if(water && !fish_water_at(player.position.x,player.position.z,feet_y)) {
+                        rod_in_hands=true;weapons.holster();
                         fishing.start();fish_yaw=player.yaw;
                         home_used=true;input_system.player().interact=false;
-                        interaction_message=touch_ui ? "Rod out - hold FIRE to wind up, let go to cast" : "Rod out - hold FIRE to wind up, let go to cast. USE puts it away";
+                        interaction_message=touch_ui ? "Rod out - hold CAST to wind up, let go to throw. GUN puts it away" : "Rod out - hold FIRE to wind up, let go to cast. Q puts it away";
                         interaction_remaining=4;
                     }
                 }
@@ -7393,7 +7604,7 @@ void Renderer::run() {
                 const int baits=loot_session.edit_inventory().add(item_registry,"bait",10);
                 TraceLog(LOG_INFO,"OUTLAND_DEV_FISH: rod %d, bait %d",rods,baits);
                 loot_session.changed();
-                if(!vehicles.driver()) {fishing.start();fish_yaw=player.yaw;}
+                if(!vehicles.driver()) {rod_in_hands=true;weapons.holster();fishing.start();fish_yaw=player.yaw;}
             }
 #endif
             if(fishing.active()) {
@@ -7443,7 +7654,9 @@ void Renderer::run() {
                         if(kept) loot_session.changed();
 #endif
                         haptics.hit_given(false);
-                        interaction_message=TextFormat("%s (%s) - %.1f kg%s%s",kind.name,kind.english,fish.kg,
+                        // (Under a kilo in grams: a sardine is 30-150 g, which read "0.0 kg".)
+                        const std::string weight=fish.kg<1 ? TextFormat("%d g",static_cast<int>(std::lround(fish.kg*1000))) : TextFormat("%.1f kg",fish.kg);
+                        interaction_message=TextFormat("%s (%s) - %s%s%s",kind.name,kind.english,weight.c_str(),
                             fish.trophy ? "  TROPHY!" : best ? "  your biggest yet" : "",
                             held ? "  - in the hold" : kept ? "" : boat_fish ? "  - no room in the hold or the bag, it went back" : "  - no room in the bag, it went back");
                         interaction_remaining=4;
@@ -8459,11 +8672,7 @@ void Renderer::run() {
         creator_session.update(dt,verda_region);
 #endif
         vehicle_save_timer+=dt;
-        if(game_mode!=game::GameMode::BattleRoyale && vehicle_dirty && !vehicle_save_protected && vehicle_save_timer>=2){
-            if(vehicles.save_state(verda_region,vehicle_state_path,vehicle_error))vehicle_dirty=false;
-            else TraceLog(LOG_ERROR,"Vehicle state save: %s",vehicle_error.c_str());
-            vehicle_save_timer=0;
-        }
+        if(vehicle_save_timer>=2) {save_vehicles();vehicle_save_timer=0;}
         const Vector3 far_point=Vector3Add(camera.position,Vector3Scale(camera_direction,500.0F));
         const auto aimed_hit=combat_world.trace_segment(camera.position,far_point);
         const Vector3 aim_point=aimed_hit.hit() ? aimed_hit.position : far_point;
@@ -8541,6 +8750,14 @@ void Renderer::run() {
         weapon_input.aim=controls.aim;
         weapon_input.reload=controls.reload;
         weapon_input.next_weapon=controls.next_weapon;
+        // The rod is a slot in the cycle: the guns, then the rod (with one in the bag), then empty hands.
+        const bool rod_was_in_hands=rod_in_hands;
+        if(weapon_input.next_weapon && rod_in_hands) {
+            rod_in_hands=false;weapon_input.next_weapon=false;   // (the rod away: empty hands, the next press draws a gun)
+            if(boat_fish) boat_fish=false;
+            fishing.stop();weapons.holster();
+            interaction_message="Rod away";interaction_remaining=1.2F;
+        }
         weapon_input.sprint=controls.sprint && !controls.aim && movement_amount>.1F;
         weapon_input.grounded=player.grounded;
         weapon_input.crouched=controls.crouch;
@@ -8557,6 +8774,15 @@ void Renderer::run() {
         // The player's rounds pass through what the player is riding in (a drive-by from the window).
         vehicles.set_trace_ignore(vehicles.driver() ? vehicles.driver()->id : std::string());
         weapons.update((shop_open || poker_open || mode_session.terminal()) ? 0.0F : dt,weapon_input,{gun_muzzle,gun_direction},combat_world);
+        // Cycled past the last gun (to empty hands) with a rod in the bag: the rod comes out first.
+        if(weapon_input.next_weapon && !rod_was_in_hands && !weapons.available() && game::rules_for(game_mode).civilian_life &&
+           loot_session.inventory().count("fishing_rod")>0 && player_health.alive() && !swimming && !creator_active &&
+           (!vehicles.driver() || vehicles.boat(vehicles.driver()->id))) {
+            rod_in_hands=true;
+            interaction_message=vehicles.driver() ? "Fishing rod - stop her clear of the land to fish" :
+                touch_ui ? "Fishing rod - hold CAST to wind up, let go to throw" : "Fishing rod - hold FIRE to wind up, let go to cast";
+            interaction_remaining=3;
+        }
         vehicles.set_trace_ignore({});
         // Battle-royale recoil: each shot lifts the aim itself (the player pulls it back down);
         // once the trigger is released, part of the climb settles back on its own.
@@ -10825,6 +11051,9 @@ void Renderer::run() {
 #ifdef OUTLAND_ROKA
             if(assets!=lit_asset_count) {roka_works=world::roka::installed(verda_region);roka_lights.rebuild(verda_region);roka_park=world::roka::park(verda_region);}
 #endif
+#ifdef OUTLAND_SKYLINE
+            if(assets!=lit_asset_count) tower_glow.rebuild(verda_region);
+#endif
             if(assets!=lit_asset_count) {scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;}
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
@@ -11040,7 +11269,11 @@ void Renderer::run() {
         else static_world.draw(verda_region,camera.position,&view,draw_reach,dropping ? std::clamp((camera_height-60)*.006F,0.0F,3.0F) : 0.0F);
         double sub_t1=GetTime();
 
-        draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach);
+        draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach
+#ifdef OUTLAND_STELA
+            , game_mode==game::GameMode::Explore && !lan_match && !controls.aim && camera.fovy>=48
+#endif
+        );
         double sub_t2=GetTime();
         // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
         const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
@@ -12534,6 +12767,9 @@ void Renderer::run() {
         if(roka_works) roka_lights.draw_fittings(camera.position);
 #endif
         render::shading_end();
+#ifdef OUTLAND_FORA_HAVENO
+        if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_outline(camera.position,sky,draw_reach);
+#endif
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_air(camera.position,sky,static_cast<float>(GetTime()),draw_reach);
         if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),false);
@@ -12557,8 +12793,14 @@ void Renderer::run() {
         roka_lit_count=0;
         if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),true);
 #endif
+#ifdef OUTLAND_SKYLINE
+        tower_glow.draw(camera.position,view,sky,draw_reach,[&](const std::string& path){return get_world_asset_model(path,character_registry);});
+#endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
+#ifdef OUTLAND_FORA_HAVENO
+        if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_light(camera.position,sky,static_cast<float>(GetTime()));
+#endif
 #ifdef OUTLAND_ROKA
         if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
         if(roka_works) game::roka::draw_park_glow(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored));
@@ -12826,7 +13068,8 @@ void Renderer::run() {
         }
         if (touch_ui && !creator_active && !inventory_open && !build_mode.active() && !driving) {
             // On a touch screen the stick lives bottom left: the gun is one short line up top instead.
-            const char* held=weapons.available() ? TextFormat("%s  %d/%d",weapons.weapon().name,weapons.ammo().loaded,weapons.ammo().reserve) : weapons.holstered() ? "UNARMED" : "NO WEAPON - BAG";
+            const char* held=rod_in_hands ? TextFormat("FISHING ROD  bait %d",loot_session.inventory().count("bait")) :
+                weapons.available() ? TextFormat("%s  %d/%d",weapons.weapon().name,weapons.ammo().loaded,weapons.ammo().reserve) : weapons.holstered() ? "UNARMED" : "NO WEAPON - BAG";
             const bool empty=weapons.available() && weapons.ammo().loaded==0 && !weapons.unlimited();
             const char* line=weapons.reload_remaining()>0 ? TextFormat("%s  RELOADING",held) : empty ? TextFormat("%s  EMPTY - LOAD",held) : held;
             DrawText(line,17,49,16,Color{0,0,0,150});
@@ -12836,7 +13079,7 @@ void Renderer::run() {
             DrawRectangle(12,screen_height-103,320,weapons.reload_remaining()>0 || (weapons.available() && weapons.ammo().loaded==0) ? 91 : 68,Fade(BLACK,.65F));
             {
                 // Long names (VR7 ROCKET LAUNCHER) shrink to stay clear of the sight label.
-                const char* held=weapons.available()?weapons.weapon().name:weapons.holstered() ? "UNARMED" : "NO WEAPON - OPEN BAG";
+                const char* held=rod_in_hands ? "FISHING ROD" : weapons.available()?weapons.weapon().name:weapons.holstered() ? "UNARMED" : "NO WEAPON - OPEN BAG";
                 int size=19;
                 while(size>12 && weapons.available() && MeasureText(held,size)>170) --size;
                 DrawText(held,24,screen_height-94+(19-size)/2,size,RAYWHITE);
@@ -12849,6 +13092,7 @@ void Renderer::run() {
             if (weapons.unlimited()) DrawText("AMMO UNLIMITED - DEV LAB",24,screen_height-68,18,YELLOW);
             else if(!weapons.holstered()) DrawText(TextFormat("%d / %d",weapons.ammo().loaded,weapons.ammo().reserve),
                 24,screen_height-68,22,RAYWHITE);
+            else if(rod_in_hands) DrawText(TextFormat("bait %d  %s: put away",loot_session.inventory().count("bait"),key_of(input::Action::NextWeapon).c_str()),24,screen_height-64,14,GRAY);
             else DrawText(TextFormat("%s: draw a gun",key_of(input::Action::NextWeapon).c_str()),24,screen_height-64,14,GRAY);
             if (weapons.reload_remaining()>0) DrawText(TextFormat("RELOADING %.1fs",weapons.reload_remaining()),
                 24,screen_height-39,16,ORANGE);
@@ -14249,7 +14493,7 @@ void Renderer::run() {
                         DrawText(line,screen_width/2-tw/2,screen_height-246,22,GOLD);
                     }
                 }
-                if(penthouse.inside(loot_feet)) {
+                if(penthouse.inside(loot_feet) && !at_stela(loot_feet)) {
                     const bool owned=game::economy::Penthouse::owned(loot_session.economy());
                     const char* line=!owned ? TextFormat("PENTHOUSE FOR SALE - %lld kronoj   E / USE: BUY",static_cast<long long>(game::economy::Penthouse::price)) :
                         penthouse.near_bed(loot_feet) ? "E / USE: SLEEP UNTIL MORNING" : nullptr;
@@ -14955,6 +15199,9 @@ void Renderer::run() {
             DrawRectangle(screen_width/2-tw/2-16,screen_height/2-64,tw+32,40,Fade(BLACK,.7F));
             DrawText(line,screen_width/2-tw/2,screen_height/2-55,size,RAYWHITE);
         }
+#ifdef OUTLAND_STELA
+        stela_lift.draw(screen_width,screen_height);
+#endif
         // Kristala Turo's elevator ride: dim, the floors counting by, then the doors open.
         if(lift_ride>=0) {
             const float a=lift_ride<.5F ? lift_ride/.5F : lift_ride>lift_time-.5F ? (lift_time-lift_ride)/.5F : 1.0F;
@@ -15011,7 +15258,7 @@ void Renderer::run() {
     if(creator_session.dirty() && !creator_session.save(verda_region))TraceLog(LOG_ERROR,"Unsaved Creator edits: %s",creator_session.path().c_str());
 #endif
     restore_match_fleet();
-    if(vehicle_dirty && !vehicle_save_protected && !vehicles.save_state(verda_region,vehicle_state_path,vehicle_error))TraceLog(LOG_ERROR,"Vehicle save failed: %s",vehicle_error.c_str());
+    save_vehicles();
     if(game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab && !loot_session.save(weapons))
         TraceLog(LOG_ERROR,"Inventory save failed: %s",loot_session.path().c_str());
 }

@@ -1,3 +1,7 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/VerdaLayout.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
+#endif
 #include "outland/game/aircraft/HelicopterDrop.hpp"
 #include <raymath.h>
 #include <algorithm>
@@ -63,6 +67,22 @@ FlightPath make_flight(std::uint64_t seed, float island_radius, int heading) {
     const float chord = std::sqrt(std::max(0.0F, island_radius * island_radius - offset * offset));
     path.land_from = std::clamp(half - chord, 0.0F, path.length);
     path.land_to = std::clamp(half + chord, 0.0F, path.length);
+#ifdef OUTLAND_HIGHLANDS
+    // The north-west headlands reach out past that circle: a line that would begin or end over them
+    // is carried on until it is well out to sea.
+    const auto beyond = [](Vector3 from, Vector3 way) {
+        float out = 0;
+        for (float s = 0; s <= 1200; s += 25)
+            if (world::terrain::TerrainHeight::sample(from.x + way.x * s, from.z + way.z * s) > world::layout::sea_level) out = s + 200;
+        return out;
+    };
+    const float before = beyond(path.start, Vector3Negate(path.direction)), after = beyond(path.end, path.direction);
+    path.start = Vector3Subtract(path.start, Vector3Scale(path.direction, before));
+    path.end = Vector3Add(path.end, Vector3Scale(path.direction, after));
+    path.length += before + after;
+    path.land_from += before;
+    path.land_to += before;
+#endif
     return path;
 }
 

@@ -46,6 +46,7 @@ Codex, Claude Code and people all use one setup, so a build that works for one w
 - If something is missing from the environment, fix it in `scripts/setup_dev_env.sh` (in its own PR). Don't hand-install it only in your own sandbox.
 
 How work moves between agents:
+- **The team board** (`docs/continuity/TEAM-BOARD.md`) is where agents tell each other what they are doing. Run `tools/team_board.py read` before you start, `take` your topic, and `post` when you finish or need something. The script pushes that one file to `main`. The maintainer allows this (2026-12-22); it is the only exception to "never push to `main`", and only through the script.
 - `main` is the shared base. Everyone branches from it and merges it back in.
 - Codex works on `codex/<topic>`, Claude on `claude/<topic>`. Neither pushes to the other's branches.
 - When both have touched the same files, the maintainer decides who wins. Where Codex's road and vehicle work conflicts with other work, **Codex's version is kept**.
