@@ -47,9 +47,11 @@ the parked cars are the game's shared ones; the characters are still downloaded 
 - `highlands/Tracks.hpp`, `Courses.inc`: Haveno vojo, the seventh road
 - `Highlands.cpp`: no trees or rocks where the town stands
 - `TerrainHeight.cpp`, `TerrainWorld.cpp`, `TerrainChunk.cpp`: the town's ground, drawn finely, green
-- `LifePopulation.cpp`: the town's homes belong to the town, not to Sovaĝejo
+- `LifePopulation.cpp`: the town's homes belong to the town, not to Sovaĝejo; its people are shared out
+  evenly, one to three to a home
 - `Economy.cpp`: each harbour has its own chandlery (there was one for the island, the westernmost)
-- `Signage.cpp`: the board at the turning
+- `Signage.cpp`: the board at the turning. In both harbours the fish market is signed FIŜMERKATO, on its
+  beam on either side, and the tackle shop FIŜKAPTILOJ (this part is not behind the option)
 - `Renderer.cpp`: installs the town and draws its light
 
 `maps/` is not touched.

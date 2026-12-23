@@ -12,6 +12,7 @@
 #include <cctype>
 #include "outland/world/Zones.hpp"
 #include "outland/game/culture/Esperanto.hpp"
+#include "outland/game/economy/Economy.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/Harbour.hpp"
@@ -203,6 +204,13 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
             if (place.kind == PlaceKind::Garage) text = {"RIPARO", "PNEŬOJ · SOLDADO · PARTOJ"};
             if (place.kind == PlaceKind::Church) text = {"PREĜEJO DE LA MONTO", "DIMANĈE JE LA 10A · ĈIUJ BONVENAS"};
         } else if (place.kind == PlaceKind::Garage && near_model("country/workshop_shed.glb")) text = {"METIEJO", "LIGNO · METALO · MOTOROJ"};
+        // The harbours: the fish market and the tackle shop say what they sell, and a quay beside the
+        // market is not called the market too.
+        if (place.kind == PlaceKind::Shop && place.model_id.find("fish_market") != std::string::npos) text.title = "FIŜMERKATO";
+        if (economy::chandlery(place, island.places)) text.title = "FIŜKAPTILOJ";
+        if (place.kind == PlaceKind::Dock && text.title == "FIŜMERKATO" &&
+            std::any_of(island.places.begin(), island.places.end(), [&](const life::Place& p) { return p.model_id.find("fish_market") != std::string::npos && flat(p.door, place.door) < 80; }))
+            text.title = "HAVENO";
         // Armilejo, the gun shop chain.
         if (place.kind == PlaceKind::Shop && near_model("civic/gun_shop.glb")) text = {"ARMILEJO", "POR DIO, PATRUJO KAJ KALIBRO!"};
         // The motor trade: Marnafto's kiosks, the workshops' offices, the car lot's sales office.
@@ -358,6 +366,23 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
             flag.fly = side;
             flag.width = place.sealed ? 2.0F : 1.4F;
             out.flags.push_back(flag);
+        }
+        // The fish market is an open hall: its name on the beam along each long side (suda/fish_market.glb:
+        // 4.4-4.85 m up, 5.4 m out from the middle), not in the air among the stalls.
+        if (place.kind == PlaceKind::Shop && place.model_id.find("fish_market") != std::string::npos) {
+            const world::WorldAsset* hall = nullptr;
+            for (const auto& town : towns) for (const auto& asset : town.assets) if (asset.id == place.model_id) hall = &asset;
+            if (hall) {
+                const float a = hall->rotation_y * DEG2RAD;
+                for (const float side : {-1.0F, 1.0F}) {
+                    const Vector3 face{std::sin(a) * side, 0, std::cos(a) * side};
+                    sign.yaw = yaw_of(face);
+                    sign.position = {hall->position.x + face.x * 5.66F, hall->position.y + 4.3F, hall->position.z + face.z * 5.66F};
+                    out.signs.push_back(sign);
+                    sign.kind = SignKind::Notice;   // (one shopfront to a business: the other side is a notice)
+                }
+                continue;
+            }
         }
         out.signs.push_back(std::move(sign));
     }

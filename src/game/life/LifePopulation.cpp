@@ -511,9 +511,19 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         const int stated=settlements[s].survivors;
         const int target=std::max(1,static_cast<int>(std::lround((stated>0 ? std::min(stated,capacity) : capacity)*density)));
         int remaining=target;
+#ifdef OUTLAND_FORA_HAVENO
+        // (Shared out evenly: rounded house by house, the last would be left with all the odd ones.)
+        const bool even=settlements[s].id==world::fora_haveno::id;
+        int room=0;
+#endif
         for(std::size_t h=0;h<homes.size() && remaining>0;++h) {
             const auto& home=island.places[static_cast<std::size_t>(homes[h])];
+#ifdef OUTLAND_FORA_HAVENO
+            room+=home.home_capacity;
+            const int share=even ? std::max(1,static_cast<int>(std::lround(static_cast<float>(target)*room/capacity))-(target-remaining)) : h+1==homes.size() ? remaining :
+#else
             const int share=h+1==homes.size() ? remaining :
+#endif
                 std::clamp(static_cast<int>(std::lround(static_cast<float>(target)*home.home_capacity/capacity)),1,remaining);
             const std::string family=pick(family_names,random);
             std::vector<int> members;

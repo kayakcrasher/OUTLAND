@@ -258,6 +258,14 @@ int main() {
     }
     for (const auto& r : island.residents) people += r.home >= 0 && island.places[static_cast<std::size_t>(r.home)].settlement == index;
     std::printf("%d homes, %d shops, %d people\n", homes, shops, people);
+    int least = 99, most = 0;
+    for (std::size_t i = 0; i < island.places.size(); ++i) if (island.places[i].settlement == index && island.places[i].home_capacity > 0) {
+        const int here = static_cast<int>(std::count_if(island.residents.begin(), island.residents.end(), [&](const auto& r) { return r.home == static_cast<int>(i); }));
+        least = std::min(least, here);
+        most = std::max(most, here);
+        check(here >= 1 && here <= island.places[i].home_capacity, "a crowded house", static_cast<float>(here));
+    }
+    std::printf("%d to %d people to a home\n", least, most);
     int hands = 0;
     for (const auto& r : island.residents) if (r.work >= 0 && island.places[static_cast<std::size_t>(r.work)].settlement == index) {++hands; check(r.settlement == index, "someone from another town works here");}
     check(hands > 10, "people at work", static_cast<float>(hands));
@@ -273,6 +281,16 @@ int main() {
     }
     check(tackle == 2 && here == 1 && fish == 1, "each harbour's own chandlery", static_cast<float>(tackle), static_cast<float>(here));
     const auto signage = outland::game::culture::build_signage(region, island);
+    // The boards over the fish markets and the tackle shops (Suda Haveno's too) say what they sell.
+    int boards = 0;
+    for (const auto& s : economy.shops()) for (const auto& board : signage.signs) if (board.place == s.id && !board.front.empty() && (s.kind == "fishmarket" || s.name == "Chandlery")) {
+        ++boards;
+        check(board.front.front().text == (s.kind == "fishmarket" ? "FIŜMERKATO" : "FIŜKAPTILOJ"), board.front.front().text.c_str());
+    }
+    check(boards == 6, "fish market (either side) and tackle shop boards", static_cast<float>(boards));
+    std::set<std::string> markets;
+    for (const auto& board : signage.signs) if (fora::near(board.position.x, board.position.z, 5) && !board.front.empty() && board.front.front().text == "FIŜMERKATO") markets.insert(board.place);
+    check(markets.size() == 1, "one fish market in the town", static_cast<float>(markets.size()));
     bool turning = false, welcome = false;
     for (const auto& s : signage.signs) for (const auto& l : s.front) if (l.text.find("FORA HAVENO") != std::string::npos) {
         turning |= s.place == "altaĵo:Haveno vojo";
