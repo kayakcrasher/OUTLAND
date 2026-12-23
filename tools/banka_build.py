@@ -67,6 +67,27 @@ def office_atlas():
         ('basalt','bronze',2,['#314355','#4b687a','#62747d']))):
         x,y = 4+i%2*252,4+i//2*214
         a.facade(str(i),x,y,10,8,24,25,stone,glass,metal,gap)
+        # A rhythm of brick lintels, horizontal ribbon windows, stone arches or copper spandrels.
+        for u in range(x,x+240,24):
+            for v in range(y,y+200,25):
+                d = a.d
+                if i==0:
+                    for j in range(0,24,4):
+                        d.line((u+1,v+j,u+2,v+j),'#663b35')
+                        d.line((u+21,v+j+2,u+23,v+j+2),'#663b35')
+                    d.line((u+2,v+22,u+21,v+22),'#ecc288',2)
+                if i==1:
+                    d.line((u,v+23,u+23,v+23),C['blue'],2)
+                if i==2:
+                    for side in (0,23):
+                        sign = 1 if side==0 else -1
+                        q = u+side
+                        d.polygon([(q,v),(q+11*sign,v),(q+4*sign,v+8),(q,v+8)],'#d2bf94')
+                    d.arc((u+3,v+1,u+20,v+17),180,360,'#fff0bf',2)
+                    d.line((u+12,v,u+12,v+3),C['gold'],3)
+                    d.rectangle((u+4,v+20,u+19,v+23),C['jade'])
+                if i==3:
+                    d.line((u+1,v+20,u+11,v+24,u+22,v+20),C['gold'],2)
         a.tile('side'+str(i),x,y,168,200)
     a.facade('lobby',4,434,10,1,24,50,'basalt',['#304651','#192b36'],'bronze',2)
     a.tile('shopside',4,434,168,50)
@@ -186,6 +207,24 @@ def offices():
             for s in (-1,1):
                 x = s*(9 if i==1 else 12)
                 b.block(detail,x-.41,x+.41,0,33.27,-11.22,11.22)
+        # Thin raised cornices at the parapet leave the original flat roof usable.
+        if i==0:
+            for x in (-12,-6,0,6,12):
+                b.block('brick',x-1,x+1,34.3,35.25,-11.19,-10.81)
+                b.block('ivory',x-1.1,x+1.1,35.25,35.5,-11.23,-10.77)
+        elif i==1:
+            b.block('blue',-15.23,15.23,34.28,34.72,-11.21,-10.8)
+            for x in (-9,9):
+                b.block('blue',x-.4,x+.4,33.25,35.92,-11.21,-10.8)
+        elif i==2:
+            for j in range(3):
+                w = 6.5-j*1.9
+                b.block('jade' if j!=1 else 'bronze',-w,w,34.30+j*.64,34.94+j*.64,-11.23,-10.81)
+        else:
+            for x in (-12,-11,11,12):
+                b.block('bronze',x-.28,x+.28,33.26,36.42,-11.23,-10.84)
+            for x in (-12,12):
+                b.block('gold',x-1.58,x+1.58,34.3,34.8,-11.25,-10.76)
         b.write('oficejo_'+name,400)
 
 
@@ -287,6 +326,23 @@ def interior(b):
         if current!='roof':
             for x in (-5,0,5):
                 b.block('ivory',x-1.5,x+1.5,y+4.27,y+4.4,-1.15,1.15)
+    # A marble path, brass borders and suspended lamps guide the way to the lifts.
+    for x in (-2.45,2.45):
+        b.box((x-.065,.225,-8),(x+.065,.225,5.6),{'+y':'bronze'})
+    for x in (-5,0,5):
+        b.block('bronze',x-1.58,x+1.58,4.59,4.69,-1.22,1.22)
+        for z in (-.95,.95):
+            b.block('gold',x-.035,x+.035,4.69,5.62,z-.035,z+.035)
+    for x in (-8.45,8.45):
+        b.block('wood',x-.51,x+.51,.22,.93,-6.51,-5.49)
+        b.block('bronze',x-.55,x+.55,.87,.97,-6.55,-5.45)
+        for j in (-1,0,1):
+            b.block('green' if j else 'jade',x+j*.38-.23,x+j*.38+.23,.97,2.34-abs(j)*.52,-6.31+j*.08,-5.69+j*.08)
+    # Central files are framed in brass. The red ledger and wall emblem echo the roof crest.
+    b.panel('crest',-1.65,1.65,66.95,70.25,-8.46,'+z')
+    for x in (-2.51,2.51):
+        b.block('bronze',x-.09,x+.09,-4.79,-.64,-8.4,-7.71)
+    b.block('gold',-2.6,2.6,-1.1,-.88,-8.39,-7.66)
     b.block('basalt',-.55,.55,71.2,71.66,-5.55,-4.45)
     b.block('gold',-.4,.4,71.66,71.77,-5.4,-4.6)
     b.block('red',-.27,.27,71.77,72.12,-5.27,-4.73)
