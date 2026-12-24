@@ -959,6 +959,20 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# Cab interiors (BUG-013): a dashboard, steering wheel, seats and door cards fitted inside every
+# vehicle's cab, drawn by VehicleRenderer (docs/cab-interior-handoff.md).
+option(OUTLAND_CAB_INTERIOR "Furnished cab interiors in cars, vans, lorries and the bus" ON)
+if(OUTLAND_CAB_INTERIOR)
+    target_sources(outland_render PRIVATE src/game/vehicles/interior/Interior.cpp)
+    set_property(SOURCE src/game/vehicles/VehicleRenderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_CAB_INTERIOR=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_cab_interior_tests tests/unit/cab-interior/test_interior.cpp)
+        target_link_libraries(outland_cab_interior_tests PRIVATE outland_render)
+        target_compile_definitions(outland_cab_interior_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_cab_interior_tests COMMAND outland_cab_interior_tests)
+    endif()
+endif()
+
 # The game's log writes with no window open (BUG-020).
 if(OUTLAND_BUILD_TESTS AND NOT ANDROID AND NOT EMSCRIPTEN)
     add_executable(outland_log_tests tests/unit/platform/test_log.cpp)
