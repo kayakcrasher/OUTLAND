@@ -72,27 +72,6 @@ commit hash.
   cabins inside those designs rather than replacing them.
 - **Status:** open
 
-### BUG-014 — Espera's entrance doesn't line up with the town's blocks
-- **Reported:** 2026-12-21
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
-- **Severity:** major (layout)
-- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
-  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
-  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
-  1654 m N, just south of Espera.
-- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
-  "The entire town might have to shift to make the entrance match the block system."
-- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
-  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
-  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
-  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
-  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
-  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
-  under `AGENTS.md`.
-- **Status:** open
-
 ### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
 - **Reported:** 2026-12-22
 - **Version:** Android APK built from `main` at 7130351
@@ -128,6 +107,56 @@ commit hash.
     (its place is just inside the door), which could block the way in.
 - **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
 
+### BUG-034 — Fajrejo: the dirt road and the shop's paving flicker into each other where they meet
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fajrejo, before Vilaĝa Vendejo (about x -1680, z -45)
+- **Severity:** cosmetic
+- **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
+- **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
+- **Status:** open
+
+## Fixed
+
+### BUG-031 — Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall
+- **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
+- **Version:** `claude/funny-allen-n353ah` with `main` of 2026-12-24
+- **Area:** Verda Transporto's depot (`OUTLAND_TRANSPORTO`)
+- **Severity:** major if confirmed in game: you would drive into walls you can't see
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1` reports `civic/truck_depot.glb` drawn as itself (18 meshes,
+  9 m tall), while `MeshCollisionLibrary::get` collides it as `assets/transporto/depoto.glb` (1 mesh, 14.4 m
+  tall). Either something else draws the new hall over the old model, or the old model is drawn and the
+  new hall's walls are invisible.
+- **Expected:** One building, drawn and solid the same.
+- **Notes:** Check in game at the depot. If the new hall is drawn by another path, the audit should learn
+  it (`drawn_model_path()`). claude/happy-mayer-l7w0db's area.
+- **Resolution:** Not a real mismatch: the audit missed a swap. The renderer draws the new Transporto hall
+  wherever the old depot stands, through `game::transporto::display()` in the static world's draw lists,
+  which the audit didn't know about. The same function swaps two 68 m parking slabs, by position, for
+  `dungado.glb` and `floto.glb`: both flat, within 2 cm of the slab, so as solid as what is drawn. The
+  depot's unconditional swap is now in `drawn_model_path()` too, which the renderer and the audit share.
+  - With BUG-030, `OUTLAND_COLLISION_AUDIT=1` reports **0 mismatches in 892 models**.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
+
+### BUG-030 — Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron
+- **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
+- **Version:** `claude/funny-allen-n353ah` with `main` of 2026-12-24
+- **Area:** Porto Luma's cargo terminal (`OUTLAND_LUMA_PORT`)
+- **Severity:** minor (check in game)
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1` reports `civic/quay_apron.glb`, drawn as
+  `assets/luma-port/quay.glb` (1 mesh), still collides as the old apron (6 meshes). Their bounds agree to
+  a centimetre, so the difference is in the detail: anything the new quay has and the old didn't (or the
+  other way round) can be walked through, or stops you where nothing is drawn.
+- **Expected:** What collides is what is drawn: `MeshCollisionLibrary::get` redirects the apron as the
+  renderer does (`game::luma::apron_id` → `apron_model`), as it already does for the crane.
+- **Notes:** The renderer's redirect is in `drawn_model_path()` (`Renderer.cpp`); the collision's is in
+  `MeshCollisionLibrary::get` (`MeshCollision.cpp`). claude/happy-mayer-l7w0db's area.
+- **Resolution:** A real mismatch. `MeshCollisionLibrary::get` (`src/world/physics/MeshCollision.cpp`)
+  redirected Porto Luma's crane to the new gantry but not the quay, so the quay stayed solid as the old
+  apron while the new one was drawn. It now redirects the apron to `assets/luma-port/quay.glb` as the
+  renderer does. `outland_luma_port_tests` checks it (it fails without the fix).
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
+
 ### BUG-020 — The dev collision audit (OUTLAND_COLLISION_AUDIT=1) crashes and flags swapped models
 - **Reported:** 2026-12-23 (Claude, during the optimisation audit)
 - **Version:** `main` at 9a4adde
@@ -141,18 +170,59 @@ commit hash.
 - **Expected:** The audit runs after the window exists and resolves the same model swaps the renderer does
   (`get_world_asset_model`), so a mismatch means a real difference between what's drawn and what's solid.
 - **Notes:** See `docs/optimisation-audit-2026-12.md`.
-- **Status:** open
+- **Resolution:** Two separate faults.
+  - **The crash was the game's log, not the audit.** `src/platform/Log.cpp` stamped every line with
+    raylib's `GetTime()`. Once the window has closed, GLFW is shut down, so `GetTime()` reported a GLFW
+    error through this same log, which asked for the time again, until the stack overflowed. Any line
+    logged after the window closed did it; the audit, which ends just after start-up, always did. The log
+    now keeps its own clock (`std::chrono::steady_clock`). The audit no longer closes the window itself:
+    the normal shutdown does that.
+  - **The false mismatches:** the audit loaded each model's original file. It now checks the model the
+    game really draws, from one function the renderer uses too (`drawn_model_path()` in `Renderer.cpp`),
+    plus the police HQ's and the bank's replacements.
+  - **Result:** `OUTLAND_COLLISION_AUDIT=1 ./outland` checks 892 models and exits 0, with no GLFW errors
+    (before: exit 139 and 2,108 GLFW errors). It reports two real mismatches, logged as BUG-030 and
+    BUG-031.
+  - **Test:** `outland_log_tests`: the log writes, stamped, with no window open. raylib keeps GLFW's
+    functions to itself, so the GLFW loop can't be set up without a display; the audit run above is the
+    proof of the crash and its fix.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
 
-### BUG-034 — Fajrejo: the dirt road and the shop's paving flicker into each other where they meet
-- **Reported:** 2026-12-24 (found playing the opening through)
-- **Platform:** all
-- **Area:** Fajrejo, before Vilaĝa Vendejo (about x -1680, z -45)
-- **Severity:** cosmetic
-- **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
-- **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
-- **Status:** open
-
-## Fixed
+### BUG-014 — Espera's entrance doesn't line up with the town's blocks
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
+- **Severity:** major (layout)
+- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
+  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
+  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
+  1654 m N, just south of Espera.
+- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
+  "The entire town might have to shift to make the entrance match the block system."
+- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
+  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
+  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
+  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
+  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
+  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
+  under `AGENTS.md`.
+- **Resolution:** Espera's north-south streets run at x = -120, -40, 40 and 120, so no straight line
+  at x = 0 could meet one. The highway now eases across from x = 0 to Espera's x = 40 street over its last
+  140 m, after the ring's roundabout (`src/world/Highways.cpp`, `espera_street_x`). Its last 16 m are
+  straight, so it meets the edge street squarely, and the curve is a smoothstep tangent to the road at
+  both ends. The ring crossing and its interchange stay at x = 0.
+  - The x = 40 street carries on through the town and up Strandvojo to Espera Strando, which was already
+    on x = 40: one axis from the highway to the beach.
+  - The town itself did not move.
+  - In `maps/verda_world.map`: the highway's three old pieces became the kit's 50 along the bend. The
+    pavement opens at the new mouth and closes the old one. A lamp moves out of the verge, and the Roko
+    radio station moves 3 m west.
+  - The kit now looks for a church on the island's north-south line from the east, so Espera's stays
+    Orthodox and in the east, as the map has it.
+  - Tested by `outland_highway_tests`: the highway meets Espera on one of its streets and still crosses
+    the ring at x = 0. Pics `bug-reports/pics/bug-014-after.png`, `bug-014-after-approach.png`.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
 
 ### BUG-022 — New game: tapping USE through the skipper's words types into the name box
 - **Reported:** 2026-12-24 (found playing the opening through)

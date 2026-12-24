@@ -2175,7 +2175,10 @@ void churches(Kit& kit, world::VerdaRegion& region) {
             build({330, 0, 0}, 0, 200, false);         // the east suburbs
             continue;
         }
-        if (!build(centre, 20, 150, centre.x < 0, true)) build(centre, 20, 300, centre.x < 0, true);
+        // (A town on the island's north-south line, x = 0 - Espera, Espera Strando - is east, so Orthodox:
+        // its church is sought from 60 m east of its middle, so the search never settles in the west.)
+        const Vector3 near = centre.x == 0 ? Vector3{centre.x + 60, centre.y, centre.z} : centre;
+        if (!build(near, 20, 150, centre.x < 0, true)) build(near, 20, 300, centre.x < 0, true);
     }
 }
 
