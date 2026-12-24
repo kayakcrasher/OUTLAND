@@ -959,6 +959,13 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# The game's log writes with no window open (BUG-020).
+if(OUTLAND_BUILD_TESTS AND NOT ANDROID AND NOT EMSCRIPTEN)
+    add_executable(outland_log_tests tests/unit/platform/test_log.cpp)
+    target_link_libraries(outland_log_tests PRIVATE outland_render)
+    add_test(NAME outland_log_tests COMMAND outland_log_tests)
+endif()
+
 # The team board's script (tools/team_board.py): every command on a copy of a board, offline.
 if(OUTLAND_BUILD_TESTS)
     find_program(OUTLAND_PYTHON3 python3)
