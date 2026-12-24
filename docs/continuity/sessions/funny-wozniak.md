@@ -31,3 +31,5 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** BUG-030 and BUG-031: Porto Luma's quay and the truck depot collide as a different model than the one drawn
 
 **Files:** src/world/physics/MeshCollision.cpp (which model an asset collides as), the drawing hook for those two, tests/integration/world/, docs/BUGS.md (030, 031 only)
+
+### 2026-12-24 21:37 UTC: checked out
