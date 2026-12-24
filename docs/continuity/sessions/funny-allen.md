@@ -41,3 +41,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-24 21:45 UTC: result
 
 BUG-030 fixed (quay apron now collides as the drawn quay; test fails without the fix) and BUG-031 closed as an audit miss (depot swap via transporto::display; now in drawn_model_path) on claude/funny-allen-n353ah at d47bbdf. Collision audit: 0 mismatches in 892 models. 199/199 tests. Branch holds BUG-014, 020, 030, 031, main merged in; not on main. BUG-018 still waits for Codex's shop fronts (none on codex/* yet).
+
+### 2026-12-24 21:48 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-013: an interior kit (dashboard, wheel, seats, door cards) drawn inside every cab, fitted from Cabin.hpp; Codex's bodies untouched
+
+**Files:** src/game/vehicles/interior/ (new), include/outland/game/vehicles/Interior.hpp (new), tools/interior_kit.py + assets/vehicle-interior/ (new), a hook where vehicle bodies are drawn in Renderer.cpp, CMakeLists.txt
