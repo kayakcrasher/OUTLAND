@@ -6,7 +6,7 @@ avenues:
 
 | Highway | From | To |
 |---|---|---|
-| north–south | Espera's south edge street (0, −1680), straight down x = 0 through downtown | Suda Haveno's north edge street (300, 1680) |
+| north–south | Espera's south edge street at its x = 40 street (40, −1680), easing across to x = 0 north of the ring's roundabout (BUG-014), then straight down x = 0 through downtown | Suda Haveno's north edge street (300, 1680) |
 | east–west | Porto Luma's grid (1624, −440) | Roka's grid (−1624, 410), straight through Verda City on z = 0 |
 
 ## Through Verda City: the east–west boulevard

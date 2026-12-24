@@ -62,6 +62,10 @@ std::vector<Vector3> rounded(std::initializer_list<V2> corners) {
     return out;
 }
 
+// Where the north-south highway meets Espera: its x = 40 street, after easing across from x = 0 north of
+// the ring's roundabout (clear of its level ground, 47 m round its middle at z = -1500).
+constexpr float espera_street_x = 40, espera_bend_z = -1550;
+
 std::vector<Line> make_lines() {
     std::vector<Line> lines;
     // The main highway runs north-south right through Verda City: from Espera's edge street, down
@@ -88,7 +92,25 @@ std::vector<Line> make_lines() {
         points.insert(points.begin() + 1, approach.begin(), approach.end());
         if (at_end) std::reverse(points.begin(), points.end());
     };
-    align(lines.front().points, true, true);  // Suda Haveno. Espera already runs due north.
+    align(lines.front().points, true, true);  // Suda Haveno.
+    // Espera: its streets run north-south at x = -120, -40, 40 and 120, so the highway eases across from
+    // x = 0 to its x = 40 street (and Strandvojo beyond, to Espera Strando) over its last 140 m, after
+    // the ring's roundabout, instead of meeting the middle of a block (BUG-014).
+    // (Straight for its last 16 m into the town, so it meets the edge street squarely; between, a
+    // smoothstep - tangent to the straight road at both ends - in 48 pieces, no kink between any two.)
+    {
+        auto& points = lines.front().points;
+        const float town_z = points.front().z;
+        while (points.size() > 1 && points.front().z < espera_bend_z) points.erase(points.begin());
+        std::vector<Vector3> bend{{espera_street_x, 0, town_z}};
+        constexpr int pieces = 48;
+        const float straight_z = town_z + 16;
+        for (int i = 0; i <= pieces; ++i) {
+            const float t = static_cast<float>(i) / pieces;
+            bend.push_back({espera_street_x * (1 - t * t * (3 - 2 * t)), 0, straight_z + (espera_bend_z - straight_z) * t});
+        }
+        points.insert(points.begin(), bend.begin(), bend.end());
+    }
     align(east_west.points, false, false);
     align(east_west.points, true, false);
     // A break exactly where it enters and leaves the city, so the city's pieces are the boulevard's.

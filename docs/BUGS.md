@@ -91,27 +91,6 @@ commit hash.
   cabins inside those designs rather than replacing them.
 - **Status:** open
 
-### BUG-014 — Espera's entrance doesn't line up with the town's blocks
-- **Reported:** 2026-12-21
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
-- **Severity:** major (layout)
-- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
-  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
-  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
-  1654 m N, just south of Espera.
-- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
-  "The entire town might have to shift to make the entrance match the block system."
-- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
-  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
-  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
-  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
-  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
-  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
-  under `AGENTS.md`.
-- **Status:** open
-
 ### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
 - **Reported:** 2026-12-22
 - **Version:** Android APK built from `main` at 7130351
@@ -163,6 +142,43 @@ commit hash.
 - **Status:** open
 
 ## Fixed
+
+### BUG-014 — Espera's entrance doesn't line up with the town's blocks
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
+- **Severity:** major (layout)
+- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
+  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
+  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
+  1654 m N, just south of Espera.
+- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
+  "The entire town might have to shift to make the entrance match the block system."
+- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
+  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
+  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
+  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
+  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
+  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
+  under `AGENTS.md`.
+- **Resolution:** Espera's north-south streets run at x = -120, -40, 40 and 120, so no straight line
+  at x = 0 could meet one. The highway now eases across from x = 0 to Espera's x = 40 street over its last
+  140 m, after the ring's roundabout (`src/world/Highways.cpp`, `espera_street_x`). Its last 16 m are
+  straight, so it meets the edge street squarely, and the curve is a smoothstep tangent to the road at
+  both ends. The ring crossing and its interchange stay at x = 0.
+  - The x = 40 street carries on through the town and up Strandvojo to Espera Strando, which was already
+    on x = 40: one axis from the highway to the beach.
+  - The town itself did not move.
+  - In `maps/verda_world.map`: the highway's three old pieces became the kit's 50 along the bend. The
+    pavement opens at the new mouth and closes the old one. A lamp moves out of the verge, and the Roko
+    radio station moves 3 m west.
+  - The kit now looks for a church on the island's north-south line from the east, so Espera's stays
+    Orthodox and in the east, as the map has it.
+  - Tested by `outland_highway_tests`: the highway meets Espera on one of its streets and still crosses
+    the ring at x = 0. Pics `bug-reports/pics/bug-014-after.png`, `bug-014-after-approach.png`.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
+
 
 ### BUG-021 — Jumping goes through walls
 - **Reported:** 2026-12-23
