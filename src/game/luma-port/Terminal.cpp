@@ -20,7 +20,7 @@ float approach(float value, float target, float step) {
 // the first hatch of Stella Maris. Complete hoisting before traversing.
 Lift sample(float progress, bool ship) {
     const float x = std::lerp(-11.F, ship ? 1.325F : -22.F, ease((progress-.30F)/.40F));
-    const float top = ship ? 16.F : 11.5F;
+    const float top = ship ? 15.25F : 11.5F;
     const float up = ease((progress-.08F)/.22F);
     const float down = ease((progress-.70F)/.22F);
     const float y = std::lerp(std::lerp(6.F,top,up),ship ? 7.78F : 6.F,down);
