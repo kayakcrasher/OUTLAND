@@ -37,7 +37,7 @@ Code:
 | Piece | Model | Where |
 |---|---|---|
 | **Kajo de Suda**, the quay | `suda/fishing_quay.glb` | The whole quay, 240 × 46 m. Granite setts; a granite coping with bollards and mooring rings; a 12 m quay wall into the water with timber fenders and iron ladders; a low fieldstone wall along the back. Net racks at the east end, lobster pots and fish boxes, and benches facing the sea. |
-| **Kajstrato** (Quay Street) | `suda/harbour_row_a/b/c.glb` | Six terraces of four houses along the back of the quay, x 120–250, facing the sea across the lane. Each house has a shop on the ground floor and a flat above. The shops have painted fascias with pale lettering, big windows, glazed doors and some striped awnings. Upstairs are sash windows, window boxes, some wrought-iron balconies and a dormer. The roofs are slate, with chimney stacks on the party walls. The houses are pastel: ochre, sea blue, cream, rose, sage, white, apricot and slate blue. |
+| **Kajstrato** (Quay Street) | `suda/harbour_row_a/b/c.glb` and Market Street (`assets/arcade/`) | Six plots of 24 m along the back of the quay, x 108–262, facing the sea across the lane. Five are terraces of four houses with a shop or a flat behind each front: painted fascias with pale lettering, big windows, glazed doors and some striped awnings; upstairs sash windows, window boxes, some wrought-iron balconies and a dormer; slate roofs with chimney stacks on the party walls; pastel colours (ochre, sea blue, cream, rose, sage, white, apricot and slate blue). The third plot (x 160–184) is three Market Street shops, enterable, with a clerk at the counter: **Panejo** the bakery, **Librejo** and **Riparejo** the repair shop. |
 | **The harbour pub** | in `harbour_row_b` | The third house of each B terrace has a black fascia, a hanging sign and barrels by the door. |
 | **Fiŝmerkato**, the fish market | `suda/fish_market.glb` | On the quay front at (175, 2126). An open hall on green cast-iron columns under a zinc roof, with a glazed lantern along the ridge and the fish roundel on each gable. Inside are twelve stalls of crushed ice with the catch laid out, price boards, scales and hanging lamps, plus fish boxes stacked at the ends. |
 | **Trawlers** | `suda/trawler_blue/green/yellow.glb` | Five trawlers along the quay face, bows to the east. |
@@ -48,9 +48,20 @@ Code:
 Street lights line the quay edge.
 
 ## Island life
-Each Kajstrato house gets two purpose markers: a shop, or the pub on the B terraces, plus a home
-for the flat. The fish market is a shop, and the boats' berth is a dock. Island life fills them
-with shopkeepers, residents, drinkers and fishers.
+Kajstrato is a mix, not a row of one shop (BUG-018, 2026-12-22):
+- **The first terrace** (by the ramp): the **Chandlery** (rods, bait, cool boxes) and a **general store**, with
+  two flats.
+- **The second terrace:** the harbour **pub** in its third house; the rest are flats.
+- **The third plot:** Market Street. **Panejo** sells food and drink, **Librejo** everyday things, and
+  **Riparejo** hardware (`game::economy`, by the shop's model). Each has a clerk behind the counter
+  (`game::counters`).
+- **The last three terraces:** flats, and the second pub in the fifth (its fascia shows one).
+
+The fish market is a shop, and the boats' berth is a dock. Island life fills them with shopkeepers,
+residents, drinkers and fishers: 16 flats, up from 12.
+
+Next (asked of Codex on the team board): Market Street shop fronts for a chandlery, a tavern, a café
+and a fishmonger, so the first two terraces can become enterable shops too.
 
 The old market hall up in the town's harbour yard (`county_town`, block (80, 80)) is now the
 **Akvario de Suda Haveno**, the aquarium (`docs/aquarium.md`). The fish market is the new one on

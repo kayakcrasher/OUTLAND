@@ -132,6 +132,11 @@ bool procedural(const world::VerdaRegion& region, const std::string& id) {
     return false;
 }
 
+}   // namespace
+bool own_sign(const life::Place& place, const world::VerdaRegion&) {
+    return place.model_id.find("arcade_row") != std::string::npos;
+}
+namespace {
 void shopfronts(const world::VerdaRegion& region, const life::Island& island, Signage& out) {
 #ifdef OUTLAND_PARISH
     const auto parishes=find_churches(region);
@@ -259,6 +264,7 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         for (const auto& w : world::roka::workplaces())
             if (place.building_id == w.id) text = {std::string(w.title), std::string(w.note)};
 #endif
+        if (own_sign(place, region)) continue;   // (its name is on the building itself)
         if (text.title.empty()) continue;
         const auto colours = look(place.kind, place.sealed);
         Sign sign;

@@ -1,6 +1,7 @@
 #include "outland/dev/VerdaWorldKit.hpp"
 #include <unordered_map>
 #include "outland/creator/CreatorAssetRegistry.hpp"
+#include "outland/game/arcade/Kit.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/StatePrison.hpp"
 #include "outland/world/Marina.hpp"
@@ -4658,17 +4659,37 @@ void suda_harbour(Kit& kit, world::VerdaRegion& region) {
     kit.add_roads({town->roads.end() - 2, town->roads.end()});
     const std::string suda = city + "suda/";
     if (!kit.put(suda + "fishing_quay.glb", {(L::suda_quay_x0 + L::suda_quay_x1) * .5F, quay + .02F, (L::suda_quay_z0 + L::suda_quay_z1) * .5F}, 0, false, false)) return;
-    // Kajstrato: six terraces of four, their fronts to the sea over the lane (turned round: a
-    // terrace's front is its -Z), the back walls against the slope. Each house a shop below and a
-    // flat above - the second terrace's third house is the pub.
+    // Kajstrato: six plots of 24 m along the back of the quay, their fronts to the sea over the lane
+    // (turned round: a front is the model's -Z), the backs against the slope. A mix, not a row of
+    // one shop (BUG-018):
+    // - the first terrace: the chandlery (its first shop, game::economy) and a general store, two flats;
+    // - the second: the harbour pub (its third house), the rest flats;
+    // - the third plot: Market Street (Codex's assets/arcade/, enterable, a counter each): Panejo the
+    //   bakery, Librejo, Riparejo the repair shop, side by side;
+    // - the last three: flats, the fifth's third house the other pub (its fascia shows one).
     const float row_z = L::suda_quay_z0 + 5.5F;
     for (int k = 0; k < 6; ++k) {
         const float cx = 120 + 26.0F * static_cast<float>(k);   // (the first clear of the ramp's shoulder)
+        if (k == 2) {
+            // Market Street: three 8 m shops filling the terrace's plot, their fronts on its front line.
+            static constexpr const char* shops[]{"row_bakery", "row_books", "row_repair"};
+            static constexpr const char* names[]{"kajstrato_panejo", "kajstrato_librejo", "kajstrato_riparejo"};
+            const float front = row_z + 6.15F, z = front - 4;   // (a terrace's front is 6.15 m out; a shop is 8 deep)
+            for (int m = 0; m < 3; ++m) {
+                const float x = cx + 8.0F - 8.0F * static_cast<float>(m);
+                if (!kit.put(std::string("assets/arcade/") + shops[m] + ".glb", {x, quay, z}, 180, false)) continue;
+                ++kit.report.buildings;
+                // Just inside its doorway (the shop's local x 2.7, tests/unit/arcade): the door 2 m out.
+                kit.purpose({x - 2.7F, quay + .2F, z + 1.8F}, 180, world::BuildingPurpose::Shop, names[m]);
+            }
+            continue;
+        }
         if (!kit.put(suda + "harbour_row_" + std::string(1, static_cast<char>('a' + k % 3)) + ".glb", {cx, quay, row_z}, 180, false)) continue;
         ++kit.report.buildings;
         for (int j = 0; j < 4; ++j) {
             const float door = -12 + 6.0F * static_cast<float>(j) + 4.8F;   // (the terrace's local x)
-            const auto purpose = j % 2 ? world::BuildingPurpose::Home : (k % 3 == 1 && j == 2) ? world::BuildingPurpose::Pub : world::BuildingPurpose::Shop;
+            const bool pub = k % 3 == 1 && j == 2, shop = k == 0 && j % 2 == 0;
+            const auto purpose = pub ? world::BuildingPurpose::Pub : shop ? world::BuildingPurpose::Shop : world::BuildingPurpose::Home;
             kit.purpose({cx - door, quay + .2F, row_z + 5.3F}, 180, purpose);
         }
     }
@@ -4993,7 +5014,10 @@ void town_pavements(Kit& kit, world::VerdaRegion& region) {
 WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::CreatorAssetRegistry& catalog) {
     wipe_downtown(region);
     lay_highways(region);
-    Kit kit(region, catalog);
+    // (With Codex's Market Street pieces, assets/arcade/, as the Creator has them: Kajstrato uses three.)
+    creator::CreatorAssetRegistry with_arcade = catalog;
+    game::arcade::add(with_arcade);
+    Kit kit(region, with_arcade);
     // The ring's bar and grills (built last, below): their ground kept free from the start.
     for (const auto& rest : world::highways::rest_areas())
         kit.reserve(roadhouse_plot(rest));

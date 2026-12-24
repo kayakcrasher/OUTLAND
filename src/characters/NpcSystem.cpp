@@ -97,6 +97,11 @@ void NpcSystem::update(float dt,const NpcContext& input,const world::VerdaRegion
             current=world::physics::WorldCollision::resolve_body_movement(current,target,current.y,region,.35F);
         }
         current.y=world::physics::WorldCollision::ground_height(current,current.y,region);
+        // Nobody walks off a quay's edge, a mole or a roof: a step that would drop them more than
+        // their own height is not taken (a lighthouse keeper shuffling at the end of the mole fell
+        // to the harbour bed). Only while they stand on ground; one already falling still lands.
+        if(current.y<origin.y-1.5F &&
+           std::abs(world::physics::WorldCollision::ground_height(origin,origin.y,region)-origin.y)<.5F) return origin;
         return current;
     };
     for(auto& actor:actors_) {

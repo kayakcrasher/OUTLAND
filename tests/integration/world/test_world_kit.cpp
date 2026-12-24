@@ -652,8 +652,10 @@ int main() {
                 check(place.kind == game::life::PlaceKind::Home && place.home_capacity == 0, "a gang house is nobody's home: " + place.id);
                 continue;
             }
-            // (Verda Transporto's freight yards: named kit places, staffed like the rest.)
-            if (!place.building_id.starts_with("creator_marker_building_purpose_kit_") && !place.building_id.starts_with("freight_yard_")) continue;
+            // (Verda Transporto's freight yards and Kajstrato's Market Street shops: named kit places,
+            // staffed like the rest.)
+            if (!place.building_id.starts_with("creator_marker_building_purpose_kit_") && !place.building_id.starts_with("freight_yard_") &&
+                !place.building_id.starts_with("kajstrato_")) continue;
             ++kit_places;
             offices += place.kind == game::life::PlaceKind::Office;
             docks += place.kind == game::life::PlaceKind::Dock;

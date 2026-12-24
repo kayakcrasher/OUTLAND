@@ -71,6 +71,9 @@
 #include "outland/input/NativeTouch.hpp"
 #include "outland/platform/Runtime.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
+#ifdef OUTLAND_KIT_BAKE
+#include "outland/engine/render/KitBake.hpp"
+#endif
 #include "outland/engine/render/Renderer.hpp"
 #include "outland/engine/audio/EnvironmentAudio.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
@@ -487,15 +490,37 @@ void draw_model_backed_world_assets(
     // Rebuilt when pieces come or go, and every few seconds anyway (an edit that moves one).
     std::size_t signature = 0;
     for (const auto& settlement : region.settlements()) signature = signature * 31 + settlement.assets.size();
+#ifdef OUTLAND_KIT_BAKE
+    // The modular kit buildings, merged a 64 m square at a time (docs/kit-bake.md). Never destroyed:
+    // its meshes must not be unloaded after the window has closed.
+    static auto* kit = new kit_bake::KitBake();
+#ifdef OUTLAND_DEV_TOOLS
+    // OUTLAND_DEV_KIT_BAKE=0: draw the pieces one by one, as before (to compare).
+    static const bool baking = [] { const char* v = std::getenv("OUTLAND_DEV_KIT_BAKE"); return !(v && *v == '0'); }();
+#else
+    constexpr bool baking = true;
+#endif
+#endif
     if (signature != cache.signature || GetTime() - cache.built > 3) {
         cache.signature = signature;
         cache.built = GetTime();
         cache.cells.clear();
+#ifdef OUTLAND_KIT_BAKE
+        if (baking) kit->update(region, [](const std::string& path, Model& model) {
+            knock_out_windows(path, model);   // (as get_world_asset_model readies its own)
+            if (path.find("/Building Parts/") != std::string::npos) double_sided(model);
+            render::shade_model(model);
+            return model.meshCount > 0;
+        });
+#endif
         std::unordered_map<std::string, int> index;
         for (auto& path : cache.paths) index.emplace(path.path, static_cast<int>(&path - cache.paths.data()));
         for (const world::Settlement& settlement : region.settlements())
             for (const world::WorldAsset& asset : settlement.assets) {
                 if (!asset.vehicle.definition.empty() || asset.model_path.empty()) continue;
+#ifdef OUTLAND_KIT_BAKE
+                if (kit->covers(asset)) continue;   // (drawn baked, below)
+#endif
                 // (The ship and her gangways come and go: drawn on her timetable - world::harbour.)
                 if (asset.model_path.ends_with("civic/cargo_ship.glb") || asset.model_path.ends_with("civic/ship_brow.glb") ||
                     asset.model_path.ends_with("civic/cattle_gangway.glb")) continue;
@@ -534,6 +559,12 @@ void draw_model_backed_world_assets(
     const int z0 = static_cast<int>(std::floor((camera_position.z - max_distance) / WorldDrawCache::cell));
     const int z1 = static_cast<int>(std::floor((camera_position.z + max_distance) / WorldDrawCache::cell));
     const float min_reach_sq = 55.0F * 55.0F;
+#ifdef OUTLAND_KIT_BAKE
+    {
+        const int meshes = kit->draw(camera_position, view, max_distance);
+        world_draw_stats().models += meshes; world_draw_stats().meshes += meshes;
+    }
+#endif
     for (int cx = x0; cx <= x1; ++cx)
         for (int cz = z0; cz <= z1; ++cz) {
             const auto found = cache.cells.find(WorldDrawCache::key(cx, cz));
