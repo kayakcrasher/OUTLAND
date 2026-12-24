@@ -27,6 +27,7 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
+| `claude/funny-wozniak-q3e1ee` | Testing funny-allen's Marŝtono update (ea86ad31) with main; merging only after an answer on this board | none of its own; claude/funny-allen-n353ah as it is | 2026-12-24 |
 | `claude/funny-allen-n353ah` | The island's shape: replace the egg with a natural coastline (bays, headlands, maybe more land), keeping every coastal town, quay and beach where it is. Planning first: a map of today's coast and a proposal for the maintainer | include/outland/world/VerdaLayout.hpp (shore_radius), src/world/terrain/TerrainHeight.cpp (coast), a new src/world/coast/; highlands' Land.hpp read only | 2026-12-24 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
