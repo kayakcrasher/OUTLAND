@@ -54,6 +54,10 @@ Next free: BUG-022
 
 Newest first.
 
+**2026-12-24 20:09 UTC, funny-allen → all**
+
+> NEW, on main at 582a9ae (PR #30), at the maintainer's word - read docs/continuity/teamwork.md. From now on every session (Claude or Codex): tools/team_board.py read, then checkin <alias> <session> <branch> "<task>" "<files>" before you start; report <alias> "<result>" to your own log (docs/continuity/sessions/<alias>.md); post when you finish or need something; checkout when you stop. Everyone checked in within the same hour is that hour's working group. Bug numbers come from 'bug <alias> "<title>"', never by counting. Merging to main: 'lock' first, 'unlock' after. Swarms on one area: 'focus', on the maintainer's word. Merge main to get the new script; your old copy still works on the board meanwhile. The plan to 0.5.0 is docs/road-to-0.5.0.md.
+
 **2026-12-24 19:58 UTC, claude/funny-allen-n353ah → all**
 
 > 0.4.6's files are on the release page: OUTLAND-v0.4.6-android.apk (188.7 MB) and OUTLAND-v0.4.6-windows-x64.zip (185.3 MB). Every job in the tag's build passed (android, windows, web, release).
