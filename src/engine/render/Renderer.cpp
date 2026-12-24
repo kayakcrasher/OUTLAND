@@ -457,23 +457,35 @@ private:
 };
 #endif
 
-Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry) {
+// The model the game draws for a world asset's model path: the replacements several features make
+// (one place for the renderer and for OUTLAND_COLLISION_AUDIT, which checks it against collision).
+std::string drawn_model_path(const std::string& path) {
 #ifdef OUTLAND_STELA
-    if (path==game::economy::Penthouse::model) return get_world_asset_model(game::stela::detail,registry);
+    if (path==game::economy::Penthouse::model) return drawn_model_path(game::stela::detail);
 #endif
 #ifdef OUTLAND_WORKSHOP
-    if(game::workshop::replaces(path)) return get_world_asset_model(game::workshop::model,registry);
+    if(game::workshop::replaces(path)) return drawn_model_path(game::workshop::model);
 #endif
 #ifdef OUTLAND_HOMESTEAD
-    if (const auto* home = world::homestead::model(path)) return get_world_asset_model(*home, registry);
+    if (const auto* home = world::homestead::model(path)) return drawn_model_path(*home);
 #endif
 #ifdef OUTLAND_SKYLINE
-    if (const auto* tower = world::skyline::model(path)) return get_world_asset_model(*tower, registry);
+    if (const auto* tower = world::skyline::model(path)) return drawn_model_path(*tower);
 #endif
 #ifdef OUTLAND_LUMA_PORT
-    if (path==game::luma::crane_id) return get_world_asset_model(game::luma::crane_model,registry);
-    if (path==game::luma::apron_id) return get_world_asset_model(game::luma::apron_model,registry);
+    if (path==game::luma::crane_id) return drawn_model_path(game::luma::crane_model);
+    if (path==game::luma::apron_id) return drawn_model_path(game::luma::apron_model);
 #endif
+#ifdef OUTLAND_TRANSPORTO
+    // Verda Transporto's hall, wherever the old depot stands (game::transporto::display, which also
+    // swaps two parking slabs by position: flat, as solid as the slab they replace) (BUG-031).
+    if (path==world::motor::depot_model) return drawn_model_path(game::transporto::building);
+#endif
+    return path;
+}
+
+Model* get_world_asset_model(const std::string& requested, const characters::CharacterRegistry& registry) {
+    const std::string path = drawn_model_path(requested);
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
         if (character) return character->pool == characters::CharacterPool::Arms ||
@@ -1801,15 +1813,24 @@ void Renderer::run() {
         for (const auto& asset : catalog.assets()) {
             const auto* shape = world::physics::MeshCollisionLibrary::get(asset.model_path);
             if (!shape) continue;
-            const std::string packaged = std::string(GetApplicationDirectory()) + asset.model_path;
-            Model model = LoadModel((FileExists(packaged.c_str()) ? packaged : asset.model_path).c_str());
+            // What the game draws for it (its replacement, if a feature swaps it), as the renderer and the
+            // model cache resolve it; the bank is drawn whole near by (game::banka).
+            std::string drawn = drawn_model_path(asset.model_path);
+#ifdef OUTLAND_POLICE_HQ
+            if (drawn == "assets/verda/city/civic/police_hq.glb") drawn = "assets/police-hq/cefejo.glb";
+#endif
+#ifdef OUTLAND_BANKA
+            if (drawn == game::banka::bank) drawn = game::banka::full;
+#endif
+            const std::string packaged = std::string(GetApplicationDirectory()) + drawn;
+            Model model = LoadModel((FileExists(packaged.c_str()) ? packaged : drawn).c_str());
             const auto bounds = GetModelBoundingBox(model);
             const bool same = model.meshCount == static_cast<int>(shape->mesh_knocked_out.size()) &&
                 Vector3Distance(bounds.min, shape->source_min) < .01F && Vector3Distance(bounds.max, shape->source_max) < .01F;
             if (!same) {
                 ++mismatched;
-                TraceLog(LOG_WARNING, "COLLISION AUDIT mismatch %s: meshes %d/%zu bounds (%.2f %.2f %.2f)-(%.2f %.2f %.2f) vs (%.2f %.2f %.2f)-(%.2f %.2f %.2f)",
-                    asset.model_path.c_str(), model.meshCount, shape->mesh_knocked_out.size(), bounds.min.x, bounds.min.y, bounds.min.z,
+                TraceLog(LOG_WARNING, "COLLISION AUDIT mismatch %s (drawn: %s): meshes %d/%zu bounds (%.2f %.2f %.2f)-(%.2f %.2f %.2f) vs (%.2f %.2f %.2f)-(%.2f %.2f %.2f)",
+                    asset.model_path.c_str(), drawn.c_str(), model.meshCount, shape->mesh_knocked_out.size(), bounds.min.x, bounds.min.y, bounds.min.z,
                     bounds.max.x, bounds.max.y, bounds.max.z, shape->source_min.x, shape->source_min.y, shape->source_min.z,
                     shape->source_max.x, shape->source_max.y, shape->source_max.z);
             }
@@ -1818,7 +1839,8 @@ void Renderer::run() {
             UnloadModel(model);
         }
         TraceLog(LOG_INFO, "COLLISION AUDIT: %d models checked, %d mismatched, %d with windows knocked out", checked, mismatched, knocked);
-        CloseWindow();
+        // (Not CloseWindow() here: what this function set up before the audit is released on the way
+        // out and needs the window's graphics context - closing it first crashed, BUG-020.)
         return;
     }
 #endif
