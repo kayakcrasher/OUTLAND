@@ -13,3 +13,5 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 ### 2026-12-24 21:38 UTC: result
 
 Played a new game through on a PC: film, quay, first mission, leaving and continuing half way, a wreck and a second try. Fixed BUG-022 to 029, 032 and 033; BUG-034 (Fajrejo's dirt and paving flicker) is open. 200/200 tests; release and roka-off builds fine. On claude/happy-mayer-l7w0db, not merged: waiting for the maintainer. Not tried on a phone.
+
+### 2026-12-24 21:38 UTC: checked out

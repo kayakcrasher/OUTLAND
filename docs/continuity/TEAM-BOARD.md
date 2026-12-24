@@ -31,7 +31,6 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | BUG-031 then BUG-030: what is drawn and what is solid agree at the truck depot and Porto Luma's quay | src/world/physics/MeshCollision.cpp (the redirects in get), src/engine/render/Renderer.cpp (drawn_model_path), docs/BUGS.md | 2026-12-24 21:33 |
-| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Playing a new game from the shipwreck through the first mission in one run, and fixing what breaks | src/game/campaign/, src/game/rescue/, their hooks in Renderer.cpp, docs/BUGS.md (new entries) | 2026-12-24 20:18 |
 
 ## Merging to main
 
