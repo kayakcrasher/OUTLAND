@@ -182,7 +182,7 @@ La Plumbaj Jaroj saw escalating conflict
 between Verda's five brotherhoods.
 
 The violence shaped an entire generation,
-including Uncle Dario and Marko Forta.
+including Dario and Marko Forta.
 
 OUTLAND takes place during the closing
 years of this historical period.

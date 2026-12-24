@@ -2,12 +2,16 @@
 #include "outland/world/highlands/Highlands.hpp"
 #endif
 #ifdef OUTLAND_FORA_HAVENO
+#include "outland/game/fora_haveno/Families.hpp"
 #include "outland/world/fora_haveno/ForaHaveno.hpp"
 #include "outland/world/fora_haveno/Light.hpp"
 #include "outland/world/fora_haveno/Town.hpp"
 #endif
 #ifdef OUTLAND_TOWBOAT
 #include "outland/game/towboat/Towboat.hpp"
+#endif
+#ifdef OUTLAND_RESCUE
+#include "outland/game/rescue/Scene.hpp"
 #endif
 #ifdef OUTLAND_LONE_FARM
 #include "outland/world/lone_farm/Farm.hpp"
@@ -117,6 +121,9 @@
 #endif
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
+#include "outland/game/campaign/ArrivalUI.hpp"
+#include "outland/game/campaign/LongRoad.hpp"
+#include "outland/world/SovagejoCounty.hpp"
 #include "outland/game/campaign/Chapters.hpp"
 #include "outland/game/campaign/Life.hpp"
 #include "outland/game/royale/Medals.hpp"
@@ -987,6 +994,10 @@ void Renderer::run() {
         return;
     }
     characters::CharacterRenderer character_renderer(character_registry, character_root);
+#ifdef OUTLAND_RESCUE
+    game::rescue::Scene opening_film;
+    float film_cover=0;   // seconds of black after the film, while the town loads round the player
+#endif
     game::inventory::ItemRegistry item_registry;
     std::string item_error;
     const std::string item_root=character_root+"/assets/verda/survival/gameplay/";
@@ -1320,6 +1331,11 @@ void Renderer::run() {
     constexpr int chief_bot=910001;
     constexpr const char* chief_character="character_22_police";
     constexpr const char* police_uniform="character_17_police";   // the player's, on duty
+    // (The Policio's uniform cut for the body the player came in.)
+    const auto uniform_body=[&](const game::wardrobe::Look* look) {
+        constexpr const char* female="character_17_female_police";
+        return std::string(look && look->character.find("female")!=std::string::npos && character_registry.find(female) ? female : police_uniform);
+    };
     std::string chief_line;float chief_line_time=0;
     // Verda Transporto: the boss at the depot door (a body under his own id), the loads he gives out
     // (saved beside the career) and where they go.
@@ -1380,13 +1396,16 @@ void Renderer::run() {
     struct Society { bool open{false}; Vector3 at{}; float yaw{0}; } society;
     constexpr int society_bot=950000,society_size=4;
     int society_talks=0;
-    // The campaign: this save slot's story (Uncle Ron's welcome home), Uncle Ron himself (a body
-    // under his own id), his house (one of the Okcidenta homes, the player's once he hands it
-    // over), his truck, and the autosave.
+    // The campaign: this save slot's story (Ron's welcome on the quay), Ron himself (a body
+    // under his own id), his house (one of the Okcidenta homes; the player's too, if they take the
+    // spare room), his truck, and the autosave.
     game::campaign::CampaignState campaign;
     game::campaign::Story story;
     std::string campaign_path;
-    // What Uncle Ron has to say next time the player talks to him (his reaction to the road they took).
+    // A new game's first screen: who is coming home. Their answer waits for the slot to start.
+    game::campaign::ArrivalUI arrival;
+    std::optional<game::campaign::Newcomer> newcomer;
+    // What Ron has to say next time the player talks to him (his reaction to the road they took).
     struct HouseTag { bool found{false}; Vector3 at{}, normal{}; };
     std::vector<HouseTag> house_tags;   // per Mafio crew: where its tag is sprayed
     // The player's tags on a rival gang's walls that nobody has seen yet: a patrol of that gang
@@ -1400,13 +1419,14 @@ void Renderer::run() {
     struct UncleRon { Vector3 at{}; float yaw{0}; bool placed{false}; } uncle_ron;
     constexpr int uncle_ron_bot=940001;
     constexpr int pizza_clerk_bot=940100;   // Picolando's counter clerks (one per pizzeria)
-    constexpr float ron_talk_range=4.5F;   // near enough to talk to Uncle Ron (USE)
+    constexpr float walk_away_range=60;    // this far from the skipper, the player has gone their own way
+    constexpr float ron_talk_range=4.5F;   // near enough to talk to Ron (USE)
     float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
     int ron_home=-1;                 // index into homes_for_sale
-    // Uncle Dario, Ron's brother, heads La Verda Mano from its Verda City bar: the nephew who joins
+    // Dario, Ron's brother, heads La Verda Mano from its Verda City bar: a recruit
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
     int dario_flat=-1;
-    constexpr const char* dario_name="Uncle Dario";
+    constexpr const char* dario_name=game::campaign::Story::brother_name;
     float autosave_wait=0,autosave_note=0,slots_refresh=0;
     // The chapters (game::campaign::Chapters): checked once a second in free play; a goal met shows
     // for a moment, a chapter closed gets the banner (and the next one's opening).
@@ -1419,15 +1439,32 @@ void Renderer::run() {
     // milestones (each paid once) and payday every island morning. Saved with the chapters' goals.
     game::campaign::Life life_ledger;
     constexpr float autosave_every=120;
-    // The cargo terminal's quay, where the player comes off the ship and Uncle Ron waits by his truck.
-    // (world::harbour: off the ship's brow, through the arrival hall, over the zebra to the waiting area.)
-    constexpr Vector3 arrival_spot{world::harbour::brow_foot.x-.8F,0,world::harbour::brow_foot.z+1.2F};
-    constexpr Vector3 ron_at_port{world::harbour::waiting.x,0,world::harbour::waiting.z};
-    constexpr Vector3 ron_truck_at_port{world::harbour::pickup_bay.x,0,world::harbour::pickup_bay.z};
-    // Stella Maris on her timetable: when she sailed early (island minutes; < 0 on schedule), and
-    // whether she was being held alongside last frame (the opening, until the player meets Uncle Ron).
-    double ship_sailed=-1;
-    bool ship_held=false;
+    // Where the opening is: the player on the quay by the towboat, her skipper beside them, the pickup on
+    // loan at the empty house up the hill (docs/fora-haveno.md). In a build without the town, the port.
+    struct Opening { Vector3 ashore{},skipper{},pickup{}; float pickup_yaw{0}; bool house{false}; } opening;
+#ifdef OUTLAND_FORA_HAVENO
+    {
+        namespace fora=world::fora_haveno;
+        const float stones=fora::low+fora::quay_top;
+        opening.ashore=fora::at(fora::ashore.x,fora::ashore.y,stones);opening.skipper=fora::at(fora::skipper.x,fora::skipper.y,stones);
+        opening.pickup=fora::at(fora::lodging_pickup.x,fora::lodging_pickup.y,fora::high);opening.pickup_yaw=fora::yaw;opening.house=true;
+    }
+#else
+    opening.ashore={world::harbour::brow_foot.x-.8F,world::layout::cargo_quay_height,world::harbour::brow_foot.z+1.2F};
+    opening.skipper={world::harbour::waiting.x,world::layout::cargo_quay_height,world::harbour::waiting.z};
+    opening.pickup={world::harbour::pickup_bay.x,world::layout::cargo_quay_height,world::harbour::pickup_bay.z};opening.pickup_yaw=270;
+#endif
+    // The skipper of Fora Haveno's towboat, on the quay beside her (nobody is given a name here).
+    struct Skipper { Vector3 at{}; float yaw{0}; bool placed{false}; } skipper;
+    constexpr int skipper_bot=940002;
+    int lodging_home=-1;             // the empty house: index into homes_for_sale
+    // The first mission (docs/long-road.md): the skipper's fish to the shop in Fajrejo, its shopkeeper
+    // out on the lot, and the roads it is found on.
+    game::campaign::LongRoad long_road;
+    struct { Vector3 at{}; float yaw{0}; bool placed{false}; } keeper;
+    constexpr int keeper_bot=940003;
+    std::unique_ptr<world::roads::RoadGraph> road_graph;
+    float road_wait=0;
     std::string lights_car;          // the police car whose lights the player switched on ("" none)
     // Who runs Verda: every town and ranch, their holders and holds, the tags on the walls (saved
     // beside the career); the logos the tags are painted with; the underworld's news.
@@ -1504,7 +1541,7 @@ void Renderer::run() {
     game::racing::StreetRace street_race;
     constexpr int race_bot=986000;
     bool race_cars_out=false,race_bots_out=false;
-    // Uncle Ron and Uncle Dario on the phone (the campaign, in free play).
+    // Ron and Dario on the phone (the campaign, in free play).
     game::campaign::Phone phone;
     // Sundays and feasts: the bells, and the faithful outside the nearest church.
     constexpr int crowd_bot=987000;
@@ -1969,7 +2006,7 @@ void Renderer::run() {
             }
         // VENDATA boards in front of the homes for sale.
         for(const auto& home:homes_for_sale) {
-            if(game::economy::owns(loot_session.economy(),home) || home.price<=0) continue;   // (Uncle Ron's is not for sale)
+            if(game::economy::owns(loot_session.economy(),home) || home.price<=0) continue;   // (Ron's is not for sale)
             game::culture::Sign sign;
             sign.kind=game::culture::SignKind::Shopfront;
             sign.place=home.id;
@@ -2017,8 +2054,9 @@ void Renderer::run() {
             clothing_store=game::interiors::clothing_store(*site,std::max(0,static_cast<int>(wardrobe_catalogue.looks().size())-1));
             pieces.insert(pieces.end(),clothing_store->pieces.begin(),clothing_store->pieces.end());
         }
-        // The homes the player owns come furnished.
-        for(const auto& home:homes_for_sale) if(!home.furnished && game::economy::owns(loot_session.economy(),home)) {
+        // The homes the player owns come furnished - and Ron's, who lives in his.
+        for(const auto& home:homes_for_sale) if(!home.furnished && (game::economy::owns(loot_session.economy(),home) ||
+            (ron_home>=0 && &home-homes_for_sale.data()==ron_home))) {
             const auto furniture=game::interiors::furnish_home(game::economy::place_of(home),home.centre.y);
             pieces.insert(pieces.end(),furniture.begin(),furniture.end());
         }
@@ -2274,23 +2312,23 @@ void Renderer::run() {
     const auto squad_play=[&]{return lan_match && lan_sides!=net::Sides::Free && game_mode==game::GameMode::BattleRoyale;};
     const auto down=[](const game::lan::Remote& r){return (r.state.status&net::StatusDowned)!=0;};
     const auto teammates_standing=[&]{int n=0;for(const auto& r:lan_play.remotes()) n+=r.known && (r.state.flags&net::StateAlive) && !down(r) && teammate(r.slot);return n;};
-    // ---- The campaign's story: where Uncle Ron, his truck and the player stand, and saving it.
+    // ---- The campaign's story: where Ron, his truck and the player stand, and saving it.
     const auto floor_at=[&](Vector3 at) {
         const float top=std::max(at.y,world::terrain::TerrainHeight::sample(at.x,at.z))+1.5F;
         const float floor=world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region);
         return Vector3{at.x,std::isfinite(floor) ? floor : world::terrain::TerrainHeight::sample(at.x,at.z),at.z};
     };
     const auto facing=[](Vector3 from,Vector3 to){return std::atan2(to.x-from.x,to.z-from.z)*RAD2DEG;};
-    // At Uncle Ron's: him on the front path, the player on the lawn facing him, the truck on the drive.
-    struct HouseSpots { Vector3 ron{},nephew{},truck{};float ron_yaw{0},nephew_yaw{0},truck_yaw{0}; };
+    // At Ron's: him on the front path, the player on the lawn facing him, the truck on the drive.
+    struct HouseSpots { Vector3 ron{},guest{},truck{};float ron_yaw{0},guest_yaw{0},truck_yaw{0}; };
     const auto ron_house=[&](HouseSpots& out) {
         if(ron_home<0 || ron_home>=static_cast<int>(homes_for_sale.size())) return false;
         const auto& home=homes_for_sale[static_cast<std::size_t>(ron_home)];
         const float a=home.yaw*DEG2RAD,front=-home.size.z*.5F;
         const auto local=[&](float x,float z){return Vector3{home.centre.x+x*std::cos(a)+z*std::sin(a),home.centre.y,home.centre.z-x*std::sin(a)+z*std::cos(a)};};
         out.ron=floor_at(local(0,front-2.2F));
-        out.nephew=floor_at(local(1.4F,front-5.2F));
-        out.ron_yaw=facing(out.ron,out.nephew);out.nephew_yaw=facing(out.nephew,out.ron);
+        out.guest=floor_at(local(1.4F,front-5.2F));
+        out.ron_yaw=facing(out.ron,out.guest);out.guest_yaw=facing(out.guest,out.ron);
         out.truck_yaw=home.yaw+180;
         for(const float side:{1.0F,-1.0F}) {
             out.truck=local(side*(home.size.x*.5F+2.6F),front+2.2F);
@@ -2310,17 +2348,66 @@ void Renderer::run() {
                d && d->id.find("female")==std::string::npos && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
         npcs.spawn_bot(uncle_ron_bot,body,at,yaw);
     };
-    const auto park_ron_truck=[&](Vector3 at,float yaw) {
-        if(!campaign.ron_truck.empty() && vehicles.find(campaign.ron_truck)>=0) {
-            if(vehicles.driver() && vehicles.driver()->id==campaign.ron_truck) return;
-            vehicles.place(verda_region,campaign.ron_truck,at,yaw);vehicle_dirty=true;return;
+    const auto park_pickup=[&](std::string& pickup,Vector3 at,float yaw) {
+        if(!pickup.empty() && vehicles.find(pickup)>=0) {
+            if(vehicles.driver() && vehicles.driver()->id==pickup) return;
+            vehicles.place(verda_region,pickup,at,yaw);vehicle_dirty=true;return;
         }
         std::vector<std::string> before;for(const auto& v:vehicles.vehicles()) before.push_back(v.id);
         if(vehicles.spawn(verda_region,at,yaw,"truck"))
-            for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {campaign.ron_truck=v.id;vehicle_dirty=true;break;}
+            for(const auto& v:vehicles.vehicles()) if(std::find(before.begin(),before.end(),v.id)==before.end()) {pickup=v.id;vehicle_dirty=true;break;}
+        // (A new vehicle turns up a few metres beside the spot asked for, as from a spawn menu.)
+        if(!pickup.empty() && vehicles.place(verda_region,pickup,at,yaw))
+            if(auto* a=vehicles.asset(verda_region,pickup)) {a->vehicle.home=a->position;a->vehicle.home_yaw=yaw;}
+    };
+    const auto park_ron_truck=[&](Vector3 at,float yaw) {park_pickup(campaign.ron_truck,at,yaw);};
+    // The skipper on the quay, turned to the sea until somebody comes near.
+    const auto place_skipper=[&] {
+        skipper={floor_at(opening.skipper),0,true};
+        skipper.yaw=facing(skipper.at,opening.ashore);
+        if(npcs.find_bot(skipper_bot)>=0) npcs.set_bot(skipper_bot,skipper.at,skipper.yaw,100,characters::NpcState::Idle);
+        else npcs.spawn_bot(skipper_bot,"character_03",skipper.at,skipper.yaw);
+    };
+    // The empty house up the hill, and the pickup beside it: the player's to use once they say yes.
+    const auto own_lodging=[&] {
+        if(!campaign.lodging || lodging_home<0 || lodging_home>=static_cast<int>(homes_for_sale.size())) return;
+        auto& owned=loot_session.economy().properties;
+        const auto& id=homes_for_sale[static_cast<std::size_t>(lodging_home)].id;
+        if(std::find(owned.begin(),owned.end(),id)!=owned.end()) return;
+        owned.push_back(id);loot_session.changed();
+        furnish_island();rebuild_signs();
+    };
+    // The shopkeeper, waiting in front of the shop, and the road there from the pickup.
+    const auto place_keeper=[&] {
+        const auto& village=world::county::village();
+        keeper={floor_at(village.at(3,6.8F)),0,true};
+        keeper.yaw=facing(keeper.at,village.at(-6,-2));
+        if(npcs.find_bot(keeper_bot)>=0) {npcs.set_bot_hidden(keeper_bot,false);npcs.set_bot(keeper_bot,keeper.at,keeper.yaw,100,characters::NpcState::Idle);}
+        else npcs.spawn_bot(keeper_bot,"character_05",keeper.at,keeper.yaw);
+    };
+    const auto find_long_road=[&] {
+        const int v=vehicles.find(campaign.loan_car);
+        if(v<0) return;
+        if(!road_graph) road_graph=std::make_unique<world::roads::RoadGraph>(verda_region);
+        auto points=road_graph->route(vehicles.vehicles()[static_cast<std::size_t>(v)].position,world::county::village().at(1,0)).points;
+        for(auto& p:points) p.y=world::terrain::TerrainHeight::sample(p.x,p.z);
+        long_road.set_road(std::move(points));
+    };
+    // The boxes are in the back: the pickup at the house, sound, wherever the last one ended up.
+    const auto ready_pickup=[&] {
+        const Vector3 bay=floor_at(opening.pickup);
+        const int v=vehicles.find(campaign.loan_car);
+        const auto* a=v>=0 ? vehicles.asset(verda_region,campaign.loan_car) : nullptr;
+        const bool sound=a && a->vehicle.health>0 && a->vehicle.engine>0;
+        if(!sound || Vector3Distance(a->position,bay)>300) park_pickup(campaign.loan_car,bay,opening.pickup_yaw);
+        if(auto* mine=vehicles.asset(verda_region,campaign.loan_car)) {
+            if(!sound) mine->vehicle.health=mine->vehicle.engine=100;
+            mine->vehicle.fuel=std::max(mine->vehicle.fuel,.6F);
+        }
+        vehicle_dirty=true;
     };
     const auto own_ron_house=[&] {
-        if(campaign.kicked_out) return;   // he showed the player the door
+        if(!campaign.room || campaign.kicked_out) return;   // not taken - or he showed the player the door
         if(ron_home<0 || ron_home>=static_cast<int>(homes_for_sale.size())) return;
         auto& owned=loot_session.economy().properties;
         const auto& id=homes_for_sale[static_cast<std::size_t>(ron_home)].id;
@@ -2342,10 +2429,10 @@ void Renderer::run() {
         if(!ron_house(spots)) return;
         place_ron(spots.ron,spots.ron_yaw);
         park_ron_truck(spots.truck,spots.truck_yaw);
-        if(move_player) {player.position=Vector3Add(spots.nephew,{0,1,0});player.yaw=spots.nephew_yaw*DEG2RAD;player.vertical_velocity=0;}
+        if(move_player) {player.position=Vector3Add(spots.guest,{0,1,0});player.yaw=spots.guest_yaw*DEG2RAD;player.vertical_velocity=0;}
     };
-    // Out of prison, your own come for you at the gate: Uncle Dario for La Verda Mano, a crew's
-    // driver for any other gang (Uncle Ron, for everyone else, is the story's own above). They wait
+    // Out of prison, your own come for you at the gate: Dario for La Verda Mano, a crew's
+    // driver for any other gang (Ron, for everyone else, is the story's own above). They wait
     // by the car; USE hears them out, and then they drive you to the gang's base.
     struct GatePickup {
         bool active{false};
@@ -2383,7 +2470,7 @@ void Renderer::run() {
         else npcs.spawn_bot(gate_pickup_bot,character_registry.find(outfit_body) ? outfit_body : "character_05",p.at,p.yaw);
         const Vector3 car_at=floor_at(prison_at(-4,-57));
         const float car_yaw=world::layout::prison_yaw+90;
-        // Uncle Dario comes in the Green Hand's GT - the one on the island, from outside the bar
+        // Dario comes in the Green Hand's GT - the one on the island, from outside the bar
         // (and back to its spot there after).
         p.car_home=false;
         if(dario) {
@@ -2407,27 +2494,26 @@ void Renderer::run() {
     };
     const auto place_story=[&](bool explicit_spawn,bool respawned) {
         using game::campaign::Stage;
-        if(story.stage()==Stage::Arrival) {
-            // Off the ship onto the quay at Porto Luma; Uncle Ron waiting by his truck.
-            const Vector3 nephew=floor_at({arrival_spot.x,world::layout::cargo_quay_height,arrival_spot.z});
-            const Vector3 ron=floor_at({ron_at_port.x,world::layout::cargo_quay_height,ron_at_port.z});
-            place_ron(ron,facing(ron,nephew));
-            park_ron_truck(floor_at({ron_truck_at_port.x,world::layout::cargo_quay_height,ron_truck_at_port.z}),270);   // (nose to the way out)
-            if(!explicit_spawn) {player.position=Vector3Add(nephew,{0,1,0});player.yaw=facing(nephew,ron)*DEG2RAD;}
-            interaction_message="Verda. Home again, after all those years in Eastern Europe";interaction_remaining=6;
-            return;
-        }
-        if(story.stage()==Stage::Free) own_ron_house();
+        place_skipper();
+        // The pickup (again, if the last one is at the bottom of the sea).
+        if(campaign.loan_car.empty() || vehicles.find(campaign.loan_car)<0) park_pickup(campaign.loan_car,floor_at(opening.pickup),opening.pickup_yaw);
+        if(story.stage()==Stage::Free) {own_ron_house();own_lodging();}
+        if(long_road.on()) place_keeper();
+        // Ron at home, on his own front path, whoever comes by.
         HouseSpots spots;
-        if(!ron_house(spots)) return;
-        place_ron(spots.ron,spots.ron_yaw);
-        if(story.stage()==Stage::HomeTalk) park_ron_truck(spots.truck,spots.truck_yaw);
-        else if(campaign.ron_truck.empty() || vehicles.find(campaign.ron_truck)<0) park_ron_truck(spots.truck,spots.truck_yaw);
+        const bool ron_in=ron_house(spots);
+        if(ron_in) {
+            place_ron(spots.ron,spots.ron_yaw);
+            if(campaign.ron_truck.empty() || vehicles.find(campaign.ron_truck)<0) park_ron_truck(spots.truck,spots.truck_yaw);
+        }
         if(explicit_spawn || respawned) return;
         if(story.stage()==Stage::Free && campaign.has_position) {
             player.position=Vector3Add(floor_at(campaign.position),{0,1,0});player.yaw=campaign.yaw*DEG2RAD;
+        } else if(story.stage()==Stage::Free && campaign.room && ron_in) {
+            player.position=Vector3Add(spots.guest,{0,1,0});player.yaw=spots.guest_yaw*DEG2RAD;
         } else {
-            player.position=Vector3Add(spots.nephew,{0,1,0});player.yaw=spots.nephew_yaw*DEG2RAD;
+            const Vector3 ashore=floor_at(opening.ashore);
+            player.position=Vector3Add(ashore,{0,1,0});player.yaw=facing(ashore,skipper.at)*DEG2RAD;
         }
     };
     // This slot's place in the story and where the player stands (the inventory and the rest with
@@ -2438,6 +2524,7 @@ void Renderer::run() {
         campaign.goals=chapters.done();
         campaign.goals.insert(campaign.goals.end(),life_ledger.done().begin(),life_ledger.done().end());
         campaign.street=street.done();
+        campaign.road=static_cast<int>(long_road.step());campaign.road_boxes=long_road.boxes();
         if(story.stage()==game::campaign::Stage::Free && player_health.alive()) {
             const auto* car=vehicles.driver();
             campaign.has_position=true;
@@ -2451,7 +2538,7 @@ void Renderer::run() {
             const float d=std::hypot(town.center.x-campaign.position.x,town.center.z-campaign.position.z);
             if(d<best) {best=d;campaign.place=town.id=="capital_verda" ? std::string("Verda City") : town.name;}
         }
-        if(!campaign.has_position) campaign.place=story.stage()==game::campaign::Stage::Arrival ? "Porto Luma" : "Verda City";
+        if(!campaign.has_position) campaign.place=opening.house ? "Fora Haveno" : "Porto Luma";
         const auto text=game::campaign::serialise(campaign);
         std::error_code made;
         std::filesystem::create_directories(std::filesystem::path(campaign_path).parent_path(),made);
@@ -2517,7 +2604,7 @@ void Renderer::run() {
         return Color{176,128,74,255};   // the ranching families: saddle brown
     };
     const auto player_gang=[&]{return career.state().side==game::career::Side::Gang ? career.state().gang : -1;};
-    // What each home the player bought cost (not Uncle Ron's, not Dario's flat, not the stash).
+    // What each home the player bought cost (not Ron's, not Dario's flat, not the stash).
     const auto home_prices=[&] {
         std::vector<std::int64_t> prices;
         const auto& wallet=loot_session.economy();
@@ -2529,7 +2616,7 @@ void Renderer::run() {
             if(id==game::economy::SkyPenthouse::property_id) {prices.push_back(game::economy::SkyPenthouse::price);continue;}
             for(std::size_t i=0;i<homes_for_sale.size();++i) {
                 if(homes_for_sale[i].id!=id) continue;
-                if(static_cast<int>(i)!=ron_home && static_cast<int>(i)!=dario_flat) prices.push_back(homes_for_sale[i].price);
+                if(static_cast<int>(i)!=ron_home && static_cast<int>(i)!=dario_flat && static_cast<int>(i)!=lodging_home) prices.push_back(homes_for_sale[i].price);
                 break;
             }
         }
@@ -2544,10 +2631,11 @@ void Renderer::run() {
         for(const auto& id:wallet.properties) {
             const bool given=(ron_home>=0 && ron_home<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(ron_home)].id==id) ||
                              (dario_flat>=0 && dario_flat<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(dario_flat)].id==id) ||
+                             (lodging_home>=0 && lodging_home<static_cast<int>(homes_for_sale.size()) && homes_for_sale[static_cast<std::size_t>(lodging_home)].id==id) ||
                              id==game::economy::Stash::property_id || id==world::home_garage::okcidenta.id;
             if(!given) ++p.homes;
         }
-        p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done;
+        p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done+(long_road.finished() ? 1 : 0);
         p.race_wins=campaign.race_wins;
         p.street=street.done();
         const auto side=career.state().side;
@@ -2556,6 +2644,7 @@ void Renderer::run() {
         p.rank=side==game::career::Side::Civilian ? 0 : career.rank();
         p.task_force=career.state().task_force;p.outposts=career.state().outposts_built;p.rig=career.state().rig_issued;
         if(const int gang=player_gang();gang>=0) {p.towns=territory.towns_of(gang);p.rules_island=territory.rules_island(gang);}
+        p.green_hand=player_gang()==0;p.met_ron=campaign.met_ron;p.room=campaign.room && !campaign.kicked_out;p.lodging=campaign.lodging;
         p.liberated=endgame.phase()==game::mafia::EndPhase::Free;
         // The rest, for the life ledger.
         p.pizza_grade=pizza.grade();p.pizza_streak=pizza.best_streak();p.pizza_parties=pizza.parties();
@@ -3035,7 +3124,7 @@ void Renderer::run() {
             game::GameMode::Home
         ) {
             // ESC on the home screen quits a PC game; a browser tab or a phone app is closed by its own controls.
-            if (can_quit_game && !lan_screen_open && !home_settings && IsKeyPressed(KEY_ESCAPE)) break;
+            if (can_quit_game && !lan_screen_open && !home_settings && !arrival.is_open() && !home_screen.slots_open() && IsKeyPressed(KEY_ESCAPE)) break;
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
             if(pause_menu.is_open() && !home_settings) pause_menu.close();
             input_system.update(screen_width, screen_height, true, true);
@@ -3095,10 +3184,33 @@ void Renderer::run() {
                 if(result==game::PauseMenu::Result::SettingsChanged) {apply_settings();store_settings();}
                 if(result==game::PauseMenu::Result::EditTouchLayout) pause_menu.set_status("Touch layout: edit it during play (MENU > SETTINGS)");
                 if(!pause_menu.is_open()) home_settings=false;
+#ifdef OUTLAND_RESCUE
+            } else if(arrival.is_open() && opening_film.clock.running()) {
+                if(IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) {
+                    opening_film.release();
+                    arrival.close();
+                } else opening_film.update(opening_film.input());
+#endif
+            } else if(arrival.is_open()) {
+                // A new game: who is coming home?
+                using Answer=game::campaign::ArrivalUI::Result;
+                const auto answer=arrival.update(screen_width,screen_height,IsWindowFocused());
+                if(answer!=Answer::None) arrival.close();
+                if(answer==Answer::Go) {newcomer=arrival.newcomer();selected=game::GameMode::Explore;home_screen.close_slots();}
+#ifdef OUTLAND_RESCUE
+                if(answer==Answer::Back) opening_film.release();
+#endif
             } else {
                 const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
                 if(home_screen.take_lan()) {lan_screen_open=true;lan.browse();}
+                if(home_screen.take_new()>0) {
+                    wardrobe_catalogue.build(character_registry);
+                    arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
+#ifdef OUTLAND_RESCUE
+                    opening_film.start(verda_region,floor_at(opening.skipper),floor_at(opening.ashore));
+#endif
+                }
                 if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
                 if(const int erase=home_screen.take_erase();erase>0) {
@@ -3134,6 +3246,38 @@ void Renderer::run() {
             if(selected!=game::GameMode::Home) lan_restart=false;
             BeginDrawing();
             if(lan_screen_open) lan_screen.draw(screen_width,screen_height,lan,lan_name);
+#ifdef OUTLAND_RESCUE
+            else if(arrival.is_open() && opening_film.clock.running()) {
+                const auto& lines=game::campaign::Story::waking_lines();
+                opening_film.draw(screen_width,screen_height,sign_renderer.font(),character_renderer,
+                                  lines[opening_film.clock.step==game::rescue::Step::Name ? 1 : 0].text);
+            }
+#endif
+            else if(arrival.is_open()) {
+                arrival.draw(screen_width,screen_height,sign_renderer.font());
+                // The figure, turning on the spot in the look picked: drawn straight into its frame (a
+                // viewport, in device pixels), as not every driver has an off-screen buffer to give.
+                const auto frame=game::campaign::ArrivalUI::figure_box(screen_width,screen_height);
+                const float device=static_cast<float>(GetRenderWidth())/static_cast<float>(std::max(1,screen_width));
+                Camera3D view{};
+                view.target={0,.94F,0};view.position={0,1.25F,4.1F};view.up={0,1,0};view.fovy=30;view.projection=CAMERA_PERSPECTIVE;
+                BeginMode3D(view);
+                rlViewport(static_cast<int>(frame.x*device),static_cast<int>((static_cast<float>(screen_height)-frame.y-frame.height)*device),
+                           static_cast<int>(frame.width*device),static_cast<int>(frame.height*device));
+                rlSetMatrixProjection(MatrixPerspective(view.fovy*DEG2RAD,frame.width/frame.height,.1,50));
+                DrawCylinder({0,-.06F,0},.52F,.55F,.05F,40,Color{44,54,46,255});
+                const auto* look=wardrobe_catalogue.look(arrival.newcomer().look);
+                character_renderer.set_player(look ? look->character : std::string());
+                character_renderer.draw_player({0,0,0},.35F*std::sin(static_cast<float>(GetTime())*.7F));
+                EndMode3D();
+                rlViewport(0,0,GetRenderWidth(),GetRenderHeight());
+            }
+            else if(newcomer && selected==game::GameMode::Explore) {
+                // WAKE UP: dark while the world loads, not the menu again.
+                ClearBackground(BLACK);
+                const float size=std::clamp(static_cast<float>(screen_height)/36,14.0F,30.0F);
+                DrawTextEx(sign_renderer.font(),"LOADING...",{static_cast<float>(screen_width)-size*7,static_cast<float>(screen_height)-size*2},size,1,Color{150,156,146,255});
+            }
             else {
                 home_screen.draw(screen_width,screen_height);
                 if(!home_screen.slots_open() && !home_settings && royale_loaded) draw_royale_home(screen_width,screen_height);
@@ -4115,29 +4259,41 @@ void Renderer::run() {
                         }
                 }
                 // The campaign: where this slot is in the story. A fresh slot starts on the quay at
-                // Porto Luma, just off the ship, with Uncle Ron waiting by his truck; a slot already
+                // Fora Haveno, just out of the sea, with the towboat's skipper; a slot already
                 // under way carries on where it was saved (or at a clinic's door, after dying).
-                story=game::campaign::Story{};campaign={};uncle_ron={};ron_home=-1;autosave_wait=autosave_every;autosave_note=0;
-                campaign_path.clear();
+                story=game::campaign::Story{};campaign={};uncle_ron={};skipper={};keeper={};long_road={};road_wait=0;road_graph.reset();ron_home=lodging_home=-1;autosave_wait=autosave_every;autosave_note=0;
+                campaign_path.clear();   // (the clothes they came in: set once the slot is read, below)
+                const auto new_life=std::exchange(newcomer,std::nullopt);
+                wardrobe_catalogue.build(character_registry);
                 if(game_mode==game::GameMode::Explore && !lan_match) {
                     const std::string loot=game::inventory::LootSave::profile_path(map_path,game_mode);
                     campaign_path=loot+".campaign";
                     bool known=false;
                     if(FileExists(campaign_path.c_str())) if(char* text=LoadFileText(campaign_path.c_str())) {known=game::campaign::parse(text,campaign);UnloadFileText(text);}
-                    if(!known) {campaign={};if(FileExists(loot.c_str()) || FileExists(career_path.c_str())) campaign.stage=game::campaign::Stage::Free;}   // a save from before the story
+                    if(!known) {campaign={};if(FileExists(loot.c_str()) || FileExists(career_path.c_str())) {campaign.stage=game::campaign::Stage::Free;campaign.room=campaign.met_ron=true;}}   // a save from before the story
 #ifdef OUTLAND_DEV_TOOLS
-                    // OUTLAND_DEV_STORY=port|home|skip: start the story on the quay, at Uncle Ron's, or skip it.
+                    // (skip: with the room at Ron's taken.)
+                    // OUTLAND_DEV_STORY=wreck|skip: start on the quay, or in free play.
                     if(const char* want=std::getenv("OUTLAND_DEV_STORY")) {
                         const std::string w=want;
-                        campaign.stage=w=="port" ? game::campaign::Stage::Arrival : w=="home" ? game::campaign::Stage::HomeTalk : game::campaign::Stage::Free;
+                        campaign.stage=w=="wreck" ? game::campaign::Stage::Arrival : game::campaign::Stage::Free;
+                        if(campaign.stage==game::campaign::Stage::Free) campaign.room=campaign.met_ron=true;
                     }
 #endif
+                    if(!known && new_life) {campaign.name=new_life->name;campaign.look=new_life->look;}
+                    wardrobe_catalogue.build(character_registry,campaign.look);
                     story.start(campaign.stage);
-                    // Just off the ship, or at the family's: the gun stays in the bag until the story lets go.
+                    story.set_player(game::campaign::given_name(campaign.name));
+                    story.set_guest(campaign.room,campaign.lodging);
+#ifdef OUTLAND_RESCUE
+                    if(!known && new_life) {
+                        game::rescue::resume(opening_film.clock,story);
+                        film_cover=story.line() ? 4.5F : 0;
+                    } else film_cover=0;
+                    opening_film.release();
+#endif
+                    // Just out of the sea: the gun stays in the bag until the story lets go.
                     if(story.stage()!=game::campaign::Stage::Free) weapons.holster();
-                    // Stella Maris waits alongside for a new arrival; mid-way through the first day she is gone.
-                    ship_held=story.stage()==game::campaign::Stage::Arrival;
-                    ship_sailed=!ship_held && story.stage()!=game::campaign::Stage::Free ? island_life.clock().minutes-world::harbour::passage-1 : -1;
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
                     {
                         std::vector<std::string> chapter_goals;
@@ -4146,6 +4302,7 @@ void Renderer::run() {
                         life_ledger=game::campaign::Life{};life_ledger.restore(campaign.goals);
                     }
                     street.set_done(campaign.street);
+                    if(opening.house) long_road.restore(campaign.road,campaign.road_boxes);
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_CHAPTERS=N: chapters before N closed; N+ : and N's goals met (it closes at once).
                     if(const char* want=std::getenv("OUTLAND_DEV_CHAPTERS");want && *want) {
@@ -4165,10 +4322,16 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
                     if(const char* soon=std::getenv("OUTLAND_DEV_PHONE"); soon && *soon=='1') phone.ring_in(5);   // dev: a call within seconds
 #endif
-                    // Uncle Ron's house: the first house in Okcidenta Verda on the list (not for sale - it's his).
+                    // Ron's house: the first house in Okcidenta Verda on the list (not for sale - it's his).
                     for(std::size_t i=0;i<homes_for_sale.size();++i) if(homes_for_sale[i].house) {ron_home=static_cast<int>(i);break;}
-                    if(ron_home>=0) {auto& home=homes_for_sale[static_cast<std::size_t>(ron_home)];home.name="Uncle Ron's house";home.price=0;}
-                    // Uncle Dario's flat for family: the nearest Main Street building to the Green Hand's bar
+                    if(ron_home>=0) {auto& home=homes_for_sale[static_cast<std::size_t>(ron_home)];home.name="Ron's house";home.price=0;}
+#ifdef OUTLAND_FORA_HAVENO
+                    // The skipper's empty house (nobody's listing either).
+                    homes_for_sale.push_back(game::fora_haveno::lodging());
+                    lodging_home=static_cast<int>(homes_for_sale.size())-1;
+#endif
+                    furnish_island();
+                    // The Green Hand's flat for a recruit: the nearest Main Street building to the Green Hand's bar
                     // that is nobody's shop, pub or listing.
                     dario_flat=-1;
                     if(const auto* bar=mafio.casino();bar && bar->gang==0) {
@@ -4186,19 +4349,20 @@ void Renderer::run() {
                         }
                         if(best) {
                             game::economy::Listing flat;
-                            flat.building=best->id;flat.id="home_"+best->id;flat.name="Green Hand flat (Uncle Dario's)";
+                            flat.building=best->id;flat.id="home_"+best->id;flat.name="Green Hand flat";
                             flat.centre=best->position;flat.yaw=best->rotation_y;flat.size=best->size;flat.house=false;flat.price=0;
                             flat.board=flat.centre;
                             homes_for_sale.push_back(flat);
                             dario_flat=static_cast<int>(homes_for_sale.size())-1;
                             const auto freed=game::economy::vacate(verda_region,{flat});
                             vacated_homes.insert(vacated_homes.end(),freed.begin(),freed.end());
-                            // A member of the family already: the keys are his.
+                            // A member already: the keys are theirs.
                             if(career.in_gang(0)) own_dario_flat();
                             else if(game::economy::owns(loot_session.economy(),flat)) furnish_island();
                         }
                     }
                     place_story(explicit_spawn,respawn_at_hospital);
+                    if(!known && new_life) save_campaign(false);   // who they are, from the first step
                 }
                 respawn_at_hospital=false;
                 mode_session.start(game_mode,static_cast<int>(br_bots.bots().size()),home_screen.bot_level());
@@ -4564,6 +4728,12 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && dev_lab.tools_open())input_system.cancel_controls();
 #endif
         if((!player_health.alive() || mode_session.terminal()) && !creator_active) input_system.player()={};
+#ifdef OUTLAND_RESCUE
+        if(film_cover>0) {
+            film_cover-=std::min(GetFrameTime(),.1F);   // (the frame after a load can take seconds)
+            if(film_cover>1) input_system.player()={};
+        }
+#endif
         {
             // Mouse look: the pointer is captured while playing and freed for every menu and panel.
             bool dev_ui=false;
@@ -5031,17 +5201,20 @@ void Renderer::run() {
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table && !vehicles.driver() &&
            game_mode==game::GameMode::Explore && !career_path.empty() && player_health.alive()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
-            const auto ron_truck_near=[&]{
-                const int v=campaign.ron_truck.empty() ? -1 : vehicles.find(campaign.ron_truck);
-                return v>=0 && Vector3Distance(vehicles.vehicles()[static_cast<std::size_t>(v)].position,feet)<5.5F;
-            };
             if(!campaign_path.empty() && story.talking() && (story.stage()!=game::campaign::Stage::Free || story.saying())) {
                 story.talk();input_system.player().interact=false;   // the next line
-            } else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck &&
-                      (ron_truck_near() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) {
-                story.board();input_system.player().interact=false;  // off home with Uncle Ron
-            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range && story.stage()!=game::campaign::Stage::Ride) {
+            } else if(!campaign_path.empty() && skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) {
+                // Once the player has the house: the skipper's favour, and a word when it is done.
+                const bool settled=opening.house && campaign.lodging && story.stage()==game::campaign::Stage::Free && !story.talking();
+                if(settled && long_road.step()==game::campaign::LongRoad::Step::Open) story.tell(long_road.asking(),game::campaign::Who::Skipper,true);
+                else if(settled && long_road.step()==game::campaign::LongRoad::Step::Paid) story.tell(game::campaign::LongRoad::thanks(),game::campaign::Who::Skipper);
+                else story.talk(game::campaign::Who::Skipper);
+                input_system.player().interact=false;
+            } else if(!campaign_path.empty() && keeper.placed && long_road.step()==game::campaign::LongRoad::Step::There && Vector3Distance(feet,keeper.at)<ron_talk_range) {
+                story.tell(long_road.handing_over(),game::campaign::Who::Shopkeeper);input_system.player().interact=false;
+            } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range && !story.intro()) {
                 // He has something to say about the road the player took; otherwise a word.
+                campaign.met_ron=true;
                 if(!ron_pending.empty() && story.say(ron_pending,ron_pending_home)) {ron_pending.clear();ron_pending_home=false;}
                 else story.talk();
                 input_system.player().interact=false;
@@ -5366,13 +5539,14 @@ void Renderer::run() {
                     for(int k=0;k<4;++k) npcs.despawn_bot(race_bot+k);
                 }
             }
-            // Uncle Ron and Uncle Dario ring now and then (the campaign, in free play) - about the
+            // Ron and Dario ring now and then (the campaign, in free play) - about the
             // island's goings-on, so only on AUTO messages, and only once the player has played a
-            // while (or sooner once they're in the family business, the badge or the brotherhood).
+            // while (or sooner once they've joined a gang, the Policio or the brotherhood).
             const bool phone_on=settings.news==game::GameSettings::News::Auto &&
                 (stats.hours_played()>=game::GameSettings::news_after_hours || career.state().side!=game::career::Side::Civilian);
             if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free && phone_on) {
                 game::campaign::PhoneContext pc;
+                pc.name=game::campaign::given_name(campaign.name);pc.met_ron=campaign.met_ron;
                 pc.played=campaign.played;pc.hour=hour;pc.saturday=saturday;pc.sunday=sunday;
                 pc.cop=career.on_duty();
                 pc.gang=career.state().side==game::career::Side::Gang;
@@ -5605,17 +5779,19 @@ void Renderer::run() {
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
                 here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
-                    (!campaign_path.empty() && (story.talking() || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
+                    (!campaign_path.empty() && (story.talking() || (keeper.placed && long_road.step()==game::campaign::LongRoad::Step::There && Vector3Distance(feet,keeper.at)<ron_talk_range) || (skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
                     (gate_pickup.active && Vector3Distance(feet,gate_pickup.at)<4.5F) ||
                     (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet) || at_drain(feet) || at_hamper(feet) || escape_route>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
-                    if(!campaign_path.empty() && story.talking() && story.stage()!=game::campaign::Stage::Free) store_prompt="E - Continue";
-                    else if(!campaign_path.empty() && story.stage()==game::campaign::Stage::ToTruck && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range)
-                        store_prompt="E - Ride home with Uncle Ron";
-                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range) store_prompt="E - Talk to Uncle Ron";
+                    if(!campaign_path.empty() && story.room_offered()) store_prompt=story.speaking()==game::campaign::Who::Skipper ? "E - Take the house and the pickup" : "E - Take the room";
+                    else if(!campaign_path.empty() && story.asked()) store_prompt="E - Take the job";
+                    else if(!campaign_path.empty() && story.talking()) store_prompt="E - Continue";
+                    else if(!campaign_path.empty() && keeper.placed && long_road.step()==game::campaign::LongRoad::Step::There && Vector3Distance(feet,keeper.at)<ron_talk_range) store_prompt="E - Hand over the fish";
+                    else if(!campaign_path.empty() && skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) store_prompt="E - Talk to the skipper";
+                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range) store_prompt="E - Talk to Ron";
                     else if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) store_prompt="E - Change his wheel";
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";
@@ -5685,14 +5861,14 @@ void Renderer::run() {
                     const bool dario=talk_crew>=0 && !campaign_path.empty() && mafio.casino()==&mafio.crews()[static_cast<std::size_t>(talk_crew)] && gang_of()==0;
                     switch(talk_with) {
                     case TalkWith::OwnBoss:
-                        title=gang_name(gang_of());subtitle=dario ? "Uncle Dario" : "The boss";
+                        title=gang_name(gang_of());subtitle=dario ? "Dario" : "The boss";
                         rows.push_back({"Talk","hear what he has to say",""});
                         rows.push_back({"Leave the gang","walk away - your crew goes home (you'll be asked to be sure)",""});
                         if(career.own_show()) rows.push_back({"Ask for work",career.job().kind!=game::career::JobKind::None ? "finish the job you've got first" :
                                                               "you run your own show - the boss's jobs when you want them","",career.job().kind==game::career::JobKind::None});
                         break;
                     case TalkWith::GangBoss:
-                        title=gang_name(gang_of());subtitle=dario ? "Uncle Dario - family first" : "The boss looks you over";
+                        title=gang_name(gang_of());subtitle=dario ? "Dario - looks you over" : "The boss looks you over";
                         rows.push_back({"Join "+gang_name(gang_of()),"run with the crew: the boss's jobs, respect, a cut - and the gang's enemies",""});
                         rows.push_back({"Talk","hear what he has to say",""});
                         break;
@@ -5794,12 +5970,12 @@ void Renderer::run() {
                         switch(talk_with) {
                         case TalkWith::OwnBoss:
                             if(act.chosen==0) {
-                                chief_line=std::string(dario ? "Uncle Dario: " : "Boss: ")+game::career::Career::boss_talk(gang,true,island_ruled,occupied,boss_talks++);
+                                chief_line=std::string(dario ? "Dario: " : "Boss: ")+game::career::Career::boss_talk(gang,true,island_ruled,occupied,boss_talks++);
                                 chief_line_time=9;done();
                             } else if(act.chosen==2) {
                                 std::string why;
                                 if(career.ask_for_work(why)) {
-                                    chief_line=std::string(dario ? "Uncle Dario: " : "Boss: ")+(gang==0 ? "\"Good. Go put in work - La Manos don't do down time. The word's coming.\"" :
+                                    chief_line=std::string(dario ? "Dario: " : "Boss: ")+(gang==0 ? "\"Good. Go put in work - La Manos don't do down time. The word's coming.\"" :
                                                                                                          "\"Good. Go put in work - nobody here does down time. The word's coming.\"");
                                     chief_line_time=8;done();
                                 } else gear_menu.set_status(why);
@@ -5814,13 +5990,13 @@ void Renderer::run() {
                                     loot_session.edit_inventory().add(item_registry,"spray_paint",4);loot_session.changed();   // cans to mark your turf
                                     island_ruled=territory.rules_island(gang);
                                     if(gang==0 && own_dario_flat()) {
-                                        chief_line="Uncle Dario: \"Welcome to the family, nevo. Here - the keys to a flat just down from the bar. Your hideout. "
-                                                   "Ron doesn't need to know everything.\"";chief_line_time=9;
+                                        chief_line="Dario: \"Welcome to the Hand. Here - the keys to a flat just down from the bar. Your hideout. "
+                                                   "You chose this. Remember that you chose it.\"";chief_line_time=9;
                                     } else {chief_line="You run with "+name+" now - the boss will have work for you";chief_line_time=5;}
                                     done();
                                 } else gear_menu.set_status(why);
                             } else {
-                                chief_line=std::string(dario ? "Uncle Dario: " : "Boss of "+gang_name(gang)+": ")+game::career::Career::boss_talk(gang,false,false,occupied,boss_talks++);
+                                chief_line=std::string(dario ? "Dario: " : "Boss of "+gang_name(gang)+": ")+game::career::Career::boss_talk(gang,false,false,occupied,boss_talks++);
                                 chief_line_time=9;done();
                             }
                             break;
@@ -7998,7 +8174,7 @@ void Renderer::run() {
             home_here=nullptr;
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver())
                 for(const auto& home:homes_for_sale) if(game::economy::inside(home,loot_feet)) {home_here=&home;break;}
-            // Uncle Ron's house, before he has handed it over, is just his.
+            // Ron's house, before he has handed it over, is just his.
             if(home_here && home_here->price<=0 && !game::economy::owns(loot_session.economy(),*home_here)) home_here=nullptr;
             if(home_here && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open && !home_used) {
                 const bool owned=game::economy::owns(loot_session.economy(),*home_here);
@@ -9587,7 +9763,7 @@ void Renderer::run() {
                     career.released();
                     contraband.released();   // nothing but cigarettes leaves with you
                     interaction_message=career.message();interaction_remaining=5;
-                    // Someone at the gate: your gang (Uncle Dario for La Verda Mano), or else Uncle Ron -
+                    // Someone at the gate: your gang (Dario for La Verda Mano), or else Ron -
                     // every time.
                     const bool in_gang=career.state().side==game::career::Side::Gang && career.state().gang>=0;
                     const bool campaign_free=!campaign_path.empty() && story.stage()==game::campaign::Stage::Free;
@@ -9595,17 +9771,17 @@ void Renderer::run() {
                         const int g=career.state().gang;
                         const bool dario=g==0 && !campaign_path.empty();
                         start_gate_pickup(g,dario,out);
-                        interaction_message=dario ? std::string("Uncle Dario is waiting at the gate") :
+                        interaction_message=dario ? std::string("Dario is waiting at the gate") :
                             std::string(game::mafia::gangs[static_cast<std::size_t>(std::clamp(g,0,4))].name)+"'s car is waiting at the gate";
                         interaction_remaining=4;
-                        // Uncle Ron hears who collected the player: the ultimatum (if he hasn't put it already).
-                        if(campaign_free && !campaign.ultimatum && !campaign.kicked_out) {
+                        // Ron hears who collected the player: the ultimatum (if he hasn't put it already).
+                        if(campaign_free && campaign.room && !campaign.ultimatum && !campaign.kicked_out) {
                             campaign.ultimatum=true;campaign.ultimatum_left=game::campaign::Story::ultimatum_seconds;
                             const auto& lines=game::campaign::Story::ultimatum_lines();
                             if(!ron_pending_home) ron_pending.assign(lines.begin(),lines.end());
-                            chief_line="Uncle Ron (phone): \"They told me who came to the gate for you. Come home. We need to talk.\"";chief_line_time=8;
+                            chief_line="Ron (phone): \"They told me who came to the gate for you. Come home. We need to talk.\"";chief_line_time=8;
                         }
-                    } else if(campaign_free) {
+                    } else if(campaign_free && campaign.met_ron) {   // (nobody comes for somebody he never met)
                         const bool again=campaign.picked_up;
                         campaign.picked_up=true;
                         const Vector3 ron=floor_at(prison_at(2.2F,-53));
@@ -9613,7 +9789,7 @@ void Renderer::run() {
                         park_ron_truck(floor_at(prison_at(-4,-57)),world::layout::prison_yaw+90);
                         const auto& pickup=game::campaign::Story::pickup_lines(again);
                         ron_pending.assign(pickup.begin(),pickup.end());ron_pending_home=true;
-                        interaction_message="Uncle Ron is waiting at the gate";interaction_remaining=4;
+                        interaction_message="Ron is waiting at the gate";interaction_remaining=4;
                     }
                 } else if(booking.stage!=4 && (!inside_prison(feet) || vehicles.driver() || (in_shu && Vector3Distance(feet,prison_cell(true))>3.4F))) {
                     Vector3 exit{};
@@ -9846,7 +10022,7 @@ void Renderer::run() {
                                 }
                                 vehicles.place(verda_region,gate_pickup.car,floor_at(spot),facing(spot,Vector3Add(spot,along)));vehicle_dirty=true;
                             }
-                            interaction_message=(gate_pickup.dario ? std::string("Uncle Dario") : std::string("The crew"))+" drops you at "+gate_pickup.place;
+                            interaction_message=(gate_pickup.dario ? std::string("Dario") : std::string("The crew"))+" drops you at "+gate_pickup.place;
                             interaction_remaining=5;
                         }
                         end_gate_pickup();
@@ -10270,30 +10446,30 @@ void Renderer::run() {
                             npcs.set_bot(society_bot+k,{at.x,world::physics::WorldCollision::ground_height({at.x,top,at.z},top,verda_region),at.z},society.yaw,100,characters::NpcState::Idle);
                         }
                     }
-                    // The campaign: the story moves on (the drive home, the house handed over), Uncle Ron
+                    // The campaign: the story moves on (the drive home, the house handed over), Ron
                     // turns to the player when he's close, and the game saves itself now and then.
                     if(!campaign_path.empty()) {
                         campaign.played+=dt;
-                        // Uncle Ron and the road the player takes.
+                        // Ron and the road the player takes.
                         if(story.stage()==game::campaign::Stage::Free) {
                             using game::campaign::Path;
                             const Path path=career.on_duty() ? Path::Cop : career.state().side==game::career::Side::Gang ? Path::Gang :
                                             trucking.hired() ? Path::Trucker : Path::None;
                             const auto react=[&](bool& heard,Path p,const char* phone) {
-                                if(path!=p || heard) return;
+                                if(path!=p || heard || !campaign.met_ron) return;
                                 heard=true;
                                 const auto& lines=game::campaign::Story::reaction_lines(p);
                                 if(!ron_pending_home) ron_pending.assign(lines.begin(),lines.end());
-                                chief_line=std::string("Uncle Ron (phone): ")+phone;chief_line_time=7;
+                                chief_line=std::string("Ron (phone): ")+phone;chief_line_time=7;
                             };
-                            react(campaign.heard_trucker,Path::Trucker,"\"Verda Transporto? Come home - I want to hear everything!\"");
-                            react(campaign.heard_cop,Path::Cop,"\"THE POLICIO?! Come home this minute, I have to see you!\"");
-                            react(campaign.heard_gang,Path::Gang,"\"...Dario called. Come home. We need to talk.\"");
+                            react(campaign.heard_trucker,Path::Trucker,"\"Verda Transporto? Come by - I want to hear everything!\"");
+                            react(campaign.heard_cop,Path::Cop,"\"THE POLICIO?! Come by the house, I have to see you!\"");
+                            react(campaign.heard_gang,Path::Gang,"\"...I heard whose company you keep. Come by, if you want to talk.\"");
                             // The ultimatum: out of the gang in time, or out of his house.
                             if(campaign.ultimatum && !campaign.kicked_out) {
                                 if(path!=Path::Gang) {
                                     campaign.ultimatum=false;
-                                    chief_line="Uncle Ron (phone): \"You left them? ...Thank you, nevo. Thank you.\"";chief_line_time=7;
+                                    chief_line=game::campaign::address("Ron (phone): \"You left them? ...Thank you, {name}. Thank you.\"",game::campaign::given_name(campaign.name));chief_line_time=7;
                                 } else if((campaign.ultimatum_left-=dt)<=0) {
                                     campaign.ultimatum=false;campaign.kicked_out=true;
                                     if(ron_home>=0 && ron_home<static_cast<int>(homes_for_sale.size())) {
@@ -10303,7 +10479,7 @@ void Renderer::run() {
                                     }
                                     const auto& lines=game::campaign::Story::kicked_out_lines();
                                     if(!ron_pending_home) ron_pending.assign(lines.begin(),lines.end());
-                                    chief_line="Uncle Ron (phone): \"I warned you. Don't come home.\"";chief_line_time=8;
+                                    chief_line="Ron (phone): \"I warned you. Don't come home.\"";chief_line_time=8;
                                 }
                             }
                             // Shown the door, then out of the gang for good: he takes the player back.
@@ -10312,7 +10488,7 @@ void Renderer::run() {
                                 own_ron_house();
                                 const auto& lines=game::campaign::Story::welcome_back_lines();
                                 if(!ron_pending_home) ron_pending.assign(lines.begin(),lines.end());
-                                chief_line="Uncle Ron (phone): \"You're out of it? Come home, nevo.\"";chief_line_time=7;
+                                chief_line=game::campaign::address("Ron (phone): \"You're out of it? Come home, {name}.\"",game::campaign::given_name(campaign.name));chief_line_time=7;
                             }
                             story.set_mood(path,campaign.kicked_out);
                         }
@@ -10321,33 +10497,106 @@ void Renderer::run() {
                             ron_pending.clear();ron_pending_home=false;ron_home_now(false);
                         }
                         // Walked off mid-word (or drove away): the talk is over.
-                        if(story.stage()==game::campaign::Stage::Free && story.line() &&
-                           (!uncle_ron.placed || Vector3Distance(uncle_ron.at,{player.position.x,player.position.y-1,player.position.z})>(story.saying() ? 12.0F : ron_talk_range+2)))
-                            story.hush();
+                        if(story.stage()==game::campaign::Stage::Free && story.line()) {
+                            const auto who=story.speaking();
+                            const bool to_skipper=who==game::campaign::Who::Skipper,to_keeper=who==game::campaign::Who::Shopkeeper;
+                            if(!(to_keeper ? keeper.placed : to_skipper ? skipper.placed : uncle_ron.placed) || Vector3Distance(to_keeper ? keeper.at : to_skipper ? skipper.at : uncle_ron.at,feet)>(story.saying() ? 12.0F : ron_talk_range+2))
+                                story.hush();
+                        }
+                        // Off the quay without a word: no house, no pickup, nothing owed. (The offer stands.)
+                        if(skipper.placed && player_health.alive() && Vector3Distance(skipper.at,player.position)>walk_away_range && story.walk_away()) {
+                            interaction_message="On your own way. Verda is all yours to find";interaction_remaining=7;
+                        }
                         story.update(dt);
                         if(story.take_teleport()) ron_home_now(true);
                         if(story.take_home_given()) {
+                            campaign.room=campaign.met_ron=true;
                             own_ron_house();
-                            interaction_message="Uncle Ron's house is your home now - Okcidenta Verda, Verda City";interaction_remaining=6;
+                            interaction_message="You have a room at Ron's now - Okcidenta Verda, Verda City";interaction_remaining=6;
                         }
+                        if(story.take_lodging()) {
+                            campaign.lodging=true;
+                            own_lodging();
+                            if(const int v=vehicles.find(campaign.loan_car);v>=0) map_screen.set_pin(vehicles.vehicles()[static_cast<std::size_t>(v)].position);
+                            interaction_message=opening.house ? "The house up the hill is yours to use, and the pickup beside it (marked on your map)" :
+                                                                "The pickup is yours to use (marked on your map)";
+                            interaction_remaining=8;
+                        }
+                        if(skipper.placed) npcs.set_bot(skipper_bot,skipper.at,Vector3Distance(feet,skipper.at)<9 ? facing(skipper.at,feet) : skipper.yaw,100,characters::NpcState::Idle);
                         if(uncle_ron.placed) {
                             const float near=Vector3Distance(feet,uncle_ron.at);
-                            const float yaw=near<7 && story.stage()!=game::campaign::Stage::Ride ? facing(uncle_ron.at,feet) : uncle_ron.yaw;
+                            const float yaw=near<7 ? facing(uncle_ron.at,feet) : uncle_ron.yaw;
                             npcs.set_bot(uncle_ron_bot,uncle_ron.at,yaw,100,characters::NpcState::Idle);
                         }
+                        // The first mission: a yes on the quay, the drive, the shop.
+                        bool road_moved=false;
+                        {
+                            using Step=game::campaign::LongRoad::Step;
+                            const auto name=game::campaign::given_name(campaign.name);
+#ifdef OUTLAND_DEV_TOOLS
+                            // OUTLAND_DEV_ROAD=metres: on the job, the pickup that far along the road and the player beside it.
+                            if(const char* want=std::getenv("OUTLAND_DEV_ROAD");want && *want && long_road.step()==Step::Open && !story.intro()) {
+                                campaign.lodging=true;own_lodging();story.set_guest(campaign.room,true);
+                                ready_pickup();long_road.accept();place_keeper();find_long_road();
+                                const auto road=long_road.ahead();
+                                float left=static_cast<float>(std::atof(want));
+                                std::size_t i=0;
+                                for(;i+2<road.size() && left>0;++i) left-=Vector3Distance(road[i],road[i+1]);
+                                if(i>0) {
+                                    const float yaw=facing(road[i],road[i+1]);
+                                    vehicles.place(verda_region,campaign.loan_car,floor_at(road[i]),yaw);
+                                    const Vector3 beside{road[i].x+2.6F*std::cos(yaw*DEG2RAD),road[i].y,road[i].z-2.6F*std::sin(yaw*DEG2RAD)};
+                                    player.position=Vector3Add(floor_at(beside),{0,1,0});player.yaw=yaw*DEG2RAD;
+                                    find_long_road();
+                                }
+                            }
+#endif
+                            if(story.take_told()) {
+                                if(long_road.step()==Step::Open) {
+                                    ready_pickup();long_road.accept();place_keeper();find_long_road();
+                                } else if(long_road.step()==Step::There) {
+                                    const int pay=long_road.pay();
+                                    long_road.hand_over();
+                                    loot_session.economy().money+=pay;loot_session.changed();gun_audio.kill_confirm();
+                                    interaction_message=TextFormat("La longa vojo: %d kr. Verda is open: tap anywhere on the map to set your own way",pay);interaction_remaining=10;
+                                } else if(long_road.step()==Step::Paid) {long_road.thanked();road_moved=true;}
+                            }
+                            if(long_road.on()) {
+                                const int v=vehicles.find(campaign.loan_car);
+                                const auto* a=v>=0 ? vehicles.asset(verda_region,campaign.loan_car) : nullptr;
+                                game::campaign::LongRoad::Frame f;
+                                f.dt=dt;f.feet=feet;f.shop=keeper.at;f.map_open=map_screen.is_open();
+                                f.sound=a && a->vehicle.health>0;
+                                if(a) {
+                                    const auto& car=vehicles.vehicles()[static_cast<std::size_t>(v)];
+                                    f.pickup=car.position;f.speed=car.speed;f.health=a->vehicle.health;
+                                    f.driving=vehicles.driver() && vehicles.driver()->id==campaign.loan_car;
+                                }
+                                const auto news=long_road.update(f);road_moved|=news.moved_on;
+                                if(!news.phone.empty()) {
+                                    chief_line=game::campaign::address(news.phone,name);chief_line_time=9;
+                                    if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
+                                }
+                                if(news.box_lost) {interaction_message=TextFormat("A box went over the side: %d left. Easy on the bumps",long_road.boxes());interaction_remaining=5;}
+                                if(news.lost) {chief_line=game::campaign::address("Skipper (phone): \"Never mind the fish, {name}. Are you in one piece? Come and see me on the quay, we'll try again.\"",name);chief_line_time=9;}
+                                // Off the line for good: the way from here.
+                                if((road_wait-=dt)<=0) {road_wait=4;if(!long_road.has_road() || long_road.off_road()) find_long_road();}
+                            } else road_moved|=long_road.update({}).moved_on;
+                            if(keeper.placed) npcs.set_bot(keeper_bot,keeper.at,Vector3Distance(feet,keeper.at)<9 ? facing(keeper.at,feet) : keeper.yaw,100,characters::NpcState::Idle);
+                        }
                         autosave_note=std::max(0.0F,autosave_note-dt);
-                        const bool moved_on=story.take_changed();
+                        const bool story_moved=story.take_changed(),moved_on=story_moved || road_moved;
                         if(moved_on || (story.stage()==game::campaign::Stage::Free && player_health.alive() && (autosave_wait-=dt)<=0)) {
                             autosave_wait=autosave_every;
                             if(save_campaign(true)) autosave_note=2.5F;
                         }
                         // The chapters: where the player stands, once a second. A goal met shows for
-                        // a moment; a chapter closed pays out, has the family ring with a word, and
+                        // a moment; a chapter closed pays out, has somebody ring with a word, and
                         // opens the next.
                         // (A step at most a tenth of a second: the frame after a load can take seconds.)
                         const float shown=std::min(dt,.1F);
                         chapter_banner=std::max(0.0F,chapter_banner-shown);goal_toast_time=std::max(0.0F,goal_toast_time-shown);chapter_show=std::max(0.0F,chapter_show-shown);
-                        if(moved_on && story.stage()==game::campaign::Stage::Free) {chapter_show=8;chapter_full=false;}   // the story's done: the first chapter's goals
+                        if(story_moved && story.stage()==game::campaign::Stage::Free) {chapter_show=8;chapter_full=false;}   // the story's done: the first chapter's goals
                         // P: the chapter's goals again, for a few seconds.
                         if(IsWindowFocused() && !pause_menu.is_open() && !map_screen.is_open() && !inventory_open && !creator_active && IsKeyPressed(KEY_P)) {
                             // P toggles the whole chapter (8 s); again hides it.
@@ -10370,7 +10619,7 @@ void Renderer::run() {
                             }
                             if(!news.goals_done.empty() || news.chapter_done>0) save_campaign(news.chapter_done>0);
                             // The life ledger: a career milestone met pays out (once); a new stage of
-                            // life gets a word from Uncle Ron.
+                            // life gets a word from Ron.
                             const auto progress=chapter_progress();
                             const auto life_news=life_ledger.update(progress);
                             if(!life_news.reached.empty()) {
@@ -10387,7 +10636,7 @@ void Renderer::run() {
                                 goal_toast_time=5;
                             }
                             if(life_news.stage_up>0) {
-                                chief_line=std::string("Uncle Ron: \"")+life_news.word+"\"  - LIFE: "+game::campaign::life_stages[life_news.stage_up].name;
+                                chief_line=(campaign.met_ron ? std::string("Ron: \"")+life_news.word+"\"  - LIFE: " : std::string("YOUR LIFE: "))+game::campaign::life_stages[life_news.stage_up].name;
                                 chief_line_time=10;
                                 if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
                             }
@@ -12161,7 +12410,7 @@ void Renderer::run() {
                 if(asset && type && asset->vehicle.mods[9]<2) {
                     const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
                     const bool uniform=game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
-                    character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
+                    character_renderer.set_player(uniform ? uniform_body(look) : look ? look->character : std::string());
                     characters::BodyPose body;body.seated=true;
                     body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
                     if(type->two_wheeled()) {
@@ -12217,6 +12466,18 @@ void Renderer::run() {
             }
         }
         vehicle_renderer.draw(vehicles,verda_region,camera.position);
+        // The first mission's fish: the boxes that are left, in the back of the pickup.
+        if(long_road.loaded())
+            if(const int v=vehicles.find(campaign.loan_car);v>=0)
+                if(const auto& car=vehicles.vehicles()[static_cast<std::size_t>(v)];Vector3DistanceSqr(car.position,camera.position)<150*150)
+                    if(Model* box=get_world_asset_model("assets/verda/fishing/cool_box.glb",character_registry)) {
+                        rlPushMatrix();
+                        rlTranslatef(car.position.x,car.position.y,car.position.z);
+                        rlRotatef(car.yaw,0,1,0);rlRotatef(-car.pitch,1,0,0);rlRotatef(car.roll,0,0,1);
+                        for(int k=0;k<long_road.boxes();++k)
+                            DrawModelEx(*box,{k%2 ? .36F : -.36F,.86F,-.95F-.52F*static_cast<float>(k/2)},{0,1,0},static_cast<float>((k*37)%9-4),{1.25F,1.1F,1.25F},WHITE);
+                        rlPopMatrix();
+                    }
         // The big rigs' trailers, hitched to their tractors.
         for(const auto& trailer:freight.trailers()) {
             if(Vector3DistanceSqr(trailer.centre,camera.position)>320*320) continue;
@@ -12358,13 +12619,9 @@ void Renderer::run() {
             for(const auto& cow:ranches.cattle_quay().pen) draw_cow(cow);
         }
         // Stella Maris (world::harbour): where her timetable has her - alongside with her brow and the
-        // cattle gangway down, coming or going, or away at sea. The opening holds her alongside until
-        // the player meets Uncle Ron; then she sails.
+        // cattle gangway down, coming or going, or away at sea.
         if(verda_region.coastal_layout()) {
-            const bool hold=game_mode==game::GameMode::Explore && !lan_match && story.stage()==game::campaign::Stage::Arrival;
-            if(ship_held && !hold && ship_sailed<0) ship_sailed=island_life.clock().minutes;
-            ship_held=hold;
-            const auto pose=world::harbour::at(island_life.clock().minutes,ship_sailed,hold);
+            const auto pose=world::harbour::at(island_life.clock().minutes);
 #ifdef OUTLAND_LUMA_PORT
             terminal.update(match_time,pose.alongside,game::luma::service(trucking.job(),freight));
 #endif
@@ -12807,7 +13064,7 @@ void Renderer::run() {
         }
         character_renderer.draw_npcs(npcs, camera.position, &view,
             [&](const characters::NpcInstance& actor,characters::BodyPose& body) {
-                // Your gang's driver at the prison gate (Uncle Dario in the Green Hand's suit).
+                // Your gang's driver at the prison gate (Dario in the Green Hand's suit).
                 if(actor.bot==gate_pickup_bot) {body.outfit=gate_pickup.dario ? outfits.kapo.id : gang_outfit(gate_pickup.gang,false);return;}
                 // The prison's people: down, fists up, a punch, a lift, cheering a fight on.
                 if(actor.bot>=game::law::PrisonYard::first_bot && actor.bot<game::law::PrisonYard::first_bot+4096)
@@ -12978,7 +13235,7 @@ void Renderer::run() {
                     if(const auto* l=wardrobe_catalogue.look(outfit->ref)) look=l;
             // On the force: the Policio's uniform, whatever is in the wardrobe.
             const bool uniform=!store_open && game_mode==game::GameMode::Explore && career.on_duty() && character_registry.find(police_uniform);
-            character_renderer.set_player(uniform ? std::string(police_uniform) : look ? look->character : std::string());
+            character_renderer.set_player(uniform ? uniform_body(look) : look ? look->character : std::string());
             body.outfit=uniform ? 0U : look ? outfit_texture(look->outfit) : 0U;
             if(stand_seat.on) body.seated=true;   // in the stands
 #ifdef OUTLAND_STREETSCAPE
@@ -13697,9 +13954,11 @@ void Renderer::run() {
             const auto metres=[&](Vector3 at){return std::hypot(at.x-player.position.x,at.z-player.position.z);};
             if(!campaign_path.empty() && !story.objective().empty())
                 quests.push_back({"THE STORY",story.objective(),
-                                  uncle_ron.placed ? TextFormat("%.0f m",metres(uncle_ron.at)) : "",Color{255,214,120,255}});
+                                  skipper.placed ? TextFormat("%.0f m",metres(skipper.at)) : "",Color{255,214,120,255}});
             // The chapter in hand: its goals still to meet, with how far along each is.
             if(!campaign_path.empty() && story.stage()==game::campaign::Stage::Free) {
+                if(const auto goal=long_road.objective(vehicles.driver()!=nullptr);!goal.empty())
+                    quests.push_back({"LA LONGA VOJO",goal,TextFormat("%d kr",long_road.pay()),Color{255,214,120,255}});
                 const auto progress=chapter_progress();
                 if(chapters.finished()) quests.push_back({"THE CAMPAIGN","Every chapter closed. Verda is yours - the island goes on, and so can you.","",Color{255,214,120,255}});
                 else {
@@ -13940,7 +14199,7 @@ void Renderer::run() {
                     DrawTextEx(font,price,{at.x-pw/2,at.y+2},13,1,GOLD);
                 }
             }
-            // Uncle Ron: his name over his head; his words in a box; the goal of the moment.
+            // Ron: his name over his head; his words in a box; the goal of the moment.
             if(!campaign_path.empty()) {
                 // (Not when he is beside the player: the USE prompt names him, and the tag would hang far over his head.)
                 if(uncle_ron.placed && Vector3Distance(uncle_ron.at,camera.position)<16 &&
@@ -13948,12 +14207,24 @@ void Renderer::run() {
                     const Vector3 over{uncle_ron.at.x,uncle_ron.at.y+2.3F,uncle_ron.at.z};
                     if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
                         const Vector2 at=GetWorldToScreen(over,camera);
-                        const char* title="Uncle Ron  ·  Onklo Ron";
-                        const char* sub="Your uncle - born and raised in Verda City";
+                        const char* title=game::campaign::Story::ron;
+                        const char* sub=campaign.kicked_out ? "Not much to say to you" : campaign.room ? "There's a room for you at his house" :
+                            "Born and raised in Verda City";
                         const float tw=MeasureTextEx(font,title,16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                         DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
                         DrawTextEx(font,title,{at.x-tw/2,at.y-16},16,1,Color{255,214,120,255});
                         DrawTextEx(font,sub,{at.x-sw/2,at.y+2},13,1,Color{220,226,206,255});
+                    }
+                }
+                if(skipper.placed && Vector3Distance(skipper.at,camera.position)<16 &&
+                   Vector3Distance(skipper.at,{player.position.x,player.position.y-1,player.position.z})>=ron_talk_range) {
+                    const Vector3 over{skipper.at.x,skipper.at.y+2.3F,skipper.at.z};
+                    if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))>0) {
+                        const Vector2 at=GetWorldToScreen(over,camera);
+                        const std::string title=std::string(game::campaign::Story::skipper)+"  ·  The towboat's skipper";
+                        const float tw=MeasureTextEx(font,title.c_str(),16,1).x;
+                        DrawRectangle(static_cast<int>(at.x-tw/2-6),static_cast<int>(at.y-18),static_cast<int>(tw+12),22,Fade(BLACK,.55F));
+                        DrawTextEx(font,title.c_str(),{at.x-tw/2,at.y-16},16,1,Color{255,214,120,255});
                     }
                 }
                 if(const auto* line=story.line()) {
@@ -13974,12 +14245,26 @@ void Renderer::run() {
                     DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),Color{255,214,120,255});
                     DrawTextEx(font,line->speaker,{x+18,y+10},18,1,Color{255,214,120,255});
                     for(std::size_t k=0;k<lines.size();++k) DrawTextEx(font,lines[k].c_str(),{x+18,y+34+22*static_cast<float>(k)},19,1,Color{236,240,226,255});
-                    const std::string more=story.stage()==game::campaign::Stage::Free ? std::string("USE - close") :
+                    const std::string more=story.asked() ? std::string("USE - take the job   (or walk away)") : story.room_offered() ? std::string("USE - take the offer   (or walk away)") : story.stage()==game::campaign::Stage::Free ? std::string(story.saying() ? "USE - continue" : "USE - close") :
                         std::string("USE - continue  (")+std::to_string(story.line_number())+"/"+std::to_string(story.lines())+")";
                     const float mw=MeasureTextEx(font,more.c_str(),14,1).x;
                     DrawTextEx(font,more.c_str(),{x+max_w-mw-16,y+h-22},14,1,Color{170,190,150,255});
                 }
-                if(const auto goal=story.objective();!goal.empty() && !map_screen.is_open()) {
+                // (The first mission's goal: at the pickup, at its wheel or at the shop - it doesn't follow the player about.)
+                const bool at_wheel=vehicles.driver() && vehicles.driver()->id==campaign.loan_car;
+                const auto road_goal=[&] {
+                    if(!long_road.on() || !story.objective().empty() || story.talking()) return false;
+                    if(at_wheel || long_road.step()==game::campaign::LongRoad::Step::There) return true;
+                    const int v=vehicles.find(campaign.loan_car);
+                    return !vehicles.driver() && v>=0 && Vector3Distance(vehicles.vehicles()[static_cast<std::size_t>(v)].position,player.position)<300;
+                }();
+                if(road_goal && !map_screen.is_open() && !inventory_open && chief_line_time<=0)
+                    if(const auto word=long_road.lesson(touch_ui);!word.empty()) {
+                        const float ww=MeasureTextEx(font,word.c_str(),16,1).x;
+                        DrawRectangle(static_cast<int>(screen_width/2-ww/2-12),166,static_cast<int>(ww+24),26,Fade(BLACK,.45F));
+                        DrawTextEx(font,word.c_str(),{screen_width/2-ww/2,171},16,1,Color{226,232,214,255});
+                    }
+                if(const auto goal=road_goal ? long_road.objective(at_wheel) : story.objective();!goal.empty() && !map_screen.is_open()) {
                     const std::string text="> "+goal;
                     const float gw=MeasureTextEx(font,text.c_str(),19,1).x;
                     DrawRectangle(static_cast<int>(screen_width/2-gw/2-14),132,static_cast<int>(gw+28),32,Fade(BLACK,.55F));
@@ -14071,7 +14356,7 @@ void Renderer::run() {
                     DrawTextEx(font,note,{screen_width-nw-18,static_cast<float>(screen_height-40)},15,1,Fade(Color{185,202,139,255},alpha));
                 }
             }
-            // Uncle Dario at the Green Hand's bar: his name over his head.
+            // Dario at the Green Hand's bar: his name over his head.
             if(!campaign_path.empty()) if(const auto* bar=mafio.casino();bar && bar->gang==0 && !bar->members.empty())
                 if(const auto* boss=br_bots.find(bar->members.front());boss && boss->alive() && !br_bots.hidden(bar->members.front()) &&
                    Vector3Distance(boss->position(),camera.position)<34) {
@@ -14080,8 +14365,8 @@ void Renderer::run() {
                         const Vector2 at=GetWorldToScreen(over,camera);
                         const std::string title=std::string(dario_name)+"  ·  La Verda Mano";
                         const bool close=std::hypot(boss->position().x-player.position.x,boss->position().z-player.position.z)<3.2F;
-                        const char* sub=career.in_gang(0) ? (close ? "Your uncle - USE to talk" : "Head of the Green Hand - your uncle") :
-                                        close && !career.on_duty() ? "USE to talk - he'll want you in" : "Head of the Green Hand - Ron's brother";
+                        const char* sub=close && !career.on_duty() ? "USE to talk" :
+                                        campaign.met_ron ? "Head of the Green Hand - Ron's brother" : "Head of the Green Hand";
                         const float tw=MeasureTextEx(font,title.c_str(),16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
                         DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
                         DrawTextEx(font,title.c_str(),{at.x-tw/2,at.y-16},16,1,game::mafia::gangs[0].color);
@@ -14315,7 +14600,8 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!line.empty()) lines.push_back(line);
-                const float h=static_cast<float>(lines.size())*24+20,y=screen_height-300-h;
+                // (At the wheel, up under the goal: lower down it would cover the car.)
+                const float h=static_cast<float>(lines.size())*24+20,y=std::min(static_cast<float>(screen_height)-300-h,vehicles.driver() ? 172.0F : 1e9F);
                 DrawRectangle(static_cast<int>(screen_width/2-max_w/2-16),static_cast<int>(y),static_cast<int>(max_w+32),static_cast<int>(h),Fade(Color{10,16,36,255},.82F*alpha));
                 DrawRectangle(static_cast<int>(screen_width/2-max_w/2-16),static_cast<int>(y),4,static_cast<int>(h),Fade(Color{212,170,60,255},alpha));
                 for(std::size_t i=0;i<lines.size();++i)
@@ -15256,16 +15542,33 @@ void Renderer::run() {
                (career.on_duty() ? career.state().police_file : career.state().gang_file).completed==1)
                 compass_marks.push_back({haul_world.depot,Glyph::Objective,Color{90,222,188,255},"PROTECT NAMES",true});
 #endif
-            if(!campaign_path.empty() && !story.objective().empty() && uncle_ron.placed && flat(uncle_ron.at)>4)
-                compass_marks.push_back({uncle_ron.at,Glyph::Objective,Color{255,214,120,255},"UNCLE RON",true});
-            // Uncle Dario at the Green Hand's bar: on the strip for a nephew with no road yet (close by for anyone else outside the law).
+            if(!campaign_path.empty() && !story.objective().empty() && skipper.placed && flat(skipper.at)>4)
+                compass_marks.push_back({skipper.at,Glyph::Objective,Color{255,214,120,255},"THE SKIPPER",true});
+            // The first mission: the skipper who would ask it; the pickup; the shop.
+            if(!campaign_path.empty() && !story.intro() && opening.house) {
+                using Step=game::campaign::LongRoad::Step;
+                const Color gold{255,214,120,255};
+                const int v=long_road.on() ? vehicles.find(campaign.loan_car) : -1;
+                const bool wheel=v>=0 && vehicles.driver() && vehicles.driver()->id==campaign.loan_car;
+                if(long_road.step()==Step::Open && campaign.lodging && skipper.placed && flat(skipper.at)>4 && flat(skipper.at)<300)
+                    compass_marks.push_back({skipper.at,Glyph::Objective,gold,"THE SKIPPER",false});
+                if(v>=0 && !wheel && long_road.step()!=Step::There) {
+                    const Vector3 at=vehicles.vehicles()[static_cast<std::size_t>(v)].position;
+                    if(flat(at)>3) compass_marks.push_back({at,Glyph::Objective,gold,"THE PICKUP",flat(at)<400});
+                }
+                if((wheel || long_road.step()==Step::There) && keeper.placed && flat(keeper.at)>4)
+                    compass_marks.push_back({keeper.at,Glyph::Objective,gold,"FAJREJO",true});
+            }
+            // Ron, from down his own street.
+            if(!campaign_path.empty() && !story.intro() && uncle_ron.placed && flat(uncle_ron.at)>4 && flat(uncle_ron.at)<120)
+                compass_marks.push_back({uncle_ron.at,Glyph::Objective,Color{255,214,120,255},"RON",false});
+            // Dario at the Green Hand's bar: on the strip only from close by. Nobody is sent to him.
             if(!campaign_path.empty() && !story.intro() && career.state().side==game::career::Side::Civilian)
                 if(const auto* bar=mafio.casino();bar && bar->gang==0 && !bar->disbanded && !bar->members.empty()) {
                     const auto* boss=br_bots.find(bar->members.front());
                     const Vector3 at=boss && boss->alive() ? boss->position() : bar->door;
-                    const bool lead=!trucking.hired() && !mafio.provoked(0,match_time);
-                    if(flat(at)>3.5F && (lead || flat(at)<300))
-                        compass_marks.push_back({at,Glyph::Hideout,game::mafia::gangs[0].color,"UNCLE DARIO",lead});
+                    if(flat(at)>3.5F && flat(at)<120)
+                        compass_marks.push_back({at,Glyph::Hideout,game::mafia::gangs[0].color,"DARIO",false});
                 }
             if(trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None && flat(trucking.target())>game::freight::Trucking::stop_radius)
                 compass_marks.push_back({trucking.target(),Glyph::Objective,Color{90,220,140,255},trucking.title(),true});
@@ -15412,7 +15715,7 @@ void Renderer::run() {
                         gauge.speed=driver->speed;gauge.boosting=driver->boosting;gauge.handbrake=controls.crouch;
                         if(const auto* asset=vehicles.asset(verda_region,driver->id)) gauge.fuel=asset->vehicle.fuel;
                         game::wayfinder::drive(game::wayfinder::dashboard(screen_width,screen_height),gauge,driver->position,driver->yaw,
-                                                verda_region,compass_marks);
+                                                verda_region,compass_marks,driver->id==campaign.loan_car && long_road.on() ? long_road.ahead() : std::span<const Vector3>{});
                     }
                 }
             } else
@@ -15506,6 +15809,7 @@ void Renderer::run() {
         if(map_screen.is_open()) {
             game::MapScreen::View view;
             view.player=player.position;view.yaw=player.yaw;view.font=&sign_renderer.font();
+            if(long_road.on()) view.road=long_road.ahead();
             if(game_mode==game::GameMode::BattleRoyale) {
                 const auto zone=mode_session.zone();
                 view.circle_radius=zone.radius;view.circle_center=zone.center;
@@ -15647,6 +15951,9 @@ void Renderer::run() {
             const int tw=MeasureText(text,30);
             DrawText(text,screen_width/2-tw/2,screen_height/2-15,30,Fade(GOLD,std::clamp(a,0.0F,1.0F)));
         }
+#ifdef OUTLAND_RESCUE
+        if(!campaign_path.empty() && film_cover>0) DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,std::min(film_cover,1.0F)));
+#endif
         if(!campaign_path.empty() && story.fade()>0) {
             DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,story.fade()));
             if(story.fade()>.6F) {

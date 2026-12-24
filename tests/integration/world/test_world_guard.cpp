@@ -1,5 +1,5 @@
 // The island as the game builds it (tests/support/InstalledWorld.hpp): every building stands on the
-// ground, and none is run into another.
+// ground, none is run into another, and no tree grows through one.
 #include "../../support/InstalledWorld.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -81,6 +81,21 @@ int main() {
                 std::printf("  %.1f m into each other: %s %s and %s %s (%s) at %.0f, %.0f\n", in, a.id.c_str(), a.model_path.c_str(), b.id.c_str(), b.model_path.c_str(), buildings[i].town.c_str(), a.position.x, a.position.z);
             }
         }
-    std::printf("%zu buildings: %d floating, %d buried, %d run into another\n", buildings.size(), floating, buried, crossed);
-    return floating || buried || crossed;
+    // No tree grows through a building.
+    int through = 0;
+    for (const auto& town : region.settlements())
+        for (const auto& t : town.assets) {
+            if (t.type != world::AssetType::Tree) continue;
+            for (const auto& b : buildings) {
+                const auto& a = *b.asset;
+                const Vector2 to{t.position.x - a.position.x, t.position.z - a.position.z};
+                if (std::hypot(to.x, to.y) > a.size.x + a.size.z || t.position.y > a.position.y + a.size.y) continue;
+                const auto inside = [&](Vector2 half) { const float l = std::hypot(half.x, half.y); return std::abs(to.x * half.x + to.y * half.y) / l < l; };
+                if (!inside(b.across) || !inside(b.along)) continue;
+                ++through;
+                std::printf("  a tree in a building: %s in %s %s (%s) at %.0f, %.0f\n", t.id.c_str(), a.id.c_str(), a.model_path.c_str(), b.town.c_str(), t.position.x, t.position.z);
+            }
+        }
+    std::printf("%zu buildings: %d floating, %d buried, %d run into another, %d with a tree through them\n", buildings.size(), floating, buried, crossed, through);
+    return floating || buried || crossed || through;
 }

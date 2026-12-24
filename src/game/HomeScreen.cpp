@@ -82,7 +82,12 @@ GameMode HomeScreen::update(int w,int h) {
                     else {erase_armed_=i+1;erase_until_=GetTime()+4;}
                     return GameMode::Home;
                 }
-                if(CheckCollisionPointRec(p,slot_button(i,w,h))) {slot_=i+1;slots_open_=false;erase_armed_=0;focus_=-1;return GameMode::Explore;}
+                if(CheckCollisionPointRec(p,slot_button(i,w,h))) {
+                    slot_=i+1;erase_armed_=0;
+                    // (The slots stay open behind: BACK from the character screen returns to them.)
+                    if(!slots_[static_cast<std::size_t>(i)].used) {new_=i+1;return GameMode::Home;}
+                    slots_open_=false;focus_=-1;return GameMode::Explore;
+                }
             }
         }
         if(IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) {slots_open_=false;focus_=-1;}

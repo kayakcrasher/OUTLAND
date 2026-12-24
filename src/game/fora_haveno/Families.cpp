@@ -61,4 +61,18 @@ std::string trade_name(const life::Island& island) {
     return {};
 }
 
+economy::Listing lodging() {
+    economy::Listing home;
+    home.building = town::lodging;
+    home.id = std::string("home_") + town::lodging;
+    home.name = "the house up the hill, Fora Haveno";
+    home.centre = town::at(town::lodging_house.x, town::lodging_house.y, town::high);
+    home.yaw = town::yaw;
+    home.size = town::lodging_size;
+    home.house = true;
+    home.board = home.centre;
+    home.parking = town::at(town::lodging_pickup.x, town::lodging_pickup.y, town::high);
+    return home;
+}
+
 } // namespace outland::game::fora_haveno

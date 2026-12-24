@@ -18,7 +18,7 @@ The city's harbour contains:
 - passenger arrivals
 - commercial ships
 
-The campaign begins here when the player arrives aboard **Stella Maris**.
+The feeder ship **Stella Maris** calls here every Monday morning, bringing passengers and supplies.
 
 The passenger route through the harbour passes through **Alvenejo**, the arrival hall, before reaching the public waiting area.
 

@@ -32,7 +32,7 @@ struct Piece {
 // A piece's size (width x height x depth, metres), as tools/generate_furniture.py builds it.
 Vector3 footprint(const std::string& model);
 
-enum class Shell : std::uint8_t { None, MainStreet, House };
+enum class Shell : std::uint8_t { None, MainStreet, House, Lodging };
 Shell shell_of(const life::Place& place);
 int storeys_of(const life::Place& place);   // a Main Street building's floors (from its height)
 // Floor heights above the place's base (`interior.y`; a house's base is the ground).

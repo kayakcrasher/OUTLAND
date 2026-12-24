@@ -33,7 +33,7 @@ during the Years of Lead.
 ## Reconciliation
 
 A possible campaign ending involves
-Marko and Uncle Dario reaching an
+Marko and Dario reaching an
 agreement to dissolve La Verda Mano
 as a criminal organization while
 preserving its cultural identity.
@@ -54,4 +54,4 @@ society.
 
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
 - [[La Verda Mano|La-Verda-Mano]]
-- [[Uncle Dario|Uncle-Dario]]
+- [[Dario|Uncle-Dario]]

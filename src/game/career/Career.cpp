@@ -460,7 +460,7 @@ std::string Career::boss_talk(int gang, bool member, bool ruled, bool occupied, 
         switch (line % 5) {
             case 0: return "\"Our people are drifting apart. The Green Hand is the only gang capable of uniting them - and we'll reap the rewards.\"";
             case 1: return "\"The Ĉefo's got it out for us. We've got something planned for him - just you wait.\"";
-            case 2: return "\"We're Esperantista Loyalists, nevo. One island, one tongue, one flag. Take every town, and then the parliament.\"";
+            case 2: return "\"We're Esperantista Loyalists. One island, one tongue, one flag. Take every town, and then the parliament.\"";
             case 3: return "\"Go put in work. La Manos don't do down time.\"";
             default: return "\"The other gangs want a piece of Verda. We want all of it - in one piece.\"";
         }

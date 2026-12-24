@@ -13,7 +13,7 @@ Everything is in `profiles/`, and every name starts from the slot's profile: `ex
   a new game began with the last one's cars, damage and fuel.
 - Cars bought in one game stayed on the island for the next one, until the game was closed.
 - What was under way stayed in memory: a prison sentence, an escape, a hit and run, a lift from the
-  prison gate, Uncle Ron's waiting lines, a bus or train ride, the valet.
+  prison gate, Ron's waiting lines, a bus or train ride, the valet.
 - A save during a Battle Royale match could write the match's cars into the campaign.
 
 ## How it works now

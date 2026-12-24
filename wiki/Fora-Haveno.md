@@ -166,3 +166,28 @@ life among their own people.
 Leaving Fora Haveno is often
 a means of securing a future
 within it.
+
+## The start of the campaign
+
+The [[Campaign]] begins on the town's quay.
+
+The towboat finds the player after their
+ship is lost off Verda, and her skipper
+lends them an empty house up the hill
+and a pickup.
+
+The skipper's name remains unrecorded.
+
+## Homesteading and regional development
+
+The wider settlement of the Highlands
+was encouraged by the Verdan Homestead Act.
+
+Fora Haveno belongs to this tradition
+of independent rural development.
+
+Its precise original land claims
+remain unrecorded.
+
+See [[Verdan Homestead Act|Verdan-Homestead-Act]]
+and [[National Lighthouse Program|National-Lighthouse-Program]].

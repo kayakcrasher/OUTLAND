@@ -102,7 +102,7 @@ void navigation(int width,float heading,Vector3 from,const Marks& marks) {
 }
 
 void drive(Rectangle panel,const hud::Speedometer& gauge,Vector3 car,float yaw,
-           const world::VerdaRegion& region,const Marks& marks) {
+           const world::VerdaRegion& region,const Marks& marks,std::span<const Vector3> road) {
     const float s=panel.width/154,x=panel.x,y=panel.y;
     const Rectangle area{x+6*s,y+6*s,142*s,95*s};
     const float span=std::clamp(300.F+std::abs(gauge.speed)*8,300.F,620.F);
@@ -118,6 +118,10 @@ void drive(Rectangle panel,const hud::Speedometer& gauge,Vector3 car,float yaw,
         const bool main=road.type==world::RoadType::Highway || world::one_way(road.type);
         const bool dirt=road.type==world::RoadType::Dirt || road.type==world::RoadType::Gravel;
         DrawLineEx(a,b,(main ? 4.F : dirt ? 1.6F : 2.8F)*s,main ? gold : dirt ? Color{147,139,111,255} : Color{139,166,172,255});
+    }
+    for(std::size_t i=0;i+1<road.size();++i) {
+        Vector2 a=map(road[i]),b=map(road[i+1]);
+        if(clip(a,b,area)) {DrawLineEx(a,b,4.2F*s,gold);DrawCircleV(b,2.1F*s,gold);}
     }
     const auto* goal=target(car,marks);
     for(const auto& mark:marks) {

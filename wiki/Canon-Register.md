@@ -449,17 +449,30 @@ neighborhoods:
 - Orienta Verda
 - Industria Kvartalo
 
-Uncle Ron resides in Okcidenta Verda.
+Ron resides in Okcidenta Verda.
 
-Uncle Dario operates from La Verda
+Dario operates from La Verda
 Mano's bar in Urbocentro.
 
-The personal residences of Uncle Dario
+The personal residences of Dario
 and Ĉefo Marko Forta remain unestablished.
 
 Neighborhood histories and further
 notable residents remain open for
 future development.
+
+## The player, Ron and Dario
+
+- The player is a Verdan returning home.
+- Their ship was lost off Verda. The towboat
+  of Fora Haveno found them, without their memory.
+- The player chooses their own name and appearance.
+- Ron and Dario are brothers.
+- Ron and Dario are not the player's uncles.
+- Verda exists independently of the player, who
+  decides where they belong within it.
+- The skipper's name, the lost ship and the
+  player's earlier life remain undefined.
 
 ## National security institutions
 
@@ -542,3 +555,98 @@ and [[Hill Coastal Folk|Hill-Coastal-Folk]].
   undefined.
 
 See [[Fora Haveno|Fora-Haveno]].
+
+## Verdan Homestead Act
+
+- Recognizes land claims made during
+  the Abandonment.
+- Permits ongoing homesteading.
+- Encourages settlement of mountains,
+  marshlands, hills and plains.
+- Includes the Verdan Highlands.
+- Permits one original claim per citizen.
+- Residential claims are limited to 1 hectare.
+- Smallholdings are limited to 2 hectares.
+- Agricultural claims are limited to 5 hectares.
+- Ranching claims are limited to 10 hectares.
+- Ownership is established within the first year.
+- Homestead sales are restricted for ten years.
+- Total private land ownership is not capped.
+- Marŝtono and its bridge were included
+  in the original central planning programme.
+
+See [[Verdan Homestead Act|Verdan-Homestead-Act]].
+
+## National Lighthouse Program
+
+- Local families traditionally construct
+  and maintain Verdan lighthouses.
+- The government compensates keeper families.
+- Lighthouse keeping often passes
+  between generations.
+- Fora Haveno is an established example.
+- Exact salaries, administrative authority
+  and establishment dates remain undefined.
+
+See [[National Lighthouse Program|National-Lighthouse-Program]]
+and [[La Lumturistoj|La-Lumturistoj]].
+
+## Marŝtono
+
+- Included in the original central
+  planning programme.
+- The bridge and its placement
+  were originally planned.
+- Settled before bridge completion.
+- Early residents relied on boats.
+- Roads were originally unpaved.
+- Residents did not own automobiles
+  before the bridge was completed.
+- A temporary ferry transported
+  construction equipment.
+- Verdans completed the bridge
+  as national finances improved.
+- No criminal brotherhood controls
+  the settlement.
+
+See [[Marŝtono|Marshtono]].
+
+## Lumkabo
+
+- Rural outgrowth of Suda Haveno.
+- Settled by southern Verdans
+  under the Homestead Act.
+- Shares southern fishing culture.
+- Suda Haveno remains its queen city.
+- Marĉaj Ranoj respected the
+  local fishing families.
+- Limited criminal profit discouraged
+  brotherhood expansion.
+- No criminal brotherhood controls
+  the settlement.
+
+See [[Lumkabo]].
+
+## Verdan maritime bridge law
+
+- Bridges over open water must
+  accommodate the passage of
+  Verda's largest ships.
+- Marŝtono's bridge complies
+  with this requirement.
+- Its roadway stands 45 metres
+  above the water.
+- Its girders provide approximately
+  41 metres of clearance.
+
+See [[Marŝtono|Marshtono]].
+
+## Brotherhood families
+
+- Senior brotherhood members
+  sometimes maintain family homes
+  in quieter communities.
+- Family residence does not imply
+  brotherhood territorial control.
+- Specific family connections
+  remain part of OUTLAND's narrative.

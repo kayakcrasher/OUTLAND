@@ -15,7 +15,7 @@ road (around -713, 1347): three cars parked on the verge with their mods on, and
 - **Winning** pays the pot: 1,000 kr from each of the four. Losing costs your stake. Leaving your
   car or the road for 15 seconds forfeits.
 - After a race the meet resets once you are well away from it. Results make the news and the
-  island's gossip. A win brings a call from Uncle Dario.
+  island's gossip. A win brings a call from Dario.
 
 Code: `game::racing::StreetRace` (`include/outland/game/racing/StreetRace.hpp`). Test:
 `tests/integration/racing/test_street_race.cpp` (the real ring, a full race lost, then a race won).

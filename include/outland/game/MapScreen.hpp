@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_set>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace outland::world { class VerdaRegion; }
@@ -57,6 +58,7 @@ public:
         std::optional<Vector3> ground_zero;
         // The compass's marks (the job, the hospital, stations, shops...), drawn as on the compass.
         std::vector<hud::CompassMark> marks;
+        std::span<const Vector3> road;                  // the way to go, drawn along the roads (gold)
         const Font* font{nullptr};
     };
     enum class Change { None, Settings, Close };

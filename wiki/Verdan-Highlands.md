@@ -77,3 +77,18 @@ criminal organizations.
 - [[Sovaĝejo|Sovagejo]]
 - [[Supra Sovaĝejo|Supra-Sovagejo]]
 - [[The Founding Experiment|La-Eksperimento]]
+
+## The Homestead Act
+
+The Verdan Homestead Act encouraged
+settlement throughout the Highlands
+and the greater Sovaga mountain region.
+
+The Act recognized earlier land claims
+and enabled further private settlement.
+
+Highland homesteads developed through
+individual initiative rather than
+the original central planning programme.
+
+See [[Verdan Homestead Act|Verdan-Homestead-Act]].

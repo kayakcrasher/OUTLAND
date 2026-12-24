@@ -14,6 +14,9 @@ struct Island {
     std::vector<Vector3> settlement_centers;
     std::vector<Car> cars;
 };
+// The names Verdans go by (a returning one picks from them: game::campaign::ArrivalUI).
+std::vector<std::string> given_names();
+std::vector<std::string> surnames();
 // A parked car goes to a household with its door within this (metres).
 inline constexpr float car_claim_radius = 95.0F;
 struct PopulationOptions {

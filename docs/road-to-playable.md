@@ -9,7 +9,7 @@ written Dec 16, 2026, to start on the next working day.
 ## What "playable" means here
 A new player on Windows (or Android) can:
 1. download one file from the Releases page and start the game without help;
-2. start a campaign and understand what to do in the first 30 minutes (Uncle Ron, the first job,
+2. start a campaign and understand what to do in the first 30 minutes (who they are, the first job,
    the controls);
 3. play for 2 hours or more without a crash, a soft-lock or a lost save;
 4. tell us when something goes wrong, with the log attached.
@@ -59,8 +59,8 @@ issues list.
 A small audience decides in the first half hour. Audit, then fix:
 - [ ] **The menu.** Clear Continue and New campaign, the version shown, nothing broken or
   dev-only visible.
-- [ ] **The opening.** Uncle Ron's intro and the quick tutorial (the port, Verda Transporto,
-  the towns): does a newcomer know where to go and how to earn the first kronoj?
+- [ ] **The opening.** The character screen, the skipper and the house in Fora Haveno (`campaign.md`):
+  does a newcomer know where to go and how to earn the first kronoj?
 - [ ] **Controls.** An in-game controls screen for keyboard + mouse and for touch, including
   the new fire key and the touchscreen PC.
 - [ ] **Settings.** Check what exists and fill any gaps: volume, mouse sensitivity, graphics

@@ -4,7 +4,7 @@ Twelve drivers signed for their wages. Nobody got paid. One set of books moves t
 
 ## How to play
 
-Enable OUTLAND_CASEBOOK in CMake and start Explore. Finish any current assignment. Officers must have passed training and collected their badge. Novice gang members get orders automatically. From Soldato onward, visit your own boss and select **Ask for work**. The story uses the normal job tracker and compass. Set news to Auto for campaign phone calls once Uncle Ron's introduction is complete.
+Enable OUTLAND_CASEBOOK in CMake and start Explore. Finish any current assignment. Officers must have passed training and collected their badge. Novice gang members get orders automatically. From Soldato onward, visit your own boss and select **Ask for work**. The story uses the normal job tracker and compass. Set news to Auto for campaign phone calls once Ron's introduction is complete.
 
 Each episode has three steps and a 20-minute limit. Get out for searches. Stay within nine metres of the marker for four seconds. Park inside the twenty-metre watch area for eight seconds without moving more than two metres. Officers must use a police vehicle for driving and surveillance.
 

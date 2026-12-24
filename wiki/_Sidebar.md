@@ -58,7 +58,7 @@
 - [[Montaj Lupoj|Montaj-Lupoj]]
 - [[La Ora Ankro|La-Ora-Ankro]]
 - [[Marĉaj Ranoj|Marcaj-Ranoj]]
-- [[Uncle Dario|Uncle-Dario]]
+- [[Dario|Uncle-Dario]]
 - [[Ĉefo Marko Forta|Marko-Forta]]
 
 **Society and Culture**

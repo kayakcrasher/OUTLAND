@@ -51,7 +51,7 @@ organization.
 
 ## A divided generation
 
-Uncle Dario and Marko Forta were born
+Dario and Marko Forta were born
 during the Years of Lead.
 
 Many young Verdans inherited the loyalties
@@ -91,5 +91,5 @@ depends on the campaign and player choices.
 
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
 - [[The Five Brotherhoods|Five-Brotherhoods]]
-- [[Uncle Dario|Uncle-Dario]]
+- [[Dario|Uncle-Dario]]
 - [[Ĉefo Marko Forta|Marko-Forta]]

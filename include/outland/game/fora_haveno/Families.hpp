@@ -1,4 +1,5 @@
 #pragma once
+#include "outland/game/economy/Homes.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include <string>
 #include <vector>
@@ -17,4 +18,6 @@ std::vector<int> settle(life::Island& island);
 std::vector<life::Block> watch(const life::Resident& keeper, life::Weekday day);
 // Who runs the family trade: their surname (empty where the town is not built).
 std::string trade_name(const life::Island& island);
+// The empty house the towboat's skipper lends: not for sale.
+economy::Listing lodging();
 }

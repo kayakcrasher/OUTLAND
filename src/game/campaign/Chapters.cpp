@@ -1,3 +1,4 @@
+#include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
 #include <algorithm>
 #include <cmath>
@@ -40,9 +41,24 @@ const char* road_name(Road r) {
     switch (r) {
     case Road::Trucker: return "La Frateco de Kamionistoj";
     case Road::Cop: return "the Policio";
-    case Road::Gang: return "the family business";
-    default: return "";
+    case Road::Gang: return "the gang's";
+    default: return "your own";
     }
+}
+
+// How far the player has come at whatever they do: 0 nowhere yet, 1 started for good, 2 a grade up,
+// 3 a grade further. The brotherhood, the Policio and the gangs have their ranks; a civilian has
+// Picolando's and Verda Transporto's grades, and needs nobody's badge or colours.
+int standing(const Progress& p) {
+    return std::max({p.road != Road::None ? p.rank + 1 : 0, p.pizza_grade, p.truck_grade});
+}
+
+// Who has a word when a chapter closes: the Green Hand's boss for its own, another gang's crew, or
+// Ron for anybody he has met, or the skipper for the lodger up the hill.
+void word(Chapter& c, const Progress& p, const char* ron, const char* gang, const char* skipper = "") {
+    if (p.road == Road::Gang) { c.caller = p.green_hand ? Story::brother_name : "Your crew"; c.word = gang; }
+    else if (p.met_ron) { c.caller = Story::ron; c.word = ron; }
+    else if (p.lodging && *skipper) { c.caller = Story::skipper; c.word = skipper; }
 }
 } // namespace
 
@@ -71,22 +87,24 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
             counted("ch1_drive", "Drive 10 km", "Any car with the keys in it", p.km_driven, 10, " km"),
         };
         c.reward = 1500;
-        c.caller = "Uncle Ron";
-        c.word = "Look at you - working, dressed like a Verdano. Your aunt would have been proud. Here, a little something for the tank.";
+        word(c, p, "Look at you - working, dressed like a Verdan again. It didn't take long. Here, a little something for the tank.",
+             "You've been busy. We notice people who keep busy. Here - for the tank.",
+             "Look at you. Working, dry, dressed like a Verdan. You'd not know we pulled you out of the sea. Here - put it in the tank.");
         break;
     case 2:
         c.title = "La vivo";
         c.subtitle = "Making a living";
         c.goals = {
-            flag("ch2_road", "Choose your road", "The truckers' brotherhood, a badge from the Ĉefo, or Uncle Dario's bar",
-                 p.road != Road::None),
-            flag("ch2_rank", "Earn your second rank", "Finish the jobs your road gives you", p.road != Road::None && p.rank >= 1),
+            flag("ch2_road", "Find your own road", "A grade at Picolando or Verda Transporto, the truckers' brotherhood, the Policio, a gang: up to you",
+                 standing(p) >= 1),
+            flag("ch2_rank", "Move up a rank or a grade", "Keep at whatever you chose", standing(p) >= 2),
             flag("ch2_car", "Buy a car of your own", "Aŭtovendejo Verda, on the ring road", p.cars > 0),
             counted("ch2_save", "Have 10,000 kr in hand", "Better jobs pay better: rank up", static_cast<double>(p.money), 10000, " kr"),
         };
         c.reward = 5000;
-        c.caller = "Dario";
-        c.word = "The whole island knows the name now. Family looks after family - this is from all of us. Spend it on something that shines.";
+        word(c, p, "A car, money put by, work you're good at. And nobody handed you any of it. This is from me - spend it on something daft.",
+             "The whole island knows the name now. We look after our own - this is from all of us. Spend it on something that shines.",
+             "A car of your own! Then bring mine back some time. No, no hurry. This is from the harbour. You've earned it.");
         break;
     case 3:
         c.title = "Nomo sur Verda";
@@ -100,45 +118,50 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
                 : counted("ch3_work", "Do 25 jobs", "Deliveries, loads, your road's work: it all counts",
                           p.pizzas + p.loads + p.jobs, 25),
             flag("ch3_home", "Buy a home of your own", "The homes for sale show on the map; or a penthouse in the towers", p.homes > 0),
-            flag("ch3_rank", "Earn your third rank", "Keep at it: the jobs grow with you", p.road != Road::None && p.rank >= 2),
+            flag("ch3_rank", "Move up another rank or grade", "Keep at it: the jobs grow with you", standing(p) >= 3),
             counted("ch3_earn", "Earn 50,000 kr in all", "Every job, every win", static_cast<double>(p.earned), 50000, " kr"),
         };
         c.reward = 15000;
-        c.caller = "Uncle Ron";
-        c.word = "A house of your own. I remember carrying you home from the hospital - and now look. Come by for soup sometimes, eh?";
+        word(c, p, "A house of your own. They say you came ashore with nothing but wet clothes - and now look. Come by for soup sometimes, eh?",
+             "A house of your own, and a name to go on the door. People step aside for you now. Don't get used to it.",
+             "A house with your own name on the door. The name you chose, too. There's still a bed for you up the hill.");
         break;
     default: {
-        // The last chapter: the player's own road, all the way.
+        // The last chapter: the player's own road, all the way - whichever it is, none included.
         const Road road = p.road;
         c.number = count;
         c.title = "La fino de la vojo";
-        c.subtitle = road == Road::None ? "The end of the road" : std::string("The end of the road: ") + road_name(road);
+        c.subtitle = std::string("The end of the road: ") + road_name(road);
         if (road == Road::Trucker) {
             c.goals = {
                 flag("ch4_truck_rig", "Get a rig of your own", "The brotherhood hands one to a trucker who's put the work in", p.rig),
                 counted("ch4_truck_loads", "Haul 25 loads", "Verda Transporto always has freight", p.loads, 25),
                 flag("ch4_truck_king", "Become Reĝo de la Vojo", "The top of the brotherhood's ladder", p.rank >= 4),
             };
-            c.word = "Reĝo de la Vojo! My nephew, king of the road. Honest miles, every one. You've made an old man very happy.";
-            c.caller = "Uncle Ron";
+            word(c, p, "Reĝo de la Vojo! Top of the road. Honest miles, every one. You've made an old man very happy.", "");
         } else if (road == Road::Cop) {
             c.goals = {
                 flag("ch4_cop_force", "Join the Gang Task Force", "Ten calls answered, and the Ĉefo sends you after the gangs", p.task_force),
                 flag("ch4_cop_patrol", "Open a Ŝosea Patrolo outpost", "Authority builds the highway patrol", p.outposts > 0),
                 flag("ch4_cop_rank", "Make Leŭtenanto", "Fourth on the Policio's ladder", p.rank >= 3),
             };
-            c.word = "Leŭtenanto! In this family! I'm putting your picture on the wall, right next to the boat. Verda is safer with you in it.";
-            c.caller = "Uncle Ron";
+            word(c, p, "Leŭtenanto! I'm putting your picture on the wall, right next to the boat. Verda is safer with you in it.", "");
         } else if (road == Road::Gang) {
             c.goals = {
                 counted("ch4_gang_towns", "Hold 3 towns", "Take turf town by town", p.towns, 3),
-                flag("ch4_gang_rule", "Rule Verda", "Every turf the family's", p.rules_island),
+                flag("ch4_gang_rule", "Rule Verda", "Every turf your gang's", p.rules_island),
                 flag("ch4_gang_free", "Drive out the occupiers", "When they come, they don't leave on their own", p.liberated),
             };
-            c.word = "Verda is ours, and it is free. Nobody - nobody - will ever take this island from this family again. Saluton, Estro.";
-            c.caller = "Dario";
+            word(c, p, "", "Verda is ours, and it is free. Nobody - nobody - will ever take this island from us again. Saluton, Estro.");
         } else {
-            c.goals = {flag("ch4_road", "Choose your road again", "The truckers, the Policio or the Green Hand", false)};
+            // Nobody's badge, nobody's colours: a life built on its own.
+            c.goals = {
+                counted("ch4_own_work", "Do 60 jobs", "Deliveries and loads: honest work, on your own terms", p.pizzas + p.loads + p.jobs, 60),
+                counted("ch4_own_homes", "Own 2 homes", "One to live in, one to let", p.homes, 2),
+                counted("ch4_own_earn", "Earn 150,000 kr in all", "Work, rent and winnings", static_cast<double>(p.earned), 150000, " kr"),
+            };
+            word(c, p, "You never took anybody's badge or anybody's colours. You just built a life here. That's all any of us came for.", "",
+                 "You came out of that water with nothing, not even a name. And look at the life you've put to it. Nobody gave you that.");
         }
         c.reward = 50000;
         break;

@@ -15,7 +15,7 @@
 //   and what they are worth), WHEELS (cars of the player's own, and the miles), SAVINGS (kronoj in
 //   hand) and NAME (the races, the help given on the street, and what the island makes of you:
 //   respect on your road, or notoriety).
-// - A LIFE STAGE from their average, from "Just off the boat" to "A pillar of Verda"; the family
+// - A LIFE STAGE from their average, from "Washed ashore" to "A pillar of Verda"; the family
 //   has a word the first time each one is reached.
 // - MILESTONES on every career, each paid once by whoever is pleased with you (Picolando, Verda
 //   Transporto, the brotherhood, the Policio, the gang, the street). Met once, met for good.
@@ -39,11 +39,11 @@ const char* path_payer(LifePath path);            // who pays its milestones ("P
 
 struct LifeStage { const char* name; int score; const char* word; };
 inline constexpr LifeStage life_stages[]{
-    {"Just off the boat", 0, ""},
-    {"Finding your feet", 10, "You're finding your feet, kid. Verda takes a while to get back into the blood."},
+    {"Washed ashore", 0, ""},
+    {"Finding your feet", 10, "You're finding your feet. Verda takes a while to get back into the blood."},
     {"Making a living", 25, "Making your own living! Come by for soup - and bring your appetite, not your wallet."},
-    {"Settled", 40, "Settled. A roof, wheels, money in the bank. Your aunt always said you'd come right."},
-    {"Somebody on Verda", 60, "People ask me if I'm related to you now. Imagine that - me, famous for my nephew."},
+    {"Settled", 40, "Settled. A roof, wheels, money in the bank. And to think the sea spat you out with nothing."},
+    {"Somebody on Verda", 60, "People ask me if I really know you. Imagine that - me, famous for a bowl of soup."},
     {"A pillar of Verda", 80, "A pillar of Verda. Niaj geavoj venis de ĉie - and you made something here. I'm proud of you."},
 };
 inline constexpr int life_stage_count = static_cast<int>(sizeof(life_stages) / sizeof(life_stages[0]));

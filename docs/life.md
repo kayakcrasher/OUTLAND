@@ -21,7 +21,7 @@ made of.
 | Pillar | Made of |
 |---|---|
 | **WORK** (Laboro) | The best ladder you stand on: a gang, the Policio, the brotherhood, Picolando or Verda Transporto. Starting a ladder is worth 20, and every grade up adds 20 (Verda Transporto's four grades top out at 80). |
-| **HOME** (Hejmo) | Uncle Ron's roof is 10. A home of your own is 40, and every other one adds 15, up to 70. On top of that comes what they cost, up to 30 more. |
+| **HOME** (Hejmo) | A borrowed roof (the skipper's house in Fora Haveno, or the room at Ron's) is 10, and none is 0. A home of your own is 40, and every other one adds 15, up to 70. On top of that comes what they cost, up to 30 more. |
 | **WHEELS** (Radoj) | With no car, the km driven (up to 20). A car of your own is 40, and every other one adds 15, up to 80. The miles add up to 20 more. |
 | **SAVINGS** (Ŝparaĵoj) | Kronoj in hand: a quarter of the way for every tenfold. 100 kr is 0, 1,000 kr is 25, 100,000 kr is 75 and a million is 100. |
 | **NAME** (Nomo) | Street races won (6 each, up to 30) and good turns on the street (5 each, up to 30). On top comes the respect on your road, or your notoriety if that is higher (up to 40). |
@@ -32,14 +32,15 @@ The average of the five pillars is the life score. It sets the stage of life:
 
 | Stage | Score |
 |---|---|
-| Just off the boat | 0 |
+| Washed ashore | 0 |
 | Finding your feet | 10 |
 | Making a living | 25 |
 | Settled | 40 |
 | Somebody on Verda | 60 |
 | A pillar of Verda | 80 |
 
-The first time you reach a stage, the phone rings and Uncle Ron has a word. The best stage you
+The first time you reach a stage, the phone rings and Ron has a word, if you
+have met him. The best stage you
 have reached is saved, so spending your savings doesn't make him say it again.
 
 ## Career milestones
@@ -89,9 +90,9 @@ People talk about the life you're building (`campaign::remark`).
   time. This includes the badge or your gang's colours (and, if you're notorious, fear), the
   Picolando driver, a rig on the highway, the brotherhood, the ring-road races and your good turns
   on the street. It also covers the houses you own, the money, the cars, and how far you've come
-  (a newcomer is "Ron's nephew, back from abroad").
+  (a newcomer is "the one the towboat brought in").
 - **The named Verdans** fit it in every third talk, after their usual greeting.
-- **Uncle Ron phones** about the work, once each:
+- **Ron phones** about the work, once each, if you have met him:
   - when you make Rapidulo at Picolando;
   - when Tomaso Rado at the depot puts in a good word (Sperta ŝoforo, unless you're a brother);
   - when you join the brotherhood;
