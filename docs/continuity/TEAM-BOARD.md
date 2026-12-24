@@ -43,9 +43,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-026
+Next free: BUG-027
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-026: Continuing a game saved at the wheel puts you inside the car, with a gun drawn (happy-mayer, 2026-12-24 20:46 UTC)
 - BUG-025: Gang war news shows to newcomers who belong to no gang (happy-mayer, 2026-12-24 20:45 UTC)
 - BUG-024: Fora Haveno: the borrowed pickup is parked facing a tree, and street lamps stand in front of three parked cars (happy-mayer, 2026-12-24 20:45 UTC)
 - BUG-023: First mission: the pink waypoint to the house hides the gold mark the tip tells you to follow (happy-mayer, 2026-12-24 20:45 UTC)
