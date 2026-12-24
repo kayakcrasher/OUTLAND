@@ -41,3 +41,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Merging happy-mayer (86f5325a) and funny-allen (d47bbdf0) together: all tests, release build, the first mission, then main if all pass
 
 **Files:** merges only; docs/BUGS.md (joining the two lists)
+
+### 2026-12-24 22:21 UTC: result
+
+Merged to main at 33065364 (PR 32): funny-allen's d47bbdf0 on top of happy-mayer's d3577ba4. 201 of 201 tests on the combination; release build builds and starts; the new game's start and 300 m of the first drive played on a PC. Logged BUG-035 (towboat deck). CI run 51677415860 is running.
