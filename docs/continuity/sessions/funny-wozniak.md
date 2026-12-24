@@ -17,3 +17,7 @@ BUG-009 done at 218d4b4c on claude/funny-wozniak-q3e1ee, pushed, NOT merged. 200
 ### 2026-12-24 21:02 UTC: result
 
 BUG-009 merged to main at 46b1eba8 (PR 31), at the maintainer's word. The merged code is the code tested: 200 of 200, release build builds and starts. CI build 51666371622 is running; result to follow.
+
+### 2026-12-24 21:18 UTC: result
+
+CI run 51666371622 (main at 46b1eba8, the shop counters): Android, Windows, Windows Dev and web all passed. Nobody has tried it on a phone yet.
