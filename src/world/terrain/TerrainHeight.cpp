@@ -11,6 +11,7 @@
 #ifdef OUTLAND_COAST
 #include "outland/world/coast/Coast.hpp"
 #include "outland/world/kabo/Kabo.hpp"
+#include "outland/world/insulo/Insulo.hpp"
 #endif
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Highways.hpp"
@@ -490,6 +491,8 @@ float TerrainHeight::land(
         height=coast::raised(world_x,world_z,height);
         // Lumkabo, the village in the cape's cove, its road from Suda Haveno and its track to the light.
         height=kabo::shaped(world_x,world_z,height);
+        // Marŝtono, the town islet: its road off La Ringo, the bridge's landings, its streets and harbour.
+        height=insulo::shaped(world_x,world_z,height);
 #endif
 #ifdef OUTLAND_FORA_HAVENO
         // The far harbour town's ground, and its dredged berth (world/fora_haveno/Town.hpp).

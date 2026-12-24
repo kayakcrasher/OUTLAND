@@ -902,7 +902,7 @@ endif()
 # The island's natural coast: capes, headlands, coves and islets where it was an egg (docs/coast.md).
 option(OUTLAND_COAST "A natural coastline round the south of the island" ON)
 if(OUTLAND_COAST)
-    target_sources(outland_render PRIVATE src/world/kabo/Kabo.cpp)
+    target_sources(outland_render PRIVATE src/world/kabo/Kabo.cpp src/world/insulo/Insulo.cpp)
     set_property(SOURCE src/world/terrain/TerrainHeight.cpp src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COAST=1)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_coast_tests tests/unit/coast/test_coast.cpp)

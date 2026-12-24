@@ -1,8 +1,10 @@
-# The island's new coast, and Lumkabo
+# The island's new coast, Lumkabo and Marŝtono
 
 Option `OUTLAND_COAST` (ON). Claude, `claude/funny-allen-n353ah`, 2026-12-24, at the maintainer's request:
 "fix the egg shape", then "a small quaint coastal town, a dirt road, a lighthouse and a small harbour"
-on the cape, "only homebrew assets".
+on the cape, "only homebrew assets"; then a town on the big islet with its own lighthouse and harbour,
+"a bridge that connects to La Ringo", "tall enough for a large ship to go underneath it (Verdan law)".
+The islet town's name, Marŝtono, is the maintainer's.
 
 ## Status
 
@@ -12,7 +14,8 @@ on the cape, "only homebrew assets".
 | Islets: three off the south-west bay (the big one level enough for a town), one off the cape | implemented |
 | Lumkabo (working name): village in the cape's cove, quay, jetty, boats, lighthouse | implemented |
 | Kaba vojo: dirt road from Suda Haveno's east street; Luma vojeto: track up the cape to the light | implemented |
-| A town on the big islet, and a bridge to it from La Ringo | **planned**, needs the maintainer's word: a fifth La Ringo exit changes Codex's highway code |
+| Marŝtono: the town on the big islet, its harbour and lighthouse | implemented |
+| Its road off La Ringo (slip roads off the outer carriageway and back on) and the high bridge | implemented |
 
 ## The coast (`include/outland/world/coast/Coast.hpp`)
 
@@ -63,6 +66,40 @@ One street winds down through it (gravel, 6.5 m), and every building's door is o
 - The life simulation finds 10 homes, the general store and the fish market (shops) and the pub by their
   purpose markers.
 
+## Marŝtono (`include/outland/world/insulo/Insulo.hpp`, `src/world/insulo/Insulo.cpp`)
+
+The town on the islet off the south-west bay, built when the map loads. The game's own models only,
+plus four generated for it (`tools/coast_models.py`, `assets/coast/`): a 60 m bridge span, the same with
+its pier built in, the bridge's abutment, and the islet's stone quay.
+
+- **Off La Ringo.** A slip road leaves the ring's outer carriageway and another rejoins it, 150 m either
+  side of the junction, laid on the same curve as the ring's rest areas' slips. Each point stands as
+  high as the ring at its distance along it. A short road joins them, and the road out leaves from its
+  middle.
+  - Traffic on the inner carriageway can't turn off there (the median barrier). It goes on to the next
+    exit and comes back round.
+- **The road out**: 722 m across the island to the cliff top, never steeper than 7%.
+- **The bridge**: 540 m in nine 60 m spans on twin-column piers, its roadway 45 m over the water, its
+  girders 41 m.
+  - *Verdan law (the maintainer, 2026-12-24): a bridge over open water leaves room for the largest ship
+    to pass beneath it.* Porto Luma's cargo ship stands 32 m from keel to mast.
+  - An abutment at each end; footways and green rails along both sides.
+  - Cars and people use the deck as ground (model-backed floors), and the parapets keep them on it.
+- **The headland.** The islet is built up under the bridge's landing. The road comes down round its north
+  side (radius 262 m from the islet's middle, 6.8%) to the town's level, 9 m above the sea.
+- **The town**:
+  - The main street runs straight across the islet from there to the harbour, with a cross street
+    through the square in the middle.
+  - 24 island houses, the general store by the square, and the pub and the fish market by the harbour.
+  - Lamps along both streets.
+- **The harbour** on the islet's east-south-east side, sheltered by the island: the stone quay (60 m,
+  4 m over the water), the fishers' jetty, a rowing boat and a trawler, the berth dredged before it.
+- **The lighthouse** on the islet's south-west point.
+- No gang there (`Mafio.cpp`).
+- Large models (40 m or more across and 5 m tall) are now drawn out to 2.5 times the usual distance
+  (`Renderer.cpp`, `WorldDrawCache::far`): the bridge from the shore, and 39 others such as the oil rigs,
+  the cargo ship and the elevated stations.
+
 ## Tests
 
 `outland_coast_tests`:
@@ -72,12 +109,16 @@ One street winds down through it (gravel, 6.5 m), and every building's door is o
 - the street on its bed and no steeper than 8%, every plot level with the street at its door;
 - the road meets the street's top and the track leaves from the hairpin;
 - the quay's level, open water before its whole wall, and no water anywhere inland of it;
-- the road's and the track's slopes and beds.
+- the road's and the track's slopes and beds;
+- Marŝtono complete, no downloaded models;
+- the bridge's clearance by Verdan law and water under it;
+- both landings level with the deck;
+- the slips on La Ringo's centre line, the road out reaching the deck, every road's slope and bed;
+- the town's level, the quay, the berth and the lighthouse's ground.
 
 ## Open
 
-- The town islet's town and its bridge. A road from La Ringo needs a new interchange; today the four are
-  found where the two cross-island highways meet the ring, and their exit numbers and town names
-  assume four (`highways::interchanges`, Codex's roads). The other way: a coast road from Roka or Suda.
-- Names are working names (Lumkabo, Kaba vojo, Luma vojeto, Kabo Sudorienta): the maintainer decides.
-- No signs or shopfronts for Lumkabo's shops yet, and no lighthouse keeper.
+- Names still to confirm: Lumkabo, Kaba vojo, Luma vojeto, Kabo Sudorienta.
+- The Verdan bridge law belongs in the canon register (`wiki/Canon-Register.md`) once the maintainer says so.
+- No signs or shopfronts for Lumkabo's or Marŝtono's shops yet, and no lighthouse keepers.
+- No road signs on La Ringo for the new exit.

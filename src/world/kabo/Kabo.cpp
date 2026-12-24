@@ -1,4 +1,5 @@
 #include "outland/world/kabo/Kabo.hpp"
+#include "outland/world/coast/Builder.hpp"
 #include "outland/world/BuildingPurpose.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
@@ -10,58 +11,8 @@
 namespace outland::world::kabo {
 namespace {
 
-const std::string verdan = "assets/verda/city/verdan/", suda = "assets/verda/city/suda/", country = "assets/verda/city/country/",
-                  fora = "assets/fora-haveno/city/", civic = "assets/verda/city/civic/", lamp_model = "assets/street-furniture/street-lamp-port.glb";
-
-// Puts the game's own models down. (x, z): where the model's footprint is centred; `yaw` 0 has its
-// front (its -z) to the north, 180 to the sea.
-class Builder {
-public:
-    Builder(Settlement& town, Report& report) : town_(town), report_(report) {}
-    bool put(const std::string& path, float x, float z, float yaw, float y, AssetType type = AssetType::Wall, bool solid = true) {
-        const auto* mesh = physics::MeshCollisionLibrary::get(path);
-        if (!mesh) {++report_.missing; return false;}
-        const Vector3 lo = mesh->source_min, hi = mesh->source_max;
-        const float r = yaw * DEG2RAD, cx = (lo.x + hi.x) * .5F, cz = (lo.z + hi.z) * .5F;
-        WorldAsset a;
-        const auto stem = path.substr(path.rfind('/') + 1, path.size() - path.rfind('/') - 5);
-        a.id = std::string("lumkabo_") + stem + "_" + std::to_string(++number_[stem]);   // (shops are told by their model's name)
-        a.type = type;
-        a.model_path = path;
-        // (The model's origin, so that its footprint's middle lands on (x, z).)
-        // (y: where its own y = 0 goes - a quay's deck, a hull's waterline; the world places a model by its lowest point.)
-        a.position = {x - (cx * std::cos(r) + cz * std::sin(r)), y + lo.y, z - (cz * std::cos(r) - cx * std::sin(r))};
-        a.size = {hi.x - lo.x, hi.y - lo.y, hi.z - lo.z};
-        a.rotation_y = yaw;
-        a.collision = solid;
-        a.vehicle.home = a.position;
-        a.vehicle.home_yaw = a.rotation_y;
-        town_.assets.push_back(std::move(a));
-        ++report_.models;
-        return true;
-    }
-    // What a building is used for: a marker `inside` (right, up, back from its front) its footprint's middle.
-    void use(BuildingPurpose purpose, float x, float z, float yaw, float y, Vector3 inside) {
-        const float r = yaw * DEG2RAD;
-        GameplayMarker m;
-        m.id = std::string("lumkabo_") + (purpose == BuildingPurpose::Home ? "home_" : "place_") + std::to_string(++uses_);
-        m.type = GameplayMarkerType::BuildingPurpose;
-        m.purpose = purpose;
-        m.position = {x + inside.x * std::cos(r) + inside.z * std::sin(r), y + inside.y, z - inside.x * std::sin(r) + inside.z * std::cos(r)};
-        m.size = {1.2F, 2.2F, 1.2F};
-        m.rotation_y = yaw;
-        town_.gameplay_markers.push_back(std::move(m));
-        report_.homes += purpose == BuildingPurpose::Home;
-        report_.shops += purpose == BuildingPurpose::Shop || purpose == BuildingPurpose::Pub;
-        if (purpose == BuildingPurpose::Home) town_.survivors += 3;
-    }
-    void lamp(float x, float z, float yaw, float y) { report_.lamps += put(lamp_model, x, z, yaw, y); }
-private:
-    Settlement& town_;
-    Report& report_;
-    std::map<std::string, int> number_;
-    int uses_{0};
-};
+using coast::Builder;
+using coast::verdan; using coast::suda; using coast::country; using coast::fora; using coast::civic;
 
 template <std::size_t N> void lay(Settlement& town, const std::array<Vector3, N>& line, float width, RoadType type, Report& report) {
     for (std::size_t i = 0; i + 1 < N; ++i) {town.roads.push_back({line[i], line[i + 1], width, type}); ++report.roads;}
@@ -99,7 +50,7 @@ Report install(VerdaRegion& region) {
     lay(town, street, street_width, RoadType::Gravel, report);
     lay(town, track, road_width, RoadType::Dirt, report);
 
-    Builder b(town, report);
+    Builder b(town, report, "lumkabo_");
     // The houses, stepping down the hill: the top row above the street's top, a lower row on its
     // lower leg, every front door onto the street (and the sea beyond); the general store among the
     // top row. Lamps along the street, a mailbox by the store.

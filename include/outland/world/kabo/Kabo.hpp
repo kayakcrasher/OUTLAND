@@ -1,6 +1,7 @@
 #pragma once
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/coast/Builder.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -182,7 +183,7 @@ inline float shaped(float x, float z, float h) {
     return h;
 }
 
-struct Report { int models{0}, homes{0}, shops{0}, lamps{0}, boats{0}, roads{0}, cleared{0}, missing{0}; };
+using Report = coast::Report;
 // Builds the village (a settlement of its own) and its roads, and clears trees off its ground.
 Report install(VerdaRegion& region);
 

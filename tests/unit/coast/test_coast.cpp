@@ -3,6 +3,7 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/coast/Coast.hpp"
 #include "outland/world/kabo/Kabo.hpp"
+#include "outland/world/insulo/Insulo.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <cmath>
@@ -104,6 +105,65 @@ int main() {
     along(kabo::track, .12F, "Luma vojeto");
     // The road starts at the end of Suda Haveno's east street.
     check(std::abs(kabo::road.front().x - 426) < .1F && std::abs(kabo::road.front().z - 1840) < .1F, "the road's start");
+
+    // Marŝtono: the town on the islet, its harbour and lighthouse, and its road over the bridge from La Ringo.
+    {
+        namespace I = insulo;
+        const auto made = I::install(region);
+        std::printf("Marŝtono: %d models, %d homes, %d shops, %d lamps, %d boats, %d roads, %d trees cleared, %d missing\n",
+                    made.models, made.homes, made.shops, made.lamps, made.boats, made.roads, made.cleared, made.missing);
+        check(made.missing == 0, "a Marŝtono model missing", static_cast<float>(made.missing));
+        check(made.homes == 24 && made.shops == 3, "Marŝtono's homes and shops", static_cast<float>(made.homes), static_cast<float>(made.shops));
+        check(I::install(region).models == 0, "Marŝtono installed twice");
+        int spans = 0, piers = 0, lights = 0, quays = 0;
+        for (const auto& town : region.settlements())
+            if (town.id == I::id)
+                for (const auto& a : town.assets) {
+                    check(a.model_path.find("/urban/") == std::string::npos && a.model_path.find("/survival/") == std::string::npos, "a downloaded model: " + a.model_path);
+                    spans += a.model_path.ends_with("bridge_span.glb") || a.model_path.ends_with("bridge_span_pier.glb"); piers += a.model_path.ends_with("bridge_span_pier.glb");
+                    lights += a.model_path.ends_with("lighthouse.glb"); quays += a.model_path.ends_with("islet_quay.glb");
+                }
+        check(spans == I::spans && piers == I::spans - 1 && lights == 1 && quays == 1, "the bridge, the lighthouse, the quay", static_cast<float>(spans), static_cast<float>(piers));
+        // Verdan law: 40 m clear over the water under the girders (4 m deep), and water under the bridge.
+        check(I::deck - 4 - L::sea_level >= 40, "the bridge's clearance", I::deck - 4 - L::sea_level);
+        const Vector2 out = I::outward();
+        int over_water = 0;
+        for (float s = I::bridge_from + 10; s < I::bridge_to - 60; s += 10) {   // (short of the islet's headland, built up to the landing)
+            const float g = ground(out.x * s, out.y * s);
+            check(g < I::deck - 4, "the land up under the bridge", s, g);
+            over_water += g < L::sea_level - 1;
+        }
+        check(over_water >= 18, "water under the bridge", static_cast<float>(over_water));
+        // The landings: level with the deck at both ends.
+        check(std::abs(ground(out.x * I::bridge_from, out.y * I::bridge_from) - I::deck) < .5F, "the island's landing", ground(out.x * I::bridge_from, out.y * I::bridge_from));
+        check(std::abs(ground(I::descent(0).x, I::descent(0).z) - I::deck) < .5F, "the islet's landing", ground(I::descent(0).x, I::descent(0).z));
+        // The slip roads start and end on the ring's centre line; the road out meets the bridge.
+        check(std::abs(std::hypot(I::off.front().x, I::off.front().z) - 1500) < .5F && std::abs(std::hypot(I::on.back().x, I::on.back().z) - 1500) < .5F, "the slips on La Ringo");
+        check(std::abs(I::approach.back().y - I::deck) < .3F, "the road out reaches the deck", I::approach.back().y);
+        const auto gentle = [&](const auto& line, float most, const char* what) {
+            for (std::size_t i = 0; i + 1 < line.size(); ++i) {
+                const float run = std::hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z);
+                check(std::abs(line[i + 1].y - line[i].y) / run <= most, std::string(what) + " too steep", static_cast<float>(i));
+                check(std::abs(ground(line[i].x, line[i].z) - line[i].y) < .4F, std::string(what) + " off its bed", line[i].x, line[i].z);
+            }
+        };
+        gentle(I::approach, .075F, "the road out");
+        gentle(I::off, .09F, "the slip off");
+        gentle(I::on, .09F, "the slip on");
+        for (int i = 0; i <= 24; ++i) {
+            const Vector3 p = I::descent(i / 24.0F);
+            check(std::abs(ground(p.x, p.z) - p.y) < .4F, "the descent off its bed", static_cast<float>(i), ground(p.x, p.z) - p.y);
+        }
+        // The town's level, the street down onto the quay, the berth, the lighthouse's ground.
+        check(std::abs(ground(I::centre.x, I::centre.y) - I::town) < .3F, "the islet's middle", ground(I::centre.x, I::centre.y));
+        const Vector2 face = I::at(I::harbour_angle, I::quay_face);
+        const Vector2 berth = I::at(I::harbour_angle, I::quay_face + 25), behind = I::at(I::harbour_angle, I::quay_face - 12);
+        check(ground(berth.x, berth.y) < L::sea_level - 4, "the islet's berth", ground(berth.x, berth.y));
+        check(std::abs(ground(behind.x, behind.y) - (I::quay - .45F)) < .3F, "under the islet's quay", ground(behind.x, behind.y));
+        (void)face;
+        const Vector2 lh = I::at(I::lighthouse_angle, I::lighthouse_r);
+        check(std::abs(ground(lh.x, lh.y) - (I::town + 1)) < .3F, "the islet lighthouse's ground", ground(lh.x, lh.y));
+    }
 
     if (failures) {std::printf("%d failed\n", failures); return 1;}
     std::puts("coast: ok");
