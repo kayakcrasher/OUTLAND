@@ -48,3 +48,9 @@ and at the summit.
 - [[Supra Sovaĝejo|Supra-Sovagejo]]
 - [[Regions of Verda|Regions-of-Verda]]
 - [[Borda Vojo|Borda-Vojo]]
+
+## Northwestern Highlands
+
+The [[Verdan Highlands|Verdan-Highlands]]
+form the northwestern extension of the
+greater Sovaĝa mountain range.

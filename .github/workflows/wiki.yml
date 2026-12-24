@@ -1,0 +1,41 @@
+# Copies wiki/ on main to the public GitHub Wiki (a repository of its own, OUTLAND.wiki) whenever a page
+# changes there. Edit the pages in wiki/, not on the public wiki: a page edited there is replaced by
+# main's at the next copy (its old text stays in the wiki's history). A page that is only on the
+# public wiki is left alone.
+name: Public wiki
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['wiki/**', '.github/workflows/wiki.yml']
+permissions:
+  contents: write   # (the wiki is pushed with the job's own token)
+concurrency:
+  group: public-wiki
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: wiki
+          persist-credentials: false
+      - name: Copy the pages and push them
+        env:
+          TOKEN: ${{ github.token }}
+          WIKI: ${{ github.server_url }}/${{ github.repository }}.wiki.git
+        run: |
+          set -euo pipefail
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::${auth##* }"
+          git -c http.extraheader="$auth" clone --quiet --depth 1 "$WIKI" public
+          cp -r wiki/. public/
+          cd public
+          git add -A
+          if git diff --cached --quiet; then echo "The public wiki is up to date."; exit 0; fi
+          git diff --cached --stat
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -m "Synchronize OUTLAND encyclopedia" -m "wiki/ on main at ${GITHUB_SHA::8}"
+          git -c http.extraheader="$auth" push --quiet origin HEAD
+          echo "The public wiki is updated."

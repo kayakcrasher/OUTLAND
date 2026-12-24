@@ -48,6 +48,22 @@ int main() {
         if (line.name == "east-west") check(line.city_from < line.city_to && line.city_to - line.city_from > 900, "it is a boulevard from one side of Verda City to the other");
     for (const auto& line : lines) {
         const auto n = line.points.size();
+        if (line.name == "north-south") {
+            for (const auto& point : line.points) {
+                if (std::abs(point.z - line.points.front().z) <= 6)
+                    check(std::abs(point.x - line.points.front().x) < .01F, "Espera entrance meets its edge street squarely");
+                if (std::abs(point.z - line.points.back().z) <= 6)
+                    check(std::abs(point.x - line.points.back().x) < .01F, "Suda Haveno entrance meets its edge street squarely");
+            }
+        }
+        if (line.name == "east-west") {
+            for (const auto& point : line.points) {
+                if (std::abs(point.x - line.points.front().x) <= 6)
+                    check(std::abs(point.z - line.points.front().z) < .01F, "Porto Luma entrance aligns with the street");
+                if (std::abs(point.x - line.points.back().x) <= 6)
+                    check(std::abs(point.z - line.points.back().z) < .01F, "Roka entrance aligns with the street");
+            }
+        }
         for (std::size_t i = 0; i + (line.loop ? 0 : 1) < n; ++i) {
             const Vector3 a = line.points[i], b = line.points[(i + 1) % n];
             check(flat(a, b) <= 66, std::string(line.name) + ": pieces at most 65 m");
@@ -103,28 +119,14 @@ int main() {
         check(flat(yard, f.at(0, 0)) > 50, std::string(ranch.name) + " stands back from the highway");
     }
 
-    // The median: barriers along the network, opened at junctions and farm tracks.
+    // The median: out on the open road it is paint (a rig can turn across it); only through
+    // Verda City is there a planted median, opened at the cross streets.
     const auto& network = hw::network(region);
     std::cout << network.barrier_runs() << " barrier runs, " << network.junctions() << " junctions\n";
-    check(network.barrier_runs() > 200 && network.junctions() > 20, "barrier runs and junctions");
-    const Vector3 median{0, 0, -1000};   // the north spoke, out in the country
-    check(network.barrier_hit(median, .5F), "a barrier down the north spoke's median");
-    check(world::physics::WorldCollision::vehicle_blocked(median, region, .3F), "a car stops at the barrier");
-    check(!world::physics::WorldCollision::blocked({0, 0, -1000}, region, .3F), "someone on foot climbs over it");
-    check(!network.barrier_hit({hw::slow_lane, 0, -1000}, 1.2F) && !network.barrier_hit({-hw::fast_lane, 0, -1000}, 1.2F), "the lanes are clear of it");
-    // Crossovers: the median opens every few hundred metres along the open road (the north spoke
-    // from the city's edge to the ring has three, and the farm track's opening besides).
-    {
-        int openings = 0;
-        bool closed = true;
-        for (float z = -300; z > -1440; z -= 1) {
-            const bool hit = network.barrier_hit({0, 0, z}, .1F);
-            if (closed && !hit) ++openings;
-            closed = hit;
-        }
-        std::cout << openings << " median openings on the north spoke\n";
-        check(openings >= 3, "crossovers in the median: " + std::to_string(openings));
-    }
+    check(network.barrier_runs() > 10 && network.junctions() > 20, "barrier runs and junctions");
+    for (float z = -300; z > -1440; z -= 5)
+        if (network.barrier_hit({0, 0, z}, .5F)) { check(false, "no barrier down the north spoke's median at z " + std::to_string(z)); break; }
+    check(!world::physics::WorldCollision::vehicle_blocked({0, 0, -1000}, region, .3F), "a rig can cross the open road's median");
     // Through Verda City the east-west highway's planted median stands between the crossings and
     // narrows the road to the avenue's width; the lanes are clear of it.
     check(network.barrier_hit({60, 0, 0}, .1F) && network.barrier_hit({-300, 0, 0}, .1F), "a median down the city boulevard");

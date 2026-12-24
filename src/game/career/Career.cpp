@@ -1,6 +1,10 @@
+#ifdef OUTLAND_CASEBOOK
+#include "outland/game/casebook/Payroll.hpp"
+#endif
 #include "outland/game/career/Career.hpp"
 #include <raymath.h>
 #include <algorithm>
+#include <cstdio>
 #include <cmath>
 #include <sstream>
 
@@ -35,6 +39,9 @@ const char* job_name(JobKind kind) {
         case JobKind::BuildPost: return "THE PATROL";
         case JobKind::Contraband: return "CONTRABAND RUN";
         case JobKind::Strike: return "STRIKE";
+#ifdef OUTLAND_CASEBOOK
+        case JobKind::Payroll: return "PAYROLL";
+#endif
         case JobKind::None: break;
     }
     return "";
@@ -247,15 +254,47 @@ void Career::shanked_snitch() {
                                   : "The snitch won't talk again. The guards drag you to the SHU");
 }
 
+float Career::work_out(int day) {
+    if (state_.workout_day != day) { state_.workout_day = day; state_.workout_sets = 0; }
+    if (state_.workout_sets >= sets_per_day) {
+        say("Your arms are done for today - rest, and come back tomorrow");
+        return 0;
+    }
+    ++state_.workout_sets;
+    // Easy to start, slow near the top.
+    const float gain = std::max(.3F, 2.5F * (1 - state_.strength / (strength_max * 1.15F)));
+    const float before = state_.strength;
+    state_.strength = std::min(strength_max, state_.strength + gain);
+    char line[96];
+    std::snprintf(line, sizeof line, "Set done: STRENGTH %d (+%.1f)  ·  %d of %d sets today", static_cast<int>(state_.strength),
+                  static_cast<double>(state_.strength - before), state_.workout_sets, sets_per_day);
+    say(line);
+    return state_.strength - before;
+}
+
+void Career::yard_win() {
+    ++state_.yard_wins;
+    state_.cigarettes += 3;   // what he had on him
+    if (state_.side == Side::Gang) {
+        gain(2);
+        say("You put him down and took his cigarettes (+3). The yard saw it (+2 respect)");
+    } else {
+        say("You put him down and took his cigarettes (+3). The yard saw it");
+    }
+}
+
 float Career::jailed() {
     custody_ = 0;
     jailed_ = true;
     if (state_.inmate == 0) state_.inmate = 10000 + static_cast<int>(random() * 89999);
     if (job_.kind != JobKind::None && job_.kind != JobKind::Quest) { job_ = {}; next_offer_ = -1; }
-    float sentence = 60;
-    if (state_.record) sentence += 30;
-    if (state_.side == Side::Gang) sentence += state_.notoriety * .6F;   // a known name does longer
-    say("ARRESTED - " + std::to_string(static_cast<int>(sentence)) + " s in Ŝtata Malliberejo, the state prison");
+    // Minutes of real time (the island's day is 48): long enough to live a stretch of the prison's
+    // day. The bunk sleeps it off for anyone who'd rather not.
+    float sentence = sentence_base;
+    if (state_.record) sentence += sentence_record;
+    if (state_.side == Side::Gang) sentence += state_.notoriety * sentence_per_notoriety;   // a known name does longer
+    sentence = std::min(sentence, sentence_max);
+    say("ARRESTED - " + std::to_string(static_cast<int>(sentence / 60)) + " min in Ŝtata Malliberejo, the state prison (sleep at your bunk to do it in one go)");
     return sentence;
 }
 
@@ -266,6 +305,17 @@ void Career::released() {
         gain(3);
         say("Released. You did your time and kept your mouth shut: +3 respect");
     } else say("Released from the state prison");
+}
+
+void Career::escaped() {
+    jailed_ = false;
+    next_offer_ = -1;
+    state_.record = true;
+    state_.notoriety = std::min(notoriety_max, state_.notoriety + notoriety_serious);
+    if (state_.side == Side::Gang) {
+        gain(5);
+        say("ESCAPED from Ŝtata Malliberejo. The gang hears of it (+5 respect) - and so does every patrol on Verda");
+    } else say("ESCAPED from Ŝtata Malliberejo. Every patrol on Verda is looking for you");
 }
 
 void Career::crime(bool serious) {
@@ -351,9 +401,9 @@ std::string Career::chief_talk(bool& issue) {
             job_ = {};
             return chief + "So you're the new Kadeto. Look around you: our people are becoming lawless. If we do not get our act together, "
                            "our sovereignty is at stake. Nobody wears my badge until they can shoot straight - "
-                           "the training camp is outside the city. Qualify on all three drills, then report back.";
+                           "the range is downstairs, in the basement. Qualify on all three drills, then report back.";
         case PoliceStage::Training:
-            return chief + "Not yet. Three drills at the camp, all qualified. Pistol, rifle, then the movers.";
+            return chief + "Not yet. Three drills on the range downstairs, all qualified. Pistol, rifle, then the movers.";
         case PoliceStage::Graduated: {
             state_.police_stage = PoliceStage::Serving;
             job_ = {};
@@ -410,7 +460,7 @@ std::string Career::boss_talk(int gang, bool member, bool ruled, bool occupied, 
         switch (line % 5) {
             case 0: return "\"Our people are drifting apart. The Green Hand is the only gang capable of uniting them - and we'll reap the rewards.\"";
             case 1: return "\"The Ĉefo's got it out for us. We've got something planned for him - just you wait.\"";
-            case 2: return "\"We're Esperantista Loyalists, nevo. One island, one tongue, one flag. Take every town, and then the parliament.\"";
+            case 2: return "\"We're Esperantista Loyalists. One island, one tongue, one flag. Take every town, and then the parliament.\"";
             case 3: return "\"Go put in work. La Manos don't do down time.\"";
             default: return "\"The other gangs want a piece of Verda. We want all of it - in one piece.\"";
         }
@@ -549,6 +599,10 @@ void Career::finish(bool success, const std::string& why) {
         gain(-job_.respect * .5F);
         say(why + " (-" + std::to_string(static_cast<int>(std::ceil(job_.respect * .5F))) + " respect)");
     }
+#ifdef OUTLAND_CASEBOOK
+    const auto closing = payroll::settle(state_, job_, success);
+    if (!closing.empty()) say(closing);
+#endif
     job_ = {};
     next_offer_ = -1;
 }
@@ -560,7 +614,25 @@ const CrewSpot* Career::home_of(const CareerFrame& frame) const {
     return home;
 }
 
+#ifdef OUTLAND_CASEBOOK
+bool Career::story_due(const CareerFrame& frame) const {
+    if (jailed_ || !frame.alive || job_.kind != JobKind::None) return false;
+    if (own_show() && asked_ != JobKind::KillRivals) return false;
+    if (serving() && frame.post_known && state_.outposts_built < max_built &&
+        state_.authority >= outpost_authority(state_.outposts_built)) return false;
+    return payroll::available(state_, frame);
+}
+#endif
+
 void Career::offer(const CareerFrame& frame) {
+#ifdef OUTLAND_CASEBOOK
+    if (story_due(frame)) {
+        asked_ = JobKind::None;
+        job_ = payroll::begin(state_, frame);
+        say(job_.title + " - " + job_.detail);
+        return;
+    }
+#endif
     const auto name_of = [&](int gang) {
         return gang >= 0 && static_cast<std::size_t>(gang) < frame.gang_names.size() ? frame.gang_names[static_cast<std::size_t>(gang)] : std::string("Krimuloj");
     };
@@ -786,7 +858,7 @@ void Career::update(const CareerFrame& frame) {
         orders.kind = JobKind::Quest;
         orders.title = job_name(JobKind::Quest);
         if (state_.police_stage == PoliceStage::Training) {
-            orders.detail = "Qualify on all three drills at the training camp";
+            orders.detail = "Qualify on all three drills on the range in HQ's basement";
             orders.target = frame.camp;
             if (!frame.camp_known) orders.target = frame.player;
         } else {
@@ -815,6 +887,18 @@ void Career::update(const CareerFrame& frame) {
         return;
     }
     if (frame.now > job_.deadline) { finish(false, (job_.kind == JobKind::Callout ? job_.title : std::string(job_name(job_.kind))) + ": too slow"); return; }
+#ifdef OUTLAND_CASEBOOK
+    if (job_.kind == JobKind::Payroll) {
+        switch (payroll::advance(state_, job_, frame)) {
+            case payroll::Result::Completed: finish(true, ""); break;
+            case payroll::Result::Advanced: say(job_.detail); break;
+            case payroll::Result::Unavailable:
+                job_ = {}; next_offer_ = -1; say("Payroll lead lost. No penalty."); break;
+            case payroll::Result::Waiting: break;
+        }
+        return;
+    }
+#endif
     switch (job_.kind) {
         case JobKind::RobRig: {
             const bool at_wheel = !job_.vehicle.empty() && frame.driving == job_.vehicle;
@@ -946,12 +1030,17 @@ void Career::update(const CareerFrame& frame) {
 
 std::string Career::serialise() const {
     std::ostringstream out;
-    out << "career 10 " << static_cast<int>(state_.side) << ' ' << state_.gang << ' ' << state_.respect << ' '
+    out << "career 12 " << static_cast<int>(state_.side) << ' ' << state_.gang << ' ' << state_.respect << ' '
         << (state_.record ? 1 : 0) << ' ' << state_.jobs_done << ' ' << (state_.patrol_car.empty() ? "-" : state_.patrol_car) << ' '
         << static_cast<int>(state_.police_stage) << ' ' << (state_.honourable ? 1 : 0) << ' ' << state_.defended << ' ' << (state_.chief_dead ? 1 : 0) << ' ' << state_.notoriety << ' '
         << state_.callouts << ' ' << (state_.prison_toured ? 1 : 0) << ' ' << state_.inmate << ' ' << (state_.inside_told ? 1 : 0) << ' '
         << state_.authority << ' ' << state_.outposts_built << ' ' << state_.union_raise << ' ' << (state_.rig_issued ? 1 : 0) << ' '
-        << state_.routine_done << ' ' << (state_.task_force ? 1 : 0) << ' ' << (state_.bones ? 1 : 0) << ' ' << state_.scores << '\n';
+        << state_.routine_done << ' ' << (state_.task_force ? 1 : 0) << ' ' << (state_.bones ? 1 : 0) << ' ' << state_.scores << ' '
+        << state_.strength << ' ' << state_.workout_day << ' ' << state_.workout_sets << ' ' << state_.yard_wins << ' ' << state_.cigarettes;
+#ifdef OUTLAND_CASEBOOK
+    payroll::save(out, state_);
+#endif
+    out << '\n';
     return out.str();
 }
 
@@ -960,7 +1049,7 @@ bool Career::parse(const std::string& text) {
     std::string tag, car;
     int version = 0, side = 0, gang = -1, record = 0, jobs = 0;
     float respect = 0;
-    if (!(in >> tag >> version >> side >> gang >> respect >> record >> jobs >> car) || tag != "career" || version < 1 || version > 10 ||
+    if (!(in >> tag >> version >> side >> gang >> respect >> record >> jobs >> car) || tag != "career" || version < 1 || version > 12 ||
         side < 0 || side > 3 || !std::isfinite(respect))
         return false;
     // Officers from before the questline are already serving.
@@ -986,6 +1075,11 @@ bool Career::parse(const std::string& text) {
     int bones = 0, scores = 0;
     if (version >= 10 && (!(in >> bones >> scores) || scores < 0)) return false;
     if (version < 10 && side == static_cast<int>(Side::Gang) && jobs > 0) bones = 1;   // an old hand has killed for the gang
+    float strength = 0;
+    int workout_day = -1, workout_sets = 0, yard_wins = 0;
+    if (version >= 11 && (!(in >> strength >> workout_day >> workout_sets >> yard_wins) || !std::isfinite(strength) || yard_wins < 0)) return false;
+    int cigarettes = 0;
+    if (version >= 12 && (!(in >> cigarettes) || cigarettes < 0)) return false;
     CareerState s;
     s.side = static_cast<Side>(side);
     s.rig_issued = issued != 0;
@@ -1010,7 +1104,15 @@ bool Career::parse(const std::string& text) {
     s.task_force = s.side == Side::Police && force != 0;
     s.bones = bones != 0;
     s.scores = scores;
+    s.strength = std::clamp(strength, 0.0F, strength_max);
+    s.workout_day = workout_day;
+    s.workout_sets = std::clamp(workout_sets, 0, sets_per_day);
+    s.yard_wins = yard_wins;
+    s.cigarettes = std::min(cigarettes, 9999);
     if (s.side == Side::Gang && s.gang < 0) s = {};
+#ifdef OUTLAND_CASEBOOK
+    if (!payroll::load(in, s)) return false;
+#endif
     restore(s);
     next_offer_ = -1;
     return true;

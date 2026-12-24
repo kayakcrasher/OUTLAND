@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace outland::world { class VerdaRegion; }
-namespace outland::game::life { struct Island; }
+namespace outland::game::life { struct Island; struct Place; }
 
 // Everything written on Verda: shopfronts, town signs, street names, bus stops, and the flags.
 // Layout is plain data computed from the map and island life's places (testable headless);
@@ -31,6 +31,7 @@ struct Sign {
     std::vector<SignLine> back; // empty: plain board behind
     Color board{0, 122, 51, 255}, ink{255, 255, 255, 255};
     float post{0};              // >0: one post this tall from the ground up to the board's bottom
+    bool lit{false};            // lit from within after dark (SignRenderer::draw_lit)
 };
 
 // Which cloth a pole flies: the national flag, the Apelacio - the backcountry's pine tree - or
@@ -54,6 +55,9 @@ struct Signage {
 // Builds every sign and flag. `island` supplies places (with their designated purposes) and the
 // residents who run them. Deterministic for the same region and island.
 Signage build_signage(const world::VerdaRegion& region, const life::Island& island);
+// A workplace whose building carries its own name in the model, so it takes no board over its door:
+// Market Street's shops (assets/arcade/: PANEJO, LIBROJ, RIPARO over the window).
+bool own_sign(const life::Place& place, const world::VerdaRegion& region);
 
 // Which of Verda City's neighbourhoods a point is in, given as an offset from the capital's
 // centre: an index into the neighbourhood list, or -1 outside them all.

@@ -1,12 +1,22 @@
+#ifdef OUTLAND_CITYFIX
+#include "outland/render/cityfix/Depth.hpp"
+#endif
 #include "outland/engine/render/WorldShading.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstdint>
+#include <initializer_list>
 #include <string>
-#include <unordered_set>
 #include <rlgl.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(_WIN32)
+#include <dlfcn.h>
+#endif
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+extern "C" __declspec(dllimport) void* __stdcall wglGetProcAddress(const char* name);
 #endif
 
 namespace outland::engine::render {
@@ -152,11 +162,14 @@ void main() {
 
 struct State {
     bool ready{false};
+#ifdef OUTLAND_CITYFIX
+    int bias_location{-1};
+    float last_bias{};
+#endif
     Shader lit{}, flat{}, surface{}, present{};
     int present_texel{-1}, present_sharpen{-1};
     int lit_sun{-1}, lit_sun_color{-1}, lit_sky{-1}, lit_ground{-1}, lit_fog{-1}, lit_fog_color{-1};
     int flat_fog{-1}, flat_fog_color{-1}, surface_fog{-1}, surface_fog_color{-1};
-    std::unordered_set<unsigned int> mipmapped;
 };
 State& state() {
     static State s;
@@ -194,9 +207,10 @@ bool anisotropy() {
 }
 
 void texture_quality(Texture2D& texture) {
-    auto& s = state();
-    if (texture.id == 0 || texture.id == rlGetTextureIdDefault() || !s.mipmapped.insert(texture.id).second) return;
-    if (texture.mipmaps <= 1) GenTextureMipmaps(&texture);
+    // A texture's own count says whether it has its mipmaps. (Not a list of ids: GL gives an unloaded
+    // texture's id to the next one loaded, and models back from the cache were taken for done.)
+    if (texture.id == 0 || texture.id == rlGetTextureIdDefault() || texture.mipmaps > 1) return;
+    GenTextureMipmaps(&texture);
     SetTextureFilter(texture, texture.mipmaps > 1 ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_BILINEAR);
     // Anisotropic filtering keeps roads and walls sharp at a glancing angle (desktop GL has it;
     // phones and browsers may not).
@@ -232,8 +246,12 @@ void shading_initialize() {
     s.surface_fog = GetShaderLocation(s.surface, "fogRange");
     s.surface_fog_color = GetShaderLocation(s.surface, "fogColor");
     // (With the near plane at 5 cm: 4 cm at 50 m, 15 cm at 100 m, 60 cm at 200 m.)
+#ifdef OUTLAND_CITYFIX
+    s.bias_location = GetShaderLocation(s.surface, "depthBias");
+#else
     const float bias = 1.5e-6F;
     SetShaderValue(s.surface, GetShaderLocation(s.surface, "depthBias"), &bias, SHADER_UNIFORM_FLOAT);
+#endif
     s.ready = true;
     shading_frame(world::sky::sky_at(12));
     // The present pass (optional: without it the scene is drawn as before).
@@ -295,6 +313,13 @@ void shade_flat(Material& material) {
 void shading_frame(const world::sky::SkyState& sky) {
     auto& s = state();
     if (!s.ready) return;
+#ifdef OUTLAND_CITYFIX
+    const float bias = cityfix::pavement_bias(rlGetCullDistanceNear(), RL_CULL_DISTANCE_NEAR);
+    if (bias != s.last_bias) {
+        SetShaderValue(s.surface, s.bias_location, &bias, SHADER_UNIFORM_FLOAT);
+        s.last_bias = bias;
+    }
+#endif
     // The sun: warm and strong when it is high, fading as it sets; the sky light a little blue,
     // the ground's bounce a little green. At night the world is darkened afterwards (the ambient
     // multiply), so here the light just goes flat.
@@ -341,6 +366,86 @@ void shading_surface_end() {
 void shade_surface(Material& material) {
     auto& s = state();
     if (s.ready) material.shader = s.surface;
+}
+
+// (The few GL calls raylib doesn't wrap, looked up from the driver at run time: raylib's own loader
+// isn't exported.)
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+namespace {
+#if defined(_WIN32) && !defined(_WIN64)
+#define OUTLAND_GL_CALL __stdcall
+#else
+#define OUTLAND_GL_CALL
+#endif
+void* gl_function(const char* name) {
+#if defined(_WIN32)
+    // (Some drivers answer 1, 2, 3 or -1 for "no such function".)
+    void* found = wglGetProcAddress(name);
+    const auto value = reinterpret_cast<std::intptr_t>(found);
+    return value >= -1 && value <= 3 ? nullptr : found;
+#else
+    // GL is already loaded (GLFW opened it, privately: RTLD_DEFAULT can't see it): its loader, or
+    // the function itself.
+    using Loader = void* (*)(const unsigned char*);
+    for (const char* library : {"libGLX.so.0", "libGL.so.1", "libGL.so", "libEGL.so.1", "/System/Library/Frameworks/OpenGL.framework/OpenGL"})
+        if (void* handle = dlopen(library, RTLD_NOW | RTLD_NOLOAD)) {
+            void* found = nullptr;
+            for (const char* entry : {"glXGetProcAddressARB", "glXGetProcAddress", "eglGetProcAddress"})
+                if (!found)
+                    if (auto* loader = reinterpret_cast<Loader>(dlsym(handle, entry))) found = loader(reinterpret_cast<const unsigned char*>(name));
+            if (!found) found = dlsym(handle, name);
+            dlclose(handle);
+            if (found) return found;
+        }
+    return dlsym(RTLD_DEFAULT, name);
+#endif
+}
+}
+#endif
+
+int deepen_depth(RenderTexture2D& target) {
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+    (void)target;
+    return 0;
+#else
+    constexpr unsigned renderbuffer = 0x8D41, depth24 = 0x81A6, depth_size = 0x8D54;   // GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, GL_RENDERBUFFER_DEPTH_SIZE
+    using Gen = void(OUTLAND_GL_CALL*)(int, unsigned*);
+    using Delete = void(OUTLAND_GL_CALL*)(int, const unsigned*);
+    using Bind = void(OUTLAND_GL_CALL*)(unsigned, unsigned);
+    using Storage = void(OUTLAND_GL_CALL*)(unsigned, unsigned, int, int);
+    using Parameter = void(OUTLAND_GL_CALL*)(unsigned, unsigned, int*);
+    static const auto gen = reinterpret_cast<Gen>(gl_function("glGenRenderbuffers"));
+    static const auto remove = reinterpret_cast<Delete>(gl_function("glDeleteRenderbuffers"));
+    static const auto bind = reinterpret_cast<Bind>(gl_function("glBindRenderbuffer"));
+    static const auto storage = reinterpret_cast<Storage>(gl_function("glRenderbufferStorage"));
+    static const auto parameter = reinterpret_cast<Parameter>(gl_function("glGetRenderbufferParameteriv"));
+    if (!gen || !remove || !bind || !storage || !parameter || target.id == 0) return 0;
+    const auto bits = [&](unsigned id) {
+        int value = 0;
+        bind(renderbuffer, id);
+        parameter(renderbuffer, depth_size, &value);
+        bind(renderbuffer, 0);
+        return value;
+    };
+    const unsigned old = target.depth.id;
+    const int before = old ? bits(old) : 0;
+    if (before >= 24) return before;
+    unsigned deeper = 0;
+    gen(1, &deeper);
+    if (!deeper) return before;
+    bind(renderbuffer, deeper);
+    storage(renderbuffer, depth24, target.texture.width, target.texture.height);
+    bind(renderbuffer, 0);
+    rlFramebufferAttach(target.id, deeper, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
+    if (!rlFramebufferComplete(target.id)) {
+        if (old) rlFramebufferAttach(target.id, old, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
+        remove(1, &deeper);
+        return before;
+    }
+    if (old) remove(1, &old);
+    target.depth.id = deeper;
+    return bits(deeper);
+#endif
 }
 
 } // namespace outland::engine::render

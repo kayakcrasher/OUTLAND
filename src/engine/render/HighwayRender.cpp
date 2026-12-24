@@ -1,3 +1,7 @@
+#ifdef OUTLAND_JUNCTIONS
+#include "outland/engine/junctions/Surface.hpp"
+#include "outland/engine/junctions/Bank.hpp"
+#endif
 #include "outland/engine/render/HighwayRender.hpp"
 #include "outland/engine/render/WorldShading.hpp"
 #include "outland/world/Highways.hpp"
@@ -5,6 +9,7 @@
 #include "outland/world/RegionGeometry.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
+#include <array>
 #include <rlgl.h>
 #include <algorithm>
 #include <cmath>
@@ -80,6 +85,9 @@ void strip(const Frame& a, const Frame& b, float sa, float sb, float o0, float o
     };
     const Vector3 p00 = at(a, o0), p01 = at(a, o1), p10 = at(b, o0b), p11 = at(b, o1b);
     const float u0 = sa / texture_along, u1 = sb / texture_along;
+#ifdef OUTLAND_JUNCTIONS
+    if (junctions::approach({p00,p01,p11,p10},above)) return;
+#endif
     // Counter-clockwise seen from above (the cross vector points to the road's right).
     rlTexCoord2f(u0, v0); rlVertex3f(p00.x, p00.y, p00.z);
     rlTexCoord2f(u1, v1); rlVertex3f(p11.x, p11.y, p11.z);
@@ -116,6 +124,22 @@ bool inside(const std::vector<hw::Span>& spans, float s) {
 
 // A box with its bottom at y0 and top at y1, `length` along `along` and `width` across it (both
 // horizontal units), lit from above-ish.
+// raylib's rlSetTexture(0) does not go back to plain white: it keeps whatever texture was last set
+// (here the asphalt), so concrete, kerbs and white lines came out dark and brown. 0 means plain.
+void plain_or(unsigned int texture) { rlSetTexture(texture ? texture : rlGetTextureIdDefault()); }
+
+// The land as drawn near the highways: 2 m cells (TerrainWorld::kRoadResolution in a 128 m chunk),
+// each split in two triangles. Its height anywhere is at most the highest of the cell's corners, which
+// at the foot of a steep bank stands well above the land's true height there - so anything laid
+// over the land to hide it goes by this, not by TerrainHeight::sample alone.
+float drawn_land_top(float x, float z) {
+    constexpr float cell = 2;
+    const float x0 = std::floor(x / cell) * cell, z0 = std::floor(z / cell) * cell;
+    float top = -1e9F;
+    for (const float cx : {x0, x0 + cell}) for (const float cz : {z0, z0 + cell}) top = std::max(top, world::terrain::TerrainHeight::sample(cx, cz));
+    return top;
+}
+
 void box(Vector3 centre, Vector3 along, float length, float width, float y0, float y1, Color colour) {
     const Vector3 side{-along.z, 0, along.x};
     const auto corner = [&](float a, float s, float y) {
@@ -127,7 +151,7 @@ void box(Vector3 centre, Vector3 along, float length, float width, float y0, flo
         rlVertex3f(p0.x, p0.y, p0.z); rlVertex3f(p1.x, p1.y, p1.z); rlVertex3f(p2.x, p2.y, p2.z);
         rlVertex3f(p0.x, p0.y, p0.z); rlVertex3f(p2.x, p2.y, p2.z); rlVertex3f(p3.x, p3.y, p3.z);
     };
-    rlSetTexture(0);
+    plain_or(0);
     rlBegin(RL_TRIANGLES);
     // (Both windings, so every face shows whichever way round it is seen.)
     for (const bool flip : {false, true}) {
@@ -162,8 +186,15 @@ void guardrails(const std::vector<hw::Rail>& rails, float length, int segments, 
             const Vector3 p = point(s);
             box(p, f.heading, .16F, .2F, p.y - .5F, p.y + .72F, post);
         }
+#ifdef OUTLAND_JUNCTIONS
+        const float tail = std::fmod(rail.to - rail.from, 2.F);
+        if (s1 == rail.to && (tail == 0 || tail > .6F)) {
+            const auto p=point(s1);
+            box(p,frame(s1).heading,.16F,.2F,p.y-.5F,p.y+.72F,post);
+        }
+#endif
         // The beam: a W-section (a lighter upper face, a shaded lower one), both sides showing.
-        rlSetTexture(0);
+        plain_or(0);
         rlBegin(RL_TRIANGLES);
         const int count = std::max(1, static_cast<int>(std::ceil((s1 - s0) / 2)));
         for (int k = 0; k < count; ++k) {
@@ -189,7 +220,7 @@ void guardrails(const std::vector<hw::Rail>& rails, float length, int segments, 
 // and the island itself (a kerb and a lawn); retaining walls between the climbing ring and the slip
 // roads beside it.
 void bridge(const hw::Interchange& x) {
-    const Color concrete{214, 210, 200, 255}, dark{178, 174, 166, 255}, kerb{206, 202, 194, 255}, lawn{86, 132, 66, 255};
+    const Color concrete{208, 204, 194, 255}, dark{186, 182, 172, 255}, kerb{218, 214, 204, 255};
     const Vector3 along = x.ring_forward, outward = Vector3Normalize({x.at.x, 0, x.at.z});
     float deck = 0;
     if (!hw::deck(x.at.x, x.at.z, deck, &along)) return;
@@ -208,7 +239,11 @@ void bridge(const hw::Interchange& x) {
         const Vector3 c = ring_point(s, 0), d = ring_along(s);
         float y = deck;
         hw::deck(c.x, c.z, y, &d);
+#ifdef OUTLAND_JUNCTIONS
+        box(c,d,span/4+.2F,width,y-1.1F,y-.08F,concrete);
+#else
         box(c, d, span / 4 + .2F, width, y - 1.1F, y + lift - .02F, concrete);                     // the slab
+#endif
         for (const float side : {-1.0F, 1.0F})
             box(ring_point(s, side * hw::parapet), d, span / 4 + .2F, .5F, y, y + 1.05F, concrete);   // parapets
     }
@@ -218,69 +253,129 @@ void bridge(const hw::Interchange& x) {
         float y = deck;
         hw::deck(c.x, c.z, y, &d);
         box(c, d, 1.2F, 2 * hw::grade_flat + 2, under - .5F, y - 1.0F, dark);                      // abutments
+        // Slope paving under the bridge's end: wherever the embankment's end runs out under the deck
+        // in front of the abutment, it is paved in concrete (no cones of grass under the bridge).
+        {
+            constexpr float cell = 1.0F;
+            const float reach_in = 16;   // from the abutment toward the island
+            const auto paved_at = [&](float t, float l) {
+                const Vector3 q = ring_point(side * t, l), way = ring_along(side * t);
+                float top = drawn_land_top(q.x, q.z) + .08F, over = 0;
+                if (hw::deck(q.x, q.z, over, &way)) top = std::min(top, over - .3F);   // inside the slab, not up through the road
+                return Vector3{q.x, top, q.z};
+            };
+            plain_or(0);
+            rlBegin(RL_TRIANGLES);
+            for (float t = hw::roundabout_pad + .6F - reach_in; t < hw::roundabout_pad + .6F; t += cell)
+                for (float l = -(hw::slip_offset - hw::slip_width * .5F); l < hw::slip_offset - hw::slip_width * .5F; l += cell) {
+                    const Vector3 a0 = paved_at(t, l), a1 = paved_at(t, l + cell), b0 = paved_at(t + cell, l), b1 = paved_at(t + cell, l + cell);
+                    if (std::max({a0.y, a1.y, b0.y, b1.y}) - .08F < under + .15F) continue;   // level: the pad
+                    const Color c = (static_cast<int>(t) + static_cast<int>(l + 40)) % 2 ? concrete : kerb;
+                    rlColor4ub(c.r, c.g, c.b, 255);
+                    for (const bool flip : {false, true}) {
+                        if (!flip) {rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b0.x, b0.y, b0.z); rlVertex3f(b1.x, b1.y, b1.z);
+                                    rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b1.x, b1.y, b1.z); rlVertex3f(a1.x, a1.y, a1.z);}
+                        else       {rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b1.x, b1.y, b1.z); rlVertex3f(b0.x, b0.y, b0.z);
+                                    rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(a1.x, a1.y, a1.z); rlVertex3f(b1.x, b1.y, b1.z);}
+                    }
+                }
+            rlEnd();
+        }
+        // Wing walls: the abutment's face carried on out to the slip roads, square to the ring,
+        // holding back the end of the embankment (no green cone of land beside the abutment). Each
+        // metre as high as the land just behind it.
+#ifdef OUTLAND_JUNCTIONS
+        for (float lateral:{-1.F,1.F}) junctions::retaining(x,side,lateral,under,y-1.F);
+#else
+        for (const float lateral : {-1.0F, 1.0F})
+            for (float l = hw::grade_flat + 1; l < hw::slip_offset - hw::slip_width * .5F; l += 1) {
+                float top = under;
+                for (const float back : {.6F, 2.0F, 4.0F}) {
+                    const Vector3 q = ring_point(s + side * back, lateral * (l + .5F));
+                    top = std::max(top, drawn_land_top(q.x, q.z));
+                }
+                if (top - under < .3F) break;
+                box(ring_point(s, lateral * (l + .5F)), d, 1.2F, 1.05F, under - .5F, std::min(top + .25F, y - 1.0F), dark);
+            }
+#endif
         box(ring_point(side * hw::pier_along, 0), ring_along(side * hw::pier_along), 2.4F, 5, under, deck - 1.1F, dark);   // piers
-        // Retaining walls: the ring's embankment beside each slip road while it climbs - one wall,
-        // its top following the ring down (not a stair of blocks), ending where the two meet level.
+        // Retaining walls: the ring's embankment beside each slip road while it climbs, faced in
+        // concrete over the whole bank, from where it leaves the ring's verge to where it meets the
+        // slip road's shoulder (following the land, so no grass shows through it), with a coping
+        // along its top.
+#ifndef OUTLAND_JUNCTIONS
         for (const float lateral : {-1.0F, 1.0F}) {
-            struct Post { Vector3 at; float low, high; };
+            constexpr int across = 12;
+            struct Post { std::array<Vector3, across + 1> p; Vector3 top; float high, low; };
             std::vector<Post> run;
             const auto flush = [&] {
                 if (run.size() >= 2) {
-                    rlSetTexture(0);
+                    plain_or(0);
                     rlBegin(RL_TRIANGLES);
-                    rlColor4ub(concrete.r, concrete.g, concrete.b, 255);
                     for (std::size_t k = 0; k + 1 < run.size(); ++k) {
-                        const Post& a = run[k];
-                        const Post& b = run[k + 1];
-                        for (const float face : {-.5F, .5F}) {   // both faces, and the top between them
-                            const Vector3 n{a.at.x / std::hypot(a.at.x, a.at.z) * lateral * face, 0, a.at.z / std::hypot(a.at.x, a.at.z) * lateral * face};
-                            const Vector3 a0{a.at.x + n.x, a.low, a.at.z + n.z}, a1{a.at.x + n.x, a.high, a.at.z + n.z};
-                            const Vector3 b0{b.at.x + n.x, b.low, b.at.z + n.z}, b1{b.at.x + n.x, b.high, b.at.z + n.z};
+                        const Color c = (k / 2) % 2 ? concrete : dark;   // cast in 4 m panels
+                        rlColor4ub(c.r, c.g, c.b, 255);
+                        for (int j = 0; j < across; ++j) {
+                            const Vector3 a0 = run[k].p[j], a1 = run[k].p[j + 1], b0 = run[k + 1].p[j], b1 = run[k + 1].p[j + 1];
                             rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b0.x, b0.y, b0.z); rlVertex3f(b1.x, b1.y, b1.z);
                             rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b1.x, b1.y, b1.z); rlVertex3f(a1.x, a1.y, a1.z);
                             rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b1.x, b1.y, b1.z); rlVertex3f(b0.x, b0.y, b0.z);
                             rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(a1.x, a1.y, a1.z); rlVertex3f(b1.x, b1.y, b1.z);
                         }
-                        const Vector3 n{a.at.x / std::hypot(a.at.x, a.at.z) * .5F, 0, a.at.z / std::hypot(a.at.x, a.at.z) * .5F};
-                        const Vector3 p0{a.at.x - n.x, a.high, a.at.z - n.z}, p1{a.at.x + n.x, a.high, a.at.z + n.z};
-                        const Vector3 q0{b.at.x - n.x, b.high, b.at.z - n.z}, q1{b.at.x + n.x, b.high, b.at.z + n.z};
-                        rlVertex3f(p0.x, p0.y, p0.z); rlVertex3f(q1.x, q1.y, q1.z); rlVertex3f(q0.x, q0.y, q0.z);
-                        rlVertex3f(p0.x, p0.y, p0.z); rlVertex3f(p1.x, p1.y, p1.z); rlVertex3f(q1.x, q1.y, q1.z);
-                        rlVertex3f(p0.x, p0.y, p0.z); rlVertex3f(q0.x, q0.y, q0.z); rlVertex3f(q1.x, q1.y, q1.z);
-                        rlVertex3f(p0.x, p0.y, p0.z); rlVertex3f(q1.x, q1.y, q1.z); rlVertex3f(p1.x, p1.y, p1.z);
+                    }
+                    // A skirt from its foot down into the slip road's shoulder (the foot rides the
+                    // land's drawn triangles, a little above the shoulder itself).
+                    rlColor4ub(dark.r, dark.g, dark.b, 255);
+                    for (std::size_t k = 0; k + 1 < run.size(); ++k) {
+                        const Vector3 a1 = run[k].p[across], b1 = run[k + 1].p[across];
+                        const Vector3 a0{a1.x, run[k].low - .3F, a1.z}, b0{b1.x, run[k + 1].low - .3F, b1.z};
+                        rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b0.x, b0.y, b0.z); rlVertex3f(b1.x, b1.y, b1.z);
+                        rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b1.x, b1.y, b1.z); rlVertex3f(a1.x, a1.y, a1.z);
+                        rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(b1.x, b1.y, b1.z); rlVertex3f(b0.x, b0.y, b0.z);
+                        rlVertex3f(a0.x, a0.y, a0.z); rlVertex3f(a1.x, a1.y, a1.z); rlVertex3f(b1.x, b1.y, b1.z);
                     }
                     rlEnd();
+                    for (std::size_t k = 0; k + 1 < run.size(); ++k) {   // the coping, square on the top
+                        const Vector3 a = run[k].top, b = run[k + 1].top;
+                        const float y = (run[k].high + run[k + 1].high) * .5F;
+                        box(Vector3Lerp(a, b, .5F), Vector3Normalize(Vector3Subtract(b, a)), Vector3Distance(a, b) + .05F, .5F, y - .15F, y + .25F, kerb);
+                    }
                 }
                 run.clear();
             };
-            for (float t = hw::roundabout_pad + 2; t < hw::slip_reach - 10; t += 2) {
-                const Vector3 top = ring_point(side * t, lateral * (hw::grade_flat + .8F)), foot = ring_point(side * t, lateral * (hw::grade_flat + 4.5F));
-                const float high = world::terrain::TerrainHeight::sample(top.x, top.z), low = world::terrain::TerrainHeight::sample(foot.x, foot.z);
-                if (high - low < .4F) {flush(); continue;}
-                run.push_back({ring_point(side * t, lateral * (hw::grade_flat + 1.6F)), low - .3F, high + .15F});
+            const float from_lat = hw::paved_half + hw::verge, to_lat = hw::slip_offset - hw::slip_width * .5F - .2F;
+            for (float t = hw::roundabout_pad + .6F; t < hw::slip_reach - 10; t += 2) {
+                const auto land = [&](float l) { const Vector3 q = ring_point(side * t, lateral * l); return Vector3{q.x, world::terrain::TerrainHeight::sample(q.x, q.z), q.z}; };
+                const Vector3 top = land(from_lat), foot = land(to_lat);
+                if (top.y - foot.y < .4F) {flush(); continue;}
+                Post post{};
+                post.top = top;
+                post.high = drawn_land_top(top.x, top.z);
+                post.low = foot.y;
+                for (int j = 0; j <= across; ++j) {
+                    Vector3 q = land(from_lat + (to_lat - from_lat) * static_cast<float>(j) / across);
+                    q.y = drawn_land_top(q.x, q.z) + .08F;   // over the land's triangles as drawn
+                    post.p[static_cast<std::size_t>(j)] = q;
+                }
+                run.push_back(post);
             }
             flush();
         }
+#endif
     }
-    // The island: a kerb and a lawn, under the bridge, inside a cobbled truck apron.
+    // The island: a kerb round the land's own grass, under the bridge, inside a cobbled truck apron.
     const float island = hw::island_radius, lane_edge = hw::roundabout_radius - hw::roundabout_width * .5F;
     constexpr int pieces = 40;
-    rlSetTexture(0);
+    plain_or(0);
     rlBegin(RL_TRIANGLES);
     for (int k = 0; k < pieces; ++k) {
         const float a0 = 2 * PI * k / pieces, a1 = 2 * PI * (k + 1) / pieces;
         const auto at = [&](float a, float r) { return Vector3{x.at.x + std::cos(a) * r, under + .05F, x.at.z + std::sin(a) * r}; };
-        const Vector3 i0 = at(a0, island), i1 = at(a1, island), o0 = at(a0, lane_edge), o1 = at(a1, lane_edge);
+        const Vector3 i0 = at(a0, island), i1 = at(a1, island), o0 = at(a0, lane_edge + .5F), o1 = at(a1, lane_edge + .5F);   // under the lane's edge: no gap
         const Color setts = k % 2 ? Color{150, 140, 128, 255} : Color{138, 128, 118, 255};   // red-grey setts, banded
         rlColor4ub(setts.r, setts.g, setts.b, 255);
         rlVertex3f(i0.x, i0.y, i0.z); rlVertex3f(o1.x, o1.y, o1.z); rlVertex3f(o0.x, o0.y, o0.z);
         rlVertex3f(i0.x, i0.y, i0.z); rlVertex3f(i1.x, i1.y, i1.z); rlVertex3f(o1.x, o1.y, o1.z);
-    }
-    rlColor4ub(lawn.r, lawn.g, lawn.b, 255);
-    for (int k = 0; k < pieces; ++k) {
-        const float a0 = 2 * PI * k / pieces, a1 = 2 * PI * (k + 1) / pieces, r = island - .5F;
-        const Vector3 p0{x.at.x + std::cos(a0) * r, under + .1F, x.at.z + std::sin(a0) * r}, p1{x.at.x + std::cos(a1) * r, under + .1F, x.at.z + std::sin(a1) * r};
-        rlVertex3f(x.at.x, under + .1F, x.at.z); rlVertex3f(p1.x, p1.y, p1.z); rlVertex3f(p0.x, p0.y, p0.z);
     }
     rlEnd();
     for (int k = 0; k < pieces; ++k) {
@@ -302,7 +397,7 @@ void barrier(const Model& model, Vector3 a, Vector3 b) {
         const int material = model.meshMaterial ? model.meshMaterial[m] : 0;
         const unsigned int texture = material < model.materialCount && model.materials[material].maps
             ? model.materials[material].maps[MATERIAL_MAP_ALBEDO].texture.id : 0;
-        rlSetTexture(texture);
+        plain_or(texture);
         rlBegin(RL_TRIANGLES);
         const int count = mesh.indices ? mesh.triangleCount * 3 : mesh.vertexCount;
         for (int k = 0; k < count; ++k) {
@@ -323,7 +418,7 @@ void barrier(const Model& model, Vector3 a, Vector3 b) {
         }
         rlEnd();
     }
-    rlSetTexture(0);
+    plain_or(0);
 }
 }
 
@@ -350,7 +445,7 @@ void draw(const world::Road& road, const hw::RoadInfo& info, int begin, int end)
     constexpr Band verges[2]{{-hw::paved_half - hw::verge, -hw::paved_half}, {hw::paved_half, hw::paved_half + hw::verge}};
     for (int pass = 0; pass < 3; ++pass) {
         const bool textured_pass = pass == 0;
-        rlSetTexture(pass == 2 ? 0 : textured_pass ? r.lanes.id : r.plain.id);
+        plain_or(pass == 2 ? 0 : textured_pass ? r.lanes.id : r.plain.id);
         rlBegin(RL_TRIANGLES);
         const Color tint = pass == 2 ? gravel : asphalt_tint;
         rlColor4ub(tint.r, tint.g, tint.b, tint.a);
@@ -372,7 +467,22 @@ void draw(const world::Road& road, const hw::RoadInfo& info, int begin, int end)
         }
         rlEnd();
     }
-    rlSetTexture(0);
+    plain_or(0);
+    // Out on the open road the median is paint: a double yellow line (no Jersey barrier).
+    if (!boulevard) {
+        rlBegin(RL_TRIANGLES);
+        rlColor4ub(240, 202, 70, 255);
+        rlNormal3f(0, 1, 0);
+        Frame a = frame(begin);
+        for (int i = begin; i < end; ++i) {
+            const Frame b = frame(i + 1);
+            const float sa = distance(i), sb = distance(i + 1), middle = (sa + sb) * .5F;
+            if (!inside(info.plain, middle) && !inside(info.barrier, middle))
+                for (const float o : {-.32F, .14F}) strip(a, b, sa, sb, o, o + .18F, 0, 1, lift + .012F);
+            a = b;
+        }
+        rlEnd();
+    }
     guardrails(info.rails, length, segments, begin, end, [&](float s) {
         const float t = s / length, half = info.start_half > 0 ? info.start_half + (info.end_half - info.start_half) * t : hw::paved_half;
         return Frame{{road.start.x + direction.x * s, 0, road.start.z + direction.z * s}, Vector3Scale(hw::cross_at(info, direction, s, length), half / hw::paved_half), direction};
@@ -421,62 +531,55 @@ void draw(const world::Road& road, const hw::RoadInfo& info, int begin, int end)
 }
 
 
-void draw_aprons(const std::vector<hw::Apron>& aprons, Vector3 camera, float reach) {
+void draw_apron(const hw::Apron& a) {
     auto& r = resources();
-    rlSetTexture(r.plain.id);
+    plain_or(a.street ? 0 : r.plain.id);
     rlBegin(RL_TRIANGLES);
-    rlColor4ub(asphalt_tint.r, asphalt_tint.g, asphalt_tint.b, asphalt_tint.a);
+    const Color tint = a.street ? Color{76, 80, 77, 255} : asphalt_tint;   // (as world::geometry::road's)
+    rlColor4ub(tint.r, tint.g, tint.b, tint.a);
     rlNormal3f(0, 1, 0);
-    for (const auto& a : aprons) {
-        const Vector3 mid{(a.lot_left.x + a.road_right.x) * .5F, 0, (a.lot_left.z + a.road_right.z) * .5F};
-        if (std::hypot(mid.x - camera.x, mid.z - camera.z) > reach) continue;
-        const float width = std::hypot(a.lot_right.x - a.lot_left.x, a.lot_right.z - a.lot_left.z);
-        const float depth = std::hypot(a.road_left.x - a.lot_left.x, a.road_left.z - a.lot_left.z);
-        const int nu = std::max(1, static_cast<int>(std::ceil(width / 2))), nv = std::max(1, static_cast<int>(std::ceil(depth)));
-        // On the land, a little above it; at the lot's edge no lower than the lot's forecourt.
-        const auto at = [&](int i, int j) {
-            const float u = static_cast<float>(i) / nu, v = static_cast<float>(j) / nv;
-            const float x = a.lot_left.x + (a.lot_right.x - a.lot_left.x) * u + (a.road_left.x - a.lot_left.x) * v;
-            const float z = a.lot_left.z + (a.lot_right.z - a.lot_left.z) * u + (a.road_left.z - a.lot_left.z) * v;
-            const float land = world::terrain::TerrainHeight::sample(x, z) + .07F;
-            const float lot = a.lot_y + .04F + (land - a.lot_y - .04F) * v;
-            rlTexCoord2f(u * width / texture_across, v * depth / texture_along);
-            rlVertex3f(x, std::max(land, lot), z);
-        };
-        for (int i = 0; i < nu; ++i)
-            for (int j = 0; j < nv; ++j)
-                for (const bool flip : {false, true}) {   // (either way round)
-                    if (!flip) {at(i, j); at(i + 1, j + 1); at(i + 1, j); at(i, j); at(i, j + 1); at(i + 1, j + 1);}
-                    else {at(i, j); at(i + 1, j); at(i + 1, j + 1); at(i, j); at(i + 1, j + 1); at(i, j + 1);}
-                }
-    }
+    const float width = std::hypot(a.lot_right.x - a.lot_left.x, a.lot_right.z - a.lot_left.z);
+    const float depth = std::hypot((a.road_left.x + a.road_right.x - a.lot_left.x - a.lot_right.x) * .5F, (a.road_left.z + a.road_right.z - a.lot_left.z - a.lot_right.z) * .5F);
+    const int nu = std::max(1, static_cast<int>(std::ceil(width / 2))), nv = std::max(1, static_cast<int>(std::ceil(depth - .01F)));
+    // On the land, a little above it; at the lot's edge no lower than the lot's forecourt.
+    const auto at = [&](int i, int j) {
+        const float u = static_cast<float>(i) / nu, v = static_cast<float>(j) / nv;
+        const float x = Lerp(Lerp(a.lot_left.x, a.lot_right.x, u), Lerp(a.road_left.x, a.road_right.x, u), v);
+        const float z = Lerp(Lerp(a.lot_left.z, a.lot_right.z, u), Lerp(a.road_left.z, a.road_right.z, u), v);
+        const float land = world::terrain::TerrainHeight::sample(x, z) + a.lift;
+        const float lot = a.over <= 0 ? a.lot_y + .04F + (land - a.lot_y - .04F) * v : v * depth < a.over + .01F ? a.lot_y + .04F : land;
+        rlTexCoord2f(u * width / texture_across, v * depth / texture_along);
+        rlVertex3f(x, std::max(land, lot), z);
+    };
+    for (int i = 0; i < nu; ++i)
+        for (int j = 0; j < nv; ++j)
+            for (const bool flip : {false, true}) {   // (either way round)
+                if (!flip) {at(i, j); at(i + 1, j + 1); at(i + 1, j); at(i, j); at(i, j + 1); at(i + 1, j + 1);}
+                else {at(i, j); at(i + 1, j); at(i + 1, j + 1); at(i, j); at(i + 1, j + 1); at(i, j + 1);}
+            }
     rlEnd();
-    rlSetTexture(0);
-    // Each lot's concrete skirt: from its level down into the land, round its edge.
+    plain_or(0);
+    const float dl = std::hypot(a.road_left.x - a.lot_left.x, a.road_left.z - a.lot_left.z);
+    if (a.lot_depth <= 0 || dl < .01F) return;
+    // The lot's concrete skirt: from its level down into the land, round its edge.
     rlBegin(RL_TRIANGLES);
     const Color skirt{176, 172, 164, 255};
     rlColor4ub(skirt.r, skirt.g, skirt.b, 255);
-    for (const auto& a : aprons) {
-        const Vector3 mid{(a.lot_left.x + a.lot_right.x) * .5F, 0, (a.lot_left.z + a.lot_right.z) * .5F};
-        if (std::hypot(mid.x - camera.x, mid.z - camera.z) > reach) continue;
-        const float dl = std::hypot(a.road_left.x - a.lot_left.x, a.road_left.z - a.lot_left.z);
-        if (dl < .01F) continue;
-        const Vector3 back{-(a.road_left.x - a.lot_left.x) / dl * a.lot_depth, 0, -(a.road_left.z - a.lot_left.z) / dl * a.lot_depth};
-        const Vector3 corners[4]{a.lot_left, a.lot_right, Vector3Add(a.lot_right, back), Vector3Add(a.lot_left, back)};
-        for (int k = 0; k < 4; ++k) {
-            const Vector3 p = corners[k], q = corners[(k + 1) % 4];
-            const int n = std::max(1, static_cast<int>(std::ceil(std::hypot(q.x - p.x, q.z - p.z) / 2)));
-            for (int i = 0; i < n; ++i) {
-                const float t0 = static_cast<float>(i) / n, t1 = static_cast<float>(i + 1) / n;
-                const Vector3 u{p.x + (q.x - p.x) * t0, 0, p.z + (q.z - p.z) * t0}, w{p.x + (q.x - p.x) * t1, 0, p.z + (q.z - p.z) * t1};
-                const float top = a.lot_y + .02F;
-                const float bu = world::terrain::TerrainHeight::sample(u.x, u.z) - .3F, bw = world::terrain::TerrainHeight::sample(w.x, w.z) - .3F;
-                if (bu >= top && bw >= top) continue;
-                for (const bool flip : {false, true}) {
-                    const auto v = [](float x, float y, float z) { rlVertex3f(x, y, z); };
-                    if (!flip) {v(u.x, bu, u.z); v(w.x, bw, w.z); v(w.x, top, w.z); v(u.x, bu, u.z); v(w.x, top, w.z); v(u.x, top, u.z);}
-                    else {v(u.x, bu, u.z); v(w.x, top, w.z); v(w.x, bw, w.z); v(u.x, bu, u.z); v(u.x, top, u.z); v(w.x, top, w.z);}
-                }
+    const Vector3 back{-(a.road_left.x - a.lot_left.x) / dl * a.lot_depth, 0, -(a.road_left.z - a.lot_left.z) / dl * a.lot_depth};
+    const Vector3 corners[4]{a.lot_left, a.lot_right, Vector3Add(a.lot_right, back), Vector3Add(a.lot_left, back)};
+    for (int k = 0; k < 4; ++k) {
+        const Vector3 p = corners[k], q = corners[(k + 1) % 4];
+        const int n = std::max(1, static_cast<int>(std::ceil(std::hypot(q.x - p.x, q.z - p.z) / 2)));
+        for (int i = 0; i < n; ++i) {
+            const float t0 = static_cast<float>(i) / n, t1 = static_cast<float>(i + 1) / n;
+            const Vector3 u{p.x + (q.x - p.x) * t0, 0, p.z + (q.z - p.z) * t0}, w{p.x + (q.x - p.x) * t1, 0, p.z + (q.z - p.z) * t1};
+            const float top = a.lot_y + .02F;
+            const float bu = world::terrain::TerrainHeight::sample(u.x, u.z) - .3F, bw = world::terrain::TerrainHeight::sample(w.x, w.z) - .3F;
+            if (bu >= top && bw >= top) continue;
+            for (const bool flip : {false, true}) {
+                const auto v = [](float x, float y, float z) { rlVertex3f(x, y, z); };
+                if (!flip) {v(u.x, bu, u.z); v(w.x, bw, w.z); v(w.x, top, w.z); v(u.x, bu, u.z); v(w.x, top, w.z); v(u.x, top, u.z);}
+                else {v(u.x, bu, u.z); v(w.x, top, w.z); v(w.x, bw, w.z); v(u.x, bu, u.z); v(u.x, top, u.z); v(w.x, top, w.z);}
             }
         }
     }
@@ -500,12 +603,15 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
         if (a0 - a1 > PI) a1 += 2 * PI;
         const float f0 = static_cast<float>(begin) / segments, f1 = static_cast<float>(end) / segments;
         const float b0 = a0 + (a1 - a0) * f0, b1 = a0 + (a1 - a0) * f1;
+#ifdef OUTLAND_JUNCTIONS
+        junctions::sector(*at,b0,b1,r.plain.id,asphalt_tint);
+#else
         const auto ring = [&](float a, float radius, float above) {
             const float x = at->at.x + std::cos(a) * radius, z = at->at.z + std::sin(a) * radius;
             return Vector3{x, world::terrain::TerrainHeight::sample(x, z) + above, z};
         };
         const auto band = [&](float r0, float r1, float above, unsigned texture, Color tint) {
-            rlSetTexture(texture);
+            plain_or(texture);
             rlBegin(RL_TRIANGLES);
             rlColor4ub(tint.r, tint.g, tint.b, tint.a);
             const int steps = std::max(1, static_cast<int>(std::ceil(std::abs(b1 - b0) * hw::roundabout_radius / 2)));
@@ -526,7 +632,8 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
         band(hw::roundabout_radius - half, hw::roundabout_radius + half, lift, r.plain.id, asphalt_tint);
         band(hw::roundabout_radius + half - .45F, hw::roundabout_radius + half - .3F, lift + .01F, 0, white);
         band(hw::roundabout_radius - half + .3F, hw::roundabout_radius - half + .45F, lift + .01F, 0, white);
-        rlSetTexture(0);
+        plain_or(0);
+#endif
         return;
     }
     // A slip road: asphalt between white edge lines. Each piece is mitred to the pieces before and
@@ -570,7 +677,7 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
     const float half = road.width * .5F;
     // Asphalt, its edge lines, then a gravel shoulder each side (on the level roadbed).
     for (int pass = 0; pass < 3; ++pass) {
-        rlSetTexture(pass == 0 ? r.plain.id : 0);
+        plain_or(pass == 0 ? r.plain.id : 0);
         rlBegin(RL_TRIANGLES);
         const Color tint = pass == 0 ? asphalt_tint : pass == 1 ? white : gravel;
         rlColor4ub(tint.r, tint.g, tint.b, tint.a);
@@ -583,6 +690,9 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
             const auto [a0, a1] = trim(o0, o1, ra.side, to_verge ? ra.verge : ra.paved);
             const auto [b0, b1] = trim(o0, o1, rb.side, to_verge ? rb.verge : rb.paved);
             if (a1 - a0 < .01F && b1 - b0 < .01F) return;
+#ifdef OUTLAND_JUNCTIONS
+            if (pass==1) above+=.025F;
+#endif
             strip(fa, fb, sa, sb, a0, a1, v0, v1, above, b0, b1);
         };
         for (int i = begin; i < end; ++i) {
@@ -621,7 +731,7 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<hw
         }
         rlEnd();
     }
-    rlSetTexture(0);
+    plain_or(0);
     guardrails(rails, length, segments, begin, end, frame_at);
 }
 

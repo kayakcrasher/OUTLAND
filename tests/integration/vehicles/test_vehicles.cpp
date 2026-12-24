@@ -1,3 +1,5 @@
+#include "outland/game/vehicles/Cabin.hpp"
+#include "outland/characters/SeatFit.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include <cstdio>
 #include "outland/creator/CreatorMapIO.hpp"
@@ -20,6 +22,23 @@ int main() {
     VehicleRegistry registry;
     std::string error;
     assert(registry.load(root + "/assets/verda/vehicles/vehicle_manifest.tsv", error));
+    // The sitting pose must win over standing bind bounds, even for a Z-up rig.
+    float bind[]{0,0,0, 0,0,1.9F}, sitting[]{0,0,.30F, 0,0,1.74F};
+    Mesh seatedMesh{}; seatedMesh.vertexCount=2; seatedMesh.vertices=bind; seatedMesh.animVertices=sitting;
+    Model seatedModel{}; seatedModel.meshCount=1; seatedModel.meshes=&seatedMesh; seatedModel.transform=MatrixRotateX(-PI*.5F);
+    for(const auto& d : registry.definitions()) {
+        if(d.two_wheeled()) continue;
+        const auto cab=cabin(d);
+        assert(cab.roof>cab.floor && cab.roof<=d.height && cab.floor>=d.body_offset);
+        for(float factor : {.9F, d.world_scale(), 1.3F}) {
+            const Vector2 limits{cab.floor*factor+.015F, cab.roof*factor-.035F};
+            float y=d.seat.y*factor-.82F, scale=1;
+            characters::fit_seated_model(seatedModel,limits,y,scale);
+            assert(scale>0 && scale<=1);
+            assert(y+.30F*scale>=limits.x-.0001F && y+1.74F*scale<=limits.y+.0001F);
+            assert(std::abs(scale-std::min(1.F,(limits.y-limits.x)/1.44F))<.0001F);
+        }
+    }
     const auto invalid = fs::temp_directory_path() / "outland_bad_vehicle.tsv";
     {
         std::ifstream in(root + "/assets/verda/vehicles/vehicle_manifest.tsv");
@@ -289,6 +308,21 @@ int main() {
     assert(cars.spawn(region, {25, 0, 25}, 0));
     assert(cars.vehicles().size() == 1);
     assert(cars.asset(region, cars.vehicles()[0].id)->vehicle.marker.empty());
+    // A car bought at the lot carries "owned_<id>" (and a scene's getaway "getaway_<id>"): no map
+    // marker has that name, and reconciling the map's markers must not take the car away.
+    {
+        assert(cars.spawn(region, {40, 0, 25}, 0));
+        const std::string bought = cars.last_spawned();
+        cars.asset(region, bought)->vehicle.marker = "owned_" + bought;
+        cars.reconcile(region);
+        cars.reconcile(region);
+        assert(cars.asset(region, bought) && cars.vehicles().size() == 2);
+        // Another car can't be delivered on top of it; a clear spot beside it is fine.
+        assert(!cars.fits(region, cars.asset(region, bought)->position, 0, "hatchback"));
+        assert(!cars.fits(region, Vector3Add(cars.asset(region, bought)->position, {1.2F, 0, 1}), 0, "hatchback"));
+        assert(cars.fits(region, Vector3Add(cars.asset(region, bought)->position, {6, 0, 0}), 0, "hatchback"));
+        assert(cars.remove(region, bought) && cars.vehicles().size() == 1);
+    }
 #ifdef OUTLAND_DEV_TOOLS
     const auto map = (dir / "world.map").string();
     auto *placed = cars.asset(region, cars.vehicles()[0].id);

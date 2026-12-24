@@ -11,7 +11,9 @@ namespace outland::engine {
 // as Termux's virgl, costs more than drawing them).
 class RecordedGeometry {
 public:
-    struct Piece { Mesh mesh{}; unsigned int texture{0}; };
+    // (Its vertices are kept from `origin`, near them: thousands of metres out from the world's middle,
+    // the rounding of world positions was more than what parts a sign's letters from its board.)
+    struct Piece { Mesh mesh{}; unsigned int texture{0}; Vector3 origin{}; };
     RecordedGeometry() = default;
     RecordedGeometry(const RecordedGeometry&) = delete;
     RecordedGeometry& operator=(const RecordedGeometry&) = delete;
@@ -29,17 +31,25 @@ private:
 
 // Records raylib's immediate-mode drawing (DrawCube, DrawSphere, rlBegin...) into RecordedGeometry.
 // Must be called inside BeginMode3D (the recorded geometry is also drawn once, as usual). Vertices
-// are kept in world space, so transforms pushed while drawing are baked in. Line drawing is dropped.
+// are kept where they lie in the world, so transforms pushed while drawing are baked in. Line drawing is dropped.
 class GeometryRecorder {
 public:
-    static constexpr int capacity = 65536; // vertices per recording; more is reported as overflow
+    static constexpr int capacity = 65536;     // vertices in the usual recording
+    static constexpr int most = capacity * 4;  // a drawing that overflows it is recorded again with up to this many
     GeometryRecorder() = default;
     GeometryRecorder(const GeometryRecorder&) = delete;
     GeometryRecorder& operator=(const GeometryRecorder&) = delete;
     ~GeometryRecorder();
     // False when the drawing did not fit one recording (the caller should draw it directly).
     bool record(const std::function<void()>& draw, RecordedGeometry& out);
+    // rlgl empties a full batch and starts it again from the beginning, leaving no sign in its counts.
+    // So the first three vertices of a recording are a marker: is it still there, and was there room
+    // to spare in a batch of `vertices`?
+    static bool whole(const rlRenderBatch& batch, int vertices);
+    static constexpr int marker_vertices = 3;
+    static constexpr float marker_u = -31337, marker_v = 73313;
 private:
+    bool record(rlRenderBatch& batch, int vertices, const std::function<void()>& draw, RecordedGeometry& out);
     rlRenderBatch batch_{};
     bool loaded_{false};
 };

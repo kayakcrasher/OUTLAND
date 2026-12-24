@@ -1,6 +1,6 @@
 // Porto Luma's harbour (world/Harbour.hpp): Stella Maris's weekly timetable - alongside on Monday
 // mornings, away at noon, back the next Monday, never jumping, always in water - and the opening
-// that holds her alongside and sends her off once the player meets Uncle Ron; then the quay on
+// that holds her alongside and sends her off once the player meets Ron; then the quay on
 // the world map: cranes you can't walk through (but can walk and drive between their legs), the
 // walk off the brow, through the arrival hall and over the zebra to the waiting area, and the
 // port's gate over the terminal road.
@@ -58,7 +58,7 @@ int main() {
     // the next Monday as ever.
     check(hb::at(15 * 60, -1, true).alongside, "held alongside for the arrival");
     const double met = 9.5 * 60;
-    check(hb::at(met + 1, met).alongside == false && hb::at(met + 70, met).at_sea, "she sails when Uncle Ron starts talking");
+    check(hb::at(met + 1, met).alongside == false && hb::at(met + 70, met).at_sea, "she sails when Ron starts talking");
     check(hb::at(hb::week + 6 * 60, met).alongside, "and is back the next Monday");
 
     // The quay on the world map.
@@ -85,7 +85,7 @@ int main() {
             check(!WorldCollision::body_blocked({2229.5F, quay + 1, cz - 3}, quay, region, .4F), "walk along the quay under it");
         }
         halls += a.model_path.ends_with("civic/arrival_hall.glb");
-        gates += a.model_path.ends_with("civic/port_gantry.glb");
+        gates += a.model_path.ends_with("civic/port_gantry.glb") && a.position.x > 0;   // (Verda Transporto has one too)
         brows += a.model_path.ends_with("civic/ship_brow.glb");
     }
     check(cranes == 2 && halls == 1 && gates == 1 && brows == 1, "two cranes, the arrival hall, the brow, the gate");
@@ -93,7 +93,7 @@ int main() {
     for (float z = L::cargo_z - 40; z < L::cargo_z + 15; z += 2)
         for (const float x : {L::quay_lane_x - 5.5F, L::quay_lane_x, L::quay_lane_x + 5.5F})
             check(!WorldCollision::vehicle_blocked({x, quay, z}, region, 1.0F), "the quay lane clear of the cranes at z " + std::to_string(z));
-    // Off the brow, through the hall, over the zebra to Uncle Ron's waiting area.
+    // Off the brow, through the hall, over the zebra to Ron's waiting area.
     {
         const auto walk = [&](Vector3 p, Vector3 to) {
             for (int i = 0; i < 2000; ++i) {
@@ -127,5 +127,5 @@ int main() {
         check(p.x < hb::gate_x - .5F, "its post stops you");
     }
     std::cout << "Porto Luma's harbour: Stella Maris weekly, alongside Monday " << hb::berthed_from / 60 << ":00-" << hb::sails_at / 60
-              << ":00; cranes solid, the way to Uncle Ron clear: GREEN\n";
+              << ":00; cranes solid, the way to Ron clear: GREEN\n";
 }

@@ -11,7 +11,7 @@ in a racing red Verda Tempesto ran a man down in Roka and never stopped".
   days.
 - **Small talk:** with nothing new, people talk about the next feast, the night races or the
   league leader.
-- **Ron hears it too:** a story about the player can bring a call from Uncle Ron (see
+- **Ron hears it too:** a story about the player can bring a call from Ron (see
   campaign.md).
 
 Code: `game::culture::Gossip` (`include/outland/game/culture/Gossip.hpp`). Test:

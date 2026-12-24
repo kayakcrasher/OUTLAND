@@ -1,6 +1,7 @@
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/MapScreen.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
+#include "outland/world/BoatRamps.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/Zones.hpp"
@@ -131,8 +132,9 @@ int main() {
     }
     std::cout << "Sovaĝejo: " << trailers << " trailers, " << shacks << " homesteads, " << runners << " cars that run, " << donors
               << " parts donors, roads " << dirt << " dirt / " << gravel << " gravel / " << paved << " paved, " << town->survivors << " people\n";
-    // (Gravel only for Sovaĝa Monto's lay-bys, Supra Sovaĝejo's lane and Fajrejo's lot.)
-    check(paved == 0 && dirt >= 2 && gravel <= 3 * 6 + 2 + 1, "dirt roads out here, gravel only up the mountain and Fajrejo's lot");
+    // (Gravel only for Sovaĝa Monto's lay-bys, Supra Sovaĝejo's lane, Fajrejo's lot and Vojo al
+    // Lanĉejo, Roka's ramp road.)
+    check(paved == 0 && dirt >= 2 && gravel <= 3 * 6 + 2 + 1 + static_cast<int>(world::boat_ramps::roka_road.size() - 1), "dirt roads out here, gravel only up the mountain and Fajrejo's lot");
     check(trailers == 12 && shacks >= 5, "trailers and homesteads");
     check(donors >= 4 && runners >= 8, "a car that runs and the parts donors beside it");
     check(town->survivors >= 40, "people live here");

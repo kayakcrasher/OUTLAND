@@ -1,6 +1,24 @@
 # Marnafto
 
-**Marnafto** is a filling station chain operating throughout the Republic of Verda, serving motorists, commercial drivers and the national freight industry.
+**Marnafto** is Verda's national petroleum enterprise and operates a filling station chain operating throughout the Republic of Verda, serving motorists, commercial drivers and the national freight industry.
+
+## Historical origins
+
+Marnafto's industrial heritage
+dates to the founding experiment.
+
+Offshore petroleum provided
+employment and income for some
+of the original Verdans.
+
+Following abandonment, the
+emerging Verdan government
+nationalized the petroleum industry.
+
+Marnafto represents the continuation
+of this nationalized industry.
+
+See [[Economic History of Verda|Economic-History-of-Verda]].
 
 ## Corporate identity
 

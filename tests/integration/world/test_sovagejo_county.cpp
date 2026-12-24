@@ -183,6 +183,12 @@ int main() {
     for (const auto& sign : signage.signs) boards += sign.place.starts_with("kamparo:");
     for (const auto& flag : signage.flags)
         flags += flag.design == game::culture::FlagDesign::Apelacio && cty::near(flag.base.x, flag.base.z, 30);
+    // The store's name is on the board up its false front, over the porch roof (3.4 m) that would hide it.
+    bool named = false;
+    for (const auto& sign : signage.signs)
+        named |= sign.front.size() == 2 && sign.front[0].text == "VILAĜA VENDEJO" && flat(sign.position, v.at(-4, 11.5F)) < 2 &&
+                 sign.position.y > v.at(-4, 11.5F).y + 4.1F && sign.position.y < v.at(-4, 11.5F).y + 5.5F;
+    check(named, "Vilaĝa Vendejo's name over its porch");
     check(boards >= static_cast<int>(tracks.size() + sites.size()), "hand-painted boards: " + std::to_string(boards));
     check(flags >= 6, "the Apelacio over the county: " + std::to_string(flags));
     std::cout << "Sovaĝejo's country: " << tracks.size() << " tracks, " << country << " homes, Fajrejo " << buildings << " buildings ("

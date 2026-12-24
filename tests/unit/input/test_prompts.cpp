@@ -9,7 +9,7 @@ using outland::input::prompts::with_keys;
 
 int main() {
     assert(with_keys("USE to talk", "[E]") == "[E] to talk");
-    assert(with_keys("Home: Uncle Ron's house - USE by the bed: SLEEP", "[E]") == "Home: Uncle Ron's house - [E] by the bed: SLEEP");
+    assert(with_keys("Home: Ron's house - USE by the bed: SLEEP", "[E]") == "Home: Ron's house - [E] by the bed: SLEEP");
     assert(with_keys("E / USE: SLEEP UNTIL MORNING", "[E]") == "[E]: SLEEP UNTIL MORNING");
     assert(with_keys("E - Buy a car", "[Y]") == "[Y] - Buy a car");
     assert(with_keys("USE - continue  (2/5)", "[Y]") == "[Y] - continue  (2/5)");

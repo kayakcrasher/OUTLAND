@@ -1,6 +1,8 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/TouchLayoutEditor.hpp"
 #include <algorithm>
 #include <cmath>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::game {
 namespace {
@@ -52,8 +54,8 @@ float TouchLayoutEditor::radius(const input::TouchElementInfo& e, const input::T
 TouchLayoutEditor::Result TouchLayoutEditor::update(GameSettings& settings, int width, int height, bool focused) {
     if (!open_) return Result::None;
     // One pointer: the first finger, else the mouse.
-    const bool touching = GetTouchPointCount() > 0;
-    const Vector2 p = touching ? GetTouchPosition(0) : GetMousePosition();
+    const bool touching = outland::input::touch_count() > 0;
+    const Vector2 p = touching ? outland::input::touch_position(0) : GetMousePosition();
     const bool down = focused && (touching || IsMouseButtonDown(MOUSE_BUTTON_LEFT));
     const bool pressed = down && !was_down_ && !warm_;
     was_down_ = down;

@@ -46,7 +46,7 @@ struct Turf {
 };
 
 struct Family {
-    std::string name;              // "Garza"
+    std::string name;              // "Whitaker"
     Stance stance{Stance::Independent};
     int gang{-1};                  // allied with / paying this gang
     bool fierce{false};            // fights before it pays

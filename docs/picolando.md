@@ -29,6 +29,15 @@ Test: `outland_picolando_tests`.
   to your door").
 - **Inside:** the counter with its till and a pick-up shelf of hot boxes, two brick ovens glowing at
   the back, a prep table, and three little tables with stools.
+- **Behind the counter:** a clerk who is always there, facing where you stand to talk (the prompt
+  reads "Talk to the clerk"). They wear the chain's uniform: Character_07's polo dyed Picolando red
+  (`outfits/picolando_clerk.png`, made by `tools/generate_verdan_outfits.py`), their own jeans, and a
+  red baseball cap with a white front panel and a little pizza on it (drawn in code, like the Chief's
+  cap). Added in the December 2026 bug bash; not yet seen in a running build.
+- **Out front:** a paved front (`civic/pizzeria_forecourt.glb`, placed at the same origin): a raised
+  sidewalk along the shop with a granite kerb, a red-brick walkway from the street to the door, and an
+  asphalt lay-by with white bay lines for the Kurieroj. No grass grows on it. It replaced bare grass
+  (December 2026 bug bash).
 - **A place on the island:** each pizzeria is a pub-like place. People eat there and staff work there.
 - **On the map and the compass:** all four are on the map. The compass shows the nearest
   within 450 m, or from anywhere while you're delivering.
@@ -67,6 +76,30 @@ there), each on the books of the pizzeria whose area it is in.
 - **Who can work:** anyone, but an officer on duty is sent away ("Not in uniform, officer").
 - **Quitting:** press USE at a counter twice to hand in your cap. Your deliveries and earnings are
   kept with the career save (`<save>.pizza`).
+
+## The ladder, party orders and the hot streak
+Picolando promotes its drivers by deliveries made (`game::pizza::pizza_grades`). Every grade pays a
+share more on each delivery. The counter tells you where you stand every time you talk to it
+("Liveranto, 14 deliveries - 11 more to Rapidulo"), and the delivery that promotes you says so.
+
+| Grade | Deliveries | Pay |
+|---|---|---|
+| Novulo | 0 | the base rate |
+| Liveranto | 10 | +10% |
+| Rapidulo | 25 | +20%, and party orders |
+| Ĉefliveranto | 50 | +35% |
+| Stelo de Picolando | 100 | +50% |
+
+- **Party orders** (from Rapidulo): about one order in four is a stack of boxes for a do (a
+  birthday, the baseball supper, a wedding eve). It pays 1.6 times as much and the tip is doubled,
+  but there's 15% less time to get it there hot. The panel marks it **PARTY ORDER!**
+- **The hot streak:** every hot delivery in a row after the first adds 10% to the tip, up to +50%
+  (`streak_step`, `streak_most`). The message counts it (HOT STREAK x4). A cold one ends the streak.
+  Your best streak is kept.
+- **The save** (`PICOLANDO 2`) keeps the grade, the streak, the best streak and the party orders.
+  Older `PICOLANDO 1` saves load with a streak of zero.
+- Milestones on the ladder (first delivery, each grade, ten hot in a row, ten parties) pay a
+  bonus once through the life ledger; see [life](life.md).
 
 ## The Picolando Kuriero
 The chain's delivery car (manifest id `pizza`) is a short, bubbly three-door hatchback you can see

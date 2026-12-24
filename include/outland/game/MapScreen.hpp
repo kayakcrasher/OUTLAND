@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_set>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace outland::world { class VerdaRegion; }
@@ -57,6 +58,7 @@ public:
         std::optional<Vector3> ground_zero;
         // The compass's marks (the job, the hospital, stations, shops...), drawn as on the compass.
         std::vector<hud::CompassMark> marks;
+        std::span<const Vector3> road;                  // the way to go, drawn along the roads (gold)
         const Font* font{nullptr};
     };
     enum class Change { None, Settings, Close };
@@ -77,7 +79,7 @@ public:
     static Rectangle settings_button(int index, int width, int height);
     static Rectangle close_button(int width, int height);
     // World <-> map image: the island spans +-extent metres; north (-z) is up.
-    static constexpr float extent = 2750;   // (the north coast reaches 2.7 km out)
+    static constexpr float extent = 3500;   // (the north-west headlands reach 2.9 km out, the town islet off the south-west 3.4 km)
     static Vector2 to_map(Rectangle area, float x, float z);
     static Vector2 to_world(Rectangle area, Vector2 point);   // (x, z)
 

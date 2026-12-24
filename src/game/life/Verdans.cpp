@@ -151,6 +151,8 @@ std::string verdan_says(const Verdan& v, const TalkContext& context) {
     }
     if (context.night && v.temper != Temper::Chatty) hello += "Late, isn't it? ";
     if (context.activity == Activity::Work && v.temper == Temper::Gruff) hello += "I'm working. Quick. ";
+    // Every third talk, what they've heard about you (the life you're building), if anything.
+    if (!context.remark.empty() && context.met % 3 == 2) return quote(hello + context.remark);
     const auto& said = v.lines[static_cast<std::size_t>(context.met - 1) % v.lines.size()];
     return quote(hello + said);
 }

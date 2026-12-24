@@ -5,7 +5,7 @@ Verda's residents now drive their own cars in Explore.
 2. They pull straight out of the space, drive the roads on the right-hand side, and park at the kerb near where they're going.
 3. They walk the rest of the way.
 
-The everyday cars are of two kinds. One is the little blue hatchback. The other is the Verda
+The everyday cars are of two kinds. One is the Verda Popolo, a little sea-green hatchback with a cream roof (see `docs/hatchback-handoff.md`). The other is the Verda
 Sedano, a maroon four-door saloon with chrome bumpers (`tools/generate_sedan_model.py`,
 manifest id `sedan`). About two in five of the parked cars are Sedanos. Which ones is fixed by
 where they park, so a car stays what it is.
@@ -134,6 +134,17 @@ Autopiloted cars near the player now:
 - **take turns at a standoff**: when two cars block each other, the one with the lower id goes
   first after 3 s and the other creeps after its own 7–12 s, so jams clear instead of locking.
 People on the road still stop a car outright. Code: `LifeTraffic::drive`.
+
+**Jams fixed (update):** two things could hold a lane, both ways, for good. Both showed up on the
+trailer park's narrow lane in Sovaĝejo.
+- **The player's own car** stopped in the lane counted as a *person* standing in the road, so cars
+  waited behind it forever and never went round. Now the player at the wheel counts as a car: it
+  is followed, and passed like any car stopped in traffic. Only the player on foot is a person to
+  stop for.
+- **People standing in the lane** (chatting outside the trailers) held a car for as long as they
+  stood there. After 1.5 s the car asks a resident to step aside, out of the lane. After 8 s,
+  whoever is still in the way (a resident, a gangster, the player on foot) is driven round slowly
+  once the other lane is clear.
 
 ## Better driving (update)
 

@@ -194,7 +194,7 @@ LifeSimulation::Taken LifeSimulation::take_car(std::string_view vehicle) {
     return taken;
 }
 
-void LifeSimulation::drive(int index, float dt, Vector3 player, const characters::NpcSystem& npcs, int& driven) {
+void LifeSimulation::drive(int index, float dt, Vector3 player, characters::NpcSystem& npcs, int& driven) {
     auto& car = cars_[static_cast<std::size_t>(index)];
     const auto& info = island_.cars[static_cast<std::size_t>(index)];
     auto& r = island_.residents[static_cast<std::size_t>(info.owner)];
@@ -280,12 +280,29 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
         relative(p, ahead, side);
         return ahead > 1.5F && ahead < reach + 8 && std::abs(side - shift) < 3.4F;
     };
-    bool blocked = in_lane(player), wary = beside_lane(player);
+    // (The player at the wheel is a car, met in the cars below - followed, and gone round when it
+    // stands; only the player on foot is a person to stop for. A player's car stopped in a lane
+    // used to hold the traffic both ways for good.)
+    const bool on_foot = !vehicles_->driver();
+    const bool player_in_lane = on_foot && in_lane(player);
+    bool blocked = player_in_lane, wary = on_foot && beside_lane(player);
+    const characters::NpcInstance* in_the_way = nullptr;
     for (const auto& actor : npcs.actors())
         if (actor.active && actor.state != characters::NpcState::Dead) {
-            blocked = blocked || in_lane(actor.position);
+            if (!in_the_way && in_lane(actor.position)) in_the_way = &actor;
             wary = wary || beside_lane(actor.position);
         }
+    blocked = blocked || in_the_way;
+    // Someone standing in the road (chatting outside a trailer, waiting about) is asked to step
+    // aside once the car has waited a moment; whoever won't (or can't) is driven round, slowly,
+    // once the other lane is clear - a person in the lane used to hold a car, and everything
+    // behind it, for as long as they stood there: on a narrow lane, both ways at once.
+    if (in_the_way && car.waiting > 1.5F && in_the_way->resident >= 0) {
+        float ahead = 0, side = 0;
+        relative(in_the_way->position, ahead, side);
+        const float away = side - shift >= 0 ? 1.0F : -1.0F;
+        npcs.direct_resident(in_the_way->resident, Vector3Add(in_the_way->position, Vector3Scale(left, away * (3.6F - std::abs(side - shift)))), .5F, false);
+    }
     if (wary) limit = std::min(limit, 5.0F);
     // The car ahead in the lane, and whether the other lane is clear to pass.
     float gap = 1e9F, lead_speed = 0;
@@ -357,6 +374,8 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
     if (car.passing <= 0 && !at_light && following && lead_standing && gap < 16 && !blocked && other_lane_clear && remaining > gap + 15 &&
         car.waiting > (lead_parked ? 2.5F : 10.0F))
         car.passing = 3.0F + (gap + 10) / 4.0F;
+    if (car.passing <= 0 && !at_light && blocked && other_lane_clear && remaining > 20 && car.waiting > 8)
+        car.passing = 4.0F;
     if (car.passing > 0 && !other_lane_clear && shift > 0) limit = std::min(limit, 2.0F);
     // Standoffs (two or three cars nosing into the same junction, each waiting on another): after
     // a few seconds the one with the right of way (the lowest id) creeps on; after longer, each
@@ -390,7 +409,7 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, const characters
     vehicles_->set_autopilot(info.vehicle, input);
 }
 
-void LifeSimulation::update_traffic(float dt, Vector3 player, const characters::NpcSystem& npcs) {
+void LifeSimulation::update_traffic(float dt, Vector3 player, characters::NpcSystem& npcs) {
     if (!vehicles_ || cars_.size() != island_.cars.size()) return;
     const auto* player_car = vehicles_->driver();
     int driven = 0;

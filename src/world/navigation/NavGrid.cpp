@@ -3,6 +3,9 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -36,7 +39,7 @@ NavGrid::NavGrid(const VerdaRegion& region,NavSettings settings) : region_(regio
     settings_.max_expansions=std::max(100,settings_.max_expansions);
 }
 
-void NavGrid::clear() { tiles_.clear();evaluated_=0;occupied_.clear();indexed_=false; }
+void NavGrid::clear() { tiles_.clear();evaluated_=0;edges_=0;occupied_.clear();indexed_=false; }
 
 namespace { constexpr float bucket=8; }
 void NavGrid::build_index() {
@@ -78,13 +81,24 @@ void NavGrid::evaluate(int x,int z,Cell& out) {
     const auto at=centre(x,z,0);
     const float terrain=terrain::TerrainHeight::sample(at.x,at.z);
     if(!std::isfinite(terrain)) return;
-    if(region_.coastal_layout() && terrain<=layout::sea_level+.3F) return; // the sea
+    float lowest=-1e9F;
+    if(region_.coastal_layout() && terrain<=layout::sea_level+.3F) { // the sea
+#ifdef OUTLAND_FORA_HAVENO
+        // (The far harbour's quay and mole stand in it: their tops are ground, what is under water is not.)
+        if(!fora_haveno::near(at.x,at.z,1)) return;
+        lowest=layout::sea_level+.3F;
+        if(!indexed_) build_index();
+        if(open_ground(at.x,at.z)) return;
+#else
+        return;
+#endif
+    }
     if(!indexed_) build_index();
     if(open_ground(at.x,at.z)) {out.y[0]=terrain;out.count=1;return;}
     // Surfaces from the top down: roofs, upper floors, stairs, the ground floor, the terrain. Each
     // next query starts far enough below the last that a body would not fit between them.
     float y=WorldCollision::ground_height({at.x,terrain,at.z},terrain+settings_.max_height,region_,settings_.step);
-    for(int i=0;i<8 && out.count<max_levels && std::isfinite(y);++i) {
+    for(int i=0;i<8 && out.count<max_levels && std::isfinite(y) && y>lowest;++i) {
         if(!WorldCollision::body_blocked({at.x,y,at.z},y,region_,settings_.radius)) out.y[out.count++]=y;
         if(y<=terrain+.05F) break;
         const float next=WorldCollision::ground_height({at.x,y,at.z},y-1.9F,region_,settings_.step);
@@ -101,6 +115,43 @@ int NavGrid::level_near(int x,int z,float y) {
         if(d<=gap) {gap=d;best=i;}
     }
     return best;
+}
+
+bool NavGrid::passable(int x,int z,int level,int dx,int dz,float to_y) {
+    if(!dx && !dz) return true;
+    const float y=cell(x,z).y[static_cast<std::size_t>(level)];
+    if(std::abs(to_y-y)>settings_.step) return false;
+    const auto here=centre(x,z,y),there=centre(x+dx,z+dz,to_y);
+    if(open_ground(here.x,here.z) && open_ground(there.x,there.z)) return true;
+    // A diagonal step passes between its two straight neighbours: it is open when both straight
+    // steps on the way are (the search already refuses to cut a corner that is not standing room).
+    if(dx && dz) {
+        const int lx=level_near(x+dx,z,y),lz=level_near(x,z+dz,y);
+        return lx>=0 && lz>=0 && passable(x,z,level,dx,0,cell(x+dx,z).y[static_cast<std::size_t>(lx)]) &&
+               passable(x,z,level,0,dz,cell(x,z+dz).y[static_cast<std::size_t>(lz)]);
+    }
+    // Straight steps: bit 0..3 for +x, -x, +z, -z.
+    const auto bit_of=[](int sx,int sz){return static_cast<std::uint8_t>(1U<<(sx>0 ? 0 : sx<0 ? 1 : sz>0 ? 2 : 3));};
+    auto& from=const_cast<Cell&>(cell(x,z));
+    const auto l=static_cast<std::size_t>(level);
+    const auto bit=bit_of(dx,dz);
+    if(from.tried[l]&bit) return (from.open[l]&bit)!=0;
+    // Both cells are standing room; the body must also fit halfway, where a rail or post between
+    // the two centres (a stair's handrail, a fence) would stop it.
+    const float feet=std::max(y,to_y);
+    const bool ok=!WorldCollision::body_blocked({(here.x+there.x)*.5F,feet,(here.z+there.z)*.5F},feet,region_,settings_.radius);
+    ++edges_;
+    from.tried[l]|=bit;
+    if(ok) from.open[l]|=bit;
+    // The same step the other way round.
+    const int back=level_near(x+dx,z+dz,to_y);
+    if(back>=0) {
+        auto& to=const_cast<Cell&>(cell(x+dx,z+dz));
+        const auto b=static_cast<std::size_t>(back);
+        const auto rbit=bit_of(-dx,-dz);
+        if(std::abs(to.y[b]-to_y)<1e-4F) {to.tried[b]|=rbit;if(ok) to.open[b]|=rbit;}
+    }
+    return ok;
 }
 
 bool NavGrid::walkable(Vector3 feet) {
@@ -135,6 +186,8 @@ bool NavGrid::clear_line(Vector3 a,Vector3 b) {
     const float spacing=settings_.cell*.5F;
     const int samples=std::max(1,static_cast<int>(std::ceil(length/spacing)));
     float y=a.y;
+    int px=static_cast<int>(std::floor(a.x/settings_.cell)),pz=static_cast<int>(std::floor(a.z/settings_.cell));
+    int pl=level_near(px,pz,y);
     for(int i=1;i<=samples;++i) {
         const float t=static_cast<float>(i)/static_cast<float>(samples);
         const Vector3 p{a.x+(b.x-a.x)*t,0,a.z+(b.z-a.z)*t};
@@ -146,6 +199,12 @@ bool NavGrid::clear_line(Vector3 a,Vector3 b) {
         const float here=cell(x,z).y[static_cast<std::size_t>(level)];
         const int x0=static_cast<int>(std::floor(p.x/settings_.cell-.5F)),z0=static_cast<int>(std::floor(p.z/settings_.cell-.5F));
         for(int k=0;k<4;++k) if(level_near(x0+(k&1),z0+(k>>1),here)<0) return false;
+        // Into the next cell: the body has to get past whatever stands between the two.
+        if(x!=px || z!=pz) {
+            if(pl<0 || std::abs(x-px)>1 || std::abs(z-pz)>1 || !passable(px,pz,pl,x-px,z-pz,here)) return false;
+            px=x;pz=z;
+        }
+        pl=level;
         y=here;
     }
     return std::abs(y-b.y)<=settings_.step+.05F;
@@ -179,9 +238,9 @@ bool NavGrid::find_path(Vector3 from,Vector3 to,NavPath& path) {
     auto best_key=start_key;float best_h=heuristic(start);
     bool reached=false;
     int expansions=0;
-    const auto cells_before=evaluated_;
+    const auto cells_before=evaluated_+edges_/4;
     while(!open.empty() && expansions<settings_.max_expansions) {
-        if(settings_.max_new_cells>0 && evaluated_-cells_before>static_cast<std::size_t>(settings_.max_new_cells)) {path.budget_hit=true;break;}
+        if(settings_.max_new_cells>0 && evaluated_+edges_/4-cells_before>static_cast<std::size_t>(settings_.max_new_cells)) {path.budget_hit=true;break;}
         const auto [f,key]=open.top();open.pop();
         int x,z,level;unpack(key,x,z,level);
         const float y=cell(x,z).y[static_cast<std::size_t>(level)];
@@ -198,7 +257,7 @@ bool NavGrid::find_path(Vector3 from,Vector3 to,NavPath& path) {
             if(dx && dz && (level_near(x+dx,z,y)<0 || level_near(x,z+dz,y)<0)) continue; // no corner cutting
             for(int l=0;l<next.count;++l) {
                 const float ny=next.y[static_cast<std::size_t>(l)];
-                if(std::abs(ny-y)>settings_.step) continue;
+                if(std::abs(ny-y)>settings_.step || !passable(x,z,level,dx,dz,ny)) continue;
                 const auto there=centre(x+dx,z+dz,ny);
                 // Climbing costs a little extra so level routes win ties.
                 const float cost=Vector3Distance(here,there)+std::abs(ny-y)*.5F;

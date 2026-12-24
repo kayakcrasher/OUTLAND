@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include <chrono>
 #include "outland/input/InputSystem.hpp"
 #include "outland/input/Gamepad.hpp"
@@ -137,7 +138,8 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     if (more_ && seconds_now() > more_until_) more_ = false;
     if (screen_width <= 0 || screen_height <= 0) { cancel_controls(); return; }
     const bool changed = width_ != 0 && (gameplay != gameplay_ || blocked != blocked_ ||
-        screen_width != width_ || screen_height != height_ || driving_ != was_driving_);
+        screen_width != width_ || screen_height != height_ || driving_ != was_driving_ || boat_fishing_ != was_boat_fishing_);
+    was_boat_fishing_ = boat_fishing_;
     was_driving_ = driving_;
     gameplay_ = gameplay;
     blocked_ = blocked;
@@ -162,6 +164,10 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     const auto capture = [&](Vector2 p) {
         if (blocked || p.y < std::min(80.0F, h * 0.12F) || (reserved && reserved(p))) return Control::None;
         if (gameplay && driving_) {
+            if (boat_fishing_) {
+                if (hit(p, layout_.fire_left, 43)) return Control::FireLeft;
+                if (hit(p, layout_.sprint, 43)) return Control::Jump;
+            }
             if (hit(p, layout_.gas, 50)) return Control::Gas;
             if (hit(p, layout_.brake_pedal, 50)) return Control::BrakePedal;
             if (hit(p, layout_.handbrake, 43)) return Control::Handbrake;
@@ -179,7 +185,7 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
             if (hit(p, layout_.jump, 43)) return Control::Jump;
             if (hit(p, layout_.view, 43)) return more_ ? Control::View : Control::More;
             if (hit(p, layout_.fire, 43)) return Control::Fire;
-            if (hit(p, layout_.fire_left, 43)) return Control::FireLeft;
+            if (!rod_ && hit(p, layout_.fire_left, 43)) return Control::FireLeft;
             if (more_ && hit(p, layout_.fire_mode, 43)) return Control::FireMode;
             if (hit(p, layout_.aim, 43)) return Control::Aim;
             if (hit(p, layout_.reload, 43)) return Control::Reload;
@@ -244,7 +250,7 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
         case Control::Sprint: player_.sprint = true; break;
         case Control::Crouch: player_.crouch = true; break;
         // Fire and keep aiming: the thumb on FIRE steers the sights as it slides.
-        case Control::Fire: case Control::FireLeft: player_.fire = true; drag(p, last); break;
+        case Control::Fire: case Control::FireLeft: player_.fire = true; if (!rod_) drag(p, last); break;
         case Control::FireMode: player_.fire_mode |= fresh; if (fresh) more_until_ = seconds_now() + 4; break;
         case Control::Aim:
             if (fresh) aim_pressed_at_ = seconds_now();
@@ -256,14 +262,14 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     const bool aim_was_held = aim_held_;
     aim_held_ = false;
     stick_center_ = {-1, -1};
-    const int count = GetTouchPointCount();
+    const int count = outland::input::touch_count();
     std::erase_if(owners_, [&](const TouchOwner& owner) {
-        for (int i = 0; i < count; ++i) if (GetTouchPointId(i) == owner.id) return false;
+        for (int i = 0; i < count; ++i) if (outland::input::touch_id(i) == owner.id) return false;
         return true;
     });
     for (int i = 0; i < count; ++i) {
-        const int id = GetTouchPointId(i);
-        const auto p = GetTouchPosition(i);
+        const int id = outland::input::touch_id(i);
+        const auto p = outland::input::touch_position(i);
         auto owner = std::find_if(owners_.begin(), owners_.end(),
             [&](const TouchOwner& o) { return o.id == id; });
         const bool fresh = owner == owners_.end();
@@ -307,12 +313,25 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     }
     read_gamepad(gameplay);
     if (look_.invert_y) { player_.look_dy = -player_.look_dy; player_.look_y = -player_.look_y; }
-    const auto& b = bindings_;
+    Bindings unarrowed = bindings_;
+    if (arrows_reserved_)
+        for (const auto action : {Action::Forward, Action::Back, Action::Left, Action::Right})
+            for (auto& code : unarrowed[action]) if (code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT || code == KEY_RIGHT) code = 0;
+    const auto& b = arrows_reserved_ ? unarrowed : bindings_;
     if (b.down(Action::Forward, mouse_buttons)) player_.move_y -= 1;
     if (b.down(Action::Back, mouse_buttons)) player_.move_y += 1;
     if (b.down(Action::Left, mouse_buttons)) player_.move_x -= 1;
     if (b.down(Action::Right, mouse_buttons)) player_.move_x += 1;
-    player_.jump |= b.pressed(Action::Jump, mouse_buttons);
+    // Space fires (SETTINGS > Space bar, for a laptop's touchpad hand): Space held is the trigger on
+    // foot and still the handbrake at the wheel; Left Alt jumps instead.
+    const bool space_fire = look_.space_fires && IsKeyDown(KEY_SPACE);
+    if (look_.space_fires) {
+        Bindings other = b;
+        for (auto& code : other[Action::Jump]) if (code == KEY_SPACE) code = 0;
+        player_.jump |= other.pressed(Action::Jump, mouse_buttons) || IsKeyPressed(KEY_LEFT_ALT);
+    } else {
+        player_.jump |= b.pressed(Action::Jump, mouse_buttons);
+    }
     player_.brake |= b.down(Action::Jump, mouse_buttons);
     player_.sprint |= b.down(Action::Sprint, mouse_buttons);
     player_.toggle_view |= b.pressed(Action::View, mouse_buttons);
@@ -321,7 +340,7 @@ void InputSystem::update(int screen_width, int screen_height, bool gameplay, boo
     player_.hitch |= b.pressed(Action::Hitch, mouse_buttons);
     if (gameplay) {
         player_.crouch |= b.down(Action::Crouch, mouse_buttons);
-        player_.fire |= b.down(Action::Fire, mouse_buttons);
+        player_.fire |= b.down(Action::Fire, mouse_buttons) || space_fire;
         player_.reload |= b.pressed(Action::Reload, mouse_buttons);
         player_.grenade |= b.pressed(Action::Grenade, mouse_buttons);
         player_.heal |= b.pressed(Action::Heal, mouse_buttons);
@@ -355,7 +374,7 @@ void InputSystem::read_gamepad(bool gameplay) {
     const bool any = move.x != 0 || move.y != 0 || turn.x != 0 || turn.y != 0 || lt > .1F || rt > .1F || GetGamepadButtonPressed() != GAMEPAD_BUTTON_UNKNOWN;
     // The mouse or a touch takes over again as soon as it moves.
     if (any) pad_active_ = true;
-    else if (mouse_motion_.x != 0 || mouse_motion_.y != 0 || GetTouchPointCount() > 0) pad_active_ = false;
+    else if (mouse_motion_.x != 0 || mouse_motion_.y != 0 || outland::input::touch_count() > 0) pad_active_ = false;
     player_.move_x += move.x;
     if (!driving_) player_.move_y += move.y;   // at the wheel the stick only steers; the triggers drive
     player_.look_dx += turn.x;
@@ -374,7 +393,7 @@ void InputSystem::read_gamepad(bool gameplay) {
         player_.hitch |= up(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
         player_.interact |= up(GAMEPAD_BUTTON_RIGHT_FACE_UP);
         player_.inventory |= up(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
-        if (drive_by_) player_.fire |= held(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+        if (boat_fishing_ || drive_by_) player_.fire |= held(GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
         pad_sprint_ = false;
         player_.sprint |= held(GAMEPAD_BUTTON_LEFT_THUMB);   // (the boost)
         return;
@@ -447,7 +466,7 @@ void InputSystem::cancel_controls() {
     player_ = {};
     for (auto& owner : owners_) owner.control = Control::None;
     // DEV/UI may cancel before this frame's fresh contacts have been captured.
-    for(int i=0;i<GetTouchPointCount();++i){const int id=GetTouchPointId(i);if(std::none_of(owners_.begin(),owners_.end(),[&](const auto& owner){return owner.id==id;}))owners_.push_back({id,Control::None});}
+    for(int i=0;i<outland::input::touch_count();++i){const int id=outland::input::touch_id(i);if(std::none_of(owners_.begin(),owners_.end(),[&](const auto& owner){return owner.id==id;}))owners_.push_back({id,Control::None});}
     mouse_control_ = Control::None;
     mouse_quarantined_|=IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
 }

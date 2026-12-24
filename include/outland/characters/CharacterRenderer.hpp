@@ -20,9 +20,9 @@ public:
     CharacterRenderer(const CharacterRegistry& registry,std::string asset_root);
     void begin_frame() { models_.begin_frame(1); }
     void draw(const std::string& id,Vector3 feet,float yaw_degrees,float scale=1.0F,const AnimationController* animation=nullptr,
-              const BodyPose& body={},HeldGun* held=nullptr);
+              const BodyPose& body={},HeldGun* held=nullptr,Vector2 cabin={});
     void update_player(AnimationAction action,float dt,float ground_speed=-1) { player_animation_.advance(action,dt,ground_speed); }
-    HeldGun draw_player(Vector3 feet,float yaw_radians,const BodyPose& body={});
+    HeldGun draw_player(Vector3 feet,float yaw_radians,const BodyPose& body={},Vector2 cabin={});
     // The body the player is drawn in (clothes from Vestaĵejo Verda); empty: the registry's player.
     void set_player(std::string id) { player_id_=std::move(id); }
     // `dress` says what each body holds (zombies are styled here); `armed` draws what they hold
@@ -40,11 +40,17 @@ private:
     struct PoseKey { AnimationAction action; double cycle; float speed; double elapsed; float metres; BodyPose body; };
     static bool same_pose(const PoseKey& a,const PoseKey& b) {
         const auto& p=a.body;const auto& q=b.body;
+#ifdef OUTLAND_STAIRS
+        if(p.steps!=q.steps) return false;
+#endif
+#ifdef OUTLAND_WATERFRONT
+        if(p.rowing!=q.rowing || p.reach!=q.reach || p.dip!=q.dip) return false;
+#endif
         return a.action==b.action && a.cycle==b.cycle && a.speed==b.speed && a.elapsed==b.elapsed && a.metres==b.metres &&
             p.hold==q.hold && p.style==q.style && p.aim_pitch==q.aim_pitch && p.crouch==q.crouch && p.stock==q.stock &&
-            p.support==q.support && p.seated==q.seated && p.skydive==q.skydive && p.hang==q.hang && p.body_pitch==q.body_pitch &&
+            p.support==q.support && p.seated==q.seated && p.ride==q.ride && p.lap==q.lap && p.skydive==q.skydive && p.hang==q.hang && p.body_pitch==q.body_pitch &&
             p.body_roll==q.body_roll && p.hands_up==q.hands_up && p.cuffed==q.cuffed && p.downed==q.downed &&
-            p.play==q.play && p.play_phase==q.play_phase;
+            p.play==q.play && p.play_phase==q.play_phase && p.reel==q.reel && p.reeling==q.reeling;
     }
     std::unordered_map<const Model*,PoseKey> last_pose_;
     const CharacterRegistry& registry_;

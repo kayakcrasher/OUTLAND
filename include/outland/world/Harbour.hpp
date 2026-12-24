@@ -4,12 +4,12 @@
 //
 // She calls once a week: in from the open sea early on Monday morning, alongside the cargo quay
 // through the morning (her brow down to the quay, the cattle gangway up her side), then away again
-// at noon, out past the headland and over the horizon until the next Monday. The first time, the
-// story sends her off early: she sails as soon as the player starts talking to Uncle Ron.
+// at noon, out past the headland and over the horizon until the next Monday. (A story
+// may hold her alongside or send her off early: nothing does so now.)
 //
 // The ship and the gangways are map assets (where she lies at her berth); the game draws them where
-// this timetable has her. The arrival hall, the zebra over the quay lane and the waiting area where
-// Uncle Ron meets the player stand on the quay (layout below).
+// this timetable has her. The arrival hall, the zebra over the quay lane and the waiting area stand
+// on the quay (layout below).
 #include "raylib.h"
 #include <algorithm>
 #include <array>
@@ -32,7 +32,7 @@ inline constexpr float sideways = .14F;           // the share of the passage sp
 inline constexpr Vector3 brow_foot{2231.6F, 0, -433};
 inline constexpr Vector3 hall{2230, 0, -421};      // its doors at z -428 (to the ship) and -414 (out)
 inline constexpr Vector3 crossing{2214, 0, -409};  // across the quay lane
-inline constexpr Vector3 waiting{2199, 0, -408};   // where Uncle Ron waits, by the pick-up bay
+inline constexpr Vector3 waiting{2199, 0, -408};   // by the pick-up bay
 inline constexpr Vector3 pickup_bay{2194, 0, -400};
 inline constexpr float gate_x = 1928;              // the port's gate over the terminal road (z = layout::cargo_z)
 

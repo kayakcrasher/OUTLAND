@@ -25,6 +25,7 @@ ramps, the quay and the berth), `dev::build_verda_towns` (`cargo_terminal()`, `f
   to unload, and head back out the way you came. Containers stand beyond the loop.
   Deliveries to those towns are dropped there, not in the town's streets
   (`dev::freight_yards`, marker `freight_yard_<town>`).
+  Their driveways, and the depot's: [driveways.md](driveways.md).
 - **Verda City's avenue.** The east-west boulevard (z = 0) that carries the Roka and Porto Luma
   highways into town stays 16 m wide right through the west and east suburbs, instead of
   narrowing to a 10 m suburban street. Its lamps, benches, trees and parked cars stand back with
@@ -60,7 +61,11 @@ The cargo end is where the island gets its supplies. The same quay runs on south
   the quay, so you can walk or drive straight on. Two trawlers lie alongside and a third at its end, with a
   rowing boat, fish boxes, nets, lobster pots and a fish stall at the land end
   (`civic/fishers_jetty.glb`). The smugglers land here too, after dark (see [gangs.md](gangs.md)).
-- **A paved parking area** behind the jetty, for the locals.
+- **A paved parking area** behind the jetty, for the locals. The level ground of the quay reaches
+  12 m further inland at this end, so the whole lot lies flat.
+- **A pavement with a kerb** runs down the quay's landward edge, along both the cargo apron and the
+  fishers' lot, where the quay meets the bank. It breaks only where the two ramps come down. The
+  container stacks beside the terminal ramp stand fully on the apron. *Status: built (Dec 2026).*
 - **The fishers' ramp** climbs from the quay at z = -360 back up to the quay road, on the street
   that runs into the town at Porto Luma's z + 40.
 - **The lane** runs the whole length of the quay and joins the two ramps.
@@ -100,6 +105,11 @@ Okcidenta Verda and south of the Roka highway. The suburb street on z = -84 runs
   - three box-trailer rigs for hire (`vehicle_spawn_semi_depot_1..3`);
   - one stock-trailer rig for cattle (`vehicle_spawn_semi_depot_cattle_1`);
   - the company's own drivers' three rigs (`vehicle_spawn_semi_haul_1..3`).
+
+  No resident owns any of these rigs, or any other semi on the island
+  (`LifePopulation::assign_cars` skips them), so driving one off is not car theft. Before, a
+  resident living near the depot could be handed a rig for hire as their own car, and taking it
+  brought the police after you.
 - **The boss**, Tomaso Rado, stands outside the office door. His name tag reads "Verda Transporto".
 
 ### The company's drivers (more trucks on the road)
@@ -177,12 +187,25 @@ both welcome. He gives out **one load at a time**:
 | EXPORT | goods at the depot | the cargo terminal, for the ship |
 | DELIVERY | goods at the depot | a town |
 | CATTLE HAUL | a ranch's cattle at its chute | the cattle quay, to be shipped |
+| SUPERMARKET | groceries at the depot, or a container of fruit, coffee or bananas off the ship | a [Freŝa supermarket](supermarkets.md)'s loading bay (Verda City, Roka, Porto Luma); its shelves are restocked |
 
 1. Take a rig: a **box-trailer rig**, or the **stock-trailer rig** for cattle. The ones for hire
    stand in the truck park, but any of the island's big rigs will do, since they all wear the
    company's colours. That includes the company drivers' rigs beside them (`semi_haul`), the
    supply rig (`semi_freight`) and the cattle rig (`semi_cattle`). Taking one off its run ends
    the run. The wrong trailer, a car or on foot loads nothing; a line on screen says why.
+   The trailer follows the road surface under its kingpin and axles (bridge decks included), not
+   the bare terrain. Before, on a bridge the trailer was drawn on the ground under the deck, so it
+   seemed to vanish.
+   The trailer is also never tipped steeper than the steepest road (12°). Before, a rig cutting a
+   corner on a ring bridge swung its tandem out over the edge, and the trailer was drawn hanging
+   down towards the ground below.
+   **Stuck?** If a rig (or any vehicle) is going nowhere with the pedal down for 4 seconds, for
+   example off a bridge, in a ditch or wedged on a bank, the screen says *STUCK? R - BACK ON THE
+   ROAD*. RELOAD (R) puts it on the nearest road, in its lane, facing the way it was going, with
+   the trailer hitched up behind it again.
+   The camera pulls back over a trailer only while it is hitched. A dropped trailer used to drag
+   the camera further and further back as the rig drove away from it.
 2. Drive to the pickup (a green column of light, and a mark on the compass). Pull up within 16 m
    and **stop**. Loading takes a few seconds. For cattle, the family drives a few head into the
    corral when the job is given out, and they go up the chute when you stop. If none are there
@@ -229,3 +252,12 @@ A brother's union rate goes on top of all this.
 Signing on, the trips, the total earned, the streak and **the load in hand**, with its clock and
 condition, are saved beside the career (`<profile>.career.trucking`). A reload picks up where you
 were. Cattle not yet loaded are called to the corral again.
+
+## Verda Transporto's way in
+- **The gantry.** Where the yard road reaches the depot (x -487) it passes under a gantry (the
+  harbour gate's model) that reads VERDA TRANSPORTO / DEPOTO · KAMIONOJ · DIESELO to a driver
+  coming in, and BONAN VOJON, KAMIONISTO to one leaving. Its posts stand just off the 14 m road
+  and are not solid.
+- **The turning bay.** The yard road used to dead-end at x -638, and a rig had no room to turn.
+  It now ends in a 44 m-wide asphalt bay (x -650 to -626), where a rig and trailer can turn round
+  and head back out.

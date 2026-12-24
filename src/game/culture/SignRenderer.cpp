@@ -138,6 +138,50 @@ void SignRenderer::text_line(const std::string& text, float height, float scale,
     }
 }
 
+void SignRenderer::draw_lit(Vector3 camera, float lamps) const {
+    if (!loaded_ || lamps < .02F) return;
+    for (std::size_t i = 0; i < signage_.signs.size(); ++i) {
+        const auto& sign = signage_.signs[i];
+        if (!sign.lit) continue;
+        const Vector3 to = Vector3Subtract(camera, sign.position);
+        const float away = Vector3Length(to), a = sign.yaw * DEG2RAD;
+        if (away > lit_range || to.x * std::sin(a) + to.z * std::cos(a) < .1F) continue;   // (only its front)
+        const auto& m = measured_[i];
+        const float glow = lamps * std::clamp((lit_range - away) / 30, 0.0F, 1.0F);
+        // Over the board and lettering already there, and a little nearer the eye the further off it is.
+        // The lettering goes over the face by order, not by depth.
+        const Vector3 at = Vector3Add(sign.position, Vector3Scale(to, .0007F));
+        rlDrawRenderBatchActive();
+        rlDisableDepthMask();
+        rlPushMatrix();
+        rlTranslatef(at.x, at.y, at.z);
+        rlRotatef(sign.yaw, 0, 1, 0);
+        rlTranslatef(0, 0, lift + .005F);
+        const float x = m.width * .5F, y = m.height * .5F;
+        const auto warm = [](unsigned char c, float k) { return static_cast<unsigned char>(std::min(255.0F, 40 + c * k)); };
+        rlSetTexture(rlGetTextureIdDefault());
+        rlBegin(RL_QUADS);
+        rlColor4ub(warm(sign.board.r, 1), warm(sign.board.g, .93F), warm(sign.board.b, .74F), static_cast<unsigned char>(255 * glow));
+        rlNormal3f(0, 0, 1);
+        rlTexCoord2f(0, 0); rlVertex3f(-x, y, 0);
+        rlTexCoord2f(0, 1); rlVertex3f(-x, -y, 0);
+        rlTexCoord2f(1, 1); rlVertex3f(x, -y, 0);
+        rlTexCoord2f(1, 0); rlVertex3f(x, y, 0);
+        rlEnd();
+        rlTranslatef(0, 0, .002F);
+        rlSetTexture(font_.texture.id);
+        float top = stack_height(sign.front) * .5F;
+        for (std::size_t k = 0; k < sign.front.size(); ++k) {
+            text_line(sign.front[k].text, sign.front[k].height, m.scale[k], top, sign.ink);
+            top -= sign.front[k].height * line_gap;
+        }
+        rlSetTexture(0);
+        rlPopMatrix();
+        rlDrawRenderBatchActive();
+        rlEnableDepthMask();
+    }
+}
+
 void SignRenderer::draw(Vector3 camera, Vector3 camera_target, float time_seconds) const {
     if (!loaded_) return;
     const Vector3 forward = Vector3Normalize(Vector3Subtract(camera_target, camera));

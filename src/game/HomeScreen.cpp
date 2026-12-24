@@ -1,3 +1,4 @@
+#include "outland/input/NativeTouch.hpp"
 #include "outland/game/HomeScreen.hpp"
 #include "outland/input/Gamepad.hpp"
 #include "outland/input/PointerEvents.hpp"
@@ -5,6 +6,7 @@
 #include "outland/platform/Runtime.hpp"
 #include <algorithm>
 #include <array>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 namespace outland::game {
 namespace {
 #ifdef OUTLAND_DEV_TOOLS
@@ -53,10 +55,10 @@ GameMode HomeScreen::update(int w,int h) {
     std::vector<Vector2> points;
     const auto buffered=input::PointerEvents::presses();
     points.assign(buffered.begin(),buffered.end());std::unordered_set<int> current;
-    const int count=std::max(0,GetTouchPointCount());
+    const int count=std::max(0,outland::input::touch_count());
     for(int i=0;i<count;++i) {
-        const int id=GetTouchPointId(i);
-        if(id>=0 && current.insert(id).second && buffered.empty() && !previous_.contains(id)) points.push_back(GetTouchPosition(i));
+        const int id=outland::input::touch_id(i);
+        if(id>=0 && current.insert(id).second && buffered.empty() && !previous_.contains(id)) points.push_back(outland::input::touch_position(i));
     }
     if(buffered.empty() && count==0 && previous_.empty() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) points.push_back(GetMousePosition());
     previous_=std::move(current);
@@ -80,7 +82,12 @@ GameMode HomeScreen::update(int w,int h) {
                     else {erase_armed_=i+1;erase_until_=GetTime()+4;}
                     return GameMode::Home;
                 }
-                if(CheckCollisionPointRec(p,slot_button(i,w,h))) {slot_=i+1;slots_open_=false;erase_armed_=0;focus_=-1;return GameMode::Explore;}
+                if(CheckCollisionPointRec(p,slot_button(i,w,h))) {
+                    slot_=i+1;erase_armed_=0;
+                    // (The slots stay open behind: BACK from the character screen returns to them.)
+                    if(!slots_[static_cast<std::size_t>(i)].used) {new_=i+1;return GameMode::Home;}
+                    slots_open_=false;focus_=-1;return GameMode::Explore;
+                }
             }
         }
         if(IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) {slots_open_=false;focus_=-1;}

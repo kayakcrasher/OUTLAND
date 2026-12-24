@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::input {
 
@@ -168,6 +169,11 @@ void draw_button_base(
             0.88F
         );
 
+#ifdef OUTLAND_WAYFINDER
+    DrawCircleV(center,radius,Fade(active ? Color{25,118,105,255} : Color{11,25,34,255},fill));
+    draw_ring(center,radius,Fade(active || primary ? Color{108,241,198,255} : Color{183,216,222,255},
+                                  active ? .97F : primary ? .75F : .42F));
+#else
     // Soft outer halo.
     if (active || primary) {
         DrawCircleV(
@@ -198,6 +204,7 @@ void draw_button_base(
                     : 0.58F
         )
     );
+#endif
 }
 
 
@@ -214,6 +221,10 @@ void draw_label(
         return;
     }
 
+#ifdef OUTLAND_WAYFINDER
+    int font_size=static_cast<int>(std::max(11.F,radius*.43F));
+    while(font_size>9 && MeasureText(text,font_size)>radius*1.78F) --font_size;
+#else
     const int font_size =
         static_cast<int>(
             std::max(
@@ -222,6 +233,7 @@ void draw_label(
             )
         );
 
+#endif
     const int text_width =
         MeasureText(
             text,
@@ -276,7 +288,8 @@ void draw_fire_button(
     Vector2 center,
     float radius,
     float opacity,
-    bool active
+    bool active,
+    const char* label = "FIRE"
 ) {
     draw_button_base(
         center,
@@ -324,7 +337,6 @@ void draw_fire_button(
         RAYWHITE
     );
 
-    const char* label = "FIRE";
 
     const int font_size =
         static_cast<int>(
@@ -586,15 +598,19 @@ void TouchHUD::draw(
             const int size = static_cast<int>(17 * scale * e.scale);
             DrawText(label, static_cast<int>(c.x - MeasureText(label, size) / 2.0F), static_cast<int>(r.y + 10 * scale), size, RAYWHITE);
         };
-        pedal(layout.gas, "GAS", input.gas, Color{40, 140, 70, 255});
-        pedal(layout.brake_pedal, "BRAKE", input.brake_pedal, Color{160, 50, 45, 255});
-        button(layout.handbrake, "HAND", input.brake);
-        button(layout.interact, "EXIT", input.interact);
-        button(layout.sprint, "BOOST", input.sprint);
-        if (drive_by_) button(layout.fire_left, "FIRE", input.fire);
+        pedal(layout.gas, boat_ ? "AHEAD" : "GAS", input.gas, Color{40, 140, 70, 255});
+        pedal(layout.brake_pedal, boat_ ? "ASTERN" : "BRAKE", input.brake_pedal, Color{160, 50, 45, 255});
+        button(layout.handbrake, boat_ ? "STOP" : "HAND", input.brake);
+        button(layout.interact, boat_fishing_ ? "HELM" : boat_ ? "USE" : "EXIT", input.interact);
+        if (boat_fishing_) {
+            button(layout.sprint, "SWIM", input.jump);
+            button(layout.fire_left, "ROD", input.fire);
+        } else if (!boat_) button(layout.sprint, "BOOST", input.sprint);
+        if (drive_by_ && !boat_fishing_) button(layout.fire_left, "FIRE", input.fire);
         if (police_car_) button(layout.lights, lights_on_ ? "LIGHTS ON" : "LIGHTS", lights_on_ || input.lights);
         button(layout.radio, "RADIO", input.radio);
         button(layout.inventory, "BAG", input.inventory);
+#ifndef OUTLAND_WAYFINDER
         // The pan area above the pedals: a faint hint while no thumb is on it.
         const Rectangle pan = InputSystem::pan_area(screen_width, screen_height);
         if (input.look_dx == 0 && input.look_dy == 0) {
@@ -603,6 +619,7 @@ void TouchHUD::draw(
             DrawText(hint, static_cast<int>(pan.x + pan.width / 2 - MeasureText(hint, size) / 2.0F), static_cast<int>(pan.y + pan.height - 22 * scale), size,
                      Color{255, 255, 255, 70});
         }
+#endif
         return;
     }
     if (gameplay) {
@@ -662,11 +679,12 @@ void TouchHUD::draw(
         base_button_radius *
             layout.fire.scale,
         layout.fire.opacity,
-        input.fire
+        input.fire,
+        rod_ ? "CAST" : "FIRE"
     );
 
-    // Left trigger: same glyph, smaller, above the movement stick.
-    draw_fire_button(
+    // Left trigger: same glyph, smaller, above the movement stick (not with the rod in hands).
+    if (!rod_) draw_fire_button(
         position_of(
             layout.fire_left,
             screen_width,

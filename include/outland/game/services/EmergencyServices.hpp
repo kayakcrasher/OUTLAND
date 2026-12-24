@@ -70,6 +70,8 @@ struct Unit {
     Vector3 base{};            // ambulance: the door of its hospital or clinic, where patients go
     float approach{0};         // ambulance: time spent driving straight at a patient off the roads
     int retries{0};            // going home: fresh routes tried
+    int search{0};             // police: search points tried round where the suspect was last seen
+    float hold{0};             // leaving a shared garage: seconds to wait for the car ahead to clear the door
 };
 
 // Where the hurt are treated: Hospitalo de Verda and the towns' clinics.
@@ -191,6 +193,10 @@ private:
 // One police car's bar running (the player's car with its lights on): bar lenses at (±width, y, z)
 // in the car's frame, and the grille flashers.
 void draw_light_bar(Vector3 position, float yaw, float y, float z, float width, int seed, Vector3 camera, float time);
+// An ambulance's lights (the Hospitalo's, or one the player drives with LIGHTS on): the bar over
+// the cab, red and white quad-flashing; red lamps on the box's four top corners; amber flashers on
+// its sides; the grille's white wig-wags.
+void draw_ambulance_lights(Vector3 position, float yaw, int seed, Vector3 camera, float time);
 void draw_light_bars(const EmergencyServices& services, const vehicles::VehicleSystem& cars, Vector3 camera, float time);
 
 } // namespace outland::game::services

@@ -91,6 +91,19 @@ Suda Lumturo stands on the breakwater.
 
 See [[Haveno de Suda|Haveno-de-Suda]].
 
+## Akvario de Suda Haveno
+
+The town's aquarium stands in the old
+harbour yard, in the market hall the
+fish market left when it moved down
+to the quay.
+
+It was founded by Stefan Horvat with
+the backing of an investor from
+Verda City, and his family runs it.
+
+See [[Akvario de Suda Haveno|Akvario-de-Suda-Haveno]].
+
 ## Government
 
 The Urbodomo of Suda Haveno serves
@@ -116,6 +129,8 @@ teal and white.
 
 - Lidia Marek, shopkeeper.
 - Mirela Vuk, post office clerk.
+- Stefan Horvat, founder of the aquarium.
+- Ana and Nela Horvat, who run it with him.
 
 ## Transportation
 
@@ -130,3 +145,16 @@ with Verda City to the north.
 - [[Verda City|Verda-City]]
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+## Lumkabo
+
+The rural fishing village of
+Lumkabo developed through the
+settlement of the southeastern
+cape by residents of Suda Haveno
+under the Homestead Act.
+
+Suda Haveno remains its queen city
+and principal cultural centre.
+
+See [[Lumkabo]].

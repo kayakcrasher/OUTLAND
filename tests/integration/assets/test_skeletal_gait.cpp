@@ -116,6 +116,15 @@ int main() {
         assert(gait.sample(body,AnimationAction::Walk,.2,1,0,zombie,0,1));
         assert(gait.pose()[LeftHand].translation.z>.35F && gait.pose()[RightHand].translation.z>.35F && gait.pose()[Head].translation.z>.05F);
         // Seated at a wheel: thighs level, shins down, hands out in front; the hips keep their height.
+        for(auto motion:{BodyPlay::Tread,BodyPlay::Swim}) {
+            BodyPose swimmer;
+            swimmer.play=motion;
+            for(int frame=0;frame<=32;++frame) {
+                swimmer.play_phase=frame/32.0F;
+                assert(gait.sample(body,AnimationAction::Walk,.25,3,0,swimmer,0,1) && lengths_kept());
+                assert(gait.pose()[Head].translation.y>1.40F);
+            }
+        }
         BodyPose driver;driver.seated=true;
         assert(gait.sample(body,AnimationAction::Idle,0,0,0,driver,1,1) && lengths_kept());
         const auto& pose=gait.pose();

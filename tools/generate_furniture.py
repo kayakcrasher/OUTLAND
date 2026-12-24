@@ -467,6 +467,51 @@ def fitting_rooms():
     return b
 
 
+def workstation():
+    """Walnut desk, drawer pedestal, padded chair, monitor, keyboard and papers."""
+    b = Builder()
+    mats(b, "dark_wood", "mid_wood", "black", "chrome", "blue_fabric", "white", "screen")
+    b.solid((-.88, .71, -.75), (.88, .78, .06), "mid_wood")
+    b.solid((-.82, 0, -.70), (-.38, .71, .01), "dark_wood")
+    b.solid((.76, 0, -.70), (.82, .71, .01), "dark_wood")
+    for y in (.04, .26, .48):
+        b.solid((-.8, y, .01), (-.4, y+.20, .035), "mid_wood")
+        b.solid((-.68, y+.13, .035), (-.52, y+.15, .06), "chrome")
+    b.solid((-.10, .78, -.62), (.28, .80, -.43), "black")
+    b.solid((.06, .80, -.55), (.12, 1.1, -.50), "chrome")
+    b.solid((-.24, .92, -.58), (.42, 1.32, -.49), "black")
+    b.box((-.22, .94, -.49), (.40, 1.30, -.48), {'+z': "screen"})
+    b.solid((-.15, .78, -.30), (.34, .804, -.14), "black")
+    b.solid((-.74, .78, -.48), (-.48, .83, -.12), "white")
+    disc(b, "black", .10, .39, .29, .045)
+    b.solid((.07, .01, .36), (.13, .43, .42), "chrome")
+    b.solid((-.16, .41, .14), (.36, .5, .66), "blue_fabric")
+    b.solid((-.16, .45, .63), (.36, 1.05, .73), "blue_fabric")
+    return b
+
+
+def market_shelf():
+    """Open grocery display with labelled jars, cartons and shelf-edge price cards."""
+    b = Builder()
+    mats(b, "light_wood", "dark_wood", "leather", "felt", "cream", "white", "brass")
+    b.solid((-.97, 0, .20), (.97, 1.65, .24), "dark_wood")
+    for x in (-1, .96):
+        b.solid((x, 0, -.24), (x+.04, 1.66, .24), "light_wood")
+    for row in range(4):
+        y = .10+row*.39
+        b.solid((-.96, y-.05, -.24), (.96, y, .21), "light_wood")
+        for i in range(9):
+            x = -.84+.21*i
+            top = y + (.23 if row % 2 else .29)
+            b.solid((x-.085, y, -.17), (x+.085, top, .12), ("leather", "felt", "cream")[(i//3+row)%3])
+            b.solid((x-.063, y+.06, -.175), (x+.063, y+.15, -.17), "white")
+            if row % 2:
+                b.solid((x-.07, top, -.14), (x+.07, top+.035, .09), "brass")
+            if i % 3 == 1:
+                b.solid((x-.085, y-.045, -.245), (x+.085, y-.005, -.24), "cream")
+    return b
+
+
 def shop_counter():
     """2.4 x 0.7 m: a wooden counter with the till, a stack of carrier bags and a tissue-paper roll."""
     b = Builder()
@@ -544,6 +589,8 @@ def pieces():
         ("clothes_table.glb", clothes_table(), "Clothes display table", 1.4, .8, .96),
         ("mannequin_plinth.glb", mannequin_plinth(), "Mannequin plinth", .8, .8, .15),
         ("fitting_rooms.glb", fitting_rooms(), "Fitting rooms (three cubicles)", 3.7, 1.6, 2.4),
+        ("workstation.glb", workstation(), "Office desk with computer and chair", 1.8, 1.5, 1.32),
+        ("market_shelf.glb", market_shelf(), "Stocked grocery display", 2, .5, 1.66),
         ("shop_counter.glb", shop_counter(), "Shop counter with till", 2.5, .8, 1.45),
         ("hat_stand.glb", hat_stand(), "Hat display stand", .9, .5, 1.6),
         ("store_mirror.glb", store_mirror(), "Standing mirror", .9, .3, 2.0),

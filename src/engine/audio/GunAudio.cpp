@@ -1,4 +1,7 @@
 #include "outland/engine/audio/GunAudio.hpp"
+#ifdef OUTLAND_GUNMIX
+#include "outland/game/gunmix/Report.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -59,7 +62,23 @@ GunAudio::GunAudio(const std::string& directory, const std::string& steps) {
     if (!ready_) return;
     for (std::size_t i = 0; i < game::combat::weapon_count; ++i) {
         const std::string name = gun_name(static_cast<game::combat::WeaponId>(i));
-        for (int v = 0; v < 3; ++v) load(close_[i], directory + "/" + name + "_" + std::to_string(v) + ".wav");
+        for (int v = 0; v < 3; ++v) {
+            const auto path = directory + "/" + name + "_" + std::to_string(v) + ".wav";
+#ifdef OUTLAND_GUNMIX
+            const auto id = static_cast<game::combat::WeaponId>(i);
+            if (game::gunmix::voice(id).gain && FileExists(path.c_str())) {
+                Wave wave = LoadWave(path.c_str());
+                if (IsWaveValid(wave)) {
+                    if (wave.sampleRate == 32000 && wave.channels == 1 && wave.sampleSize == 16)
+                        game::gunmix::shape({static_cast<short*>(wave.data), wave.frameCount}, id, v);
+                    add_sound(close_[i], LoadSoundFromWave(wave));
+                    UnloadWave(wave);
+                    continue;
+                }
+            }
+#endif
+            load(close_[i], path);
+        }
         load(distant_[i], directory + "/" + name + "_distant.wav");
     }
     load(explosion_, directory + "/explosion.wav");
@@ -88,7 +107,7 @@ GunAudio::GunAudio(const std::string& directory, const std::string& steps) {
     for (int v = 0; v < 2; ++v) load(ricochet_, directory + "/ricochet_" + std::to_string(v) + ".wav");
     load(zone_, directory + "/zone_warning.wav");
     load(heart_, directory + "/heartbeat.wav");
-    for (auto [music, name] : {std::pair{&siren_, "siren"}, std::pair{&rotor_, "rotor_loop"}, std::pair{&wind_, "wind_loop"}})
+    for (auto [music, name] : {std::pair{&siren_, "siren"}, std::pair{&two_tone_, "siren_ambulance"}, std::pair{&rotor_, "rotor_loop"}, std::pair{&wind_, "wind_loop"}})
         if (const std::string path = directory + "/" + name + ".wav"; FileExists(path.c_str())) {
             *music = LoadMusicStream(path.c_str());
             if (IsMusicValid(*music)) music->looping = true;
@@ -107,12 +126,15 @@ GunAudio::~GunAudio() {
     for (Bank* bank : {&explosion_, &explosion_distant_, &pump_, &bolt_, &casing_, &kill_, &equip_, &pickup_, &pin_,
                        &hitmarker_, &hurt_, &armour_, &whiz_, &ricochet_, &steps_, &zone_, &heart_, &crash_light_,
                        &crash_heavy_, &body_hit_, &land_, &punch_, &tinnitus_, &chute_}) unload(*bank);
-    for (Music* music : {&siren_, &rotor_, &wind_}) if (IsMusicValid(*music)) UnloadMusicStream(*music);
+    for (Music* music : {&siren_, &two_tone_, &rotor_, &wind_}) if (IsMusicValid(*music)) UnloadMusicStream(*music);
 }
 
 void GunAudio::load(Bank& bank, const std::string& path) {
     if (!FileExists(path.c_str())) return;
-    const Sound sound = LoadSound(path.c_str());
+    add_sound(bank, LoadSound(path.c_str()));
+}
+
+void GunAudio::add_sound(Bank& bank, Sound sound) {
     if (!IsSoundValid(sound)) return;
     bank.base.push_back(sound);
     std::array<Sound, voice_count> aliases{};
@@ -151,12 +173,24 @@ void GunAudio::play(Bank& bank, float volume, float pan, float pitch) {
 
 void GunAudio::player_shot(game::combat::WeaponId weapon) {
     const auto index = static_cast<std::size_t>(weapon);
-    play(close_[index], 1.0F, 0, .97F + random() * .06F);
-    // The punch in the chest under the report (heavier for the big guns), and the report rolling
-    // back off the hills a moment later.
-    static constexpr float punch[game::combat::weapon_count]{.45F, .6F, .45F, .9F, 1.0F, 1.0F, .75F, 1.0F, .4F, .2F, .8F, .9F, .75F, .6F, .5F, .95F, .85F, .1F};
-    play(punch_, punch[index], 0, .95F + random() * .1F);
-    pending_.push_back({&distant_[index], .5F + random() * .25F, .09F + .05F * punch[index], (random() - .5F) * .6F, .97F + random() * .06F});
+#ifdef OUTLAND_GUNMIX
+    const auto voice = game::gunmix::voice(weapon);
+    if (voice.gain) {
+        play(close_[index], voice.gain * 1.45F, 0, .985F + random() * .03F);
+        // Leave headroom for overlapping reports. Retain a subtle stereo return.
+        play(punch_, voice.decay_ms * .00086F, 0, .94F + random() * .08F);
+        pending_.push_back({&distant_[index], .19F + random() * .12F, voice.decay_ms * .00032F,
+                            (random() - .5F) * .8F, .96F + random() * .05F});
+    } else
+#endif
+    {
+        play(close_[index], 1.0F, 0, .97F + random() * .06F);
+        // The punch in the chest under the report (heavier for the big guns), and the report rolling
+        // back off the hills a moment later.
+        static constexpr float punch[game::combat::weapon_count]{.45F, .6F, .45F, .9F, 1.0F, 1.0F, .75F, 1.0F, .4F, .2F, .8F, .9F, .75F, .6F, .5F, .95F, .85F, .1F};
+        play(punch_, punch[index], 0, .95F + random() * .1F);
+        pending_.push_back({&distant_[index], .5F + random() * .25F, .09F + .05F * punch[index], (random() - .5F) * .6F, .97F + random() * .06F});
+    }
     // The gun's own mechanics and the spent case, after the report.
     if (weapon == game::combat::WeaponId::Shotgun) pending_.push_back({&pump_, .32F, .55F, 0, 1});
     else if (weapon == game::combat::WeaponId::Sniper) pending_.push_back({&bolt_, .42F, .5F, 0, 1});
@@ -173,6 +207,19 @@ void GunAudio::world_shot(game::combat::WeaponId weapon, Vector3 source, Vector3
     const auto mix = mix_shot(source, listener, forward, gun.hearing * 1.6F);
     if (!mix.audible) return;
     const auto index = static_cast<std::size_t>(weapon);
+#ifdef OUTLAND_GUNMIX
+    if (game::gunmix::voice(weapon).gain) {
+        const float distance = Vector3Distance(source, listener);
+        const float far = game::gunmix::distant_weight(distance);
+        // Use the continuous attenuation curve, bypassing the old 35 m gain jump.
+        const float radius = gun.hearing * 1.6F;
+        const float level = std::clamp(1.25F-distance/radius, 0.F, 1.F)/(1+distance/9);
+        const float pitch = .98F + random() * .04F;
+        if (far < 1) pending_.push_back({&close_[index], mix.delay, level*1.15F*std::sqrt(1-far), mix.pan, pitch});
+        if (far > 0) pending_.push_back({&distant_[index], mix.delay, level*.29F*std::sqrt(far), mix.pan, pitch});
+        return;
+    }
+#endif
     pending_.push_back({mix.distant ? &distant_[index] : &close_[index], mix.delay, mix.volume, mix.pan, .96F + random() * .08F});
 }
 
@@ -241,17 +288,19 @@ void GunAudio::near_miss(Vector3 at, Vector3 listener, Vector3 forward) { play_a
 void GunAudio::ricochet(Vector3 at, Vector3 listener, Vector3 forward) { play_at(ricochet_, at, listener, forward, 30, 2.2F); }
 void GunAudio::footstep(Vector3 at, Vector3 listener, Vector3 forward) { play_at(steps_, at, listener, forward, 26, 1.1F); }
 void GunAudio::zone_warning() { play(zone_, .45F, 0, 1); }
-void GunAudio::siren(float loudness, float pan) {
-    if (!ready_ || !IsMusicValid(siren_)) return;
+void GunAudio::siren(float loudness, float pan) { stream(siren_, siren_playing_, loudness, pan); }
+void GunAudio::two_tone(float loudness, float pan) { stream(two_tone_, two_tone_playing_, loudness, pan); }
+void GunAudio::stream(Music& music, bool& playing, float loudness, float pan) {
+    if (!ready_ || !IsMusicValid(music)) return;
     const float volume = muted_ ? 0.0F : std::clamp(loudness, 0.0F, 1.0F) * volume_;
     if (volume <= .003F) {
-        if (siren_playing_) { PauseMusicStream(siren_); siren_playing_ = false; }
+        if (playing) { PauseMusicStream(music); playing = false; }
         return;
     }
-    if (!siren_playing_) { if (IsMusicStreamPlaying(siren_)) ResumeMusicStream(siren_); else PlayMusicStream(siren_); siren_playing_ = true; }
-    SetMusicVolume(siren_, volume);
-    SetMusicPan(siren_, pan);
-    UpdateMusicStream(siren_);
+    if (!playing) { if (IsMusicStreamPlaying(music)) ResumeMusicStream(music); else PlayMusicStream(music); playing = true; }
+    SetMusicVolume(music, volume);
+    SetMusicPan(music, pan);
+    UpdateMusicStream(music);
 }
 
 void GunAudio::loop(Music& music, bool& playing, float loudness, float pitch) {

@@ -39,7 +39,7 @@ int main() {
     ItemRegistry registry;
     std::string error;
     assert(registry.load(items.string(), tables.string(), error));
-    assert(registry.items().size() == 99);
+    assert(registry.items().size() == 118);
     // A new game starts with just the pistol (and food, water, a bandage): no rifle, no grenades.
     assert(registry.find("frag_grenade") && registry.find("frag_grenade")->starting_quantity == 0);
     assert(registry.find("hunting_rifle")->starting_quantity == 0 && registry.find("pistol")->starting_quantity == 1);
@@ -90,23 +90,30 @@ int main() {
         file << "bad header\n";
     }
     assert(!registry.load(invalid.string(), tables.string(), error) &&
-           registry.items().size() == 99);
+           registry.items().size() == 118);
 
     Inventory bag;
     assert(bag.add(registry, "water", 8) == 8);
     assert(bag.state().stacks.size() == 2 && bag.state().stacks[0].quantity == 6 &&
            bag.state().stacks[1].quantity == 2);
     assert(bag.add(registry, "water", 4) == 4 && bag.state().stacks.size() == 2);
-    assert(bag.add(registry, "water", 999) == 60 && bag.state().stacks.size() == 12);
+#ifdef OUTLAND_SHOPPING
+    constexpr int slots = 30;
+#else
+    constexpr int slots = 12;
+#endif
+    constexpr int water_limit = slots * 6;
+    assert(bag.capacity(registry) == slots);
+    assert(bag.add(registry, "water", 999) == water_limit - 12 && bag.state().stacks.size() == slots);
     assert(bag.add(registry, "water", 1) == 0);
     assert(bag.remove("water", 6) == 6);
     assert(bag.add(registry, "backpack", 1) == 1);
-    assert(bag.equip_container(registry, "backpack") && bag.capacity(registry) == 24);
-    assert(bag.add(registry, "water", 999) == 72 && bag.state().stacks.size() == 24);
+    assert(bag.equip_container(registry, "backpack") && bag.capacity(registry) == slots + 12);
+    assert(bag.add(registry, "water", 999) == 72 && bag.state().stacks.size() == slots + 12);
     assert(!bag.can_remove(registry, slot(bag, "backpack"), 1));
     auto invalid_state = bag.state();
     invalid_state.stacks[0].quantity = 999;
-    assert(!bag.restore(registry, invalid_state) && bag.state().stacks.size() == 24);
+    assert(!bag.restore(registry, invalid_state) && bag.state().stacks.size() == slots + 12);
     bag.clear();
     assert(bag.add(registry, "pistol", 1) == 1 && bag.add(registry, "pistol", 1) == 0);
     assert(bag.add(registry, "unknown", 1) == 0 && bag.add(registry, "water", -1) == 0);
@@ -319,10 +326,10 @@ int main() {
     partial.edit_inventory().clear();
     partial_weapons.set_loaded(combat::WeaponId::Pistol, 0);
     partial_weapons.set_loaded(combat::WeaponId::Rifle, 0);
-    assert(partial.edit_inventory().add(registry, "water", 71) == 71);
+    assert(partial.edit_inventory().add(registry, "water", water_limit - 1) == water_limit - 1);
     assert(partial.edit_world().drop(registry, "water", 5, ground()));
     assert(partial.interact(ground(), partial_weapons).starts_with("Picked up 1"));
-    assert(partial.inventory().count("water") == 72 &&
+    assert(partial.inventory().count("water") == water_limit &&
            partial.world().state().pickups.front().quantity == 4);
     assert(partial.interact(ground(), partial_weapons).starts_with("Bag full"));
     const auto before_drop = partial.inventory().state().stacks;

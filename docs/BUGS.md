@@ -1,0 +1,538 @@
+# OUTLAND Bug Log
+
+Bugs reported by the player during playtesting. Other Claude sessions: read this
+before working on a fix, and when you fix one, move it to **Fixed** with the
+commit hash.
+
+## Format
+
+```
+### BUG-### — Short title
+- **Reported:** YYYY-MM-DD
+- **Version:** game version / build if known
+- **Platform:** PC / Android / LAN etc.
+- **Area:** system or location (e.g. vehicles, Battle Royale, harbour)
+- **Severity:** crash / blocker / major / minor / cosmetic
+- **What happens:** player's description
+- **Expected:** what should happen
+- **Repro steps:** if known
+- **Notes:** suspected files, related docs, screenshots
+- **Status:** open / in progress / fixed (commit)
+```
+
+> **Which code the build runs:** boats, marinas and the Suda Haveno harbour have been on `main`
+> since 2026-12-19. BUG-001 to BUG-003 were filed against branch `claude/nifty-bell-8bcuw9`, so their
+> file and line references point at that branch. BUG-004 on are filed against `main`.
+
+## Open
+
+### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** shops everywhere (seen at La Forgesita Insulo, a pub/drinkejo at Espera Strando)
+- **Severity:** major
+- **What happens:** "USE - Shop: Pub" only shows near the front door. Walk inside to the bar and you
+  can't buy anything. Screenshot at MON 15:16, with the map showing the player at Espera Strando.
+- **Expected:** Player: "We need dedicated NPC worker for each shop." A clerk or bartender stands at
+  each shop's counter, and you buy by walking up to them and pressing USE.
+- **Notes:** Pics `bug-reports/pics/bug-009-pub-shop-at-entrance.jpg` and
+  `bug-reports/pics/bug-009-map-context.jpg`. The cause is in `src/engine/render/Renderer.cpp` (around
+  line 4225): a shop is served within 2.5 m of its door, or within 3.4 m of its `inside` point. That
+  point is the building's purpose marker, which the world kit places about 2.6 m inside the front wall
+  (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
+  Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
+  for every shop.
+- **Status:** in progress (OUTLAND_COUNTERS). See [counter checks](counters-handoff.md).
+
+### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Marnafto filling stations (seen in Espera, beside the Orthodox church), fuel, shop interiors
+- **Severity:** major (design)
+- **What happens:**
+  - **Pumps:** four squat pump boxes stand bunched under the canopy, two pairs close together, with
+    little room for a car to pull up beside one. They're only props: they don't do anything you can see.
+    Screenshots at MON 17:47 and 18:01.
+  - **Store inside:** an empty beige room with a plain counter (black top), two red-and-blue striped blocks
+    standing in for shelves, and bare walls. Player: "I went inside the store and died laughing."
+    Screenshots at MON 17:51 and 17:52.
+  - Side note: the shopkeeper's caption reads "Irena Kowalski, shopkeeper - working at home in Espera"
+    while she stands in the store.
+- **Expected:** Player: "MARNAFTO rework." Pumps properly spaced and placed in islands a car can pull up
+  to, with more function (pull up, pump fuel, pay). The store inside made like a small-town gas station:
+  shelves of snacks and drinks, a drinks cooler, a counter with a till, the clerk behind it, and the usual
+  small-shop clutter.
+- **Notes:** Pics in `bug-reports/pics/`: `bug-012-marnafto-pumps.jpg`, `bug-012-marnafto-forecourt.jpg`,
+  `bug-012-marnafto-from-road.jpg`, `bug-012-marnafto-store-inside.jpg`, `bug-012-marnafto-store-counter.jpg`.
+  Model: `gas_station()` and `marnafto_logo()` in `tools/generate_city_kit.py`
+  (`assets/verda/city/civic/gas_station.glb`). Pump positions: `gas_islands` and `gas_pumps_z0`/`z1` in
+  `include/outland/world/MotorTrade.hpp`; fuel and refuelling: `game::autos`. Placement: `src/dev/VerdaWorldKit.cpp`.
+  Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
+- **Status:** assigned to Codex (maintainer, 2026-12-22)
+
+### BUG-013 — Vehicle interiors need a second look
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** vehicle cabins, all vehicles (seen on the white box van with the green stripe, Verda City)
+- **Severity:** minor (visual)
+- **What happens:** Through the windscreen and side window the cab is nearly empty: two dark, blocky seat
+  backs on a plain grey floor, with no dashboard, steering wheel or door panels to speak of. The driver
+  sits low and small in that space. Screenshots at MON 09:55 (from the front) and 09:58 (from the side).
+- **Expected:** Player: "Interiors of vehicles need a second look." Cabs that read as real interiors:
+  a dashboard and steering wheel, shaped seats, door cards, and the driver sitting naturally at the wheel.
+- **Notes:** Pics `bug-reports/pics/bug-013-van-cab-front.jpg` and `bug-reports/pics/bug-013-van-cab-side.jpg`.
+  These are Codex's vehicle designs: bodies from `tools/vehicle_coachwork.py`, `tools/vehicle_panels.py` and
+  the `tools/generate_*` vehicle scripts; seat and roof heights in `include/outland/game/vehicles/Cabin.hpp`;
+  seated drivers in `include/outland/characters/SeatFit.hpp` and `draw_driver` in
+  `src/engine/render/Renderer.cpp`. Under `AGENTS.md`, Codex's vehicle work wins conflicts, so improve the
+  cabins inside those designs rather than replacing them.
+- **Status:** open
+
+### BUG-014 — Espera's entrance doesn't line up with the town's blocks
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
+- **Severity:** major (layout)
+- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
+  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
+  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
+  1654 m N, just south of Espera.
+- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
+  "The entire town might have to shift to make the entrance match the block system."
+- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
+  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
+  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
+  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
+  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
+  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
+  under `AGENTS.md`.
+- **Status:** open
+
+### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
+- **Severity:** major
+- **What happens:** The fishing district is a row of near-identical shops you can't go into.
+  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
+  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
+    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
+  - The terrace models are exterior shells: you can't walk into any of the shops.
+- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
+  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
+- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
+  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
+  homes in the flats above (island life houses people there). Purpose markers and placements:
+  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
+  (staffed counters).
+- **Progress (Claude, 2026-12-22):** Kajstrato is a mix now, checked in the running game.
+  - The third terrace's plot is three of Codex's Market Street shops (`assets/arcade/`), enterable, each with
+    a clerk behind its counter: **Panejo** (food and drink), **Librejo** (everyday things), **Riparejo**
+    (hardware). Residents were seen queueing at Panejo's door and shopping inside.
+  - The first terrace keeps the Chandlery and a general store; the pubs stay in the second and fifth (their
+    fascias show them); every other house is a flat: 6 shops and 16 flats, from 12 near-identical shops.
+  - Files: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp` and its lines in `maps/verda_world.map`; the shops'
+    kinds and names in `src/game/economy/Economy.cpp`; places see Market Street's models
+    (`src/game/life/LifePopulation.cpp`); the clerk's spot (`src/game/counters/Staff.cpp`); buildings with their
+    name in the model take no board (`culture::own_sign`).
+  - With it: general stores sell only everyday things; the sights moved to Armilejo; a Meblejo (furniture
+    store) in Verda City and Espera, as no furniture store existed. Pics: `bug-reports/pics/bug-018-after-*.png`.
+  - Still to do: Codex has been asked (team board) for Market Street fronts for a chandlery, a tavern, a café and
+    a fishmonger, so the first two terraces can become enterable shops too. Shoppers wait in Panejo's doorway
+    (its place is just inside the door), which could block the way in.
+- **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
+
+### BUG-020 — The dev collision audit (OUTLAND_COLLISION_AUDIT=1) crashes and flags swapped models
+- **Reported:** 2026-12-23 (Claude, during the optimisation audit)
+- **Version:** `main` at 9a4adde
+- **Platform:** Linux dev build
+- **Area:** dev tools, `src/engine/render/Renderer.cpp` (the `OUTLAND_COLLISION_AUDIT` block)
+- **Severity:** minor (dev tool)
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1 ./outland` segfaults partway: it now runs before the window is
+  created ("The GLFW library is not initialized"). Before it dies it reports 9 mismatches, all models the game
+  swaps at load (skyline tower, Stela Turo, Workshop, the six trailers): it compares the collision mesh with the
+  original model, while the game draws and collides with the replacement.
+- **Expected:** The audit runs after the window exists and resolves the same model swaps the renderer does
+  (`get_world_asset_model`), so a mismatch means a real difference between what's drawn and what's solid.
+- **Notes:** See `docs/optimisation-audit-2026-12.md`.
+- **Status:** open
+
+## Fixed
+
+### BUG-021 — Jumping goes through walls
+- **Reported:** 2026-12-23
+- **Platform:** all
+- **Area:** everywhere (`WorldCollision::mesh_vault_target`)
+- **Severity:** major
+- **What happens:** "When the player hits jump, they can jump through walls."
+- **Notes:** JUMP at something waist-high climbs over it. The way over it was checked against each model
+  nearby by itself, so any one that was clear (a bin, a tree) let the player through all the others, and
+  house walls weren't checked at all. Tried at 49,874 places round everything on the map: 11,908 climbs
+  went through something solid before, none since; 1,645 climbs over low walls and in at windows remain.
+  Tall fences can't be jumped through any more either. Over a rooftop's parapet the player now falls
+  instead of landing on the street at once.
+- **Status:** fixed (2026-12-23), tests in `tests/integration/world/test_mesh_collision.cpp`
+
+The new pier, jetty and jukebox changes require `OUTLAND_REPAIRS=ON`. See [repair checks](repairs-handoff.md) for platform coverage.
+
+### BUG-016 — Invisible barrier in the air by La Ringo's off ramp kills you when you jump it
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** La Ringo (the roadhouse diner on the ring highway), its off ramp, vehicle collision
+- **Severity:** major (sudden death)
+- **What happens:** Player: "I ramped the off ramp by La Ringa diner, caught air and died abruptly." The car
+  hit something invisible in mid-air and the crash killed the player. There are invisible barriers in
+  the air there. No screenshot.
+- **Expected:** A car that jumps off the ramp flies until it lands, with no solid shapes in empty air.
+- **Repro steps:** Drive fast up the off ramp beside La Ringo so the car leaves the ground, and keep going.
+- **Notes:** Candidates to check:
+  - Collision boxes of the interchange's concrete banks and walls taller than the visible model: see
+    "Interchanges look solid: concrete banks, slope paving" (8839c95) and the earlier invisible-wall fix,
+    "Interchanges: no invisible wall at the ring's embankment edge" (ad3b5f5).
+  - La Ringo's slip roads and forecourt (3c5f98d, ef5810b) and the rest-area pad in
+    `src/world/Highways.cpp` / `src/world/roads/HighwayNetwork.cpp`.
+  - Roadside signs and gantries whose collision box reaches higher or wider than the model.
+  Also check why a single mid-air hit was fatal (crash damage at speed). Related: BUG-008 (interchange
+  touch-up).
+- **Progress:** 0d8c6fa checks vehicle contacts at flight height and bounds previously infinite post and small-prop tests. A controlled jump clears a low obstacle and still hits a tall one. The exact La Ringo launch and fatal impact have not been reproduced.
+- **Fixed by:** nothing solid stands in empty air any more, and a car's jumps are smooth (`OUTLAND_AIRTIME`,
+  [airtime](airtime-handoff.md)). The exact launch was never identified, so every slip road by La Ringo was driven at
+  108 km/h: before, 11 of 38 cars got off the ground; now 32 of 39 do. Six of those met something in the
+  air, each of them drawn: two trees, the bar and grill itself, a barrier and two guardrails.
+- **Status:** fixed (`claude/funny-wozniak-q3e1ee`); needs a playtest on a phone
+
+### BUG-017 — La Levita's Sudorienta station: waiting NPCs jump about, and lots of texture glitches
+- **Reported:** 2026-12-22
+- **Version:** Android playtest build with the new top bar HUD (exact commit unknown)
+- **Platform:** Android
+- **Area:** La Levita (the elevated railway), Sudorienta station platforms; waiting riders; station models
+- **Severity:** major
+- **What happens:**
+  - **NPCs jump:** the people waiting on the platforms keep jumping about ("jump like crazy").
+    Screenshots at MON 10:33 to 10:50, while waiting for the clockwise train.
+  - **Texture glitches:**
+    - Looking across the tracks, a huge flat dark-green slab fills the view, where the far side's
+      wind screen or canopy should be.
+    - A man stands sunk into a bench, his legs inside the seat.
+    - The station's posts, screens and canopy edges show patchy, flickering surfaces.
+- **Expected:** Riders stand or sit still while they wait, and walk normally when they move, without
+  jumping. The station's screens, canopies, benches and posts are drawn cleanly, and people don't
+  stand inside benches.
+- **Notes:** Pics `bug-reports/pics/bug-017-levita-green-slab.jpg`, `bug-reports/pics/bug-017-levita-platform-far.jpg`,
+  `bug-reports/pics/bug-017-levita-platform-near.jpg` and `bug-reports/pics/bug-017-levita-bench.jpg`.
+  - Who waits on a platform is drawn by the renderer from `train_riders()`; a platform fills up the longer
+    since its last train (`docs/norda-kvartalo.md`). Check whether the riders' positions are re-picked
+    every frame or snap between spots (it would look like jumping), and their stair and step heights.
+  - The new stair-movement code (`OUTLAND_STAIRS`) also changes how feet meet steps; check it isn't lifting
+    them on the platform.
+  - Station models: La Levita in `include/outland/world/NorthQuarter.hpp` and the city kit
+    (`tools/generate_city_kit.py`).
+  - Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades; the slab may be a
+    depth or draw-order problem of the same kind.
+- **Progress (Claude, 2026-12-22):** looked at in the running game at Sudorienta (Xvfb). Three causes, fixed:
+  - **Jumping riders:** the platform crowd is redrawn each frame from a seed meant to hold until the next
+    train. It was measured back from the running clock in 2 s steps, so it flipped between two values
+    and every rider swapped spot (and face) every couple of seconds. It now comes from
+    `levita::last_called()`, on a fixed 2 s grid, and only changes when a train calls. Residents keep
+    their own spot (keyed on who they are, not their place in the list), and the load inside a train
+    no longer reshuffles every 30 s while it stands (keyed on when it arrived).
+  - **The green slab:** the station-name board hung at head height in the middle of each platform
+    (5.4 m out), right where riders wait, facing the tracks. From its own platform you saw its blank
+    back from a metre away. It now sits on the back railing (6.7 m out, short of the stair landing),
+    with the name on both faces.
+  - **White ghost NPCs:** residents picked their body from every NPC model, including
+    `character_female_01`, which the pack shipped without a texture. `choose_model()` now passes over
+    skinless bodies without an extra random draw, so every other resident keeps the same look. (This
+    ghost also showed up in pubs and on the street.)
+  - Tests: `outland_levita_tests` checks the crowd seed holds between trains and moves after one calls
+    on every platform; `outland_life_tests` checks no resident is a skinless body (fails on the old
+    picker). After pics: `bug-reports/pics/bug-017-after-far-board.png`, `bug-017-after-board-view.png`.
+  - **Sunk into a bench:** riders' spots along the platform could land on a bench; they now step clear
+    of the three benches.
+- **Status:** fixed (88827ca, on main via PR 15)
+
+### BUG-019 — Fishing: fish caught "for no reason", the rod should be equipped like a gun, fish from a boat
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** fishing (`game::fishing`, `docs/fishing.md`), touch controls, boats
+- **Severity:** major
+- **What happens:**
+  - **Fish caught by themselves:** with the rod out, fish get caught without the player meaning to.
+    Checked on desktop (Xvfb, `OUTLAND_DEV_FISH=1` on the Suda quay, no input for several minutes): nothing
+    happens, so the rod doesn't fish on its own. The likely cause is on touch: the right-hand FIRE button
+    sits in the look area, and a thumb dragging on FIRE counts as both FIRE and look
+    (`src/input/InputSystem.cpp`, `Control::Fire`: "the thumb on FIRE steers the sights as it slides").
+    Turning to face the water with the rod out winds up and casts; a later swipe strikes the bite; holding
+    to look reels it in.
+  - **Taking the rod out:** today you must stand at a quay's or beach's edge facing open water and press USE.
+    Player: "You need to be able to equip the fishing pole like a gun and be able to use it."
+  - **From a boat:** it exists (stop the boat clear of land, USE; `docs/fishing.md`) but the player didn't
+    find it. Player: "You need to be able to fish from your boat too."
+- **Expected:** The rod is a slot in the GUN cycle once you own one: select it and it's in your hands, on
+  foot or on your own boat. FIRE (on touch, a dedicated CAST button that doesn't double as look) winds up
+  and casts where you look; a cast onto dry ground says so. No catch without a deliberate strike and reel.
+- **Notes:** Fishing session: `src/game/fishing/Fishing.cpp`; wiring and boat fishing in
+  `src/engine/render/Renderer.cpp` (`fishing.update`, `boat_fish`); touch layout `src/input/TouchHUD.cpp`
+  (the boat already has a ROD/HELM button). Weapons are a guns-only system (`WeaponId`, 18 guns), so the
+  rod is better as an extra slot in the cycle than as a 19th gun.
+- **Progress (Claude, 2026-12-22):**
+  - **The rod is a slot in the weapon cycle:** guns → fishing rod → empty hands (GUN on touch, Q on the
+    keyboard), whenever there is a rod in the bag. With it in hand it fishes wherever you face; USE at the
+    water's edge still takes it out too. Walking off or jumping with the line out reels in, and the rod stays
+    in hand. The weapon readout says FISHING ROD with the bait left.
+  - **No more accidental catches on touch:** with the rod in hand the right trigger reads CAST and no longer
+    turns the view as the thumb slides (`InputSystem::set_rod`), and the left trigger is hidden. A swipe to
+    look can't cast, strike or reel any more.
+  - **From your boat:** the same slot. Selected on your boat (or with USE), the rod goes over the side once
+    she's stopped clear of the land.
+  - Small fish now show in grams ("Sardino - 45 g", not "0.0 kg").
+  - Checked in the running game (Xvfb, keyboard and mouse): Q cycles FISHING ROD → UNARMED → V9 PISTOL →
+    FISHING ROD; a cast from the Suda quay landed in the harbour, struck, fought and landed a sardine; on a
+    dinghy at sea, Q alone put the rod over the side, the cast landed in the open sea and a barracuda bit.
+    Pics: `bug-reports/pics/bug-019-rod-landed.png`, `bug-019-rod-on-boat.png`.
+  - Not checked: on a real touch screen (the CAST button), and a controller.
+- **Status:** fixed (677ff06, on main via PR 19); needs a playtest on a phone (the CAST button)
+
+### BUG-001 — Moored fishing boats look crude and unfinished
+- **Reported:** 2026-12-16
+- **Version:** current Android build
+- **Platform:** Android
+- **Area:** Suda Haveno harbour (and every trawler/rowing boat prop), boat models
+- **Severity:** major (visual quality)
+- **What happens:** Player: "Boats need a lot of work." From the screenshot (quay by the lighthouse):
+  - Each hull is one flat box: no shaped bow, no taper, no sheer line, no keel. It reads as a slab, not a boat.
+  - The masts, outrigger poles and gantry legs are bare thin boxes that look like posts sticking out of
+    the water, not connected to the boat. No rigging, booms or crossbars tie them together.
+  - The wheelhouse is a plain white cube with a flat red lid on top.
+  - The boats are static: they don't bob or sway on the water.
+  - The rowing boat is a single white box.
+- **Expected:** Recognisable small trawlers and a rowing boat: a shaped hull (pointed bow, rounded or
+  transom stern, sheer), a proper wheelhouse, rigging and booms connecting the outriggers, and ideally
+  a gentle bob on the water.
+- **Repro steps:** Go down to Suda Haveno's quay (the lighthouse) and look at the moored boats.
+- **Notes:**
+  - Location is actually **Suda Haveno's harbour** (Kajo de Suda, the lighthouse on the breakwater).
+  - All trawlers share one builder: `fishing_boat()` in `tools/generate_city_kit.py`. Suda Haveno places
+    them as `suda/trawler_{blue,green,yellow}.glb` (`trawler()`), and the fishers' jetty bakes three into
+    `civic/fishers_jetty.glb` (`fishers_jetty()`). Fixing `fishing_boat()` fixes all of them; then
+    regenerate the city kit.
+  - Rowing boats: `rowing_boats()` (`suda/rowing_boats.glb`) and the single box in `fishers_jetty()`.
+  - The aluminium boat in `boat_trailer()` may need the same treatment.
+  - Placement: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp`. Bobbing would need the boats drawn as
+    moving props, not static kit pieces.
+  - The rideable boats on nifty-bell ("restyled boats", commit 44c2981) are separate from these
+    moored props. Check them too.
+- **Resolution:** Suda’s moored fleet uses the Waterfront models. Both fishers’ jetties now have three separate trawlers and a skiff each. Checked waterline, deck height, repeated installation and an isolated Suda render. Requires Waterfront for bobbing.
+- **Status:** fixed (12e0df7, b493678)
+
+### BUG-002 — Net-drying racks on Suda Haveno quay look like random green boards
+- **Reported:** 2026-12-17
+- **Version:** current Android build
+- **Platform:** Android
+- **Area:** Suda Haveno harbour, the quay (Kajo de Suda), east end in front of the Kajstrato terraces
+- **Severity:** minor (visual / reads as junk)
+- **What happens:** Player: "wtf is this? It's not even useful in any way." Down the middle of the
+  quay stands a line of wooden frames holding flat, solid dark-green and brown panels, with green and
+  brown blocks on the ground between them. They read as chalkboards or fences in the way, not as nets.
+- **Expected:** Clearly fishing nets hung to dry (draped, see-through mesh, floats, sagging), or move
+  them out of the walkway, or replace them with something that reads at a glance. It's also worth
+  giving them a purpose (e.g. part of a fishing activity), since the player called them useless.
+- **Repro steps:** Suda Haveno → down the ramp to the quay → walk east along the quay.
+- **Notes:**
+  - It's the "net racks at the east end" loop in `fishing_quay()`, `tools/generate_city_kit.py` on
+    nifty-bell (~line 6670): 4 racks, each two timber frames with a `net`/`net_brown` panel drawn as an
+    opaque flat box, plus "a net in a heap" (the blocks). Baked into `suda/fishing_quay.glb`.
+  - The nets need a mesh/alpha texture (or a draped shape with floats) instead of `flat()` colour.
+  - They sit right on the walkway in front of the terraces' shopfronts; consider pushing them to the
+    quay edge or into a corner.
+- **Resolution:** Verified the enabled Waterfront replacement for fishing_quay.glb. The generator produces sagging open mesh, ties and floats. All six generated Waterfront models match the checked-in files. The racks remain decorative.
+- **Status:** fixed (12e0df7)
+
+### BUG-003 — Suda Haveno harbour ramp road cuts diagonally across the grass, ignoring the town grid
+- **Reported:** 2026-12-17
+- **Version:** current Android build
+- **Platform:** Android
+- **Area:** Suda Haveno, the road from the town's south street down to the harbour quay
+- **Severity:** major (layout looks wrong)
+- **What happens:** Player: "WHY? Why not just use the grid to make the road down. This looks goofy!"
+  The ramp road leaves the south street at an odd point between avenues and runs off at a long
+  south-west diagonal across open grass. It lines up with nothing in the town's street grid and has
+  no kerbs, pavement, lamps or verge.
+- **Expected:** The road down to the harbour follows the grid. Carry one of the town's north-south
+  avenues straight on south from the south street down the slope (switchbacks or a stepped
+  descent if it's too steep), meeting the quay lane at a square T-junction. Give it the same
+  street dressing as the town's streets (pavement, lamps).
+- **Repro steps:** Suda Haveno → south edge street → look south/south-west toward the sea.
+  Screenshot at roughly 164 m E, 1933 m S (Marĉfluo), during the Ambush street job.
+- **Notes:**
+  - Layout: `include/outland/world/VerdaLayout.hpp` (~line 139 on nifty-bell):
+    `suda_ramp_top{220, 0, 1920}` → `suda_ramp_foot{70, 0, 2110}`: 150 m west over 190 m south.
+  - Town centre is (300, 1800), avenues at x = 300 ± 40 and ± 120 (180, 260, 340, 420); x = 220
+    sits between avenues 180 and 260.
+  - Road built in `suda_harbour()`, `src/dev/VerdaWorldKit.cpp`: the two `town->roads.push_back`
+    calls (ramp, then the quay lane from the foot). The terrain cut for the ramp follows the same
+    constants in `src/world/terrain/TerrainHeight.cpp`. Move both together.
+  - Watch the Kajstrato terraces: `cx = 120 + 26k` (k=0..5, ~24 m wide each, so x ≈ 108–262) along the
+    back of the quay. An avenue coming straight down at x = 260 runs into the last terrace. x ≈ 275–290,
+    or x = 340 turning west onto the quay lane, would stay clear. Or shift the terraces.
+  - The quay is ~32 m below the town (pad 35 m up, quay sea_level + 3). Over ~170 m that's a ~19%
+    straight grade, so a grid-aligned dog-leg or switchback may be needed.
+- **Resolution:** The x=260 avenue continues to a square junction on Kajstrato. Both sidewalks and the stone wall follow the new route. Moved one terrace and its four entrances east to clear the street. Verified paths to both ends of the quay, vehicle clearance and a hatchback drive in each direction. Enable `OUTLAND_QUAY` for this [harbour update](quay-handoff.md).
+- **Status:** fixed (b328094)
+
+### BUG-004 — Car sinks through the Espera Strando pier deck
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier (`beach/strando_pier.glb`), vehicles on structures
+- **Severity:** major
+- **What happens:** A red coupe driven onto the pier sits sunk into the boardwalk. Its wheels and lower
+  body are below the planks, and it rests tilted against the railing. Screenshot at MON 14:53.
+- **Expected:** Cars drive on the pier deck like on a road (or are kept off the pier), and never sink
+  into it.
+- **Repro steps:** Drive a car from Placo Strando onto the pier and stop on the deck.
+- **Notes:** Pic `bug-reports/pics/bug-004-espera-pier-car-sunk.jpg`. The pier is placed in
+  `espera_strando()` in `src/dev/VerdaWorldKit.cpp` (around line 4079; its deck is 0.6 m above its
+  origin) and built by `strando_pier()` in `tools/generate_city_kit.py`. Check whether vehicle wheels
+  use the deck mesh or only terrain/road height there. Related to the earlier car-sinks-at-lot-edge
+  bug (`bug-reports/2026-12-16-bug-session.md` #10).
+- **Resolution:** The deck supports vehicles above the sea. A hatchback drove from z = -2529 to beyond -2713 in the integration test. Open water off the planks still blocks vehicles.
+- **Status:** fixed (0d8c6fa)
+
+### BUG-005 — Railing blocks the way from the Espera Strando pier to the marina: you have to hop it
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera Strando pier and Boatejo Espera Strando (marina)
+- **Severity:** major (the marina can't be reached on foot without jumping)
+- **What happens:** The pier's white railing runs across the top of the gangway down to the marina,
+  like a closed gate. To reach the boats you have to jump over it. Screenshots at MON 14:17 and 14:21.
+- **Expected:** An opening in the pier railing where the gangway meets it, so you walk straight down
+  to the marina.
+- **Repro steps:** Walk out along the Espera Strando pier to the gangway that leads to the marina.
+- **Notes:** Pics `bug-reports/pics/bug-005-espera-pier-marina-gate.jpg` and
+  `bug-reports/pics/bug-005-espera-pier-gangway.jpg`. Marina: `marina_strando` in
+  `include/outland/world/Marina.hpp` (around line 95), model from `marina()` in
+  `tools/generate_city_kit.py`. Pier railings: `strando_pier()` in the same file (it takes a `gap`
+  argument, so the gap for the gangway may be in the wrong place or not passed).
+- **Resolution:** Moved the rail gap to the east side after the model rotation. Checked three walking lines across the gangway and collision with the adjacent rails.
+- **Status:** fixed (0d8c6fa)
+
+### BUG-006 — Request: a fishing supply booth at the end of the Espera Strando pier
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** Espera Strando pier, shops, fishing
+- **Severity:** feature request
+- **What happens:** There is nowhere at the pier to buy fishing gear.
+- **Expected:** A small fishing supply store in a mini booth on the pier head, at the far end of the pier.
+- **Notes:** The pier head is 20 x 14 m, with a red-roofed shelter, benches and a life ring
+  (`docs/espera-strando.md`). Check what the existing fishing shops sell (`docs/fishing.md`) and the
+  shop system before adding one. Its sign text in Esperanto (`docs/esperanto-signage.md`).
+- **Resolution:** Added a marked fishing booth on the east side of the pier head. The shop test buys a rod, bait and a cool box from the shipped catalog.
+- **Status:** fixed (0d8c6fa)
+
+### BUG-007 — Roundabout road surface shows dark patches and mismatched pieces (Porto Luma approach)
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** roads, the roundabout/junction on the approach to Porto Luma (Porto Luma sign and town ahead)
+- **Severity:** minor (visual)
+- **What happens:** In the junction, the asphalt is a patchwork: darker and lighter slabs overlap, with a
+  dark band and blotches in the middle, and the white edge line of one road runs straight across the
+  other road's surface. It reads as several road pieces stacked on top of each other, flickering or
+  fighting for the same spot. Screenshot at MON 09:58, heading SE.
+- **Expected:** One continuous road surface through the roundabout, one shade of asphalt, and edge lines
+  only along the outer kerbs.
+- **Notes:** Pic `bug-reports/pics/bug-007-porto-luma-junction-texture.jpg`. Probably overlapping road
+  pieces at the same height (z-fighting) where the highway approach meets the town roads. Codex re-shaped
+  the highway approaches (`align()` in `src/world/Highways.cpp`, commit da88f5b); check whether this
+  junction is one of them. Codex's Cityfix depth change (`OUTLAND_CITYFIX`) is for building facades only.
+- **Status:** fixed (35dc610, OUTLAND_JUNCTIONS enabled). Desktop geometry and render checks. Android playtest pending.
+
+### BUG-008 — Interchange needs a touch-up: blocky retaining walls and a rough join to the road
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** highway interchange embankments and walls (same trip as BUG-007, heading W)
+- **Severity:** minor (visual and driving feel)
+- **What happens:** Beside the road, the interchange's embankment is a row of pale concrete panels with
+  jagged, stepped tops and visible facets, like separate blocks pushed together. Further along, the grass
+  bank, the guardrail and the road don't meet cleanly. Screenshots at MON 09:46 and 09:47.
+- **Expected:** Player: "Touch it up and make it connect more smoothly." A continuous wall or bank with an
+  even top line, and the slip roads joining the road with a smooth curve and grade.
+- **Notes:** Pics `bug-reports/pics/bug-008-interchange-walls.jpg` and
+  `bug-reports/pics/bug-008-interchange-embankment.jpg`. The concrete banks came from "Interchanges look
+  solid: concrete banks, slope paving, true colours" (8839c95) and "Interchanges: no invisible wall at the
+  ring's embankment edge" (ad3b5f5). Interchange geometry: `src/world/roads/HighwayNetwork.cpp` and
+  `src/world/Highways.cpp`. Codex's version of the roads wins over other work (`AGENTS.md`), so a fix should
+  keep Codex's approach alignment.
+- **Status:** fixed (35dc610, OUTLAND_JUNCTIONS enabled). Desktop geometry and render checks. Android playtest pending.
+
+### BUG-010 — Request: jukeboxes play the radio, and USE changes the station
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** all
+- **Area:** pub interiors (jukebox prop), radio
+- **Severity:** feature request
+- **What happens:** Jukeboxes stand in pubs as silent props.
+- **Expected:** Each jukebox plays one of the radio stations from where it stands, like a sound source in
+  the room, and pressing USE at it switches to the next station.
+- **Notes:** Jukebox prop: `jukebox.glb`, placed by `src/game/interiors/Furnishing.cpp` (around line 111)
+  and La Ringo (`docs/highways.md`). Stations: `docs/radio.md`.
+- **Resolution:** Pub cabinets and both La Ringo diners tune the live stations. USE cycles stations within two metres. Verified range, cycling, station retention through furnishing rebuilds and radio playback state. Listening on Android is pending.
+- **Status:** fixed (8cee9f3)
+
+### BUG-011 — Churches need a total redesign: the inside has no purpose, and the faithful crowd the road
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** churches (seen at the Orthodox church, Preĝejo, beside a Marnafto filling station)
+- **Severity:** major (design)
+- **What happens:**
+  - Inside: a bare hall with plain walls, a few small round tables, and a flat yellow screen with blue
+    and red squares and a doorway (the iconostasis). There's nothing to do there. Screenshot at MON 17:36.
+  - Outside: a crowd of NPCs bunches up between the porch and the street, spilling to the road's
+    edge beside the traffic, at MON 16:47 (a Monday afternoon).
+- **Expected:** Player: "We need a total Church redesign." A church interior worth entering (something to
+  see or do there), and the faithful gathering on the church's own grounds (porch, steps, yard), not along
+  the road.
+- **Notes:** Pics `bug-reports/pics/bug-011-church-crowd-at-road.jpg`,
+  `bug-reports/pics/bug-011-church-inside.jpg` and `bug-reports/pics/bug-011-church-outside.jpg`.
+  Design and schedule: `docs/churches.md` (`game::culture::Service`, `src/game/culture/Faith.cpp`).
+  Models: `orthodox_church()` and the Baptist chapel in `tools/generate_city_kit.py`. The docs say the
+  faithful gather at the door on Sundays, and on feast days stay outside until 17:30, so a Monday crowd
+  at 16:47 may be a feast day. Either way, they stand where the door meets the street. Redesigning the
+  churches touches Verda's culture, so check `docs/churches.md` and the lore before changing what they are.
+- **Status:** fixed (e5c918d with OUTLAND_PARISH enabled). Android playtest pending. See [parish checks](parish-handoff.md).
+
+### BUG-015 — Unfinished sidewalks in a residential street of Verda City
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** sidewalks, a street of porch houses in Verda City (La Levita in view, Freŝa about 620 m away)
+- **Severity:** minor (visual)
+- **What happens:**
+  - Stretches of street have no sidewalk at all: the grass runs to the kerb on one side while the other
+    side has one.
+  - Sidewalk pieces stop short and start again, leaving lone slabs in the grass.
+  - At corners, raised slab ends overlap and step up and down instead of meeting cleanly.
+  - Walks from front doors don't reach a sidewalk.
+  Screenshots at MON 17:13 to 17:20.
+- **Expected:** Player: "Unfinished sidewalks." A continuous sidewalk along both sides of every built-up
+  street, flush corners, and front walks that join it.
+- **Notes:** Pics `bug-reports/pics/bug-015-sidewalks-street.jpg`, `bug-reports/pics/bug-015-sidewalks-missing.jpg`,
+  `bug-reports/pics/bug-015-sidewalks-corner.jpg` and `bug-reports/pics/bug-015-sidewalks-steps.jpg`.
+  Fill-in sidewalks come from `town_pavements()` in `src/dev/VerdaWorldKit.cpp` (around line 4880), using
+  `city/ground/sidewalk_strip_4.glb` and `sidewalk_strip_8.glb`. Check where it skips a street and how it
+  joins at corners. Related to the "ground vs road surface" bugs in `bug-reports/2026-12-16-bug-session.md`
+  (#3, #6, #10).
+- **Resolution:** Verified the reported East Verda residential blocks, including all 72 front walks, adjacent corners, lamps and the rising eastern approach. Other neighbourhoods need their own checks.
+- **Status:** fixed (c6ea20b, 13303d4)

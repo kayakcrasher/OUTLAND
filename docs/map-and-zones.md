@@ -13,7 +13,7 @@ Open the map with the **MAP · M** button at the top right, or the **M** key. Cl
 - **You** are the yellow arrow, pointing the way you face. The panel names your current zone and your position.
 - **Battle Royale** also draws the zone (blue) and the next circle (white, with a dashed line to it when you are outside it), and while the helicopters fly, their route across the island (yellow, dashed) with the three of them on it.
 - **It's modal, but the world keeps running**, as in PUBG. Open it somewhere safe.
-- **Extent:** ±2,750 m, so the north coast and its beach fit ([Espera Strando](espera-strando.md)).
+- **Extent:** ±3,000 m, so the north coast and its beach ([Espera Strando](espera-strando.md)) and the [north-west highlands](highlands.md) fit.
 - **Cost:** the map image is baked once (320×320 terrain samples), the first time the map opens.
 
 `game::MapScreen` (`src/game/MapScreen.cpp`) handles the drawing and touch input.
@@ -80,6 +80,7 @@ Ferarbaro's backcountry settlement (`ferarbaro_sovagejo`), built by `outland_bui
 - **The trailer park:** 12 enterable trailers, formerly Roka's, now Sovaĝejo's.
 - **Sovaĝa Monto:** north of the park, the island's highest mountain (about 289 m), with Sovaĝejo's dirt road winding about 2.9 km over its shoulder to the ring road: pullouts with trailers, parking and lights, and Supra Sovaĝejo's six trailers off a fork. See [sovaga-monto.md](sovaga-monto.md).
 - **The country round it:** seven short dirt tracks off the mountain road and the homestead road to ten scattered country homes (trailers, cabins, farmhouses, a family compound, a workshop family) and **Fajrejo**, a tiny settlement on a gravel lot with a chapel, a general store, a mechanic's shed and four houses. See [sovagejo-county.md](sovagejo-county.md).
+- **The north-west highlands:** past Sovaĝa Monto, a second range, two headlands, a secluded beach, and dirt roads round and through them. See [highlands.md](highlands.md).
 - **Seven homesteads** on a dirt road running south from Roka's main street, then west. Each has:
   - a shack home, a lean-to, and on some a second shack as a workshop;
   - a car that runs, with one or two **parts donors** on cinder blocks;
@@ -88,7 +89,7 @@ Ferarbaro's backcountry settlement (`ferarbaro_sovagejo`), built by `outland_bui
 - **Parts donors** are vehicle markers whose ids contain `_donor_`. They have no engine and no fuel, are missing wheels, and look faded.
   - They can't be entered or driven, and residents never take them.
   - Battle Royale's fleet reset leaves them as they are.
-- **Hand-painted boards** (`SignKind::Homemade`) stand along Ferarbaro's gravel and dirt roads about every 55 m, and on its highways about every 170 m.
+- **Hand-painted boards** (`SignKind::Homemade`) stand along Ferarbaro's gravel and dirt roads about every 150 m, and on its highways about every 220 m, never within 110 m of another (Sovaĝejo's tracks are many short pieces, and a board on each read as clutter).
 - **Textures:** the low wooden fence models were re-embedded as PNG (`tools/convert_glb_jpeg_to_png.py`). raylib's default build can't decode JPEG, so they drew white before.
 
 ## Tests

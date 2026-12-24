@@ -116,3 +116,9 @@ where noted. Source commit: `7a50f1c`.
 - [[Verdan Culture|Verdan-Culture]]
 - [[Republic of Verda|Verda]]
 - [[Canon Register|Canon-Register]]
+
+## The company
+
+Armo represents [[Armilejo]],
+the family-owned enterprise led by
+[[Viktoro Verdastelo|Viktoro-Verdastelo]].

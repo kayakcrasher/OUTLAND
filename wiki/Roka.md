@@ -51,3 +51,27 @@ A local saying summarizes the relationship:
 > Roka makes it. Sovaĝejo keeps it alive.
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+## Cultural and labor identity
+
+Roka is the most culturally
+Slavic city in Verda.
+
+Anglo and Celtic heritage also
+forms part of the city's identity,
+alongside its predominantly
+Slavic cultural character.
+
+Industrial labor and organized
+worker representation are
+important parts of Rokan society.
+
+The Feraj Hundoj originated as
+a workers' union before developing
+into a criminal brotherhood.
+
+Rokan workers and their cultural
+identity remain distinct from
+the criminal organization.
+
+See [[Feraj Hundoj|Feraj-Hundoj]].

@@ -46,3 +46,34 @@ from which it historically emerged.
 - [[Marĉfluo|Marcfluo]]
 - [[Suda Haveno|Suda-Haveno]]
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
+
+## Regional interests
+
+Marĉaj Ranoj is protective of
+its southern homeland, fishing
+waters and local livelihoods.
+
+Its identity remains closely
+connected to the maritime
+communities of Marĉfluo.
+
+## Relations with La Ora Ankro
+
+The Marsh Frogs maintain an
+alliance with the Golden Anchor.
+
+They participate in smuggling
+on behalf of La Ora Ankro,
+despite fierce competition
+within the fishing industry.
+
+During the Years of Lead,
+Marĉaj Ranoj is willing to
+fight alongside La Ora Ankro
+against La Verda Mano.
+
+Commercial cooperation does
+not eliminate competition
+between the two brotherhoods.
+
+See [[La Ora Ankro|La-Ora-Ankro]].

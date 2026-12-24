@@ -38,8 +38,26 @@ public:
         Vector3 position,
         const VerdaRegion& region,
         float radius,
+        std::string_view ignore_asset = {},
+        bool flying = false   // over the sea in mid-air: only the water itself stops it
+    );
+    // The sea, as cars meet it: off the shore, past the waterline.
+    static bool at_sea(Vector3 position, const VerdaRegion& region);
+    // How far above the water a flying car's wheels are when it goes in.
+    static constexpr float splash = .3F;
+    // What a car up in the air could come down on: the roof of a house, a shop, a warehouse, a
+    // stack of containers at most half a metre above `from`. NaN down on the land or on a bridge.
+    static float rooftop(Vector3 position, float from, const VerdaRegion& region);
+    // For a boat on the water (game::boats): vehicle_blocked, but the sea itself is open to it
+    // (out to the edge of the island's waters).
+    static bool boat_blocked(
+        Vector3 position,
+        const VerdaRegion& region,
+        float radius,
         std::string_view ignore_asset = {}
     );
+    // How far past the shoreline the island's waters run: a swimmer or a boat goes no further.
+    static constexpr float sea_reach = 1500;   // the deep sea (docs/fishing.md) is from 400 m out
     static bool light_prop(const WorldAsset& asset);
     // Things that span a way (the elevated railway's pieces, the harbour cranes, the port gate's
     // gantry): met by their real shape, the way open under or between them.
@@ -92,7 +110,8 @@ public:
         const VerdaRegion& region,
         float step = 0.5F
     );
-    // Vault through a window opening in a model building (sill blocks, opening above is clear).
+    // Climb over something waist-high, or in at a model building's window (the sill blocks, the opening
+    // above is clear). Whatever stands in the way at chest height stops it: wall, fence or shut door.
     static bool mesh_vault_target(
         Vector3 position,
         float feet_y,
@@ -118,7 +137,10 @@ private:
         float player_radius,
         std::string_view ignore_asset,
         const float* feet_y,
-        bool vehicle = false
+        bool vehicle = false,
+        bool boat = false,
+        bool flying = false,
+        bool assets = true   // (false: only the houses and the highways' walls)
     );
     static bool circle_hits_box(
         float player_x,

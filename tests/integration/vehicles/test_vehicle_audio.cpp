@@ -37,6 +37,12 @@ Sound __wrap_LoadSound(const char *) {
     s.stream.buffer = reinterpret_cast<decltype(s.stream.buffer)>(static_cast<uintptr_t>(++loads));
     return s;
 }
+Sound __wrap_LoadSoundFromWave(Wave w) {
+    assert(w.frameCount > 0 && w.channels == 1 && w.data);
+    Sound s{};
+    s.stream.buffer = reinterpret_cast<decltype(s.stream.buffer)>(static_cast<uintptr_t>(++loads));
+    return s;
+}
 void __wrap_UnloadSound(Sound) { ++unloads; }
 void __wrap_SetSoundVolume(Sound, float) {}
 bool __wrap_IsSoundPlaying(Sound s) { return playing.contains(s.stream.buffer); }
@@ -58,6 +64,16 @@ void __wrap_StopAudioStream(AudioStream a) { ++stops; streaming.erase(a.buffer);
 void __wrap_SetAudioStreamVolume(AudioStream, float v) { assert(v >= 0 && v <= 1); }
 }
 int main() {
+    // The workshop's horns: each a short, clean blast (no clipping, no click at either end).
+    assert(horn_wave(0, 22050).empty() && horn_wave(5, 22050).empty());
+    for (int kind = 1; kind <= 4; ++kind) {
+        const auto pcm = horn_wave(kind, 22050);
+        float peak = 0;
+        for (float v : pcm) peak = std::max(peak, std::abs(v));
+        const float seconds = static_cast<float>(pcm.size()) / 22050;
+        assert(seconds > .4F && seconds < 1.5F && peak > .2F && peak <= 1);
+        assert(std::abs(pcm.front()) < .02F && std::abs(pcm.back()) < .02F);
+    }
     VehicleRegistry registry;
     std::string error;
     assert(registry.load(
@@ -72,7 +88,7 @@ int main() {
         assert(loads == 0 && stream_loads == 0);
         ready = true;
         audio.update(cars, region, .02F, false);
-        assert(loads == 6 && stream_loads == 2 && starts == 1 && streaming.size() == 1 && callbacks.size() == 2);
+        assert(loads == 10 && stream_loads == 2 && starts == 1 && streaming.size() == 1 && callbacks.size() == 2);
         // Full throttle: the revs climb, the box shifts up, and the device pulls the engine from its
         // callback as it wants it (here 20 ms a frame; also through a 300 ms stall: no gap).
         int top_gear = 1;
@@ -94,7 +110,7 @@ int main() {
         for (int i = 0; i < 20; ++i) { audio.update(cars, region, .02F, true); pull(441); }
         assert(streaming.empty());
         audio.update(cars, region, .02F, false);
-        assert(starts == 2 && loads == 6 && stream_loads == 2);
+        assert(starts == 2 && loads == 10 && stream_loads == 2);
         cars.begin_frame();
         Vector3 exit{};
         assert(cars.exit(region, exit, true));

@@ -1,4 +1,6 @@
 #pragma once
+#include <string>
+#include <vector>
 
 #ifdef OUTLAND_DEV_TOOLS
 
@@ -180,6 +182,12 @@ public:
     bool move_selected(
         world::VerdaRegion& region
     );
+
+    // The inspector (I on a PC): move what is selected by `by` metres, and describe it in a few
+    // lines (what it is, its model, town, place, turn, size, and whether the generator, the
+    // builder or the game made it).
+    bool nudge_selected(world::VerdaRegion& region, Vector3 by);
+    [[nodiscard]] std::vector<std::string> describe_selected(const world::VerdaRegion& region) const;
 
     // Authored building purposes: the selected procedural building, building-sized model, or
     // purpose marker. `applicable` is false for anything else (walls, props, roads, spawns).

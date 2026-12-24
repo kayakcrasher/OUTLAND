@@ -1,3 +1,4 @@
+#include "outland/world/Policio.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/culture/Esperanto.hpp"
 #include "outland/game/culture/Signage.hpp"
@@ -122,8 +123,44 @@ int main() {
 
     // Every working building has a sign over its door, flush on its facade.
     int working = 0, flush = 0;
-    for (const auto& place : island.places) working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square;
+    // (A building with its name in its model - Market Street's shops, the Fiŝmerkato - takes no board.)
+    for (const auto& place : island.places)
+        working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square && !own_sign(place, region);
+#ifdef OUTLAND_BANKA
+    // (All but the bank, whose name is built into its portico.)
+    int banks = 0;
+    for (const auto& place : island.places) banks += place.building_id == "creator_city_glass_dark_tower_kit1";
+    check(banks == 1, "one bank");
+    working -= banks;
+#endif
+#ifdef OUTLAND_POLICE_HQ
+    // (Nor the police headquarters, whose name is on its canopy.)
+    int headquarters = 0;
+    for (const auto& place : island.places)
+        headquarters += place.kind == life::PlaceKind::Police && place.indoor &&
+                        std::hypot(place.door.x - world::policio::hq_origin.x, place.door.z - world::policio::hq_origin.z) < 30;
+    check(headquarters == 1, "one police headquarters");
+    working -= headquarters;
+#endif
     check(kinds[SignKind::Shopfront] == working, "a shopfront per workplace: " + std::to_string(kinds[SignKind::Shopfront]) + "/" + std::to_string(working));
+    std::set<std::string> shop_names;
+    int corners = 0;
+    for (const auto& place : island.places) {
+        const bool store = place.kind == life::PlaceKind::Shop && place.model_id.find("north_walkup_") != std::string::npos;
+        const bool pub = place.kind == life::PlaceKind::Pub && place.model_id.find("north_corner_tavern_") != std::string::npos;
+        if (!store && !pub) continue;
+        ++corners;
+        int boards = 0;
+        for (const auto& sign : signage.signs) {
+            if (sign.kind != SignKind::Shopfront || sign.place != place.id) continue;
+            ++boards;
+            check(sign.front.size() == 1 && sign.max_width <= 4.4F && std::abs(sign.position.y-place.interior.y-(store ? 3.05F : 3.45F)) < .01F,
+                  "one line on the trim of " + place.model_id);
+            if (store) shop_names.insert(sign.front.front().text);
+        }
+        check(boards == 1, "single business board for " + place.id);
+    }
+    check(corners > 0 && shop_names.size() > 1, "different corner shops across the city");
     std::set<std::string> titles;
     for (const auto& sign : signage.signs) {
         if (sign.kind != SignKind::Shopfront) continue;

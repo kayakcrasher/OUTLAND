@@ -18,6 +18,45 @@ institutions of mutual assistance.
 These organizations formed the foundations
 of the five modern brotherhoods.
 
+## Government and community
+
+The emerging Verdan government
+and regional civic institutions
+developed in response to the
+same national crisis.
+
+Local leaders struggled to
+rebuild national institutions
+while communities organized
+to meet regional needs.
+
+See [[The Abandonment|The-Abandonment]].
+
+## Rural-to-urban migration
+
+Economic hardship drove rural families
+toward cities throughout Verda.
+
+These families helped build the cities
+and their working-class communities,
+bringing regional cultures and loyalties
+into urban life.
+
+Rapid urban growth and economic insecurity
+contributed to the conditions that led
+to the Years of Lead.
+
+## Chinese commercial relations
+
+During the middle period of
+the Hard Years, Verda established
+commercial agreements with China.
+
+Trade was initially limited
+but gradually expanded.
+
+See [[Economic History of Verda|Economic-History-of-Verda]].
+
 ## The transformation
 
 During the struggle for survival, some

@@ -7,7 +7,7 @@ namespace outland::game::interiors {
 namespace {
 const std::string dir = "assets/verda/furniture/";
 constexpr float storey_height = 3.6F, slab = .2F, wall = .3F;
-constexpr float house_floor = .44F;   // the detached houses' foundation
+constexpr float house_floor = .44F, farmhouse_floor = .4F;   // the detached houses' foundation
 
 std::uint64_t hash(const std::string& text) {
     std::uint64_t h = 1469598103934665603ULL;
@@ -52,6 +52,7 @@ struct Layout {
 Vector3 footprint(const std::string& model) {
     struct Size { const char* file; float w, h, d; };
     static constexpr Size sizes[]{
+        {"workstation.glb", 1.8F, 1.32F, 1.5F}, {"market_shelf.glb", 2, 1.66F, .5F},
         {"bar_counter.glb", 5.1F, 2.6F, 2.6F}, {"bar_stool.glb", .4F, .8F, .4F}, {"pub_table.glb", 1.8F, .95F, 1.8F},
         {"pub_booth.glb", 1.6F, 1.3F, 2.2F}, {"pool_table.glb", 2.6F, .87F, 1.5F}, {"jukebox.glb", .9F, 1.6F, .6F},
         {"dartboard.glb", 1.45F, 2.2F, .12F}, {"sofa_green.glb", 2.2F, .9F, .9F}, {"sofa_blue.glb", 2.2F, .9F, .9F},
@@ -70,6 +71,7 @@ Shell shell_of(const life::Place& place) {
     if (!place.indoor || place.sealed) return Shell::None;
     if (place.building_id.find("main_street") != std::string::npos && place.building_size.z >= 19) return Shell::MainStreet;
     if (place.building_id.find("okcidento_house") != std::string::npos && place.building_size.x >= 9 && place.building_size.z >= 8) return Shell::House;
+    if (place.building_id == "fora_lodging") return Shell::Lodging;
     return Shell::None;
 }
 
@@ -78,6 +80,7 @@ int storeys_of(const life::Place& place) {
 }
 
 float floor_height(const life::Place& place, int storey) {
+    if (shell_of(place) == Shell::Lodging) return farmhouse_floor;
     return shell_of(place) == Shell::House ? house_floor : static_cast<float>(storey) * storey_height + slab;
 }
 
@@ -138,6 +141,15 @@ std::vector<Piece> furnish_home(const life::Place& place, float base) {
         l.put("wardrobe.glb", -w + wall + .3F, 7.6F, -90);
         l.put("bookshelf.glb", w - wall - .17F, 3.4F, 90);
         l.put("house_plant.glb", window_bay(place), -d + wall + .7F);
+    } else if (shell == Shell::Lodging) {
+        // A country farmhouse's one room, lent rather than lived in: a bed, a table, a stove. The front
+        // door (the middle) and the back one (at the +X end) stay clear.
+        const float w = place.building_size.x * .5F - .35F, d = place.building_size.z * .5F - .35F;
+        l.put("bed_double.glb", -w + 1.1F, d - 1.6F, -90);
+        l.put("wardrobe.glb", -w + .3F, -d + 1.0F, -90);
+        l.put("floor_lamp.glb", -w + .35F, .1F);
+        l.put("kitchen_run.glb", .8F, d - .33F);
+        l.put("dining_set.glb", w - 1.3F, -.9F);
     } else {
         // Houses differ: the room one way or its mirror (the door is in the middle of the front),
         // and some have a reading lamp by the sofa or a plant by the bed.
@@ -167,12 +179,50 @@ std::vector<Piece> furnish(const std::vector<life::Place>& places, float (*groun
     std::vector<Piece> out;
     for (std::size_t k = 0; k < places.size(); ++k) {
         const auto& place = places[k];
-        if (place.id == skip || shell_of(place) == Shell::None) continue;
+        if (place.id == skip) continue;
+        if (place.model_id.find("north_walkup_") != std::string::npos && place.model_id.find("_shop") != std::string::npos) {
+            // The store marker sits at (0,-6.4), the flat at (-5,2), both 10 cm above the floor.
+            const Layout room{{place.interior, place.building_yaw, place.interior.y - .1F}, out};
+            if (place.kind == life::PlaceKind::Shop) {
+                // Keep the original counter, left aisles, entrance and right stairs free.
+                room.put("market_shelf.glb", 3.1F, 8.3F, 90);
+                room.put("market_shelf.glb", 3.1F, 10.5F, 90);
+                room.put("house_plant.glb", 4, -1.6F);
+            } else if (place.kind == life::PlaceKind::Home && (!lived_in || (k < lived_in->size() && (*lived_in)[k]))) {
+                room.put("kitchen_run.glb", 4, 6.35F);
+                room.put("dining_set.glb", 4, 4);
+                room.put("bed_double.glb", -1.5F, 4.8F, -90);
+                room.put("wardrobe.glb", -2.3F, 2, -90);
+                room.put(hash(place.id)%2 ? "sofa_blue.glb" : "sofa_green.glb", -2, -5, -90);
+                room.put("rug.glb", -.5F, -5, 90, false);
+                room.put("coffee_table.glb", -.5F, -5, 90);
+                room.put("floor_lamp.glb", -2, -6.6F);
+                room.put("workstation.glb", 6, -9.6F);
+            }
+            continue;
+        }
+        if (shell_of(place) == Shell::None) continue;
         if (place.kind == life::PlaceKind::Home && lived_in && (k >= lived_in->size() || !(*lived_in)[k])) continue;   // for sale: empty
         const float base = shell_of(place) == Shell::House && ground ? ground(place.interior.x, place.interior.z) : place.interior.y;
         std::vector<Piece> pieces;
         if (place.kind == life::PlaceKind::Pub) pieces = furnish_pub(place, base);
         else if (furnished_home(place)) pieces = furnish_home(place, base);
+        else if (shell_of(place) == Shell::MainStreet && place.building_size.x >= 12 &&
+                 (place.kind == life::PlaceKind::Shop || place.kind == life::PlaceKind::Office)) {
+            const Layout room{{place.interior, place.building_yaw, base + slab}, out};
+            const float w = place.building_size.x * .5F;
+            if (place.kind == life::PlaceKind::Shop) {
+                room.put("shop_counter.glb", -1, 6);
+                for (float z : {-3.2F, -.9F, 1.4F, 3.7F}) room.put("market_shelf.glb", -w+.60F, z, -90);
+            } else {
+                room.put("workstation.glb", -w+1.6F, 1, 90);
+                room.put("workstation.glb", -w+1.6F, 4, 90);
+                room.put("bookshelf.glb", -w+.55F, -1, -90);
+                room.put("sofa_blue.glb", -w+.85F, -3.5F, -90);
+                room.put("coffee_table.glb", -w+2.25F, -3.5F, 90);
+            }
+            room.put("house_plant.glb", window_bay(place), -9);
+        }
         out.insert(out.end(), pieces.begin(), pieces.end());
     }
     return out;

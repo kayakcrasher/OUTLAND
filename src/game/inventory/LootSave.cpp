@@ -1,3 +1,6 @@
+#ifdef OUTLAND_SHOPPING
+#include "outland/game/shopping/Reserve.hpp"
+#endif
 #include "outland/game/inventory/LootSave.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -5,6 +8,7 @@
 #include <iomanip>
 #include <limits>
 #include <sstream>
+#include <vector>
 namespace outland::game::inventory {
 namespace {
 bool valid(const ItemRegistry &registry, const LootSnapshot &state) {
@@ -35,6 +39,34 @@ std::string LootSave::slot_path(const std::string &map_path, int slot) {
     return (std::filesystem::path(map_path).parent_path().parent_path() / "profiles" /
             (slot == 1 ? std::string("explore.loot") : "explore_" + std::to_string(slot) + ".loot"))
         .string();
+}
+namespace {
+// (Listed before anything is removed: a directory changed while it is read can skip entries.)
+std::vector<std::filesystem::path> slot_files(const std::filesystem::path &loot) {
+    std::vector<std::filesystem::path> files;
+    const auto name = loot.filename().string();
+    const auto builds = std::filesystem::path(loot).replace_extension(".builds").filename().string();
+    std::error_code ec;
+    for (std::filesystem::directory_iterator at(loot.parent_path(), ec), end; !ec && at != end; at.increment(ec)) {
+        const auto file = at->path().filename().string();
+        if (file == name || file.starts_with(name + ".") || file == builds || file.starts_with(builds + "."))
+            files.push_back(at->path());
+    }
+    return files;
+}
+} // namespace
+bool LootSave::slot_empty(const std::string &map_path, int slot) {
+    return slot_files(slot_path(map_path, slot)).empty();
+}
+bool LootSave::erase_slot(const std::string &map_path, int slot) {
+    for (const auto &file : slot_files(slot_path(map_path, slot))) {
+        std::error_code ec;
+        std::filesystem::remove(file, ec);
+    }
+    return slot_empty(map_path, slot);
+}
+std::string LootSave::vehicles_path(const std::string &map_path, int slot) {
+    return slot_path(map_path, slot) + ".vehicles";
 }
 std::string LootSave::profile_path(const std::string &map_path, GameMode mode) {
     if (mode != GameMode::BattleRoyale) return slot_path(map_path, active_slot);
@@ -87,8 +119,13 @@ bool LootSave::save(const ItemRegistry &registry, const LootSnapshot &state,
         out << "WARDROBE " << std::quoted(clothes) << '\n';
     for(const auto& car : state.economy.cars)
         out << "CAR " << std::quoted(car) << '\n';
+    if(!state.economy.aquarium.empty())
+        out << "AQUARIUM " << std::quoted(state.economy.aquarium) << '\n';
     if(!state.economy.wearing.empty() || !state.economy.hat.empty())
         out << "WEARING " << std::quoted(state.economy.wearing) << ' ' << std::quoted(state.economy.hat) << '\n';
+#ifdef OUTLAND_WATERFRONT
+    if (!waterfront::write(out,state.economy.fishery,state.economy.cars)) out.setstate(std::ios::failbit);
+#endif
     out << "END\n";
     out.flush();
     bool good = out.good();
@@ -120,6 +157,9 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
         return fail();
     parsed.mode = static_cast<GameMode>(mode);
     if(parsed.mode != GameMode::Explore) parsed.economy.money=0;
+#ifdef OUTLAND_WATERFRONT
+    bool fishery=false;
+#endif
     bool cash = false;
     bool bag = false, weapons = false, next = false, end = false;
     int count = 0;
@@ -158,7 +198,11 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
             next = true;
         } else if (token == "ITEM") {
             ItemStack stack;
+#ifdef OUTLAND_SHOPPING
+            if (parsed.inventory.stacks.size() >= shopping::stack_limit ||
+#else
             if (parsed.inventory.stacks.size() >= 64 ||
+#endif
                 !(input >> std::quoted(stack.item) >> stack.quantity))
                 return fail();
             parsed.inventory.stacks.push_back(std::move(stack));
@@ -194,10 +238,17 @@ bool LootSave::load(const ItemRegistry &registry, LootSnapshot &destination,
             parsed.economy.wardrobe.push_back(std::move(clothes));
         } else if (token == "CAR") {
             std::string car;
-            if(version!=2 || parsed.economy.cars.size()>=16 || !(input >> std::quoted(car))) return fail();
+            if(version!=2 || parsed.economy.cars.size()>=40 || !(input >> std::quoted(car))) return fail();
             parsed.economy.cars.push_back(std::move(car));
+        } else if (token == "AQUARIUM") {
+            if(version!=2 || !parsed.economy.aquarium.empty() || !(input >> std::quoted(parsed.economy.aquarium))) return fail();
         } else if (token == "WEARING") {
             if(version!=2 || !(input >> std::quoted(parsed.economy.wearing) >> std::quoted(parsed.economy.hat))) return fail();
+#ifdef OUTLAND_WATERFRONT
+        } else if (token == "FISHERY") {
+            if (version!=2 || fishery || !waterfront::read(input,parsed.economy.fishery,parsed.economy.cars)) return fail();
+            fishery=true;
+#endif
         } else if (token == "END") {
             end = true;
             break;

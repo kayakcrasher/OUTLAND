@@ -46,7 +46,11 @@ namespace outland::game::career {
 
 enum class Side : std::uint8_t { Civilian, Gang, Police, Trucker };
 enum class JobKind : std::uint8_t { None, KillRivals, RobRig, DriveBy, Patrol, Raid, BreakUpWar, Quest, Smuggle, Extort, TakeTurf, CleanUp, HitChief, Callout,
-                                     RobStore, TagUp, Siege, Liberate, BuildPost, Contraband, Strike };
+                                     RobStore, TagUp, Siege, Liberate, BuildPost, Contraband, Strike
+#ifdef OUTLAND_CASEBOOK
+                                     , Payroll
+#endif
+};
 // A recruit's road onto the force: report to the Chief at Verda City HQ, qualify at the training
 // camp's range, report back for the badge and the Interceptor, then serve (calls).
 enum class PoliceStage : std::uint8_t { Report, Training, Graduated, Serving };
@@ -119,6 +123,9 @@ struct Job {
     bool routine{false};           // a routine call (counts toward the Gang Task Force)
     double held_since{-1};         // STRIKE: when the gate was last seen held (-1: not held now)
     float held{0};                 // ...and for how long in all (the clock stops while it's open)
+#ifdef OUTLAND_CASEBOOK
+    Vector3 watch_anchor{};
+#endif
     int pay{0};
     float respect{0};
 };
@@ -147,6 +154,18 @@ struct CareerState {
     bool task_force{false};        // on the Gang Task Force: the gang work (raids, gang wars, the Chief's orders)
     bool bones{false};             // a gang member's first kill for the gang: they've earned their bones
     int scores{0};                 // a gang member's own work: stores robbed on their own account
+    float strength{0};             // 0-100: built at the prison's weights (harder punches, fists hurt less)
+    int workout_day{-1};           // the island day of the last set...
+    int workout_sets{0};           // ...and how many sets that day
+    int yard_wins{0};              // inmates put down in the yard
+#ifdef OUTLAND_CASEBOOK
+    struct File {
+        int completed{};
+        bool protected_names{};
+        bool pause{}; // allow ordinary work between acts and after a failed job
+    } police_file, gang_file;
+#endif
+    int cigarettes{0};             // the prison's money (kept between stays)
 };
 
 class Career {
@@ -217,6 +236,9 @@ public:
     // with nothing on takes it. `needed` suspects to stop (cuffed and in the car, or down).
     bool callout(Job call);
     // A serving officer with nothing on, due the next call (the game may put out a callout instead).
+#ifdef OUTLAND_CASEBOOK
+    [[nodiscard]] bool story_due(const CareerFrame&) const;
+#endif
     [[nodiscard]] bool due_call(double now) const {
         return serving() && !jailed_ && job_.kind == JobKind::None && next_offer_ >= 0 && now >= next_offer_;
     }
@@ -231,13 +253,25 @@ public:
     void inside_told() { state_.inside_told = true; }
     // Inside: the player shanked a snitch for the gang (off to the SHU).
     void shanked_snitch();
+    // A set at the prison's weights on island `day`: strength gained (0: the muscles are done for
+    // the day). The career's message says how it went.
+    static constexpr int sets_per_day = 5;
+    static constexpr float strength_max = 100;
+    float work_out(int day);
+    // An inmate put down in the yard (a gang member earns a little respect for it).
+    void yard_win();
+    int& cigarettes() { return state_.cigarettes; }
     // The player's prison number (given at the first booking, kept for good).
     [[nodiscard]] int inmate_number() const { return state_.inmate; }
     // The player was arrested (one star, caught): off to the state prison. The job in hand is off;
     // a gang member who does his time quietly earns a little respect for it. Returns the sentence
     // (seconds).
+    // Sentences, in real seconds (2 real minutes are an island hour).
+    static constexpr float sentence_base = 360, sentence_record = 240, sentence_per_notoriety = 4.8F, sentence_max = 1200;
     float jailed();
     void released();
+    // Over the wall: free, and on file for it.
+    void escaped();
     [[nodiscard]] bool in_prison() const { return jailed_; }
     // The crew a CLEAN UP is breaking up (-1: none): its dead stay down until the job ends.
     [[nodiscard]] int besieging() const { return state_.side == Side::Police && job_.kind == JobKind::CleanUp ? job_.crew : -1; }

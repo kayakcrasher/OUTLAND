@@ -78,8 +78,9 @@ The buses carry people:
 
 In Explore and the campaign, the player can ride too:
 
-- Walk up to a bus standing at a stop and press USE ("E - Board Linio 1 (5 kr)"). The fare is
-  5 Verdan kronoj (`game::transit::bus_fare`), any distance. A full bus has no room.
+- Walk up to a bus standing at a stop (within 12 m of its middle, anywhere along its side) and press USE ("E - Board Linio 1 (5 kr)"). The fare is
+  5 Verdan kronoj (`game::transit::bus_fare`), any distance. A full bus has no room. A bus waits
+  12 s at a stop, and holds its doors up to 30 s more while you are beside it.
 - At a stop with no bus there, the prompt says roughly when the next one comes
   (`BusLine::next_bus_in`: the way round at town pace plus a wait at each stop on the way).
 - With a waypoint set on the map (M), the bus lets you off at the stop nearest it

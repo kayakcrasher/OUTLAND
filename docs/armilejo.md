@@ -40,7 +40,8 @@ near each city's centre.
 
 ## What they sell
 
-Walk up to the door and press USE to trade, as at any shop. Armilejo sells every gun in the
+Walk up to the door, or go in and up to the counter, and press USE to trade. Each shop stands
+on a paved lot with a kerb (`ground/lot_gun_shop.glb`). Armilejo sells every gun in the
 game, ammunition for each, grenades and armour. Prices are in kronoj (buy / sell back):
 
 | Item | Buy | Sell |
@@ -59,6 +60,8 @@ game, ammunition for each, grenades and armour. Prices are in kronoj (buy / sell
 | Light vest / plate carrier | 300 / 750 | 120 / 300 |
 
 ### Armo merchandise
+
+Armilejo also sells the guns' attachments, the sights: a red dot (60 kr), a 2x scope (90 kr) and a 4x scope (150 kr). (Until 2026-12-22 only the general stores had them.)
 
 Armilejo also sells its mascot's merchandise. Only Armilejo sells it, not the general stores or
 Vestaĵejo Verda:

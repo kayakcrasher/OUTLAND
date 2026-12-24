@@ -55,6 +55,8 @@ public:
     void heartbeat(float strength);
     // The nearest siren (police car, ambulance): a looping wail at this loudness and pan (0 stops it).
     void siren(float loudness, float pan);
+    // The nearest ambulance with its lights on: the Hospitalo's two-tone (hi-lo), the same way.
+    void two_tone(float loudness, float pan);
     // The Battle Royale drop: the helicopter's rotor and the rush of air in freefall, looping at
     // these loudnesses (0 stops each; `wind_pitch` rises with speed), and the canopy opening.
     void drop_loops(float rotor, float wind, float wind_pitch);
@@ -66,6 +68,7 @@ private:
     static constexpr int voice_count = 6;
     struct Bank { std::vector<Sound> base; std::vector<std::array<Sound, voice_count>> voices; unsigned next{0}; };
     struct Pending { Bank* bank; float delay, volume, pan, pitch; };
+    void add_sound(Bank& bank, Sound sound);
     void load(Bank& bank, const std::string& path);
     void play(Bank& bank, float volume, float pan, float pitch);
     void unload(Bank& bank);
@@ -78,7 +81,9 @@ private:
     Bank crash_light_{}, crash_heavy_{}, body_hit_{}, land_{}, punch_{}, tinnitus_{}, chute_{};
     float crash_wait_{0}, ringing_{0};
     Sound reloading_{};
-    Music siren_{}, rotor_{}, wind_{};
+    Music siren_{}, two_tone_{}, rotor_{}, wind_{};
+    bool two_tone_playing_{false};
+    void stream(Music& music, bool& playing, float loudness, float pan);
     bool siren_playing_{false}, rotor_playing_{false}, wind_playing_{false};
     void loop(Music& music, bool& playing, float loudness, float pitch);
     std::vector<Pending> pending_;

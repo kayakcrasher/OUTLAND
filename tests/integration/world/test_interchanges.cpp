@@ -79,6 +79,27 @@ int main() {
         const Vector3 edge = offset(x.at, x.outward, hw::parapet);
         hw::deck(x.at.x, x.at.z, deck, &x.ring_forward);
         check(network.barrier_hit({edge.x, deck, edge.z}, .5F), name + ": a parapet along the deck");
+        check(!network.barrier_hit({edge.x, deck + 1.5F, edge.z}, .5F), name + ": a car flying clear over the parapet passes");
+        // The retaining walls beside the climbing ring: a wall to the slip road below, nothing to a
+        // car up on the ring driving (or jumping) off its edge.
+        {
+            const float radius = std::hypot(x.at.x, x.at.z), bearing = std::atan2(x.at.z, x.at.x);
+            const float sense = x.ring_forward.x * -std::sin(bearing) + x.ring_forward.z * std::cos(bearing) > 0 ? 1.0F : -1.0F;
+            const auto ring_point = [&](float s, float lateral) {
+                const float b = bearing + sense * s / radius, r = radius + lateral;
+                return Vector3{r * std::cos(b), 0, r * std::sin(b)};
+            };
+            bool found = false;
+            for (float t = hw::roundabout_pad + 12; t < hw::slip_reach - 20 && !found; t += 2) {
+                const Vector3 top = ring_point(t, hw::grade_flat + .8F), foot = ring_point(t, hw::grade_flat + 4.5F);
+                const float high = world::terrain::TerrainHeight::sample(top.x, top.z), low = world::terrain::TerrainHeight::sample(foot.x, foot.z);
+                if (high - low < 1.0F) continue;
+                found = true;
+                const Vector3 wall = ring_point(t, hw::grade_flat + 1.6F);
+                check(network.barrier_hit({wall.x, low, wall.z}, .5F), name + ": a retaining wall stops a car on the slip road");
+                check(!network.barrier_hit({wall.x, high, wall.z}, .5F), name + ": but not one leaving the ring over it");
+            }
+        }
         check(!network.barrier_hit({x.at.x + x.outward.x * 6.25F, ground, x.at.z + x.outward.z * 6.25F}, 1.0F), name + ": nothing of the bridge's on the roundabout");
 
         // Along the highway, through the roundabout: round it the right way, never onto the ring.

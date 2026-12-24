@@ -139,8 +139,10 @@ raylib prefix `/tmp/outland-raylib-install` via PKG_CONFIG_PATH. No NDK/APK buil
 - Blender reports >4 joint influences in 47 exports; the highest four were
   retained/renormalized for the glTF/raylib path. Inspect deformation when usable
   animation clips are added. Do not assume cross-rig animation compatibility.
-- `character_female_01` has no diffuse image in the source/manifest; supplied
-  material colors render without inventing or borrowing a skin.
+- `character_female_01` has no diffuse image in the source/manifest; its
+  material colours are plain white, so she drew as a white "ghost". The
+  registry marks her `skinless`: still found by id, never picked for a crowd
+  (`pool()`, `choose()`).
 - No weapon-grip, crouch or locomotion body posing is supplied. Camera crouch,
   movement and the existing weapon renderer still function independently.
   Next work: author compatible clips, rig attachments and NPC AI/combat/collision.

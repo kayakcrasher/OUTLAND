@@ -45,3 +45,24 @@ People from across Verda come to the capital for work, government, education, bu
 Even Verdans who complain about the capital still consider it theirs.
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+## Transportation history
+
+[[La Levita|La-Levita]] predates the
+development of Verda City and was
+designed under [[Aleksander Morozov|Aleksander-Morozov]]
+during the Founding Experiment.
+
+## Neighborhoods
+
+Verda City contains six officially
+named neighborhoods, identified by
+blue roadside signs bearing their
+names above VERDA URBO.
+
+- [[Urbocentro]]
+- [[Norda Kvartalo|Norda-Kvartalo]]
+- [[Ĝardenkvartalo|Gardenkvartalo]]
+- [[Okcidenta Verda|Okcidenta-Verda]]
+- [[Orienta Verda|Orienta-Verda]]
+- [[Industria Kvartalo|Industria-Kvartalo]]

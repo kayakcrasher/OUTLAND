@@ -1,3 +1,6 @@
+#ifdef OUTLAND_SHOPPING
+#include "outland/game/shopping/Reserve.hpp"
+#endif
 #include "outland/game/inventory/Inventory.hpp"
 #include <algorithm>
 #include <cmath>
@@ -39,7 +42,14 @@ int Inventory::add(const ItemRegistry &registry, const std::string &id, int quan
             if (quantity == 0)
                 break;
         }
+#ifdef OUTLAND_SHOPPING
+    const int slots=shopping::used(*this,registry);
+    const int ammo=static_cast<int>(state_.stacks.size())-slots;
+    int free_stacks=item->category==ItemCategory::Ammo ? shopping::reserve_limit-ammo : capacity(registry)-slots;
+    while (quantity > 0 && free_stacks-- > 0) {
+#else
     while (quantity > 0 && static_cast<int>(state_.stacks.size()) < capacity(registry)) {
+#endif
         const int amount = std::min(quantity, item->stack_size);
         state_.stacks.push_back({id, amount});
         quantity -= amount;
@@ -66,7 +76,11 @@ int Inventory::remove(const std::string &id, int quantity) {
 bool Inventory::equip_container(const ItemRegistry &registry, const std::string &id) {
     const auto *item = registry.find(id);
     if (!item || item->category != ItemCategory::Container || count(id) == 0 ||
+#ifdef OUTLAND_SHOPPING
+        shopping::used(*this,registry) > base_capacity + item->capacity_bonus)
+#else
         static_cast<int>(state_.stacks.size()) > base_capacity + item->capacity_bonus)
+#endif
         return false;
     state_.container = id;
     return true;
@@ -77,12 +91,21 @@ bool Inventory::can_remove(const ItemRegistry &registry, std::size_t index, int 
     const auto &stack = state_.stacks[index];
     if (stack.item != state_.container || count(stack.item) > quantity)
         return true;
+#ifdef OUTLAND_SHOPPING
+    return shopping::used(*this,registry)-1 <= base_capacity;
+#else
     (void)registry;
     return static_cast<int>(state_.stacks.size()) - (quantity == stack.quantity ? 1 : 0) <=
            base_capacity;
+#endif
 }
 bool Inventory::restore(const ItemRegistry &registry, InventoryState state) {
-    if (state.stacks.size() > 64 || !std::isfinite(state.food_consumed) ||
+#ifdef OUTLAND_SHOPPING
+    constexpr auto limit=shopping::stack_limit;
+#else
+    constexpr int limit=64;
+#endif
+    if (state.stacks.size() > limit || !std::isfinite(state.food_consumed) ||
         !std::isfinite(state.water_consumed) || state.food_consumed < 0 ||
         state.water_consumed < 0 || state.food_consumed > 1e9F || state.water_consumed > 1e9F)
         return false;
@@ -104,7 +127,12 @@ bool Inventory::restore(const ItemRegistry &registry, InventoryState state) {
         if (!item || item->category != ItemCategory::Container || checked.count(item->id) == 0)
             return false;
     }
+#ifdef OUTLAND_SHOPPING
+    const int slots=shopping::used(checked,registry);
+    if (slots>checked.capacity(registry) || static_cast<int>(checked.state_.stacks.size())-slots>shopping::reserve_limit)
+#else
     if (static_cast<int>(checked.state_.stacks.size()) > checked.capacity(registry))
+#endif
         return false;
     if (checked.state_.light && std::none_of(checked.state_.stacks.begin(),
                                              checked.state_.stacks.end(), [&](const auto &stack) {

@@ -34,6 +34,7 @@ bool GameSettings::load(const std::string& path) {
         else if (key == "radio_station") in >> read.radio_station;
         else if (key == "invert_y") flag(in, read.invert_y);
         else if (key == "aim_toggle") flag(in, read.aim_toggle);
+        else if (key == "space_fires") flag(in, read.space_fires);
         else if (key == "aim_assist") flag(in, read.aim_assist);
         else if (key == "vibration") flag(in, read.vibration);
         else if (key == "footsteps") flag(in, read.footsteps);
@@ -78,7 +79,7 @@ bool GameSettings::save(const std::string& path) const {
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
     std::ofstream output(path, std::ios::trunc);
     output << "touch_sensitivity " << look_sensitivity << "\nmouse_sensitivity " << mouse_sensitivity
-           << "\naim_sensitivity " << aim_sensitivity << "\npad_sensitivity " << pad_sensitivity << "\ninvert_y " << invert_y << "\naim_toggle " << aim_toggle
+           << "\naim_sensitivity " << aim_sensitivity << "\npad_sensitivity " << pad_sensitivity << "\ninvert_y " << invert_y << "\naim_toggle " << aim_toggle << "\nspace_fires " << space_fires
            << "\naim_assist " << aim_assist << "\nvibration " << vibration << "\nfootsteps " << footsteps << "\ntouch_controls " << static_cast<int>(touch_controls)
            << "\nbutton_size " << button_size << "\nvolume " << volume << "\nmuted " << (muted ? 1 : 0)
            << "\nradio_volume " << radio_volume << "\nradio_station " << radio_station

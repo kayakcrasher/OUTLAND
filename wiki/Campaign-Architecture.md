@@ -24,9 +24,11 @@ from general session management.
 
 | Component | Responsibility |
 | --- | --- |
+| ArrivalUI.cpp | Character screen of a new game |
 | Campaign.cpp | Story and state serialization |
 | Chapters.cpp | Chapter progression |
 | Phone.cpp | Telephone events |
+| Life.cpp | Life ledger: pillars, stages, career milestones, payday |
 | ModeSession | General session lifecycle |
 | Renderer | Runtime integration |
 | CampaignState | Persistent narrative state |
@@ -37,15 +39,24 @@ The campaign serializer recognizes
 the following story stages:
 
 - Arrival
-- PortTalk
-- ToTruck
-- Ride
-- HomeTalk
+- Waking
 - Free
 
+A new game opens on the character
+screen (ArrivalUI.cpp): a name and
+a look.
+
 The opening narrative follows the
-player returning to Verda and meeting
-Uncle Ron at Porto Luma.
+player, shipwrecked and without
+memory, on the quay at Fora Haveno,
+where the towboat's skipper offers
+a house and a pickup on loan.
+
+Slots saved in the middle of the
+earlier opening at Porto Luma
+(PortTalk, ToTruck, Ride, HomeTalk)
+restart at Arrival. Slots past it
+continue in Free and keep Ron's house.
 
 The introductory story leads into
 open-ended island gameplay.
@@ -74,6 +85,8 @@ associated narrative dialogue.
 
 The final chapter varies according
 to the player's selected career path.
+A player on no path finishes it on
+honest work, homes and earnings.
 
 ## Campaign Persistence
 
@@ -86,6 +99,8 @@ Persisted fields include:
 - Player position and orientation
 - Play time and save timestamp
 - Location description
+- Player name and appearance
+- Lodging, Ron's room and the loaned pickup
 - Story reaction flags
 - Telephone topics
 - Race statistics
@@ -113,14 +128,38 @@ Inspected integration points include:
 - Chapter progression updates
 - Telephone event updates
 
+## Life Ledger
+
+Life.cpp reads the same Progress
+snapshot as the chapters. It keeps
+no statistics of its own.
+
+It provides five life pillars, a life
+stage, per-career milestones paid
+once, and a daily payday at 07:00
+island time.
+
+Milestones and stages reached are
+saved in the campaign's goal list
+with a `life_` prefix. Chapter
+restoration ignores those ids.
+
+Slots saved before the ledger existed
+catch up quietly: milestones already
+met are recorded without payment.
+
+See docs/life.md.
+
 ## Test Inventory
 
 The repository contains dedicated
 campaign unit tests:
 
+- test_arrival.cpp (`outland_arrival_tests`)
 - test_campaign.cpp
 - test_chapters.cpp
 - test_phone.cpp
+- test_life.cpp (`outland_life_ledger_tests`)
 
 Their presence does not establish
 that the current build passes them.

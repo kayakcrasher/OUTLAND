@@ -5,14 +5,16 @@
 #include <string>
 #include <vector>
 
-// The phone (the campaign, in free play): Uncle Ron and Uncle Dario ring now and then, about
+// The phone (the campaign, in free play): Ron (once they have met) and Dario ring now and then, about
 // what's going on - the races on the ring, church on Sunday, a feast tomorrow, what people are
-// saying about the player, the badge or the family business - and most calls end with a place to
+// saying about the player, the badge or the Green Hand - and most calls end with a place to
 // go (a waypoint on the map). Each thing is said once; the calls are spaced out and wait while the
 // player is busy (a race, a menu, a talk).
 namespace outland::game::campaign {
 
 struct PhoneContext {
+    std::string name;              // the player's ("{name}" in the lines)
+    bool met_ron{true};
     double played{0};              // seconds of free play this session
     int hour{12};
     bool saturday{false}, sunday{false};
@@ -20,14 +22,21 @@ struct PhoneContext {
     bool owns_car{false};
     int races{0}, race_wins{0};
     std::string rumour;            // what people are saying about the player ("" nothing)
+    // The life the player is building (Ron rings about how the work is going).
+    int pizza_grade{0}, truck_grade{0}, homes{0};
+    bool trucker{false}, task_force{false};
     int feast_tomorrow{-1};        // game::culture::feasts index, or -1
+#ifdef OUTLAND_CASEBOOK
+    int payroll{};
+    bool names_safe{};
+#endif
     bool busy{false};
     // Where the calls send the player (unset: no waypoint for that call).
     std::optional<Vector3> race_meet, orthodox_church, chapel, ron_home, hideout;
 };
 
 struct Call {
-    std::string caller;            // "Uncle Ron"
+    std::string caller;            // "Ron"
     std::string topic;
     std::vector<std::string> lines;
     std::optional<Vector3> target;
@@ -69,6 +78,7 @@ private:
     std::vector<std::string> done_;
     float ring_{0}, on_line_{0}, wait_{first_call};
     int line_{0};
+    std::string name_;
     bool rang_{false};
     std::uint32_t seed_{0x51ed270bU};
 };

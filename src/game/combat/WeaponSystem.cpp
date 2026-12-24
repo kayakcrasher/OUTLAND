@@ -99,7 +99,12 @@ bool WeaponSystem::shoot(const WeaponInput& input, ShotPose pose) {
     if(since_shot_>def.interval*2.5F) spray_=0;
     const float burst=static_cast<float>(std::min(spray_,10));
     const float movement=std::clamp(input.movement,0.0F,1.0F);
-    const float spread=(input.aim ? def.aimed_spread*(spray_==0 ? .3F : 1+burst*.12F) : def.hip_spread*(1+burst*def.bloom))*
+#ifdef OUTLAND_STREETSCAPE
+    const bool resting=input.braced && input.crouched && input.aim && input.grounded && movement<.12F;
+#else
+    constexpr bool resting=false;
+#endif
+    const float spread=(resting ? .75F : 1.F)*(input.aim ? def.aimed_spread*(spray_==0 ? .3F : 1+burst*.12F) : def.hip_spread*(1+burst*def.bloom))*
         (1+movement*(input.aim ? 1.5F : 2.5F))*(input.grounded ? 1 : 3)*(input.crouched ? .8F : 1);
     const float radius=std::sqrt(random())*spread, angle=random()*2*PI;
     const auto aim=normalized(add(forward,add(mul(right,std::cos(angle)*radius),mul(up,std::sin(angle)*radius))));
@@ -119,7 +124,7 @@ bool WeaponSystem::shoot(const WeaponInput& input, ShotPose pose) {
     if(!unlimited_) --ammo_[static_cast<std::size_t>(selected_)].loaded;
     cooldown_=def.interval;muzzle_flash_=.035F;
     // Recoil climbs through the burst; crouching steadies it, moving and jumping make it worse.
-    const float stance=(input.crouched ? .8F : 1)*(input.aim ? .9F : 1)*(1+movement*.15F)*(input.grounded ? 1 : 1.4F);
+    const float stance=(resting ? .68F : 1.F)*(input.crouched ? .8F : 1)*(input.aim ? .9F : 1)*(1+movement*.15F)*(input.grounded ? 1 : 1.4F);
     ++events_.shots;events_.pitch_kick+=def.recoil*(1+def.recoil_growth*burst)*stance;
     events_.yaw_kick+=(random()*2-1)*def.recoil_side*(1+burst*.05F)*stance;
     ++spray_;since_shot_=0;

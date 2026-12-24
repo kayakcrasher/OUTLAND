@@ -101,6 +101,29 @@ int main() {
         input.update(1280,720); assert(input.player().interact); // EXIT
         release();
     }
+    // The fishing rail keeps the driving camera, but exposes rod and swim actions.
+    input.set_boat_fishing(true);
+    release();
+    touches={{66,point(layout.fire_left)}};
+    input.update(1280,720);
+    assert(input.player().fire && !input.player().gas && !input.player().jump);
+    input.update(1280,720);
+    assert(input.player().fire);
+    release();
+    assert(!input.player().fire);
+    touches={{67,point(layout.sprint)}};
+    input.update(1280,720);
+    assert(input.player().jump && !input.player().sprint);
+    input.update(1280,720);
+    assert(!input.player().jump);
+    release();
+    touches={{68,point(layout.fire_left)}};
+    input.update(1280,720);
+    assert(input.player().fire);
+    input.set_boat_fishing(false);
+    input.update(1280,720);
+    assert(!input.player().fire);
+    release();
     input.set_driving(false);
     input.update(1280,720);
     touches={{41,point(layout.weapon)}};
@@ -295,6 +318,13 @@ int main() {
         pi.player().clear_frame_actions();pi.update(1280,720);
         {const auto& p=pi.player();
          assert(p.move_x<-.99F && p.move_y==0 && p.gas>.99F && p.brake_pedal==0 && p.radio && !p.inventory && !p.fire);}
+        pi.set_boat_fishing(true);
+        pad_axes[GAMEPAD_AXIS_RIGHT_TRIGGER]=-1;
+        pad_down[GAMEPAD_BUTTON_RIGHT_TRIGGER_1]=true;
+        pi.update(1280,720);
+        assert(pi.player().fire && !pi.player().gas);
+        pad_down[GAMEPAD_BUTTON_RIGHT_TRIGGER_1]=false;
+        pi.set_boat_fishing(false);
         pad_pressed[GAMEPAD_BUTTON_LEFT_FACE_DOWN]=false;pi.set_driving(false);
         // A trigger a driver reports as 0 until first pulled is no pull (nor gas) until seen at rest.
         pad_connected=false;pi.update(1280,720);assert(!pi.pad_active());

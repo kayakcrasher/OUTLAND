@@ -1,6 +1,9 @@
 #pragma once
 #include "outland/game/inventory/Inventory.hpp"
 #include "outland/game/life/LifeTypes.hpp"
+#ifdef OUTLAND_WATERFRONT
+#include "outland/game/waterfront/Fishery.hpp"
+#endif
 #include <cstdint>
 #include <functional>
 namespace outland::game::economy {
@@ -13,10 +16,19 @@ struct EconomyState {
     std::vector<std::string> wardrobe;   // looks and hats bought at Vestaĵejo Verda (game::wardrobe ids)
     std::string wearing, hat;            // what the player has on; empty: their own clothes, no hat
     std::vector<std::string> cars;       // cars the player bought (game::autos::OwnedCar, serialised)
+#ifdef OUTLAND_WATERFRONT
+    waterfront::Fishery fishery;
+#endif
+    std::string aquarium;                // Akvario de Suda Haveno's lost fish: found, carried, home (game::aquarium::Hunt, serialised)
 };
 bool valid_state(const EconomyState&);
 struct Offer { std::string id, kind, item; int buy{0}, sell{0}, stock{0}; };
-struct Shop { std::string id, name, kind; Vector3 door{}; };
+// door: where you're served from the pavement; inside: the counter's floor (an indoor shop's
+// interior, else the door again), where you're served once you've walked in.
+struct Shop { std::string id, name, kind; Vector3 door{}; Vector3 inside{}; };
+// Whether a shop is its harbour's chandlery (rods, bait, cool boxes): the westernmost shop of the
+// harbour's terraces. Its sign says so too (game::culture).
+bool chandlery(const life::Place& shop, const std::vector<life::Place>& places);
 class Economy {
 public:
     bool load(const inventory::ItemRegistry&, const std::string& path, std::string& error);

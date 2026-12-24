@@ -34,6 +34,11 @@ void shading_end();
 void shading_surface_begin();
 void shading_surface_end();
 void shade_surface(Material& material);
+// A render target's depth buffer at 24 bits. raylib asks the driver for an unsized depth buffer and
+// some (laptop GPUs among them) give 16 bits: then the roads, laid 6-10 cm over the land, lose to it
+// from ten metres off and grass shows through the asphalt. Desktop GL only (the phones' and the
+// browser's GLES 3 targets are sized already); returns the bits the target ends up with (0: unknown).
+int deepen_depth(RenderTexture2D& target);
 // The finished scene onto the screen: an FXAA pass smooths the jagged edges (no multisampling -
 // the world is drawn into a scaled render target), and a touch of sharpening offsets the stretch
 // when the scene is drawn below the screen's resolution. Around the one DrawTexturePro of the scene.

@@ -2,6 +2,8 @@
 #include "outland/world/assets/VerdaGeometry.hpp"
 #include <rlgl.h>
 #include <algorithm>
+#include <tuple>
+#include <utility>
 
 namespace outland::world::assets {
 
@@ -364,8 +366,8 @@ void VerdanArchitecture::draw_house(
     const float front =
         front_z - 0.06F;
 
+    // The front door is drawn live on its own when the shell is recorded (door < 0 leaves it out).
     if (detailed && door >= 0) {
-        // Door (drawn on its own, live, when the shell is cached: door < 0 leaves it out).
         draw_door(
             {
                 ground_position.x,
@@ -375,73 +377,109 @@ void VerdanArchitecture::draw_house(
             style,
             door
         );
+    }
 
-        // Ground-floor windows are real gameplay openings.
-        //
-        // Do NOT call draw_window() here. That helper draws the
-        // old decorative glass/pane assembly across the opening.
-        //
-        // The wall geometry above already forms the window holes.
-        // The sill below remains as the physical vault obstacle.
+    // The house's dressing. (It used to sit inside the door's test above, so the recorded shell -
+    // drawn without its door - lost all of it: no upstairs windows, sills, trim or chimney, a box.)
+    // Everything here lies on or outside the walls and keeps clear of the doorway and the ground-floor
+    // window openings, which stay real gameplay openings (collision is unchanged).
+    if (detailed) {
+        const float gx = ground_position.x, gy = ground_position.y, gz = ground_position.z;
+        const float face = wall_thickness * 0.5F;
+        const Color brick{142, 70, 54, 255};
+        const Color shutter{static_cast<unsigned char>(style.trim.r * 0.7F + 30), static_cast<unsigned char>(style.trim.g * 0.7F + 50),
+                            static_cast<unsigned char>(style.trim.b * 0.7F + 40), 255};
+
+        // A glazed window on a wall's outer face: `yaw` turns the window's outward (-Z) side to face out.
+        const auto window_on = [&](Vector3 at, float yaw, float w, float h) {
+            rlPushMatrix();
+            rlTranslatef(at.x, at.y, at.z);
+            rlRotatef(yaw, 0.0F, 1.0F, 0.0F);
+            draw_window({0.0F, 0.0F, 0.0F}, w, h, style);
+            // Its sill.
+            DrawCube({0.0F, -h * 0.5F - 0.12F, -0.12F}, w + 0.3F, 0.08F, 0.2F, style.foundation);
+            // And a shutter each side.
+            for (const float side : {-1.0F, 1.0F})
+                DrawCube({side * (w * 0.5F + 0.42F), 0.0F, -0.06F}, 0.48F, h + 0.1F, 0.06F, shutter);
+            rlPopMatrix();
+        };
+        const float ground_row = gy + 1.75F;                   // the ground floor's windows (as the front's openings)
+        const float upper_row = gy + size.y * 0.70F;           // the upper floor's
+
+        // The ground-floor openings in front: framed round and shuttered, the opening left clear.
+        for (const float side : {-1.0F, 1.0F}) {
+            const float cx = gx + side * size.x * 0.29F;
+            const float z = front_z - face - 0.03F;
+            const float w = window_width, h = window_height;
+            DrawCube({cx, ground_row + h * 0.5F + 0.07F, z}, w + 0.28F, 0.14F, 0.07F, style.trim);   // head
+            for (const float edge : {-1.0F, 1.0F}) {
+                DrawCube({cx + edge * (w * 0.5F + 0.07F), ground_row, z}, 0.14F, h, 0.07F, style.trim);   // jambs
+                DrawCube({cx + edge * (w * 0.5F + 0.42F), ground_row, z - 0.02F}, 0.48F, h + 0.1F, 0.06F, shutter);
+            }
+        }
+
+        // Windows round the sides and the back (the walls there have no openings: glazing on the face).
+        for (const float side : {-1.0F, 1.0F}) {
+            for (const float along : {-0.22F, 0.22F}) {
+                const Vector3 at{gx + side * (size.x * 0.5F + face), ground_row, gz + along * size.z};
+                window_on(at, side < 0 ? 90.0F : -90.0F, 1.1F, 1.25F);
+                if (style.upper_floor) window_on({at.x, upper_row, at.z}, side < 0 ? 90.0F : -90.0F, 1.1F, 1.25F);
+            }
+            const Vector3 back{gx + side * size.x * 0.27F, ground_row, back_z + face};
+            window_on(back, 180.0F, 1.2F, 1.3F);
+            if (style.upper_floor) window_on({back.x, upper_row, back.z}, 180.0F, 1.2F, 1.3F);
+        }
 
         if (style.upper_floor) {
-            draw_window(
-                {
-                    ground_position.x - size.x * 0.27F,
-                    ground_position.y +
-                        size.y * 0.70F,
-                    front
-                },
-                1.30F,
-                1.40F,
-                style
-            );
-
-            draw_window(
-                {
-                    ground_position.x + size.x * 0.27F,
-                    ground_position.y +
-                        size.y * 0.70F,
-                    front
-                },
-                1.30F,
-                1.40F,
-                style
-            );
+            // The upstairs windows in front, and a band round the house between the floors.
+            for (const float side : {-1.0F, 1.0F})
+                window_on({gx + side * size.x * 0.27F, upper_row, front - 0.0F}, 0.0F, 1.30F, 1.40F);
+            DrawCube({gx, gy + size.y * 0.5F + 0.44F, gz}, size.x + 0.3F, 0.16F, size.z + 0.3F, style.trim);
         }
 
         if (style.balcony) {
             draw_balcony(
                 {
-                    ground_position.x,
-                    ground_position.y +
-                        size.y * 0.57F,
+                    gx,
+                    gy + size.y * 0.57F,
                     front - 0.55F
                 },
                 size.x * 0.72F
             );
+        } else {
+            // A hood over the front door on two brackets.
+            const float y = gy + 0.44F + doorway_height + 0.35F;
+            DrawCube({gx, y, front - 0.5F}, doorway_width + 0.9F, 0.12F, 1.0F, style.roof);
+            for (const float side : {-1.0F, 1.0F})
+                DrawCube({gx + side * (doorway_width * 0.5F + 0.3F), y - 0.3F, front - 0.25F}, 0.1F, 0.5F, 0.5F, style.trim);
         }
 
-        // Entry steps, window sills, corner trim and one chimney.
-        DrawCube({ground_position.x, ground_position.y + 0.11F, front - 0.55F},
-                 1.8F, 0.22F, 1.1F, style.foundation);
-        DrawCube({ground_position.x, ground_position.y + 0.33F, front - 0.25F},
-                 1.5F, 0.22F, 0.5F, style.foundation);
-        for (float side : {-1.0F, 1.0F}) {
-            DrawCube({ground_position.x + side * size.x * 0.29F,
-                      ground_position.y + 1.04F, front - 0.13F},
-                     1.55F, 0.12F, 0.32F, style.foundation);
-            for (float end : {-1.0F, 1.0F}) {
-                DrawCube({ground_position.x + side * (size.x * 0.5F - 0.08F),
-                          ground_position.y + size.y * 0.5F + 0.44F,
-                          ground_position.z + end * (size.z * 0.5F - 0.08F)},
+        // Entry steps, the corner boards.
+        DrawCube({gx, gy + 0.11F, front - 0.55F}, 1.8F, 0.22F, 1.1F, style.foundation);
+        DrawCube({gx, gy + 0.33F, front - 0.25F}, 1.5F, 0.22F, 0.5F, style.foundation);
+        for (const float side : {-1.0F, 1.0F}) {
+            DrawCube({gx + side * size.x * 0.29F, gy + 1.04F, front - 0.13F}, 1.55F, 0.12F, 0.32F, style.foundation);   // front sills
+            for (const float end : {-1.0F, 1.0F})
+                DrawCube({gx + side * (size.x * 0.5F - 0.08F), gy + size.y * 0.5F + 0.44F, gz + end * (size.z * 0.5F - 0.08F)},
                          0.2F, size.y, 0.2F, style.trim);
-            }
         }
-        DrawCube({ground_position.x + size.x * 0.24F,
-                  ground_position.y + size.y + 0.44F + size.x * 0.18F,
-                  ground_position.z + size.z * 0.2F},
-                 0.65F, size.x * 0.24F, 0.65F, style.foundation);
+
+        // The roof's dressing: trim down both gables' edges, a small window in each gable, a brick
+        // chimney with its cap.
+        const auto roof = roof_vertices({gx, gy + 0.44F, gz}, size);
+        for (const auto& [a, apex, b, out] : {std::tuple{0, 4, 1, -0.03F}, std::tuple{3, 5, 2, 0.03F}}) {
+            for (const auto& [p, q] : {std::pair{a, apex}, std::pair{apex, b}}) {
+                Vector3 top0 = roof[static_cast<std::size_t>(p)], top1 = roof[static_cast<std::size_t>(q)];
+                top0.z += out;top1.z += out;
+                draw_quad(top0, top1, {top1.x, top1.y - 0.22F, top1.z}, {top0.x, top0.y - 0.22F, top0.z}, style.trim);
+                draw_quad({top0.x, top0.y - 0.22F, top0.z}, {top1.x, top1.y - 0.22F, top1.z}, top1, top0, style.trim);
+            }
+            const Vector3 gable{gx, gy + 0.44F + size.y + size.x * 0.22F * 0.35F, roof[static_cast<std::size_t>(a)].z + out * 2};
+            window_on(gable, out < 0 ? 0.0F : 180.0F, 0.8F, 0.6F);
+        }
+        const Vector3 chimney{gx + size.x * 0.24F, gy + size.y + 0.44F + size.x * 0.18F, gz + size.z * 0.2F};
+        DrawCube(chimney, 0.65F, size.x * 0.24F, 0.65F, brick);
+        DrawCube({chimney.x, chimney.y + size.x * 0.12F + 0.06F, chimney.z}, 0.8F, 0.12F, 0.8F, style.foundation);
     }
 
     draw_roof(

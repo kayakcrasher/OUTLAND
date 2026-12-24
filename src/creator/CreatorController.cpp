@@ -1,6 +1,12 @@
 #include "outland/creator/CreatorController.hpp"
 
 #ifdef OUTLAND_DEV_TOOLS
+#ifdef OUTLAND_LONE_FARM
+#include "outland/world/lone_farm/Farm.hpp"
+#endif
+#ifdef OUTLAND_ARCADE
+#include "outland/game/arcade/Kit.hpp"
+#endif
 
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
@@ -12,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
 namespace outland::creator {
 
@@ -68,6 +75,12 @@ float distance_to_segment_xz(
 } // namespace
 
 CreatorController::CreatorController() {
+#ifdef OUTLAND_ARCADE
+    game::arcade::add(registry_);
+#endif
+#ifdef OUTLAND_LONE_FARM
+    world::lone_farm::add(registry_);
+#endif
     if (!registry_.empty()) {
         selected_asset_index_ = 0;
         selected_hotbar_slot_ = 0;
@@ -2690,6 +2703,79 @@ void CreatorController::draw_hud() const {
         14,
         ORANGE
     );
+}
+
+bool CreatorController::nudge_selected(world::VerdaRegion& region, const Vector3 by) {
+    auto& settlements = region.editable_settlements();
+    if (!selection_.valid() || selection_.settlement_index >= settlements.size()) return false;
+    auto& town = settlements[selection_.settlement_index];
+    const auto moved = [&](Vector3& at) {at = Vector3Add(at, by); selection_.position = Vector3Add(selection_.position, by); return true;};
+    switch (selection_.type) {
+        case CreatorSelectionType::Road:
+            if (selection_.road_index >= town.roads.size()) return false;
+            town.roads[selection_.road_index].start = Vector3Add(town.roads[selection_.road_index].start, by);
+            return moved(town.roads[selection_.road_index].end);
+        case CreatorSelectionType::Building:
+            for (auto& b : town.buildings) if (b.id == selection_.building_id) return moved(b.position);
+            return false;
+        case CreatorSelectionType::WorldAsset:
+            for (auto& a : town.assets) if (a.id == selection_.world_asset_id) return moved(a.position);
+            return false;
+        case CreatorSelectionType::GameplayMarker:
+            for (auto& m : town.gameplay_markers) if (m.id == selection_.gameplay_marker_id) return moved(m.position);
+            return false;
+        default: return false;
+    }
+}
+
+std::vector<std::string> CreatorController::describe_selected(const world::VerdaRegion& region) const {
+    const auto& settlements = region.settlements();
+    if (!selection_.valid() || selection_.settlement_index >= settlements.size()) return {};
+    const auto& town = settlements[selection_.settlement_index];
+    std::vector<std::string> lines;
+    const auto place = [](Vector3 at) {
+        char text[96];
+        std::snprintf(text, sizeof text, "at x %.2f  y %.2f  z %.2f", at.x, at.y, at.z);
+        return std::string(text);
+    };
+    const std::string where = "town: " + town.name + " (" + town.id + ")";
+    switch (selection_.type) {
+        case CreatorSelectionType::Road:
+            if (selection_.road_index < town.roads.size()) {
+                const auto& r = town.roads[selection_.road_index];
+                char text[160];
+                std::snprintf(text, sizeof text, "from %.1f, %.1f  to %.1f, %.1f  width %.1f m", r.start.x, r.start.z, r.end.x, r.end.z, r.width);
+                static const char* kinds[] = {"dirt", "gravel", "asphalt", "highway", "slip road", "roundabout"};
+                lines = {std::string("ROAD (") + kinds[std::clamp(static_cast<int>(r.type), 0, 5)] + ")", where, text};
+            }
+            break;
+        case CreatorSelectionType::Building:
+            for (const auto& b : town.buildings) if (b.id == selection_.building_id) {
+                char text[96];
+                std::snprintf(text, sizeof text, "turn %.0f deg  size %.1f x %.1f x %.1f m", b.rotation_y, b.size.x, b.size.y, b.size.z);
+                lines = {"BUILDING (drawn by code)", "id: " + b.id, where, place(b.position), text};
+            }
+            break;
+        case CreatorSelectionType::WorldAsset:
+            for (const auto& a : town.assets) if (a.id == selection_.world_asset_id) {
+                char text[96];
+                std::snprintf(text, sizeof text, "turn %.0f deg  size %.1f x %.1f x %.1f m", a.rotation_y, a.size.x, a.size.y, a.size.z);
+                const bool kit = a.id.find("_kit") != std::string::npos || a.id.starts_with("creator_kit_") || a.id.starts_with("creator_city_");
+                const std::string made = !a.vehicle.definition.empty() ? "the game (a parked car)"
+                    : a.id.starts_with("furnish_") || a.id.starts_with("player_") || a.id.starts_with("patrol_") ? "the game, while it runs (not saved as an edit)"
+                    : kit ? "the world generator (src/dev/VerdaWorldKit.cpp)" : "the builder or the generator";
+                lines = {"OBJECT", "model: " + (a.model_path.empty() ? std::string("(drawn by code)") : a.model_path), "id: " + a.id, where,
+                         place(a.position), text, "made by " + made};
+                if (a.purpose != world::BuildingPurpose::Auto) lines.push_back(std::string("use: ") + world::building_purpose_name(a.purpose));
+            }
+            break;
+        case CreatorSelectionType::GameplayMarker:
+            for (const auto& m : town.gameplay_markers) if (m.id == selection_.gameplay_marker_id)
+                lines = {"MARKER (spawns, loot, missions)", "id: " + m.id, where, place(m.position)};
+            break;
+        default: break;
+    }
+    return lines;
 }
 
 } // namespace outland::creator

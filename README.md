@@ -109,6 +109,10 @@ modify terrain and shape settlements.
 
 [Creative Builder documentation](docs/creative-builder.md)
 
+To edit the map on Windows, use the **OUTLAND-Dev-windows-x64** download (the game with the
+builder on). F6 saves your changes as a small text file to send in:
+[map edits](docs/map-edits.md).
+
 ### LAN Multiplayer
 
 Play with friends over a local network.

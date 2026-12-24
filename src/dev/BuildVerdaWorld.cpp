@@ -2,9 +2,11 @@
 // published world map (maps/verda_world.map by default). Keep editing it in MAP BUILDER.
 #include "outland/creator/CreatorAssetRegistry.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
+#include "outland/creator/MapEdits.hpp"
 #include "outland/dev/VerdaWorldKit.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 
 int main(int argc, char** argv) {
@@ -20,6 +22,19 @@ int main(int argc, char** argv) {
     const auto report = outland::dev::build_verda_towns(region, catalog);
     for (const auto& path : report.missing) std::cerr << "missing from catalog: " << path << '\n';
     if (!report.missing.empty()) return 1;
+    // People's edits from the builder (docs/map-edits.md), replayed on top of the generated towns.
+    if (std::ifstream edits_file(root + "/maps/verda_edits.txt"); edits_file) {
+        std::vector<outland::creator::map_edits::Edit> edits;
+        std::string error;
+        if (!outland::creator::map_edits::read(edits_file, edits, error)) {
+            std::cerr << "maps/verda_edits.txt " << error << '\n';
+            return 1;
+        }
+        const auto applied = outland::creator::map_edits::apply(region, edits);
+        std::cout << "maps/verda_edits.txt: " << applied.added << " added, " << applied.removed << " removed, "
+                  << applied.roads << " road changes, " << applied.land << " land points\n";
+        for (const auto& miss : applied.missed) std::cout << "  edit no longer matches (skipped): " << miss << '\n';
+    }
     if (!outland::creator::CreatorMapIO::save(region, output)) {
         std::cerr << "cannot write " << output << '\n';
         return 1;
@@ -34,6 +49,7 @@ int main(int argc, char** argv) {
     std::cout << report.ranches.size() << " Vakero ranches at";
     for (const auto& yard : report.ranches) std::cout << " (" << static_cast<int>(yard.x) << ", " << static_cast<int>(yard.z) << ")";
     std::cout << "; stockyard " << (report.stockyard ? "built" : "NOT built") << '\n';
+    std::cout << report.forecourts << " stores on paved lots\n";
     std::cout << report.gun_shops.size() << " Armilejo gun shops at";
     for (const auto& door : report.gun_shops) std::cout << " (" << static_cast<int>(door.x) << ", " << static_cast<int>(door.z) << ")";
     std::cout << '\n';
@@ -53,10 +69,20 @@ int main(int argc, char** argv) {
     for (const auto& door : report.radio_stations) std::cout << " (" << static_cast<int>(door.x) << ", " << static_cast<int>(door.z) << ")";
     std::cout << '\n';
     std::cout << "Espera Strando: " << report.strando_buildings << " buildings, " << report.strando_homes << " homes, " << report.beach_props
-              << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes\n";
+              << " beach pieces; Altverdo's backroads: " << report.backroad_roads << " pieces of road, " << report.backroad_homes << " homes, " << report.backroad_signs << " road signs\n";
+    std::cout << report.supermarkets.size() << " Freŝa supermarkets at";
+    for (const auto& at : report.supermarkets) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
+    std::cout << '\n';
     std::cout << "Sovaĝa Monto's wilds: " << report.mountain_pines << " pines, " << report.mountain_oaks << " oaks, " << report.rock_faces
               << " rock faces, " << report.boulders << " boulders\n";
     std::cout << "The island's woods: " << report.island_oaks << " oaks, " << report.island_pines << " pines, "
               << report.island_broadleaves << " broadleaves\n";
+    std::cout << report.castle_houses.size() << " castle houses in Verda at";
+    for (const auto& at : report.castle_houses) std::cout << " (" << static_cast<int>(at.x) << ", " << static_cast<int>(at.z) << ")";
+    std::cout << '\n';
+    std::cout << "Kvartalo Verdana: " << report.verdan_blocks << " arcaded blocks, " << report.verdan_homes << " island houses\n";
+    std::cout << "Domaro " << (report.domaro_built ? "at (" + std::to_string(static_cast<int>(report.domaro.x)) + ", " + std::to_string(static_cast<int>(report.domaro.z)) + ")" : std::string("NOT built")) << '\n';
+    std::cout << "Suda Haveno harbour " << (report.suda_harbour ? "built" : "NOT built") << '\n';
+    std::cout << "Picolando fronts paved: " << report.pizzeria_fronts << '\n';
     return 0;
 }

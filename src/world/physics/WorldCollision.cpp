@@ -1,11 +1,22 @@
+#ifdef OUTLAND_STREETSCAPE
+#include "outland/game/streetscape/Street.hpp"
+#endif
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/physics/StaticGeometry.hpp"
+#ifdef OUTLAND_BANKA
+#include "outland/game/banka/Bank.hpp"
+#endif
+#include "outland/world/Policio.hpp"
+#ifdef OUTLAND_COAST
+#include "outland/world/insulo/Insulo.hpp"
+#endif
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <unordered_map>
 #include <vector>
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -64,9 +75,18 @@ bool WorldCollision::vehicle_blocked(
     const Vector3 position,
     const VerdaRegion& region,
     const float radius,
+    const std::string_view ignore_asset,
+    const bool flying
+) {
+    return blocked_impl(position, region, radius, ignore_asset, nullptr, true, false, flying);
+}
+bool WorldCollision::boat_blocked(
+    const Vector3 position,
+    const VerdaRegion& region,
+    const float radius,
     const std::string_view ignore_asset
 ) {
-    return blocked_impl(position, region, radius, ignore_asset, nullptr, true);
+    return blocked_impl(position, region, radius, ignore_asset, nullptr, true, true);
 }
 
 // La Levita's deck, bents and stations (world::north): the streets run on under them.
@@ -164,7 +184,7 @@ namespace {
 // model from the collision mesh's triangles near the ground.
 bool post_model(const WorldAsset& asset) {
     return asset.model_path.find("lamppost") != std::string::npos || asset.model_path.find("street_light") != std::string::npos ||
-           asset.model_path.find("traffic_light") != std::string::npos;
+           asset.model_path.find("traffic_light") != std::string::npos || asset.model_path.find("street-lamp") != std::string::npos;
 }
 struct Post { float x{0}, z{0}, radius{.3F}; };
 Post post_of(const WorldAsset& asset) {
@@ -191,6 +211,52 @@ Post post_of(const WorldAsset& asset) {
 
 void WorldCollision::invalidate_index() { ++static_geometry_generation(); }
 
+namespace {
+// The drawn roof of a house, shop or warehouse (VerdanArchitecture::draw_roof, roof_vertices)
+// `local_x` metres to the side of its ridge.
+float roof_height(const Building& building, const float local_x) {
+    const float eaves = terrain::TerrainHeight::sample(building.position.x, building.position.z) + .44F + building.size.y;
+    return eaves + building.size.x * .22F * std::max(0.0F, 1 - std::abs(local_x) / (building.size.x * .5F + .35F));
+}
+}
+
+bool WorldCollision::at_sea(const Vector3 position, const VerdaRegion& region) {
+    return region.coastal_layout() && std::hypot(position.x, position.z) > 1950 &&
+           terrain::TerrainHeight::sample(position.x, position.z) <= layout::sea_level;
+}
+
+float WorldCollision::rooftop(const Vector3 position, const float from, const VerdaRegion& region) {
+    constexpr float none = std::numeric_limits<float>::quiet_NaN();
+    const float land = terrain::TerrainHeight::sample(position.x, position.z);
+    if (!(from > land + 1.5F)) return none;
+    if (float deck = 0; highways::deck(position.x, position.z, deck) && from > deck - 2) return none;
+    float roof = land;
+    for (const Settlement& settlement : region.settlements()) for (const Building& building : settlement.buildings) {
+        const float dx = position.x - building.position.x, dz = position.z - building.position.z;
+        const float reach = building.size.x + building.size.z;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) continue;
+        const float angle = building.rotation_y * DEG2RAD;
+        const float x = dx * std::cos(angle) - dz * std::sin(angle), z = dx * std::sin(angle) + dz * std::cos(angle);
+        if (std::abs(x) > building.size.x * .5F + .35F || std::abs(z) > building.size.z * .5F + .35F) continue;
+        if (const float y = roof_height(building, x); y <= from + .5F) roof = std::max(roof, y);
+    }
+    any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
+        // (Something a car could stand on: not a tree's leaves, a crop or a bench.)
+        if (asset.model_path.empty() || !asset.collision || !asset.vehicle.definition.empty() || asset.type == AssetType::Tree ||
+            std::min(asset.size.x, asset.size.z) < 3 || asset.model_path.starts_with("assets/crops/") ||
+            asset.model_path.find("tree") != std::string::npos || asset.model_path.find("Tree") != std::string::npos) return false;
+        const float dx = position.x - asset.position.x, dz = position.z - asset.position.z, reach = asset.size.x + asset.size.z;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
+        const auto* mesh = MeshCollisionLibrary::get(asset.model_path);
+        const float yaw = asset.rotation_y * DEG2RAD;
+        float floor = 0;
+        if (mesh && mesh->floor_below(dx * std::cos(yaw) - dz * std::sin(yaw), dx * std::sin(yaw) + dz * std::cos(yaw), from + .5F - asset.position.y, floor))
+            roof = std::max(roof, floor + asset.position.y);
+        return false;
+    });
+    return roof > land + .3F ? roof : none;
+}
+
 bool WorldCollision::vehicle_footprint_blocked(
     const Vector3 centre,
     const float yaw,
@@ -202,6 +268,12 @@ bool WorldCollision::vehicle_footprint_blocked(
     const float angle = yaw * DEG2RAD, c = std::cos(angle), s = std::sin(angle);
     const auto slim = [&](const WorldAsset& asset) -> bool {
         if (asset.id == ignore_asset || !asset.collision || !asset.vehicle.definition.empty()) return false;
+#ifdef OUTLAND_REPAIRS
+        if (asset.size.y>0 && centre.y>asset.position.y+asset.size.y+.05F) return false;
+#endif
+#ifdef OUTLAND_AIRTIME
+        if (asset.size.y>0 && (centre.y>asset.position.y+asset.size.y+.05F || centre.y+1.6F<asset.position.y-.3F)) return false;   // over it, or under it
+#endif
         float radius = 0, x = asset.position.x, z = asset.position.z;
         if (asset.model_path.empty()) radius = asset.type == AssetType::Tree ? .55F : .75F;
         else if (post_model(asset)) {const Post post = post_of(asset); x = post.x; z = post.z; radius = post.radius;}
@@ -230,11 +302,34 @@ bool WorldCollision::blocked_impl(
     const float player_radius,
     const std::string_view ignore_asset,
     const float* feet_y,
-    const bool vehicle
+    const bool vehicle,
+    const bool boat,
+    [[maybe_unused]] const bool flying,
+    const bool assets
 ) {
-    // Shoreline blocks walkers until swimming exists; Creator flight remains independent.
+#ifdef OUTLAND_AIRTIME
+    // The height the body takes up: nothing wholly over or under it is in its way.
+    const float low = feet_y ? *feet_y : position.y, high = low + (vehicle ? 1.6F : 1.9F);
+#endif
+    // The sea off the shore: cars stay out of it; swimmers and boats go out as far as the
+    // island's waters run (sea_reach past the shoreline). Creator flight remains independent.
     if(region.coastal_layout() && std::hypot(position.x,position.z)>1950 &&
-       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level) return true;
+       terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level
+#ifdef OUTLAND_AIRTIME
+       && !(vehicle && !boat && flying && position.y>layout::sea_level+splash)   // (a car in the air over the water)
+#endif
+#ifdef OUTLAND_COAST
+       && !insulo::on_bridge(position.x,position.y,position.z)   // (Marŝtono's bridge, high over the water)
+#endif
+       ) {
+#ifdef OUTLAND_REPAIRS
+        if(vehicle && !boat && !(std::abs(position.x)<=10.01F && std::abs(position.z+2626.08F)<100.1F &&
+            position.y>=layout::beach_top+.55F && WorldCollision::ground_height(position,layout::beach_top+.6F,region,.05F)>=layout::beach_top+.55F)) return true;
+#else
+        if(vehicle && !boat) return true;
+#endif
+        if(std::hypot(position.x,position.z)>layout::shore_radius(position.x,position.z)+sea_reach) return true;
+    }
     // A highway's median barrier stops cars (people climb over it).
     if(vehicle && highways::network(region).barrier_hit(position,player_radius)) return true;
     // The walls under the ring's bridges stop everyone.
@@ -259,6 +354,10 @@ bool WorldCollision::blocked_impl(
             // Match the rendered house's local coordinates for any yaw.
             const float local_x = dx * std::cos(angle) - dz * std::sin(angle);
             const float local_z = dx * std::sin(angle) + dz * std::cos(angle);
+#ifdef OUTLAND_AIRTIME
+            // Over the roof (the walls below have no height of their own).
+            if ((vehicle || feet_y) && low > roof_height(building, local_x) - .3F) continue;
+#endif
             // OUTLAND buildings are playable spaces.
             // Match the modular shell rendered by VerdanArchitecture:
             // back wall, two side walls, and two front wall sections
@@ -442,6 +541,7 @@ bool WorldCollision::blocked_impl(
     // ----------------------------------------------------
     // WORLD ASSETS (only those near: spatial index)
     // ----------------------------------------------------
+    if(!assets) return false;
     // Up on a ring bridge's deck, nothing standing on the ground beneath it is in the way.
     float deck_y=0;
     const bool on_deck=vehicle && highways::deck(position.x,position.z,deck_y) && position.y>deck_y-1.5F;
@@ -449,6 +549,22 @@ bool WorldCollision::blocked_impl(
             if(asset.id==ignore_asset)return false;
             if(on_deck && asset.vehicle.definition.empty())return false;
             if(vehicle && light_prop(asset))return false;
+#ifdef OUTLAND_AIRTIME
+            // Trees, posts, props and cars are only as tall as they are, and stand where they
+            // stand: a car under a bridge is not in the way of one on it, nor the other way about.
+            // (Someone on foot who drops onto a car would sink into it: only well clear counts.)
+            float under=0;
+#ifdef OUTLAND_BANKA
+            if(asset.model_path==game::banka::bank) under=game::banka::depth;   // (its vault is below its foot)
+#endif
+            if((vehicle || feet_y) && asset.size.y>0 &&
+               (low>asset.position.y+asset.size.y+(!vehicle && !asset.vehicle.definition.empty() ? 2.0F : .05F) || high<asset.position.y-under-.3F)) return false;
+#endif
+#ifdef OUTLAND_REPAIRS
+            // Bound the otherwise infinitely tall post, prop and parked-car tests.
+            if (vehicle && asset.size.y>0 && position.y>asset.position.y+asset.size.y+.05F &&
+                (asset.model_path.empty() || post_model(asset) || !asset.vehicle.definition.empty())) return false;
+#endif
             // Paving, lots and pads (a few centimetres high) are driven over, not into.
             if(vehicle && asset.vehicle.definition.empty() && asset.size.y<.35F)return false;
             // Buildings you drive into (a filling station's canopy, a workshop's bays, the car lot, the
@@ -490,10 +606,16 @@ bool WorldCollision::blocked_impl(
                 return false;
             }
             if(!asset.vehicle.definition.empty() || (!asset.model_path.empty() && asset.collision)) {
-                if(!asset.vehicle.definition.empty() && !asset.vehicle.enabled)return false;
+                if(!asset.vehicle.definition.empty() && (!asset.vehicle.enabled || !asset.collision))return false;   // (riding a trailer)
                 const float dx=position.x-asset.position.x,dz=position.z-asset.position.z;
                 const float reach=asset.size.x+asset.size.z+player_radius;if(std::abs(dx)>reach||std::abs(dz)>reach)return false;
                 const float yaw=asset.rotation_y*DEG2RAD;
+#ifdef OUTLAND_STREETSCAPE
+                if(feet_y && *feet_y>=asset.position.y-.5F && *feet_y<asset.position.y+.9F &&
+                   game::streetscape::seating(asset.model_path,asset.position,asset.rotation_y) &&
+                   game::streetscape::touches_seat(dx*std::cos(yaw)-dz*std::sin(yaw),
+                       dx*std::sin(yaw)+dz*std::cos(yaw),player_radius)) return true;
+#endif
                 // Walkers use the asset's real shape: doorways, windows and hollow interiors.
                 if(feet_y && asset.vehicle.definition.empty())if(const auto* mesh=MeshCollisionLibrary::get(asset.model_path)) {
                     if(mesh_body_blocked(*mesh,{dx*std::cos(yaw)-dz*std::sin(yaw),0,dx*std::sin(yaw)+dz*std::cos(yaw)},*feet_y-asset.position.y,player_radius))return true;
@@ -634,6 +756,12 @@ float WorldCollision::ground_height(
     const float step
 ) {
     float ground = terrain::TerrainHeight::sample(position.x, position.z);
+#ifdef OUTLAND_BANKA
+    float cellar=-1e9F;
+#endif
+    // Under the Policio's headquarters the land is dug out for the basement: its floors hold you
+    // (below), down to the range; the land's surface there is under the ground floor's slab.
+    if (policio::in_cellar(position.x, position.z)) ground = policio::cellar_floor() - .5F;
     // A ring bridge's deck, for someone up on it.
     if (float deck = 0; highways::deck(position.x, position.z, deck) && feet_y + step >= deck - .3F) ground = std::max(ground, deck);
     // The drawn houses, shops and warehouses (VerdanArchitecture::draw_house) stand on a 0.44 m
@@ -649,10 +777,15 @@ float WorldCollision::ground_height(
         if (std::abs(local_x) > building.size.x * .5F + foundation_margin || std::abs(local_z) > building.size.z * .5F + foundation_margin) continue;
         const float top = terrain::TerrainHeight::sample(building.position.x, building.position.z) + foundation;
         if (feet_y + step >= top) ground = std::max(ground, top);
+#ifdef OUTLAND_AIRTIME
+        // Come down on the roof, it holds you.
+        if (const float roof = roof_height(building, local_x); feet_y + step >= roof) ground = std::max(ground, roof);
+#endif
     }
     any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
         // Anything model-backed can be stood on (road pieces, floor slabs), whatever its blocker flag.
-        if (asset.model_path.empty() || !asset.vehicle.definition.empty()) return false;
+        // (But not a field's leaves: people wade through a crop.)
+        if (asset.model_path.empty() || !asset.vehicle.definition.empty() || asset.model_path.starts_with("assets/crops/")) return false;
         const float dx = position.x - asset.position.x, dz = position.z - asset.position.z;
         const float reach = asset.size.x + asset.size.z + 2;
         if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
@@ -661,11 +794,41 @@ float WorldCollision::ground_height(
         const float yaw = asset.rotation_y * DEG2RAD;
         float floor = 0;
         if (mesh->floor_below(dx * std::cos(yaw) - dz * std::sin(yaw), dx * std::sin(yaw) + dz * std::cos(yaw),
-                feet_y + step - asset.position.y, floor))
+                feet_y + step - asset.position.y, floor)) {
+#ifdef OUTLAND_BANKA
+            // The vault is sealed below the plaza. Never pull a street-level player down.
+            if(feet_y<asset.position.y-1 && floor<0 && asset.model_path==game::banka::bank)
+                cellar=asset.position.y+floor;
+#endif
             ground = std::max(ground, floor + asset.position.y);
+        }
         return false;
     });
+#ifdef OUTLAND_BANKA
+    if(cellar>-1e8F) return cellar;
+#endif
     return ground;
+}
+
+namespace {
+// Something standing at chest height here (1.3 to 1.7 m over the feet): a model's own shape, and all
+// of anything without one, or of a car, that is as tall as that.
+bool chest_blocked(Vector3 at, float feet_y, const VerdaRegion& region) {
+    constexpr float chest = 1.5F, radius = .22F;
+    return any_asset_near(region, at.x, at.z, [&](const WorldAsset& asset) {
+        const bool vehicle = !asset.vehicle.definition.empty();
+        if (!asset.collision || (vehicle && !asset.vehicle.enabled)) return false;
+        const float dx = at.x - asset.position.x, dz = at.z - asset.position.z, reach = asset.size.x + asset.size.z + radius;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
+        const float yaw = asset.rotation_y * DEG2RAD;
+        const float x = dx * std::cos(yaw) - dz * std::sin(yaw), z = dx * std::sin(yaw) + dz * std::cos(yaw);
+        const float y = feet_y + chest - asset.position.y;
+        const auto* mesh = vehicle || asset.model_path.empty() ? nullptr : MeshCollisionLibrary::get(asset.model_path);
+        if (mesh) return mesh->sphere_blocked({x, y, z}, radius);
+        return y > -radius && y - radius < asset.size.y &&
+               std::hypot(std::max(0.0F, std::abs(x) - asset.size.x * .5F), std::max(0.0F, std::abs(z) - asset.size.z * .5F)) < radius;
+    });
+}
 }
 
 bool WorldCollision::mesh_vault_target(
@@ -681,25 +844,17 @@ bool WorldCollision::mesh_vault_target(
     forward = {forward.x / length, 0, forward.z / length};
     // Only vault when something waist-high blocks the way but the chest-high gap is open.
     if (!body_blocked({position.x + forward.x * .6F, position.y, position.z + forward.z * .6F}, feet_y, region, .45F)) return false;
-    for (const Settlement& settlement : region.settlements()) for (const WorldAsset& asset : settlement.assets) {
-        if (asset.model_path.empty() || !asset.collision || !asset.vehicle.definition.empty()) continue;
-        const auto* mesh = MeshCollisionLibrary::get(asset.model_path);
-        if (!mesh) continue;
-        const float dx = position.x - asset.position.x, dz = position.z - asset.position.z;
-        const float reach = asset.size.x + asset.size.z + 3;
-        if (std::abs(dx) > reach || std::abs(dz) > reach) continue;
-        const float yaw = asset.rotation_y * DEG2RAD, c = std::cos(yaw), s = std::sin(yaw);
-        const Vector3 local{dx * c - dz * s, feet_y - asset.position.y, dx * s + dz * c};
-        const Vector3 local_forward{forward.x * c - forward.z * s, 0, forward.x * s + forward.z * c};
-        for (float distance = 1.2F; distance <= 2.21F; distance += .25F) {
-            // The chest-height path must pass through an opening (no wall at 1.25-1.75 m).
-            bool clear = true;
-            for (float along = .2F; along <= distance && clear; along += .2F)
-                clear = !mesh->sphere_blocked({local.x + local_forward.x * along, local.y + 1.5F, local.z + local_forward.z * along}, .22F);
-            if (!clear) break;
-            const Vector3 landing{position.x + forward.x * distance, position.y, position.z + forward.z * distance};
-            if (!body_blocked(landing, feet_y, region, .45F)) {landing_position = landing; return true;}
+    for (float distance = 1.2F, checked = 0; distance <= 2.21F; distance += .25F) {
+        // Over it, the way at chest height is clear of everything.
+        for (; checked + .2F <= distance; checked += .2F) {
+            const Vector3 at{position.x + forward.x * (checked + .2F), position.y, position.z + forward.z * (checked + .2F)};
+            doors_shut = true;
+            const bool walled = blocked_impl(at, region, .22F, {}, &feet_y, false, false, false, false);
+            doors_shut = false;
+            if (walled || chest_blocked(at, feet_y, region)) return false;
         }
+        const Vector3 landing{position.x + forward.x * distance, position.y, position.z + forward.z * distance};
+        if (!body_blocked(landing, feet_y, region, .45F)) {landing_position = landing; return true;}
     }
     return false;
 }
@@ -811,27 +966,23 @@ bool WorldCollision::window_vault_target(
             const float landing_local_x =
                 local_x;
 
-            const float landing_local_z =
-                outside
-                    ? front_z + landing_clearance
-                    : front_z - landing_clearance;
+            // (Not from up on the roof.)
+            const float feet = position.y - 1;
+            if (feet > roof_height(building, local_x) - .3F) continue;
+            // As far in as there is room to stand: nearer the window in a small room.
+            for (const float clearance : {landing_clearance, 1.2F, .8F}) {
+                const float landing_local_z = outside ? front_z + clearance : front_z - clearance;
 
-            // Building-local -> world coordinates.
-            const float landing_dx =
-                landing_local_x * cosine +
-                landing_local_z * sine;
-
-            const float landing_dz =
-                -landing_local_x * sine +
-                landing_local_z * cosine;
-
-            landing_position = {
-                building.position.x + landing_dx,
-                position.y,
-                building.position.z + landing_dz
-            };
-
-            return true;
+                // Building-local -> world coordinates.
+                const Vector3 landing{
+                    building.position.x + landing_local_x * cosine + landing_local_z * sine,
+                    position.y,
+                    building.position.z - landing_local_x * sine + landing_local_z * cosine
+                };
+                if (body_blocked(landing, feet, region, .45F)) continue;
+                landing_position = landing;
+                return true;
+            }
         }
     }
 

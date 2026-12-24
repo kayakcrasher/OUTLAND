@@ -3,7 +3,7 @@
 #include "outland/creator/CreatorAssetRegistry.hpp"
 namespace outland::creator {
 inline void register_vehicle_assets(CreatorAssetRegistry& registry) {
-(void)registry.add({.id="vehicle_hatchback",.name="Classic hatchback",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/hatchback_preview.glb",.thumbnail_path="",.footprint={1.64F,4.2F,1.58F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:hatchback"}});
+(void)registry.add({.id="vehicle_hatchback",.name="Verda Popolo",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/hatchback_preview.glb",.thumbnail_path="",.footprint={1.64F,4.2F,1.58F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:hatchback"}});
 (void)registry.add({.id="vehicle_bus",.name="Verda city bus",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/bus_body.glb",.thumbnail_path="",.footprint={2.55F,12.28F,3.42F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:bus"}});
 (void)registry.add({.id="vehicle_truck",.name="Verda pickup truck",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/truck_body.glb",.thumbnail_path="",.footprint={1.95F,5.51F,1.96F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:truck"}});
 (void)registry.add({.id="vehicle_police",.name="Policio patrol car",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/police_body.glb",.thumbnail_path="",.footprint={1.84F,4.8F,1.52F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:police"}});
@@ -20,6 +20,9 @@ inline void register_vehicle_assets(CreatorAssetRegistry& registry) {
 (void)registry.add({.id="vehicle_flatbed",.name="Verda Platformo",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/flatbed_body.glb",.thumbnail_path="",.footprint={2.0F,5.9F,2.1F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:flatbed"}});
 (void)registry.add({.id="vehicle_motorcycle",.name="Verda Fulmo",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/motorcycle_body.glb",.thumbnail_path="",.footprint={0.78F,2.08F,1.16F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:motorcycle"}});
 (void)registry.add({.id="vehicle_pizza",.name="Picolando Kuriero",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/pizza_body.glb",.thumbnail_path="",.footprint={1.72F,4.1F,1.86F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:pizza"}});
+(void)registry.add({.id="vehicle_boat_rowing",.name="Verda Remboato",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/boat_rowing.glb",.thumbnail_path="",.footprint={1.84F,4.2F,0.92F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:boat_rowing"}});
+(void)registry.add({.id="vehicle_boat_dinghy",.name="Verda Motorboato",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/boat_dinghy.glb",.thumbnail_path="",.footprint={1.9F,4.8F,1.55F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:boat_dinghy"}});
+(void)registry.add({.id="vehicle_boat_trawler",.name="Verda Fi\u015d\u015dipo",.category=CreatorAssetCategory::Vehicle,.model_path="assets/verda/vehicles/runtime/boat_trawler.glb",.thumbnail_path="",.footprint={4.38F,12.5F,9.5F},.placement={},.default_scale=1,.tags={"vehicles","vehicle_definition:boat_trawler"}});
 }
 }
 #endif

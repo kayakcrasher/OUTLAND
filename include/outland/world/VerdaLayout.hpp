@@ -52,6 +52,15 @@ inline float garden_outside(float x, float z) {
     const float dz = std::max({z + garden_south, -garden_north - z, 0.0F});
     return std::hypot(dx, dz);
 }
+// Kvartalo Verdana, the Verdan quarter (the world kit's verdan_quarter()): the two pockets inside
+// La Levita's south curves, between the suburbs' south row and the line, levelled for it.
+inline constexpr float verdan_near = 172, verdan_far = 326, verdan_north = 196, verdan_south = 296;
+// How far (x, z) is outside the Verdan quarter's level ground (0 inside).
+inline float verdan_outside(float x, float z) {
+    const float dx = std::max({verdan_near - std::abs(x), std::abs(x) - verdan_far, 0.0F});
+    const float dz = std::max({verdan_north - z, z - verdan_south, 0.0F});
+    return std::hypot(dx, dz);
+}
 // The Chicago blocks east of La Levita (the world kit's east_blocks()): from the L's corridor to the
 // east suburbs' edge street, from behind the suburbs' north row north to their far street.
 inline constexpr float east_blocks_x0 = 338, east_blocks_x1 = 484, east_blocks_z0 = -376, east_blocks_z1 = -150;
@@ -68,24 +77,20 @@ inline constexpr bool in_downtown(float x, float z) { return x > -downtown_half_
 // Verda Transporto's freight yards beside the highway outside the four county towns (the world
 // kit's freight_yards()): the loop's centre and the way out from the highway to it. Each stands on
 // its own level pad (TerrainHeight), paved over, so the loop and the yard read as a real yard.
-struct FreightYard { const char* town; Vector3 centre; Vector3 out; };
+// `level`: the pad's height, the highway's where the yard's road joins it, so the way in is level
+// (no bank to climb or drop off between the highway and the yard); below -50, the land's own.
+struct FreightYard { const char* town; Vector3 centre; Vector3 out; float level{-100}; };
 inline constexpr FreightYard freight_yards[]{
     {"village_espera", {-61.4F, 0, -1430}, {-1, 0, 0}},
-    {"port_luma", {1368.23F, 0, -410.74F}, {-.3473F, 0, -.9377F}},
-    {"south_haven", {301.66F, 0, 1383.58F}, {.9795F, 0, -.2016F}},
-    {"west_roka", {-1366.57F, 0, 410.68F}, {.2359F, 0, .9718F}},
+    {"port_luma", {1368.23F, 0, -410.74F}, {-.3473F, 0, -.9377F}, 3.0F},
+    {"south_haven", {301.66F, 0, 1383.58F}, {.9795F, 0, -.2016F}, -.5F},
+    {"west_roka", {-1366.57F, 0, 410.68F}, {.2359F, 0, .9718F}, 10.8F},
 };
 inline constexpr float freight_yard_flat_radius = 48, freight_yard_blend = 40;
 inline constexpr Vector3 prison_center{1290, 0, 1290};
 inline constexpr float prison_yaw = 45;
 inline constexpr float prison_flat_radius = 64;
-// Inside its cell block (tools/generate_city_kit.py PRISON_*), in the prison's frame (x across, z
-// from the gate to the back): twelve cells along the back wall, a barred front at z 20, and the
-// SHU's two solitary cells (steel doors at z 17) east of the last one.
-inline constexpr float prison_cell_x0 = -29.6F, prison_cell_w = 4, prison_cell_front = 20, prison_cell_back = 25.6F;
-inline constexpr int prison_cells = 12;
-inline constexpr float prison_shu_x0 = prison_cell_x0 + prison_cells * prison_cell_w, prison_shu_front = 17;
-inline constexpr float prison_shu_mid = (prison_shu_x0 + 29.6F) * .5F;
+// Inside it: world::prison (StatePrison.hpp).
 inline constexpr float capital_flat_radius = 180;
 // Verda City's industrial quarter (Industria Kvartalo), west of the west suburbs and south of the
 // Roka highway: level ground (the suburbs' level) for Verda Transporto's freight depot.
@@ -117,6 +122,18 @@ inline constexpr bool on_quay(float x, float z) { return x > cargo_ramp_x1 - 1 &
 // on the fishers' quay, one in Verda Transporto's yard, and one inside each freight yard's loop
 // (placed there by the kit).
 inline constexpr Vector3 quay_diesel{quay_lane_x + 11.5F, 0, fish_z - 40};   // 2.5 m clear of the lane
+// Suda Haveno's fishing harbour (Haveno de Suda; the town is named for it). The town stands on its
+// pad 35 m over the sea, so a ramp road runs down the slope from the south street, south-west, to a
+// stone quay at the shore 3 m over the water, with the boats' berth dredged along its face. A row
+// of shops and flats along the back of the quay faces the sea over the quay lane; the fish market
+// stands on the quay's front; the breakwater runs out from its west end, the lighthouse at its tip.
+inline constexpr float suda_quay_x0 = 60, suda_quay_x1 = 300, suda_quay_z0 = 2092, suda_quay_z1 = 2138;
+inline constexpr float suda_quay_height = sea_level + 3;
+inline constexpr float suda_berth_depth = sea_level - 7;
+inline constexpr Vector3 suda_ramp_top{220, 0, 1920}, suda_ramp_foot{70, 0, 2110};   // (the top: on the south street)
+inline constexpr float suda_ramp_half = 6;
+inline constexpr float suda_lane_z = 2110;                     // the lane along the quay, ramp foot to the east end
+inline constexpr bool on_suda_quay(float x, float z) { return x > suda_quay_x0 - 1 && x < suda_quay_x1 + 1 && z > suda_quay_z0 - 1 && z < suda_quay_z1 + 1; }
 inline constexpr Vector3 freight_depot_gate{-560, 0, -84};   // Verda Transporto's front, on the yard road
 inline constexpr Vector3 freight_boss{-556.5F, 0, -71.5F};     // the boss, out front of the office door (facing the road)
 inline constexpr Vector3 depot_diesel{-612, 0, -72};          // the company's diesel lane, north side of the yard road

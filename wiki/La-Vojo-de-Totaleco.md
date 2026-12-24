@@ -68,7 +68,7 @@ La Verda Mano is the only criminal brotherhood offered a path to institutional p
 
 Ĉefo Marko Forta's father was a member of La Verda Mano and wore its green hand upon his chest. His death at the hands of rival gangsters shaped Marko's lifelong determination to end gang violence.
 
-Through an agreement between Ĉefo and Uncle Dario, La Verda Mano may abandon its criminal existence and become La Verda Mano Kultura Societo.
+Through an agreement between Ĉefo and Dario, La Verda Mano may abandon its criminal existence and become La Verda Mano Kultura Societo.
 
 Its members receive conditional pardons for their previous crimes in exchange for permanently abandoning criminal activity.
 
@@ -120,3 +120,36 @@ This article does not imply that every described campaign consequence is current
 - [[Policio de Verda]]
 - [[Careers]]
 - [[Canon Register]]
+
+## Labor under total state control
+
+Following a total state victory,
+the criminal organization of
+Feraj Hundoj is dissolved.
+
+Ordinary workers and legitimate
+labor representation are treated
+separately from criminal activity.
+
+Labor representation is nationalized
+under state authority, with provisions
+for fair compensation and treatment
+of workers.
+
+The state assumes responsibility
+for legitimate labor representation
+without preserving Feraj Hundoj
+as an independent brotherhood.
+
+This does not alter the unique
+conditional preservation of
+La Verda Mano as a cultural society.
+
+The precise administrative structure
+and worker protections remain
+undefined.
+
+This is a conditional campaign
+outcome, not pregame history.
+
+See [[Feraj Hundoj|Feraj-Hundoj]].

@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vehicle_panels import shell, panel
 import generate_bus_model as kit  # noqa: E402  (box() and mesh())
 import generate_truck_model as truck  # noqa: E402  (glb writer)
 
@@ -83,11 +84,6 @@ def body():
         box(.19, .25, y + .02, y + .1, -.92, -.15, CHROME)
         box(.2, .24, y + .03, y + .09, -.95, -.92, BLACK)
     # The tank: green over the backbone, a cream stripe and a gold badge each side.
-    box(-.15, .15, .84, 1.02, -.02, .48, GREEN)
-    box(-.12, .12, 1.02, 1.07, .02, .44, GREEN)
-    box(-.155, .155, .9, .95, .02, .46, CREAM)
-    for side in (-1, 1):
-        box(side * .155 - .005, side * .155 + .005, .93, 1.0, .16, .3, GOLD)
     box(-.04, .04, 1.07, 1.09, .2, .28, CHROME)                    # filler cap
     # The saddle, long and flat, over the seat rails; a grab rail behind it.
     box(-.14, .14, .83, .92, -.62, -.02, BLACK)
@@ -111,12 +107,6 @@ def body():
     box(-.11, .11, .98, 1.04, .5, .6, STEEL)                       # top yoke
     box(-.11, .11, .86, .9, .54, .64, STEEL)                       # bottom yoke
     # The front fender hugging the wheel.
-    box(-.08, .08, .63, .67, .5, .98, GREEN_DARK)
-    box(-.08, .08, .52, .63, .95, 1.0, GREEN_DARK)
-    # The headlamp: a round-ish chrome bucket and its lens; indicators either side.
-    box(-.1, .1, .9, 1.08, .64, .78, CHROME)
-    box(-.12, .12, .92, 1.06, .66, .76, CHROME)
-    box(-.08, .08, .93, 1.05, .78, .8, LAMP)
     for side in (-1, 1):
         box(side * .17 - .025, side * .17 + .025, .95, 1.0, .62, .67, AMBER)
     # Flat bars, black grips, levers and round mirrors on stalks; the clocks.
@@ -134,13 +124,35 @@ def body():
         box(side * .2, side * .3, .3, .33, -.08, -.02, BLACK)
         box(side * .2, side * .26, .34, .37, -.42, -.36, BLACK)    # the pillion's
     box(-.24, -.21, .02, .3, .05, .09, STEEL)
-    return truck.glb(kit.mesh(), "verda_fulmo", False)
+    data = kit.mesh()
+    shell(data, [(.83,.086,-.024,.44,.055),(.91,.163,-.033,.487,.105),
+                 (.967,.16,-.024,.485,.103),(1.04,.136,.02,.44,.09),
+                 (1.077,.073,.106,.375,.063)], GREEN)
+    shell(data, [(.912,.164,-.032,.488,.106),(.947,.163,-.028,.488,.106)], CREAM)
+    for side in (-1,1):
+        box_badge = [(side*.165,y,z) for y,z in ((.89,.21),(.932,.14),(.977,.21),(.932,.28))]
+        panel(data,box_badge,GOLD,(side,0,0))
+    # Chrome headlamp bezel around a circular lens and a swept front mudguard.
+    def lens(z,r):
+        return [(r*math.cos(i*math.pi/10), .99+r*math.sin(i*math.pi/10), z) for i in range(20)]
+    rear,lip,glass = lens(.63,.091),lens(.787,.112),lens(.795,.091)
+    for i,(x,y,_) in enumerate(lip):
+        panel(data,[rear[i-1],rear[i],lip[i],lip[i-1]],CHROME,(x,y-.99,0))
+        panel(data,[lip[i-1],lip[i],glass[i],glass[i-1]],STEEL,(0,0,1))
+    panel(data,glass,LAMP,(0,0,1))
+    for i in range(16):
+        angles = [(i+j-7)*.115 for j in (0,1)]
+        points = [(x,WHEEL_R+.35*math.cos(a), FRONT_AXLE+.35*math.sin(a))
+                  for x,a in ((-.078,angles[0]),(.078,angles[0]),(.078,angles[1]),(-.078,angles[1]))]
+        panel(data,points,GREEN_DARK,(0,1,0))
+        panel(data,points,BLACK,(0,-1,0))
+    return truck.glb(data,"verda_fulmo",False)
 
 
 def wheel():
     """A 1 m spoked wheel (narrow: x -0.1..0.1) with tread at y = 0, axle along X through y = 0.5."""
     positions, normals, colours, indices = [], [], [], []
-    segments = 18
+    segments = 32
 
     def ring(radius, x, colour, outward):
         start = len(positions)
@@ -164,8 +176,9 @@ def wheel():
         side = ring(.5, x, tyre, False)
         rim_ring = ring(.36, x * .8, rim, False)
         inner = ring(.32, x * .8, rim, False)
-        strip(side, rim_ring)
-        strip(rim_ring, side)
+        bead = ring(.36, x * .8, tyre, False)
+        strip(side, bead)
+        strip(bead, side)
         strip(rim_ring, inner)
         strip(inner, rim_ring)
     # The spokes: thin bars from the hub out to the rim, crossing.

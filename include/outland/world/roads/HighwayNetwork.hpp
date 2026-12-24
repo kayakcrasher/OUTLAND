@@ -21,8 +21,11 @@ struct Rail { float offset, from, to; };
 // The paved apron in front of a drive-in (a filling station's forecourt, a workshop's bays, the
 // car lot): from the front edge of its lot (`lot_left`, `lot_right`) out to the road's edge in
 // front of it (`road_left`, `road_right`), so the way in is never across grass. `lot_y`: the lot's
-// level; `lot_depth`: front to back (a concrete skirt round it meets the land).
-struct Apron { Vector3 lot_left, lot_right, road_left, road_right; float lot_y{0}, lot_depth{0}; };
+// level; `lot_depth`: front to back (a concrete skirt round it meets the land; none: no skirt).
+// `over`: how far it lies over the lot itself, at the lot's level, before it takes to the land (a
+// driveway through a lot's kerb: world/driveways). `lift`: its height over the land.
+// `street`: in a plain street's grey, not a highway's asphalt.
+struct Apron { Vector3 lot_left, lot_right, road_left, road_right; float lot_y{0}, lot_depth{0}, over{0}, lift{.07F}; bool street{false}; };
 
 struct RoadInfo {
     bool highway{false};
@@ -55,7 +58,9 @@ public:
 private:
     // A run of barrier. Over and under an interchange's bridge a run counts only at its own level
     // (`level`: the roadway it stands on): a car on the ring's deck passes over the spoke's.
-    struct Run { Vector2 a, b; float y{0}; bool level{false}; bool wall{false}; };
+    // `top`: the height its drawn top stands at (anything clear of it - a car flying off the ring's
+    // embankment, over a guardrail - passes over); unknown, it stops everything at its level. `half`: half its thickness (barrier_half).
+    struct Run { Vector2 a, b; float y{0}; bool level{false}; bool wall{false}; float top{1e9F}; float half{.41F}; };
     [[nodiscard]] bool hit(Vector3 p, float radius, bool walls) const;
     void add_run(Run run);
     void islands();

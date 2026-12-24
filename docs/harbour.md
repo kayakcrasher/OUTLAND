@@ -17,9 +17,9 @@ The feeder ship that brings the island its supplies calls **once a week**:
 For the rest of the week she is at sea, and her berth is empty. One island hour is two real
 minutes.
 
-**The first day.** On a new game she waits alongside, whatever the hour, while the player comes
-down her brow. She sails as soon as the player starts talking to Uncle Ron, and is gone before he
-has finished. The next Monday she is back on her timetable.
+**The first day.** The campaign used to open here. It now opens in Fora Haveno
+([the campaign](campaign.md)), so she keeps to her timetable from the first day. (A build without
+`OUTLAND_FORA_HAVENO` still puts a new player ashore on this quay.)
 
 The ship and her two gangways are still map assets at her berth: Verda Transporto's terminal and
 the cattle quay find them there. The game draws them where the timetable has her
@@ -39,7 +39,7 @@ the cattle quay find them there. The game draws them where the timetable has her
     canopy, benches and the customs desk inside. It has "ALVENEJO" over the door from the ship and
     "BONVENON AL VERDA" over the way out. Customs officers work there.
   - A zebra crosses the quay lane.
-  - The **waiting area** has a pick-up bay where Uncle Ron's truck waits, a shelter, a bench, a
+  - The **waiting area** has a pick-up bay, a shelter, a bench, a
     lamp, the national flag and an ATENDEJO board.
 - **The gate.** Over the terminal road before the ramp down: "HAVENO DE PORTO LUMA" on a gantry,
   the gatehouse beside it and the barrier raised. Rigs drive in under it; its posts are solid.

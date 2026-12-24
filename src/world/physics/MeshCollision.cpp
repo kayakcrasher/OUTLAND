@@ -1,4 +1,16 @@
+#ifdef OUTLAND_WORKSHOP
+#include "outland/game/workshop/Shop.hpp"
+#endif
+#ifdef OUTLAND_LUMA_PORT
+#include "outland/game/luma-port/Terminal.hpp"
+#endif
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
+#endif
 #include "outland/world/physics/MeshCollision.hpp"
+#ifdef OUTLAND_BANKA
+#include "outland/game/banka/Bank.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cctype>
@@ -6,6 +18,12 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#ifdef OUTLAND_HOMESTEAD
+#include "outland/world/homestead/Homes.hpp"
+#endif
+#ifdef OUTLAND_SKYLINE
+#include "outland/world/skyline/Towers.hpp"
+#endif
 #include <memory>
 #include <unordered_map>
 
@@ -339,7 +357,11 @@ bool load_collision_mesh(const std::string& path, CollisionMesh& mesh, std::stri
     }
     if (raw.empty()) { error = "no triangles"; return false; }
     // Same ground-centring as ModelCache (bounds of every loaded vertex).
-    const Vector3 offset{-(lo.x + hi.x) * .5F, -lo.y, -(lo.z + hi.z) * .5F};
+    Vector3 offset{-(lo.x + hi.x) * .5F, -lo.y, -(lo.z + hi.z) * .5F};
+#ifdef OUTLAND_BANKA
+    // Align the bank's basement to the street anchor used by the renderer.
+    if(path.ends_with(game::banka::full)) offset.y-=game::banka::depth;
+#endif
     // Wall pieces (one storey) lose their glass. Tall prebuilt facades are hollow shells with no
     // floors inside, so they keep their glass and painted interiors and act as solid cover.
     const bool building_scale = hi.y - lo.y > 1.5F && hi.y - lo.y <= 4.5F;
@@ -480,6 +502,32 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_BANKA
+    if(model_path==game::banka::bank) return get(game::banka::full);
+#endif
+#ifdef OUTLAND_POLICE_HQ
+    if (model_path == "assets/verda/city/civic/police_hq.glb")
+        return get("assets/police-hq/cefejo.glb");
+#endif
+#ifdef OUTLAND_STELA
+    if (model_path=="assets/verda/city/towers/stela_turo.glb")
+        return get("assets/stela-distance/stela_turo.glb");
+#endif
+#ifdef OUTLAND_WORKSHOP
+    if(game::workshop::replaces(model_path)) return get(game::workshop::model);
+#endif
+#ifdef OUTLAND_HOMESTEAD
+    if (const auto* home = homestead::model(model_path)) return get(*home);
+#endif
+#ifdef OUTLAND_SKYLINE
+    if (const auto* tower = skyline::model(model_path)) return get(*tower);
+#endif
+#ifdef OUTLAND_LUMA_PORT
+    if (model_path==game::luma::crane_id) return get(game::luma::crane_model);
+#endif
+#ifdef OUTLAND_TRANSPORTO
+    if (model_path==world::motor::depot_model) return get(game::transporto::building);
+#endif
     if (model_path.empty()) return nullptr;
     auto& lib = library();
     if (const auto found = lib.meshes.find(model_path); found != lib.meshes.end()) return found->second.get();

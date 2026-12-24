@@ -57,3 +57,13 @@ Verda is divided into five major regions.
 See [[Regions of Verda]].
 
 - [[History of Verda|History-of-Verda]]
+
+## Founding mission
+
+The classified mission of 1946
+sought a synthesis of American
+and Soviet systems.
+
+See [[The Founding Experiment|La-Eksperimento]].
+
+- [[Timeline of Verda|Timeline-of-Verda]]

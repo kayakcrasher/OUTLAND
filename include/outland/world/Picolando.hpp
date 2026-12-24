@@ -24,6 +24,11 @@
 namespace outland::world::picolando {
 
 inline constexpr const char* model = "assets/verda/city/civic/pizzeria.glb";
+// The front laid before each (same origin and yaw): the sidewalk along the shop, the walkway to the
+// door and the lay-by, paved (no grass grows on it: FoliageSystem).
+inline constexpr const char* forecourt = "assets/verda/city/civic/pizzeria_forecourt.glb";
+// Its paving in the model's frame: x within +-forecourt_half_x, z from forecourt_z0 to forecourt_z1.
+inline constexpr float forecourt_half_x = 8.6F, forecourt_z0 = -11.4F, forecourt_z1 = -4.4F;
 // The model's bounds' centre (its local z: the awnings reach further forward than the back wall):
 // where the kit stores it, against its design origin.
 inline constexpr float centre_z = -.47F;
@@ -32,6 +37,10 @@ inline constexpr float centre_z = -.47F;
 // out to the street (x; their centres at bay_z).
 inline constexpr Vector2 door{0, -3.3F};
 inline constexpr Vector2 counter{-1.0F, -1.2F};   // in front of the counter, where you talk to them
+// The front room the customers have (the life place: its centre's z, and its size), between the
+// front wall and the counter.
+inline constexpr float dining_z = -2.0F;   // (behind the little tables by the windows)
+inline constexpr Vector3 dining_size{11.0F, 4.2F, 3.8F};
 inline constexpr float pickup_z = -10.0F;
 inline constexpr float bay_z = -8.4F;
 inline constexpr std::array<float, 3> bays{-4.6F, 2.5F, 5.1F};

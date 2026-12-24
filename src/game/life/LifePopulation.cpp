@@ -1,8 +1,16 @@
+#ifdef OUTLAND_HIGHLANDS
+#include "outland/world/highlands/Tracks.hpp"
+#endif
+#ifdef OUTLAND_FORA_HAVENO
+#include "outland/game/fora_haveno/Families.hpp"
+#include "outland/world/fora_haveno/Town.hpp"
+#endif
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/life/WalkingMan.hpp"
 #include "outland/characters/CharacterRegistry.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/MountainRoad.hpp"
+#include "outland/world/Picolando.hpp"
 #include "outland/world/SovagejoCounty.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
@@ -108,6 +116,16 @@ std::size_t nearest_town(const std::vector<world::Settlement>& settlements,Vecto
     // ...and its country round about, Fajrejo too (world::county).
     if(world::terrain::TerrainHeight::coastal_layout() && (world::mountain::near(position.x,position.z,40) || world::county::near(position.x,position.z,25)))
         for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#ifdef OUTLAND_FORA_HAVENO
+    // The far harbour's own, though its road is the highlands' (world::fora_haveno).
+    if(world::terrain::TerrainHeight::coastal_layout() && world::fora_haveno::near(position.x,position.z,8))
+        for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id==world::fora_haveno::id) return t;
+#endif
+#ifdef OUTLAND_HIGHLANDS
+    // ...and the highlands past them (world::highlands).
+    if(world::terrain::TerrainHeight::coastal_layout() && world::highlands::near(position.x,position.z,25))
+        for(std::size_t t=0;t<settlements.size();++t) if(settlements[t].id=="ferarbaro_sovagejo") return t;
+#endif
     std::size_t home_town=0;float best=std::numeric_limits<float>::max();
     for(std::size_t t=0;t<settlements.size();++t) {
         const float d=flat_distance(position,settlements[t].center);
@@ -182,16 +200,33 @@ void build_places(Island& island,const world::VerdaRegion& region) {
             if(retagged || marker.purpose==world::BuildingPurpose::Vacant) continue;
             Place place;place.id=marker.id;place.building_id=marker.id;place.settlement=static_cast<int>(s);
             // A marker just inside a model building (an Armilejo gun shop, say) notes that building's
-            // id, so what kind of shop it is can be told from the model (game::economy).
+            // id, so what kind of shop it is can be told from the model (game::economy). The
+            // smallest model round it is the building (not the quay or the pavement it stands on).
+            float smallest=std::numeric_limits<float>::max();
             for(const auto& model:owner.assets) {
-                if(model.model_path.find("/city/")==std::string::npos || !model.vehicle.definition.empty()) continue;
+                if((model.model_path.find("/city/")==std::string::npos && model.model_path.find("assets/arcade/")==std::string::npos) ||
+                   !model.vehicle.definition.empty()) continue;   // (and Market Street's shops, assets/arcade/)
                 const float a=model.rotation_y*DEG2RAD,dx=marker.position.x-model.position.x,dz=marker.position.z-model.position.z;
                 const float lx=dx*std::cos(a)-dz*std::sin(a),lz=dx*std::sin(a)+dz*std::cos(a);
-                if(std::abs(lx)<=model.size.x/2 && std::abs(lz)<=model.size.z/2) {place.model_id=model.id;break;}
+                if(std::abs(lx)<=model.size.x/2 && std::abs(lz)<=model.size.z/2 && model.size.x*model.size.z<smallest) {
+                    place.model_id=model.id;smallest=model.size.x*model.size.z;
+                }
             }
             place.interior=marker.position;place.building_yaw=marker.rotation_y;place.building_size={3,3,3};
             place.door=door_position(marker.position,{0,0,0},marker.rotation_y,2.0F);
             place.kind=kind_of(marker.purpose);
+#ifdef OUTLAND_FORA_HAVENO
+            if(marker.id==world::fora_haveno::lighthouse_post) place.kind=PlaceKind::Lighthouse;
+#endif
+            // Picolando: the marker is just inside the door, but the place is the whole front room
+            // (11.5 x 4 m between the door and the counter) - eaters sit about it, not on the mat.
+            for(const auto& model:owner.assets) {
+                if(model.id!=place.model_id || !model.model_path.ends_with("civic/pizzeria.glb")) continue;
+                const float a=marker.rotation_y*DEG2RAD,in=world::picolando::dining_z-world::picolando::door.y;
+                place.interior={marker.position.x+std::sin(a)*in,marker.position.y,marker.position.z+std::cos(a)*in};
+                place.building_size=world::picolando::dining_size;
+                break;
+            }
             // The marker in Registaro de Verda's hall: the whole hall (24 x 22 m behind the portico)
             // is the workplace, and the island's parliament keeps a full house.
             for(const auto& seat:owner.assets) {
@@ -275,6 +310,10 @@ std::vector<Block> day_plan(const Resident& r,Weekday day,int jitter) {
     const auto rest_saturday=[&]{plan={{0,A::Sleep},{510,A::Home},{600,A::Shopping},{690,A::Home},{840,A::Visit},{1050,A::Home},{1170,evening},{1410,A::Sleep}};};
     const auto rest_sunday=[&]{plan={{0,A::Sleep},{480,A::Home},{570,r.churchgoer ? A::Worship : A::Home},{690,A::Visit},{900,A::Stroll},{1020,A::Home},{1320,A::Sleep}};};
     switch(r.occupation) {
+#ifdef OUTLAND_FORA_HAVENO
+        case Occupation::LighthouseKeeper:plan=fora_haveno::watch(r,day);break;
+        case Occupation::TowboatHand:
+#endif
         case Occupation::Dockworker:
             if(weekday) plan={{0,A::Sleep},{270,A::Home},{330,A::Work},{660,A::Lunch},{705,A::Work},{870,evening},{1020,A::Home},{1260,A::Sleep}};
             else if(saturday) plan={{0,A::Sleep},{300,A::Home},{360,A::Work},{720,evening},{900,A::Home},{1080,A::Visit},{1260,A::Home},{1380,A::Sleep}};
@@ -394,7 +433,16 @@ const characters::CharacterDefinition* choose_model(const characters::CharacterR
     std::vector<const characters::CharacterDefinition*> matches;
     for(const auto& asset:registry.assets()) if(asset.role=="npc" && asset.category==category) matches.push_back(&asset);
     if(matches.empty()) for(const auto& asset:registry.assets()) if(asset.role=="npc" && asset.pool==characters::CharacterPool::Civilian) matches.push_back(&asset);
-    return matches.empty() ? nullptr : matches[random.next()%matches.size()];
+    if(matches.empty()) return nullptr;
+    // A body the pack shipped without its skin draws plain white (a ghost on the platforms, in the
+    // pubs; BUG-017): never a resident. Its pick passes to the next one in the list, with no extra
+    // draw, so every other resident keeps the same body and name.
+    const std::size_t pick=random.next()%matches.size();
+    for(std::size_t k=0;k<matches.size();++k) {
+        const auto* model=matches[(pick+k)%matches.size()];
+        if(!model->skinless) return model;
+    }
+    return nullptr;
 }
 }
 
@@ -423,11 +471,12 @@ void assign_cars(Island& island,const world::VerdaRegion& region) {
         for(const auto& marker:town.gameplay_markers)
             if(marker.type==world::GameplayMarkerType::VehicleSpawn && marker.enabled && marker.id.find("_donor_")==std::string::npos && marker.id.find("_forsale_")==std::string::npos && marker.id.find("_garage_")==std::string::npos && marker.id.find("vehicle_spawn_bus_")==std::string::npos &&
                marker.id.find("vehicle_spawn_police_")==std::string::npos && marker.id.find("vehicle_spawn_ambulance_")==std::string::npos &&
-               marker.id.find("vehicle_spawn_pizza_")==std::string::npos &&
-               marker.id!=WalkingMan::car_marker) // donors never run, the car lot's are for sale; buses are the line's, patrol cars and ambulances the services', Picolando's cars the pizzerias', Paul Acosta's car his
+               marker.id.find("vehicle_spawn_pizza_")==std::string::npos && marker.id.find("vehicle_spawn_semi_")==std::string::npos &&
+               marker.id!=WalkingMan::car_marker) // donors never run, the car lot's are for sale; buses are the line's, patrol cars and ambulances the services', Picolando's cars the pizzerias', Paul Acosta's car his;
+                                                  // the big rigs are Verda Transporto's, the brotherhood's and the freight runs' (a trucker sent to drive one isn't stealing it)
                 parked.push_back({"vehicle_marker_"+town.id+"_"+marker.id,-1,-1,marker.position,marker.rotation_y});
         for(const auto& asset:town.assets)
-            if(!asset.vehicle.definition.empty() && asset.vehicle.marker.empty() && asset.vehicle.enabled && !asset.vehicle.destroyed)
+            if(!asset.vehicle.definition.empty() && asset.vehicle.definition!="semi" && asset.vehicle.marker.empty() && asset.vehicle.enabled && !asset.vehicle.destroyed)
                 parked.push_back({asset.id,-1,-1,asset.vehicle.home,asset.vehicle.home_yaw});
     }
     std::sort(parked.begin(),parked.end(),[](const Car& a,const Car& b){return a.vehicle<b.vehicle;});
@@ -456,6 +505,18 @@ void assign_cars(Island& island,const world::VerdaRegion& region) {
     }
 }
 
+std::vector<std::string> given_names() {
+    std::vector<std::string> names(std::begin(male_names),std::end(male_names));
+    names.insert(names.end(),std::begin(female_names),std::end(female_names));
+    std::sort(names.begin(),names.end());
+    return names;
+}
+std::vector<std::string> surnames() {
+    std::vector<std::string> names(std::begin(family_names),std::end(family_names));
+    std::sort(names.begin(),names.end());
+    return names;
+}
+
 Island build_island(const world::VerdaRegion& region,const characters::CharacterRegistry* registry,PopulationOptions options) {
     Island island;
     build_places(island,region);
@@ -471,11 +532,42 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         const int stated=settlements[s].survivors;
         const int target=std::max(1,static_cast<int>(std::lround((stated>0 ? std::min(stated,capacity) : capacity)*density)));
         int remaining=target;
+#ifdef OUTLAND_FORA_HAVENO
+        // (Shared out evenly: rounded house by house, the last would be left with all the odd ones.
+        // The town's two families are as many as they are, and the rest share what is left.)
+        const bool even=settlements[s].id==world::fora_haveno::id;
+        int room=0,others=target,given=0;
+        std::string trade,keepers;   // their two names, never the same one
+        if(even) for(const int h:homes) if(const int n=fora_haveno::household(island.places[static_cast<std::size_t>(h)].building_id)) {
+            others=std::max(0,others-n);capacity-=island.places[static_cast<std::size_t>(h)].home_capacity;
+        }
+#endif
         for(std::size_t h=0;h<homes.size() && remaining>0;++h) {
             const auto& home=island.places[static_cast<std::size_t>(homes[h])];
-            const int share=h+1==homes.size() ? remaining :
+            int share=h+1==homes.size() ? remaining :
                 std::clamp(static_cast<int>(std::lround(static_cast<float>(target)*home.home_capacity/capacity)),1,remaining);
-            const std::string family=pick(family_names,random);
+#ifdef OUTLAND_FORA_HAVENO
+            if(even) {
+                share=fora_haveno::household(home.building_id);
+                if(!share) {
+                    room+=home.home_capacity;
+                    share=std::max(1,static_cast<int>(std::lround(static_cast<float>(others)*room/std::max(1,capacity)))-given);
+                    given+=share;
+                }
+            }
+#endif
+            std::string family=pick(family_names,random);
+#ifdef OUTLAND_FORA_HAVENO
+            if(even && fora_haveno::trade(home.building_id)) {
+                while(trade.empty() && family==keepers) family=pick(family_names,random);
+                if(trade.empty()) trade=family;
+                family=trade;
+            }
+            if(even && fora_haveno::keepers(home.building_id)) {
+                while(family==trade) family=pick(family_names,random);
+                keepers=family;
+            }
+#endif
             std::vector<int> members;
             for(int m=0;m<share;++m) {
                 Resident resident;resident.id=static_cast<int>(island.residents.size());
@@ -502,8 +594,14 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         employed[static_cast<std::size_t>(id)]=taken[slot]=true;
         worker.occupation=slots[slot].occupation;worker.work=slots[slot].place;
     };
+#ifdef OUTLAND_FORA_HAVENO
+    // The far harbour's two families work together, and nobody else has a post with them.
+    for(std::size_t i=0;i<slots.size();++i) if(fora_haveno::post(island.places[static_cast<std::size_t>(slots[i].place)].building_id)) taken[i]=true;
+    for(const int id:fora_haveno::settle(island)) employed[static_cast<std::size_t>(id)]=true;
+#endif
     // Essential posts (pastor, police, publican, shopkeeper, doctor) go to the nearest resident.
     for(std::size_t i=0;i<slots.size() && priority(slots[i].occupation)<=4;++i) {
+        if(taken[i]) continue;
         int best=-1;float best_distance=std::numeric_limits<float>::max();
         for(const auto& resident:island.residents) {
             if(employed[static_cast<std::size_t>(resident.id)] || resident.occupation==Occupation::Retired) continue;
@@ -539,6 +637,10 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
             if(taken[i]) continue;
             const auto& place=island.places[static_cast<std::size_t>(slots[i].place)];
             if(commute && place.settlement==resident.settlement) continue;
+#ifdef OUTLAND_FORA_HAVENO
+            // (Nobody crosses the island to work at the end of a dirt road: the far harbour's own do.)
+            if(place.settlement!=resident.settlement && place.settlement>=0 && settlements[static_cast<std::size_t>(place.settlement)].id==world::fora_haveno::id) continue;
+#endif
             const float d=flat_distance(home_door(resident),place.door);
             if(commute && d<350) continue;   // another town is a drive away, not next door
             if(d<best_distance) {best_distance=d;best=static_cast<int>(i);}
@@ -572,7 +674,7 @@ Island build_island(const world::VerdaRegion& region,const characters::Character
         }
         // Nights of their own: night shifts at the works, the docks and the hospital; a few who
         // cruise the roads (if they have a car - see below), party at the weekend or go round the pubs.
-        if(r.faction==Faction::None && r.occupation!=Occupation::Pastor && r.occupation!=Occupation::Retired) {
+        if(r.faction==Faction::None && r.occupation!=Occupation::Pastor && r.occupation!=Occupation::Retired && r.occupation!=Occupation::LighthouseKeeper) {
             const bool shifts=r.occupation==Occupation::FactoryWorker || r.occupation==Occupation::Dockworker || r.occupation==Occupation::Doctor;
             const float roll=random.unit();
             if(shifts && roll<.18F) r.lifestyle=Lifestyle::NightShift;

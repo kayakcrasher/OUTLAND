@@ -41,6 +41,9 @@ struct EngineProfile {
     float muffler{900};       // Hz: where the muffler starts taking the edge off
     float squeal_hz{1120};    // the note its tyres sing sliding (bigger, heavier tyres lower)
     bool jake{false};         // an engine (compression-release) brake: barks on the overrun
+#ifdef OUTLAND_RIGSOUND
+    bool tractor{false};
+#endif
     bool air_brakes{false};   // sighs when it comes to a stop
 };
 
@@ -149,6 +152,16 @@ private:
     std::array<double, 4> read_{};           // where each loop is playing
     std::array<float, 4> hold_{};            // each loop's share of the sound (0..1, gliding)
     int lead_{-1};                           // the loop leading (-1: none yet)
+    // Above its own rate a loop is not sped up (its tone would rise with it, a chipmunk's engine):
+    // it is replayed a firing at a time (each its own recorded firing, a smooth window two firings
+    // wide round it), the firings started at the engine's own rate - one clock for every loop, so
+    // two loops handing over fire together. Below its rate it plays slower, as before.
+    struct Grain { double centre{0}; float at{0}, half{0}; bool on{false}; };
+    std::array<std::array<Grain, 10>, 4> grains_{};
+    std::array<float, 4> period_{};          // each loop's samples a firing (whole firings to the loop)
+    double grain_clock_{0};                  // firings due: a new one starts each time it passes 1
+    std::array<float, 4> loop_rms_{};        // each loop's own level
+    std::array<float, 4> grain_power_{};     // and its firings' as replayed (gliding): held to it
     // The road (game::vehicles road noise): the tyres' roar, the wind, the joints in the tarmac,
     // the grit off the road; and a slide's squeal (two tyres singing a little apart).
     Band tread_, carcass_, gust_, grit_band_, thump_band_, scrub_;

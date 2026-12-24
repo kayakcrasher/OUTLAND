@@ -1,3 +1,4 @@
+#include "outland/characters/SeatFit.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/assets/RaylibContract.hpp"
 #include "outland/characters/CharacterRenderer.hpp"
@@ -54,7 +55,7 @@ bool CharacterRenderer::prepare(const CharacterDefinition& definition,Model& mod
     return true;
 }
 void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float scale,const AnimationController* animation,
-                             const BodyPose& body,HeldGun* held) {
+                             const BodyPose& body,HeldGun* held,Vector2 cabin) {
     if(held) *held={};
     const auto* asset=registry_.find(id);
     if (!asset || asset->pool==CharacterPool::Arms || failed_.contains(id) ||
@@ -75,7 +76,16 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
     const auto clips=models_.animations(model);
     const auto sample=animation ? animation->sample(*model,clips) : AnimationSample{};
     bool posed=false;
-    if(animation && sample.fallback) {
+    const bool swimming=body.play==BodyPlay::Swim || body.play==BodyPlay::Tread;
+    if(animation && (
+#ifdef OUTLAND_STREETSCAPE
+        body.hold==BodyHold::Parcel || body.play==BodyPlay::OpenDoor ||
+        body.play==BodyPlay::EnterCar || body.play==BodyPlay::Climb ||
+#endif
+#ifdef OUTLAND_STAIRS
+        body.steps.active ||
+#endif
+        swimming || sample.fallback || (body.seated && !body.lap))) {
         auto space=skin_spaces_.find(path);
         if(space==skin_spaces_.end()) {
             Matrix skin=MatrixIdentity();
@@ -95,7 +105,7 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
         auto last=last_pose_.find(model);
         if(!held && last!=last_pose_.end() && same_pose(last->second,key)) posed=true;
         else {
-            posed=gait_.apply(*model,animation->action(),animation->gait_cycle(),animation->ground_speed(),asset->facing_degrees,skin,
+            posed=gait_.apply(*model,body.seated ? AnimationAction::Idle : animation->action(),animation->gait_cycle(),animation->ground_speed(),asset->facing_degrees,skin,
                 body,static_cast<float>(animation->elapsed()),metres);
             if(posed) last_pose_[model]=key; else last_pose_.erase(model);
         }
@@ -112,6 +122,13 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
     }
     if(!posed) {posed=AnimationController::apply_sample(*model,clips,sample,models_.posed(model));last_pose_.erase(model);}
     models_.mark_posed(model,posed);
+    if(body.seated && cabin.y>cabin.x) {
+        const auto before=feet;
+        const float original=scale;
+        fit_seated_model(*model,cabin,feet.y,scale);
+        if(held && held->hat)
+            held->crown=Vector3Add(feet,Vector3Scale(Vector3Subtract(held->crown,before),scale/original));
+    }
     // An outfit: the same body in other clothes (its texture swapped in for this draw only).
     std::vector<unsigned int> own;
     if(body.outfit) for(int i=0;i<model->materialCount;++i) {
@@ -122,11 +139,11 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
     DrawModelEx(*model,feet,{0,1,0},yaw+asset->facing_degrees,{scale,scale,scale},WHITE);
     for(std::size_t i=0;i<own.size();++i) model->materials[i].maps[MATERIAL_MAP_ALBEDO].texture.id=own[i];
 }
-HeldGun CharacterRenderer::draw_player(Vector3 feet,float yaw,const BodyPose& body) {
+HeldGun CharacterRenderer::draw_player(Vector3 feet,float yaw,const BodyPose& body,Vector2 cabin) {
     HeldGun held;
     const auto* asset=player_id_.empty() ? nullptr : registry_.find(player_id_);
     if (!asset) asset=registry_.player();
-    if (asset) draw(asset->id,feet,yaw*RAD2DEG,1,&player_animation_,body,&held);
+    if (asset) draw(asset->id,feet,yaw*RAD2DEG,1,&player_animation_,body,&held,cabin);
     return held;
 }
 void CharacterRenderer::draw_npcs(const NpcSystem& npcs,Vector3 camera,const engine::ViewFrustum* view,const Dress& dress,const Armed& armed) {

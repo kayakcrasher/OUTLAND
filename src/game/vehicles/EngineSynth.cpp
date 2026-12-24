@@ -1,4 +1,7 @@
 #include "outland/game/vehicles/EngineSynth.hpp"
+#ifdef OUTLAND_RIGSOUND
+#include "outland/game/rigsound/Diesel.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -7,6 +10,9 @@ namespace outland::game::vehicles {
 
 EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     EngineProfile p;   // a small four (the hatchback)
+#ifdef OUTLAND_RIGSOUND
+    p.tractor = d == "semi";
+#endif
     p.pipe = 2.4F; p.muffler = 800;
     if (d == "sedan") { p.cylinders = 6; p.idle = 700; p.redline = 6200; p.body_hz = 95; p.rasp = .35F; p.gain = .9F; p.pipe = 3.0F; p.muffler = 750; }
     else if (d == "wagon") { p.idle = 800; p.redline = 6000; p.body_hz = 105; p.rasp = .4F; p.gain = .85F; p.pipe = 2.8F; p.muffler = 750; }
@@ -23,6 +29,10 @@ EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     else if (d == "sxs") { p.cylinders = 2; p.idle = 1200; p.redline = 7500; p.cvt = true; p.body_hz = 120; p.rasp = .8F; p.gain = .9F; p.pipe = 1.4F; p.muffler = 1400; }
     // The big rig's straight six breathes out of tall stacks; the bus's out of a long pipe under it.
     else if (d == "semi") { p.cylinders = 6; p.diesel = true; p.idle = 600; p.redline = 2100; p.gears = 10; p.body_hz = 52; p.rasp = .2F; p.turbo = .6F; p.gain = 1.8F; p.pipe = 5.0F; p.muffler = 650; p.jake = true; p.air_brakes = true; }
+    // The boats: the dinghy's outboard buzzes (a small two-stroke twin, no gears: the revs follow
+    // the throttle); the trawler's diesel thuds along slow and deep.
+    else if (d == "boat_dinghy") { p.cylinders = 2; p.idle = 1000; p.redline = 5800; p.gears = 1; p.cvt = true; p.body_hz = 140; p.rasp = .7F; p.gain = .9F; p.pipe = 1.0F; p.muffler = 1800; }
+    else if (d == "boat_trawler") { p.cylinders = 6; p.diesel = true; p.idle = 550; p.redline = 1800; p.gears = 1; p.cvt = true; p.body_hz = 48; p.rasp = .2F; p.turbo = .3F; p.gain = 1.4F; p.pipe = 4.0F; p.muffler = 500; }
     else if (d == "bus") { p.cylinders = 6; p.diesel = true; p.idle = 600; p.redline = 2400; p.gears = 6; p.body_hz = 58; p.rasp = .2F; p.turbo = .45F; p.gain = 1.5F; p.pipe = 4.0F; p.muffler = 550; p.air_brakes = true; }
     // The workshop's engines (game::autos::engines): a tune sharpens it; a big block is a V8;
     // turbos whistle, the supercharger whines; the racing engine revs out; bigger diesels pull
@@ -36,6 +46,11 @@ EngineProfile engine_profile(std::string_view d, int engine, int exhaust) {
     case 6: p.turbo = std::max(p.turbo, .55F); p.body_hz *= .92F; break;
     case 7: p.turbo = std::max(p.turbo, .85F); p.body_hz *= .88F; p.gain *= 1.1F; break;
     case 8: p.turbo = 1; p.body_hz *= .82F; p.gain *= 1.2F; break;
+#ifdef OUTLAND_WORKSHOP
+    case 9: p.cylinders=4; p.body_hz*=.9F; p.rasp=.48F; break;
+    case 10: p.turbo=.94F; p.redline+=850; p.rasp=.65F; break;
+    case 11: p.turbo=.72F; p.body_hz*=.89F; p.gain*=1.06F; break;
+#endif
     default: break;
     }
     // Exhausts (game::autos::exhausts): louder and deeper; straight pipes crackle.
@@ -103,10 +118,22 @@ float Gearbox::gear_rpm(int k, float speed, const EngineProfile& p) {
     // Gear k tops out at (k/n)^0.7 of top speed at 92% of the redline. A petrol engine's top
     // gears are overdrives: tall, so it cruises at top speed near 60% of the redline, not
     // screaming at 92% (a big rig's diesel keeps close ratios and runs near its governed speed).
+#ifdef OUTLAND_RIGSOUND
+    if (p.tractor) return rigsound::rpm(k, speed, p.redline);
+#endif
     const bool governed = p.diesel && p.redline < 3000;
     const float share = static_cast<float>(k) / static_cast<float>(std::max(1, p.gears));
     const float top = std::pow(share, .7F) * (governed ? 1.0F : 1 + .5F * std::pow(share, 4.0F));
     return p.redline * .92F * speed / top;
+}
+
+// Keep the tractor above lugging speed while slowing down, so the engine
+// brake has revs to work with. Use the same schedule for rolling starts.
+static std::array<float, 2> shift_points(const EngineProfile& p, float gas) {
+#ifdef OUTLAND_RIGSOUND
+    if (p.tractor) return {p.redline * (.74F + .14F * gas), p.redline * (.50F + .05F * gas)};
+#endif
+    return {p.redline * (.36F + .52F * gas), p.redline * (.24F + .16F * gas)};
 }
 
 void Gearbox::match(float speed, float throttle, const EngineProfile& p) {
@@ -114,7 +141,7 @@ void Gearbox::match(float speed, float throttle, const EngineProfile& p) {
     speed = std::clamp(std::abs(speed), 0.0F, 1.2F);
     gas_ = std::clamp(throttle, 0.0F, 1.0F);
     if (!p.cvt) {
-        const float up = p.redline * (.36F + .52F * gas_), down = p.redline * (.24F + .16F * gas_);
+        const auto [up, down] = shift_points(p, gas_);
         while (gear_ < p.gears && gear_rpm(gear_, speed, p) > up && gear_rpm(gear_ + 1, speed, p) > down + p.redline * .04F) ++gear_;
     }
     rpm_ = p.idle;
@@ -137,8 +164,8 @@ float Gearbox::update(float dt, float speed, float throttle, const EngineProfile
         if (gas_ < 0) gas_ = gas;
         gas_ += (gas - gas_) * (1 - std::exp(-dt / (gas > gas_ ? .35F : .9F)));
         if (shift_ <= 0) {
-            // Gently, it changes up early (about 40% of the redline); floored, late (88%).
-            const float up = p.redline * (.36F + .52F * gas_), down = p.redline * (.24F + .16F * gas_);
+            // A steady light pedal shifts earlier than full throttle.
+            const auto [up, down] = shift_points(p, gas_);
             // Up only into a gear it would stay in, and (once settled in a gear) not again for a
             // moment - unless the revs are running into the limiter or falling past a stall.
             const bool settled = settle_ <= 0;
@@ -205,6 +232,18 @@ void EngineSynth::set_loops(const std::vector<const EngineLoop*>& loops) {
     for (const auto* loop : loops)
         if (loop && loop->pcm.size() > 4 && loop->hz > 0 && loops_.size() < read_.size()) loops_.push_back(loop);
     read_.fill(0);
+    for (std::size_t i = 0; i < loops_.size(); ++i) {
+        // (tools/make_engine_loops.py trims each loop to a whole number of firings.)
+        const double size = static_cast<double>(loops_[i]->pcm.size());
+        const double firings = std::max(1.0, std::round(size * loops_[i]->hz / rate_));
+        period_[i] = static_cast<float>(size / firings);
+        double power = 0;
+        for (const float v : loops_[i]->pcm) power += static_cast<double>(v) * v;
+        loop_rms_[i] = static_cast<float>(std::sqrt(power / size));
+        grain_power_[i] = loop_rms_[i] * loop_rms_[i];
+    }
+    for (auto& loop : grains_) for (auto& grain : loop) grain.on = false;
+    grain_clock_ = 1;
     lead_ = -1;
     fade_in_ = 0;   // a new engine comes in over a few milliseconds, not with a click
     carry_ = last_out_;
@@ -354,7 +393,10 @@ void EngineSynth::render_block(float* out, int frames) {
     last_load_ = load;
     // The engine brake: off the gas at speed, the rig's jake barks (harder on the brakes).
     const bool barking = p.jake && params_.running && load < .08F && rpm > p.idle * 1.25F && speed > 3;
-    const float jake_target = barking ? std::clamp(.65F + .35F * params_.brake, 0.0F, 1.0F) : 0.0F;
+    float jake_target = barking ? std::clamp(.65F + .35F * params_.brake, 0.0F, 1.0F) : 0.0F;
+#ifdef OUTLAND_RIGSOUND
+    if (p.tractor && barking) jake_target = rigsound::compression(rpm, p.idle, params_.brake);
+#endif
     // Air brakes: rolling, then stopped on the brakes - the sigh as they set.
     if (p.air_brakes) {
         if (speed > 2) held_ = 1;
@@ -380,11 +422,12 @@ void EngineSynth::render_block(float* out, int frames) {
     // Two recordings held together at the same pitch drift in and out of step with each other
     // (their lengths differ), and the sum swells and hollows several times a second: choppy.
     std::array<float, 4> weight{}, speed_of{}, soft{};
-    float tone_cut = 0;
+    float tone_cut = 0, hz = 0;
     if (!loops_.empty()) {
         const float idle = std::max(1.0F, p.idle);
+        // In step with the revs (the firing rate), from an idle held near the lowest loop's own rate.
         const float q0 = std::clamp(idle / 120 * static_cast<float>(n) / loops_[0]->hz, .7F, 1.3F);
-        const float hz = loops_[0]->hz * q0 * std::pow(std::max(rpm, idle * .5F) / idle, .75F);
+        hz = loops_[0]->hz * q0 * std::max(rpm, idle * .5F) / idle;
         const auto last = loops_.size() - 1;
         // Where the pitch sits among the recordings' own rates (2.5: half way from the third to the fourth).
         float along = hz >= loops_[last]->hz ? static_cast<float>(last) : 0.0F;
@@ -407,14 +450,20 @@ void EngineSynth::render_block(float* out, int frames) {
             weight[i] = std::sin(hold_[i] * std::numbers::pi_v<float> / 2);
         }
         for (std::size_t i = 0; i < loops_.size(); ++i) {
-            speed_of[i] = hz / loops_[i]->hz;
+            // Slower than recorded: played slower. Faster: the firings come quicker, each read a
+            // little faster too (a touch brighter as the revs climb, as an engine gets), the rest
+            // made up by starting them sooner.
+            const float ratio = hz / loops_[i]->hz;
+            speed_of[i] = ratio <= 1 ? ratio : std::pow(ratio, .3F);
             soft[i] = std::clamp((speed_of[i] - 1.15F) / 1.1F, 0.0F, 1.0F);
         }
         // Off the throttle it's dull; on it, it opens up (more again through a sport exhaust).
         tone_cut = 1 - std::exp(-2 * std::numbers::pi_v<float> * std::min(rate_ * .45F, 650 * (1 + 2.2F * load) * (1 + rev)) / rate_);
     }
     const float bright = std::min(1.0F, .4F + .6F * load + through);
-    const float level = (.42F + .58F * load) * (1 - .4F * overrun_);
+    // Louder as it revs, the more so pulling (the recordings are levelled flat: as they were, the
+    // engine was as loud idling as at the redline).
+    const float level = (.42F + .58F * load) * (1 - .4F * overrun_) * (1 + 1.5F * rev * rev * (.35F + .65F * load));
     const bool chop = params_.limiter && (firings_ / static_cast<std::uint64_t>(n)) % 3 == 0;
     for (int s = 0; s < frames; ++s) {
         if (retune_-- <= 0) {
@@ -492,7 +541,15 @@ void EngineSynth::render_block(float* out, int frames) {
         const float clat = crack_.run(clatter_ * noise()) * 2.2F;
         // Turbo: spools with load and revs; whistles as it spins; blows off when the throttle lifts.
         spool_ += (load * rev - spool_) * spool_rate;
-        whistle_ += (1800 + 5600 * spool_) / rate_;
+        float whistle_hz = 1800 + 5600 * spool_;
+#ifdef OUTLAND_RIGSOUND
+        if (p.tractor) {
+            // A diesel turbine winds down through shifts without a petrol blow-off valve.
+            blow_ = 0;
+            whistle_hz = 650 + 1850 * spool_;
+        }
+#endif
+        whistle_ += whistle_hz / rate_;
         whistle_ -= std::floor(whistle_);
         const float turbo = p.turbo * (std::sin(whistle_ * 2 * std::numbers::pi_v<float>) * spool_ * spool_ * .07F + hiss_.run(noise()) * blow_ * .6F);
         blow_ *= blow_fall;
@@ -508,23 +565,69 @@ void EngineSynth::render_block(float* out, int frames) {
             engine = (dc_out_ * 1.1F + body * .5F + intake_ * .6F + rasp * .6F + clat * .7F) * gain_ * p.gain + (turbo + whine) * gain_;
         } else {
             float recorded = 0;
+            // The firing clock: when it comes round, each loop above its own rate starts a firing.
+            const float power_glide = 1 / (rate_ * .12F);
+            grain_clock_ += static_cast<double>(hz) / rate_;
+            const bool fire = grain_clock_ >= 1;
+            if (fire) grain_clock_ -= std::floor(grain_clock_);
             for (std::size_t i = 0; i < loops_.size(); ++i) {
                 const auto& pcm = loops_[i]->pcm;
-                if (weight[i] > 0) {
-                    float x = loop_at(pcm, read_[i]);
-                    if (soft[i] > 0 && loops_[i]->soft.size() == pcm.size()) x += (loop_at(loops_[i]->soft, read_[i]) - x) * soft[i];
-                    recorded += weight[i] * x;
+                const bool has_soft = soft[i] > 0 && loops_[i]->soft.size() == pcm.size();
+                const auto sample = [&](double at) {
+                    float x = loop_at(pcm, at);
+                    if (has_soft) x += (loop_at(loops_[i]->soft, at) - x) * soft[i];
+                    return x;
+                };
+                const double size = static_cast<double>(pcm.size());
+                const float ratio = hz / loops_[i]->hz;
+                auto& grains = grains_[i];
+                if (weight[i] > 0 && ratio > 1) {
+                    // A new firing: the recorded one nearest where the loop has got to, in a smooth
+                    // window two firings wide (as read), its level shared with the others it overlaps.
+                    if (fire) {
+                        const double period = period_[i];
+                        for (auto& grain : grains)
+                            if (!grain.on) {
+                                grain = {std::round(read_[i] / period) * period, 0, period_[i] / speed_of[i], true};
+                                break;
+                            }
+                    }
+                    float sum = 0;
+                    for (auto& grain : grains) {
+                        if (!grain.on) continue;
+                        const float u = grain.at / grain.half - 1;   // -1 .. 1 across the window
+                        const float window = .5F + .5F * std::cos(std::numbers::pi_v<float> * u);
+                        double at = grain.centre + static_cast<double>((grain.at - grain.half) * speed_of[i]);
+                        at -= std::floor(at / size) * size;
+                        sum += window * sample(at);
+                        if (++grain.at >= 2 * grain.half) grain.on = false;
+                    }
+                    // Held at the recording's own level: how much the overlapping firings add up to
+                    // (or cancel, the recording's low drone between them) changes with the revs.
+                    grain_power_[i] += (sum * sum - grain_power_[i]) * power_glide;
+                    recorded += weight[i] * sum * std::clamp(loop_rms_[i] / std::sqrt(std::max(grain_power_[i], 1e-10F)), .25F, 8.0F);
+                } else {
+                    for (auto& grain : grains) grain.on = false;
+                    if (weight[i] > 0) recorded += weight[i] * sample(read_[i]);
                 }
                 read_[i] += speed_of[i];
-                if (read_[i] >= static_cast<double>(pcm.size())) read_[i] -= static_cast<double>(pcm.size());
+                if (read_[i] >= size) read_[i] -= size;
             }
+#ifdef OUTLAND_RIGSOUND
+            if (p.tractor) recorded *= .78F;
+#endif
             tone_ += (recorded - tone_) * tone_cut;
             gate_ += ((chop ? .2F : 1.0F) - gate_) * gain_rate;
             // The jake's bark and the pops still come from the synthesised exhaust; the intake roar
             // and the rasp lift it under load. (A diesel's knock is in the recording.)
-            const float synth = (dc_out_ * 1.1F + body * .5F) * jake_ * .9F + intake_ * .35F + rasp * .3F + (p.diesel ? 0.0F : clat * .7F);
+            float synth = (dc_out_ * 1.1F + body * .5F) * jake_ * .9F + intake_ * .35F + rasp * .3F + (p.diesel ? 0.0F : clat * .7F);
             fade_in_ = std::min(1.0F, fade_in_ + 1 / (rate_ * .02F));
             // The throttle eases the sound up and down (a step would click).
+#ifdef OUTLAND_RIGSOUND
+            if (p.tractor) {
+                synth += rigsound::pulse(dc_out_, body, clat, load, jake_);
+            }
+#endif
             level_ += (level - level_) * gain_rate;
             bright_ += (bright - bright_) * gain_rate;
             engine = ((tone_ + (recorded - tone_) * bright_) * level_ * gate_ * fade_in_ * kLoopLevel + synth) * gain_ * p.gain + (turbo + whine) * gain_;

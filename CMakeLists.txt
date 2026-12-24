@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(
     Outland
-    VERSION 0.4.0
+    VERSION 0.4.6
     DESCRIPTION "Offline 3D open-world combat sandbox"
     LANGUAGES C CXX
 )
@@ -12,6 +12,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# A compiler cache, when the machine has one: rebuilding after a branch switch, a revert or a
+# clean build reuses what was compiled before (OUTLAND_CCACHE=OFF to build without it).
+option(OUTLAND_CCACHE "Use ccache when it is installed" ON)
+if(OUTLAND_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(OUTLAND_CCACHE_PROGRAM ccache)
+    if(OUTLAND_CCACHE_PROGRAM)
+        set(CMAKE_C_COMPILER_LAUNCHER "${OUTLAND_CCACHE_PROGRAM}")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${OUTLAND_CCACHE_PROGRAM}")
+    endif()
+endif()
 
 option(
     OUTLAND_BUILD_TESTS
@@ -31,8 +42,10 @@ if(ANDROID OR EMSCRIPTEN OR WIN32)
     if(CMAKE_VERSION VERSION_LESS 3.25)
         message(FATAL_ERROR "Android/Web/Windows raylib 6 builds require CMake 3.25 or newer.")
     endif()
-    if(OUTLAND_DEV_TOOLS OR OUTLAND_BUILD_TESTS)
-        message(FATAL_ERROR "Platform releases require OUTLAND_DEV_TOOLS=OFF and OUTLAND_BUILD_TESTS=OFF; run shared tests on desktop.")
+    # Tests run on the desktop only. DEV tools (the map builder) are allowed on Windows alone, for
+    # the separate "OUTLAND Dev" download (tools/build_windows.sh --dev); phones and the web never get them.
+    if(OUTLAND_BUILD_TESTS OR (OUTLAND_DEV_TOOLS AND NOT WIN32))
+        message(FATAL_ERROR "Platform releases require OUTLAND_BUILD_TESTS=OFF (and OUTLAND_DEV_TOOLS=OFF except the Windows Dev build); run shared tests on desktop.")
     endif()
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
     include(FetchContent)
@@ -190,13 +203,19 @@ add_library(
     src/game/life/LifeTypes.cpp
     src/game/life/LifePopulation.cpp
     src/game/life/WalkingMan.cpp
+    src/game/life/Roadhouse.cpp
     src/game/life/Verdans.cpp
     src/game/ranch/Ranches.cpp
     src/game/freight/Freight.cpp
     src/game/freight/Trucking.cpp
+    src/game/towing/Towing.cpp
+    src/game/aquarium/Aquarium.cpp
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
+    src/game/campaign/ArrivalUI.cpp
+    src/game/campaign/LongRoad.cpp
     src/game/campaign/Chapters.cpp
+    src/game/campaign/Life.cpp
     src/game/royale/SupplyDrops.cpp
     src/game/royale/Medals.cpp
     src/game/royale/Progression.cpp
@@ -206,6 +225,7 @@ add_library(
     src/game/life/LifeTraffic.cpp
     src/game/law/Justice.cpp
     src/game/law/PrisonYard.cpp
+    src/game/law/Contraband.cpp
     src/game/culture/Esperanto.cpp
     src/game/culture/Faith.cpp
     src/game/culture/Gossip.cpp
@@ -223,6 +243,8 @@ add_library(
     src/game/sports/League.cpp
     src/game/sports/BallGame.cpp
     src/game/sports/GameSim.cpp
+    src/game/fishing/Fishing.cpp
+    src/game/boats/Boat.cpp
     src/game/mafia/GangLogos.cpp
     src/game/career/Career.cpp
     src/game/career/Callouts.cpp
@@ -263,6 +285,7 @@ add_library(
     src/game/lan/LanPlay.cpp
     src/game/lan/SquadRevive.cpp
     src/world/sky/DayNight.cpp
+    src/world/street_furniture/Furniture.cpp
     src/world/assets/VerdanArchitecture.cpp
     src/world/assets/VerdanProps.cpp
     src/world/terrain/TerrainHeight.cpp
@@ -272,6 +295,7 @@ add_library(
     src/world/Backroads.cpp
     src/world/MotorTrade.cpp
     src/world/terrain/TerrainChunk.cpp
+    src/world/terrain/Dig.cpp
     src/world/terrain/TerrainWorld.cpp
 
     src/creator/CreatorMapIO.cpp
@@ -280,8 +304,17 @@ add_library(
     src/input/TouchCustom.cpp
     src/input/Bindings.cpp
         src/input/PointerEvents.cpp
+    src/input/NativeTouch.cpp
     src/input/TouchHUD.cpp
 )
+
+# For quicker iteration while developing (never for a release): Renderer.cpp holds the whole game
+# loop in one function, and the optimizer takes about 3 minutes over it at -O2 (about 1.5 at -O1,
+# 20 s at -O0). docs/architecture/renderer-map.md has the measurements and the plan to split it.
+option(OUTLAND_QUICK_RENDERER "Compile Renderer.cpp at -O1 for faster development builds" OFF)
+if(OUTLAND_QUICK_RENDERER AND NOT MSVC)
+    set_source_files_properties(src/engine/render/Renderer.cpp PROPERTIES COMPILE_OPTIONS "-O1")
+endif()
 
 if(Python3_Interpreter_FOUND)
     file(GLOB_RECURSE OUTLAND_VEHICLE_MODELS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/ggbot/*.glb")
@@ -291,7 +324,7 @@ if(Python3_Interpreter_FOUND)
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_wheel.glb"
         "${PROJECT_SOURCE_DIR}/assets/verda/vehicles/runtime/hatchback_preview.glb"
         COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/prepare_vehicle_assets.py"
-        DEPENDS tools/prepare_vehicle_assets.py assets/verda/vehicles/hatchback/compact_classic.glb ${OUTLAND_VEHICLE_MODELS}
+        DEPENDS tools/prepare_vehicle_assets.py tools/generate_hatchback_model.py tools/generate_truck_model.py ${OUTLAND_VEHICLE_MODELS}
         VERBATIM)
     add_custom_target(outland_vehicle_catalog DEPENDS "${PROJECT_SOURCE_DIR}/include/outland/creator/VehicleAssetCatalog.hpp")
     add_dependencies(outland_render outland_vehicle_catalog)
@@ -347,6 +380,7 @@ if(OUTLAND_DEV_TOOLS)
             src/creator/CreatorController.cpp
             src/creator/CreatorSession.cpp
             src/creator/CreatorTouchUI.cpp
+            src/creator/MapEdits.cpp
     )
 
     target_compile_definitions(
@@ -501,9 +535,613 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Verda City bank, express lifts and office facades.
+option(OUTLAND_BANKA "Banko de Verda and city offices" ON)
+if(OUTLAND_BANKA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+                 src/world/physics/WorldCollision.cpp src/game/culture/Signage.cpp
+                 src/game/combat/CombatWorld.cpp src/game/skyline/Glow.cpp
+                 APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_BANKA=1)
+    target_sources(outland_render PRIVATE src/game/banka/Bank.cpp src/game/banka/Glow.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_banka_tests tests/unit/banka/test_bank.cpp)
+        target_link_libraries(outland_banka_tests PRIVATE outland_render)
+        add_test(NAME outland_banka_tests COMMAND outland_banka_tests)
+        set_tests_properties(outland_banka_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Verda City police headquarters. Keep the map ID for career and training.
+option(OUTLAND_POLICE_HQ "Use the walkable four-level Verda police headquarters" ON)
+if(OUTLAND_POLICE_HQ)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        src/game/culture/Signage.cpp src/engine/render/Renderer.cpp src/game/skyline/Glow.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_POLICE_HQ=1)
+    target_sources(outland_render PRIVATE src/game/police-hq/Glow.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_police_hq_tests tests/unit/police-hq/test_routes.cpp)
+        target_link_libraries(outland_police_hq_tests PRIVATE outland_render)
+        add_test(NAME outland_police_hq_tests COMMAND outland_police_hq_tests)
+        set_tests_properties(outland_police_hq_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_executable(outland_police_hq_glow_tests tests/unit/police-hq/test_glow.cpp)
+        target_link_libraries(outland_police_hq_glow_tests PRIVATE outland_render)
+        target_compile_options(outland_police_hq_glow_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_police_hq_glow_tests COMMAND outland_police_hq_glow_tests)
+        set_tests_properties(outland_police_hq_glow_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Verda Transporto headquarters and fleet aprons.
+option(OUTLAND_TRANSPORTO "Drive-through service hall and Verda Transporto dispatch office" ON)
+if(OUTLAND_TRANSPORTO)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+        src/game/culture/Signage.cpp src/game/skyline/Glow.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_TRANSPORTO=1)
+    target_sources(outland_render PRIVATE src/game/transporto/Glow.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_transporto_tests tests/unit/transporto/test_depot.cpp)
+        target_link_libraries(outland_transporto_tests PRIVATE outland_render)
+        add_test(NAME outland_transporto_tests COMMAND outland_transporto_tests)
+        set_tests_properties(outland_transporto_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_executable(outland_transporto_glow_tests tests/unit/transporto/test_glow.cpp)
+        target_link_libraries(outland_transporto_glow_tests PRIVATE outland_render)
+        target_compile_options(outland_transporto_glow_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_transporto_glow_tests COMMAND outland_transporto_glow_tests)
+        set_tests_properties(outland_transporto_glow_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Workshop service and tuning.
+option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" ON)
+if(OUTLAND_WORKSHOP)
+    # The inline engine catalogue must agree across save, renderer and test targets.
+    add_compile_definitions(OUTLAND_WORKSHOP=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_workshop_tests tests/unit/workshop/test_shop.cpp)
+        target_link_libraries(outland_workshop_tests PRIVATE outland_render)
+        add_test(NAME outland_workshop_tests COMMAND outland_workshop_tests)
+        set_tests_properties(outland_workshop_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Stela Turo replacement and elevator, preserving the city kit asset key.
+option(OUTLAND_STELA "Stela Turo copper crown, skyline LOD and lift" ON)
+if(OUTLAND_STELA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+                 APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_STELA=1)
+    target_sources(outland_render PRIVATE src/game/stela/Lift.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_stela_tests tests/unit/stela/test_lift.cpp)
+        target_link_libraries(outland_stela_tests PRIVATE outland_render)
+        add_test(NAME outland_stela_tests COMMAND outland_stela_tests)
+        set_tests_properties(outland_stela_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Original mobile homes, preserving existing lot and marker IDs.
+option(OUTLAND_HOMESTEAD "Verdan trailer homes" ON)
+if(OUTLAND_HOMESTEAD)
+    add_compile_definitions(OUTLAND_HOMESTEAD=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_homestead_tests tests/unit/homestead/test_homes.cpp)
+        target_link_libraries(outland_homestead_tests PRIVATE outland_render)
+        add_test(NAME outland_homestead_tests COMMAND outland_homestead_tests)
+        set_tests_properties(outland_homestead_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The Verdan office tower in place of the blue glass one.
+option(OUTLAND_SKYLINE "Verdan office tower in Verda City and Porto Lumo" ON)
+if(OUTLAND_SKYLINE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_SKYLINE=1)
+    target_sources(outland_render PRIVATE src/game/skyline/Glow.cpp src/game/skyline/Kristala.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_skyline_tests tests/unit/skyline/test_skyline.cpp)
+        target_link_libraries(outland_skyline_tests PRIVATE outland_render)
+        target_compile_options(outland_skyline_tests PRIVATE -UNDEBUG)
+        if(OUTLAND_BANKA)
+            target_compile_definitions(outland_skyline_tests PRIVATE OUTLAND_BANKA=1)
+        endif()
+        if(OUTLAND_POLICE_HQ)
+            target_compile_definitions(outland_skyline_tests PRIVATE OUTLAND_POLICE_HQ=1)
+        endif()
+        if(OUTLAND_TRANSPORTO)
+            target_compile_definitions(outland_skyline_tests PRIVATE OUTLAND_TRANSPORTO=1)
+        endif()
+        add_test(NAME outland_skyline_tests COMMAND outland_skyline_tests)
+        set_tests_properties(outland_skyline_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_executable(outland_kristala_tests tests/unit/skyline/test_kristala.cpp)
+        target_link_libraries(outland_kristala_tests PRIVATE outland_render)
+        target_compile_options(outland_kristala_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_kristala_tests COMMAND outland_kristala_tests)
+        set_tests_properties(outland_kristala_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The pit cut in the drawn land for the police headquarters' basement.
+if(OUTLAND_BUILD_TESTS)
+    add_executable(outland_dig_tests tests/unit/terrain/test_dig.cpp)
+    target_link_libraries(outland_dig_tests PRIVATE outland_render)
+    target_compile_options(outland_dig_tests PRIVATE -UNDEBUG)
+    add_test(NAME outland_dig_tests COMMAND outland_dig_tests)
+endif()
+
+# Save slots: erasing one clears all of it, and each has its own cars (docs/saves-handoff.md).
+if(OUTLAND_BUILD_TESTS)
+    add_executable(outland_saves_tests tests/unit/saves/test_saves.cpp)
+    target_link_libraries(outland_saves_tests PRIVATE outland_render)
+    target_compile_options(outland_saves_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_saves_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_saves_tests COMMAND outland_saves_tests)
+endif()
+
+# The Lone Farm: its models in the builder, and one farm by the ring highway (docs/lone-farm-handoff.md).
+option(OUTLAND_LONE_FARM "The Lone Farm near Roka and its builder pieces" ON)
+if(OUTLAND_LONE_FARM)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorController.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LONE_FARM=1)
+    target_sources(outland_render PRIVATE src/world/lone_farm/Farm.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        foreach(name models farm)
+            add_executable(outland_lone_farm_${name}_tests tests/unit/lone-farm/test_${name}.cpp)
+            target_link_libraries(outland_lone_farm_${name}_tests PRIVATE outland_render)
+            target_compile_options(outland_lone_farm_${name}_tests PRIVATE -UNDEBUG)
+            add_test(NAME outland_lone_farm_${name}_tests COMMAND outland_lone_farm_${name}_tests)
+            set_tests_properties(outland_lone_farm_${name}_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        endforeach()
+    endif()
+endif()
+
+# Market Street Creator modules and residents.
+option(OUTLAND_ARCADE "Market Street buildings and residents" ON)
+if(OUTLAND_ARCADE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorController.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ARCADE=1)
+    if(OUTLAND_BUILD_TESTS AND OUTLAND_DEV_TOOLS)
+        add_executable(outland_arcade_tests tests/unit/arcade/test_arcade.cpp)
+        target_link_libraries(outland_arcade_tests PRIVATE outland_render)
+        target_compile_definitions(outland_arcade_tests PRIVATE OUTLAND_DEV_TOOLS=1)
+        if(MSVC)
+            target_compile_options(outland_arcade_tests PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(outland_arcade_tests PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME outland_arcade_tests COMMAND outland_arcade_tests)
+        set_tests_properties(outland_arcade_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Parish churches.
+option(OUTLAND_PARISH "Church notices and interiors" ON)
+if(OUTLAND_PARISH)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_PARISH=1)
+    target_sources(outland_render PRIVATE src/game/parish/Parish.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_parish_tests tests/unit/parish/test_parish.cpp)
+        target_link_libraries(outland_parish_tests PRIVATE outland_render)
+        target_compile_options(outland_parish_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_parish_tests COMMAND outland_parish_tests)
+        set_tests_properties(outland_parish_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Shop attendants and counter service.
+option(OUTLAND_COUNTERS "Staff shop counters" ON)
+if(OUTLAND_COUNTERS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COUNTERS=1)
+    target_sources(outland_render PRIVATE src/game/counters/Staff.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_counters_tests tests/unit/counters/test_staff.cpp)
+        target_link_libraries(outland_counters_tests PRIVATE outland_render)
+        target_compile_options(outland_counters_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_counters_tests COMMAND outland_counters_tests)
+        set_tests_properties(outland_counters_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Roundabout entries and bridge banks.
+option(OUTLAND_JUNCTIONS "Continuous roundabout surfaces and retaining walls" ON)
+if(OUTLAND_JUNCTIONS)
+    set_property(SOURCE src/engine/render/HighwayRender.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_JUNCTIONS=1)
+    target_sources(outland_render PRIVATE src/engine/junctions/Bank.cpp src/engine/junctions/Surface.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_junctions_tests tests/unit/junctions/test_junctions.cpp)
+        target_link_libraries(outland_junctions_tests PRIVATE outland_render)
+        target_compile_options(outland_junctions_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_junctions_tests COMMAND outland_junctions_tests)
+        set_tests_properties(outland_junctions_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Harbour avenue and matching terrain profile.
+option(OUTLAND_QUAY "Connect Suda Haveno avenue to the quay" ON)
+if(OUTLAND_QUAY)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_QUAY=1)
+    target_sources(outland_render PRIVATE src/world/quay/Approach.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_quay_tests tests/unit/quay/test_quay.cpp)
+        target_link_libraries(outland_quay_tests PRIVATE outland_render)
+        target_compile_options(outland_quay_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_quay_tests COMMAND outland_quay_tests)
+        set_tests_properties(outland_quay_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Pier access and vehicle contact fixes.
+option(OUTLAND_REPAIRS "Repair piers, moored boats, airborne vehicle contacts and pub jukeboxes" ON)
+if(OUTLAND_REPAIRS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleSystem.cpp src/world/physics/WorldCollision.cpp src/game/economy/Economy.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_REPAIRS=1)
+    target_sources(outland_render PRIVATE src/world/repairs/Pier.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_repairs_tests tests/unit/repairs/test_repairs.cpp)
+        target_link_libraries(outland_repairs_tests PRIVATE outland_render)
+        target_compile_options(outland_repairs_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_repairs_tests COMMAND outland_repairs_tests)
+        set_tests_properties(outland_repairs_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Jumps, and no walls in empty air (docs/airtime-handoff.md).
+option(OUTLAND_AIRTIME "Cars fly off crests; nothing solid stands above, below or beside what is drawn" ON)
+if(OUTLAND_AIRTIME)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleSystem.cpp src/world/physics/WorldCollision.cpp src/world/roads/HighwayNetwork.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_AIRTIME=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_airtime_tests tests/unit/airtime/test_airtime.cpp)
+        target_link_libraries(outland_airtime_tests PRIVATE outland_render)
+        target_compile_options(outland_airtime_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_airtime_tests COMMAND outland_airtime_tests)
+        set_tests_properties(outland_airtime_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Porto Luma terminal, ship-to-shore transfers and rig dispatch.
+option(OUTLAND_LUMA_PORT "Working Porto Luma cargo terminal" ON)
+if(OUTLAND_LUMA_PORT)
+    if(TARGET outland_skyline_tests)   # (made further up, before this option is known on a first configure)
+        target_compile_definitions(outland_skyline_tests PRIVATE OUTLAND_LUMA_PORT=1)
+    endif()
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp src/game/skyline/Glow.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LUMA_PORT=1)
+    target_sources(outland_render PRIVATE src/game/luma-port/Terminal.cpp src/game/luma-port/Glow.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_luma_port_tests tests/unit/luma-port/test_terminal.cpp)
+        target_link_libraries(outland_luma_port_tests PRIVATE outland_render)
+        add_test(NAME outland_luma_port_tests COMMAND outland_luma_port_tests)
+        set_tests_properties(outland_luma_port_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_executable(outland_luma_port_glow_tests tests/unit/luma-port/test_glow.cpp)
+        target_link_libraries(outland_luma_port_glow_tests PRIVATE outland_render)
+        target_compile_options(outland_luma_port_glow_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_luma_port_glow_tests COMMAND outland_luma_port_glow_tests)
+        set_tests_properties(outland_luma_port_glow_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Freight yards' and truck depot's driveways.
+option(OUTLAND_DRIVEWAYS "Level, kerb-free ways in to the truckers' lots" ON)
+if(OUTLAND_DRIVEWAYS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/engine/render/StaticWorld.cpp src/world/roads/HighwayNetwork.cpp src/world/terrain/TerrainChunk.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_DRIVEWAYS=1)
+    target_sources(outland_render PRIVATE src/world/driveways/Lamps.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_driveways_tests tests/unit/driveways/test_driveways.cpp)
+        target_link_libraries(outland_driveways_tests PRIVATE outland_render)
+        target_compile_options(outland_driveways_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_driveways_tests COMMAND outland_driveways_tests)
+        set_tests_properties(outland_driveways_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+option(OUTLAND_GRADE "Level Verda patrol station and connect streets" ON)
+if(OUTLAND_GRADE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GRADE=1)
+    target_sources(outland_render PRIVATE src/world/grade/Street.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_grade_tests tests/unit/grade/test_grade.cpp)
+        target_link_libraries(outland_grade_tests PRIVATE outland_render)
+        target_compile_options(outland_grade_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_grade_tests COMMAND outland_grade_tests)
+        set_tests_properties(outland_grade_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The ranches' crops.
+option(OUTLAND_CROPS "Better corn and wheat in the ranches' fields" ON)
+if(OUTLAND_CROPS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_CROPS=1)
+    target_sources(outland_render PRIVATE src/world/crops/Crops.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_crops_tests tests/unit/crops/test_crops.cpp)
+        target_link_libraries(outland_crops_tests PRIVATE outland_render)
+        target_compile_options(outland_crops_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_crops_tests COMMAND outland_crops_tests)
+        set_tests_properties(outland_crops_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Pavements and street lamps.
+option(OUTLAND_PAVEMENTS "Whole town pavements, and street lamps that light the street" ON)
+if(OUTLAND_PAVEMENTS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_PAVEMENTS=1)
+    target_sources(outland_render PRIVATE src/world/pavements/Paving.cpp src/world/pavements/Lamps.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_pavements_tests tests/unit/pavements/test_pavements.cpp)
+        target_link_libraries(outland_pavements_tests PRIVATE outland_render)
+        target_compile_options(outland_pavements_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_pavements_tests COMMAND outland_pavements_tests)
+        set_tests_properties(outland_pavements_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The north-west highlands: new land past Sovaĝa Monto, its dirt roads and beach.
+option(OUTLAND_HIGHLANDS "A second mountain range, dirt roads and a beach on the island's north-west" ON)
+if(OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/terrain/TerrainHeight.cpp src/world/terrain/TerrainWorld.cpp src/world/terrain/TerrainChunk.cpp src/game/culture/Signage.cpp src/game/life/LifePopulation.cpp src/game/aircraft/HelicopterDrop.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HIGHLANDS=1)
+    target_sources(outland_render PRIVATE src/world/highlands/Highlands.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_highlands_tests tests/unit/highlands/test_highlands.cpp)
+        target_link_libraries(outland_highlands_tests PRIVATE outland_render)
+        target_compile_options(outland_highlands_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_highlands_tests COMMAND outland_highlands_tests)
+        set_tests_properties(outland_highlands_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Fora Haveno, the harbour town at the far end of the highlands, and its dirt road (docs/fora-haveno.md).
+option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON)
+if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    # (For every target: the highlands' list of roads is a header, and all must see the same one.)
+    add_compile_definitions(OUTLAND_FORA_HAVENO=1)
+    target_sources(outland_render PRIVATE src/world/fora_haveno/ForaHaveno.cpp src/world/fora_haveno/Light.cpp src/game/fora_haveno/Families.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_haveno_tests tests/unit/fora_haveno/test_fora_haveno.cpp)
+        target_link_libraries(outland_fora_haveno_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_haveno_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_fora_haveno_tests COMMAND outland_fora_haveno_tests)
+        set_tests_properties(outland_fora_haveno_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Fora Haveno's towboat, called out by players in trouble at sea (docs/towboat.md).
+option(OUTLAND_TOWBOAT "The towboat rescues players whose boats are wrecked" ON)
+if(OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    add_compile_definitions(OUTLAND_TOWBOAT=1)
+    target_sources(outland_render PRIVATE src/game/towboat/Towboat.cpp src/game/towboat/Draw.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_towboat_tests tests/unit/towboat/test_towboat.cpp)
+        target_link_libraries(outland_towboat_tests PRIVATE outland_render)
+        target_compile_options(outland_towboat_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_towboat_tests COMMAND outland_towboat_tests)
+        set_tests_properties(outland_towboat_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Rescue: new campaign slots only, using the installed town and its towboat.
+option(OUTLAND_RESCUE "Open new campaigns with the Fora Haveno rescue" ON)
+if(OUTLAND_RESCUE AND OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_RESCUE=1)
+    target_sources(outland_render PRIVATE src/game/rescue/Scene.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_rescue_tests tests/unit/rescue/test_rescue.cpp)
+        target_link_libraries(outland_rescue_tests PRIVATE outland_render)
+        target_compile_options(outland_rescue_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_rescue_tests COMMAND outland_rescue_tests)
+        set_tests_properties(outland_rescue_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Roka's industrial landmarks.
+option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" ON)
+if(OUTLAND_ROKA)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ROKA=1)
+    target_sources(outland_render PRIVATE src/world/roka/Works.cpp src/world/roka/Park.cpp src/game/roka/Air.cpp src/game/roka/Night.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        foreach(topic works park)
+            set(name outland_roka_${topic}_tests)
+            if(topic STREQUAL "works")
+                set(name outland_roka_tests)
+            endif()
+            add_executable(${name} tests/unit/roka/test_${topic}.cpp)
+            target_link_libraries(${name} PRIVATE outland_render)
+            target_compile_options(${name} PRIVATE -UNDEBUG)
+            add_test(NAME ${name} COMMAND ${name})
+            set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        endforeach()
+    endif()
+endif()
+
+# Sidewalk infill on the shipped town layout.
+option(OUTLAND_SIDEWALKS "Install missing pavement runs" ON)
+if(OUTLAND_SIDEWALKS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_SIDEWALKS=1)
+    target_sources(outland_render PRIVATE src/world/sidewalks/Paving.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_sidewalks_tests tests/unit/sidewalks/test_paving.cpp)
+        target_link_libraries(outland_sidewalks_tests PRIVATE outland_render)
+        target_compile_options(outland_sidewalks_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_sidewalks_tests COMMAND outland_sidewalks_tests)
+        set_tests_properties(outland_sidewalks_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The team board's script (tools/team_board.py): every command on a copy of a board, offline.
+if(OUTLAND_BUILD_TESTS)
+    find_program(OUTLAND_PYTHON3 python3)
+    if(OUTLAND_PYTHON3)
+        add_test(NAME outland_team_board_tests COMMAND ${OUTLAND_PYTHON3} ${PROJECT_SOURCE_DIR}/tests/tools/test_team_board.py)
+    endif()
+endif()
+
+# The island's natural coast: capes, headlands, coves and islets where it was an egg (docs/coast.md).
+option(OUTLAND_COAST "A natural coastline round the south of the island" ON)
+if(OUTLAND_COAST)
+    target_sources(outland_render PRIVATE src/world/kabo/Kabo.cpp src/world/insulo/Insulo.cpp)
+    set_property(SOURCE src/world/terrain/TerrainHeight.cpp src/engine/render/Renderer.cpp src/engine/render/StaticWorld.cpp
+        src/world/physics/WorldCollision.cpp src/game/vehicles/VehicleSystem.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COAST=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_coast_tests tests/unit/coast/test_coast.cpp)
+        target_link_libraries(outland_coast_tests PRIVATE outland_render)
+        target_compile_options(outland_coast_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_coast_tests PRIVATE OUTLAND_COAST=1)
+        add_test(NAME outland_coast_tests COMMAND outland_coast_tests)
+        set_tests_properties(outland_coast_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_executable(outland_marstono_drive_tests tests/unit/coast/test_marstono_drive.cpp)
+        target_link_libraries(outland_marstono_drive_tests PRIVATE outland_render)
+        target_compile_options(outland_marstono_drive_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_marstono_drive_tests COMMAND outland_marstono_drive_tests)
+        set_tests_properties(outland_marstono_drive_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Modular kit buildings (the Building Parts walls, the kit's floor and roof slabs) merged into a few
+# meshes per 64 m square instead of one draw per piece (docs/kit-bake.md).
+option(OUTLAND_KIT_BAKE "Draw the modular kit buildings as merged meshes" ON)
+if(OUTLAND_KIT_BAKE)
+    target_sources(outland_render PRIVATE src/engine/render/KitBake.cpp)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_KIT_BAKE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_kit_bake_tests tests/unit/kit_bake/test_kit_bake.cpp)
+        target_link_libraries(outland_kit_bake_tests PRIVATE outland_render)
+        target_compile_options(outland_kit_bake_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_kit_bake_tests COMMAND outland_kit_bake_tests)
+    endif()
+endif()
+
+# Verda's own street lamps, bus shelters and stop signs.
+option(OUTLAND_STREET_FURNITURE "Swap the downloaded lamps and bus stops for Verda's own" ON)
+if(OUTLAND_STREET_FURNITURE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/build/PlayerBuilds.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_STREET_FURNITURE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_street_furniture_tests tests/unit/street_furniture/test_furniture.cpp)
+        target_link_libraries(outland_street_furniture_tests PRIVATE outland_render)
+        target_compile_options(outland_street_furniture_tests PRIVATE -UNDEBUG)
+        if(OUTLAND_QUAY)
+            target_compile_definitions(outland_street_furniture_tests PRIVATE OUTLAND_QUAY=1)
+        endif()
+        add_test(NAME outland_street_furniture_tests COMMAND outland_street_furniture_tests)
+        set_tests_properties(outland_street_furniture_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Gunfire dynamics and distance blending.
+option(OUTLAND_GUNMIX "Enable revised gun audio" ON)
+if(OUTLAND_GUNMIX)
+    set_property(SOURCE src/engine/audio/GunAudio.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GUNMIX=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_gunmix_tests tests/unit/gunmix/test_report.cpp)
+        target_link_libraries(outland_gunmix_tests PRIVATE outland_render)
+        target_compile_options(outland_gunmix_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_gunmix_tests COMMAND outland_gunmix_tests)
+        set_tests_properties(outland_gunmix_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Heavy tractor drivetrain audio and compression braking.
+option(OUTLAND_RIGSOUND "Enable big rig diesel audio" ON)
+if(OUTLAND_RIGSOUND)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_RIGSOUND=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_rigsound_tests tests/unit/rigsound/test_diesel.cpp)
+        target_link_libraries(outland_rigsound_tests PRIVATE outland_render)
+        target_compile_options(outland_rigsound_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_rigsound_tests COMMAND outland_rigsound_tests)
+    endif()
+endif()
+
+# Streetscape: character actions, combat and neighbourhood details.
+option(OUTLAND_STREETSCAPE "Enable Streetscape" ON)
+if(OUTLAND_STREETSCAPE)
+    add_compile_definitions(OUTLAND_STREETSCAPE=1)
+    target_sources(outland_render PRIVATE src/game/streetscape/Street.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_streetscape_tests tests/unit/streetscape/test_street.cpp)
+        target_link_libraries(outland_streetscape_tests PRIVATE outland_render)
+        target_compile_options(outland_streetscape_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_streetscape_tests COMMAND outland_streetscape_tests)
+    endif()
+endif()
+
+# Payroll story jobs share the career save and the normal dispatch queue.
+option(OUTLAND_CASEBOOK "Enable the missing payroll campaign" ON)
+if(OUTLAND_CASEBOOK)
+    add_compile_definitions(OUTLAND_CASEBOOK=1)
+    target_sources(outland_render PRIVATE src/game/casebook/Payroll.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_casebook_tests tests/unit/casebook/test_payroll.cpp
+            src/game/career/Career.cpp src/game/casebook/Payroll.cpp src/game/campaign/Campaign.cpp src/game/campaign/Phone.cpp)
+        target_include_directories(outland_casebook_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+        target_compile_options(outland_casebook_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_casebook_tests COMMAND outland_casebook_tests)
+    endif()
+endif()
+
+# Verda City facade depth precision
+option(OUTLAND_CITYFIX "Stabilize Verda City building depth" ON)
+if(OUTLAND_CITYFIX)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/engine/render/WorldShading.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_CITYFIX=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_cityfix_tests tests/unit/cityfix/test_depth.cpp)
+        target_include_directories(outland_cityfix_tests PRIVATE "${PROJECT_SOURCE_DIR}/include")
+        target_compile_options(outland_cityfix_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_cityfix_tests COMMAND outland_cityfix_tests)
+    endif()
+endif()
+
+# Optional Explore navigation and touch styling. No public ABI changes.
+option(OUTLAND_WAYFINDER "Explore dashboard and navigation" ON)
+if(OUTLAND_WAYFINDER)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/input/TouchHUD.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_WAYFINDER=1)
+    target_sources(outland_render PRIVATE src/game/wayfinder/Hud.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_wayfinder_tests tests/unit/wayfinder/test_hud.cpp)
+        target_link_libraries(outland_wayfinder_tests PRIVATE outland_render)
+        target_compile_options(outland_wayfinder_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_wayfinder_tests COMMAND outland_wayfinder_tests)
+    endif()
+endif()
+
+# Matched stair stepping, gait and camera
+option(OUTLAND_STAIRS "Enable traversal and animation for stair flights" ON)
+if(OUTLAND_STAIRS)
+    add_compile_definitions(OUTLAND_STAIRS=1)
+    target_sources(outland_render PRIVATE src/game/stairs/Steps.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_stairs_tests tests/unit/stairs/test_steps.cpp)
+        target_link_libraries(outland_stairs_tests PRIVATE outland_render)
+        target_compile_definitions(outland_stairs_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_compile_options(outland_stairs_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_stairs_tests COMMAND outland_stairs_tests)
+    endif()
+endif()
+
+# Shopping and separate ammunition storage
+option(OUTLAND_SHOPPING "Enable the new shop and ammo reserve" ON)
+if(OUTLAND_SHOPPING)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_SHOPPING=1)
+    target_sources(outland_render PRIVATE src/game/shopping/Shop.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_shopping_tests tests/unit/shopping/test_shopping.cpp)
+        target_link_libraries(outland_shopping_tests PRIVATE outland_render)
+        target_link_options(outland_shopping_tests PRIVATE -Wl,--wrap=GetTouchPointCount -Wl,--wrap=GetTouchPointId -Wl,--wrap=GetTouchPosition -Wl,--wrap=IsKeyPressed -Wl,--wrap=IsMouseButtonPressed)
+        target_compile_options(outland_shopping_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_shopping_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_shopping_tests COMMAND outland_shopping_tests)
+    endif()
+endif()
+
 # ============================================================
 # TESTS
 # ============================================================
+
+# Suda waterfront playtest. Shared save layout must match across linked targets.
+option(OUTLAND_WATERFRONT "Enable Suda waterfront improvements" ON)
+if(OUTLAND_WATERFRONT)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_WATERFRONT=1)
+    target_sources(outland_render PRIVATE src/game/waterfront/Fishery.cpp src/game/waterfront/Harbour.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_waterfront_tests tests/unit/waterfront/test_waterfront.cpp)
+        target_link_libraries(outland_waterfront_tests PRIVATE outland_render)
+        target_compile_options(outland_waterfront_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_waterfront_tests COMMAND outland_waterfront_tests)
+    endif()
+endif()
 
 if(OUTLAND_BUILD_TESTS)
     add_executable(outland_render_performance_tests tests/integration/world/test_render_performance.cpp)
@@ -630,7 +1268,7 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_gun_audio_tests PRIVATE outland_render)
     target_compile_options(outland_gun_audio_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_gun_audio_tests COMMAND outland_gun_audio_tests)
-    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp)
+    add_executable(outland_combat_input_tests tests/integration/world/test_combat_input.cpp src/input/InputSystem.cpp src/input/Gamepad.cpp src/input/Bindings.cpp src/input/NativeTouch.cpp)
     target_include_directories(outland_combat_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_combat_input_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_combat_input_tests COMMAND outland_combat_input_tests)
@@ -687,6 +1325,21 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_league_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_league_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_league_tests COMMAND outland_league_tests)
+    add_executable(outland_aquarium_map_tests tests/integration/world/test_aquarium_map.cpp)
+    target_link_libraries(outland_aquarium_map_tests PRIVATE outland_render)
+    target_compile_options(outland_aquarium_map_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_aquarium_map_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_aquarium_map_tests COMMAND outland_aquarium_map_tests)
+    add_executable(outland_garage_ramp_tests tests/integration/world/test_garage_ramps.cpp)
+    target_link_libraries(outland_garage_ramp_tests PRIVATE outland_render)
+    target_compile_options(outland_garage_ramp_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_garage_ramp_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_garage_ramp_tests COMMAND outland_garage_ramp_tests)
+    add_executable(outland_marina_tests tests/integration/world/test_marinas.cpp)
+    target_link_libraries(outland_marina_tests PRIVATE outland_render)
+    target_compile_options(outland_marina_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_marina_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_marina_tests COMMAND outland_marina_tests)
     add_executable(outland_parking_garage_tests tests/integration/vehicles/test_parking_garage.cpp)
     target_link_libraries(outland_parking_garage_tests PRIVATE outland_render)
     target_compile_options(outland_parking_garage_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -698,7 +1351,7 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_definitions(outland_vehicle_audio_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     target_link_options(outland_vehicle_audio_tests PRIVATE
         -Wl,--wrap=IsAudioDeviceReady -Wl,--wrap=FileExists -Wl,--wrap=GetApplicationDirectory
-        -Wl,--wrap=LoadSound -Wl,--wrap=UnloadSound -Wl,--wrap=SetSoundVolume
+        -Wl,--wrap=LoadSound -Wl,--wrap=LoadSoundFromWave -Wl,--wrap=UnloadSound -Wl,--wrap=SetSoundVolume
         -Wl,--wrap=IsSoundPlaying -Wl,--wrap=PlaySound -Wl,--wrap=StopSound
         -Wl,--wrap=SetAudioStreamBufferSizeDefault -Wl,--wrap=LoadAudioStream -Wl,--wrap=UnloadAudioStream
         -Wl,--wrap=SetAudioStreamCallback -Wl,--wrap=PlayAudioStream
@@ -712,11 +1365,24 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_phone_tests PRIVATE outland_render)
     target_compile_options(outland_phone_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_phone_tests COMMAND outland_phone_tests)
+    add_executable(outland_arrival_tests tests/unit/campaign/test_arrival.cpp)
+    target_link_libraries(outland_arrival_tests PRIVATE outland_render)
+    target_compile_options(outland_arrival_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_arrival_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_arrival_tests COMMAND outland_arrival_tests)
     add_executable(outland_street_race_tests tests/integration/racing/test_street_race.cpp)
     target_link_libraries(outland_street_race_tests PRIVATE outland_render)
     target_compile_options(outland_street_race_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_street_race_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_street_race_tests COMMAND outland_street_race_tests)
+    add_executable(outland_hud_text_tests tests/unit/culture/test_hud_text.cpp)
+    target_link_libraries(outland_hud_text_tests PRIVATE outland_render)
+    target_compile_options(outland_hud_text_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_hud_text_tests COMMAND outland_hud_text_tests)
+    add_executable(outland_prison_day_tests tests/unit/law/test_prison_day.cpp)
+    target_link_libraries(outland_prison_day_tests PRIVATE outland_render)
+    target_compile_options(outland_prison_day_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_prison_day_tests COMMAND outland_prison_day_tests)
     add_executable(outland_faith_tests tests/unit/culture/test_faith.cpp)
     target_link_libraries(outland_faith_tests PRIVATE outland_render)
     target_compile_options(outland_faith_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -768,6 +1434,11 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_trace_index_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_trace_index_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_trace_index_tests COMMAND outland_trace_index_tests)
+    add_executable(outland_stairwells_tests tests/integration/world/test_stairwells.cpp)
+    target_link_libraries(outland_stairwells_tests PRIVATE outland_render)
+    target_compile_options(outland_stairwells_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_stairwells_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_stairwells_tests COMMAND outland_stairwells_tests)
 
     add_executable(outland_life_tests tests/integration/life/test_life_simulation.cpp)
     target_link_libraries(outland_life_tests PRIVATE outland_render)
@@ -802,7 +1473,7 @@ if(OUTLAND_BUILD_TESTS)
     add_executable(outland_signage_tests tests/integration/culture/test_signage.cpp)
     target_link_libraries(outland_signage_tests PRIVATE outland_render)
     target_compile_options(outland_signage_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
-    target_compile_definitions(outland_signage_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_compile_definitions(outland_signage_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}" $<$<BOOL:${OUTLAND_BANKA}>:OUTLAND_BANKA=1> $<$<BOOL:${OUTLAND_POLICE_HQ}>:OUTLAND_POLICE_HQ=1>)
     add_test(NAME outland_signage_tests COMMAND outland_signage_tests)
 
     add_executable(outland_traffic_tests tests/integration/life/test_traffic.cpp)
@@ -827,6 +1498,22 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_road_audit_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_road_audit_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_road_audit_tests COMMAND outland_road_audit_tests)
+    # The same checks on the island as the game builds it, with everything laid on the map at load
+    # (tests/support/InstalledWorld.hpp), and nothing there floating, buried or run into something else.
+    add_test(NAME outland_installed_road_audit_tests COMMAND outland_road_audit_tests installed)
+    add_executable(outland_world_guard_tests tests/integration/world/test_world_guard.cpp)
+    target_link_libraries(outland_world_guard_tests PRIVATE outland_render)
+    target_compile_options(outland_world_guard_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_world_guard_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_world_guard_tests COMMAND outland_world_guard_tests)
+    set(OUTLAND_WORLD_PASSES HOMESTEAD SIDEWALKS GRADE QUAY DRIVEWAYS BANKA ROKA HIGHLANDS FORA_HAVENO COAST CROPS
+        LONE_FARM PAVEMENTS STREET_FURNITURE)
+    foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+        if(OUTLAND_${pass})
+            target_compile_definitions(outland_road_audit_tests PRIVATE OUTLAND_${pass}=1)
+            target_compile_definitions(outland_world_guard_tests PRIVATE OUTLAND_${pass}=1)
+        endif()
+    endforeach()
     add_executable(outland_callout_tests tests/integration/law/test_callouts.cpp)
     target_link_libraries(outland_callout_tests PRIVATE outland_render)
     target_compile_options(outland_callout_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -857,11 +1544,33 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_ranch_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_ranch_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_ranch_tests COMMAND outland_ranch_tests)
+    add_executable(outland_road_surface_tests tests/integration/world/test_road_surfaces.cpp)
+    target_link_libraries(outland_road_surface_tests PRIVATE outland_render)
+    target_compile_options(outland_road_surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_road_surface_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_road_surface_tests COMMAND outland_road_surface_tests)
     add_executable(outland_emergency_services_tests tests/integration/services/test_emergency_services.cpp)
     target_link_libraries(outland_emergency_services_tests PRIVATE outland_render)
     target_compile_options(outland_emergency_services_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_emergency_services_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_emergency_services_tests COMMAND outland_emergency_services_tests)
+    add_executable(outland_aquarium_tests tests/unit/aquarium/test_aquarium.cpp)
+    target_link_libraries(outland_aquarium_tests PRIVATE outland_render)
+    target_compile_options(outland_aquarium_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_aquarium_tests COMMAND outland_aquarium_tests)
+
+    add_executable(outland_towing_tests tests/unit/towing/test_towing.cpp)
+    target_link_libraries(outland_towing_tests PRIVATE outland_render)
+    target_compile_options(outland_towing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_towing_tests COMMAND outland_towing_tests)
+    add_executable(outland_fishing_tests tests/unit/fishing/test_fishing.cpp)
+    target_link_libraries(outland_fishing_tests PRIVATE outland_render)
+    target_compile_options(outland_fishing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_fishing_tests COMMAND outland_fishing_tests)
+    add_executable(outland_boat_tests tests/unit/boats/test_boats.cpp)
+    target_link_libraries(outland_boat_tests PRIVATE outland_render)
+    target_compile_options(outland_boat_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_boat_tests COMMAND outland_boat_tests)
     add_executable(outland_poker_tests tests/unit/casino/test_poker.cpp)
     target_link_libraries(outland_poker_tests PRIVATE outland_render)
     target_compile_options(outland_poker_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -885,10 +1594,22 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_campaign_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_campaign_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_campaign_tests COMMAND outland_campaign_tests)
+    add_executable(outland_long_road_tests tests/unit/campaign/test_long_road.cpp src/game/campaign/LongRoad.cpp src/game/campaign/Campaign.cpp)
+    target_include_directories(outland_long_road_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+    target_compile_options(outland_long_road_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_long_road_tests COMMAND outland_long_road_tests)
+    add_executable(outland_roadhouse_tests tests/unit/life/test_roadhouse.cpp src/game/life/Roadhouse.cpp)
+    target_include_directories(outland_roadhouse_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+    target_compile_options(outland_roadhouse_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_roadhouse_tests COMMAND outland_roadhouse_tests)
     add_executable(outland_chapters_tests tests/unit/campaign/test_chapters.cpp src/game/campaign/Campaign.cpp src/game/campaign/Chapters.cpp)
     target_include_directories(outland_chapters_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_chapters_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_chapters_tests COMMAND outland_chapters_tests)
+    add_executable(outland_life_ledger_tests tests/unit/campaign/test_life.cpp)
+    target_link_libraries(outland_life_ledger_tests PRIVATE outland_render)
+    target_compile_options(outland_life_ledger_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_life_ledger_tests COMMAND outland_life_ledger_tests)
     add_executable(outland_royale_tests tests/unit/royale/test_royale.cpp src/game/royale/SupplyDrops.cpp src/game/royale/Medals.cpp src/game/royale/Progression.cpp)
     target_include_directories(outland_royale_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_royale_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -907,6 +1628,9 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_trucking_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_trucking_tests COMMAND outland_trucking_tests)
     add_executable(outland_career_tests tests/unit/career/test_career.cpp src/game/career/Career.cpp)
+    if(OUTLAND_CASEBOOK)
+        target_sources(outland_career_tests PRIVATE src/game/casebook/Payroll.cpp)
+    endif()
     target_include_directories(outland_career_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_career_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_career_tests COMMAND outland_career_tests)
@@ -957,6 +1681,11 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_highway_patrol_tests PRIVATE outland_render)
     target_compile_options(outland_highway_patrol_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_highway_patrol_tests COMMAND outland_highway_patrol_tests)
+    add_executable(outland_vehicle_jump_tests tests/integration/vehicles/test_vehicle_jump.cpp)
+    target_link_libraries(outland_vehicle_jump_tests PRIVATE outland_render)
+    target_compile_options(outland_vehicle_jump_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_vehicle_jump_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_vehicle_jump_tests COMMAND outland_vehicle_jump_tests)
     add_executable(outland_city_driving_tests tests/integration/vehicles/test_city_driving.cpp)
     target_link_libraries(outland_city_driving_tests PRIVATE outland_render)
     target_compile_options(outland_city_driving_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -1030,10 +1759,12 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_generated_sedan COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_sedan_model.py" --check)
         add_test(NAME outland_generated_pizza_car COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_pizza_car.py" --check)
         add_test(NAME outland_generated_green_hand_car COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_green_hand_car.py" --check)
+        add_test(NAME outland_generated_boats COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_boat_models.py" --check)
         add_test(NAME outland_generated_furniture COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_furniture.py" --check)
         add_test(NAME outland_generated_gang_outfits COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_gang_outfits.py" --check)
         add_test(NAME outland_generated_grenade_model COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_grenade_model.py" --check)
         add_test(NAME outland_generated_sight_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_sight_models.py" --check)
+        add_test(NAME outland_generated_fishing_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_fishing_models.py" --check)
         add_test(NAME outland_generated_armour_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_armour_models.py" --check)
         add_test(NAME outland_generated_drop_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_drop_models.py" --check)
         add_test(NAME outland_generated_ranch_models COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_ranch_models.py" --check)
@@ -1081,6 +1812,11 @@ if(OUTLAND_BUILD_TESTS)
         target_compile_options(outland_building_purpose_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         target_compile_definitions(outland_building_purpose_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
         add_test(NAME outland_building_purpose_tests COMMAND outland_building_purpose_tests)
+        add_executable(outland_map_edits_tests tests/integration/creator/test_map_edits.cpp)
+        target_link_libraries(outland_map_edits_tests PRIVATE outland_render)
+        target_compile_options(outland_map_edits_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_map_edits_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_map_edits_tests COMMAND outland_map_edits_tests)
 
         add_executable(outland_dev_travel_tests tests/integration/vehicles/test_dev_travel.cpp)
         target_link_libraries(outland_dev_travel_tests PRIVATE outland_render)

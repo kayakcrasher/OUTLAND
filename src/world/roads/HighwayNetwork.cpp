@@ -1,6 +1,10 @@
+#ifdef OUTLAND_DRIVEWAYS
+#include "outland/world/driveways/Driveways.hpp"
+#endif
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/VerdaLayout.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
 #include <array>
@@ -16,6 +20,13 @@ constexpr float town_half = 6.6F;    // to just wider than the town's 12 m stree
 constexpr float town_apron = 45;     // plain asphalt (no lane lines, no barrier) over the end of it
 constexpr float roundabout_taper = 50, roundabout_half = 7.5F, roundabout_apron = 12;   // into an interchange's roundabout
 constexpr float crossover_every = 420, crossover_half = 11;   // median openings along the open road
+constexpr float jersey_top = .82F;   // Jersey_barrier.glb's height
+#ifdef OUTLAND_AIRTIME
+constexpr float rail_half = .15F;    // a guardrail: a steel beam on its posts
+float land_top(Vector2 a, Vector2 b) {
+    return std::max({terrain::TerrainHeight::sample(a.x, a.y), terrain::TerrainHeight::sample((a.x + b.x) * .5F, (a.y + b.y) * .5F), terrain::TerrainHeight::sample(b.x, b.y)});
+}
+#endif
 constexpr float boulevard_ease = 60;  // from a highway's full width to a city boulevard's, over this far
 
 struct Piece {
@@ -273,13 +284,35 @@ void Network::build(const VerdaRegion& region) {
         }
         info.plain = merged(info.plain);
         info.barrier = complement(gaps, piece.length, barrier_length);
+        // Out on the open road the median is paint, not concrete: a rig turning or a car that has
+        // missed its exit can cross it (the old Jersey barrier boxed big rigs in for kilometres).
+        // Only a city boulevard keeps its planted median.
+        if (!piece.boulevard)
+            std::erase_if(info.barrier, [&](const Span& span) {
+                const float m = (span.from + span.to) * .5F;
+                return !layout::in_downtown(piece.a.x + piece.d.x * m, piece.a.y + piece.d.y * m);
+            });
         for (const auto& span : info.barrier) {
             const Vector2 a{piece.a.x + piece.d.x * span.from, piece.a.y + piece.d.y * span.from};
             const Vector2 b{piece.a.x + piece.d.x * span.to, piece.a.y + piece.d.y * span.to};
             // Near an interchange, in short runs that each know their level.
             const bool near = std::any_of(interchanges().begin(), interchanges().end(), [&](const Interchange& x) {
                 return std::hypot(x.at.x - (a.x + b.x) * .5F, x.at.z - (a.y + b.y) * .5F) < span.to - span.from + 60; });
+#ifdef OUTLAND_AIRTIME
+            if (!near) {
+                // In lengths that each know the ground they stand on: a run with no top is a wall
+                // up to the sky, and a car jumping the median crashed in mid-air.
+                const int count = std::max(1, static_cast<int>(std::ceil((span.to - span.from) / 8)));
+                for (int k = 0; k < count; ++k) {
+                    const float f0 = static_cast<float>(k) / static_cast<float>(count), f1 = static_cast<float>(k + 1) / static_cast<float>(count);
+                    const Vector2 from{a.x + (b.x - a.x) * f0, a.y + (b.y - a.y) * f0}, to{a.x + (b.x - a.x) * f1, a.y + (b.y - a.y) * f1};
+                    add_run({from, to, 0, false, false, land_top(from, to) + jersey_top});
+                }
+                continue;
+            }
+#else
             if (!near) {add_run({a, b}); continue;}
+#endif
             const int count = std::max(1, static_cast<int>(std::ceil((span.to - span.from) / 4)));
             for (int k = 0; k < count; ++k) {
                 const Vector2 from{a.x + (b.x - a.x) * k / count, a.y + (b.y - a.y) * k / count};
@@ -287,9 +320,13 @@ void Network::build(const VerdaRegion& region) {
                 const float mx = (from.x + to.x) * .5F, mz = (from.y + to.y) * .5F;
                 const Vector3 heading{piece.d.x, 0, piece.d.y};
                 float y = 0;
-                if (deck(mx, mz, y, &heading)) add_run({from, to, y, true});                   // on the bridge
-                else if (deck(mx, mz, y)) add_run({from, to, terrain::TerrainHeight::sample(mx, mz), true});   // under it
+                if (deck(mx, mz, y, &heading)) add_run({from, to, y, true, false, y + jersey_top});                   // on the bridge
+                else if (deck(mx, mz, y)) {const float g = terrain::TerrainHeight::sample(mx, mz); add_run({from, to, g, true, false, g + jersey_top});}   // under it
+#ifdef OUTLAND_AIRTIME
+                else add_run({from, to, 0, false, false, land_top(from, to) + jersey_top});
+#else
                 else add_run({from, to});
+#endif
             }
         }
     }
@@ -307,11 +344,33 @@ void Network::build(const VerdaRegion& region) {
                 float y = 0;
                 const Vector3 heading = x.ring_forward;
                 const float mx = (a.x + b.x) * .5F, mz = (a.y + b.y) * .5F;
-                if (deck(mx - side * 1.0F * mx / std::hypot(mx, mz), mz - side * 1.0F * mz / std::hypot(mx, mz), y, &heading)) add_run({a, b, y, true});
+                if (deck(mx - side * 1.0F * mx / std::hypot(mx, mz), mz - side * 1.0F * mz / std::hypot(mx, mz), y, &heading)) add_run({a, b, y, true, false, y + 1.05F});   // (as drawn)
             }
     islands();
     guardrails(region);
     drive_ins(region);
+#ifdef OUTLAND_DRIVEWAYS
+    // The freight yards' and the depot's (where the map has them).
+    const auto cut_in = [&](const driveways::Cut& cut, bool street) {
+        for (const auto& town : region.settlements())
+            for (const auto& asset : town.assets) {
+                if (!asset.model_path.ends_with("ground/parking_lot_68.glb")) continue;
+                const auto inside = [&](float across) {   // the inner end, on this lot, in from its pavement
+                    const auto p = cut.at(0, across);
+                    const float a = asset.rotation_y * DEG2RAD, dx = p.x - asset.position.x, dz = p.z - asset.position.z;
+                    return std::abs(dx * std::cos(a) - dz * std::sin(a)) < driveways::lot_half + .1F &&
+                           std::abs(dx * std::sin(a) + dz * std::cos(a)) < driveways::lot_half + .1F;
+                };
+                if (!inside(-cut.half) || !inside(cut.half)) continue;
+                aprons_.push_back({cut.at(0, -cut.half), cut.at(0, cut.half), cut.at(cut.length, -cut.road_half), cut.at(cut.length, cut.road_half),
+                                   asset.position.y + driveways::lot_top, 0, driveways::kerb, .09F, street});
+                return;
+            }
+    };
+    for (const auto& yard : layout::freight_yards) cut_in(driveways::yard_cut(yard), false);
+    for (const auto& cut : driveways::depot_cuts) cut_in(cut, true);
+    for (const auto& rest : rest_areas()) for (const auto& cut : driveways::rest_cuts(rest)) cut_in(cut, true);
+#endif
 }
 
 // Each drive-in's apron: its lot's front (local -z: it faces the road) out to the nearest road's
@@ -361,10 +420,12 @@ void Network::drive_ins(const VerdaRegion& region) {
 
 bool Network::on_apron(float x, float z) const {
     for (const auto& a : aprons_) {
-        // (A parallelogram: from the lot's front edge to the road's.)
-        const Vector2 o{a.lot_left.x, a.lot_left.z}, e1 = sub({a.lot_right.x, a.lot_right.z}, o), e2 = sub({a.road_left.x, a.road_left.z}, o);
-        const Vector2 q = sub({x, z}, o);
-        const float u = dot(q, e1) / dot(e1, e1), v = dot(q, e2) / dot(e2, e2);
+        // (From the lot's front edge straight out to the road's, wider there if it flares.)
+        const Vector2 o{(a.lot_left.x + a.lot_right.x) * .5F, (a.lot_left.z + a.lot_right.z) * .5F};
+        const Vector2 e1 = sub({a.lot_right.x, a.lot_right.z}, {a.lot_left.x, a.lot_left.z}), road = sub({a.road_right.x, a.road_right.z}, {a.road_left.x, a.road_left.z});
+        const Vector2 e2 = sub({(a.road_left.x + a.road_right.x) * .5F, (a.road_left.z + a.road_right.z) * .5F}, o), q = sub({x, z}, o);
+        const float v = dot(q, e2) / dot(e2, e2), lot = len(e1);
+        const float u = dot(q, e1) / (lot * (lot + (len(road) - lot) * std::clamp(v, 0.0F, 1.0F))) + .5F;
         if (u >= -.02F && u <= 1.02F && v >= -.05F && v <= 1.05F) return true;
     }
     return false;
@@ -436,7 +497,12 @@ void Network::guardrails(const VerdaRegion& region) {
                         const float f0 = span.from + (span.to - span.from) * k / count, f1 = span.from + (span.to - span.from) * (k + 1) / count;
                         const Vector2 p0{a.x + d.x * f0 + right.x * side * out, a.y + d.y * f0 + right.y * side * out};
                         const Vector2 p1{a.x + d.x * f1 + right.x * side * out, a.y + d.y * f1 + right.y * side * out};
-                        add_run({p0, p1, terrain::TerrainHeight::sample((p0.x + p1.x) * .5F, (p0.y + p1.y) * .5F), true});
+                        const float g = terrain::TerrainHeight::sample((p0.x + p1.x) * .5F, (p0.y + p1.y) * .5F);
+#ifdef OUTLAND_AIRTIME
+                        add_run({p0, p1, g, true, false, g + .74F, rail_half});   // (as thin as it is drawn)
+#else
+                        add_run({p0, p1, g, true, false, g + .74F});   // the beam's top, as drawn
+#endif
                     }
                 }
             }
@@ -480,14 +546,15 @@ void Network::islands() {
             for (const float lateral : {-1.0F, 1.0F}) {
                 bool open = false;
                 Vector2 from{};
-                float low_from = 0;
+                float low_from = 0, high_from = 0;
                 for (float t = roundabout_pad + 2; t < slip_reach - 10; t += 2) {
                     const Vector2 top = ring_point(side * t, lateral * (grade_flat + .8F)), foot = ring_point(side * t, lateral * (grade_flat + 4.5F));
                     const float high = terrain::TerrainHeight::sample(top.x, top.y), low = terrain::TerrainHeight::sample(foot.x, foot.y);
                     const Vector2 here = ring_point(side * t, lateral * (grade_flat + 1.6F));
                     if (high - low < .4F) {open = false; continue;}
-                    if (open) add_run({from, here, low_from, true, true});
-                    from = here; low_from = low; open = true;
+                    // (Its top is the ring's edge, as drawn: a car on the ring drives - or flies - off it.)
+                    if (open) add_run({from, here, low_from, true, true, std::min(high_from, high) + .15F});   // (its lower end: the ring climbs along it)
+                    from = here; low_from = low; high_from = high; open = true;
                 }
             }
         }
@@ -520,10 +587,11 @@ bool Network::hit(Vector3 p, float radius, bool walls) const {
         const auto& run = runs_[static_cast<std::size_t>(i)];
         if (walls && !run.wall) continue;
         if (run.level && std::abs(p.y - run.y) > 3) continue;   // above or below this one
+        if (p.y > run.top - .3F) continue;                        // over its top (a step's grace)
         const Vector2 d = sub(run.b, run.a), q{p.x - run.a.x, p.z - run.a.y};
         const float l2 = dot(d, d);
         const float t = l2 < 1e-6F ? 0 : std::clamp(dot(q, d) / l2, 0.0F, 1.0F);
-        if (std::hypot(q.x - d.x * t, q.y - d.y * t) < radius + barrier_half) return true;
+        if (std::hypot(q.x - d.x * t, q.y - d.y * t) < radius + run.half) return true;
     }
     return false;
 }

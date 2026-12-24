@@ -68,3 +68,5 @@ Verda City to the south.
 - [[Verda City|Verda-City]]
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+- [[Montaj Lupoj|Montaj-Lupoj]]
