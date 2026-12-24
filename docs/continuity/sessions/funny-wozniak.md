@@ -23,3 +23,13 @@ BUG-009 merged to main at 46b1eba8 (PR 31), at the maintainer's word. The merged
 CI run 51666371622 (main at 46b1eba8, the shop counters): Android, Windows, Windows Dev and web all passed. Nobody has tried it on a phone yet.
 
 ### 2026-12-24 21:18 UTC: checked out
+
+### 2026-12-24 21:37 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-030 and BUG-031: Porto Luma's quay and the truck depot collide as a different model than the one drawn
+
+**Files:** src/world/physics/MeshCollision.cpp (which model an asset collides as), the drawing hook for those two, tests/integration/world/, docs/BUGS.md (030, 031 only)
+
+### 2026-12-24 21:37 UTC: checked out
