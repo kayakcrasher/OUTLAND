@@ -69,6 +69,11 @@ Report install(VerdaRegion& region) {
         } else home(l);
     }
     for (const float x : lower_row) home(lot_lower(x));
+    {
+        const Lot l = lot_church();
+        if (b.put(civic + "church_orthodox.glb", l.x, l.z, l.yaw, l.y, AssetType::House))
+            b.use(BuildingPurpose::Church, l.x, l.z, l.yaw, l.y, {0, .3F, -7.5F});
+    }
     for (std::size_t i = 0; i + 1 < street.size(); i += 2) {
         const Vector3 p = street[i], q = street[i + 1];
         const float l = std::max(.01F, std::hypot(q.x - p.x, q.z - p.z));

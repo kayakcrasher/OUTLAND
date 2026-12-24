@@ -2,6 +2,8 @@
 #include "outland/world/BuildingPurpose.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
+#include "outland/world/TreeKinds.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
 #include <cmath>
 #include <map>
 #include <string>
@@ -9,7 +11,7 @@
 // Puts the game's own models down for the coast's villages (world/kabo, world/insulo).
 namespace outland::world::coast {
 
-struct Report { int models{0}, homes{0}, shops{0}, lamps{0}, boats{0}, roads{0}, cleared{0}, missing{0}; };
+struct Report { int models{0}, homes{0}, shops{0}, lamps{0}, boats{0}, roads{0}, cleared{0}, missing{0}, trees{0}; };
 
 inline const std::string verdan = "assets/verda/city/verdan/", suda = "assets/verda/city/suda/", country = "assets/verda/city/country/",
                          fora = "assets/fora-haveno/city/", civic = "assets/verda/city/civic/", own = "assets/coast/",
@@ -56,6 +58,15 @@ public:
         if (purpose == BuildingPurpose::Home) town_.survivors += 3;
     }
     void lamp(float x, float z, float yaw, float y) { report_.lamps += put(lamp_model, x, z, yaw, y); }
+    // A tree of the island's own kinds, on the ground where it stands.
+    void tree(float x, float z, TreeKind kind, float height) {
+        WorldAsset a;
+        a.id = prefix_ + "tree_" + std::to_string(++report_.trees);
+        a.type = AssetType::Tree;
+        a.position = a.vehicle.home = {x, terrain::TerrainHeight::sample(x, z), z};
+        a.size = tree_size(kind, height);
+        town_.assets.push_back(std::move(a));
+    }
 private:
     Settlement& town_;
     Report& report_;
