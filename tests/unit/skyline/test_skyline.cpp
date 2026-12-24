@@ -148,6 +148,12 @@ int main() {
 #ifdef OUTLAND_POLICE_HQ
     shining += 1;       // (the police headquarters)
 #endif
+#ifdef OUTLAND_TRANSPORTO
+    shining += 1;       // (the truck depot)
+#endif
+#ifdef OUTLAND_LUMA_PORT
+    shining += 2;       // (Porto Luma's cranes)
+#endif
     assert(glow.towers() == shining);
     std::printf("%d towers\n", towers);
     assert(towers == 2);

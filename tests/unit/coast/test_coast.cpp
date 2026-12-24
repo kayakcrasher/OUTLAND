@@ -5,6 +5,7 @@
 #include "outland/world/kabo/Kabo.hpp"
 #include "outland/world/insulo/Insulo.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
+#include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <cmath>
 #include <raymath.h>
@@ -100,9 +101,18 @@ int main() {
     // The whole quay's wall has water before it, deep enough for the boats.
     for (float x = kabo::quay_box.x0; x <= kabo::quay_box.x1; x += 6)
         check(ground(x, kabo::quay_box.z1 + 6) < L::sea_level - 3, "land before the quay's wall", x, ground(x, kabo::quay_box.z1 + 6));
+    // Over the last of it the apron's own stones are the ground, right out to the wall.
+    for (float x = 1571 - 96; x < 1571 + 96; x += 4)
+        for (float z = kabo::quay_front - 4; z < kabo::quay_box.z1 - .5F; z += 1)
+            check(physics::WorldCollision::ground_height({x, kabo::quay + .3F, z}, kabo::quay + .3F, region) > kabo::quay - .2F, "a hole in the quay", x, z);
+    // West of the quay the cove is open water, 80 m of it, out to the sea.
+    for (float x = 1392; x < 1473; x += 4)
+        check(terrain::TerrainHeight::sample(x, 1968) < L::sea_level - 1, "the cove is too narrow", x, 1968);
+    for (float z = 1925; z < 2160; z += 5)
+        check(terrain::TerrainHeight::sample(1441, z) < L::sea_level - 3, "the cove is too shallow", 1441, z);
     // No water on land: nowhere inland of the quay's wall, between the streets and the plots, is below the sea.
     for (float x = 1430; x < 1720; x += 4)
-        for (float z = 1790; z < kabo::quay_box.z1 - 2; z += 4)
+        for (float z = 1790; z < kabo::quay_front - 1; z += 4)
             check(ground(x, z) > L::sea_level + .3F, "water inland of the quay", x, z);
     check(std::abs(ground(kabo::lighthouse.x, kabo::lighthouse.z) - kabo::lighthouse.y) < .2F, "the lighthouse's ground");
     // The road meets the street's top, the track leaves from the hairpin.

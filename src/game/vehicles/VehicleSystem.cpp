@@ -2,6 +2,9 @@
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/VerdaLayout.hpp"
+#ifdef OUTLAND_COAST
+#include "outland/world/insulo/Insulo.hpp"
+#endif
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
@@ -306,7 +309,13 @@ bool VehicleSystem::glide(world::VerdaRegion &region, std::string_view id, Vecto
     const float scale = scale_of(*a, *d);
     const Vector3 heading{std::sin(yaw * DEG2RAD), 0, std::cos(yaw * DEG2RAD)};
     float deck = 0;
-    position.y = world::highways::deck(position.x, position.z, deck, &heading) ? deck : world::terrain::TerrainHeight::sample(position.x, position.z);
+#ifdef OUTLAND_COAST
+    const bool bridge = world::insulo::on_bridge(position.x, position.y, position.z);   // (Marŝtono's: not down on the seabed)
+#else
+    constexpr bool bridge = false;
+#endif
+    position.y = bridge ? position.y
+               : world::highways::deck(position.x, position.z, deck, &heading) ? deck : world::terrain::TerrainHeight::sample(position.x, position.z);
     a->position = position;
     a->rotation_y = std::remainder(yaw, 360.0F);
     auto &v = vehicles_[static_cast<std::size_t>(index)];

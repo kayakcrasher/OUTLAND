@@ -197,6 +197,10 @@
 #include "outland/world/Aquarium.hpp"
 #include "outland/game/aquarium/Aquarium.hpp"
 #include "outland/world/NorthQuarter.hpp"
+#ifdef OUTLAND_LUMA_PORT
+#include "outland/game/luma-port/Glow.hpp"
+#include "outland/game/luma-port/Terminal.hpp"
+#endif
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
 #include "outland/game/sports/BallGame.hpp"
@@ -237,6 +241,10 @@
 #include "outland/game/wardrobe/StoreUI.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
+#include "outland/game/transporto/Glow.hpp"
+#endif
 #include "outland/world/MotorTrade.hpp"
 #include "outland/world/Supermarkets.hpp"
 #include "outland/game/life/LifePopulation.hpp"
@@ -455,6 +463,10 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = world::skyline::model(path)) return get_world_asset_model(*tower, registry);
 #endif
+#ifdef OUTLAND_LUMA_PORT
+    if (path==game::luma::crane_id) return get_world_asset_model(game::luma::crane_model,registry);
+    if (path==game::luma::apron_id) return get_world_asset_model(game::luma::apron_model,registry);
+#endif
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
         if (character) return character->pool == characters::CharacterPool::Arms ||
@@ -547,6 +559,9 @@ void draw_model_backed_world_assets(
 #ifdef OUTLAND_BANKA
                 if(asset.model_path==game::banka::office)
                     if(const char* skin=game::banka::office_model(asset.id)) display=skin;
+#endif
+#ifdef OUTLAND_TRANSPORTO
+                if (const auto* skin=game::transporto::display(asset.model_path,asset.position)) display=skin;
 #endif
                 auto [found, added] = index.emplace(display, static_cast<int>(cache.paths.size()));
                 if (added) {
@@ -1592,6 +1607,9 @@ void Renderer::run() {
     game::life::WalkingMan walking_man;
     // The Vakeroj on their ranches, their cattle and side-by-sides; the big rigs (Explore).
     game::ranch::Ranches ranches;
+#ifdef OUTLAND_LUMA_PORT
+    game::luma::Terminal terminal;
+#endif
     game::freight::Freight freight;
     // The player's trailers (docs/trailers.md), and what HITCH would do with one now (for the
     // HUD's label and the touch button; "" nothing), and a touch on that button (read next frame).
@@ -3321,6 +3339,9 @@ void Renderer::run() {
                 lit_asset_count=static_cast<std::size_t>(-1);
                 justice.reset(nullptr,nullptr);crimes.clear();police_tracers.clear();
                 rebuild_signs();static_world.invalidate();
+#ifdef OUTLAND_LUMA_PORT
+                terminal={};
+#endif
                 match_time=0;shop_open=false;current_shop=nullptr;
 #ifdef OUTLAND_STREETSCAPE
                 street_motion={};boarding_id.clear();entered_at=-10;
@@ -11371,7 +11392,7 @@ void Renderer::run() {
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
         auto sky=world::sky::sky_at(hour);
-        // Indoors at the bank, the police headquarters and Kristala Turo the lights are on after dark.
+        // Indoors at the bank, the police headquarters, Kristala Turo and the truck depot the lights are on after dark.
         float indoors=0;
 #ifdef OUTLAND_SKYLINE
         if(tower_here) indoors=game::skyline::kristala::lit(tower_site,camera.position);
@@ -11381,6 +11402,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_POLICE_HQ
         indoors=std::max(indoors,game::police_hq::lit(camera.position));
+#endif
+#ifdef OUTLAND_TRANSPORTO
+        for(const auto& site:motor_sites) if(site.kind==world::motor::Kind::Depot) indoors=std::max(indoors,game::transporto::lit(site,camera.position));
 #endif
         if(indoors*sky.lamps>0) sky.ambient=ColorLerp(sky.ambient,Color{255,240,214,255},indoors*sky.lamps);
         last_daylight=sky.daylight;
@@ -11393,7 +11417,13 @@ void Renderer::run() {
 #ifdef OUTLAND_SKYLINE
             if(assets!=lit_asset_count) tower_glow.rebuild(verda_region);
 #endif
-            if(assets!=lit_asset_count) {scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;}
+            if(assets!=lit_asset_count) {
+                scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;
+#ifdef OUTLAND_LUMA_PORT
+                for(const auto& town:verda_region.settlements()) for(const auto& a:town.assets) if(a.model_path==game::luma::crane_id)
+                    for(const auto& f:game::luma::floodlights(a.position,a.rotation_y)) scene_lights.push_back({world::sky::LightKind::StreetLamp,f.bulb,f.ground,f.radius});
+#endif
+            }
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
         }
@@ -12335,6 +12365,9 @@ void Renderer::run() {
             if(ship_held && !hold && ship_sailed<0) ship_sailed=island_life.clock().minutes;
             ship_held=hold;
             const auto pose=world::harbour::at(island_life.clock().minutes,ship_sailed,hold);
+#ifdef OUTLAND_LUMA_PORT
+            terminal.update(match_time,pose.alongside,game::luma::service(trucking.job(),freight));
+#endif
             // (Her assets found once per world: the ship, her brow, the cattle gangway.)
             static std::vector<world::WorldAsset> harbour_pieces;
             static std::size_t harbour_world=static_cast<std::size_t>(-1);
@@ -12342,6 +12375,10 @@ void Renderer::run() {
                 harbour_world=world_size();
                 harbour_pieces.clear();
                 for(const auto& town:verda_region.settlements()) for(const auto& a:town.assets)
+#ifdef OUTLAND_LUMA_PORT
+                    if(a.model_path==game::luma::crane_id) harbour_pieces.push_back(a);
+                    else
+#endif
                     if(a.model_path.ends_with("civic/cargo_ship.glb") || a.model_path.ends_with("civic/ship_brow.glb") || a.model_path.ends_with("civic/cattle_gangway.glb"))
                         harbour_pieces.push_back(a);
             }
@@ -12364,6 +12401,17 @@ void Renderer::run() {
             }
 #endif
             for(const auto& a:harbour_pieces) {
+#ifdef OUTLAND_LUMA_PORT
+                if(a.model_path==game::luma::crane_id) {
+                    if(Vector3DistanceSqr(a.position,camera.position)<420.F*420.F && view.sphere(a.position,44)) {
+                        const auto lift=a.position.z<world::layout::cargo_z-10 ? terminal.north() : terminal.south();
+                        for(const auto& piece:game::luma::parts(lift,a.position,a.rotation_y))
+                            if(Model* model=get_world_asset_model(piece.path,character_registry))
+                                DrawModelEx(*model,piece.at,{0,1,0},a.rotation_y,piece.scale,WHITE);
+                    }
+                    continue;
+                }
+#endif
                 const bool ship=a.model_path.ends_with("civic/cargo_ship.glb");
                 if(ship ? pose.at_sea : !pose.alongside) continue;
                 const Vector3 at=ship ? Vector3{a.position.x+pose.offset.x,a.position.y,a.position.z+pose.offset.y} : a.position;

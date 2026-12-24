@@ -8,6 +8,14 @@
 #ifdef OUTLAND_POLICE_HQ
 #include "outland/game/police-hq/Glow.hpp"
 #endif
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
+#include "outland/game/transporto/Glow.hpp"
+#endif
+#ifdef OUTLAND_LUMA_PORT
+#include "outland/game/luma-port/Glow.hpp"
+#include "outland/game/luma-port/Terminal.hpp"
+#endif
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/skyline/Towers.hpp"
 #include <raymath.h>
@@ -107,6 +115,12 @@ void TowerGlow::rebuild(const world::VerdaRegion& region) {
 #ifdef OUTLAND_POLICE_HQ
         if (a.model_path == police_hq::building) towers_.push_back({a.position, a.rotation_y, a.size, look(police_hq::building, police_hq::shine)});
 #endif
+#ifdef OUTLAND_TRANSPORTO
+        if (a.model_path == world::motor::depot_model) towers_.push_back({a.position, a.rotation_y, a.size, look(transporto::building, transporto::shine)});
+#endif
+#ifdef OUTLAND_LUMA_PORT
+        if (a.model_path == luma::crane_id) towers_.push_back({a.position, a.rotation_y, a.size, look(luma::crane_model, luma::shine)});
+#endif
 #ifdef OUTLAND_BANKA
         if (a.model_path == banka::bank) towers_.push_back({a.position, a.rotation_y, a.size, look(banka::street, banka::bank_shine)});
         if (a.model_path == banka::office)
@@ -164,6 +178,13 @@ void TowerGlow::draw(Vector3 camera, const engine::ViewFrustum& view, const worl
             shining *= 1 - kristala::lit({{world::tower::site.x, tower.at.y, world::tower::site.z}, tower.yaw}, camera) / .8F;
 #ifdef OUTLAND_POLICE_HQ
         if (own.model == police_hq::building) shining *= 1 - police_hq::lit(camera) / .8F;
+#endif
+#ifdef OUTLAND_TRANSPORTO
+        if (own.model == transporto::building) {
+            world::motor::Site depot{world::motor::Kind::Depot, {}, tower.at, tower.yaw};
+            depot.origin = depot.to_world({0, 0, 4.5F});   // (its bounds' centre is 4.5 m in front of its own origin)
+            shining *= 1 - transporto::lit(depot, camera) / .8F;
+        }
 #endif
         const auto level = static_cast<unsigned char>(255 * shining * std::clamp((range - away) / 30, 0.0F, 1.0F) * (1 - .3F * std::min(1.0F, away / 320)));
         if (!own.plain) own.material.maps[MATERIAL_MAP_DIFFUSE].texture = model->materials[model->meshMaterial[0]].maps[MATERIAL_MAP_DIFFUSE].texture;
