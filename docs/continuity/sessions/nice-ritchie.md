@@ -13,3 +13,5 @@ Session session_01KP1htaixyDHxZex2PDwpar, branch `claude/nice-ritchie-n34y3v`.
 ### 2026-12-24 20:45 UTC: result
 
 Renderer split DONE on claude/nice-ritchie-n34y3v at 2b625cc, pushed, NOT on main. Today's main merged in first (062848d; main's WorldDrawCache kept over my DrawableAssets). Renderer.cpp 16,060 -> 1,092 lines; run() in 22 parts under src/engine/render/renderer_run/ (163-1,536 lines). Pure move: g++ -E -P byte-identical with the build's flags (117,815 lines) and release flags (109,893). 201/201 tests incl. new outland_renderer_split_tests (split_renderer.py verify). Game runs and quits clean (OUTLAND_BENCH explore). Adoption steps for branches with Renderer.cpp edits rehearsed on a throwaway branch: edits in 3 places landed in the right parts, join == edited file. Handoff: docs/renderer-split-handoff.md. Also on the branch: the CPU perf work (docs/engine-performance.md).
+
+### 2026-12-24 20:45 UTC: checked out
