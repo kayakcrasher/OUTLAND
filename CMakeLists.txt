@@ -910,6 +910,20 @@ if(OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# Rescue: new campaign slots only, using the installed town and its towboat.
+option(OUTLAND_RESCUE "Open new campaigns with the Fora Haveno rescue" OFF)
+if(OUTLAND_RESCUE AND OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_RESCUE=1)
+    target_sources(outland_render PRIVATE src/game/rescue/Scene.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_rescue_tests tests/unit/rescue/test_rescue.cpp)
+        target_link_libraries(outland_rescue_tests PRIVATE outland_render)
+        target_compile_options(outland_rescue_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_rescue_tests COMMAND outland_rescue_tests)
+        set_tests_properties(outland_rescue_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Roka's industrial landmarks.
 option(OUTLAND_ROKA "Ironworks, goods yards and workers' square in Roka" ON)
 if(OUTLAND_ROKA)

@@ -10,6 +10,9 @@
 #ifdef OUTLAND_TOWBOAT
 #include "outland/game/towboat/Towboat.hpp"
 #endif
+#ifdef OUTLAND_RESCUE
+#include "outland/game/rescue/Scene.hpp"
+#endif
 #ifdef OUTLAND_LONE_FARM
 #include "outland/world/lone_farm/Farm.hpp"
 #endif
@@ -989,6 +992,9 @@ void Renderer::run() {
         return;
     }
     characters::CharacterRenderer character_renderer(character_registry, character_root);
+#ifdef OUTLAND_RESCUE
+    game::rescue::Scene opening_film;
+#endif
     game::inventory::ItemRegistry item_registry;
     std::string item_error;
     const std::string item_root=character_root+"/assets/verda/survival/gameplay/";
@@ -3137,12 +3143,22 @@ void Renderer::run() {
                 if(result==game::PauseMenu::Result::SettingsChanged) {apply_settings();store_settings();}
                 if(result==game::PauseMenu::Result::EditTouchLayout) pause_menu.set_status("Touch layout: edit it during play (MENU > SETTINGS)");
                 if(!pause_menu.is_open()) home_settings=false;
+#ifdef OUTLAND_RESCUE
+            } else if(arrival.is_open() && opening_film.clock.running()) {
+                if(IsKeyPressed(KEY_ESCAPE) || input::gamepad::back_pressed()) {
+                    opening_film.release();
+                    arrival.close();
+                } else opening_film.update(opening_film.input());
+#endif
             } else if(arrival.is_open()) {
                 // A new game: who is coming home?
                 using Answer=game::campaign::ArrivalUI::Result;
                 const auto answer=arrival.update(screen_width,screen_height,IsWindowFocused());
                 if(answer!=Answer::None) arrival.close();
                 if(answer==Answer::Go) {newcomer=arrival.newcomer();selected=game::GameMode::Explore;home_screen.close_slots();}
+#ifdef OUTLAND_RESCUE
+                if(answer==Answer::Back) opening_film.release();
+#endif
             } else {
                 const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
@@ -3150,6 +3166,9 @@ void Renderer::run() {
                 if(home_screen.take_new()>0) {
                     wardrobe_catalogue.build(character_registry);
                     arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
+#ifdef OUTLAND_RESCUE
+                    opening_film.start(verda_region,floor_at(opening.skipper),floor_at(opening.ashore));
+#endif
                 }
                 if(home_screen.take_settings()) {pause_menu.open_settings();home_settings=true;}
                 // The campaign's save slots: what each holds, and erasing one (all its files).
@@ -3186,6 +3205,13 @@ void Renderer::run() {
             if(selected!=game::GameMode::Home) lan_restart=false;
             BeginDrawing();
             if(lan_screen_open) lan_screen.draw(screen_width,screen_height,lan,lan_name);
+#ifdef OUTLAND_RESCUE
+            else if(arrival.is_open() && opening_film.clock.running()) {
+                const auto& lines=game::campaign::Story::waking_lines();
+                opening_film.draw(screen_width,screen_height,sign_renderer.font(),character_renderer,
+                                  lines[opening_film.clock.step==game::rescue::Step::Name ? 1 : 0].text);
+            }
+#endif
             else if(arrival.is_open()) {
                 arrival.draw(screen_width,screen_height,sign_renderer.font());
                 // The figure, turning on the spot in the look picked: drawn straight into its frame (a
@@ -4212,6 +4238,10 @@ void Renderer::run() {
                     story.start(campaign.stage);
                     story.set_player(game::campaign::given_name(campaign.name));
                     story.set_guest(campaign.room,campaign.lodging);
+#ifdef OUTLAND_RESCUE
+                    if(!known && new_life) game::rescue::resume(opening_film.clock,story);
+                    opening_film.release();
+#endif
                     // Just out of the sea: the gun stays in the bag until the story lets go.
                     if(story.stage()!=game::campaign::Stage::Free) weapons.holster();
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
