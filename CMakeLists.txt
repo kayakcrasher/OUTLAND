@@ -899,6 +899,21 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# The island's natural coast: capes, headlands, coves and islets where it was an egg (docs/coast.md).
+option(OUTLAND_COAST "A natural coastline round the south of the island" ON)
+if(OUTLAND_COAST)
+    target_sources(outland_render PRIVATE src/world/kabo/Kabo.cpp src/world/insulo/Insulo.cpp)
+    set_property(SOURCE src/world/terrain/TerrainHeight.cpp src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COAST=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_coast_tests tests/unit/coast/test_coast.cpp)
+        target_link_libraries(outland_coast_tests PRIVATE outland_render)
+        target_compile_options(outland_coast_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_coast_tests PRIVATE OUTLAND_COAST=1)
+        add_test(NAME outland_coast_tests COMMAND outland_coast_tests)
+        set_tests_properties(outland_coast_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Modular kit buildings (the Building Parts walls, the kit's floor and roof slabs) merged into a few
 # meshes per 64 m square instead of one draw per piece (docs/kit-bake.md).
 option(OUTLAND_KIT_BAKE "Draw the modular kit buildings as merged meshes" ON)
