@@ -145,3 +145,16 @@ with Verda City to the north.
 - [[Verda City|Verda-City]]
 
 - [[La Verda Basballigo|La-Verda-Basballigo]]
+
+## Lumkabo
+
+The rural fishing village of
+Lumkabo developed through the
+settlement of the southeastern
+cape by residents of Suda Haveno
+under the Homestead Act.
+
+Suda Haveno remains its queen city
+and principal cultural centre.
+
+See [[Lumkabo]].

@@ -87,3 +87,18 @@ productive settlement.
 - [[Fora Haveno|Fora-Haveno]]
 - [[The Abandonment|The-Abandonment]]
 - [[Verdan Culture|Verdan-Culture]]
+
+## Coastal settlement
+
+Lumkabo developed when residents
+of Suda Haveno claimed and
+settled land along the southeastern
+cape under the Homestead Act.
+
+Marŝtono's early settlement also
+belongs to the wider period of
+private land claims following
+the Abandonment.
+
+See [[Lumkabo]] and
+[[Marŝtono|Marshtono]].

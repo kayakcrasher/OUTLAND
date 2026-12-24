@@ -68,3 +68,16 @@ appointments remain undefined.
 - [[Suda Haveno|Suda-Haveno]]
 - [[Porto Luma|Porto-Luma]]
 - [[Suda Lumturo|Suda-Lumturo]]
+
+## Additional coastal communities
+
+Marŝtono and Lumkabo contain
+lighthouses serving the southwestern
+and southeastern coasts respectively.
+
+Their individual keeper families
+and appointment histories remain
+unrecorded.
+
+See [[Marŝtono|Marshtono]]
+and [[Lumkabo]].

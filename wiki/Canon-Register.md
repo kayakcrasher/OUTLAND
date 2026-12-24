@@ -577,3 +577,63 @@ See [[Verdan Homestead Act|Verdan-Homestead-Act]].
 
 See [[National Lighthouse Program|National-Lighthouse-Program]]
 and [[La Lumturistoj|La-Lumturistoj]].
+
+## Marŝtono
+
+- Included in the original central
+  planning programme.
+- The bridge and its placement
+  were originally planned.
+- Settled before bridge completion.
+- Early residents relied on boats.
+- Roads were originally unpaved.
+- Residents did not own automobiles
+  before the bridge was completed.
+- A temporary ferry transported
+  construction equipment.
+- Verdans completed the bridge
+  as national finances improved.
+- No criminal brotherhood controls
+  the settlement.
+
+See [[Marŝtono|Marshtono]].
+
+## Lumkabo
+
+- Rural outgrowth of Suda Haveno.
+- Settled by southern Verdans
+  under the Homestead Act.
+- Shares southern fishing culture.
+- Suda Haveno remains its queen city.
+- Marĉaj Ranoj respected the
+  local fishing families.
+- Limited criminal profit discouraged
+  brotherhood expansion.
+- No criminal brotherhood controls
+  the settlement.
+
+See [[Lumkabo]].
+
+## Verdan maritime bridge law
+
+- Bridges over open water must
+  accommodate the passage of
+  Verda's largest ships.
+- Marŝtono's bridge complies
+  with this requirement.
+- Its roadway stands 45 metres
+  above the water.
+- Its girders provide approximately
+  41 metres of clearance.
+
+See [[Marŝtono|Marshtono]].
+
+## Brotherhood families
+
+- Senior brotherhood members
+  sometimes maintain family homes
+  in quieter communities.
+- Family residence does not imply
+  brotherhood territorial control.
+- Specific family connections
+  remain part of OUTLAND's narrative.
