@@ -43,7 +43,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-022
+Next free: BUG-023
+
+Held (newest first; write each in docs/BUGS.md):
+- BUG-022: New game: tapping E through the skipper's words types into the name box (happy-mayer, 2026-12-24 20:45 UTC)
 
 ## Who is on what
 
