@@ -236,6 +236,9 @@
 #include "outland/game/wardrobe/StoreUI.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
+#endif
 #include "outland/world/MotorTrade.hpp"
 #include "outland/world/Supermarkets.hpp"
 #include "outland/game/life/LifePopulation.hpp"
@@ -545,6 +548,9 @@ void draw_model_backed_world_assets(
 #ifdef OUTLAND_BANKA
                 if(asset.model_path==game::banka::office)
                     if(const char* skin=game::banka::office_model(asset.id)) display=skin;
+#endif
+#ifdef OUTLAND_TRANSPORTO
+                if (const auto* skin=game::transporto::display(asset.model_path,asset.position)) display=skin;
 #endif
                 auto [found, added] = index.emplace(display, static_cast<int>(cache.paths.size()));
                 if (added) {

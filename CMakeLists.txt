@@ -569,6 +569,19 @@ if(OUTLAND_POLICE_HQ)
     endif()
 endif()
 
+# Verda Transporto headquarters and fleet aprons.
+option(OUTLAND_TRANSPORTO "Drive-through service hall and Verda Transporto dispatch office" OFF)
+if(OUTLAND_TRANSPORTO)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+        src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_TRANSPORTO=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_transporto_tests tests/unit/transporto/test_depot.cpp)
+        target_link_libraries(outland_transporto_tests PRIVATE outland_render)
+        add_test(NAME outland_transporto_tests COMMAND outland_transporto_tests)
+        set_tests_properties(outland_transporto_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Workshop service and tuning.
 option(OUTLAND_WORKSHOP "Mechanic bays and tuning packages" ON)
 if(OUTLAND_WORKSHOP)

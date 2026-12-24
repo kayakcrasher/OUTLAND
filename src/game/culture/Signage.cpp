@@ -134,6 +134,9 @@ bool procedural(const world::VerdaRegion& region, const std::string& id) {
 
 }   // namespace
 bool own_sign(const life::Place& place, const world::VerdaRegion&) {
+#ifdef OUTLAND_TRANSPORTO
+    if (place.model_id.find("city_truck_depot_")!=std::string::npos) return true;
+#endif
     return place.model_id.find("arcade_row") != std::string::npos;
 }
 namespace {
