@@ -27,7 +27,7 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
-| `claude/happy-mayer-l7w0db` | Switching in codex/luma-port and codex/transporto: merge, check in the game, night lights, tests | CMakeLists.txt, src/game/luma-port/, src/game/transporto/, Renderer.cpp and Signage.cpp hooks, src/game/skyline/Glow.cpp | 2026-12-24 |
+| `claude/happy-mayer-l7w0db` | Marŝtono's bridge: cars can't cross it (sea rule) or turn off it (abutment). Bridge, landing curve and quay ramp only; the town itself stays with funny-allen | src/world/physics/WorldCollision.cpp, include/outland/world/insulo/Insulo.hpp, road segments in Insulo.cpp | 2026-12-24 |
 | `claude/funny-allen-n353ah` | The island's shape: replace the egg with a natural coastline (bays, headlands, maybe more land), keeping every coastal town, quay and beach where it is. Planning first: a map of today's coast and a proposal for the maintainer | include/outland/world/VerdaLayout.hpp (shore_radius), src/world/terrain/TerrainHeight.cpp (coast), a new src/world/coast/; highlands' Land.hpp read only | 2026-12-24 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
