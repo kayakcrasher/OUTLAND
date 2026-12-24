@@ -27,6 +27,7 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
+| `claude/happy-mayer-l7w0db` | Kristala Turo lit at night; police range panel's text | src/game/skyline/, Renderer.cpp hooks (indoor light, range panel), tests/unit/skyline/ | 2026-12-24 |
 | `claude/funny-allen-n353ah` | Kajstrato (BUG-018): 4 terraces to 12 enterable Market Street shops (Panejo, Riparejo, Librejo, Chandlery, pub, Apoteko, store), 2 terraces kept as homes; the general store's stock; attachments sold at gun shops; the bug log | src/dev/VerdaWorldKit.cpp (suda_harbour), maps/verda_world.map (Kajstrato lines), src/game/economy/Economy.cpp, assets/verda/economy/offers.tsv, docs/BUGS.md, docs/haveno-de-suda.md | 2026-12-22 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
