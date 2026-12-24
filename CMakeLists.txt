@@ -967,6 +967,12 @@ if(OUTLAND_BUILD_TESTS)
     endif()
 endif()
 
+# Renderer::run() is split into src/engine/render/renderer_run/*.inc by tools/split_renderer.py
+# (docs/renderer-split-handoff.md): the files on disk must be exactly the tool's split. Reads only.
+if(OUTLAND_BUILD_TESTS AND OUTLAND_PYTHON3)
+    add_test(NAME outland_renderer_split_tests COMMAND ${OUTLAND_PYTHON3} ${PROJECT_SOURCE_DIR}/tools/split_renderer.py verify)
+endif()
+
 # The island's natural coast: capes, headlands, coves and islets where it was an egg (docs/coast.md).
 option(OUTLAND_COAST "A natural coastline round the south of the island" ON)
 if(OUTLAND_COAST)
