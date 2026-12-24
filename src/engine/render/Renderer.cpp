@@ -13102,6 +13102,7 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_SKYLINE
         tower_glow.draw(camera.position,view,sky,draw_reach,[&](const std::string& path){return get_world_asset_model(path,character_registry);});
+        sign_renderer.draw_lit(camera.position,sky.lamps);
 #endif
 #ifdef OUTLAND_BANKA
         if(game_mode==game::GameMode::Explore) city_bank.light_sign(camera.position,sky.lamps);

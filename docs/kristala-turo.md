@@ -23,6 +23,7 @@ Norda Kvartalo (around x 52, z −214), its front and its plaza to the south, to
   dusk, a few all night), the lobby's glass, the penthouse with its terrace and pool, and the gold cap
   under the spire. It is one small mesh, drawn by `game::skyline::TowerGlow` like the other towers.
   The windows are found in the model's glass; the rest uses `world::tower`'s numbers.
+- The name board over the doors is lit from within (`Sign::lit`, `SignRenderer::draw_lit`).
 - In the lobby and the suite the whole picture is lit instead (`kristala::lit`, the sky's ambient in
   `Renderer.cpp`), so people and furniture are lit too.
 - Test: `outland_kristala_tests` (`tests/unit/skyline/test_kristala.cpp`): every light lies on a real

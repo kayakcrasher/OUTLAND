@@ -79,6 +79,10 @@ int main() {
     const auto island = game::life::build_island(region, nullptr);
     const auto signage = game::culture::build_signage(region, island);
     assert(!skyline::model("assets/verda/city/towers/glass_blue_midrise.glb") && !skyline::model(""));
+    // One name board shines after dark: Kristala Turo's.
+    int lit = 0;
+    for (const auto& g : signage.signs) if (g.lit) { ++lit; assert(g.front.front().text == "KRISTALA TURO"); }
+    assert(lit == 1);
     int towers = 0;
     for (const auto& town : region.settlements()) for (const auto& a : town.assets) {
         const auto* model = skyline::model(a.model_path);
