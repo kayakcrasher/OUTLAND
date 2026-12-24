@@ -95,6 +95,14 @@ int main() {
             for (std::size_t k = 0; k < i; ++k) check(!CheckCollisionRecs(all[i], all[k]), "one button over another");
         }
     }
+    // One tap too many on the way in is not a name.
+    TypingGate gate;
+    gate.shut(10);
+    check(!gate.open(11, false) && !gate.open(12, true), "the key that opened it, tapped again or still held");
+    gate.tapped('e', 12);
+    check(!gate.open(13, false), "still tapping");
+    gate.tapped('M', 13.2);
+    check(gate.open(13.6, false) && gate.open(13.7, true), "let go: and then an E is an E");
     if (failures) { std::cerr << failures << " failures\n"; return 1; }
     std::cout << "arrival ok\n";
     return 0;

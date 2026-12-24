@@ -117,11 +117,20 @@ int main() {
     state.name = "Ĝenja Ružić";
     state.look = "look_character_female_07";
     state.lodging = true;
+    state.loan_left = true;   // the pickup, left half way over the highlands
+    state.loan_at = {-1730.25F, 38.5F, -470.5F};
+    state.loan_yaw = -28;
+    state.loan_health = 72;
+    state.loan_engine = 90;
+    state.loan_fuel = .875F;
     CampaignState back;
     check(parse(serialise(state), back), "the slot file reads back");
     check(back.stage == Stage::Free && back.has_position && std::abs(back.position.x + 244.5F) < .01F && std::abs(back.yaw - 135) < .01F &&
           back.played == 7500 && back.saved_at == 1793000000 && back.place == "Verda" && back.ron_truck == "creator_vehicle_7", "every field");
     check(back.name == state.name && back.look == state.look && back.loan_car == "creator_vehicle_9" && back.lodging && !back.room && !back.met_ron, "who they are, and what they were lent");
+    check(back.loan_left && back.loan_at.x == -1730.25F && back.loan_at.y == 38.5F && back.loan_at.z == -470.5F && back.loan_yaw == -28 && back.loan_health == 72 &&
+          back.loan_engine == 90 && back.loan_fuel == .875F, "the lent pickup is where it was left, as it was");
+    check(parse("stage=free\nloan_at=1,2,nan,4,5,6,7\n", back) && !back.loan_left && parse("stage=free\nloan_at=1,2\n", back) && !back.loan_left, "half a place is no place");
     // A slot from before any of this: past the old opening it keeps Ron's house; in the middle of it, the new one.
     check(parse("stage=free\nplayed=60\n", back) && back.room && back.met_ron && !back.lodging && back.name.empty(), "an older game keeps its house");
     check(parse("stage=truck\nplayed=60\n", back) && back.stage == Stage::Arrival && !back.room, "an older opening starts over");

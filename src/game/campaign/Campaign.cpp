@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <iterator>
 #include <sstream>
 
 namespace outland::game::campaign {
@@ -32,6 +33,9 @@ std::string serialise(const CampaignState& s) {
     if (s.dario_picked_up) out << "dario=1\n";
     if (!s.name.empty()) out << "name=" << s.name << "\n";
     if (!s.loan_car.empty()) out << "loan_car=" << s.loan_car << "\n";
+    if (s.loan_left)
+        out << "loan_at=" << s.loan_at.x << "," << s.loan_at.y << "," << s.loan_at.z << "," << s.loan_yaw << "," << s.loan_health << "," << s.loan_engine << ","
+            << s.loan_fuel << "\n";
     if (!s.look.empty()) out << "look=" << s.look << "\n";
     out << "room=" << s.room << s.met_ron << s.lodging << "\n";
     if (!s.calls.empty()) {
@@ -76,6 +80,17 @@ bool parse(const std::string& text, CampaignState& s) {
             if (value.size() <= 48) s.name = value;
         } else if (key == "loan_car") {
             s.loan_car = value;
+        } else if (key == "loan_at") {
+            float v[7]{};
+            if (std::sscanf(value.c_str(), "%f,%f,%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6) == 7 &&
+                std::all_of(std::begin(v), std::end(v), [](float f) { return std::isfinite(f); })) {
+                s.loan_left = true;
+                s.loan_at = {v[0], v[1], v[2]};
+                s.loan_yaw = v[3];
+                s.loan_health = std::clamp(v[4], 0.0F, 100.0F);
+                s.loan_engine = std::clamp(v[5], 0.0F, 100.0F);
+                s.loan_fuel = std::clamp(v[6], 0.0F, 1.0F);
+            }
         } else if (key == "look") {
             if (value.rfind("look_", 0) == 0 && value.size() < 64) s.look = value;
         } else if (key == "played") s.played = std::max(0.0, std::atof(value.c_str()));

@@ -653,23 +653,38 @@ bool VehicleSystem::exit(world::VerdaRegion &r, Vector3 &destination, bool force
         events_.stopped = events_.door = true;
         return true;
     }
+    if (!beside(r, *a, *d, destination)) return false;
+    for (auto &runtime : vehicles_)
+        if (runtime.id == driver_id_)
+            runtime.speed = 0;
+    driver_id_.clear();
+    events_.stopped = events_.door = true;
+    return true;
+}
+// Somewhere to stand by its doors, or behind it.
+bool VehicleSystem::beside(const world::VerdaRegion &r, const world::WorldAsset &a, const VehicleDefinition &d, Vector3 &spot) const {
     for (float radius : {1.0F, 1.5F, 2.0F})
         for (Vector3 local :
-             {d->exit, {-d->exit.x, 0, d->exit.z}, {0, 0, -d->length * .5F - 1.2F}}) {
-            auto p = world_point(Vector3Scale(local, radius), a->position, a->rotation_y,
-                                 scale_of(*a, *d));
-            p.y = ground(p, a->position.y);
+             {d.exit, {-d.exit.x, 0, d.exit.z}, {0, 0, -d.length * .5F - 1.2F}}) {
+            auto p = world_point(Vector3Scale(local, radius), a.position, a.rotation_y, scale_of(a, d));
+            p.y = ground(p, a.position.y);
             // (Height-aware: getting out on a parking deck isn't blocked by the deck above.)
             if (world::physics::WorldCollision::body_blocked(p, p.y, r, .45F))
                 continue;
-            destination = p;
-            for (auto &runtime : vehicles_)
-                if (runtime.id == driver_id_)
-                    runtime.speed = 0;
-            driver_id_.clear();
-            events_.stopped = events_.door = true;
+            spot = p;
             return true;
         }
+    return false;
+}
+bool VehicleSystem::step_clear(world::VerdaRegion &r, Vector3 &feet) const {
+    for (const auto &v : vehicles_) {
+        const auto *a = asset(r, v.id);
+        const auto *d = a ? definition(*a) : nullptr;
+        if (!d || d->boat() || std::abs(feet.y - a->position.y) > 3) continue;
+        const float scale = scale_of(*a, *d);
+        const auto local = Vector3RotateByAxisAngle(Vector3Subtract(feet, a->position), {0, 1, 0}, -a->rotation_y * DEG2RAD);
+        if (std::abs(local.x) < d->width * scale * .5F && std::abs(local.z) < d->length * scale * .5F) return beside(r, *a, *d, feet);
+    }
     return false;
 }
 float VehicleSystem::ground(Vector3 p, float from) const {
@@ -907,7 +922,9 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
             const float heading = std::abs(v.speed) > .1F ? v.speed : throttle;
             const float climbing = heading >= 0 ? grade : -grade;
             if (!opposing && climbing > limit) acceleration *= std::clamp(1 - (climbing - limit) / 6, 0.0F, 1.0F);
-            const bool hold = std::abs(throttle) < .05F && std::abs(v.speed) < 1.5F && std::abs(grade) <= limit;
+            // Nobody in it: it is parked. Knocked, it slides as on the flat; the hill doesn't take it away.
+            const bool parked = !driving && !piloted;
+            const bool hold = std::abs(throttle) < .05F && (parked || std::abs(v.speed) < 1.5F) && std::abs(grade) <= limit;
             if (!hold && std::isfinite(grade)) acceleration -= gravity * std::sin(grade * DEG2RAD);
         }
         float resistance = d->drag + v.speed * v.speed * .0011F + std::abs(v.speed) * .01F +

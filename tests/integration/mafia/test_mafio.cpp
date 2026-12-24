@@ -442,6 +442,7 @@ int main() {
             }
         }
     check(sent && mafio.wars().size() == 1, "a hit squad sets off by car");
+    check(mafio.message_time() > 0 && mafio.message_news(), "said as news, for the gangs and the police only");
     const auto war = mafio.wars().front();
     check(war.squad.size() >= 2 && bots.mounted(war.squad[0]) && bots.mounted(war.squad[1]), "the squad rides together");
     check(mafio.hostile(war.squad[0], mafio.crews()[static_cast<std::size_t>(target)].members[0], now), "at war with the target gang");

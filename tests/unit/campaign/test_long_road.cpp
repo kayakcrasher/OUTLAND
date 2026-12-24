@@ -62,10 +62,14 @@ int main() {
     f.speed = 0;
     m.update(f);
     check(m.step() == Step::There && m.pay() == 600, "out, and there, with all six");
+    const auto beside = [&](float metres) { return Vector3{f.shop.x + metres, f.shop.y, f.shop.z}; };
+    // (Two pickups like the player's are parked before the shop: past them USE is the shopkeeper's, not a theft.)
+    check(m.by_shop(beside(9.4F), f.shop) && !m.by_shop(beside(12), f.shop), "handed over from behind the parked pickups");
     const auto words = m.handing_over();
     check(words.size() == 4 && std::string(words[0].speaker) == LongRoad::keeper && words[1].text.find("Six boxes") != std::string::npos, "the shopkeeper counts");
     m.hand_over();
     check(m.finished() && !m.on() && m.update(f).moved_on, "handed over");
+    check(!m.by_shop(f.shop, f.shop), "and not twice");
     m.thanked();
     check(m.step() == Step::Done, "and the skipper has said so");
     m.accept();

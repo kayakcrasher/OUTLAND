@@ -23,3 +23,31 @@ BUG-009 merged to main at 46b1eba8 (PR 31), at the maintainer's word. The merged
 CI run 51666371622 (main at 46b1eba8, the shop counters): Android, Windows, Windows Dev and web all passed. Nobody has tried it on a phone yet.
 
 ### 2026-12-24 21:18 UTC: checked out
+
+### 2026-12-24 21:37 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-030 and BUG-031: Porto Luma's quay and the truck depot collide as a different model than the one drawn
+
+**Files:** src/world/physics/MeshCollision.cpp (which model an asset collides as), the drawing hook for those two, tests/integration/world/, docs/BUGS.md (030, 031 only)
+
+### 2026-12-24 21:37 UTC: checked out
+
+### 2026-12-24 21:52 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Merging happy-mayer (86f5325a) and funny-allen (d47bbdf0) together: all tests, release build, the first mission, then main if all pass
+
+**Files:** merges only; docs/BUGS.md (joining the two lists)
+
+### 2026-12-24 22:21 UTC: result
+
+Merged to main at 33065364 (PR 32): funny-allen's d47bbdf0 on top of happy-mayer's d3577ba4. 201 of 201 tests on the combination; release build builds and starts; the new game's start and 300 m of the first drive played on a PC. Logged BUG-035 (towboat deck). CI run 51677415860 is running.
+
+### 2026-12-24 22:37 UTC: result
+
+CI run 51677415860 (main at 33065364): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
+
+### 2026-12-24 22:37 UTC: checked out

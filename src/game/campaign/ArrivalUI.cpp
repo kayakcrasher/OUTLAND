@@ -119,6 +119,7 @@ ArrivalUI::Result ArrivalUI::update(int w, int h, bool focused) {
     previous_ = std::move(current);
     if (warm_ || !focused) {   // the press that opened it is not one of its own
         warm_ = false;
+        gate_.shut(GetTime());   // (from the first look at the screen: it is opened before the film)
         while (GetCharPressed() != 0) {}
         return Result::None;
     }
@@ -147,7 +148,11 @@ ArrivalUI::Result ArrivalUI::update(int w, int h, bool focused) {
         else focus_ = row_count + (focus_ - row_count + across + 3) % 3;
     }
     if (key(KEY_BACKSPACE)) erase();
-    for (int c = GetCharPressed(); c != 0; c = GetCharPressed()) type(c);
+    const bool letters = gate_.open(GetTime(), IsKeyDown(KEY_E) || IsKeyDown(KEY_F));
+    for (int c = GetCharPressed(); c != 0; c = GetCharPressed()) {
+        if (letters) type(c);
+        else gate_.tapped(c, GetTime());
+    }
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || input::gamepad::menu_accept()) {
         if (focus_ >= row_count) press(buttons[focus_ - row_count]);
         else if (focus_ < 0 && !IsKeyPressed(KEY_ENTER) && !IsKeyPressed(KEY_KP_ENTER)) focus_ = 0;

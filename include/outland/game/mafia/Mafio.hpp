@@ -237,6 +237,8 @@ public:
     [[nodiscard]] int turf_at(Vector3 feet, float radius = turf_radius) const;
     [[nodiscard]] const std::string& message() const { return message_; }
     [[nodiscard]] float message_time() const { return message_time_; }
+    // The message is only the talk of the gangs, somewhere on the island: for those it concerns.
+    [[nodiscard]] bool message_news() const { return message_news_; }
     void set_next_war(double at) { next_war_ = at; }
     [[nodiscard]] double next_war() const { return next_war_; }
     // How safe Verda has become (the law's share, 0..1): gang wars come that much less often.
@@ -251,7 +253,7 @@ public:
 private:
     float calm_{0};
     Member* member(int bot);
-    void say(std::string text) { message_ = std::move(text); message_time_ = 6; }
+    void say(std::string text) { message_ = std::move(text); message_time_ = 6; message_news_ = false; }
     float random();
     void plan_war(const MafioFrame& frame, ai::BattleRoyaleBots& bots, ai::BotDrivers& drivers,
                   vehicles::VehicleSystem& cars, world::VerdaRegion& region);
@@ -270,6 +272,7 @@ private:
     std::uint64_t rng_{0x51ed2701f3a5c3b9ULL}, seed_{0};
     std::string message_;
     float message_time_{0};
+    bool message_news_{false};
     std::function<bool(int, int, double)> outsiders_;
     int player_gang_{-1};
     int besieged_{-1};
