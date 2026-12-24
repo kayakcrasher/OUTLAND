@@ -30,6 +30,10 @@ Status: **implemented**, behind `OUTLAND_FORA_HAVENO` (ON; needs `OUTLAND_HIGHLA
 - **The square**: an anchor, benches and flowers, and steps up to the Baptist chapel.
 - **Four terraces** on the quay street (four shops, a pub, flats), a general store, a mechanic, and
   fifteen houses up the hill. About 80 people live there.
+- **Where a new game starts** ([the campaign](campaign.md)): the player comes round on the quay, saved
+  by the towboat. Her **skipper** stands by her berth day and night, and lends them the cream farmhouse
+  in the first row up the hill, which nobody lives in (`fora_lodging`: one furnished room, a pickup
+  beside it). The skipper is one more figure, not a resident, and has no name yet.
 
 ## Assets
 
@@ -47,7 +51,7 @@ the parked cars are the game's shared ones; the characters are still downloaded 
 - `include/outland/world/fora_haveno/Town.hpp`: the plan, the streets and the ground under them
 - `src/world/fora_haveno/ForaHaveno.cpp`: puts everything in place when the map loads
 - `src/world/fora_haveno/Light.cpp`: the lamp, its beams and the far outline
-- `src/game/fora_haveno/Families.cpp`: the two families, their work and the keepers' watches
+- `src/game/fora_haveno/Families.cpp`: the two families, their work and the keepers' watches; the empty house's listing
 - `tests/unit/fora_haveno/test_fora_haveno.cpp`
 
 ## Shared files changed

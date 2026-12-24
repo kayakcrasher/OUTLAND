@@ -7,7 +7,7 @@ namespace outland::game::interiors {
 namespace {
 const std::string dir = "assets/verda/furniture/";
 constexpr float storey_height = 3.6F, slab = .2F, wall = .3F;
-constexpr float house_floor = .44F;   // the detached houses' foundation
+constexpr float house_floor = .44F, farmhouse_floor = .4F;   // the detached houses' foundation
 
 std::uint64_t hash(const std::string& text) {
     std::uint64_t h = 1469598103934665603ULL;
@@ -71,6 +71,7 @@ Shell shell_of(const life::Place& place) {
     if (!place.indoor || place.sealed) return Shell::None;
     if (place.building_id.find("main_street") != std::string::npos && place.building_size.z >= 19) return Shell::MainStreet;
     if (place.building_id.find("okcidento_house") != std::string::npos && place.building_size.x >= 9 && place.building_size.z >= 8) return Shell::House;
+    if (place.building_id == "fora_lodging") return Shell::Lodging;
     return Shell::None;
 }
 
@@ -79,6 +80,7 @@ int storeys_of(const life::Place& place) {
 }
 
 float floor_height(const life::Place& place, int storey) {
+    if (shell_of(place) == Shell::Lodging) return farmhouse_floor;
     return shell_of(place) == Shell::House ? house_floor : static_cast<float>(storey) * storey_height + slab;
 }
 
@@ -139,6 +141,15 @@ std::vector<Piece> furnish_home(const life::Place& place, float base) {
         l.put("wardrobe.glb", -w + wall + .3F, 7.6F, -90);
         l.put("bookshelf.glb", w - wall - .17F, 3.4F, 90);
         l.put("house_plant.glb", window_bay(place), -d + wall + .7F);
+    } else if (shell == Shell::Lodging) {
+        // A country farmhouse's one room, lent rather than lived in: a bed, a table, a stove. The front
+        // door (the middle) and the back one (at the +X end) stay clear.
+        const float w = place.building_size.x * .5F - .35F, d = place.building_size.z * .5F - .35F;
+        l.put("bed_double.glb", -w + 1.1F, d - 1.6F, -90);
+        l.put("wardrobe.glb", -w + .3F, -d + 1.0F, -90);
+        l.put("floor_lamp.glb", -w + .35F, .1F);
+        l.put("kitchen_run.glb", .8F, d - .33F);
+        l.put("dining_set.glb", w - 1.3F, -.9F);
     } else {
         // Houses differ: the room one way or its mirror (the door is in the middle of the front),
         // and some have a reading lamp by the sofa or a plant by the bed.

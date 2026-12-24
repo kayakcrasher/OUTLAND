@@ -4,6 +4,8 @@
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/culture/Signage.hpp"
 #include "outland/game/economy/Economy.hpp"
+#include "outland/game/fora_haveno/Families.hpp"
+#include "outland/game/interiors/Furnishing.hpp"
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/life/LifeSimulation.hpp"
 #include "outland/game/mafia/Mafio.hpp"
@@ -404,6 +406,38 @@ int main() {
         std::printf("sign: %s (%s) at %.0f %.0f\n", l.text.c_str(), s.place.c_str(), s.position.x, s.position.z);
     }
     check(turning && welcome, "its boards");
+
+    // The empty house the skipper lends (game::campaign): nobody lives in it, it is a short walk up from
+    // where the towboat puts people ashore, its door opens on a furnished room, and the pickup has a way out.
+    {
+        const auto home = outland::game::fora_haveno::lodging();
+        for (const auto& p : island.places) check(flat(p.interior, home.centre) > 6, "somebody lives in the empty house");
+        Vector3 p = fora::at(fora::ashore.x, fora::ashore.y, fora::low + fora::quay_top);
+        for (const Vector2 to : {Vector2{-60, 8}, {-56, 26}, {-31.5F, 28}, {-31.5F, 88}, {-63, 89}, {-63, 97.5F}})
+            check(walk(region, p, fora::at(to.x, to.y)) < .1F, "the way up to the empty house", to.x, to.y);
+        check(outland::game::economy::inside(home, p), "in at its door", fora::local(p.x, p.z).x, fora::local(p.x, p.z).y);
+        const auto pieces = outland::game::interiors::furnish_home(outland::game::economy::place_of(home), home.centre.y);
+        bool bed = false;
+        for (const auto& piece : pieces) {
+            bed |= piece.model.ends_with("bed_double.glb");
+            const auto at = fora::local(piece.at.x, piece.at.z);
+            check(std::abs(at.x - fora::lodging_house.x) < 4.2F && std::abs(at.y - fora::lodging_house.y) < 3.7F, "furniture through a wall", at.x, at.y);
+            check(std::abs(piece.at.y - p.y) < .1F, "furniture off the floor", piece.at.y, p.y);
+        }
+        check(bed && pieces.size() == 5, "a bed to sleep in");
+        for (float z = fora::lodging_pickup.y + 1.5F; z > fora::middle_street; z -= .5F) {
+            const auto at = fora::at(fora::lodging_pickup.x, z);
+            const float feet = WorldCollision::ground_height({at.x, fora::high + .5F, at.z}, fora::high + .5F, region);
+            check(!WorldCollision::body_blocked({at.x, feet, at.z}, feet, region, 1.05F), "something in the pickup's way", fora::lodging_pickup.x, z);
+        }
+        outland::game::vehicles::VehicleRegistry types;
+        std::string error;
+        check(types.load("assets/verda/vehicles/vehicle_manifest.tsv", error), "the vehicles");
+        outland::game::vehicles::VehicleSystem cars(types);
+        check(cars.fits(region, home.parking, fora::yaw, "truck"), "no room for the pickup beside the house");
+        const auto skipper = fora::at(fora::skipper.x, fora::skipper.y, fora::low + fora::quay_top);
+        check(!WorldCollision::body_blocked(skipper, skipper.y, region, .5F), "the skipper stands in something");
+    }
 
     // The light: twice a turn it comes past everyone.
     int flashes = 0;

@@ -212,6 +212,7 @@ add_library(
     src/game/aquarium/Aquarium.cpp
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
+    src/game/campaign/ArrivalUI.cpp
     src/game/campaign/Chapters.cpp
     src/game/campaign/Life.cpp
     src/game/royale/SupplyDrops.cpp
@@ -1039,7 +1040,7 @@ if(OUTLAND_CASEBOOK)
     target_sources(outland_render PRIVATE src/game/casebook/Payroll.cpp)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_casebook_tests tests/unit/casebook/test_payroll.cpp
-            src/game/career/Career.cpp src/game/casebook/Payroll.cpp src/game/campaign/Phone.cpp)
+            src/game/career/Career.cpp src/game/casebook/Payroll.cpp src/game/campaign/Campaign.cpp src/game/campaign/Phone.cpp)
         target_include_directories(outland_casebook_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
         target_compile_options(outland_casebook_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         add_test(NAME outland_casebook_tests COMMAND outland_casebook_tests)
@@ -1341,6 +1342,11 @@ if(OUTLAND_BUILD_TESTS)
     target_link_libraries(outland_phone_tests PRIVATE outland_render)
     target_compile_options(outland_phone_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_phone_tests COMMAND outland_phone_tests)
+    add_executable(outland_arrival_tests tests/unit/campaign/test_arrival.cpp)
+    target_link_libraries(outland_arrival_tests PRIVATE outland_render)
+    target_compile_options(outland_arrival_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_arrival_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_arrival_tests COMMAND outland_arrival_tests)
     add_executable(outland_street_race_tests tests/integration/racing/test_street_race.cpp)
     target_link_libraries(outland_street_race_tests PRIVATE outland_render)
     target_compile_options(outland_street_race_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

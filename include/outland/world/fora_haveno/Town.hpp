@@ -61,6 +61,12 @@ inline constexpr const char *tackle_post = "fora_place_tackle", *tackle_home = "
 // The rowing boat anyone may take, at the landing stage below the quay's water stair (she lies along it).
 inline constexpr Vector2 row_boat{-59, -4.3F};
 
+// The house that stands empty, up the hill and looking down it to the quay: the towboat's skipper lends
+// it to whoever the sea brings in (game::fora_haveno::lodging), with a pickup on the plot beside it.
+inline constexpr const char* lodging = "fora_lodging";
+inline constexpr Vector2 lodging_house{-63, 99.5F}, lodging_pickup{-55.6F, 97.5F}, skipper{-74.2F, 2.4F}, ashore{-70.6F, 4.4F};
+inline constexpr Vector3 lodging_size{9, 3.4F, 8};
+
 // The land under the town, `x`, `z` in its own frame (inside the level ground).
 inline float level(float x, float z) {
     const auto rise = [](float from, float to, float v) { return std::clamp((v - from) / (to - from), 0.0F, 1.0F); };

@@ -27,7 +27,7 @@ La Verda Mano, round the capital, is the hardest crew to fight.
 - La Verda Mano dress sharp: each crew's boss, and the men at the Verda City door and the casino table, wear a charcoal suit with a green tie, a green pocket square and a hand pin on the lapel. The foot soldiers wear a plain white shirt with the green hand on the chest and, bigger, across the back.
 - The other gangs' foot soldiers wear a shirt in the gang's colour (grey, gold, teal, rust red) with a dark band across the shoulders; their bosses a charcoal jacket with a tie and pocket square in the gang's colour.
 
-**Bosses:** each crew's boss stands by the hideout door, his name over his head ("BOSS · gang", "USE to talk - join the gang"). In the campaign, Uncle Dario at the Green Hand's Verda City bar is on the compass for a nephew with no road yet, and his name shows from 34 m.
+**Bosses:** each crew's boss stands by the hideout door, his name over his head ("BOSS · gang", "USE to talk - join the gang"). In the campaign, Dario at the Green Hand's Verda City bar is on the compass from 120 m, and his name shows from 34 m.
 
 **Honour:** a gang that kills only other gangsters and defends its towns has broken no law (see [careers](careers.md)).
 
@@ -117,7 +117,7 @@ war broke out.)
 - **Novulo** (the first rank): the boss sends you jobs.
 - **From Soldato up** (15 respect) you run your own show. The boss's jobs come only when you ask for them (his menu: **Ask for work**), and you put in work on your own account:
   - **Rob a store** (any gang member): any shop's till, gun out, **USE** at the counter - "Rob the till (your own work)". 250-700 kronoj and +3 respect, a crime on your record, and the alarm brings the police (2 stars). Each till is empty for ten minutes after.
-- What the bosses say now includes "Go put in work - La Manos don't do down time", and Uncle Dario: "The Ĉefo's got it out for us. We've got something planned for him - just you wait."
+- What the bosses say now includes "Go put in work - La Manos don't do down time", and Dario: "The Ĉefo's got it out for us. We've got something planned for him - just you wait."
 - Tech: `Career::own_show`, `ask_for_work`, `freelance_robbery`, `earned_bones` (saved, career 10).
 
 ## Gang jobs

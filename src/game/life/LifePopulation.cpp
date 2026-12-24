@@ -505,6 +505,18 @@ void assign_cars(Island& island,const world::VerdaRegion& region) {
     }
 }
 
+std::vector<std::string> given_names() {
+    std::vector<std::string> names(std::begin(male_names),std::end(male_names));
+    names.insert(names.end(),std::begin(female_names),std::end(female_names));
+    std::sort(names.begin(),names.end());
+    return names;
+}
+std::vector<std::string> surnames() {
+    std::vector<std::string> names(std::begin(family_names),std::end(family_names));
+    std::sort(names.begin(),names.end());
+    return names;
+}
+
 Island build_island(const world::VerdaRegion& region,const characters::CharacterRegistry* registry,PopulationOptions options) {
     Island island;
     build_places(island,region);

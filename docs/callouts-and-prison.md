@@ -43,12 +43,12 @@ You're arrested at one star when an officer reaches you and you're calm. You're 
    - You have a shank: USE beside him (he stops when you come close).
    - **Put in work:** +8 respect with the gang. It also adds a record and some notoriety.
    - Then the guards drag you to the **SHU**: a solitary cell behind a steel door, with +30 s on the sentence. There's nothing to do there but lie down on the bunk and sleep out your time.
-5. **Out:** someone is always waiting at the gate.
-   - **Uncle Ron** (the campaign, anyone not in a gang) comes every time: his truck by the gate, a few words ("There's soup"), and he drives you home. His lines differ the first time and after.
-   - **Uncle Dario** comes for La Verda Mano's own. He arrives in the Green Hand's GT (the one on the island, from outside the bar) and drives you to the bar in Verda City. The GT goes back to its spot.
+5. **Out:** whoever you know is waiting at the gate.
+   - **Ron** (the campaign, anyone he has met who is not in a gang) comes every time: his truck by the gate, a few words ("There's soup"), and he drives you home. His lines differ the first time and after.
+   - **Dario** comes for La Verda Mano's own. He arrives in the Green Hand's GT (the one on the island, from outside the bar) and drives you to the bar in Verda City. The GT goes back to its spot.
    - **Any other gang** sends a driver in its colours with a sedan, who drops you at the gang's base. That car is parked at the kerb out front.
    - USE hears them out a line at a time, within 4.5 m. Walk more than 120 m off and they leave without you.
-   - A gang member collected from prison hears from Uncle Ron too (campaign): the ultimatum, "you leave that gang, or you leave my house", on the phone and the next time you see him. This used to come with his one prison pickup.
+   - A gang member collected from prison hears from Ron too (campaign): the ultimatum, "you leave that gang, or you leave my house", on the phone and the next time you see him. This used to come with his one prison pickup.
    - Code: `Story::pickup_lines`, `ultimatum_lines`, `dario_pickup_lines`, `crew_pickup_lines`; the Renderer's `GatePickup`; `CampaignState::dario_picked_up` (saved, `dario=1`).
 
 ## The compound

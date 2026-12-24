@@ -532,7 +532,7 @@ int main() {
         check(cop.chief_talk(car).find("Russian") != std::string::npos, "the Chief under occupation");
         check(Career::boss_talk(0, true, false, false, 0).find("only gang capable of uniting") != std::string::npos, "the Green Hand unite the people");
         check(Career::boss_talk(0, true, false, false, 2).find("Esperantista Loyalists") != std::string::npos, "Esperantista Loyalists");
-        check(Career::boss_talk(0, true, false, false, 1).find("got it out for us") != std::string::npos, "Uncle Dario on the Ĉefo");
+        check(Career::boss_talk(0, true, false, false, 1).find("got it out for us") != std::string::npos, "Dario on the Ĉefo");
         check(Career::boss_talk(0, true, false, false, 3).find("La Manos don't do down time") != std::string::npos, "put in work");
         check(Career::boss_talk(0, true, true, false, 0).find("parliament") != std::string::npos, "then the parliament");
         check(Career::boss_talk(0, false, false, false, 0).find("Want in?") != std::string::npos, "the Green Hand's pitch");

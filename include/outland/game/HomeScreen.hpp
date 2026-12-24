@@ -33,15 +33,18 @@ public:
     [[nodiscard]] int focus() const { return focus_; }
 
     // CAMPAIGN opens the three save slots: pick one to play (a used one carries on, an empty one
-    // starts the story); ERASE (tapped twice) clears one; BACK closes them.
+    // asks who is coming home first: take_new, game::campaign::ArrivalUI); ERASE (tapped twice) clears one; BACK closes them.
     static constexpr int slot_count = 3;
     static Rectangle slot_button(int index, int width, int height);
     static Rectangle erase_button(int index, int width, int height);
     static Rectangle back_button(int width, int height);
     [[nodiscard]] bool slots_open() const { return slots_open_; }
+    void close_slots() { slots_open_ = false; focus_ = -1; }
     void set_slots(const std::array<campaign::SlotInfo, slot_count>& slots) { slots_ = slots; }
     // The slot chosen with CAMPAIGN (1-3), and a slot to erase (read once; 0 if none).
     [[nodiscard]] int slot() const { return slot_; }
+    // An empty slot was picked: its number, once (0 if none).
+    int take_new() { const int n = new_; new_ = 0; return n; }
     int take_erase() { const int e = erase_; erase_ = 0; return e; }
     // Dev builds: pick this slot straight away when CAMPAIGN is chosen (screenshots).
     void set_auto_slot(int slot) { auto_slot_ = slot; }
@@ -59,7 +62,7 @@ private:
     std::vector<Rectangle> focusable(int width,int height) const;
     bool slots_open_{false};
     std::array<campaign::SlotInfo, slot_count> slots_{};
-    int slot_{1}, erase_{0}, erase_armed_{0}, auto_slot_{0};
+    int slot_{1}, new_{0}, erase_{0}, erase_armed_{0}, auto_slot_{0};
     double erase_until_{0};
     GameMode selected_{
         GameMode::Home

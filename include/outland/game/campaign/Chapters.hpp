@@ -3,12 +3,12 @@
 #include <string>
 #include <vector>
 
-// The campaign's chapters (game::campaign, in free play): once Uncle Ron has given the player his
-// house, the rest of the island is theirs - and the chapters are the shape of it. Each is a few
+// The campaign's chapters (game::campaign, in free play): once the player is off the quay
+// the island is theirs - and the chapters are the shape of it. Each is a few
 // goals across what Verda offers (work, a car, a home, the street races, a career and how far it
-// goes); finish them all and the chapter closes with money in hand and a word from the family. The
-// last chapter is the player's own road's: the truckers, the Policio or the Green Hand, each to its
-// end.
+// goes); finish them all and the chapter closes with money in hand and a word from
+// whoever the player is close to. No chapter asks for a side: civilian work counts as far as any
+// badge. The last chapter is the player's own road's - the truckers, the Policio, a gang, or nobody's.
 //
 // The game takes a snapshot of the slot (Progress) now and then; a goal, once met, stays met (it is
 // saved with the slot), so spending the money or losing the rank later takes nothing back.
@@ -24,7 +24,7 @@ struct Progress {
     double km_driven{0};
     int outfits{0};               // looks and hats bought (game::wardrobe)
     int cars{0};                  // cars of the player's own (game::autos)
-    int homes{0};                 // homes bought (beyond Uncle Ron's)
+    int homes{0};                 // homes bought (beyond the room at Ron's)
     int pizzas{0};                // Picolando deliveries
     int loads{0};                 // freight hauled (trucking)
     int jobs{0};                  // career jobs done
@@ -37,6 +37,10 @@ struct Progress {
     bool rig{false};              // the brotherhood handed the trucker a rig
     int towns{0};                 // towns the player's gang holds
     bool rules_island{false};     // the player's gang rules Verda
+    bool green_hand{false};       // the player's gang is La Verda Mano
+    bool met_ron{false};          // Ron knows the player
+    bool room{false};             // the player has the spare room at his house
+    bool lodging{false};          // ...or the house up the hill in Fora Haveno
     bool liberated{false};        // the endgame won: the occupiers driven out
     // Read by the life ledger (game::campaign::Life) as well: each career's own ladder, and the
     // rest of the player's record (game::player::PlayerStats).
@@ -73,7 +77,7 @@ struct Chapter {
     std::string subtitle;         // "Welcome home"
     std::vector<Goal> goals;
     std::int64_t reward{0};       // kronoj when it closes
-    std::string caller;           // who has a word when it closes ("Uncle Ron")
+    std::string caller;           // who has a word when it closes ("Ron"; "" nobody)
     std::string word;             // what they say
 };
 

@@ -115,9 +115,9 @@ LifeSummary summarise(const Progress& p) {
     note(Pillar::Work) = best;
 
     // HOME: a roof of your own, then more of them, and what they're worth.
-    const double home = p.homes <= 0 ? 10 : std::min(70, 25 + 15 * p.homes) + std::min(30.0, static_cast<double>(p.property_value) / 3500.0);
+    const double home = p.homes <= 0 ? (p.room || p.lodging ? 10 : 0) : std::min(70, 25 + 15 * p.homes) + std::min(30.0, static_cast<double>(p.property_value) / 3500.0);
     at(Pillar::Home) = clamp100(home);
-    note(Pillar::Home) = p.homes <= 0 ? std::string("Uncle Ron's roof") :
+    note(Pillar::Home) = p.homes <= 0 ? std::string(p.lodging ? "a borrowed house in Fora Haveno" : p.room ? "a room at Ron's" : "no roof of your own yet") :
         std::to_string(p.homes) + (p.homes == 1 ? " home, " : " homes, ") + grouped(p.property_value) + " kr";
 
     // WHEELS: a car of your own, then a garage of them, and the miles on them.
@@ -359,7 +359,7 @@ std::string remark(const Progress& p, std::uint32_t seed) {
         if (p.towns > 0) said.push_back("Your people run this town now? Then keep the peace. That's all we ask.");
     }
     if (p.pizza_grade >= 3) said.push_back(std::string("The ") + pizza::pizza_grades[std::clamp(p.pizza_grade, 0, pizza::pizza_grade_count - 1)].name +
-                                           " himself! The Diabla you brought last week was still too hot to touch.");
+                                           " in person! The Diabla you brought last week was still too hot to touch.");
     else if (p.pizzas >= 5) said.push_back("Aren't you the Picolando driver? Hot pizza, quick feet. The kids love you.");
     if (p.road == Road::Trucker) said.push_back("The brotherhood's holding out for fair pay. Good. Loyalty goes both ways - somebody has to remind the bosses.");
     else if (p.loads >= 12) said.push_back("Saw your rig on the highway. You drive it like it's your own.");
@@ -369,7 +369,7 @@ std::string remark(const Progress& p, std::uint32_t seed) {
     if (p.money >= 100000) said.push_back("All that money, and you still stop to talk to us. That's a good Verdan.");
     if (p.cars >= 2) said.push_back("How many cars does one person need? ...Can I sit in the red one?");
     const int stage = stage_of(summarise(p).score);
-    if (stage == 0 && p.hours < 2) said.push_back("You're Ron's nephew, back from abroad? Bonvenon hejmen. Welcome home.");
+    if (stage == 0 && p.hours < 2) said.push_back("You're the one the towboat brought in! Bonvenon hejmen. Welcome home - whoever you are.");
     if (stage >= 4) said.push_back("They say you're somebody on Verda now. Niaj geavoj venis de ĉie - and look what you made here.");
     if (said.empty()) return {};
     return said[seed % said.size()];

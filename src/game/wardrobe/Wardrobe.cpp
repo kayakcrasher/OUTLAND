@@ -28,10 +28,12 @@ std::string outfit_path(std::string_view outfit) {
     return "assets/verda/characters/outfits/" + std::string(outfit) + ".png";
 }
 
-void Catalogue::build(const characters::CharacterRegistry& registry) {
+void Catalogue::build(const characters::CharacterRegistry& registry, std::string_view own) {
     looks_.clear();
     hats_.clear();
     const auto* player = registry.player();
+    for (const auto* body : registry.pool(characters::CharacterPool::Civilian))
+        if (own == "look_" + body->id) player = body;
     own_ = player ? "look_" + player->id : std::string();
     if (player) looks_.push_back({own_, "Viaj propraj vestoj", player->id, "", 0, false});
     for (const auto* body : registry.pool(characters::CharacterPool::Civilian)) {
@@ -46,6 +48,13 @@ void Catalogue::build(const characters::CharacterRegistry& registry) {
     }
     hats_.push_back({"hat_cowboy", "Vakera ĉapelo", "assets/verda/ranch/cowboy_hat.glb", 150});
     hats_.push_back({"hat_campaign", "Kampanja ĉapelo", "assets/verda/ranch/trooper_hat.glb", 300});
+}
+
+std::vector<std::string> Catalogue::arrivals() const {
+    std::vector<std::string> ids;
+    for (const auto& l : looks_)
+        if (l.outfit.empty() && l.character.find("_hm") == std::string::npos) ids.push_back(l.id);
+    return ids;
 }
 
 const Look* Catalogue::look(std::string_view id) const {

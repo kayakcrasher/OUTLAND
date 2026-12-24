@@ -10,11 +10,16 @@ void check(bool ok, const std::string& what) {
 int pillar(const LifeSummary& s, Pillar p) { return s.pillars[static_cast<std::size_t>(p)]; }
 } // namespace
 int main() {
-    // Just off the boat: Uncle Ron's roof and the clothes on your back.
+    // Washed ashore: a borrowed roof and the clothes on your back.
     Progress p;
+    check(pillar(summarise(p), Pillar::Home) == 0 && summarise(p).notes[static_cast<std::size_t>(Pillar::Home)] == "no roof of your own yet", "went off without a word: no roof");
+    p.room = true;
+    check(pillar(summarise(p), Pillar::Home) == 10 && summarise(p).notes[static_cast<std::size_t>(Pillar::Home)] == "a room at Ron's", "or the one at Ron's");
+    p.room = false;
+    p.lodging = true;
     auto s = summarise(p);
     check(s.stage == 0 && s.score < life_stages[1].score, "a new life starts at the bottom: " + std::to_string(s.score));
-    check(pillar(s, Pillar::Home) == 10 && s.notes[static_cast<std::size_t>(Pillar::Home)] == "Uncle Ron's roof", "a roof over your head");
+    check(pillar(s, Pillar::Home) == 10 && s.notes[static_cast<std::size_t>(Pillar::Home)] == "a borrowed house in Fora Haveno", "a roof over your head");
     check(pillar(s, Pillar::Work) == 0 && pillar(s, Pillar::Savings) == 0, "no work, no savings");
 
     // Savings: a quarter for every tenfold.
@@ -138,7 +143,7 @@ int main() {
     stranger.hours = 5;
     check(remark(stranger, 3).empty(), "nothing to say about a stranger");
     stranger.hours = 0;
-    check(remark(stranger, 3).find("Ron's nephew") != std::string::npos, "a newcomer is Ron's nephew");
+    check(remark(stranger, 3).find("the towboat brought in") != std::string::npos, "word of the newcomer gets round");
     Progress known;
     known.road = Road::Cop;
     known.rank = 3;

@@ -40,7 +40,10 @@ class Catalogue {
 public:
     // Every civilian body in the registry (in the manifest's order, the player's own first),
     // then the Green Hand's two, then the Armo shirt (Armilejo's, sold there).
-    void build(const characters::CharacterRegistry& registry);
+    // `own`: the look the player came to Verda in ("" or unknown: the registry's player).
+    void build(const characters::CharacterRegistry& registry, std::string_view own = {});
+    // The looks somebody can arrive in: every civilian body in its own clothes (not the hazard suits).
+    std::vector<std::string> arrivals() const;
     const std::vector<Look>& looks() const { return looks_; }
     const std::vector<Hat>& hats() const { return hats_; }
     const Look* look(std::string_view id) const;

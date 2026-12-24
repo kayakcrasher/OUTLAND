@@ -1,4 +1,5 @@
 #pragma once
+#include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Phone.hpp"
 
 namespace outland::game::career::payroll {
@@ -11,9 +12,9 @@ inline std::optional<campaign::Call> follow_up(const campaign::Phone& phone, con
     const auto call = [&](const char* caller, const char* one, const char* two) {
         return campaign::Call{caller, topic, {one, two}, std::nullopt, ""};
     };
-    constexpr auto ron = "Uncle Ron";
+    constexpr auto ron = campaign::Story::ron;
     constexpr auto chief = "Ĉefo Marko Forta";
-    constexpr auto dario = "Uncle Dario";
+    constexpr auto dario = campaign::Story::brother_name;
     if (c.cop) {
         switch (c.payroll) {
         case 1: return call(chief,
@@ -41,8 +42,8 @@ inline std::optional<campaign::Call> follow_up(const campaign::Phone& phone, con
     }
     switch (c.payroll) {
     case 1: return call(ron,
-        "When you got off the Stella Maris, I thought the port was behind you.",
-        "Now the drivers say you're asking about their wages. Who wants to know, nevo?");
+        "When they pulled you out of the water, I thought the ships were behind you.",
+        "Now the drivers say you're asking about their wages. Who wants to know, {name}?");
     case 2: return c.names_safe ? call(ron,
         "The men at the depot say you brought the book back without a single name in it.",
         "One regular job, then follow the lead south. If you're running your own show, ask the boss for work.")
@@ -57,7 +58,7 @@ inline std::optional<campaign::Call> follow_up(const campaign::Phone& phone, con
         "The Iron Dogs started as a union. They still know what a day's work is worth.");
     case 4: return c.names_safe ? call(ron,
         "A driver left twelve loaves on my step this morning. No card. No names.",
-        "Come by for supper, nevo. I can't eat all this bread.")
+        "Come by for supper, {name}. I can't eat all this bread.")
         : call(dario,
         "Three hundred out of your own pocket to keep the peace. The Iron Dogs got their fair pay.",
         "Your boss still has twelve names. Who do you think got the better deal?");

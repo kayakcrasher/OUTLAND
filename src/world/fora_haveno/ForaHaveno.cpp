@@ -216,7 +216,8 @@ void upper_town(Builder& b) {
             case Lot::Garage: model = country + "mechanic_shed.glb"; deep = 5.32F; inside = {0, .2F, -3.7F}; purpose = BuildingPurpose::Garage; break;
         }
         const float z = h.back ? rear - deep : front + deep, turn = h.back ? 180.0F : 0.0F;
-        if (b.put(model, h.x, z, turn, high, AssetType::House)) b.use(purpose, h.x, z, turn, high, inside);
+        const bool empty = !h.back && h.x == lodging_house.x;   // (nobody lives there until somebody is lent it)
+        if (b.put(model, h.x, z, turn, high, AssetType::House) && !empty) b.use(purpose, h.x, z, turn, high, inside);
     }
     // Gardens between the backs, and trees along the hill's foot over the back street.
     for (const float x : {-71.5F, -54.5F, -8.5F, 8.5F, 54.5F, 71.5F}) b.tree(x, 109.5F, std::abs(x) > 60 ? TreeKind::Oak : TreeKind::Street, std::abs(x) > 60 ? 8.0F : 6.5F);

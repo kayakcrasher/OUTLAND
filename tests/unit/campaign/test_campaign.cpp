@@ -1,9 +1,11 @@
-// The campaign: Uncle Ron's welcome (the quay, the drive, the house), the save slot file and how a
-// slot reads on the campaign screen.
+// The campaign: the opening (ashore at Fora Haveno, the skipper's offer, Ron's), the save slot file
+// and how a slot reads on the campaign screen.
 #include "outland/game/campaign/Campaign.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <string>
+#include <vector>
 using namespace outland::game::campaign;
 namespace {
 int failures = 0;
@@ -13,63 +15,93 @@ void check(bool condition, const std::string& message) {
 }
 
 int main() {
+    // Ashore at Fora Haveno: coming round, then the skipper - and only the skipper.
     Story story;
     story.start(Stage::Arrival);
-    check(story.intro() && !story.talking() && story.objective() == "Find Uncle Ron on the quay", "off the ship: find Uncle Ron");
-    check(!story.board(), "no ride before he has talked");
-    check(story.talk() && story.stage() == Stage::PortTalk && story.line_number() == 1, "he starts talking");
+    story.set_player("Klara");
+    check(story.intro() && !story.talking() && !story.objective().empty(), "ashore: somebody to talk to");
+    check(story.fade() == 1 && std::string(story.caption()).size() > 10, "it begins in the dark");
+    float last = 1;
+    bool brightens = true;
+    for (int i = 0; i < 80; ++i) { story.update(.1F); brightens &= story.fade() <= last; last = story.fade(); }
+    check(brightens && story.fade() == 0, "and gets light");
+    check(!story.talk(Who::Ron) && story.stage() == Stage::Arrival, "Ron is on the far side of the island");
+    check(story.talk(Who::Skipper) && story.stage() == Stage::Waking && story.line_number() == 1, "the skipper starts talking");
     check(story.take_changed(), "the stage moved on (a save)");
-    bool esperanto = false, overview = false;
-    for (int i = 0; i < story.lines(); ++i) {
+    bool esperanto = false, name = false, verdan = false, loan = false, offered_early = false;
+    const int count = story.lines();
+    for (int i = 0; i < count; ++i) {
         const auto* line = story.line();
-        check(line && std::string(line->speaker) == Story::uncle, "Uncle Ron speaks");
+        check(line && std::string(line->speaker) == Story::skipper, "the skipper speaks");
         if (line) {
-            esperanto |= line->text.find("You still remember Esperanto? Ahaha!") != std::string::npos;
-            overview |= line->text.find("Espera") != std::string::npos && line->text.find("Roka") != std::string::npos;
+            esperanto |= line->text.find("Esperanto") != std::string::npos;
+            verdan |= line->text.find("You're Verdan") != std::string::npos;
+            name |= line->text.find("Klara") != std::string::npos;
+            loan |= line->text.find("loan") != std::string::npos;
+            check(line->text.find('{') == std::string::npos, "no mark left unfilled: " + line->text);
         }
-        story.talk();
+        if (i + 1 < count) offered_early |= story.room_offered();
+        else check(story.room_offered(), "the last word is the offer");
+        story.talk(Who::Skipper);
     }
-    check(esperanto, "\"You still remember Esperanto? Ahaha!\"");
-    check(overview, "a word on the island's towns");
-    check(story.stage() == Stage::ToTruck && !story.talking() && story.objective() == "Get in Uncle Ron's truck", "then: get in his truck");
-    check(story.board() && story.stage() == Stage::Ride, "off home");
-    // The drive: the screen goes black, the player is moved, it comes back at the house.
-    bool moved = false;
-    float darkest = 0;
-    for (int i = 0; i < 100 && story.stage() == Stage::Ride; ++i) {
-        story.update(.05F);
-        moved |= story.take_teleport();
-        darkest = std::max(darkest, story.fade());
-        check(!moved || story.fade() > .2F || story.stage() != Stage::Ride || i > 30, "moved while dark");
-    }
-    check(moved && darkest >= .99F, "black screen, and the player moved home");
-    check(story.stage() == Stage::HomeTalk && story.talking() && story.fade() == 0, "at the house, he talks again");
-    bool brother = false, gang = false, home = false;
-    while (story.stage() == Stage::HomeTalk) {
-        const auto* line = story.line();
-        if (line) {
-            brother |= line->text.find("brother Dario") != std::string::npos;
-            gang |= line->text.find("Green Hand") != std::string::npos;
-            home |= line->text.find("home") != std::string::npos;
-        }
-        story.talk();
-    }
-    check(brother && gang && home, "his brother in the Green Hand, and a home");
-    check(story.take_home_given() && story.stage() == Stage::Free && !story.intro(), "the house is the player's; the game begins");
+    check(esperanto && verdan && name && loan && !offered_early, "a returning Verdan, by the name they chose, and a pickup on loan");
+    check(story.stage() == Stage::Free && !story.intro() && story.take_lodging() && !story.take_home_given(), "the house up the hill; the game begins");
     check(story.objective().empty(), "no goal set: free play");
-    // Free play: a word from him, and off again.
-    check(story.talk() && story.talking(), "a word from Uncle Ron");
-    check(story.talk() && !story.talking(), "and done");
-    // Every line is in English (ASCII letters bar the odd Esperanto word).
-    for (const auto* set : {&Story::port_lines(), &Story::home_lines()})
-        for (const auto& line : *set) check(line.text.size() > 20, "a real line");
+    check(story.talk(Who::Skipper) && story.talking() && story.speaking() == Who::Skipper && !story.room_offered(), "a word from the skipper");
+    check(story.talk(Who::Skipper) && !story.talking(), "and done");
+
+    // Ron, whenever the player knocks: a stranger with soup, a brother, and a room of his own to offer.
+    check(story.talk(Who::Ron) && story.talking() && story.speaking() == Who::Ron, "Ron says saluton");
+    bool brother = false, gang = false;
+    while (story.saying() && !story.room_offered()) {
+        const auto text = story.line()->text;
+        brother |= text.find("My brother Dario") != std::string::npos;
+        gang |= text.find("Green Hand") != std::string::npos;
+        story.talk(Who::Ron);
+    }
+    check(brother && gang && story.room_offered(), "his brother in the Green Hand, and a room");
+    story.hush();
+    check(!story.talking() && !story.take_home_given(), "walking off leaves the room untaken");
+    story.talk(Who::Ron);
+    check(story.saying(), "and it is still going");
+    while (story.saying()) story.talk(Who::Ron);
+    check(story.take_home_given() && !story.take_lodging(), "taken this time");
+    story.talk(Who::Ron);
+    check(story.talking() && !story.saying(), "after that, just a word");
+    story.talk(Who::Ron);
+
+    // Away without a word: nothing given, nothing owed, and the skipper's offer stands.
+    {
+        Story alone;
+        alone.start(Stage::Arrival);
+        check(alone.walk_away() && alone.stage() == Stage::Free && !alone.take_lodging() && alone.take_changed(), "off on their own");
+        check(!alone.walk_away(), "once");
+        check(alone.talk(Who::Skipper) && alone.saying(), "back at the quay: the offer again");
+        while (alone.saying()) alone.talk(Who::Skipper);
+        check(alone.take_lodging(), "and taken");
+        // A gangster gets no room at Ron's.
+        alone.set_mood(Path::Gang, false);
+        check(alone.talk(Who::Ron) && !alone.saying(), "no room for a gangster under Ron's roof");
+    }
+    // Nobody is anybody's uncle, and nobody is spoken to as a man or a woman.
+    {
+        std::vector<Line> all;
+        const auto take = [&](const std::vector<Line>& lines) { all.insert(all.end(), lines.begin(), lines.end()); };
+        take(Story::waking_lines()); take(Story::lodging_lines()); take(Story::skipper_lines()); take(Story::offer_lines());
+        for (const auto road : {Path::None, Path::Trucker, Path::Cop, Path::Gang}) { take(Story::reaction_lines(road)); take(Story::idle_lines(road, false)); }
+        for (const bool again : {false, true}) { take(Story::pickup_lines(again)); take(Story::dario_pickup_lines(again)); }
+        take(Story::ultimatum_lines()); take(Story::kicked_out_lines()); take(Story::welcome_back_lines());
+        for (const auto& line : all) {
+            check(line.text.size() > 10, "a real line");
+            for (const char* word : {"ncle", "nevo", "Nevo", "ephew", "aunt", " kid", "my boy", "grandfather", "Your mother", "your mother"})
+                check(line.text.find(word) == std::string::npos, std::string(word) + " in: " + line.text);
+        }
+    }
 
     // A talk cut short by quitting starts again from its beginning.
     Story again;
-    again.start(Stage::PortTalk);
-    check(again.stage() == Stage::Arrival, "quit mid-talk on the quay: back to the quay");
-    again.start(Stage::Ride);
-    check(again.stage() == Stage::HomeTalk && again.talking(), "quit mid-drive: at the house");
+    again.start(Stage::Waking);
+    check(again.stage() == Stage::Arrival && !again.talking(), "quit mid-talk on the quay: back to the quay");
 
     // The slot file.
     CampaignState state;
@@ -81,24 +113,36 @@ int main() {
     state.saved_at = 1793000000;
     state.place = "Verda";
     state.ron_truck = "creator_vehicle_7";
+    state.loan_car = "creator_vehicle_9";
+    state.name = "Ĝenja Ružić";
+    state.look = "look_character_female_07";
+    state.lodging = true;
     CampaignState back;
     check(parse(serialise(state), back), "the slot file reads back");
     check(back.stage == Stage::Free && back.has_position && std::abs(back.position.x + 244.5F) < .01F && std::abs(back.yaw - 135) < .01F &&
           back.played == 7500 && back.saved_at == 1793000000 && back.place == "Verda" && back.ron_truck == "creator_vehicle_7", "every field");
+    check(back.name == state.name && back.look == state.look && back.loan_car == "creator_vehicle_9" && back.lodging && !back.room && !back.met_ron, "who they are, and what they were lent");
+    // A slot from before any of this: past the old opening it keeps Ron's house; in the middle of it, the new one.
+    check(parse("stage=free\nplayed=60\n", back) && back.room && back.met_ron && !back.lodging && back.name.empty(), "an older game keeps its house");
+    check(parse("stage=truck\nplayed=60\n", back) && back.stage == Stage::Arrival && !back.room, "an older opening starts over");
     check(!parse("rubbish", back), "rubbish is not a campaign");
     // On the campaign screen.
     const auto used = describe(2, serialise(state), true);
-    check(used.used && used.title == "SLOT 2  ·  Verda" && used.detail.find("2 h 05 min played") != std::string::npos, "a used slot: " + used.detail);
+    check(used.used && used.title == "SLOT 2  ·  Ĝenja Ružić" && used.detail.find("Verda  ·  2 h 05 min played") != std::string::npos, "a used slot: " + used.detail);
     const auto fresh = describe(3, "", false);
     check(!fresh.used && fresh.detail.find("New game") != std::string::npos, "an empty slot: a new game");
     const auto old = describe(1, "", true);
     check(old.used && old.detail == "Saved game", "an older save without a campaign file");
 
-    // Uncle Ron and the player's road: pleased with a trucker, overjoyed by a cop, ashamed of a
+    state.name.clear();
+    check(describe(2, serialise(state), true).title == "SLOT 2  ·  Verda", "with no name, the place");
+
+    // Ron and the player's road: pleased with a trucker, overjoyed by a cop, ashamed of a
     // gangster - his words in free play change with it.
     {
         Story ron;
         ron.start(Stage::Free);
+        ron.set_guest(true, true);
         ron.set_mood(Path::Cop, false);
         ron.talk();
         check(ron.line() && std::string(ron.line()->text).find("Officer") != std::string::npos, "a cop: Ron is over the moon");
@@ -116,12 +160,12 @@ int main() {
         while (ron.talking() && lines < 20) { ++lines; ron.talk(); }
         check(lines == static_cast<int>(Story::reaction_lines(Path::Cop).size()), "every line, then done");
         // The prison gate (he comes every time), then the drive home (a fade, the player moved home).
-        // A gang collects its own (Uncle Dario for La Verda Mano); Ron puts the ultimatum after.
+        // A gang collects its own (Dario for La Verda Mano); Ron puts the ultimatum after.
         check(Story::pickup_lines(false).front().text != Story::pickup_lines(true).front().text, "first time, and again");
         const bool ultimatum = std::any_of(Story::ultimatum_lines().begin(), Story::ultimatum_lines().end(),
                                            [](const Line& l) { return l.text.find("leave my house") != std::string::npos; });
         check(ultimatum, "the ultimatum: leave the gang or leave my house");
-        check(!Story::dario_pickup_lines(false).empty() && std::string(Story::dario_pickup_lines(true).front().speaker) == "Uncle Dario", "Uncle Dario at the gate");
+        check(!Story::dario_pickup_lines(false).empty() && std::string(Story::dario_pickup_lines(true).front().speaker) == "Dario", "Dario at the gate");
         check(std::string(Story::crew_pickup_lines("Montaj Lupoj").front().speaker) == "Montaj Lupoj", "a crew's driver");
         check(ron.say(Story::pickup_lines(true), true), "at the gate");
         while (ron.talking()) ron.talk();

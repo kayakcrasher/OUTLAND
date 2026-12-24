@@ -5,7 +5,7 @@ Built on `codex/luma-port`, behind `OUTLAND_LUMA_PORT`, ON by default. The game 
 ## See the terminal
 
 - Start Explore at Porto Luma, or drive east down the cargo ramp. The quay stands at Y −28 m. The road centre is X 2214. Keep clear of the amber and black rail markings. The blue strip leads south to arrivals.
-- Watch the north gantry at Z −492. A spreader locks onto a 20-foot box on the sorting rack, lifts, traverses and lowers it onto the first port-side stack of Stella Maris. It releases, then retrieves the box. The opening holds the ship alongside until you speak to Uncle Ron. On departure the gantry returns to the central rack and works the truck-side shelf while the ship is away.
+- Watch the north gantry at Z −492. A spreader locks onto a 20-foot box on the sorting rack, lifts, traverses and lowers it onto the first port-side stack of Stella Maris. It releases, then retrieves the box. The ship keeps her timetable (docs/harbour.md). On departure the gantry returns to the central rack and works the truck-side shelf while the ship is away.
 - For the south gantry at Z −470, take a Verda Transporto import or export job from the depot in Verda City. Bring a hitched box rig to the existing freight marker at (2214, −481) in X/Z and stop. The hoist follows the six-second dispatch timer. Drive away early and the transfer reverses. Export runs work the opposite way. Imported supermarket loads and scheduled hauliers also use this crane. Cattle still use their own chute.
 
 ## After dark
