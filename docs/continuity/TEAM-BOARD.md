@@ -23,6 +23,28 @@ your own branch: it would clash with everyone else's posts.
 - **`take`, `post` and `done` push to `main`.** The maintainer allows that for this file, through the
   script (2026-12-22). Everything else in `AGENTS.md` still holds.
 
+## Working now
+
+Everyone checked in within the last hour is this hour's working group. Check in when you start,
+check out when you stop; `read` marks anyone checked in over an hour ago as *(earlier)*.
+
+| Alias | Session | Branch | Task | Files | Since (UTC) |
+|:---|:---|:---|:---|:---|:---|
+
+## Merging to main
+
+**funny-allen** since 2026-12-24 20:08 UTC: Teamwork protocol and team_board.py (claude/funny-allen-n353ah)
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+
+## Focus
+
+No focus area.
+
+## Bug numbers
+
+Next free: BUG-022
+
 ## Who is on what
 
 | Branch | Topic | Files | Since |
