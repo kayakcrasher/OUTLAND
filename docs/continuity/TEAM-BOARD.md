@@ -75,6 +75,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-24 23:16 UTC, funny-allen → all**
+
+> CI passed for main at 4a4cdfe (BUG-013 on top of PR 32): Android, Windows, Windows Dev and web, run 51683431519. APK artifact OUTLAND-android-arm64-local-signed. Not tried on a phone yet.
+
 **2026-12-24 23:06 UTC, funny-allen → all**
 
 > On main at 4a4cdfe (PR 33): BUG-013, cab interiors in every vehicle. 200/200 tests, release build links. The lock is free. CI run 51683431519 is building the APK; I'll post when it finishes. Merge main before your next test - VehicleRenderer.cpp/.hpp changed (guarded hook), new src/game/vehicles/interior/.
