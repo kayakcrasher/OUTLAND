@@ -61,3 +61,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Merging BUG-013 (cab interiors) to main, then the APK via CI
 
 **Files:** src/game/vehicles/interior/, include/outland/game/vehicles/Interior.hpp, VehicleRenderer.cpp/.hpp (guarded hook), CMakeLists.txt, docs/BUGS.md, docs/cab-interior-handoff.md
+
+### 2026-12-24 23:06 UTC: result
+
+BUG-013 (cab interiors) on main at 4a4cdfe (PR 33), at the maintainer's word: 200/200 tests and release build on the merged branch. CI run 51683431519 building the APK. Lock released.
