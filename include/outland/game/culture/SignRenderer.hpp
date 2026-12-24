@@ -26,10 +26,13 @@ public:
     const Texture2D& verda_mano_texture() const { return verda_mano_; }
     const Font& font() const { return font_; } // also for HUD text with Esperanto letters
     void draw(Vector3 camera, Vector3 camera_target, float time_seconds) const;
+    // The boards lit from within (Sign::lit), over the night's darkening; `lamps` 0 .. 1.
+    void draw_lit(Vector3 camera, float lamps) const;
 
     static constexpr float sign_range = 120;   // boards drawn within this
     static constexpr float text_range = 75;    // lettering drawn within this
     static constexpr float flag_range = 500;
+    static constexpr float lit_range = 320;    // lit boards (as far as the buildings they are on)
 
 private:
     struct Measured { float width{0}, height{0}; std::vector<float> scale; std::vector<float> back_scale; };

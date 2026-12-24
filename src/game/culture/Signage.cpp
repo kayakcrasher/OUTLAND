@@ -270,6 +270,9 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         Sign sign;
         sign.place = place.id;
         sign.board = colours.board; sign.ink = colours.ink;
+#ifdef OUTLAND_SKYLINE
+        sign.lit = text.title == "KRISTALA TURO";   // (with the rest of the tower: game::skyline::kristala)
+#endif
         if (!place.indoor) {
             // Fields: a sign on a post by the track, facing town.
             const Vector3 face = flat_dir(place.door, centre);

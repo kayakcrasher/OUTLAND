@@ -79,6 +79,10 @@ int main() {
     const auto island = game::life::build_island(region, nullptr);
     const auto signage = game::culture::build_signage(region, island);
     assert(!skyline::model("assets/verda/city/towers/glass_blue_midrise.glb") && !skyline::model(""));
+    // One name board shines after dark: Kristala Turo's.
+    int lit = 0;
+    for (const auto& g : signage.signs) if (g.lit) { ++lit; assert(g.front.front().text == "KRISTALA TURO"); }
+    assert(lit == 1);
     int towers = 0;
     for (const auto& town : region.settlements()) for (const auto& a : town.assets) {
         const auto* model = skyline::model(a.model_path);
@@ -137,7 +141,7 @@ int main() {
     check_glow(*physics::MeshCollisionLibrary::get("assets/skyline/glass_blue_tower.glb"));
     game::skyline::TowerGlow glow;
     glow.rebuild(region);
-    int shining = 2;
+    int shining = 2 + 1;   // (and Kristala Turo)
 #ifdef OUTLAND_BANKA
     shining += 1 + 8;   // (the bank and the eight central offices: game::banka)
 #endif

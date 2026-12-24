@@ -31,6 +31,7 @@ struct Sign {
     std::vector<SignLine> back; // empty: plain board behind
     Color board{0, 122, 51, 255}, ink{255, 255, 255, 255};
     float post{0};              // >0: one post this tall from the ground up to the board's bottom
+    bool lit{false};            // lit from within after dark (SignRenderer::draw_lit)
 };
 
 // Which cloth a pole flies: the national flag, the Apelacio - the backcountry's pine tree - or
