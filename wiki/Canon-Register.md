@@ -542,3 +542,38 @@ and [[Hill Coastal Folk|Hill-Coastal-Folk]].
   undefined.
 
 See [[Fora Haveno|Fora-Haveno]].
+
+## Verdan Homestead Act
+
+- Recognizes land claims made during
+  the Abandonment.
+- Permits ongoing homesteading.
+- Encourages settlement of mountains,
+  marshlands, hills and plains.
+- Includes the Verdan Highlands.
+- Permits one original claim per citizen.
+- Residential claims are limited to 1 hectare.
+- Smallholdings are limited to 2 hectares.
+- Agricultural claims are limited to 5 hectares.
+- Ranching claims are limited to 10 hectares.
+- Ownership is established within the first year.
+- Homestead sales are restricted for ten years.
+- Total private land ownership is not capped.
+- Marŝtono and its bridge were included
+  in the original central planning programme.
+
+See [[Verdan Homestead Act|Verdan-Homestead-Act]].
+
+## National Lighthouse Program
+
+- Local families traditionally construct
+  and maintain Verdan lighthouses.
+- The government compensates keeper families.
+- Lighthouse keeping often passes
+  between generations.
+- Fora Haveno is an established example.
+- Exact salaries, administrative authority
+  and establishment dates remain undefined.
+
+See [[National Lighthouse Program|National-Lighthouse-Program]]
+and [[La Lumturistoj|La-Lumturistoj]].
