@@ -49,3 +49,5 @@ Merged to main at 33065364 (PR 32): funny-allen's d47bbdf0 on top of happy-mayer
 ### 2026-12-24 22:37 UTC: result
 
 CI run 51677415860 (main at 33065364): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
+
+### 2026-12-24 22:37 UTC: checked out
