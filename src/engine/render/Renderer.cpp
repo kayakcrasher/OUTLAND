@@ -74,6 +74,10 @@
 #ifdef OUTLAND_KIT_BAKE
 #include "outland/engine/render/KitBake.hpp"
 #endif
+#ifdef OUTLAND_COAST
+#include "outland/world/kabo/Kabo.hpp"
+#include "outland/world/insulo/Insulo.hpp"
+#endif
 #include "outland/engine/render/Renderer.hpp"
 #include "outland/engine/audio/EnvironmentAudio.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
@@ -482,6 +486,10 @@ struct WorldDrawCache {
     struct Path { std::string path; float facing{0}; };   // (models are not held: the cache evicts and loads a few a frame)
     static constexpr float cell = 64;
     std::unordered_map<std::uint64_t, std::vector<Item>> cells;
+    // Pieces 40 m or more across and 5 m tall (a bridge's spans, a quay's wall, a mole) are seen from much further off than
+    // the rest: kept apart and drawn out to far_reach times the usual distance.
+    static constexpr float far_footprint = 40, far_reach = 2.5F;
+    std::vector<Item> far;
     std::vector<Path> paths;
     std::size_t signature{static_cast<std::size_t>(-1)};
     double built{-1e9};
@@ -518,6 +526,7 @@ void draw_model_backed_world_assets(
         cache.signature = signature;
         cache.built = GetTime();
         cache.cells.clear();
+        cache.far.clear();
 #ifdef OUTLAND_KIT_BAKE
         if (baking) kit->update(region, [](const std::string& path, Model& model) {
             knock_out_windows(path, model);   // (as get_world_asset_model readies its own)
@@ -565,6 +574,8 @@ void draw_model_backed_world_assets(
                 const float own = asset.type == world::AssetType::Wall || extent > 8.0F ? 1e9F : 55.0F + extent * 12.0F;
                 WorldDrawCache::Item item{asset.position, asset.position.y + asset.size.y * .5F, std::max(2.0F, Vector3Length(asset.size)),
                                           own * own, asset.rotation_y, found->second};
+                // (Standing up off the ground: street markings and pavement blocks fade with the rest.)
+                if (std::max(asset.size.x, asset.size.z) >= WorldDrawCache::far_footprint && asset.size.y >= 5) {cache.far.push_back(item); continue;}
                 const int cx = static_cast<int>(std::floor(asset.position.x / WorldDrawCache::cell));
                 const int cz = static_cast<int>(std::floor(asset.position.z / WorldDrawCache::cell));
                 cache.cells[WorldDrawCache::key(cx, cz)].push_back(item);
@@ -575,21 +586,11 @@ void draw_model_backed_world_assets(
     const int z0 = static_cast<int>(std::floor((camera_position.z - max_distance) / WorldDrawCache::cell));
     const int z1 = static_cast<int>(std::floor((camera_position.z + max_distance) / WorldDrawCache::cell));
     const float min_reach_sq = 55.0F * 55.0F;
-#ifdef OUTLAND_KIT_BAKE
-    {
-        const int meshes = kit->draw(camera_position, view, max_distance);
-        world_draw_stats().models += meshes; world_draw_stats().meshes += meshes;
-    }
-#endif
-    for (int cx = x0; cx <= x1; ++cx)
-        for (int cz = z0; cz <= z1; ++cz) {
-            const auto found = cache.cells.find(WorldDrawCache::key(cx, cz));
-            if (found == cache.cells.end()) continue;
-            for (const auto& item : found->second) {
+    const auto draw_item = [&](const WorldDrawCache::Item& item, float reach_sq) {
                 const float dx = item.position.x - camera_position.x, dy = item.position.y - camera_position.y, dz = item.position.z - camera_position.z;
                 const float distance_sq = dx * dx + dy * dy + dz * dz;
-                if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
-                if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
+                if (distance_sq > reach_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) return;
+                if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) return;
                 const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
 #ifdef OUTLAND_BANKA
                 if(path.path==game::banka::bank) {
@@ -600,7 +601,7 @@ void draw_model_backed_world_assets(
                         DrawModelEx(*bank_model,origin,{0,1,0},item.yaw,{1,1,1},WHITE);
                         ++world_draw_stats().models;
                         world_draw_stats().meshes+=bank_model->meshCount;
-                        continue;
+                        return;
                     }
                 }
 #endif
@@ -610,7 +611,7 @@ void draw_model_backed_world_assets(
                     model = get_world_asset_model(game::stela::distant,registry);
 #endif
                 if (!model) model = get_world_asset_model(path.path, registry);
-                if (model == nullptr) continue;
+                if (model == nullptr) return;
                 ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
 #ifdef OUTLAND_WATERFRONT
                 const auto at=game::waterfront::mooring(path.path,item.position,static_cast<float>(GetTime()));
@@ -621,8 +622,21 @@ void draw_model_backed_world_assets(
 #ifdef OUTLAND_STREETSCAPE
                 if(distance_sq<125*125) game::streetscape::decorate(path.path,at,item.yaw,2*(item.centre_y-item.position.y),camera_position);
 #endif
-            }
+    };
+#ifdef OUTLAND_KIT_BAKE
+    {
+        const int meshes = kit->draw(camera_position, view, max_distance);
+        world_draw_stats().models += meshes; world_draw_stats().meshes += meshes;
+    }
+#endif
+    for (int cx = x0; cx <= x1; ++cx)
+        for (int cz = z0; cz <= z1; ++cz) {
+            const auto found = cache.cells.find(WorldDrawCache::key(cx, cz));
+            if (found == cache.cells.end()) continue;
+            for (const auto& item : found->second) draw_item(item, max_distance_sq);
         }
+    const float far_sq = max_distance_sq * WorldDrawCache::far_reach * WorldDrawCache::far_reach;
+    for (const auto& item : cache.far) draw_item(item, far_sq);
 }
 
 #ifdef OUTLAND_DEV_TOOLS
@@ -883,6 +897,16 @@ void Renderer::run() {
         if (loaded) {
             const auto town=world::fora_haveno::install(verda_region);
             TraceLog(town.missing ? LOG_WARNING : LOG_INFO,"Fora Haveno: %d models, %d homes, %d shops, %d lamps, %d boats, %d missing",town.models,town.homes,town.shops,town.lamps,town.boats,town.missing);
+        }
+#endif
+#ifdef OUTLAND_COAST
+        if (loaded) {
+            const auto village=world::kabo::install(verda_region);
+            TraceLog(village.missing ? LOG_WARNING : LOG_INFO,"Lumkabo: %d models, %d homes, %d shops, %d lamps, %d boats, %d road pieces, %d trees cleared, %d missing",
+                     village.models,village.homes,village.shops,village.lamps,village.boats,village.roads,village.cleared,village.missing);
+            const auto islet=world::insulo::install(verda_region);
+            TraceLog(islet.missing ? LOG_WARNING : LOG_INFO,"Marŝtono: %d models, %d homes, %d shops, %d lamps, %d boats, %d road pieces, %d trees cleared, %d missing",
+                     islet.models,islet.homes,islet.shops,islet.lamps,islet.boats,islet.roads,islet.cleared,islet.missing);
         }
 #endif
 #ifdef OUTLAND_CROPS
