@@ -30,9 +30,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Merging BUG-013 (cab interiors) to main, then the APK via CI | src/game/vehicles/interior/, include/outland/game/vehicles/Interior.hpp, VehicleRenderer.cpp/.hpp (guarded hook), CMakeLists.txt, docs/BUGS.md, docs/cab-interior-handoff.md | 2026-12-24 22:52 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | BUG-013: an interior kit (dashboard, wheel, seats, door cards) drawn inside every cab, fitted from Cabin.hpp; Codex's bodies untouched | src/game/vehicles/interior/ (new), include/outland/game/vehicles/Interior.hpp (new), tools/interior_kit.py + assets/vehicle-interior/ (new), a hook where vehicle bodies are drawn in Renderer.cpp, CMakeLists.txt | 2026-12-24 21:48 |
 
 ## Merging to main
 

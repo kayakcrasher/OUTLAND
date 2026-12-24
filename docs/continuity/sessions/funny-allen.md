@@ -53,3 +53,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-24 22:44 UTC: result
 
 BUG-013 fixed on claude/funny-allen-n353ah at 698e628 (not on main): an interior kit fitted inside every cab (OUTLAND_CAB_INTERIOR, ON), bodies untouched; measured from each body's mesh; 552 tris, one draw call per car within 35 m. 200/200 tests, release build links. Seen in game on Linux (van, sedan); not on a phone. Open: driver's hands don't hold the wheel; cab view unchanged (dash under the screen edge).
+
+### 2026-12-24 22:52 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Merging BUG-013 (cab interiors) to main, then the APK via CI
+
+**Files:** src/game/vehicles/interior/, include/outland/game/vehicles/Interior.hpp, VehicleRenderer.cpp/.hpp (guarded hook), CMakeLists.txt, docs/BUGS.md, docs/cab-interior-handoff.md
