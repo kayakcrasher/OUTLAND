@@ -122,7 +122,7 @@ int main() {
         const auto full = [](double now) {
             auto f = world(now);
             f.docks = {{"Porto Luma docks", {1800, 0, -400}}};
-            f.ranches = {{2, "Ranĉo Sunleviĝo", "Villarreal", {730, 0, -180}, false}};
+            f.ranches = {{2, "Ranĉo Sunleviĝo", "Volkov", {730, 0, -180}, false}};
             f.turfs = {{0, "Verda", {0, 0, 0}, 0, 100}, {1, "Roka", {400, 0, 0}, 4, 35}, {2, "Espera", {-600, 0, 0}, 2, 90}};
             return f;
         };

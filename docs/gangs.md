@@ -58,7 +58,7 @@ La Verda Mano, round the capital, is the hardest crew to fight.
 
 ## The ranching families
 
-Each county has one ranch, and each ranch's family is a faction in its own right: Garza, Montoya, Villarreal, Cortez and Salazar. Their stance depends on the island's seed:
+Each county has one ranch, and each ranch's family is a faction in its own right: Whitaker, MacLeod, Volkov, Horvat and Campbell. Their stance depends on the island's seed:
 
 - **Allied** (two families): they ride with their county's gang. Their ranch counts for that gang. Lean on them and that gang comes after you too.
 - **Fiercely independent** (two families): they fight before they pay.

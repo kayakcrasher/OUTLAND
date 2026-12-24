@@ -15468,10 +15468,12 @@ ASSET "creator_city_north_domaro_kit1" 0 "assets/verda/city/north/domaro.glb" -3
 ASSET "creator_city_suda_fishing_quay_kit1" 4 "assets/verda/city/suda/fishing_quay.glb" 180 -40.9799995 2115.20996 240 14.4200001 46.4199982 0 255 255 255 255 80 80 80 255 0
 ASSET "creator_city_suda_harbour_row_a_kit1" 0 "assets/verda/city/suda/harbour_row_a.glb" 120 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_harbour_row_b_kit1" 0 "assets/verda/city/suda/harbour_row_b.glb" 146 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
-ASSET "creator_city_suda_harbour_row_c_kit1" 0 "assets/verda/city/suda/harbour_row_c.glb" 172 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_harbour_row_a_kit2" 0 "assets/verda/city/suda/harbour_row_a.glb" 198 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_harbour_row_b_kit2" 0 "assets/verda/city/suda/harbour_row_b.glb" 224 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_harbour_row_c_kit2" 0 "assets/verda/city/suda/harbour_row_c.glb" 250 -29 2098.17505 24.6000004 14.5 10.9499998 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_arcade_row_bakery_kit1" 0 "assets/arcade/row_bakery.glb" 180 -29 2099.65 8 9.76 8 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_arcade_row_books_kit1" 0 "assets/arcade/row_books.glb" 172 -29 2099.65 8 12.96 8 180 255 255 255 255 80 80 80 255 1
+ASSET "creator_arcade_row_repair_kit1" 0 "assets/arcade/row_repair.glb" 164 -29 2099.65 8 9.76 8 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_city_suda_fish_market_kit1" 0 "assets/verda/city/suda/fish_market.glb" 175 -29 2126 24.7999992 8.25 12 0 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit42" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 80 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
 ASSET "creator_urban_traffic_lights_street_light_clean_kit43" 9 "assets/verda/urban/Traffic lights/street_light_clean.glb" 108 -29 2134.5 2.06061006 6.6078372 0.706260979 180 255 255 255 255 80 80 80 255 1
@@ -17579,10 +17581,6 @@ MARKER "creator_marker_building_purpose_kit_389" 4 153.199997 -28.7999992 2102.8
 MARKER "creator_marker_building_purpose_kit_390" 4 147.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_391" 4 141.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_392" 4 135.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
-MARKER "creator_marker_building_purpose_kit_393" 4 179.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
-MARKER "creator_marker_building_purpose_kit_394" 4 173.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
-MARKER "creator_marker_building_purpose_kit_395" 4 167.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
-MARKER "creator_marker_building_purpose_kit_396" 4 161.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_397" 4 205.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_398" 4 199.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_399" 4 193.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
@@ -17595,6 +17593,9 @@ MARKER "creator_marker_building_purpose_kit_405" 4 257.200012 -28.7999992 2102.8
 MARKER "creator_marker_building_purpose_kit_406" 4 251.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_407" 4 245.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
 MARKER "creator_marker_building_purpose_kit_408" 4 239.199997 -28.7999992 2102.80005 1.20000005 2.20000005 1.20000005 180 1
+MARKER "kajstrato_panejo" 4 177.3 -28.8 2101.45 1.2 2.2 1.2 180 1
+MARKER "kajstrato_librejo" 4 169.3 -28.8 2101.45 1.2 2.2 1.2 180 1
+MARKER "kajstrato_riparejo" 4 161.3 -28.8 2101.45 1.2 2.2 1.2 180 1
 MARKER "creator_marker_building_purpose_kit_409" 4 175 -28.6499996 2126 1.20000005 2.20000005 1.20000005 0 1
 MARKER "creator_marker_building_purpose_kit_410" 4 140 -28.7999992 2135 1.20000005 2.20000005 1.20000005 0 1
 MARKER "creator_marker_building_purpose_kit_411" 4 -196 0.600000024 240.399994 1.20000005 2.20000005 1.20000005 180 1
@@ -18019,26 +18020,25 @@ PURPOSE "creator_marker_building_purpose_kit_385" 2
 PURPOSE "creator_marker_building_purpose_kit_386" 1
 PURPOSE "creator_marker_building_purpose_kit_387" 2
 PURPOSE "creator_marker_building_purpose_kit_388" 1
-PURPOSE "creator_marker_building_purpose_kit_389" 2
+PURPOSE "creator_marker_building_purpose_kit_389" 1
 PURPOSE "creator_marker_building_purpose_kit_390" 1
 PURPOSE "creator_marker_building_purpose_kit_391" 3
 PURPOSE "creator_marker_building_purpose_kit_392" 1
-PURPOSE "creator_marker_building_purpose_kit_393" 2
-PURPOSE "creator_marker_building_purpose_kit_394" 1
-PURPOSE "creator_marker_building_purpose_kit_395" 2
-PURPOSE "creator_marker_building_purpose_kit_396" 1
-PURPOSE "creator_marker_building_purpose_kit_397" 2
+PURPOSE "creator_marker_building_purpose_kit_397" 1
 PURPOSE "creator_marker_building_purpose_kit_398" 1
-PURPOSE "creator_marker_building_purpose_kit_399" 2
+PURPOSE "creator_marker_building_purpose_kit_399" 1
 PURPOSE "creator_marker_building_purpose_kit_400" 1
-PURPOSE "creator_marker_building_purpose_kit_401" 2
+PURPOSE "creator_marker_building_purpose_kit_401" 1
 PURPOSE "creator_marker_building_purpose_kit_402" 1
 PURPOSE "creator_marker_building_purpose_kit_403" 3
 PURPOSE "creator_marker_building_purpose_kit_404" 1
-PURPOSE "creator_marker_building_purpose_kit_405" 2
+PURPOSE "creator_marker_building_purpose_kit_405" 1
 PURPOSE "creator_marker_building_purpose_kit_406" 1
-PURPOSE "creator_marker_building_purpose_kit_407" 2
+PURPOSE "creator_marker_building_purpose_kit_407" 1
 PURPOSE "creator_marker_building_purpose_kit_408" 1
+PURPOSE "kajstrato_panejo" 2
+PURPOSE "kajstrato_librejo" 2
+PURPOSE "kajstrato_riparejo" 2
 PURPOSE "creator_marker_building_purpose_kit_409" 2
 PURPOSE "creator_marker_building_purpose_kit_410" 10
 PURPOSE "creator_marker_building_purpose_kit_411" 1
