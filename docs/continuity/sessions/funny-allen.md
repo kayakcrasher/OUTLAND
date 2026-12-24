@@ -17,3 +17,11 @@ Shipped today: 0.4.6 (public pre-release, tag on 847c2c6); the teamwork protocol
 ### 2026-12-24 20:50 UTC: result
 
 BUG-014 fixed on claude/funny-allen-n353ah at 294df0a (not on main): the north-south highway eases from x = 0 to Espera's x = 40 street after the ring's roundabout; map pieces, kerbs, a lamp and the radio station mirrored; kit church search from the east on x = 0. 197/197 tests, including a new check in outland_highway_tests. Screenshots in bug-reports/pics/bug-014-after*.png.
+
+### 2026-12-24 21:01 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-020: the dev collision audit (OUTLAND_COLLISION_AUDIT=1) runs after the window, and checks the models the game really draws
+
+**Files:** src/engine/render/Renderer.cpp (OUTLAND_COLLISION_AUDIT block only), docs/BUGS.md
