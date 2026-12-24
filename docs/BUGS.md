@@ -143,7 +143,113 @@ commit hash.
 - **Notes:** See `docs/optimisation-audit-2026-12.md`.
 - **Status:** open
 
+### BUG-034 — Fajrejo: the dirt road and the shop's paving flicker into each other where they meet
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fajrejo, before Vilaĝa Vendejo (about x -1680, z -45)
+- **Severity:** cosmetic
+- **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
+- **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
+- **Status:** open
+
 ## Fixed
+
+### BUG-022 — New game: tapping USE through the skipper's words types into the name box
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** new game, the name and look screen
+- **Severity:** minor
+- **What happens:** USE tapped quickly through the talk goes on into the name box: the suggested name is wiped and replaced
+  by "e".
+- **Notes:** The box takes no typing for its first 1.5 s, and for as long as USE is still being tapped (`TypingGate`).
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/campaign/test_arrival.cpp`.
+
+### BUG-023 — First mission: the pink waypoint to the house hides the gold mark the tip tells you to follow
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** The long road out
+- **Severity:** minor
+- **What happens:** The tip says to follow the gold mark, but the house's pink waypoint sits on the same spot.
+- **Notes:** Taking the job clears that waypoint. One the player set elsewhere stays.
+- **Status:** fixed (2026-12-24, bd16bc1). Checked in the game.
+
+### BUG-024 — Fora Haveno: the borrowed pickup is parked facing a tree, and street lamps stand in front of three parked cars
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fora Haveno
+- **Severity:** minor
+- **What happens:** The first thing a new driver does is drive into a tree, or into the lamp in front of the drive.
+- **Notes:** The pickup faces the street; five lamps moved along the kerb. Every parked car can now drive straight out.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/fora_haveno/test_fora_haveno.cpp`.
+
+### BUG-025 — Gang war news shows to newcomers who belong to no gang
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** everywhere on foot
+- **Severity:** minor
+- **What happens:** "… are driving on …" appears in the first minutes, about people the player has never heard of.
+- **Notes:** Only gang members and police on duty get the news. Words said to the player still show.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/mafia/test_mafio.cpp`.
+
+### BUG-026 — Continuing a game saved at the wheel puts you inside the car, with a gun drawn
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** campaign saves
+- **Severity:** major
+- **What happens:** The player comes back standing in the middle of the vehicle, pistol in hand though it was put away.
+- **Notes:** They come back beside it, where its driver would get out, and the gun is in the bag.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/vehicles/test_vehicles.cpp`.
+
+### BUG-027 — A parked car on a hill rolls all the way down when anything bumps it
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** vehicles, everywhere with a slope
+- **Severity:** major
+- **What happens:** Get out on the highland road, a car behind touches yours, and it rolls off by itself: 64 m the first time.
+- **Notes:** Gravity pulled at any car going over 1.5 m/s, driver or not. With nobody in it, it now slides to a stop as on the flat.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/vehicles/test_vehicles.cpp`.
+
+### BUG-028 — Continuing a game sends the borrowed pickup back to the house, however far away you left it
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** campaign saves, The long road out
+- **Severity:** blocker
+- **What happens:** Save half way over the highlands and you come back alone on the mountain. The pickup and the fish are up to
+  3.6 km behind, and neither the goal nor the mark shows.
+- **Notes:** Spawned vehicles aren't made again from the save. The slot now keeps where the pickup stands, its state and its fuel
+  (`loan_at`). A game saved before this still starts with the pickup at the house.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/campaign/test_campaign.cpp`; checked in the game, after a restart and from the menu.
+
+### BUG-029 — First mission: a parked pickup stands between you and the shopkeeper, so USE steals it and brings the police
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fajrejo, The long road out
+- **Severity:** major
+- **What happens:** Two pickups just like the player's are parked before the shop. USE a step too early takes one: wanted, seconds before
+  the end of the first mission.
+- **Notes:** The fish can be handed over from 10 m (it was 4.5), and there USE is the shopkeeper's.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/campaign/test_long_road.cpp`.
+
+### BUG-032 — With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** hints on screen
+- **Severity:** minor
+- **What happens:** The hint names the wrong thing, and reads "[E] / E". A passer-by's name also shows through the talk box, and at the
+  wheel it is half hidden behind the little map.
+- **Notes:** The hint is the one for the person. Names show on foot only, and not during a talk. The radio's song title makes way for
+  a message.
+- **Status:** fixed (2026-12-24, bd16bc1). Checked in the game.
+
+### BUG-033 — First mission: after wrecking the pickup nothing shows the way back to the skipper
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** The long road out
+- **Severity:** major
+- **What happens:** "Come and see me on the quay", from 4 km away with no car and no mark. Back quickly enough, the new pickup's door
+  wouldn't open: it still counted as destroyed.
+- **Notes:** The skipper is marked on the map, and the pickup is fully repaired.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/vehicles/test_vehicles.cpp`; wrecked and driven again in the game.
 
 ### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
 - **Reported:** 2026-12-20
