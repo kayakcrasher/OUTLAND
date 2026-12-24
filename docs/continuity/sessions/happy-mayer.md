@@ -29,3 +29,11 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 The opening fixes (BUG-022 to 029, 032, 033) are merged to main at d3577ba. Only board and log posts were new on main since the 200/200 run. Not tried on a phone.
 
 ### 2026-12-24 21:50 UTC: checked out
+
+### 2026-12-24 22:55 UTC: checked in
+
+Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
+
+**Task:** Fishing career, half A: the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves). No code until the maintainer answers the spec's open questions
+
+**Files:** new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, small hooks in Renderer.cpp
