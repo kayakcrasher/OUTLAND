@@ -43,9 +43,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-034
+Next free: BUG-035
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-034: Fajrejo: the dirt road and the shop's paving flicker into each other where they meet (happy-mayer, 2026-12-24 21:20 UTC)
 - BUG-033: First mission: after wrecking the pickup nothing shows the way back to the skipper (happy-mayer, 2026-12-24 21:12 UTC)
 - BUG-032: With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them (happy-mayer, 2026-12-24 21:06 UTC)
 - BUG-031: Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall (funny-allen, 2026-12-24 21:05 UTC)
