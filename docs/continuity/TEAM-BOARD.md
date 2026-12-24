@@ -30,6 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Bug cleanup after 0.4.6: BUG-014 (Espera's entrance), BUG-020 (dev collision audit), closing BUG-018, and a playability sweep | src/dev/VerdaWorldKit.cpp + maps/verda_world.map (Espera's entrance), Renderer.cpp (OUTLAND_COLLISION_AUDIT block), docs/BUGS.md | 2026-12-24 20:09 |
 
 ## Merging to main
 
