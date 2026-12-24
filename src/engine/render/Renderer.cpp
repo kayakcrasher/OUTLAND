@@ -119,6 +119,7 @@
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/ArrivalUI.hpp"
+#include "outland/game/campaign/OpeningScene.hpp"
 #include "outland/game/campaign/Chapters.hpp"
 #include "outland/game/campaign/Life.hpp"
 #include "outland/game/royale/Medals.hpp"
@@ -1447,6 +1448,9 @@ void Renderer::run() {
 #endif
     // The skipper of Fora Haveno's towboat, on the quay beside her (nobody is given a name here).
     struct Skipper { Vector3 at{}; float yaw{0}; bool placed{false}; } skipper;
+    // The scene a new game opens on, while it plays (docs/opening-scene.md), and for how long it has.
+    std::unique_ptr<game::campaign::OpeningScene> opening_scene;
+    float opening_scene_t=0;
     constexpr int skipper_bot=940002;
     int lodging_home=-1;             // the empty house: index into homes_for_sale
     std::string lights_car;          // the police car whose lights the player switched on ("" none)
@@ -4188,7 +4192,7 @@ void Renderer::run() {
                 // The campaign: where this slot is in the story. A fresh slot starts on the quay at
                 // Fora Haveno, just out of the sea, with the towboat's skipper; a slot already
                 // under way carries on where it was saved (or at a clinic's door, after dying).
-                story=game::campaign::Story{};campaign={};uncle_ron={};skipper={};ron_home=lodging_home=-1;autosave_wait=autosave_every;autosave_note=0;
+                story=game::campaign::Story{};campaign={};uncle_ron={};skipper={};opening_scene.reset();ron_home=lodging_home=-1;autosave_wait=autosave_every;autosave_note=0;
                 campaign_path.clear();   // (the clothes they came in: set once the slot is read, below)
                 const auto new_life=std::exchange(newcomer,std::nullopt);
                 wardrobe_catalogue.build(character_registry);
@@ -4281,6 +4285,17 @@ void Renderer::run() {
                         }
                     }
                     place_story(explicit_spawn,respawn_at_hospital);
+                    // A new game opens on its scene, if this build has one.
+                    {
+                        const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
+                        const game::campaign::SceneSetting setting{campaign.name,look ? look->character : std::string(),floor_at(opening.ashore),skipper.at};
+                        if(!known && new_life && story.stage()==game::campaign::Stage::Arrival) opening_scene=game::campaign::opening_scene();
+#ifdef OUTLAND_DEV_TOOLS
+                        if(std::getenv("OUTLAND_DEV_SCENE") && !opening_scene) opening_scene=game::campaign::trial_scene(setting);
+#endif
+                        opening_scene_t=0;
+                        if(opening_scene) opening_scene->start(setting);
+                    }
                     if(!known && new_life) save_campaign(false);   // who they are, from the first step
                 }
                 respawn_at_hospital=false;
@@ -4358,7 +4373,7 @@ void Renderer::run() {
             vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
             shop_open=inventory_open=false;
             if(lan_match) {lan.stop();lan_play.clear(&npcs);lan_match=false;}
-            game_mode=game::GameMode::Home;
+            game_mode=game::GameMode::Home;opening_scene.reset();
             input_system.cancel_controls();
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
             return true;
@@ -4647,6 +4662,17 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && dev_lab.tools_open())input_system.cancel_controls();
 #endif
         if((!player_health.alive() || mode_session.terminal()) && !creator_active) input_system.player()={};
+        // The opening scene: the player only watches - USE, JUMP, Enter, a click or a tap skips the rest.
+        if(opening_scene && !pause_menu.is_open()) {
+            const bool skip=input_system.player().interact || input_system.player().jump || (IsWindowFocused() && (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)));
+            input_system.player()={};
+            const float step=std::min(GetFrameTime(),.1F);
+            opening_scene_t+=step;
+            if(!opening_scene->update(step) || (skip && opening_scene_t>1)) {
+                opening_scene.reset();story.after_scene();input_system.cancel_controls();
+                camera.fovy=settings.field_of_view;
+            }
+        }
         {
             // Mouse look: the pointer is captured while playing and freed for every menu and panel.
             bool dev_ui=false;
@@ -10410,7 +10436,7 @@ void Renderer::run() {
                         if(skipper.placed && player_health.alive() && Vector3Distance(skipper.at,player.position)>walk_away_range && story.walk_away()) {
                             interaction_message="On your own way. Verda is all yours to find";interaction_remaining=7;
                         }
-                        story.update(dt);
+                        if(!opening_scene) story.update(dt);
                         if(story.take_teleport()) ron_home_now(true);
                         if(story.take_home_given()) {
                             campaign.room=campaign.met_ron=true;
@@ -11487,6 +11513,7 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
+        if(opening_scene) hour=opening_scene->hour().value_or(hour);
         auto sky=world::sky::sky_at(hour);
         // Indoors at the bank, the police headquarters, Kristala Turo and the truck depot the lights are on after dark.
         float indoors=0;
@@ -11574,6 +11601,7 @@ void Renderer::run() {
             prison_tour.eye=Vector3Lerp(prison_tour.eye,eye,k);prison_tour.look=Vector3Lerp(prison_tour.look,look,k);
             camera.position=prison_tour.eye;camera.target=prison_tour.look;
         }
+        if(opening_scene) opening_scene->camera(camera);
 #ifdef OUTLAND_DEV_TOOLS
         // Dev builds: OUTLAND_DEV_EYE="x,y,z,tx,ty,tz" holds the camera there (aerial screenshots).
         if(const char* eye=std::getenv("OUTLAND_DEV_EYE")) {
@@ -13276,6 +13304,11 @@ void Renderer::run() {
         if(roka_works) game::roka::draw_air(camera.position,sky,static_cast<float>(GetTime()),draw_reach);
         if(roka_works) game::roka::draw_steam(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored),false);
 #endif
+        if(opening_scene) opening_scene->draw_world({
+            [&](const std::string& body,Vector3 at,float yaw,const characters::BodyPose& pose,const characters::AnimationController* gait) {character_renderer.draw(body,at,yaw,1,gait,pose);},
+            [&](const std::string& glb,Vector3 at,float yaw) {
+                if(const Model* m=get_world_asset_model(glb,character_registry)) DrawModelEx(*m,at,{0,1,0},yaw,{1,1,1},WHITE);
+            }});
         EndMode3D();
 
         // Night: darken everything drawn so far, then add what shines (lamps, fires, headlights,
@@ -13343,6 +13376,14 @@ void Renderer::run() {
             DrawTexturePro(scene_target.texture,{0,0,static_cast<float>(scene_width),-static_cast<float>(scene_height)},
                 {0,0,static_cast<float>(screen_width),static_cast<float>(screen_height)},{0,0},0,WHITE);
             if(smooth) render::present_end();
+        }
+        // The opening scene: its captions and nothing else (no HUD).
+        if(opening_scene) {
+            opening_scene->draw_screen(screen_width,screen_height,sign_renderer.font());
+            if(pause_menu.is_open()) pause_menu.draw(settings,screen_width,screen_height,&sign_renderer.font(),can_quit_game);
+            last_submit_seconds=static_cast<float>(GetTime()-frame_start);
+            EndDrawing();
+            continue;
         }
         if(justice.wanted()>0 || justice.message_time()>0) {
             // Wanted stars and what the police just did.

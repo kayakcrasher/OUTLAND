@@ -213,6 +213,7 @@ add_library(
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
     src/game/campaign/ArrivalUI.cpp
+    src/game/campaign/OpeningScene.cpp
     src/game/campaign/Chapters.cpp
     src/game/campaign/Life.cpp
     src/game/royale/SupplyDrops.cpp
@@ -1347,6 +1348,10 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_arrival_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_arrival_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_arrival_tests COMMAND outland_arrival_tests)
+    add_executable(outland_opening_scene_tests tests/unit/campaign/test_opening_scene.cpp)
+    target_link_libraries(outland_opening_scene_tests PRIVATE outland_render)
+    target_compile_options(outland_opening_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_opening_scene_tests COMMAND outland_opening_scene_tests)
     add_executable(outland_street_race_tests tests/integration/racing/test_street_race.cpp)
     target_link_libraries(outland_street_race_tests PRIVATE outland_render)
     target_compile_options(outland_street_race_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
