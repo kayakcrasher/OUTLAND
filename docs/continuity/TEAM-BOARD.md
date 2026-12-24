@@ -44,9 +44,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-028
+Next free: BUG-029
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-028: Continuing a game sends the borrowed pickup back to the house, however far away you left it (happy-mayer, 2026-12-24 20:57 UTC)
 - BUG-027: A parked car on a hill rolls all the way down when anything bumps it (happy-mayer, 2026-12-24 20:55 UTC)
 - BUG-026: Continuing a game saved at the wheel puts you inside the car, with a gun drawn (happy-mayer, 2026-12-24 20:46 UTC)
 - BUG-025: Gang war news shows to newcomers who belong to no gang (happy-mayer, 2026-12-24 20:45 UTC)
