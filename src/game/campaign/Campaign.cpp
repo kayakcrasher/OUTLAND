@@ -357,7 +357,6 @@ void Story::start(Stage stage) {
     round_ = stage_ == Stage::Arrival ? 0 : waking;
     line_ = special_ = -1;
     ride_ = 0;
-    seen_ = false;
     lines_.clear();
     then_home_ = homeward_ = offering_ = false;
     teleport_ = home_given_ = lodging_given_ = changed_ = false;
@@ -456,7 +455,7 @@ float Story::fade() const {
 }
 
 const char* Story::caption() const {
-    return round_ < waking ? seen_ ? "" : "Dark water. A light, turning. Then a horn, and somebody's hands..." :
+    return round_ < waking ? "Dark water. A light, turning. Then a horn, and somebody's hands..." :
            homeward_ ? "Ron drives you home. Neither of you says much..." : "";
 }
 

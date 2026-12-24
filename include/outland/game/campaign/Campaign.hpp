@@ -90,8 +90,6 @@ public:
     static constexpr float fade_in = 1.2F, hold = .6F, fade_out = 1.2F;
 
     void start(Stage stage);
-    // An opening scene has just played (OpeningScene.hpp): straight to coming round, nothing written.
-    void after_scene() { if (round_ < waking) round_ = dark; seen_ = true; }
     void set_player(std::string name) { name_ = std::move(name); }
     [[nodiscard]] Stage stage() const { return stage_; }
     [[nodiscard]] bool intro() const { return stage_ != Stage::Free; }
@@ -175,7 +173,6 @@ private:
     bool guest_{false}, lodger_{false}, offering_{false}, lodging_given_{false};
     Who who_{Who::Skipper};
     float round_{waking};              // seconds since coming round
-    bool seen_{false};                 // the opening scene told it already
     std::string name_;
     mutable Line spoken_{"", ""};      // the line on screen, addressed to the player
     Path path_{Path::None};
