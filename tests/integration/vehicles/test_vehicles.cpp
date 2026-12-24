@@ -15,6 +15,7 @@
 #include <raymath.h>
 using namespace outland;
 using namespace game::vehicles;
+namespace autos = game::autos;
 using namespace game::combat;
 namespace fs = std::filesystem;
 int main() {
@@ -117,6 +118,11 @@ int main() {
         cars.update(.02F, {0, 0, true}, region, car->position);
     assert(std::abs(cars.driver()->speed) < .01F);
     assert(cars.exit(region, exit));
+    {   // A game saved at the wheel: the player stands beside the car, not in it; anywhere else stays put.
+        Vector3 feet = car->position, away{car->position.x + 9, car->position.y, car->position.z};
+        assert(cars.step_clear(region, feet) && Vector3Distance(feet, exit) < .01F);
+        assert(!cars.step_clear(region, feet) && !cars.step_clear(region, away) && away.x == car->position.x + 9);
+    }
     assert(!cars.driver());
     assert(!world::physics::WorldCollision::blocked(exit, region, .45F));
     cars.update(.02F, {}, region, {1500, 0, 1500});
@@ -503,6 +509,30 @@ int main() {
         }
         assert(VehicleSystem::offroad_pace(*registry.find("sxs"), 1) == 1 && VehicleSystem::offroad_pace(*def, 1) < .9F &&
                VehicleSystem::offroad_pace(*def, 1.6F) > VehicleSystem::offroad_pace(*def, 1));   // built for the rough, or bigger tyres
+    }
+    {   // Parked on a hill and bumped, it slides to a stop: it doesn't roll away to the bottom.
+        auto hill = world::VerdaRegion{};
+        VehicleSystem parked(registry);
+        assert(parked.reconcile(hill));
+        const std::string id = parked.vehicles()[0].id;
+        parked.bind_surface([](Vector3 p, float) { return 100 - (p.z + 300) * .13F; });   // about 7 degrees
+        assert(parked.place(hill, id, {1500, 100, -300}, 0));
+        const auto *bumped = parked.asset(hill, id);
+        parked.set_autopilot(id, {1, 0});
+        for (int f = 0; f < 600 && parked.vehicles()[0].speed < 3; ++f) parked.update(1 / 60.0F, {}, hill, bumped->position);
+        assert(parked.vehicles()[0].speed >= 3);
+        parked.clear_autopilot(id);
+        const float from = bumped->position.z;
+        for (int f = 0; f < 60 * 30; ++f) parked.update(1 / 60.0F, {}, hill, bumped->position);
+        std::cout << "  bumped on a hill: slid " << bumped->position.z - from << " m\n";
+        assert(bumped->position.z - from < 12 && std::abs(parked.vehicles()[0].speed) < .1F);
+        // Wrecked, nobody gets in; seen to and put back at the house (the first mission's second try), they do.
+        auto *wreck = parked.asset(hill, id);
+        wreck->vehicle.health = wreck->vehicle.engine = 0;
+        wreck->vehicle.destroyed = true;
+        assert(!parked.enter(hill, 0, Vector3Add(wreck->position, {2, 0, 0})));
+        autos::repair(wreck->vehicle);
+        assert(parked.place(hill, id, {1500, 100, -300}, 0) && parked.enter(hill, 0, Vector3Add(wreck->position, {2, 0, 0})));
     }
     fs::remove_all(dir);
     std::cout << "[PASS] Vehicle definitions, scale, anchors, marker reconciliation, driving, "

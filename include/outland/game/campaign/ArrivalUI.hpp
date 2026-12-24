@@ -14,6 +14,21 @@ struct Newcomer { std::string name, look; };
 // The name people call them by ("Klara" of "Klara Novak").
 std::string given_name(const std::string& name);
 
+// The keys that led to the screen (E, through the skipper's words) are not letters of a name: nothing
+// is typed until they have been let go, and a moment has passed for one tap too many.
+class TypingGate {
+public:
+    static constexpr double moment = 1.5;
+    void shut(double now) { from_ = now + moment; }
+    void tapped(int letter, double now) { if (letter == 'e' || letter == 'E' || letter == 'f' || letter == 'F') shut(now); }   // still at it
+    bool open(double now, bool use_held) {
+        if (from_ > 0 && !use_held && now >= from_) from_ = 0;
+        return from_ <= 0;
+    }
+private:
+    double from_{0};
+};
+
 class ArrivalUI {
 public:
     enum class Row { Given, Family, Look };
@@ -52,6 +67,7 @@ private:
     int focus_{-1};
     std::uint32_t seed_{1};
     std::unordered_set<int> previous_;
+    TypingGate gate_;
 };
 
 } // namespace outland::game::campaign

@@ -234,8 +234,9 @@ void upper_town(Builder& b) {
 
 void street_lamps(Builder& b) {
     const float middle = middle_street + street / 2 + .5F, rear = back_street - street / 2 - .5F;
-    for (const float x : {-71.5F, -54.5F, 0.0F, 54.5F, 71.5F}) b.lamp(x, middle, 90, high + paving);
-    for (const float x : {-71.5F, -54.5F, -8.5F, 8.5F, 54.5F, 71.5F}) if (std::abs(x) != 54.5F) b.lamp(x, rear, -90, high + paving);
+    // (Not in front of a car parked between the houses: it drives straight out over the pavement.)
+    for (const float x : {-71.5F, -50.0F, 0.0F, 50.0F, 71.5F}) b.lamp(x, middle, 90, high + paving);
+    for (const float x : {-67.5F, -8.5F, 8.5F, 71.5F}) b.lamp(x, rear, -90, high + paving);
     int side = 1;
     for (const float x : cross_streets) for (const float z : {60.0F, 109.0F}) {
         side = -side;

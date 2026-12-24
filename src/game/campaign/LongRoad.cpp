@@ -29,6 +29,8 @@ void LongRoad::hand_over() {
     if (step_ == Step::There) set(Step::Paid);
 }
 
+bool LongRoad::by_shop(Vector3 feet, Vector3 shop) const { return step_ == Step::There && flat(feet, shop) < hail; }
+
 void LongRoad::set_road(std::vector<Vector3> points) {
     road_ = std::move(points);
     along_.clear();

@@ -65,6 +65,7 @@ inline constexpr Vector2 row_boat{-59, -4.3F};
 // it to whoever the sea brings in (game::fora_haveno::lodging), with a pickup on the plot beside it.
 inline constexpr const char* lodging = "fora_lodging";
 inline constexpr Vector2 lodging_house{-63, 99.5F}, lodging_pickup{-55.6F, 97.5F}, skipper{-74.2F, 2.4F}, ashore{-70.6F, 4.4F};
+inline constexpr float lodging_pickup_yaw = yaw + 180;   // nose to the street: W drives off
 inline constexpr Vector3 lodging_size{9, 3.4F, 8};
 
 // The land under the town, `x`, `z` in its own frame (inside the level ground).
