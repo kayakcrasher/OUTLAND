@@ -130,6 +130,36 @@ commit hash.
   homes in the flats above (island life houses people there). Purpose markers and placements:
   `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
   (staffed counters).
+- **Progress (Claude, 2026-12-22):** Kajstrato is a mix now, checked in the running game.
+  - The third terrace's plot is three of Codex's Market Street shops (`assets/arcade/`), enterable, each with
+    a clerk behind its counter: **Panejo** (food and drink), **Librejo** (everyday things), **Riparejo**
+    (hardware). Residents were seen queueing at Panejo's door and shopping inside.
+  - The first terrace keeps the Chandlery and a general store; the pubs stay in the second and fifth (their
+    fascias show them); every other house is a flat: 6 shops and 16 flats, from 12 near-identical shops.
+  - Files: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp` and its lines in `maps/verda_world.map`; the shops'
+    kinds and names in `src/game/economy/Economy.cpp`; places see Market Street's models
+    (`src/game/life/LifePopulation.cpp`); the clerk's spot (`src/game/counters/Staff.cpp`); buildings with their
+    name in the model take no board (`culture::own_sign`).
+  - With it: general stores sell only everyday things; the sights moved to Armilejo; a Meblejo (furniture
+    store) in Verda City and Espera, as no furniture store existed. Pics: `bug-reports/pics/bug-018-after-*.png`.
+  - Still to do: Codex has been asked (team board) for Market Street fronts for a chandlery, a tavern, a café and
+    a fishmonger, so the first two terraces can become enterable shops too. Shoppers wait in Panejo's doorway
+    (its place is just inside the door), which could block the way in.
+- **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
+
+### BUG-020 — The dev collision audit (OUTLAND_COLLISION_AUDIT=1) crashes and flags swapped models
+- **Reported:** 2026-12-23 (Claude, during the optimisation audit)
+- **Version:** `main` at 9a4adde
+- **Platform:** Linux dev build
+- **Area:** dev tools, `src/engine/render/Renderer.cpp` (the `OUTLAND_COLLISION_AUDIT` block)
+- **Severity:** minor (dev tool)
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1 ./outland` segfaults partway: it now runs before the window is
+  created ("The GLFW library is not initialized"). Before it dies it reports 9 mismatches, all models the game
+  swaps at load (skyline tower, Stela Turo, Workshop, the six trailers): it compares the collision mesh with the
+  original model, while the game draws and collides with the replacement.
+- **Expected:** The audit runs after the window exists and resolves the same model swaps the renderer does
+  (`get_world_asset_model`), so a mismatch means a real difference between what's drawn and what's solid.
+- **Notes:** See `docs/optimisation-audit-2026-12.md`.
 - **Status:** open
 
 ## Fixed

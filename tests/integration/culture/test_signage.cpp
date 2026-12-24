@@ -123,7 +123,9 @@ int main() {
 
     // Every working building has a sign over its door, flush on its facade.
     int working = 0, flush = 0;
-    for (const auto& place : island.places) working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square;
+    // (A building with its name in its model - Market Street's shops, the Fiŝmerkato - takes no board.)
+    for (const auto& place : island.places)
+        working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square && !own_sign(place, region);
 #ifdef OUTLAND_BANKA
     // (All but the bank, whose name is built into its portico.)
     int banks = 0;

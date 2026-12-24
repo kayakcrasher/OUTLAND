@@ -3,6 +3,7 @@
 #endif
 #include <cctype>
 #include "outland/game/economy/Economy.hpp"
+#include <map>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -57,6 +58,7 @@ bool chandlery(const life::Place& shop,const std::vector<life::Place>& places) {
 }
 void Economy::build(const std::vector<life::Place>& places) {
     shops_.clear();
+    std::map<int,std::vector<std::size_t>> general_in;   // each town's general stores (for the Meblejo)
     for(const auto& place:places) {
         std::string kind;
         switch(place.kind) {
@@ -66,7 +68,9 @@ void Economy::build(const std::vector<life::Place>& places) {
                 return place.building_id.find(word)!=std::string::npos || place.model_id.find(word)!=std::string::npos;
             };
             kind=is("gun_shop") ? "guns" : is("supermarket") ? "grocery" : is("furniture") ? "furniture" : is("hardware") ? "hardware" :
-                 is("fish_market") ? "fishmarket" : "general";
+                 is("fish_market") ? "fishmarket" :
+                 // Market Street (Codex's assets/arcade/): the bakery sells food, the repair shop hardware.
+                 is("arcade_row_bakery") ? "grocery" : is("arcade_row_repair") ? "hardware" : "general";
         }
             break;
         case life::PlaceKind::Clinic: kind="medical";break;
@@ -77,6 +81,10 @@ void Economy::build(const std::vector<life::Place>& places) {
         if(shops_.size()>=256) break;
         std::string name=kind=="guns" ? std::string("Armilejo") : kind=="grocery" ? std::string("Freŝa") : kind=="pub" ? std::string(place.building_id.find("pizzeria")!=std::string::npos || place.model_id.find("pizzeria")!=std::string::npos ? "Picolando" : "Pub") : kind=="fishmarket" ? std::string("Fiŝmerkato") : kind+" store";
         name[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));   // "General store"
+        // Market Street's shops by the sign over their windows (PANEJO, LIBROJ, RIPARO).
+        if(place.model_id.find("arcade_row_bakery")!=std::string::npos) name="Panejo";
+        else if(place.model_id.find("arcade_row_books")!=std::string::npos) name="Librejo";
+        else if(place.model_id.find("arcade_row_repair")!=std::string::npos) name="Riparejo";
 #ifdef OUTLAND_REPAIRS
         if(place.id=="strando_tackle") {kind="fishing";name="Fiŝkaptado";}
 #endif
@@ -85,6 +93,16 @@ void Economy::build(const std::vector<life::Place>& places) {
 #endif
         shops_.push_back({place.id,name,kind,place.door,place.indoor ? place.interior : place.door});
         if(kind=="general" && chandlery(place,places)) {shops_.back().kind="fishing";shops_.back().name="Chandlery";}
+        else if(kind=="general" && name=="General store" && place.model_id.find("harbour_row")==std::string::npos)
+            general_in[place.settlement].push_back(shops_.size()-1);   // (not Librejo, nor a harbour terrace's)
+    }
+    // The Meblejo: in every town with more than one general store, the first of them (by its id,
+    // so the same one in every game) sells the furniture. General stores keep to everyday things
+    // (assets/verda/economy/offers.tsv); there was no furniture store on the island before.
+    for(auto& [town,stores]:general_in) {
+        if(stores.size()<2) continue;
+        auto& meblejo=shops_[*std::min_element(stores.begin(),stores.end(),[&](std::size_t a,std::size_t b){return shops_[a].id<shops_[b].id;})];
+        meblejo.kind="furniture";meblejo.name="Meblejo";
     }
 }
 const Shop* Economy::nearest(Vector3 feet, const std::function<bool(Vector3)>& reachable) const {

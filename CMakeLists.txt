@@ -894,6 +894,20 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# Modular kit buildings (the Building Parts walls, the kit's floor and roof slabs) merged into a few
+# meshes per 64 m square instead of one draw per piece (docs/kit-bake.md).
+option(OUTLAND_KIT_BAKE "Draw the modular kit buildings as merged meshes" ON)
+if(OUTLAND_KIT_BAKE)
+    target_sources(outland_render PRIVATE src/engine/render/KitBake.cpp)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_KIT_BAKE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_kit_bake_tests tests/unit/kit_bake/test_kit_bake.cpp)
+        target_link_libraries(outland_kit_bake_tests PRIVATE outland_render)
+        target_compile_options(outland_kit_bake_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_kit_bake_tests COMMAND outland_kit_bake_tests)
+    endif()
+endif()
+
 # Verda's own street lamps, bus shelters and stop signs.
 option(OUTLAND_STREET_FURNITURE "Swap the downloaded lamps and bus stops for Verda's own" ON)
 if(OUTLAND_STREET_FURNITURE)

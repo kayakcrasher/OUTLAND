@@ -34,15 +34,14 @@ The guns are modelled at real-world sizes, and characters hold them in their han
   - A rocket flies straight at 60 m/s and drops only a little. It goes off on the first person, car or wall it touches, or after 5 s if it hits nothing.
   - The blast reaches 10 m; walls between it and a target stop it, as with frag grenades. It hurts the shooter too.
   - It does double damage to cars, so one rocket wrecks most of them.
-  - Rockets are their own ammo item (`rockets`, 4 to a stack). They are rare in weapon spawns, and the general store sells them.
+  - Rockets are their own ammo item (`rockets`, 4 to a stack). They are rare in weapon spawns, and Armilejo sells them.
   - In LAN play the rocket is replayed on everyone's screen. Like a grenade, each player's own hits are theirs to send.
 - **The sniper scope** replaces the view with a scope picture: a black surround, a fine cross-hair and thick outer posts. The normal camera hides while scoping, in first or third person.
 - **The pump, bolt and lever** visibly work after each shot.
 - **Sound:** each gun has its own pitch on one of the two recorded reports. Each also has its own hearing distance on the sound bus (180–420 m), which bots and zombies react to.
 - **Where to find them:**
   - loot in weapon spawns (`loot_tables.tsv`);
-  - the general store in Explore (`offers.tsv`);
-  - the Armilejo gun shops (all the newer guns) and the general store;
+  - the Armilejo gun shops in Explore (`offers.tsv`): every gun, its ammunition, grenades, vests and the sights (red dot, 2x, 4x). General stores sell no guns (2026-12-22);
   - the Policio armory (the crossbow from Serĝento, the battle rifle from Leŭtenanto) and the gangs' gun men;
   - the Battle Royale supply drops (one crate holds the battle rifle and the hand cannon);
   - new ammo items: `.45 rounds`, `12-gauge shells`, `7.62 rounds`, `.357 rounds`, `Rockets`, `Crossbow bolts`.

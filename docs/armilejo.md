@@ -61,6 +61,8 @@ game, ammunition for each, grenades and armour. Prices are in kronoj (buy / sell
 
 ### Armo merchandise
 
+Armilejo also sells the guns' attachments, the sights: a red dot (60 kr), a 2x scope (90 kr) and a 4x scope (150 kr). (Until 2026-12-22 only the general stores had them.)
+
 Armilejo also sells its mascot's merchandise. Only Armilejo sells it, not the general stores or
 Vestaĵejo Verda:
 

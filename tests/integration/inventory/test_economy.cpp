@@ -13,6 +13,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <map>
 using namespace outland;
 using namespace outland::game;
 int main() {
@@ -30,10 +31,23 @@ int main() {
         int guns=0;
         for(const auto& shop:economy.shops()) if(shop.kind=="guns") {assert(shop.name=="Armilejo");++guns;}
         assert(guns==5);
-        // The three Freŝa supermarkets are "grocery" shops, with groceries on their shelves.
+        // The three Freŝa supermarkets are "grocery" shops, with groceries on their shelves (and so is
+        // Panejo, Kajstrato's bakery).
         int groceries=0;
-        for(const auto& shop:economy.shops()) if(shop.kind=="grocery") {assert(shop.name=="Freŝa");++groceries;}
+        for(const auto& shop:economy.shops()) if(shop.name=="Freŝa") {assert(shop.kind=="grocery");++groceries;}
         assert(groceries==3);
+        // Kajstrato (BUG-018): a mix, not a row of one shop. The chandlery and a general store, the two
+        // pubs, and Market Street's Panejo (food), Librejo and Riparejo (hardware), each sold at once.
+        std::map<std::string,std::string> kajstrato;
+        for(const auto& shop:economy.shops()) if(shop.door.x>100 && shop.door.x<262 && shop.door.z>2095 && shop.door.z<2110) kajstrato[shop.name]=shop.kind;
+        assert(kajstrato.size()==6);
+        assert(kajstrato["Chandlery"]=="fishing" && kajstrato["General store"]=="general" && kajstrato["Pub"]=="pub");
+        assert(kajstrato["Panejo"]=="grocery" && kajstrato["Librejo"]=="general" && kajstrato["Riparejo"]=="hardware");
+        // A Meblejo (the furniture store) in the towns with more than one general store, and a general
+        // store left in each of them.
+        int meblejoj=0;
+        for(const auto& shop:economy.shops()) if(shop.name=="Meblejo") {assert(shop.kind=="furniture");++meblejoj;}
+        assert(meblejoj>=2);   // (Verda City's and Espera's, in 2026-12)
         // Suda Haveno's harbour: one chandlery on Kajstrato (rods, bait, cool boxes), the
         // Fiŝmerkato on the quay buying the catch.
         int chandleries=0,markets=0;
@@ -56,14 +70,25 @@ int main() {
         for(const auto& o:economy.offers()) if(o.id==id) return o;
         assert(false);return economy.offers().front();
     };
+    // Every item is sold in some shop: the general store keeps to everyday things, the rest is sold
+    // where it belongs (guns, ammunition, grenades, armour and sights at Armilejo, furniture at the
+    // Meblejo, medicines at the clinic).
     for(const auto& item:items.items()) {
-        if(item.id.starts_with("armo_")) continue;   // Armilejo's own merchandise, sold only there
-        // Fishing tackle at the chandlery, fish at the Fiŝmerkato (docs/fishing.md).
-        if(item.id.starts_with("fish_") || item.id=="fishing_rod" || item.id=="bait" || item.id=="cool_box") continue;
         bool sold=false;
-        for(const auto& o:economy.offers()) if(o.item==item.id && o.kind=="general") sold=true;
+        for(const auto& o:economy.offers()) if(o.item==item.id) sold=true;
         assert(sold);
     }
+    for(const auto& o:economy.offers()) {
+        if(o.kind!="general") continue;
+        const auto* item=items.find(o.item);
+        assert(item && item->category!=inventory::ItemCategory::Weapon && item->category!=inventory::ItemCategory::Ammo);
+        for(const char* not_here:{"frag_grenade","vest_light","vest_heavy","red_dot_sight","scope_2x","scope_4x","antibiotics","antiseptic","wood_chair","wood_table"})
+            assert(o.item!=not_here);
+        assert(!o.item.starts_with("interior_"));
+    }
+    const economy::Shop* armilejo=nullptr;const economy::Shop* meblejo=nullptr;
+    for(const auto& shop:economy.shops()) {if(shop.kind=="guns" && !armilejo) armilejo=&shop;if(shop.kind=="furniture" && !meblejo) meblejo=&shop;}
+    assert(armilejo && meblejo);
     const auto& water=offer("general_water");
     assert(inventory::pickup_unit_scale({{0,0,0},{2,0,3}})==1.0F/3); // flat carpet
     assert(inventory::pickup_unit_scale({{0,0,0},{1,2,1}})==.5F); // standing furniture
@@ -79,11 +104,11 @@ int main() {
     assert(!economy.trade(state,bag,items,*general,water,999,false).starts_with("Bought"));
     assert(!economy.trade(state,bag,items,*general,water,5,true).starts_with("Sold"));
     assert(!economy.trade(state,bag,items,*general,water,-1,false).starts_with("Bought"));
-    {   // Frag grenades are sold over the general store's counter and land in the bag.
+    {   // Frag grenades are sold over Armilejo's counter and land in the bag.
         auto wallet=state;inventory::Inventory nades;
-        const auto& grenade=offer("general_frag_grenade");
+        const auto& grenade=offer("guns_frag_grenade");
         assert(grenade.item=="frag_grenade" && grenade.buy>grenade.sell*2-1);
-        assert(economy.trade(wallet,nades,items,*general,grenade,2,false).starts_with("Bought"));
+        assert(economy.trade(wallet,nades,items,*armilejo,grenade,2,false).starts_with("Bought"));
         assert(nades.count("frag_grenade")==2 && wallet.money==state.money-grenade.buy*2);
     }
     {   // Armilejo, the gun shops, sell every gun in the game, ammunition for each, grenades and vests.
@@ -97,11 +122,13 @@ int main() {
         for(const char* extra:{"frag_grenade","vest_light","vest_heavy","armo_plush","armo_shirt"})
             assert(std::any_of(economy.offers().begin(),economy.offers().end(),[&](const auto& o){return o.kind=="guns" && o.item==extra;}));
     }
-    {   // Red dots and scopes are sold at general stores; a 4x costs more than a red dot.
+    {   // Red dots and scopes (the guns' attachments) are sold at Armilejo; a 4x costs more than a red dot.
+        // Not over a general store's counter.
         auto wallet=state;inventory::Inventory optics;
-        const auto& dot=offer("general_red_dot_sight");const auto& four=offer("general_scope_4x");
-        assert(offer("general_scope_2x").item=="scope_2x" && four.buy>dot.buy);
-        assert(economy.trade(wallet,optics,items,*general,dot,1,false).starts_with("Bought"));
+        const auto& dot=offer("guns_red_dot_sight");const auto& four=offer("guns_scope_4x");
+        assert(offer("guns_scope_2x").item=="scope_2x" && four.buy>dot.buy);
+        assert(economy.trade(wallet,optics,items,*general,dot,1,false)=="Invalid trade");
+        assert(economy.trade(wallet,optics,items,*armilejo,dot,1,false).starts_with("Bought"));
         assert(optics.count("red_dot_sight")==1 && wallet.money==state.money-dot.buy);
     }
     auto forged=water;forged.buy=1;assert(economy.trade(state,bag,items,*general,forged,1,false)=="Invalid trade");
@@ -117,7 +144,7 @@ int main() {
     assert(!economy.update(state,std::numeric_limits<float>::quiet_NaN(),false));
     assert(economy.update(state,.2F,false) && economy.stock(state,*general,water)==water.stock);
     bag.clear();state={};
-    assert(economy.trade(state,bag,items,*general,offer("general_wood_chair"),1,false).starts_with("Bought"));
+    assert(economy.trade(state,bag,items,*meblejo,offer("furniture_wood_chair"),1,false).starts_with("Bought"));
     assert(bag.count("wood_chair")==1 && fs::exists(root/items.find("wood_chair")->model));
     assert(economy.trade(state,bag,items,*general,offer("general_backpack"),1,false).starts_with("Bought"));
     assert(bag.equip_container(items,"backpack"));bag.add(items,"battery",999);
@@ -127,7 +154,7 @@ int main() {
     const auto map=(dir/"maps/creator.map").string();session.start(GameMode::Explore,map,weapons);
     assert(session.economy().money==250);
     assert(session.trade(economy,*general,water,1,false,weapons).starts_with("Bought"));
-    assert(session.trade(economy,*general,offer("general_wood_table"),1,false,weapons).starts_with("Bought"));
+    assert(session.trade(economy,*meblejo,offer("furniture_wood_table"),1,false,weapons).starts_with("Bought"));
     std::size_t table=0;while(session.inventory().state().stacks[table].item!="wood_table") ++table;
     assert(session.drop(table,true,{0,0,8},weapons).starts_with("Dropped"));
     assert(session.save(weapons));const auto saved=session.snapshot(weapons);
@@ -138,13 +165,13 @@ int main() {
     assert(economy.stock(restored.economy(),*general,water)==water.stock-1);
     // Loaded magazines cannot be sold away or converted into free money.
     const auto cash=restored.economy().money;
-    assert(!restored.trade(economy,*general,offer("general_pistol"),1,true,restored_weapons).starts_with("Sold"));
+    assert(!restored.trade(economy,*armilejo,offer("guns_pistol"),1,true,restored_weapons).starts_with("Sold"));
     assert(restored.economy().money==cash && restored.inventory().count("pistol")==1);
     restored_weapons.set_loaded(combat::WeaponId::Pistol,0);
-    assert(restored.trade(economy,*general,offer("general_pistol"),1,true,restored_weapons).starts_with("Sold"));
+    assert(restored.trade(economy,*armilejo,offer("guns_pistol"),1,true,restored_weapons).starts_with("Sold"));
     assert(!restored_weapons.available());
     restored.economy().money=1000;
-    assert(restored.trade(economy,*general,offer("general_hunting_rifle"),1,false,restored_weapons).starts_with("Bought"));
+    assert(restored.trade(economy,*armilejo,offer("guns_hunting_rifle"),1,false,restored_weapons).starts_with("Bought"));
     assert(restored_weapons.selected()==combat::WeaponId::Rifle && restored_weapons.ammo().loaded==0);
     // Legacy V1 profile is accepted and upgraded exactly once, including starter grant.
     const auto legacy=(dir/"legacy.loot").string();
