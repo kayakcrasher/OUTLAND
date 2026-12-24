@@ -27,7 +27,7 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
-| `claude/funny-allen-n353ah` | Done and handed over: coast, Lumkabo, Marŝtono, exit 3A signs (ea86ad31, being tested and merged by funny-wozniak). Next from me, after that merge: the Marŝtono and Lumkabo wiki pages, to match the game | wiki/Marshtono.md, wiki/Lumkabo.md | 2026-12-24 |
+| `claude/funny-allen-n353ah` | Bug cleanup after 0.4.6: BUG-014 (Espera's entrance), BUG-020 (dev collision audit), closing BUG-018, and a playability sweep logging new bugs | docs/BUGS.md (new entries), src/dev/VerdaWorldKit.cpp + maps/verda_world.map (Espera's entrance only), Renderer.cpp (OUTLAND_COLLISION_AUDIT block only) | 2026-12-24 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
 ## Messages
