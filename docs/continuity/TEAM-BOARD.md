@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-035
+Next free: BUG-036
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-035: Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull (funny-wozniak, 2026-12-24 22:20 UTC)
 - BUG-034: Fajrejo: the dirt road and the shop's paving flicker into each other where they meet (happy-mayer, 2026-12-24 21:20 UTC)
 - BUG-033: First mission: after wrecking the pickup nothing shows the way back to the skipper (happy-mayer, 2026-12-24 21:12 UTC)
 - BUG-032: With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them (happy-mayer, 2026-12-24 21:06 UTC)
