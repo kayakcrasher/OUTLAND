@@ -96,6 +96,12 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
   4 m over the water), the fishers' jetty, a rowing boat and a trawler, the berth dredged before it.
 - **The lighthouse** on the islet's south-west point.
 - No gang there (`Mafio.cpp`).
+- **Road signs** (`Signage.cpp`, `marstono_signs`). The exit is **ELIRO 3A**, between Suda Haveno's exit
+  (3) and Roka's (4):
+  - a green board 1 km before it on the outer carriageway (ELIRO 3A / MARŜTONO / 1 km);
+  - one at the slip road (ELIRO 3A » / MARŜTONO);
+  - RINGVOJO where the slip back on meets the ring;
+  - on the inner carriageway, which can't turn off there, MARŜTONO / TRA ELIRO 4.
 - Large models (40 m or more across and 5 m tall) are now drawn out to 2.5 times the usual distance
   (`Renderer.cpp`, `WorldDrawCache::far`): the bridge from the shore, and 39 others such as the oil rigs,
   the cargo ship and the elevated stations.
@@ -121,4 +127,3 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
 - Names still to confirm: Lumkabo, Kaba vojo, Luma vojeto, Kabo Sudorienta.
 - The Verdan bridge law belongs in the canon register (`wiki/Canon-Register.md`) once the maintainer says so.
 - No signs or shopfronts for Lumkabo's or Marŝtono's shops yet, and no lighthouse keepers.
-- No road signs on La Ringo for the new exit.

@@ -1,4 +1,7 @@
 #ifdef OUTLAND_HIGHLANDS
+#ifdef OUTLAND_COAST
+#include "outland/world/insulo/Insulo.hpp"
+#endif
 #include "outland/world/highlands/Tracks.hpp"
 #endif
 #ifdef OUTLAND_PARISH
@@ -1193,6 +1196,61 @@ void highway_signs(const world::VerdaRegion& region, Signage& out) {
     }
 }
 
+#ifdef OUTLAND_COAST
+// Marŝtono's exit off La Ringo (world/insulo): ELIRO 3A, between Suda Haveno's exit and Roka's, off the
+// outer carriageway only. A green board a kilometre before it and one at its slip road; RINGVOJO where
+// the slip back on meets the ring; and on the inner carriageway, which can't turn off there, a board
+// sending Marŝtono's traffic on to the next exit to come back round.
+void marstono_signs(const world::VerdaRegion& region, Signage& out) {
+    namespace hw = world::highways;
+    namespace in = world::insulo;
+    const float bearing = std::atan2(in::centre.y, in::centre.x);
+    const auto on_ring = [&](float s, float lateral) {   // (s: metres round the ring the way its points run)
+        const float b = bearing + s / 1500, r = 1500 + lateral;
+        return Vector3{r * std::cos(b), 0, r * std::sin(b)};
+    };
+    // Facing traffic coming up to it: on the outer carriageway it runs toward smaller s, on the inner toward larger.
+    const auto facing = [&](float s, float way) { const float b = bearing + s / 1500; return Vector3{std::sin(b) * way, 0, -std::cos(b) * way}; };
+    const auto add = [&](Vector3 at, Vector3 face, std::vector<SignLine> lines, float post = 3.2F) {
+        Sign sign;
+        sign.kind = SignKind::Highway;
+        sign.place = "marstono_exit";
+        sign.front = std::move(lines);
+        sign.max_width = 8.5F;
+        sign.post = post;
+        float height = 0;
+        for (const auto& line : sign.front) height += line.height * 1.25F;
+        sign.position = {at.x, ground(region, at, world::terrain::TerrainHeight::sample(at.x, at.z)) + post + height * .5F + .2F, at.z};
+        sign.yaw = yaw_of(face);
+        out.signs.push_back(std::move(sign));
+    };
+    const float verge = hw::paved_half + hw::verge + 2.5F;
+    const std::string exit = "ELIRO 3A", town = "MARŜTONO";
+    // The outer carriageway: a kilometre out, and at the slip road off (it leaves 150 m before the junction).
+    add(on_ring(1150, verge), facing(1150, -1), {{exit, .55F}, {town, .85F}, {"1 km", .5F}});
+    add(on_ring(190, verge), facing(190, -1), {{exit + "  »", .7F}, {town, .85F}});
+    // Where the slip back on meets the ring, for the traffic coming out of Marŝtono.
+    {
+        const Vector3 a = in::on[in::on.size() - 3], b = in::on[in::on.size() - 2];
+        const Vector3 along{b.x - a.x, 0, b.z - a.z}, right{-(b.z - a.z), 0, b.x - a.x};
+        const float l = std::max(.01F, std::hypot(right.x, right.z));
+        const Vector3 at{a.x + right.x / l * 7, 0, a.z + right.z / l * 7};
+        add(at, {-along.x, 0, -along.z}, {{"RINGVOJO", .75F}, {"ELIRO 3A", .5F}}, 2.4F);
+    }
+    // The inner carriageway: no way off here; the next exit that way round, and back.
+    {
+        int next = 0;
+        float nearest = 1e9F;
+        for (const auto& x : hw::interchanges()) {
+            float ahead = std::atan2(x.at.z, x.at.x) - bearing;
+            while (ahead <= 0) ahead += 2 * PI;
+            if (ahead < nearest) {nearest = ahead; next = x.number;}
+        }
+        if (next) add(on_ring(-400, -verge), facing(-400, 1), {{town, .7F}, {"TRA ELIRO " + std::to_string(next), .55F}});
+    }
+}
+#endif
+
 // The ring's bar and grills: a blue services board a kilometre before each and at its slip road,
 // and its own tall sign by the ring.
 void rest_area_signs(const world::VerdaRegion& region, Signage& out) {
@@ -1401,6 +1459,9 @@ Signage build_signage(const world::VerdaRegion& region, const life::Island& isla
     neighbourhoods(region, out);
     backcountry(region, out);
     highway_signs(region, out);
+#ifdef OUTLAND_COAST
+    marstono_signs(region, out);
+#endif
     rest_area_signs(region, out);
     mountain_signs(region, out);
     county_signs(region, out);
