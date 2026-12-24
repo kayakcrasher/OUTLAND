@@ -129,7 +129,7 @@ void harbour(Builder& b, Report& report) {
     report.boats += b.put(own + "towboat.glb", towboat.x, towboat.y, 90, layout::sea_level);   // (solid: walk aboard)
     b.use(BuildingPurpose::Dock, -82, 3.6F, 0, top, {0, .1F, 0}, towboat_post);
     // The fish market on the quay, the jetty off it past the market, the fleet along the wall.
-    if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, 0});
+    if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, -4.0F});   // (its way in is clear of the front stalls)
     b.put(city + "civic/fishers_jetty.glb", 74, -22, 180, top - 10);
     int hull = 0;
     for (const float x : {-36.0F, -14.0F, 38.0F}) {

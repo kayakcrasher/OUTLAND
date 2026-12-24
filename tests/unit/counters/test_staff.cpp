@@ -38,5 +38,9 @@ int main() {
         assert(game::counters::serve(economy,staff,shop.door,{})!=&shop);
     }
     printf("%zu locations, %d mapped, %d existing, %d taverns\n",staff.size(),mapped,existing,bars);
-    assert(bars==10 && existing==14 && mapped>=57);   // (62 before five Kajstrato shops became flats; Market Street's three are mapped)
+    // Every shop has a place of its own to serve from; fourteen taverns: ten on corners, three on Main Streets,
+    // one put together from the kit's walls.
+    assert(bars==14 && existing==14 && mapped==static_cast<int>(staff.size()));
+    const auto desks=game::counters::desks(staff);
+    assert(desks.size()==13);   // ten kit rooms, three country sheds (the boat shed's is laid on with Fora Haveno)
 }
