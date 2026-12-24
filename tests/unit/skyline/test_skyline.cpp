@@ -137,7 +137,7 @@ int main() {
     check_glow(*physics::MeshCollisionLibrary::get("assets/skyline/glass_blue_tower.glb"));
     game::skyline::TowerGlow glow;
     glow.rebuild(region);
-    int shining = 2;
+    int shining = 2 + 1;   // (and Kristala Turo)
 #ifdef OUTLAND_BANKA
     shining += 1 + 8;   // (the bank and the eight central offices: game::banka)
 #endif

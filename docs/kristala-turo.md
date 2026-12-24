@@ -18,6 +18,16 @@ Norda Kvartalo (around x 52, z −214), its front and its plaza to the south, to
   "Elevator up to the penthouse (25)". The ride takes a few seconds behind a fade, with the floor counting
   up; you step out at the penthouse's elevator door. Up top, the same key takes you back down to the lobby.
 
+## After dark
+- `game::skyline::kristala` (`src/game/skyline/Kristala.cpp`) lights the offices bay by bay (most at
+  dusk, a few all night), the lobby's glass, the penthouse with its terrace and pool, and the gold cap
+  under the spire. It is one small mesh, drawn by `game::skyline::TowerGlow` like the other towers.
+  The windows are found in the model's glass; the rest uses `world::tower`'s numbers.
+- In the lobby and the suite the whole picture is lit instead (`kristala::lit`, the sky's ambient in
+  `Renderer.cpp`), so people and furniture are lit too.
+- Test: `outland_kristala_tests` (`tests/unit/skyline/test_kristala.cpp`): every light lies on a real
+  surface of the tower and faces away from it.
+
 ## The penthouse
 - **A glass suite on the 25th floor:** a living room (sofas, a coffee table), a kitchen island, a
   dining table, and the bedroom behind a partition by the core. Its glass front opens onto the terrace.

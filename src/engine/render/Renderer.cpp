@@ -138,6 +138,7 @@
 #endif
 #ifdef OUTLAND_SKYLINE
 #include "outland/game/skyline/Glow.hpp"
+#include "outland/game/skyline/Kristala.hpp"
 #include "outland/world/skyline/Towers.hpp"
 #endif
 #include "outland/engine/render/WorldShading.hpp"
@@ -11315,10 +11316,13 @@ void Renderer::run() {
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
         auto sky=world::sky::sky_at(hour);
-        // Indoors at the bank and the police headquarters the lights are on after dark.
+        // Indoors at the bank, the police headquarters and Kristala Turo the lights are on after dark.
         float indoors=0;
+#ifdef OUTLAND_SKYLINE
+        if(tower_here) indoors=game::skyline::kristala::lit(tower_site,camera.position);
+#endif
 #ifdef OUTLAND_BANKA
-        indoors=city_bank.lit(camera.position);
+        indoors=std::max(indoors,city_bank.lit(camera.position));
 #endif
 #ifdef OUTLAND_POLICE_HQ
         indoors=std::max(indoors,game::police_hq::lit(camera.position));
@@ -14216,19 +14220,25 @@ void Renderer::run() {
             // The range: its name and the drills, the drill in progress, the result.
             if(police_camp.placed() && Vector3Distance(police_camp.line(),camera.position)<30 && std::abs(player.position.y-1-police_camp.line().y)<2.5F) {   // (down on the range)
                 const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
-                const float x=screen_width-350.0F,y=screen_height*.235F;
-                DrawRectangle(static_cast<int>(x),static_cast<int>(y),340,118,Fade(BLACK,.6F));
+                const auto row=[&](int d) {
+                    const auto& drill=game::career::drills[static_cast<std::size_t>(d)];
+                    return TextFormat("%s %s   best %d/%d, need %d",police_camp.qualified(d) ? "[OK]" : "[  ]",drill.name,police_camp.best(d),drill.count,drill.pass);
+                };
+                const char* hint=police_camp.graduated() ? "Qualified on every drill" :
+                    police_camp.at_line(feet) ? TextFormat("USE at the line: %s",game::career::drills[static_cast<std::size_t>(police_camp.next_drill())].name) :
+                    "Stand in the middle booth to begin";
+                // As wide as its longest line.
+                float w=std::max(312.0F,MeasureTextEx(font,hint,14,1).x);
+                for(int d=0;d<static_cast<int>(game::career::drills.size());++d) w=std::max(w,MeasureTextEx(font,row(d),15,1).x);
+                w+=28;
+                const float x=screen_width-w-10,y=screen_height*.235F;
+                DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),118,Fade(BLACK,.6F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,118,Color{90,150,255,255});
                 DrawTextEx(font,"POLICIO RANGE - HQ BASEMENT",{x+14,y+6},18,1,Color{150,190,255,255});
                 for(int d=0;d<static_cast<int>(game::career::drills.size());++d) {
                     const bool ok=police_camp.qualified(d),now=police_camp.phase()!=game::career::CampPhase::Idle && police_camp.drill()==d;
-                    const char* row=TextFormat("%s %s   best %d/%d, need %d",ok ? "[OK]" : "[  ]",game::career::drills[static_cast<std::size_t>(d)].name,
-                        police_camp.best(d),game::career::drills[static_cast<std::size_t>(d)].count,game::career::drills[static_cast<std::size_t>(d)].pass);
-                    DrawTextEx(font,row,{x+14,y+32+static_cast<float>(d)*20},15,1,ok ? Color{140,230,140,255} : now ? Color{255,226,140,255} : Color{205,212,196,255});
+                    DrawTextEx(font,row(d),{x+14,y+32+static_cast<float>(d)*20},15,1,ok ? Color{140,230,140,255} : now ? Color{255,226,140,255} : Color{205,212,196,255});
                 }
-                const char* hint=police_camp.graduated() ? "Qualified on every drill" :
-                    police_camp.at_line(feet) ? TextFormat("USE at the line: %s",game::career::drills[static_cast<std::size_t>(police_camp.next_drill())].name) :
-                    "Stand at the firing line (the lectern) to begin";
                 DrawTextEx(font,hint,{x+14,y+96},14,1,Color{220,226,206,255});
                 if(police_camp.phase()==game::career::CampPhase::Countdown) {
                     const char* count=TextFormat("%d",static_cast<int>(std::ceil(police_camp.clock())));
