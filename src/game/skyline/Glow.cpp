@@ -4,6 +4,9 @@
 #include "outland/game/banka/Bank.hpp"
 #include "outland/game/banka/Glow.hpp"
 #endif
+#ifdef OUTLAND_POLICE_HQ
+#include "outland/game/police-hq/Glow.hpp"
+#endif
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/skyline/Towers.hpp"
 #include <raymath.h>
@@ -99,6 +102,9 @@ void TowerGlow::rebuild(const world::VerdaRegion& region) {
     towers_.clear();
     for (const auto& town : region.settlements()) for (const auto& a : town.assets) {
         if (world::skyline::model(a.model_path)) towers_.push_back({a.position, a.rotation_y, a.size, look("assets/skyline/glass_blue_tower.glb", shine)});
+#ifdef OUTLAND_POLICE_HQ
+        if (a.model_path == police_hq::building) towers_.push_back({a.position, a.rotation_y, a.size, look(police_hq::building, police_hq::shine)});
+#endif
 #ifdef OUTLAND_BANKA
         if (a.model_path == banka::bank) towers_.push_back({a.position, a.rotation_y, a.size, look(banka::street, banka::bank_shine)});
         if (a.model_path == banka::office)
@@ -140,6 +146,7 @@ void TowerGlow::draw(Vector3 camera, const engine::ViewFrustum& view, const worl
             own.always = s.always;
             own.windows = s.windows;
             own.each = s.each;
+            own.nearer = s.nearer;
         }
         if (!own.mesh.vertexCount) continue;
         if (!begun) {
@@ -148,13 +155,20 @@ void TowerGlow::draw(Vector3 camera, const engine::ViewFrustum& view, const worl
             rlDisableDepthMask();
             BeginBlendMode(BLEND_ADDITIVE);
         }
-        const auto level = static_cast<unsigned char>(255 * sky.lamps * std::clamp((range - away) / 30, 0.0F, 1.0F) * (1 - .3F * std::min(1.0F, away / 320)));
+        float shining = sky.lamps;
+#ifdef OUTLAND_POLICE_HQ
+        // (Inside it the whole picture is lit instead, people and all: police_hq::lit.)
+        if (own.model == police_hq::building) shining *= 1 - police_hq::lit(camera) / .8F;
+#endif
+        const auto level = static_cast<unsigned char>(255 * shining * std::clamp((range - away) / 30, 0.0F, 1.0F) * (1 - .3F * std::min(1.0F, away / 320)));
         own.material.maps[MATERIAL_MAP_DIFFUSE].texture = model->materials[model->meshMaterial[0]].maps[MATERIAL_MAP_DIFFUSE].texture;
         own.material.maps[MATERIAL_MAP_DIFFUSE].color = {level, level, level, 255};
-        // Far off the depth buffer can't tell the light from its wall: bring it a little nearer the eye.
-        const Vector3 nearer = Vector3Scale(Vector3Subtract(camera, tower.at), .0007F);
         Matrix placed = MatrixMultiply(model->transform, MatrixRotateY(tower.yaw * DEG2RAD));
-        placed = MatrixMultiply(placed, MatrixTranslate(tower.at.x + nearer.x, tower.at.y + nearer.y, tower.at.z + nearer.z));
+        // Far off the depth buffer can't tell the light from its wall: bring every point of it a little
+        // nearer the eye. (Each its own way: inside a building the ceiling's comes down, the floor's up.)
+        const float k = 1 - own.nearer;
+        placed = MatrixMultiply(placed, MatrixTranslate(tower.at.x - camera.x, tower.at.y - camera.y, tower.at.z - camera.z));
+        placed = MatrixMultiply(MatrixMultiply(placed, MatrixScale(k, k, k)), MatrixTranslate(camera.x, camera.y, camera.z));
         // Only as many of the windows as are lit at this hour.
         Mesh lit = own.mesh;
         lit.vertexCount = own.always + own.each * static_cast<int>(static_cast<float>(own.windows) * offices_lit(sky.hour));

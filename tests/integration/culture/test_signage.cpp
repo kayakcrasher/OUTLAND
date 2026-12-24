@@ -1,3 +1,4 @@
+#include "outland/world/Policio.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/culture/Esperanto.hpp"
 #include "outland/game/culture/Signage.hpp"
@@ -131,6 +132,15 @@ int main() {
     for (const auto& place : island.places) banks += place.building_id == "creator_city_glass_dark_tower_kit1";
     check(banks == 1, "one bank");
     working -= banks;
+#endif
+#ifdef OUTLAND_POLICE_HQ
+    // (Nor the police headquarters, whose name is on its canopy.)
+    int headquarters = 0;
+    for (const auto& place : island.places)
+        headquarters += place.kind == life::PlaceKind::Police && place.indoor &&
+                        std::hypot(place.door.x - world::policio::hq_origin.x, place.door.z - world::policio::hq_origin.z) < 30;
+    check(headquarters == 1, "one police headquarters");
+    working -= headquarters;
 #endif
     check(kinds[SignKind::Shopfront] == working, "a shopfront per workplace: " + std::to_string(kinds[SignKind::Shopfront]) + "/" + std::to_string(working));
     std::set<std::string> shop_names;

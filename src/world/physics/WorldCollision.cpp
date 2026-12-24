@@ -301,7 +301,8 @@ bool WorldCollision::blocked_impl(
     const float* feet_y,
     const bool vehicle,
     const bool boat,
-    [[maybe_unused]] const bool flying
+    [[maybe_unused]] const bool flying,
+    const bool assets
 ) {
 #ifdef OUTLAND_AIRTIME
     // The height the body takes up: nothing wholly over or under it is in its way.
@@ -534,6 +535,7 @@ bool WorldCollision::blocked_impl(
     // ----------------------------------------------------
     // WORLD ASSETS (only those near: spatial index)
     // ----------------------------------------------------
+    if(!assets) return false;
     // Up on a ring bridge's deck, nothing standing on the ground beneath it is in the way.
     float deck_y=0;
     const bool on_deck=vehicle && highways::deck(position.x,position.z,deck_y) && position.y>deck_y-1.5F;
@@ -802,6 +804,27 @@ float WorldCollision::ground_height(
     return ground;
 }
 
+namespace {
+// Something standing at chest height here (1.3 to 1.7 m over the feet): a model's own shape, and all
+// of anything without one, or of a car, that is as tall as that.
+bool chest_blocked(Vector3 at, float feet_y, const VerdaRegion& region) {
+    constexpr float chest = 1.5F, radius = .22F;
+    return any_asset_near(region, at.x, at.z, [&](const WorldAsset& asset) {
+        const bool vehicle = !asset.vehicle.definition.empty();
+        if (!asset.collision || (vehicle && !asset.vehicle.enabled)) return false;
+        const float dx = at.x - asset.position.x, dz = at.z - asset.position.z, reach = asset.size.x + asset.size.z + radius;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
+        const float yaw = asset.rotation_y * DEG2RAD;
+        const float x = dx * std::cos(yaw) - dz * std::sin(yaw), z = dx * std::sin(yaw) + dz * std::cos(yaw);
+        const float y = feet_y + chest - asset.position.y;
+        const auto* mesh = vehicle || asset.model_path.empty() ? nullptr : MeshCollisionLibrary::get(asset.model_path);
+        if (mesh) return mesh->sphere_blocked({x, y, z}, radius);
+        return y > -radius && y - radius < asset.size.y &&
+               std::hypot(std::max(0.0F, std::abs(x) - asset.size.x * .5F), std::max(0.0F, std::abs(z) - asset.size.z * .5F)) < radius;
+    });
+}
+}
+
 bool WorldCollision::mesh_vault_target(
     const Vector3 position,
     const float feet_y,
@@ -815,25 +838,17 @@ bool WorldCollision::mesh_vault_target(
     forward = {forward.x / length, 0, forward.z / length};
     // Only vault when something waist-high blocks the way but the chest-high gap is open.
     if (!body_blocked({position.x + forward.x * .6F, position.y, position.z + forward.z * .6F}, feet_y, region, .45F)) return false;
-    for (const Settlement& settlement : region.settlements()) for (const WorldAsset& asset : settlement.assets) {
-        if (asset.model_path.empty() || !asset.collision || !asset.vehicle.definition.empty()) continue;
-        const auto* mesh = MeshCollisionLibrary::get(asset.model_path);
-        if (!mesh) continue;
-        const float dx = position.x - asset.position.x, dz = position.z - asset.position.z;
-        const float reach = asset.size.x + asset.size.z + 3;
-        if (std::abs(dx) > reach || std::abs(dz) > reach) continue;
-        const float yaw = asset.rotation_y * DEG2RAD, c = std::cos(yaw), s = std::sin(yaw);
-        const Vector3 local{dx * c - dz * s, feet_y - asset.position.y, dx * s + dz * c};
-        const Vector3 local_forward{forward.x * c - forward.z * s, 0, forward.x * s + forward.z * c};
-        for (float distance = 1.2F; distance <= 2.21F; distance += .25F) {
-            // The chest-height path must pass through an opening (no wall at 1.25-1.75 m).
-            bool clear = true;
-            for (float along = .2F; along <= distance && clear; along += .2F)
-                clear = !mesh->sphere_blocked({local.x + local_forward.x * along, local.y + 1.5F, local.z + local_forward.z * along}, .22F);
-            if (!clear) break;
-            const Vector3 landing{position.x + forward.x * distance, position.y, position.z + forward.z * distance};
-            if (!body_blocked(landing, feet_y, region, .45F)) {landing_position = landing; return true;}
+    for (float distance = 1.2F, checked = 0; distance <= 2.21F; distance += .25F) {
+        // Over it, the way at chest height is clear of everything.
+        for (; checked + .2F <= distance; checked += .2F) {
+            const Vector3 at{position.x + forward.x * (checked + .2F), position.y, position.z + forward.z * (checked + .2F)};
+            doors_shut = true;
+            const bool walled = blocked_impl(at, region, .22F, {}, &feet_y, false, false, false, false);
+            doors_shut = false;
+            if (walled || chest_blocked(at, feet_y, region)) return false;
         }
+        const Vector3 landing{position.x + forward.x * distance, position.y, position.z + forward.z * distance};
+        if (!body_blocked(landing, feet_y, region, .45F)) {landing_position = landing; return true;}
     }
     return false;
 }
@@ -945,27 +960,23 @@ bool WorldCollision::window_vault_target(
             const float landing_local_x =
                 local_x;
 
-            const float landing_local_z =
-                outside
-                    ? front_z + landing_clearance
-                    : front_z - landing_clearance;
+            // (Not from up on the roof.)
+            const float feet = position.y - 1;
+            if (feet > roof_height(building, local_x) - .3F) continue;
+            // As far in as there is room to stand: nearer the window in a small room.
+            for (const float clearance : {landing_clearance, 1.2F, .8F}) {
+                const float landing_local_z = outside ? front_z + clearance : front_z - clearance;
 
-            // Building-local -> world coordinates.
-            const float landing_dx =
-                landing_local_x * cosine +
-                landing_local_z * sine;
-
-            const float landing_dz =
-                -landing_local_x * sine +
-                landing_local_z * cosine;
-
-            landing_position = {
-                building.position.x + landing_dx,
-                position.y,
-                building.position.z + landing_dz
-            };
-
-            return true;
+                // Building-local -> world coordinates.
+                const Vector3 landing{
+                    building.position.x + landing_local_x * cosine + landing_local_z * sine,
+                    position.y,
+                    building.position.z - landing_local_x * sine + landing_local_z * cosine
+                };
+                if (body_blocked(landing, feet, region, .45F)) continue;
+                landing_position = landing;
+                return true;
+            }
         }
     }
 

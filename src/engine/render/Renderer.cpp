@@ -108,6 +108,9 @@
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
 #include "outland/world/Policio.hpp"
+#ifdef OUTLAND_POLICE_HQ
+#include "outland/game/police-hq/Glow.hpp"
+#endif
 #include "outland/game/player/PlayerStats.hpp"
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
@@ -8305,18 +8308,16 @@ void Renderer::run() {
                 player.position.z =
                     vault_landing.z;
 
-                // Snap onto the ground (terrain or building floor) on the destination side.
-                player.position.y =
-                    world::physics::WorldCollision::ground_height(
-                        player.position,
-                        player.position.y - 1.0F,
-                        verda_region
-                    ) + 1.0F;
+                // Snap onto the ground (terrain or building floor) on the destination side; over
+                // a parapet, with nothing behind it, it's a fall.
+                const float landing_ground=world::physics::WorldCollision::ground_height(
+                    player.position,player.position.y-1.0F,verda_region);
+                player.grounded=player.position.y-1.0F-landing_ground<=0.6F;
+                if(player.grounded) player.position.y=landing_ground+1.0F;
 
                 // Cancel vertical jump velocity so vaulting
                 // does not immediately launch the player.
                 player.vertical_velocity = 0.0F;
-                player.grounded = true;
                 vaulted = true;
 #ifdef OUTLAND_STREETSCAPE
                 street_motion.start_climb(Vector3Subtract(position_before_move,{0,1,0}),Vector3Subtract(player.position,{0,1,0}));
@@ -11344,13 +11345,16 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
-#ifdef OUTLAND_BANKA
         auto sky=world::sky::sky_at(hour);
-        // Indoors at the bank the lights are on after dark.
-        if(const float indoors=city_bank.lit(camera.position)*sky.lamps;indoors>0) sky.ambient=ColorLerp(sky.ambient,Color{255,240,214,255},indoors);
-#else
-        const auto sky=world::sky::sky_at(hour);
+        // Indoors at the bank and the police headquarters the lights are on after dark.
+        float indoors=0;
+#ifdef OUTLAND_BANKA
+        indoors=city_bank.lit(camera.position);
 #endif
+#ifdef OUTLAND_POLICE_HQ
+        indoors=std::max(indoors,game::police_hq::lit(camera.position));
+#endif
+        if(indoors*sky.lamps>0) sky.ambient=ColorLerp(sky.ambient,Color{255,240,214,255},indoors*sky.lamps);
         last_daylight=sky.daylight;
         {
             std::size_t assets=0;

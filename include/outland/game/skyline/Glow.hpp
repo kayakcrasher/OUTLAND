@@ -12,7 +12,7 @@ namespace outland::world { class VerdaRegion; }
 // The Verdan office tower after dark: windows with people still at work, the lobby, the lamps at the
 // door, the sign over it and the stars on the crown. Found once in the model by its texture sheet
 // (tools/skyline_tower.py) and kept as one small mesh, added over the darkened scene in one call. The
-// bank and the central offices shine the same way (game::banka).
+// bank, the central offices and the police headquarters shine the same way (game::banka, police_hq).
 namespace outland::game::skyline {
 
 struct Shine {
@@ -21,6 +21,7 @@ struct Shine {
     int always{0};                       // corners that shine all night: sign, stars, lamps, lobby
     int windows{0};                      // office windows after them: the last to go dark first
     int each{6};                         // corners to a window
+    float nearer{.0007F};                // drawn this much of the way to the eye, to win over its wall
 };
 // `corners`, `uvs` and `normals` as the model has them: four corners to a panel.
 Shine shine(std::span<const float> corners, std::span<const float> uvs, std::span<const float> normals);
@@ -41,7 +42,7 @@ public:
 private:
     // A kind of building: its model, and its shining parts once that is loaded.
     using Find = Shine (*)(std::span<const float>, std::span<const float>, std::span<const float>);
-    struct Look { std::string model; Find find; Mesh mesh{}; Material material{}; int always{0}, windows{0}, each{6}; bool tried{false}; };
+    struct Look { std::string model; Find find; Mesh mesh{}; Material material{}; int always{0}, windows{0}, each{6}; float nearer{0}; bool tried{false}; };
     struct Tower { Vector3 at; float yaw; Vector3 size; int look; };
     int look(const char* model, Find find);
     std::vector<Look> looks_;

@@ -109,7 +109,8 @@ public:
         const VerdaRegion& region,
         float step = 0.5F
     );
-    // Vault through a window opening in a model building (sill blocks, opening above is clear).
+    // Climb over something waist-high, or in at a model building's window (the sill blocks, the opening
+    // above is clear). Whatever stands in the way at chest height stops it: wall, fence or shut door.
     static bool mesh_vault_target(
         Vector3 position,
         float feet_y,
@@ -137,7 +138,8 @@ private:
         const float* feet_y,
         bool vehicle = false,
         bool boat = false,
-        bool flying = false
+        bool flying = false,
+        bool assets = true   // (false: only the houses and the highways' walls)
     );
     static bool circle_hits_box(
         float player_x,

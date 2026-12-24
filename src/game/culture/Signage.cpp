@@ -189,6 +189,10 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
                 if (asset.model_path.ends_with(suffix) && flat(asset.position, place.door) < 30) return true;
             return false;
         };
+#ifdef OUTLAND_POLICE_HQ
+        // The new entrance carries its own fascia and crest.
+        if (place.kind == PlaceKind::Police && near_model("civic/police_hq.glb")) continue;
+#endif
         const bool parliament = place.kind == PlaceKind::Office && near_model("civic/parliament.glb");
         const bool town_hall = place.kind == PlaceKind::Office && !parliament && near_model("civic/town_hall.glb");
         bool seat_in_town = false;

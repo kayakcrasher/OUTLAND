@@ -8,6 +8,8 @@
 #include "outland/world/driveways/Driveways.hpp"
 #endif
 #include "outland/world/terrain/TerrainChunk.hpp"
+#include "outland/world/terrain/Dig.hpp"
+#include "outland/world/Policio.hpp"
 
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
@@ -233,6 +235,13 @@ void TerrainChunk::build() {
         const int i=(z*cells+x)*6,v=z*side+x;
         mesh.indices[i]=v;mesh.indices[i+1]=v+side;mesh.indices[i+2]=v+1;
         mesh.indices[i+3]=v+1;mesh.indices[i+4]=v+side;mesh.indices[i+5]=v+side+1;
+    }
+    // The headquarters' basement: the land is not drawn across the stairs down to it.
+    static_assert(policio::hq_yaw==180);
+    if(TerrainHeight::coastal_layout()) {
+        const auto& hq=policio::hq_origin;
+        const float floor=policio::cellar_floor()-1;
+        if(dig(mesh,hq.x-policio::inner_half_x,hq.z-policio::inner_half_z,hq.x+policio::inner_half_x,hq.z+policio::inner_half_z,floor)) min_y_=std::min(min_y_,floor);
     }
     UploadMesh(&mesh,false);
     if(IsWindowReady() && mesh.vaoId==0 && (mesh.vboId==nullptr || mesh.vboId[0]==0)) {
