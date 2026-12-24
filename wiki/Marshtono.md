@@ -87,13 +87,28 @@ developed into modern infrastructure.
 
 ## Town layout
 
-Marŝtono contains 46 homes, island
-houses and terraced rows, with a
-central square, a general store,
-a public house and a fish market.
+Marŝtono contains 46 homes:
+38 island houses along its two
+streets and eight terraced rows
+by the harbour.
 
-Its principal street connects
-the bridge approach to the harbour.
+Its principal street runs from
+the bridge approach across the
+islet to the harbour. A cross
+street meets it at the central
+square.
+
+The general store and a white
+Baptist chapel stand on the square.
+
+A public house and a fish market
+stand by the harbour, at the foot
+of the terraced rows.
+
+Trees line the streets and ring
+the square. Groves cover the rest
+of the islet and the slopes of
+the headland below the bridge.
 
 ## Maritime life
 
@@ -109,6 +124,11 @@ southwestern point of the islet.
 Despite its road connection,
 Marŝtono retains its maritime
 character.
+
+## Religion
+
+Marŝtono belongs to Verda's
+Baptist religious tradition.
 
 ## Community
 
