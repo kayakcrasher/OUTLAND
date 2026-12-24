@@ -194,6 +194,7 @@
 #include "outland/game/aquarium/Aquarium.hpp"
 #include "outland/world/NorthQuarter.hpp"
 #ifdef OUTLAND_LUMA_PORT
+#include "outland/game/luma-port/Glow.hpp"
 #include "outland/game/luma-port/Terminal.hpp"
 #endif
 #include "outland/world/Harbour.hpp"
@@ -238,6 +239,7 @@
 #include "outland/game/autos/AutoMenu.hpp"
 #ifdef OUTLAND_TRANSPORTO
 #include "outland/game/transporto/Depot.hpp"
+#include "outland/game/transporto/Glow.hpp"
 #endif
 #include "outland/world/MotorTrade.hpp"
 #include "outland/world/Supermarkets.hpp"
@@ -11366,7 +11368,7 @@ void Renderer::run() {
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
         auto sky=world::sky::sky_at(hour);
-        // Indoors at the bank, the police headquarters and Kristala Turo the lights are on after dark.
+        // Indoors at the bank, the police headquarters, Kristala Turo and the truck depot the lights are on after dark.
         float indoors=0;
 #ifdef OUTLAND_SKYLINE
         if(tower_here) indoors=game::skyline::kristala::lit(tower_site,camera.position);
@@ -11376,6 +11378,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_POLICE_HQ
         indoors=std::max(indoors,game::police_hq::lit(camera.position));
+#endif
+#ifdef OUTLAND_TRANSPORTO
+        for(const auto& site:motor_sites) if(site.kind==world::motor::Kind::Depot) indoors=std::max(indoors,game::transporto::lit(site,camera.position));
 #endif
         if(indoors*sky.lamps>0) sky.ambient=ColorLerp(sky.ambient,Color{255,240,214,255},indoors*sky.lamps);
         last_daylight=sky.daylight;
@@ -11388,7 +11393,13 @@ void Renderer::run() {
 #ifdef OUTLAND_SKYLINE
             if(assets!=lit_asset_count) tower_glow.rebuild(verda_region);
 #endif
-            if(assets!=lit_asset_count) {scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;}
+            if(assets!=lit_asset_count) {
+                scene_lights=world::sky::collect_lights(verda_region);lit_asset_count=assets;
+#ifdef OUTLAND_LUMA_PORT
+                for(const auto& town:verda_region.settlements()) for(const auto& a:town.assets) if(a.model_path==game::luma::crane_id)
+                    for(const auto& f:game::luma::floodlights(a.position,a.rotation_y)) scene_lights.push_back({world::sky::LightKind::StreetLamp,f.bulb,f.ground,f.radius});
+#endif
+            }
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
         }

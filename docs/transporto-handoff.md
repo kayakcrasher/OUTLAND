@@ -8,7 +8,7 @@ chevrons for service.
 
 ## Use in OUTLAND
 
-Configure with `-DOUTLAND_TRANSPORTO=ON` (default OFF) and rebuild the game.
+`OUTLAND_TRANSPORTO` is ON by default (`-DOUTLAND_TRANSPORTO=OFF` brings the old shed back).
 The existing map is sufficient. At the yard road near (-560, -84) look toward
 +Z. Tomaso Rado is at (-556.5, -71.5). Walk through the office, turn into either
 workshop or continue past the seats to the rear exit. The desk and freight board
@@ -44,6 +44,14 @@ rasterises DejaVu Sans Bold under [the bundled font licence](../assets/fonts/LIC
 No external model packs. Run `python3 tools/transporto_build.py --check` with
 Pillow to compare against the checked-in models. Omit `--check` to regenerate
 only these three files. The game loads the checked-in assets directly.
+
+## After dark
+
+`src/game/transporto/Glow.cpp`, drawn by `game::skyline::TowerGlow`: the office and both bays are lit
+and seen through their open doors, with the name, the winged wheel, the bay numbers, the lamps by the
+doors and the underside of the canopy. The depot is open all night. Inside, the rooms' own light comes
+up over the first 4 m from a door (`lit()`, used for the renderer's ambient light) as the glow fades.
+`tests/unit/transporto/test_glow.cpp` checks what shines and where the light starts.
 
 ## Integration and checks
 

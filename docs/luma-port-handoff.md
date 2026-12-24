@@ -1,12 +1,22 @@
 # Porto Luma · Working cargo quay
 
-Implemented on `codex/luma-port` behind `OUTLAND_LUMA_PORT`, OFF by default. The game still uses the original map IDs, the cargo road, Monday timetable, arrival story, marina, fishing quay and freight contracts. No save changes.
+Built on `codex/luma-port`, behind `OUTLAND_LUMA_PORT`, ON by default. The game still uses the original map IDs, the cargo road, Monday timetable, arrival story, marina, fishing quay and freight contracts. No save changes.
 
 ## See the terminal
 
 - Start Explore at Porto Luma, or drive east down the cargo ramp. The quay stands at Y −28 m. The road centre is X 2214. Keep clear of the amber and black rail markings. The blue strip leads south to arrivals.
 - Watch the north gantry at Z −492. A spreader locks onto a 20-foot box on the sorting rack, lifts, traverses and lowers it onto the first port-side stack of Stella Maris. It releases, then retrieves the box. The opening holds the ship alongside until you speak to Uncle Ron. On departure the gantry returns to the central rack and works the truck-side shelf while the ship is away.
 - For the south gantry at Z −470, take a Verda Transporto import or export job from the depot in Verda City. Bring a hitched box rig to the existing freight marker at (2214, −481) in X/Z and stop. The hoist follows the six-second dispatch timer. Drive away early and the transfer reverses. Export runs work the opposite way. Imported supermarket loads and scheduled hauliers also use this crane. Cattle still use their own chute.
+
+## After dark
+
+`src/game/luma-port/Glow.cpp`: the cranes' names, badges, load plates and cabs glow and red lamps burn on
+the masts (`shine()`, drawn by `game::skyline::TowerGlow`). Each crane has two floodlights under its side
+frames (`floodlights()`), drawn with the street lamps. `tests/unit/luma-port/test_glow.cpp` checks them,
+and that the lamps hang clear of the hoist.
+
+`tests/integration/world/test_road_audit.cpp` set its car down at an absolute 1.5 m. At this quay (Y −28)
+that was up on the gantry's beam, 30 m over the lane. It now uses the lower of that and the road's level.
 
 ## Integration and assets
 

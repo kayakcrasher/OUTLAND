@@ -12,8 +12,8 @@ namespace outland::world { class VerdaRegion; }
 // The Verdan office tower after dark: windows with people still at work, the lobby, the lamps at the
 // door, the sign over it and the stars on the crown. Found once in the model by its texture sheet
 // (tools/skyline_tower.py) and kept as one small mesh, added over the darkened scene in one call. The
-// bank, the central offices, the police headquarters (game::banka, police_hq) and Kristala Turo
-// (kristala) shine the same way.
+// bank, the central offices, the police headquarters (game::banka, police_hq), Kristala Turo
+// (kristala), the truck depot (transporto) and Porto Luma's cranes (luma) shine the same way.
 namespace outland::game::skyline {
 
 struct Shine {
