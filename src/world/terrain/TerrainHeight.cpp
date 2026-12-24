@@ -8,6 +8,10 @@
 #include "outland/world/driveways/Driveways.hpp"
 #endif
 #include "outland/world/terrain/TerrainHeight.hpp"
+#ifdef OUTLAND_COAST
+#include "outland/world/coast/Coast.hpp"
+#include "outland/world/kabo/Kabo.hpp"
+#endif
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/Highways.hpp"
 
@@ -480,6 +484,12 @@ float TerrainHeight::land(
 #ifdef OUTLAND_HIGHLANDS
         // The mountainous cape beyond Sovaĝa Monto, past the old shore (world/highlands/Land.hpp).
         height=highlands::raised(world_x,world_z,height);
+#endif
+#ifdef OUTLAND_COAST
+        // The new coast to the south-east and south-west: capes, headlands, coves, islets (world/coast/Coast.hpp).
+        height=coast::raised(world_x,world_z,height);
+        // Lumkabo, the village in the cape's cove, its road from Suda Haveno and its track to the light.
+        height=kabo::shaped(world_x,world_z,height);
 #endif
 #ifdef OUTLAND_FORA_HAVENO
         // The far harbour town's ground, and its dredged berth (world/fora_haveno/Town.hpp).

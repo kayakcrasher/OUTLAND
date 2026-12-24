@@ -74,6 +74,9 @@
 #ifdef OUTLAND_KIT_BAKE
 #include "outland/engine/render/KitBake.hpp"
 #endif
+#ifdef OUTLAND_COAST
+#include "outland/world/kabo/Kabo.hpp"
+#endif
 #include "outland/engine/render/Renderer.hpp"
 #include "outland/engine/audio/EnvironmentAudio.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
@@ -867,6 +870,13 @@ void Renderer::run() {
         if (loaded) {
             const auto town=world::fora_haveno::install(verda_region);
             TraceLog(town.missing ? LOG_WARNING : LOG_INFO,"Fora Haveno: %d models, %d homes, %d shops, %d lamps, %d boats, %d missing",town.models,town.homes,town.shops,town.lamps,town.boats,town.missing);
+        }
+#endif
+#ifdef OUTLAND_COAST
+        if (loaded) {
+            const auto village=world::kabo::install(verda_region);
+            TraceLog(village.missing ? LOG_WARNING : LOG_INFO,"Lumkabo: %d models, %d homes, %d shops, %d lamps, %d boats, %d road pieces, %d trees cleared, %d missing",
+                     village.models,village.homes,village.shops,village.lamps,village.boats,village.roads,village.cleared,village.missing);
         }
 #endif
 #ifdef OUTLAND_CROPS

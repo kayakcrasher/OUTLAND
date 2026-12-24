@@ -77,7 +77,7 @@ public:
     static Rectangle settings_button(int index, int width, int height);
     static Rectangle close_button(int width, int height);
     // World <-> map image: the island spans +-extent metres; north (-z) is up.
-    static constexpr float extent = 3000;   // (the north-west headlands reach 2.9 km out)
+    static constexpr float extent = 3500;   // (the north-west headlands reach 2.9 km out, the town islet off the south-west 3.4 km)
     static Vector2 to_map(Rectangle area, float x, float z);
     static Vector2 to_world(Rectangle area, Vector2 point);   // (x, z)
 

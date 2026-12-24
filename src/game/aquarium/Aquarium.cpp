@@ -41,7 +41,7 @@ const std::array<Lost, lost_count> lost{{
     {Species::Tinuso, 0, {2800, sea, -600}, Reach::Deep, "far out to the east"},
     {Species::Tinuso, 0, {-2800, sea, -200}, Reach::Deep, "far out to the west"},
     {Species::Glavfiso, 0, {300, sea, -3100}, Reach::Deep, "far out to the north, past Espera Strando"},
-    {Species::Sunfiso, 0, {-1600, sea, 2300}, Reach::Deep, "far out to the south-west"},
+    {Species::Sunfiso, 0, {-1300, sea, 2850}, Reach::Deep, "far out to the south-west"},   // (out past the new headland and islets: world/coast)
 }};
 
 int school(Species species) {
