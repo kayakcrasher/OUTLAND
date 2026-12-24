@@ -192,6 +192,8 @@ Report install(VerdaRegion& region) {
             if (descent_bed(p.x, p.y).first < bed_half + 6) return false;
             const Vector2 face = at(harbour_angle, quay_face);
             if (std::hypot(p.x - face.x, p.y - face.y) < 60) return false;
+            // (Nor on the headland's pad where the bridge's road comes off: claude/happy-mayer-l7w0db's curve.)
+            if (std::hypot(p.x + 2060, p.y - 1920) < 45) return false;
             const Vector2 light = at(lighthouse_angle, lighthouse_r);
             return std::hypot(p.x - light.x, p.y - light.y) > 22;
         };
