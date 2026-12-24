@@ -30,6 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Merging the opening fixes into main (the maintainer said yes) | merge only | 2026-12-24 21:50 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | BUG-013: an interior kit (dashboard, wheel, seats, door cards) drawn inside every cab, fitted from Cabin.hpp; Codex's bodies untouched | src/game/vehicles/interior/ (new), include/outland/game/vehicles/Interior.hpp (new), tools/interior_kit.py + assets/vehicle-interior/ (new), a hook where vehicle bodies are drawn in Renderer.cpp, CMakeLists.txt | 2026-12-24 21:48 |
 
 ## Merging to main
