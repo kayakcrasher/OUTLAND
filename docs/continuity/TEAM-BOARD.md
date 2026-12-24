@@ -27,7 +27,6 @@ your own branch: it would clash with everyone else's posts.
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
-| `claude/happy-mayer-l7w0db` | Police headquarters: merging codex/police-hq with night lights, switched on | src/game/policio/ (new), src/game/skyline/Glow.cpp, Renderer.cpp hooks, tests | 2026-12-23 |
 | `claude/funny-allen-n353ah` | Kajstrato (BUG-018): 4 terraces to 12 enterable Market Street shops (Panejo, Riparejo, Librejo, Chandlery, pub, Apoteko, store), 2 terraces kept as homes; the general store's stock; attachments sold at gun shops; the bug log | src/dev/VerdaWorldKit.cpp (suda_harbour), maps/verda_world.map (Kajstrato lines), src/game/economy/Economy.cpp, assets/verda/economy/offers.tsv, docs/BUGS.md, docs/haveno-de-suda.md | 2026-12-22 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
