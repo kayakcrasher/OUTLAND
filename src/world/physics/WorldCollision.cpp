@@ -6,6 +6,9 @@
 #include "outland/game/banka/Bank.hpp"
 #endif
 #include "outland/world/Policio.hpp"
+#ifdef OUTLAND_COAST
+#include "outland/world/insulo/Insulo.hpp"
+#endif
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
 
@@ -314,6 +317,9 @@ bool WorldCollision::blocked_impl(
        terrain::TerrainHeight::sample(position.x,position.z)<=layout::sea_level
 #ifdef OUTLAND_AIRTIME
        && !(vehicle && !boat && flying && position.y>layout::sea_level+splash)   // (a car in the air over the water)
+#endif
+#ifdef OUTLAND_COAST
+       && !insulo::on_bridge(position.x,position.y,position.z)   // (Marŝtono's bridge, high over the water)
 #endif
        ) {
 #ifdef OUTLAND_REPAIRS

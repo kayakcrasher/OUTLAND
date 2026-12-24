@@ -8,6 +8,9 @@
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/RegionGeometry.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#ifdef OUTLAND_COAST
+#include "outland/world/insulo/Insulo.hpp"
+#endif
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
 #include <rlgl.h>
@@ -87,6 +90,10 @@ void StaticWorld::index(const world::VerdaRegion& region) {
             // (A freight yard's way in: its apron and the lot cover it.)
             const Vector3 mid = Vector3Lerp(road.start, road.end, .3F);
             if (world::driveways::stem(road.start, road.end) && world::highways::network(region).on_apron(mid.x, mid.z)) continue;
+#endif
+#ifdef OUTLAND_COAST
+            // (Marŝtono's bridge is its own road: none on the land and the seabed under it.)
+            if (const Vector3 span = Vector3Lerp(road.start, road.end, .5F); flat(road.start, road.end) > 100 && world::insulo::on_bridge(span.x, span.y, span.z)) continue;
 #endif
             const int segments = world::geometry::road_segments(road);
             for (int begin = 0; begin < segments; begin += road_chunk) {

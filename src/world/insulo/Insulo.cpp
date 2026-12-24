@@ -50,16 +50,17 @@ Report install(VerdaRegion& region) {
     const Vector3 from{out.x * bridge_from, deck, out.y * bridge_from}, to{out.x * bridge_to, deck, out.y * bridge_to};
     village.roads.push_back({approach.back(), from, road_width, RoadType::Asphalt});
     village.roads.push_back({from, to, road_width, RoadType::Asphalt});
-    village.roads.push_back({to, descent(0), road_width, RoadType::Asphalt});
+    village.roads.push_back({to, curve(0), road_width, RoadType::Asphalt});
     report.roads += 3;
+    for (int i = 0; i < 5; ++i) {village.roads.push_back({curve(i / 5.0F), curve((i + 1) / 5.0F), road_width, RoadType::Asphalt}); ++report.roads;}
     for (int i = 0; i < 24; ++i) {village.roads.push_back({descent(i / 24.0F), descent((i + 1) / 24.0F), road_width, RoadType::Asphalt}); ++report.roads;}
     for (int i = 0; i + 1 < street_points; ++i) {village.roads.push_back({street(i), street(i + 1), 8, RoadType::Asphalt}); ++report.roads;}
 
     Builder b(village, report, "marstono_");
     // The bridge: an abutment on each side, nine spans, a pier under every join.
     const float along = yaw_to(out);
-    b.put(own + "bridge_abutment.glb", from.x - out.x * 5, from.z - out.y * 5, along, deck);
-    b.put(own + "bridge_abutment.glb", to.x + out.x * 5, to.z + out.y * 5, along + 180, deck);
+    b.put(own + "bridge_abutment.glb", from.x - out.x * 5, from.z - out.y * 5, along, deck + .03F);   // (clear of the land it lies level with)
+    b.put(own + "bridge_abutment.glb", to.x + out.x * 5, to.z + out.y * 5, along + 180, deck + .03F);
     // (Every span but the first has the pier under its start built in: drawn as far off as the deck.)
     for (int i = 0; i < spans; ++i) {
         const float start = bridge_from + span * static_cast<float>(i);
@@ -124,7 +125,9 @@ Report install(VerdaRegion& region) {
             b.use(BuildingPurpose::Shop, p.x, p.y, facing(-1), town, {0, .35F, -4.0F});
     }
     for (float s = 20; s < 440; s += 40) {
-        const Vector2 p = beside(s, s < 220 ? 1.0F : -1.0F, 5.6F);
+        // (Not in the mouth of the cross street.)
+        const float middle = (centre.x - foot.x) * d.x + (centre.y - foot.z) * d.y;
+        const Vector2 p = beside(std::abs(s - middle) < 8 ? middle + 10 : s, s < 220 ? 1.0F : -1.0F, 5.6F);
         b.lamp(p.x, p.y, 0, town);
     }
     b.put(country + "mailbox.glb", beside(206, -1, 7).x, beside(206, -1, 7).y, facing(-1), town, AssetType::Wall, false);

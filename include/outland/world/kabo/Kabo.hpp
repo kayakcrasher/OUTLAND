@@ -29,6 +29,9 @@ inline constexpr float berth = layout::sea_level - 5;      // the dredged water 
 // The quay and the dredged berth (x0, x1, z0, z1; the sea is to +z).
 struct Box { float x0, x1, z0, z1; };
 inline constexpr Box quay_box{1462, 1678, 1882, 1912};    // (paved: Fora Haveno's harbour apron, its wall down into the berth)
+// The ground stops short of the wall, under the apron's stones (they are the ground there): the land is
+// drawn on a coarse grid, and would slope out past the wall as a strip of sand.
+inline constexpr float quay_front = quay_box.z1 - 9;
 inline constexpr Box berth_box{1462, 1678, 1913, 1985};   // (in front of the quay's wall, all of it water)
 // The street: level along the top, round the hairpin, then down the lower leg (7%) onto the quay.
 inline constexpr float street_width = 6.5F, street_half = 3.6F, street_bank = 10;
@@ -87,7 +90,7 @@ inline constexpr std::array<Vector3, 37> road{{
     {1430.0F, -10.0F, 1815.0F},
 }};
 inline constexpr std::array<Vector3, 27> track{{
-    {1700.0F, -10.0F, 1825.0F},
+    {1700.0F, -10.0F, 1830.0F},
     {1727.1F, -6.7F, 1829.6F},
     {1753.0F, -3.52F, 1835.2F},
     {1782.4F, 0.24F, 1846.1F},
@@ -177,9 +180,9 @@ inline float shaped(float x, float z, float h) {
     if (const auto [d, y] = bed(street, x, z); d < street_half + street_bank) to(y, 1 - ease((d - street_half) / street_bank));
     // The berth dredged, then the quay level to its wall above it.
     // (Only seaward of the quay's wall, and easing out to the cove's own floor beyond the berth.)
-    if (z > quay_box.z1 - 1)
+    if (z > quay_front)
         if (const float d = outside(berth_box, x, z); d < 24 && h > berth) to(berth, 1 - ease(d / 24));
-    if (const float d = outside(quay_box, x, z); d < 4) to(quay, 1 - ease(d / 4));
+    if (const float d = outside(quay_box, x, z); d < 4 && z <= quay_front) to(quay, 1 - ease(d / 4));
     return h;
 }
 

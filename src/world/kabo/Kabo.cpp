@@ -73,7 +73,15 @@ Report install(VerdaRegion& region) {
         const float l = std::max(.01F, std::hypot(q.x - p.x, q.z - p.z));
         Vector2 out{-(q.z - p.z) / l, (q.x - p.x) / l};   // across the street
         if (out.y < 0) out = {-out.x, -out.y};             // (to its sea side)
-        b.lamp(p.x + out.x * (street_half + 1.2F), p.z + out.y * (street_half + 1.2F), 0, p.y);
+        // At the bends that spot can be on the next stretch of the street, or on the track: then
+        // across the street, or halfway along this stretch.
+        for (const auto& [along, side] : {std::pair{0.0F, 1.0F}, {0.0F, -1.0F}, {.5F, 1.0F}, {.5F, -1.0F}}) {
+            const float off = (street_half + 1.2F) * side;
+            const float x = p.x + (q.x - p.x) * along + out.x * off, z = p.z + (q.z - p.z) * along + out.y * off;
+            if (bed(street, x, z).first < street_half + 1.1F || bed(track, x, z).first < bed_half + 1.1F) continue;
+            b.lamp(x, z, 0, p.y + (q.y - p.y) * along);
+            break;
+        }
     }
     b.put(country + "mailbox.glb", 1590, street[2].z - 5, 180, top, AssetType::Wall, false);
     b.put(country + "woodpile.glb", 1466, top_row_z - 11, 90, top);
@@ -81,11 +89,12 @@ Report install(VerdaRegion& region) {
 
     // The quay: the fish market, the pub and a row of fishers' homes along its back, the boat shed at
     // its east end; the jetty off its middle, the boats along the wall, lamps along the edge.
-    // (The apron: a stone quay 196 m long, its sea wall on the berth's edge.)
-    b.put(fora + "harbour_apron.glb", 1571, quay_box.z1 - 13.95F, 180, quay);
+    // (The apron: a stone quay 196 m long, its sea wall on the berth's edge: 10.04 m from the model's
+    // middle, whose landing stage reaches out past the wall.)
+    b.put(fora + "harbour_apron.glb", 1571, quay_box.z1 - 10.04F, 180, quay);
     const float back = quay_box.z0 + 9;
-    if (b.put(suda + "fish_market.glb", 1486, back, 180, quay, AssetType::House))
-        b.use(BuildingPurpose::Shop, 1486, back, 180, quay, {0, .35F, -4.0F});
+    if (b.put(suda + "fish_market.glb", 1493, back, 180, quay, AssetType::House))
+        b.use(BuildingPurpose::Shop, 1493, back, 180, quay, {0, .35F, -4.0F});
     if (b.put(fora + "harbour_row_d.glb", 1522, back, 180, quay, AssetType::House))
         b.use(BuildingPurpose::Pub, 1522, back, 180, quay, {0, .35F, -3.4F});
     if (b.put(suda + "harbour_row_a.glb", 1550 + 12.3F, back, 180, quay, AssetType::House))

@@ -25,13 +25,12 @@ public:
         const auto* mesh = physics::MeshCollisionLibrary::get(path);
         if (!mesh) {++report_.missing; return false;}
         const Vector3 lo = mesh->source_min, hi = mesh->source_max;
-        const float r = yaw * DEG2RAD, cx = (lo.x + hi.x) * .5F, cz = (lo.z + hi.z) * .5F;
         WorldAsset a;
         const auto stem = path.substr(path.rfind('/') + 1, path.size() - path.rfind('/') - 5);
         a.id = prefix_ + stem + "_" + std::to_string(++number_[stem]);   // (shops are told by their model's name)
         a.type = type;
         a.model_path = path;
-        a.position = {x - (cx * std::cos(r) + cz * std::sin(r)), y + lo.y, z - (cz * std::cos(r) - cx * std::sin(r))};
+        a.position = {x, y + lo.y, z};   // (the world draws and collides a model centred on its footprint)
         a.size = {hi.x - lo.x, hi.y - lo.y, hi.z - lo.z};
         a.rotation_y = yaw;
         a.collision = solid;

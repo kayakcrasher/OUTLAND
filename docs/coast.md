@@ -85,8 +85,14 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
     to pass beneath it.* Porto Luma's cargo ship stands 32 m from keel to mast.
   - An abutment at each end; footways and green rails along both sides.
   - Cars and people use the deck as ground (model-backed floors), and the parapets keep them on it.
-- **The headland.** The islet is built up under the bridge's landing. The road comes down round its north
-  side (radius 262 m from the islet's middle, 6.8%) to the town's level, 9 m above the sea.
+- **The headland.** The islet is built up under the bridge's landing. Off the bridge the road bends right
+  on a 20 m curve (`curve()`), then comes down round the islet's north side (out to radius 262 m from the
+  islet's middle, 7.3%) to the town's level, 9 m above the sea.
+- **Driving there.** Cars are kept out of deep water by `WorldCollision`; `on_bridge()` lets them (and a LAN
+  player's car, `VehicleSystem::glide`) up on this deck. The land ends square under both ends of the
+  bridge, and the bridge's road isn't drawn on the ground below it (`StaticWorld`).
+  `tests/unit/coast/test_marstono_drive.cpp` drives a car, a pickup and a big rig from La Ringo to the quay
+  and back.
 - **The town**:
   - The main street runs straight across the islet from there to the harbour, with a cross street
     through the square in the middle.
@@ -115,6 +121,17 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
 - both landings level with the deck;
 - the slips on La Ringo's centre line, the road out reaching the deck, every road's slope and bed;
 - the town's level, the quay, the berth and the lighthouse's ground.
+
+## The quay at Lumkabo
+
+The land stops at `quay_front`, 9 m behind the wall, under the apron's stones. The land is drawn on a coarse
+grid, and nearer the wall it sloped out past it as a strip of sand.
+
+## Placing models (`include/outland/world/coast/Builder.hpp`)
+
+`put()` takes where the middle of a model's footprint goes: the world draws and collides every model
+centred on its footprint. (It used to take the model's own centre off again, so anything not centred on
+its own origin stood half its length out: the bridge 30 m back from the islet, both quays 10 m seaward.)
 
 ## Open
 

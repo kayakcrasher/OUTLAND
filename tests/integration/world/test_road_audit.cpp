@@ -1,6 +1,7 @@
 // The island's roads, audited on the baked map: one connected network (every town reachable
 // from the capital), no road end left a few metres short of the road it was meant to meet, and
 // nothing solid standing on a carriageway.
+#include "../../support/InstalledWorld.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/Highways.hpp"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <string>
@@ -32,10 +34,14 @@ float to_segment(Vector3 p, Vector3 a, Vector3 b, float* along = nullptr) {
 }
 }
 
-int main() {
+// With `installed`, the same checks on the whole island as the game builds it: the towns, bridges,
+// lamps and pavements laid on the saved map when it loads (tests/support/InstalledWorld.hpp).
+int main(int argc, char** argv) {
+    const bool installed = argc > 1 && std::string(argv[1]) == "installed";
     world::physics::MeshCollisionLibrary::add_root(OUTLAND_SOURCE_DIR);
     world::VerdaRegion region(true);
-    check(creator::CreatorMapIO::load(region, std::string(OUTLAND_SOURCE_DIR) + "/maps/verda_world.map"), "load world map");
+    check(installed ? test::load_installed_world(region, OUTLAND_SOURCE_DIR)
+                    : creator::CreatorMapIO::load(region, std::string(OUTLAND_SOURCE_DIR) + "/maps/verda_world.map"), "load world map");
     std::vector<world::Road> roads;
     for (const auto& town : region.settlements())
         for (const auto& road : town.roads) roads.push_back(road);
@@ -91,7 +97,9 @@ int main() {
     // 3. Nothing solid on a carriageway (a lamp, a tree, a wall, a building), but what spans it:
     // the footprint of everything solid, sampled, kept off the lanes.
     int blocked = 0;
-    for (const auto& town : region.settlements())
+    // (Not on the built island: its bridges and quays are roads themselves, its lamps lean out over the
+    // kerb. The cars driven down every lane below find what is really in the way.)
+    if (!installed) for (const auto& town : region.settlements())
         for (const auto& asset : town.assets) {
             if (!asset.collision || !asset.vehicle.definition.empty()) continue;
             if (asset.model_path.ends_with("loading_chute.glb")) continue;   // a ranch drive ends at it: the trucks back up to it
@@ -134,7 +142,9 @@ int main() {
     check(catalog.load(std::string(OUTLAND_SOURCE_DIR) + "/assets/verda/vehicles/vehicle_manifest.tsv", error), error);
     game::vehicles::VehicleSystem vehicles(catalog);
     vehicles.set_training_structure(false);
-    int stuck = 0;
+    bool bridge = false;   // up on a bridge laid with its town: the surface is its deck, as in the game
+    vehicles.bind_surface([&](Vector3 p, float from) { return bridge ? world::physics::WorldCollision::rooftop(p, from, region) : std::numeric_limits<float>::quiet_NaN(); });
+    int stuck = 0, holes = 0;
     std::vector<Vector3> reported;
     for (const char* id : {"hatchback", "truck", "semi"}) {
         const auto* car = catalog.find(id);
@@ -164,7 +174,14 @@ int main() {
                     const bool high = (road.type == world::RoadType::Highway || road.type == world::RoadType::Ramp || road.type == world::RoadType::Roundabout) &&
                                       world::highways::deck(p.x, p.z, deck_y);
                     const float from = high ? 400.0F : world::terrain::TerrainHeight::sample(p.x, p.z) + 1.0F;
-                    p.y = world::physics::WorldCollision::ground_height({p.x, from, p.z}, high ? 400.0F : std::min(1.5F, from), region);
+                    // A bridge laid with its town, its roadway high over the land: up on its deck.
+                    const float laid = road.start.y + (road.end.y - road.start.y) * d / length;
+                    bridge = installed && !high && laid > from + 2 && road.start.y != 0;
+                    if (bridge) {
+                        p.y = world::physics::WorldCollision::ground_height({p.x, laid, p.z}, laid, region);
+                        if (std::abs(p.y - laid) > .6F && ++holes < 12)
+                            std::cout << "  a hole in a bridge at " << p.x << "," << laid << "," << p.z << " (" << p.y << " there)\n";
+                    } else p.y = world::physics::WorldCollision::ground_height({p.x, from, p.z}, high ? 400.0F : std::min(1.5F, from), region);
                     if (!vehicles.blocked(region, p, yaw, *car, 1)) continue;
                     // Something solid (not just a steep pitch, which the grading answers for).
                     bool solid = false;
@@ -183,6 +200,7 @@ int main() {
                 }
         }
     }
+    check(holes == 0, "every bridge has its deck: " + std::to_string(holes) + " holes");
     check(stuck == 0, "a car is free to drive anywhere on the roads: " + std::to_string(stuck) + " stuck spots");
     check(islands == 0, "no island of road cut off from the rest: " + std::to_string(islands));
     std::cout << islands << " islands of road, " << gaps << " gaps, " << blocked << " obstacles\n";
