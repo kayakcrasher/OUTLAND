@@ -94,6 +94,11 @@ bool inside(const life::Place& place, Vector3 at, float margin) {
     return std::abs(x) < place.building_size.x * .5F - margin && std::abs(z) < place.building_size.z * .5F - margin;
 }
 
+Vector2 pub_bar(const life::Place& place) {
+    const float w = place.building_size.x * .5F, d = place.building_size.z * .5F;
+    return {-w + 2.9F + 2.55F + (w > 7 ? 1.5F : 0), d - wall - 1.3F};
+}
+
 // A pub on a Main Street ground floor: the bar along the back wall (clear of the back door at
 // x = -w + 1.2 .. 2.6), stools in front; tables down the -X wall with the dartboard between;
 // a booth and the jukebox on the +X wall behind the stairs; a pool table (or another table) in
@@ -104,7 +109,7 @@ std::vector<Piece> furnish_pub(const life::Place& place, float base) {
     const Layout l{{place.interior, place.building_yaw, base + floor_height(place, 0)}, out};
     const float w = place.building_size.x * .5F, d = place.building_size.z * .5F;
     const bool wide = w > 7;
-    const float bar = -w + 2.9F + 2.55F + (wide ? 1.5F : 0), bar_z = d - wall - 1.3F;
+    const auto [bar, bar_z] = pub_bar(place);
     l.put("bar_counter.glb", bar, bar_z);
     for (int i = 0; i < 4; ++i) l.put("bar_stool.glb", bar - 1.8F + 1.2F * static_cast<float>(i), bar_z - 1.75F);
     for (const float z : {4.6F, 1.2F}) l.put("pub_table.glb", -w + wall + 1.3F, z);
