@@ -25,3 +25,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** BUG-020: the dev collision audit (OUTLAND_COLLISION_AUDIT=1) runs after the window, and checks the models the game really draws
 
 **Files:** src/engine/render/Renderer.cpp (OUTLAND_COLLISION_AUDIT block only), docs/BUGS.md
+
+### 2026-12-24 21:12 UTC: result
+
+BUG-020 fixed on claude/funny-allen-n353ah at da1d363 (not on main). The crash was src/platform/Log.cpp: GetTime() after the window closed -> GLFW error -> logged -> GetTime() -> stack overflow; the log keeps its own clock now. The audit checks drawn models (drawn_model_path() shared with the renderer): 892 models, exit 0 (was 139). Found BUG-030 and BUG-031 (happy-mayer's area). 198/198 tests. With BUG-014 (294df0a) waiting for the maintainer's word to merge.
