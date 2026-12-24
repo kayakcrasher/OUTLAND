@@ -767,6 +767,20 @@ if(OUTLAND_AIRTIME)
     endif()
 endif()
 
+# Porto Luma terminal, ship-to-shore transfers and rig dispatch.
+option(OUTLAND_LUMA_PORT "Working Porto Luma cargo terminal" OFF)
+if(OUTLAND_LUMA_PORT)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LUMA_PORT=1)
+    target_sources(outland_render PRIVATE src/game/luma-port/Terminal.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_luma_port_tests tests/unit/luma-port/test_terminal.cpp)
+        target_link_libraries(outland_luma_port_tests PRIVATE outland_render)
+        add_test(NAME outland_luma_port_tests COMMAND outland_luma_port_tests)
+        set_tests_properties(outland_luma_port_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Freight yards' and truck depot's driveways.
 option(OUTLAND_DRIVEWAYS "Level, kerb-free ways in to the truckers' lots" ON)
 if(OUTLAND_DRIVEWAYS)

@@ -193,6 +193,9 @@
 #include "outland/world/Aquarium.hpp"
 #include "outland/game/aquarium/Aquarium.hpp"
 #include "outland/world/NorthQuarter.hpp"
+#ifdef OUTLAND_LUMA_PORT
+#include "outland/game/luma-port/Terminal.hpp"
+#endif
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
 #include "outland/game/sports/BallGame.hpp"
@@ -450,6 +453,10 @@ Model* get_world_asset_model(const std::string& path, const characters::Characte
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = world::skyline::model(path)) return get_world_asset_model(*tower, registry);
+#endif
+#ifdef OUTLAND_LUMA_PORT
+    if (path==game::luma::crane_id) return get_world_asset_model(game::luma::crane_model,registry);
+    if (path==game::luma::apron_id) return get_world_asset_model(game::luma::apron_model,registry);
 #endif
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
@@ -1568,6 +1575,9 @@ void Renderer::run() {
     game::life::WalkingMan walking_man;
     // The Vakeroj on their ranches, their cattle and side-by-sides; the big rigs (Explore).
     game::ranch::Ranches ranches;
+#ifdef OUTLAND_LUMA_PORT
+    game::luma::Terminal terminal;
+#endif
     game::freight::Freight freight;
     // The player's trailers (docs/trailers.md), and what HITCH would do with one now (for the
     // HUD's label and the touch button; "" nothing), and a touch on that button (read next frame).
@@ -3297,6 +3307,9 @@ void Renderer::run() {
                 lit_asset_count=static_cast<std::size_t>(-1);
                 justice.reset(nullptr,nullptr);crimes.clear();police_tracers.clear();
                 rebuild_signs();static_world.invalidate();
+#ifdef OUTLAND_LUMA_PORT
+                terminal={};
+#endif
                 match_time=0;shop_open=false;current_shop=nullptr;
 #ifdef OUTLAND_STREETSCAPE
                 street_motion={};boarding_id.clear();entered_at=-10;
@@ -12311,6 +12324,9 @@ void Renderer::run() {
             if(ship_held && !hold && ship_sailed<0) ship_sailed=island_life.clock().minutes;
             ship_held=hold;
             const auto pose=world::harbour::at(island_life.clock().minutes,ship_sailed,hold);
+#ifdef OUTLAND_LUMA_PORT
+            terminal.update(match_time,pose.alongside,game::luma::service(trucking.job(),freight));
+#endif
             // (Her assets found once per world: the ship, her brow, the cattle gangway.)
             static std::vector<world::WorldAsset> harbour_pieces;
             static std::size_t harbour_world=static_cast<std::size_t>(-1);
@@ -12318,6 +12334,10 @@ void Renderer::run() {
                 harbour_world=world_size();
                 harbour_pieces.clear();
                 for(const auto& town:verda_region.settlements()) for(const auto& a:town.assets)
+#ifdef OUTLAND_LUMA_PORT
+                    if(a.model_path==game::luma::crane_id) harbour_pieces.push_back(a);
+                    else
+#endif
                     if(a.model_path.ends_with("civic/cargo_ship.glb") || a.model_path.ends_with("civic/ship_brow.glb") || a.model_path.ends_with("civic/cattle_gangway.glb"))
                         harbour_pieces.push_back(a);
             }
@@ -12340,6 +12360,17 @@ void Renderer::run() {
             }
 #endif
             for(const auto& a:harbour_pieces) {
+#ifdef OUTLAND_LUMA_PORT
+                if(a.model_path==game::luma::crane_id) {
+                    if(Vector3DistanceSqr(a.position,camera.position)<420.F*420.F && view.sphere(a.position,44)) {
+                        const auto lift=a.position.z<world::layout::cargo_z-10 ? terminal.north() : terminal.south();
+                        for(const auto& piece:game::luma::parts(lift,a.position,a.rotation_y))
+                            if(Model* model=get_world_asset_model(piece.path,character_registry))
+                                DrawModelEx(*model,piece.at,{0,1,0},a.rotation_y,piece.scale,WHITE);
+                    }
+                    continue;
+                }
+#endif
                 const bool ship=a.model_path.ends_with("civic/cargo_ship.glb");
                 if(ship ? pose.at_sea : !pose.alongside) continue;
                 const Vector3 at=ship ? Vector3{a.position.x+pose.offset.x,a.position.y,a.position.z+pose.offset.y} : a.position;
