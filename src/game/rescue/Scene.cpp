@@ -1,4 +1,5 @@
 #include "outland/game/rescue/Scene.hpp"
+#include "outland/engine/render/WorldShading.hpp"
 #include "outland/input/Gamepad.hpp"
 #include "outland/input/NativeTouch.hpp"
 #include "outland/input/PointerEvents.hpp"
@@ -271,10 +272,19 @@ void Scene::draw(int w,int h,Font font,characters::CharacterRenderer& people,con
     const float t=clock.time;
     const float scale=std::min(1.F,1280.F/w);
     const int rw=std::max(2,int(w*scale)),rh=std::max(2,int(h*scale));
-    if(target_.texture.width!=rw || target_.texture.height!=rh) {
+    if(!direct_ && (target_.texture.width!=rw || target_.texture.height!=rh)) {
         if(target_.id) UnloadRenderTexture(target_);
         target_=LoadRenderTexture(rw,rh);
-        if(target_.id) SetTextureFilter(target_.texture,TEXTURE_FILTER_BILINEAR);
+        if(target_.id) {
+            SetTextureFilter(target_.texture,TEXTURE_FILTER_BILINEAR);
+            ::outland::engine::render::deepen_depth(target_);
+        }
+        // Some drivers refuse an offscreen buffer (it stays black): draw straight to the screen there.
+        if(!target_.id || !rlFramebufferComplete(target_.id)) {
+            if(target_.id) UnloadRenderTexture(target_);
+            target_={};
+            direct_=true;
+        }
     }
     if(target_.id) {
         BeginTextureMode(target_);

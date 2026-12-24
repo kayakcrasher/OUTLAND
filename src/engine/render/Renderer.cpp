@@ -994,6 +994,7 @@ void Renderer::run() {
     characters::CharacterRenderer character_renderer(character_registry, character_root);
 #ifdef OUTLAND_RESCUE
     game::rescue::Scene opening_film;
+    float film_cover=0;   // seconds of black after the film, while the town loads round the player
 #endif
     game::inventory::ItemRegistry item_registry;
     std::string item_error;
@@ -3231,6 +3232,12 @@ void Renderer::run() {
                 EndMode3D();
                 rlViewport(0,0,GetRenderWidth(),GetRenderHeight());
             }
+            else if(newcomer && selected==game::GameMode::Explore) {
+                // WAKE UP: dark while the world loads, not the menu again.
+                ClearBackground(BLACK);
+                const float size=std::clamp(static_cast<float>(screen_height)/36,14.0F,30.0F);
+                DrawTextEx(sign_renderer.font(),"LOADING...",{static_cast<float>(screen_width)-size*7,static_cast<float>(screen_height)-size*2},size,1,Color{150,156,146,255});
+            }
             else {
                 home_screen.draw(screen_width,screen_height);
                 if(!home_screen.slots_open() && !home_settings && royale_loaded) draw_royale_home(screen_width,screen_height);
@@ -4239,7 +4246,10 @@ void Renderer::run() {
                     story.set_player(game::campaign::given_name(campaign.name));
                     story.set_guest(campaign.room,campaign.lodging);
 #ifdef OUTLAND_RESCUE
-                    if(!known && new_life) game::rescue::resume(opening_film.clock,story);
+                    if(!known && new_life) {
+                        game::rescue::resume(opening_film.clock,story);
+                        film_cover=story.line() ? 4.5F : 0;
+                    } else film_cover=0;
                     opening_film.release();
 #endif
                     // Just out of the sea: the gun stays in the bag until the story lets go.
@@ -4677,6 +4687,12 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && dev_lab.tools_open())input_system.cancel_controls();
 #endif
         if((!player_health.alive() || mode_session.terminal()) && !creator_active) input_system.player()={};
+#ifdef OUTLAND_RESCUE
+        if(film_cover>0) {
+            film_cover-=std::min(GetFrameTime(),.1F);   // (the frame after a load can take seconds)
+            if(film_cover>1) input_system.player()={};
+        }
+#endif
         {
             // Mouse look: the pointer is captured while playing and freed for every menu and panel.
             bool dev_ui=false;
@@ -15783,6 +15799,9 @@ void Renderer::run() {
             const int tw=MeasureText(text,30);
             DrawText(text,screen_width/2-tw/2,screen_height/2-15,30,Fade(GOLD,std::clamp(a,0.0F,1.0F)));
         }
+#ifdef OUTLAND_RESCUE
+        if(!campaign_path.empty() && film_cover>0) DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,std::min(film_cover,1.0F)));
+#endif
         if(!campaign_path.empty() && story.fade()>0) {
             DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,story.fade()));
             if(story.fade()>.6F) {

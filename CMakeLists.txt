@@ -911,7 +911,7 @@ if(OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
 endif()
 
 # Rescue: new campaign slots only, using the installed town and its towboat.
-option(OUTLAND_RESCUE "Open new campaigns with the Fora Haveno rescue" OFF)
+option(OUTLAND_RESCUE "Open new campaigns with the Fora Haveno rescue" ON)
 if(OUTLAND_RESCUE AND OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_RESCUE=1)
     target_sources(outland_render PRIVATE src/game/rescue/Scene.cpp)

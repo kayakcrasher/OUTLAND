@@ -40,6 +40,7 @@ private:
     float keel_=-1.25F;
     void load_models();
     RenderTexture2D target_{};
+    bool direct_ = false; // the driver has no offscreen buffers
     bool held_ = false;
     void world_pass(float t, int w, int h, characters::CharacterRenderer&);
 };

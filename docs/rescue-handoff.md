@@ -1,6 +1,6 @@
 # Rescue | Fora Haveno
 
-Implemented for the published Fora Haveno introduction. Configure with `-DOUTLAND_RESCUE=ON`. The switch defaults off. Keep Highlands, Fora Haveno and Towboat enabled. Select an empty Explore slot. Loading an occupied slot, playing other modes or using a build without the town keeps the existing path.
+Implemented for the published Fora Haveno introduction. On by default since it was brought together with the campaign (2026-12-24); `-DOUTLAND_RESCUE=OFF` opens a new game on the character screen as before. Keep Highlands, Fora Haveno and Towboat enabled. Select an empty Explore slot. Loading an occupied slot, playing other modes or using a build without the town keeps the existing path.
 
 ## Sequence
 
@@ -14,6 +14,12 @@ Implemented for the published Fora Haveno introduction. Configure with `-DOUTLAN
 `include/outland/game/rescue/Sequence.hpp` handles timing and skips. `Scene.hpp` and `src/game/rescue/Scene.cpp` handle the camera, waves, weather, rendering and handoff. `CMakeLists.txt` adds the switch and test. The guarded hooks in `src/engine/render/Renderer.cpp` run during the new-slot flow and resume the conversation after character creation.
 
 The scene uses the live settlement's placements and road segments, a local terrain mesh sampled from TerrainHeight, the original lighthouse beams, `assets/fora-haveno/city/towboat.glb`, `assets/verda/vehicles/runtime/boat_dinghy.glb` and the campaign's `character_03`. All are existing OUTLAND resources under their existing licences. No new media assets. The renderer uses separate weather, water, lighting and cameras. It leaves gameplay time, traffic, physics and saved positions alone. Its offscreen pass is capped at 1280 pixels wide and released before character selection. No recorded voices or new audio.
+
+## Joining it to the game (Claude, 2026-12-24)
+
+- A driver that refuses offscreen buffers left the film black. It now draws straight to the screen there, as the game itself does (`Scene::direct_`).
+- WAKE UP goes to a dark LOADING screen. The main menu used to show again until the world had loaded.
+- The film skips the campaign's own slow waking, which also hid the town while it loaded. `film_cover` in `Renderer.cpp` keeps the screen black for 3.5 seconds of play, then fades up on the quay with the skipper talking. USE is ignored until the fade.
 
 ## Verification
 

@@ -23,6 +23,9 @@ career is laid out for them.
    given. A new game comes round slowly from the dark, on the quay, with the towboat behind her
    **skipper** (*Ŝipestro*; nobody has given the skipper a name). USE to talk. The skipper has worked
    one thing out: the player speaks Esperanto, so they are **a Verdan who was on the way home**.
+   All of this is told by [the opening film](rescue-handoff.md) (Codex's): the towboat in the storm, the
+   harbour at first light, the skipper's first two lines. It plays before KIU VI ESTAS?, because the
+   skipper asks the name. Without it (`OUTLAND_RESCUE` off) the skipper says them on the quay.
 3. **A room and a pickup.** The skipper offers a house that stands empty up the hill (`fora_lodging`:
    furnished, with a bed to sleep in, a home to wake up in) and a **pickup on loan**, parked beside it.
    Taking the offer marks it on the map. Neither is a debt.
