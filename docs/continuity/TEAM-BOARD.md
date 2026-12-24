@@ -44,9 +44,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-027
+Next free: BUG-028
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-027: A parked car on a hill rolls all the way down when anything bumps it (happy-mayer, 2026-12-24 20:55 UTC)
 - BUG-026: Continuing a game saved at the wheel puts you inside the car, with a gun drawn (happy-mayer, 2026-12-24 20:46 UTC)
 - BUG-025: Gang war news shows to newcomers who belong to no gang (happy-mayer, 2026-12-24 20:45 UTC)
 - BUG-024: Fora Haveno: the borrowed pickup is parked facing a tree, and street lamps stand in front of three parked cars (happy-mayer, 2026-12-24 20:45 UTC)
