@@ -127,6 +127,9 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
 The land stops at `quay_front`, 9 m behind the wall, under the apron's stones. The land is drawn on a coarse
 grid, and nearer the wall it sloped out past it as a strip of sand.
 
+The cove west of the quay (`cove`) is cut back to 85 m of open water between the wall's end and the shore
+(it was 30 m).
+
 ## Placing models (`include/outland/world/coast/Builder.hpp`)
 
 `put()` takes where the middle of a model's footprint goes: the world draws and collides every model

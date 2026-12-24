@@ -24,6 +24,7 @@ bool built_over(float x, float z) {
     if (outside(quay_box, x, z) < 4 || bed(street, x, z).first < street_half + 6) return true;
     if (x > 1425 && x < 1660 && z > 1780 && z < 1880) return true;   // (the plots)
     if (std::hypot(x - lighthouse.x, z - lighthouse.z) < lighthouse_flat + 4) return true;
+    if (bed(cove, x, z).first < cove_half + cove_bank * .5F) return true;
     return bed(road, x, z).first < bed_half + 4 || bed(track, x, z).first < bed_half + 4;
 }
 

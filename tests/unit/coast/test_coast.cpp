@@ -89,6 +89,11 @@ int main() {
     for (float x = 1571 - 96; x < 1571 + 96; x += 4)
         for (float z = kabo::quay_front - 4; z < kabo::quay_box.z1 - .5F; z += 1)
             check(physics::WorldCollision::ground_height({x, kabo::quay + .3F, z}, kabo::quay + .3F, region) > kabo::quay - .2F, "a hole in the quay", x, z);
+    // West of the quay the cove is open water, 80 m of it, out to the sea.
+    for (float x = 1392; x < 1473; x += 4)
+        check(terrain::TerrainHeight::sample(x, 1968) < L::sea_level - 1, "the cove is too narrow", x, 1968);
+    for (float z = 1925; z < 2160; z += 5)
+        check(terrain::TerrainHeight::sample(1441, z) < L::sea_level - 3, "the cove is too shallow", 1441, z);
     // No water on land: nowhere inland of the quay's wall, between the streets and the plots, is below the sea.
     for (float x = 1430; x < 1720; x += 4)
         for (float z = 1790; z < kabo::quay_front - 1; z += 4)

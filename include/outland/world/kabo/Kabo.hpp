@@ -33,6 +33,10 @@ inline constexpr Box quay_box{1462, 1678, 1882, 1912};    // (paved: Fora Haveno
 // drawn on a coarse grid, and would slope out past the wall as a strip of sand.
 inline constexpr float quay_front = quay_box.z1 - 9;
 inline constexpr Box berth_box{1462, 1678, 1913, 1985};   // (in front of the quay's wall, all of it water)
+// The cove west of the quay, open water between its wall's end and the next point: down the middle of
+// it, how far either side the full depth goes, and the shore's slope beyond (the waterline about 13 m up it).
+inline constexpr std::array<Vector3, 3> cove{{{1440, berth, 1968}, {1442, berth, 2050}, {1450, berth, 2120}}};
+inline constexpr float cove_half = 45, cove_bank = 45;
 // The street: level along the top, round the hairpin, then down the lower leg (7%) onto the quay.
 inline constexpr float street_width = 6.5F, street_half = 3.6F, street_bank = 10;
 inline constexpr std::array<Vector3, 12> street{{
@@ -167,6 +171,8 @@ inline float shaped(float x, float z, float h) {
     // The road's and the track's beds, banks easing back into the land (they meet the street level).
     for (const auto& [d, y] : {bed(road, x, z), bed(track, x, z)})
         if (d < bed_half + bank) to(y, 1 - ease((d - bed_half) / bank));
+    // The cove (first of all, so that the street and the quay keep their own ground).
+    if (const float d = bed(cove, x, z).first - cove_half; d < cove_bank && h > berth) to(berth, 1 - ease(d / cove_bank));
     // Each house's plot, level with the street at its door, the slope eased round it.
     const auto plot = [&](const Lot& l) {
         const float d = std::hypot(std::max(std::abs(x - l.x) - l.half_w, 0.0F), std::max(std::abs(z - l.z) - l.half_d, 0.0F));
