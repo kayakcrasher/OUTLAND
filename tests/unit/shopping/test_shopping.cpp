@@ -24,8 +24,12 @@ int main() {
     std::string error,root=OUTLAND_SOURCE_DIR;
     assert(items.load(root+"/assets/verda/survival/gameplay/items.tsv",root+"/assets/verda/survival/gameplay/loot_tables.tsv",error));
     assert(market.load(items,root+"/assets/verda/economy/offers.tsv",error));
-    market.build({{"test_shop","test_shop",life::PlaceKind::Shop}});
+    // (A gun shop: ammunition is Armilejo's, not the general store's.)
+    life::Place place{"test_shop","test_shop",life::PlaceKind::Shop};
+    place.model_id="gun_shop";
+    market.build({place});
     const auto& shop=market.shops().front();
+    assert(shop.kind=="guns");
     inventory::Inventory bag;
     assert(bag.capacity(items)==30);
     assert(bag.add(items,"water",999)==180);
