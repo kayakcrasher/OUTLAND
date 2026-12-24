@@ -30,6 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Merging happy-mayer (86f5325a) and funny-allen (d47bbdf0) together: all tests, release build, the first mission, then main if all pass | merges only; docs/BUGS.md (joining the two lists) | 2026-12-24 21:52 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | BUG-013: an interior kit (dashboard, wheel, seats, door cards) drawn inside every cab, fitted from Cabin.hpp; Codex's bodies untouched | src/game/vehicles/interior/ (new), include/outland/game/vehicles/Interior.hpp (new), tools/interior_kit.py + assets/vehicle-interior/ (new), a hook where vehicle bodies are drawn in Renderer.cpp, CMakeLists.txt | 2026-12-24 21:48 |
 
 ## Merging to main

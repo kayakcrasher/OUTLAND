@@ -33,3 +33,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Files:** src/world/physics/MeshCollision.cpp (which model an asset collides as), the drawing hook for those two, tests/integration/world/, docs/BUGS.md (030, 031 only)
 
 ### 2026-12-24 21:37 UTC: checked out
+
+### 2026-12-24 21:52 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Merging happy-mayer (86f5325a) and funny-allen (d47bbdf0) together: all tests, release build, the first mission, then main if all pass
+
+**Files:** merges only; docs/BUGS.md (joining the two lists)
