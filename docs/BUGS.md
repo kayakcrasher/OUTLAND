@@ -107,20 +107,7 @@ commit hash.
     (its place is just inside the door), which could block the way in.
 - **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
 
-### BUG-030 — Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron
-- **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
-- **Version:** `claude/funny-allen-n353ah` with `main` of 2026-12-24
-- **Area:** Porto Luma's cargo terminal (`OUTLAND_LUMA_PORT`)
-- **Severity:** minor (check in game)
-- **What happens:** `OUTLAND_COLLISION_AUDIT=1` reports `civic/quay_apron.glb`, drawn as
-  `assets/luma-port/quay.glb` (1 mesh), still collides as the old apron (6 meshes). Their bounds agree to
-  a centimetre, so the difference is in the detail: anything the new quay has and the old didn't (or the
-  other way round) can be walked through, or stops you where nothing is drawn.
-- **Expected:** What collides is what is drawn: `MeshCollisionLibrary::get` redirects the apron as the
-  renderer does (`game::luma::apron_id` → `apron_model`), as it already does for the crane.
-- **Notes:** The renderer's redirect is in `drawn_model_path()` (`Renderer.cpp`); the collision's is in
-  `MeshCollisionLibrary::get` (`MeshCollision.cpp`). claude/happy-mayer-l7w0db's area.
-- **Status:** open
+## Fixed
 
 ### BUG-031 — Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall
 - **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
@@ -134,9 +121,32 @@ commit hash.
 - **Expected:** One building, drawn and solid the same.
 - **Notes:** Check in game at the depot. If the new hall is drawn by another path, the audit should learn
   it (`drawn_model_path()`). claude/happy-mayer-l7w0db's area.
-- **Status:** open
+- **Resolution:** Not a real mismatch: the audit missed a swap. The renderer draws the new Transporto hall
+  wherever the old depot stands, through `game::transporto::display()` in the static world's draw lists,
+  which the audit didn't know about. The same function swaps two 68 m parking slabs, by position, for
+  `dungado.glb` and `floto.glb`: both flat, within 2 cm of the slab, so as solid as what is drawn. The
+  depot's unconditional swap is now in `drawn_model_path()` too, which the renderer and the audit share.
+  - With BUG-030, `OUTLAND_COLLISION_AUDIT=1` reports **0 mismatches in 892 models**.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
 
-## Fixed
+### BUG-030 — Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron
+- **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
+- **Version:** `claude/funny-allen-n353ah` with `main` of 2026-12-24
+- **Area:** Porto Luma's cargo terminal (`OUTLAND_LUMA_PORT`)
+- **Severity:** minor (check in game)
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1` reports `civic/quay_apron.glb`, drawn as
+  `assets/luma-port/quay.glb` (1 mesh), still collides as the old apron (6 meshes). Their bounds agree to
+  a centimetre, so the difference is in the detail: anything the new quay has and the old didn't (or the
+  other way round) can be walked through, or stops you where nothing is drawn.
+- **Expected:** What collides is what is drawn: `MeshCollisionLibrary::get` redirects the apron as the
+  renderer does (`game::luma::apron_id` → `apron_model`), as it already does for the crane.
+- **Notes:** The renderer's redirect is in `drawn_model_path()` (`Renderer.cpp`); the collision's is in
+  `MeshCollisionLibrary::get` (`MeshCollision.cpp`). claude/happy-mayer-l7w0db's area.
+- **Resolution:** A real mismatch. `MeshCollisionLibrary::get` (`src/world/physics/MeshCollision.cpp`)
+  redirected Porto Luma's crane to the new gantry but not the quay, so the quay stayed solid as the old
+  apron while the new one was drawn. It now redirects the apron to `assets/luma-port/quay.glb` as the
+  renderer does. `outland_luma_port_tests` checks it (it fails without the fix).
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
 
 ### BUG-020 — The dev collision audit (OUTLAND_COLLISION_AUDIT=1) crashes and flags swapped models
 - **Reported:** 2026-12-23 (Claude, during the optimisation audit)

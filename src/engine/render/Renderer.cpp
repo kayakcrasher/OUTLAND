@@ -476,6 +476,11 @@ std::string drawn_model_path(const std::string& path) {
     if (path==game::luma::crane_id) return drawn_model_path(game::luma::crane_model);
     if (path==game::luma::apron_id) return drawn_model_path(game::luma::apron_model);
 #endif
+#ifdef OUTLAND_TRANSPORTO
+    // Verda Transporto's hall, wherever the old depot stands (game::transporto::display, which also
+    // swaps two parking slabs by position: flat, as solid as the slab they replace) (BUG-031).
+    if (path==world::motor::depot_model) return drawn_model_path(game::transporto::building);
+#endif
     return path;
 }
 

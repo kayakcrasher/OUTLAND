@@ -23,6 +23,9 @@ static bool near(float a,float b) { return std::abs(a-b)<.002F; }
 static void clearance() {
     const auto* frame=MeshCollisionLibrary::get(std::string(crane_id));
     check(frame && frame==MeshCollisionLibrary::get(crane_model),"static portal mapping");
+    // The quay too: it is drawn as the new apron, so it is solid as that (BUG-030).
+    const auto* quay=MeshCollisionLibrary::get(std::string(apron_id));
+    check(quay && quay==MeshCollisionLibrary::get(apron_model),"the quay apron collides as the quay that is drawn");
     check(frame->triangles.size()<=1900 && frame->source_max.x==29 && frame->source_min.x==-29 &&
           frame->source_max.z==7.5F && frame->source_min.z==-7.5F,"portal budget and alignment");
     for (auto p : parts(sample(0,false),{}))
