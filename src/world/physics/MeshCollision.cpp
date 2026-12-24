@@ -1,6 +1,9 @@
 #ifdef OUTLAND_WORKSHOP
 #include "outland/game/workshop/Shop.hpp"
 #endif
+#ifdef OUTLAND_LUMA_PORT
+#include "outland/game/luma-port/Terminal.hpp"
+#endif
 #include "outland/world/physics/MeshCollision.hpp"
 #ifdef OUTLAND_BANKA
 #include "outland/game/banka/Bank.hpp"
@@ -515,6 +518,9 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = skyline::model(model_path)) return get(*tower);
+#endif
+#ifdef OUTLAND_LUMA_PORT
+    if (model_path==game::luma::crane_id) return get(game::luma::crane_model);
 #endif
     if (model_path.empty()) return nullptr;
     auto& lib = library();
