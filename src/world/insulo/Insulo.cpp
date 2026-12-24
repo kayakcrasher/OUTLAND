@@ -155,7 +155,8 @@ Report install(VerdaRegion& region) {
         for (const float side : {-1.0F, 1.0F}) {const Vector2 p = beside(s, side, 6.5F); b.tree(p.x, p.y, TreeKind::Street, 6.5F);}
     // (On the diagonals between the two streets, in the square's four corners: clear of both roadways.)
     for (int k = 0; k < 8; ++k) {
-        const float corner = (static_cast<float>(k / 2) + .5F) * PI / 2, r = k % 2 ? 26.0F : 20.0F;
+        // (Within 17 m of the middle: clear of the streets' roadways and of the terraced rows past the square.)
+        const float corner = (static_cast<float>(k / 2) + .5F) * PI / 2, r = k % 2 ? 16.5F : 12.0F;
         const Vector2 dir{d.x * std::cos(corner) + n.x * std::sin(corner), d.y * std::cos(corner) + n.y * std::sin(corner)};
         b.tree(mid.x + dir.x * r, mid.y + dir.y * r, k % 2 ? TreeKind::SpreadingOak : TreeKind::Oak, 9);
     }
