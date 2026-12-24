@@ -26,25 +26,6 @@ commit hash.
 
 ## Open
 
-### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** shops everywhere (seen at La Forgesita Insulo, a pub/drinkejo at Espera Strando)
-- **Severity:** major
-- **What happens:** "USE - Shop: Pub" only shows near the front door. Walk inside to the bar and you
-  can't buy anything. Screenshot at MON 15:16, with the map showing the player at Espera Strando.
-- **Expected:** Player: "We need dedicated NPC worker for each shop." A clerk or bartender stands at
-  each shop's counter, and you buy by walking up to them and pressing USE.
-- **Notes:** Pics `bug-reports/pics/bug-009-pub-shop-at-entrance.jpg` and
-  `bug-reports/pics/bug-009-map-context.jpg`. The cause is in `src/engine/render/Renderer.cpp` (around
-  line 4225): a shop is served within 2.5 m of its door, or within 3.4 m of its `inside` point. That
-  point is the building's purpose marker, which the world kit places about 2.6 m inside the front wall
-  (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
-  Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
-  for every shop.
-- **Status:** in progress (OUTLAND_COUNTERS). See [counter checks](counters-handoff.md).
-
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -224,6 +205,29 @@ commit hash.
     the ring at x = 0. Pics `bug-reports/pics/bug-014-after.png`, `bug-014-after-approach.png`.
 - **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
 
+
+### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** shops everywhere (seen at La Forgesita Insulo, a pub/drinkejo at Espera Strando)
+- **Severity:** major
+- **What happens:** "USE - Shop: Pub" only shows near the front door. Walk inside to the bar and you
+  can't buy anything. Screenshot at MON 15:16, with the map showing the player at Espera Strando.
+- **Expected:** Player: "We need dedicated NPC worker for each shop." A clerk or bartender stands at
+  each shop's counter, and you buy by walking up to them and pressing USE.
+- **Notes:** Pics `bug-reports/pics/bug-009-pub-shop-at-entrance.jpg` and
+  `bug-reports/pics/bug-009-map-context.jpg`. The cause is in `src/engine/render/Renderer.cpp` (around
+  line 4225): a shop is served within 2.5 m of its door, or within 3.4 m of its `inside` point. That
+  point is the building's purpose marker, which the world kit places about 2.6 m inside the front wall
+  (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
+  Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
+  for every shop.
+- **Fix:** every shop has a worker behind a counter, and that is where you buy; buildings with no counter got
+  one. In the reported pub the bartender now stands at the bar at the back. The quay terraces still sell at a
+  window, since nobody can go in (BUG-018). See [shop counters](counters-handoff.md).
+- **Status:** fixed (2026-12-24), tests in `tests/unit/counters/` and
+  `tests/integration/world/test_shop_counters.cpp`. Not yet tried on a phone.
 
 ### BUG-021 — Jumping goes through walls
 - **Reported:** 2026-12-23

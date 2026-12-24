@@ -2077,6 +2077,13 @@ void Renderer::run() {
             const auto furniture=game::interiors::furnish_home(game::economy::place_of(home),home.centre.y);
             pieces.insert(pieces.end(),furniture.begin(),furniture.end());
         }
+#ifdef OUTLAND_COUNTERS
+        // A counter in the shops that have none, for the attendant to stand behind.
+        {
+            const auto desks=game::counters::desks(staff);
+            pieces.insert(pieces.end(),desks.begin(),desks.end());
+        }
+#endif
         int pubs=0,homes=0;
         for(std::size_t k=0;k<places.size();++k) {
             const auto& place=places[k];
