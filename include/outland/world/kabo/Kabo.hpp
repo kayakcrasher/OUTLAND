@@ -134,6 +134,10 @@ inline constexpr std::array<float, 3> lower_row{1530, 1580, 1630};
 inline constexpr float top_row_z = 1803;
 inline Lot lot_top(float x) { return {x, top_row_z, 180, top, 7.5F, 8.5F}; }
 inline Lot lot_lower(float x) { return {x, lower_street_z(x) - 12, 180, lower_street(x), 7.5F, 8}; }
+// The church's plot at the lower street's west end, its front to the street and the harbour (the east
+// of the island is Esperanto Orthodox).
+inline constexpr float church_x = 1486;
+inline Lot lot_church() { return {church_x, lower_street_z(church_x) - 14, 180, lower_street(church_x), 8.5F, 10.5F}; }
 
 // Distance from (x, z) to a box (0 inside).
 inline float outside(const Box& b, float x, float z) {
@@ -169,9 +173,10 @@ inline float shaped(float x, float z, float h) {
         const float d = std::hypot(std::max(std::abs(x - l.x) - l.half_w, 0.0F), std::max(std::abs(z - l.z) - l.half_d, 0.0F));
         if (d < 7) to(l.y, 1 - ease(d / 7));
     };
-    if (x > 1430 && x < 1660 && z > 1780 && z < 1880) {
+    if (x > 1430 && x < 1660 && z > 1780 && z < 1885) {
         for (const float px : top_row) plot(lot_top(px));
         for (const float px : lower_row) plot(lot_lower(px));
+        plot(lot_church());
     }
     // The street through the village.
     if (const auto [d, y] = bed(street, x, z); d < street_half + street_bank) to(y, 1 - ease((d - street_half) / street_bank));

@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 using namespace outland::world;
 namespace L = layout;
@@ -63,6 +64,21 @@ int main() {
     check(report.missing == 0, "a model missing", static_cast<float>(report.missing));
     check(report.homes == 10 && report.shops == 3, "homes and shops", static_cast<float>(report.homes), static_cast<float>(report.shops));
     check(kabo::install(region).models == 0, "installed twice");
+    // A church in every town: Orthodox in the east (Lumkabo), Baptist in the west (Marŝtono).
+    const auto churches = [&](const char* id, const char* model) {
+        int found = 0, marked = 0;
+        for (const auto& town : region.settlements())
+            if (town.id == id) {
+                for (const auto& a : town.assets) found += a.model_path.ends_with(model);
+                for (const auto& m : town.gameplay_markers) marked += m.purpose == BuildingPurpose::Church;
+            }
+        return found == 1 && marked == 1;
+    };
+    check(churches(kabo::id, "church_orthodox.glb"), "Lumkabo's church");
+    {
+        const auto l = kabo::lot_church();
+        check(std::abs(ground(l.x, l.z) - l.y) < .3F, "the church's plot", ground(l.x, l.z), l.y);
+    }
     // Every model is one of the game's own.
     for (const auto& town : region.settlements())
         if (town.id == kabo::id)
@@ -110,11 +126,12 @@ int main() {
     {
         namespace I = insulo;
         const auto made = I::install(region);
-        std::printf("Marŝtono: %d models, %d homes, %d shops, %d lamps, %d boats, %d roads, %d trees cleared, %d missing\n",
-                    made.models, made.homes, made.shops, made.lamps, made.boats, made.roads, made.cleared, made.missing);
+        std::printf("Marŝtono: %d models, %d homes, %d shops, %d lamps, %d boats, %d trees, %d roads, %d trees cleared, %d missing\n",
+                    made.models, made.homes, made.shops, made.lamps, made.boats, made.trees, made.roads, made.cleared, made.missing);
         check(made.missing == 0, "a Marŝtono model missing", static_cast<float>(made.missing));
-        check(made.homes == 24 && made.shops == 3, "Marŝtono's homes and shops", static_cast<float>(made.homes), static_cast<float>(made.shops));
+        check(made.homes == 46 && made.shops == 3 && made.trees > 80, "Marŝtono's homes, shops and trees", static_cast<float>(made.homes), static_cast<float>(made.trees));
         check(I::install(region).models == 0, "Marŝtono installed twice");
+        check(churches(I::id, "church_baptist.glb"), "Marŝtono's chapel");
         int spans = 0, piers = 0, lights = 0, quays = 0;
         for (const auto& town : region.settlements())
             if (town.id == I::id)
@@ -163,6 +180,33 @@ int main() {
         (void)face;
         const Vector2 lh = I::at(I::lighthouse_angle, I::lighthouse_r);
         check(std::abs(ground(lh.x, lh.y) - (I::town + 1)) < .3F, "the islet lighthouse's ground", ground(lh.x, lh.y));
+    }
+
+    // No two buildings stand in each other, in either town (footprints as turned rectangles).
+    for (const char* id : {kabo::id, insulo::id}) {
+        struct Box { Vector2 c, u, v; float hu, hv; std::string model; };
+        std::vector<Box> boxes;
+        for (const auto& town : region.settlements())
+            if (town.id == id)
+                for (const auto& a : town.assets) {
+                    if (a.type != AssetType::House) continue;
+                    const auto* mesh = physics::MeshCollisionLibrary::get(a.model_path);
+                    if (!mesh) continue;
+                    const float yaw = a.rotation_y * DEG2RAD, cx = (mesh->source_min.x + mesh->source_max.x) * .5F, cz = (mesh->source_min.z + mesh->source_max.z) * .5F;
+                    boxes.push_back({{a.position.x + cx * std::cos(yaw) + cz * std::sin(yaw), a.position.z + cz * std::cos(yaw) - cx * std::sin(yaw)},
+                                     {std::cos(yaw), -std::sin(yaw)}, {std::sin(yaw), std::cos(yaw)}, a.size.x * .5F, a.size.z * .5F, a.model_path});
+                }
+        const auto apart = [](const Box& a, const Box& b) {
+            const Vector2 d{b.c.x - a.c.x, b.c.y - a.c.y};
+            for (const Vector2 axis : {a.u, a.v, b.u, b.v}) {
+                const auto reach = [&](const Box& k) { return k.hu * std::abs(k.u.x * axis.x + k.u.y * axis.y) + k.hv * std::abs(k.v.x * axis.x + k.v.y * axis.y); };
+                if (std::abs(d.x * axis.x + d.y * axis.y) >= reach(a) + reach(b) - .05F) return true;
+            }
+            return false;
+        };
+        for (std::size_t i = 0; i < boxes.size(); ++i)
+            for (std::size_t j = i + 1; j < boxes.size(); ++j)
+                check(apart(boxes[i], boxes[j]), std::string(id) + ": " + boxes[i].model.substr(boxes[i].model.rfind('/') + 1) + " in " + boxes[j].model.substr(boxes[j].model.rfind('/') + 1), boxes[i].c.x, boxes[i].c.y);
     }
 
     if (failures) {std::printf("%d failed\n", failures); return 1;}
