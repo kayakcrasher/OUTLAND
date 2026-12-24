@@ -64,7 +64,7 @@ Held (newest first; write each in docs/BUGS.md):
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
-| `claude/nice-ritchie-n34y3v` | Renderer.cpp split: run()'s sections into renderer_run/*.inc, mechanical, by tools/split_renderer.py (also: the CPU perf work, docs/engine-performance.md) | src/engine/render/Renderer.cpp, src/engine/render/renderer_run/, tools/split_renderer.py | 2026-12-24 |
+| `claude/nice-ritchie-n34y3v` | HELD, at the maintainer's word: Renderer.cpp split (run() into renderer_run/*.inc by tools/split_renderer.py), until the others' Renderer.cpp work is on main. Also on the branch: CPU perf work (docs/engine-performance.md) | src/engine/render/Renderer.cpp, src/engine/render/renderer_run/, tools/split_renderer.py, src/game/combat/CombatWorld.cpp, src/platform/Log.cpp, tools/bench.sh | 2026-12-24 |
 | `claude/funny-allen-n353ah` | Bug cleanup after 0.4.6: BUG-014 (Espera's entrance), BUG-020 (dev collision audit), closing BUG-018, and a playability sweep logging new bugs | docs/BUGS.md (new entries), src/dev/VerdaWorldKit.cpp + maps/verda_world.map (Espera's entrance only), Renderer.cpp (OUTLAND_COLLISION_AUDIT block only) | 2026-12-24 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
 
