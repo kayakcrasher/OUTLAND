@@ -57,6 +57,10 @@ The village contains ten homes,
 a general store, fish market,
 public house and boat shed.
 
+An Esperanto Orthodox church
+stands above the quay, at the
+lower end of the village street.
+
 Its harbour contains a stone
 quay, fishing jetty and facilities
 for local vessels.
@@ -95,6 +99,11 @@ of criminal activity themselves.
 
 Lumkabo retained its peaceful
 rural character.
+
+## Religion
+
+Lumkabo belongs to Verda's
+Esperanto Orthodox religious tradition.
 
 ## Related articles
 
