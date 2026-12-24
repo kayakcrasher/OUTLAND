@@ -37,9 +37,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-allen** since 2026-12-24 22:51 UTC: BUG-013 (cab interiors) from claude/funny-allen-n353ah, at the maintainer's word
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
