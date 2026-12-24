@@ -46,7 +46,7 @@ struct Vakero {
     int bot{-1};
     int ranch{-1};
     Role role{Role::Herd};
-    std::string name;         // "Rafael Garza"
+    std::string name;         // "Daniel Whitaker"
     std::string character;    // body
     bool female{false};
 };

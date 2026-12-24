@@ -125,6 +125,13 @@ int main() {
     // (A building with its name in its model - Market Street's shops, the Fiŝmerkato - takes no board.)
     for (const auto& place : island.places)
         working += place.indoor && place.kind != life::PlaceKind::Home && place.kind != life::PlaceKind::Square && !own_sign(place, region);
+#ifdef OUTLAND_BANKA
+    // (All but the bank, whose name is built into its portico.)
+    int banks = 0;
+    for (const auto& place : island.places) banks += place.building_id == "creator_city_glass_dark_tower_kit1";
+    check(banks == 1, "one bank");
+    working -= banks;
+#endif
     check(kinds[SignKind::Shopfront] == working, "a shopfront per workplace: " + std::to_string(kinds[SignKind::Shopfront]) + "/" + std::to_string(working));
     std::set<std::string> shop_names;
     int corners = 0;

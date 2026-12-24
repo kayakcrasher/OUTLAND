@@ -2,6 +2,9 @@
 #include "outland/game/streetscape/Street.hpp"
 #endif
 #include "outland/world/physics/WorldCollision.hpp"
+#ifdef OUTLAND_BANKA
+#include "outland/game/banka/Bank.hpp"
+#endif
 #include "outland/world/Policio.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/Highways.hpp"
@@ -542,8 +545,12 @@ bool WorldCollision::blocked_impl(
             // Trees, posts, props and cars are only as tall as they are, and stand where they
             // stand: a car under a bridge is not in the way of one on it, nor the other way about.
             // (Someone on foot who drops onto a car would sink into it: only well clear counts.)
+            float under=0;
+#ifdef OUTLAND_BANKA
+            if(asset.model_path==game::banka::bank) under=game::banka::depth;   // (its vault is below its foot)
+#endif
             if((vehicle || feet_y) && asset.size.y>0 &&
-               (low>asset.position.y+asset.size.y+(!vehicle && !asset.vehicle.definition.empty() ? 2.0F : .05F) || high<asset.position.y-.3F)) return false;
+               (low>asset.position.y+asset.size.y+(!vehicle && !asset.vehicle.definition.empty() ? 2.0F : .05F) || high<asset.position.y-under-.3F)) return false;
 #endif
 #ifdef OUTLAND_REPAIRS
             // Bound the otherwise infinitely tall post, prop and parked-car tests.
@@ -741,6 +748,9 @@ float WorldCollision::ground_height(
     const float step
 ) {
     float ground = terrain::TerrainHeight::sample(position.x, position.z);
+#ifdef OUTLAND_BANKA
+    float cellar=-1e9F;
+#endif
     // Under the Policio's headquarters the land is dug out for the basement: its floors hold you
     // (below), down to the range; the land's surface there is under the ground floor's slab.
     if (policio::in_cellar(position.x, position.z)) ground = policio::cellar_floor() - .5F;
@@ -776,10 +786,19 @@ float WorldCollision::ground_height(
         const float yaw = asset.rotation_y * DEG2RAD;
         float floor = 0;
         if (mesh->floor_below(dx * std::cos(yaw) - dz * std::sin(yaw), dx * std::sin(yaw) + dz * std::cos(yaw),
-                feet_y + step - asset.position.y, floor))
+                feet_y + step - asset.position.y, floor)) {
+#ifdef OUTLAND_BANKA
+            // The vault is sealed below the plaza. Never pull a street-level player down.
+            if(feet_y<asset.position.y-1 && floor<0 && asset.model_path==game::banka::bank)
+                cellar=asset.position.y+floor;
+#endif
             ground = std::max(ground, floor + asset.position.y);
+        }
         return false;
     });
+#ifdef OUTLAND_BANKA
+    if(cellar>-1e8F) return cellar;
+#endif
     return ground;
 }
 

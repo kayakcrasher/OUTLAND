@@ -144,6 +144,10 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
     const auto& towns = region.settlements();
     for (std::size_t i = 0; i < island.places.size(); ++i) {
         const auto& place = island.places[i];
+#ifdef OUTLAND_BANKA
+        // The bank's permanent name is built into its portico.
+        if(place.building_id=="creator_city_glass_dark_tower_kit1") continue;
+#endif
         if (place.kind == PlaceKind::Home || place.kind == PlaceKind::Square || place.kind == PlaceKind::Ballpark) continue;
 #ifdef OUTLAND_PARISH
         if(place.kind==PlaceKind::Church) {

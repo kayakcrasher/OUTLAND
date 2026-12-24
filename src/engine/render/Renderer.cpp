@@ -177,6 +177,9 @@
 #endif
 #include "outland/game/economy/SkyMansion.hpp"
 #include "outland/game/economy/SkyPenthouse.hpp"
+#ifdef OUTLAND_BANKA
+#include "outland/game/banka/Bank.hpp"
+#endif
 #include "outland/world/SkyTower.hpp"
 #include "outland/game/economy/Stash.hpp"
 #include "outland/world/ParkingGarage.hpp"
@@ -524,9 +527,13 @@ void draw_model_backed_world_assets(
                 if (asset.model_path.ends_with("fora-haveno/city/towboat.glb")) continue;   // (at her berth or out: game::towboat)
 #endif
 #ifdef OUTLAND_WATERFRONT
-                const auto display=game::waterfront::display_model(asset.model_path);
+                auto display=game::waterfront::display_model(asset.model_path);
 #else
-                const auto& display=asset.model_path;
+                auto display=asset.model_path;
+#endif
+#ifdef OUTLAND_BANKA
+                if(asset.model_path==game::banka::office)
+                    if(const char* skin=game::banka::office_model(asset.id)) display=skin;
 #endif
                 auto [found, added] = index.emplace(display, static_cast<int>(cache.paths.size()));
                 if (added) {
@@ -565,6 +572,19 @@ void draw_model_backed_world_assets(
                 if (distance_sq > max_distance_sq || distance_sq > std::max(min_reach_sq, item.reach_sq)) continue;
                 if (!view.sphere({item.position.x, item.centre_y, item.position.z}, item.radius)) continue;
                 const auto& path = cache.paths[static_cast<std::size_t>(item.model)];
+#ifdef OUTLAND_BANKA
+                if(path.path==game::banka::bank) {
+                    const auto* key=game::banka::model(dx*dx+dz*dz);
+                    if(auto* bank_model=get_world_asset_model(key,registry)) {
+                        auto origin=item.position;
+                        if(key==game::banka::full) origin.y-=game::banka::depth;
+                        DrawModelEx(*bank_model,origin,{0,1,0},item.yaw,{1,1,1},WHITE);
+                        ++world_draw_stats().models;
+                        world_draw_stats().meshes+=bank_model->meshCount;
+                        continue;
+                    }
+                }
+#endif
                 Model* model = nullptr;
 #ifdef OUTLAND_STELA
                 if (path.path==game::economy::Penthouse::model && game::stela::use_distant(skyline,dx*dx+dz*dz))
@@ -827,6 +847,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_DRIVEWAYS
         if (loaded) world::driveways::install(verda_region);
+#endif
+#ifdef OUTLAND_BANKA
+        if (loaded) TraceLog(LOG_INFO,"Banko de Verda: %d trees cleared from its front",game::banka::clear_front(verda_region));
 #endif
 #ifdef OUTLAND_ROKA
         if (loaded) {world::roka::install(verda_region);world::roka::install_park(verda_region);}
@@ -1486,6 +1509,9 @@ void Renderer::run() {
     // Kristala Turo (world::tower): its elevator between the lobby and the penthouse (a ride: the
     // screen dims, the floors count, the doors open on the other end), the penthouse for sale.
     world::tower::Site tower_site;
+#ifdef OUTLAND_BANKA
+    game::banka::Bank city_bank;
+#endif
     bool tower_here=false,was_in_suite=false,lift_up=false;
     float lift_ride=-1;
     constexpr float lift_time=2.4F;
@@ -4024,6 +4050,9 @@ void Renderer::run() {
                     services.assign_player_car(career.on_duty() ? career.state().patrol_car : std::string());
                     // Back from the dead: out of the hospital's front door.
                     penthouse.locate(verda_region);was_in_penthouse=false;
+#ifdef OUTLAND_BANKA
+                    city_bank.locate(verda_region);
+#endif
 #ifdef OUTLAND_STELA
                     stela_lift.close();
 #endif
@@ -4530,6 +4559,22 @@ void Renderer::run() {
                 else squad_revive.help(near);
             }
         }
+#ifdef OUTLAND_BANKA
+        const auto bank_role=career.on_duty() ? game::banka::Role::Police :
+            player_gang()>=0 ? game::banka::Role::Gang : game::banka::Role::Visitor;
+        const bool bank_available=game_mode==game::GameMode::Explore && !lan_match && city_bank.found() &&
+            player_health.alive() && !player_health.downed() && !mode_session.terminal();
+        if(!bank_available) city_bank.interrupt();
+        if(city_bank.riding()) {
+            input_system.cancel_controls();
+            Vector3 arrival{};
+            if(!pause_menu.is_open() && !map_screen.is_open() && city_bank.tick(dt,arrival)) {
+                player.position={arrival.x,arrival.y+1,arrival.z};
+                player.vertical_velocity=0;
+                player.yaw=city_bank.exit_yaw();
+            }
+        }
+#endif
         const input::PlayerInput& controls = input_system.player();
         // On the phone: USE answers it, then each line (the last hangs up).
         if(controls.interact && phone.on_call() && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
@@ -4581,6 +4626,27 @@ void Renderer::run() {
                 }
             }
         }
+#ifdef OUTLAND_BANKA
+        if(bank_available && controls.interact && !vehicles.driver() && !build_mode.active() && !inventory_open &&
+           !shop_open && !store_open && !map_screen.is_open() && !pause_menu.is_open()) {
+            const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
+            if(!city_bank.prompt(feet,bank_role).empty()) {
+                const auto result=city_bank.use(feet,bank_role);
+                input_system.cancel_controls();
+                if(!result.message.empty()) {
+                    interaction_message=result.message;
+                    if(result.reward) {
+                        auto& money=loot_session.economy().money;
+                        const auto amount=std::min<std::int64_t>(result.reward,1000000000-money);
+                        money+=amount;
+                        interaction_message+=" +"+std::to_string(amount)+" kr";
+                        loot_session.changed();
+                    }
+                    interaction_remaining=5;
+                }
+            }
+        }
+#endif
         vehicle_reconcile_timer+=dt;
         if(vehicle_reconcile_timer>=.5F){vehicle_dirty|=vehicles.reconcile(verda_region);vehicle_reconcile_timer=0;}
         const Vector3 shop_feet{player.position.x,player.position.y-1,player.position.z};
@@ -5444,6 +5510,15 @@ void Renderer::run() {
             bool here=store_mannequin>=0 || at_store_counter || nearby_shop || at_table || car_lot_desk(feet)>=0 || car_on_show(feet,show_lot)>=0 || lift_here || train_here || train_ride.riding() ||
                 vehicles.nearest(verda_region,feet)>=0 || loot_session.world().nearest(feet,2.8F)>=0 ||
                 (game::rules_for(game_mode).civilian_life && penthouse.inside(feet)) || home_here;
+#ifdef OUTLAND_BANKA
+            if(bank_available && !vehicles.driver()) {
+                auto hint=city_bank.prompt(feet,bank_role);
+                if(!hint.empty()) {
+                    here=true;
+                    store_prompt=(touch_ui ? "USE - " : "E - ")+hint;
+                }
+            }
+#endif
             const bool at_stash=stash && game::rules_for(game_mode).civilian_life && !vehicles.driver() && !game::economy::Stash::taken(loot_session.economy()) &&
                 std::hypot(feet.x-stash->at.x,feet.z-stash->at.z)<1.8F && std::abs(feet.y-stash->at.y)<1.5F;
             if(at_stash) {here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Take the holdall" : "E - Take the holdall";}
@@ -11269,7 +11344,13 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
+#ifdef OUTLAND_BANKA
+        auto sky=world::sky::sky_at(hour);
+        // Indoors at the bank the lights are on after dark.
+        if(const float indoors=city_bank.lit(camera.position)*sky.lamps;indoors>0) sky.ambient=ColorLerp(sky.ambient,Color{255,240,214,255},indoors);
+#else
         const auto sky=world::sky::sky_at(hour);
+#endif
         last_daylight=sky.daylight;
         {
             std::size_t assets=0;
@@ -13044,6 +13125,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_SKYLINE
         tower_glow.draw(camera.position,view,sky,draw_reach,[&](const std::string& path){return get_world_asset_model(path,character_registry);});
+#endif
+#ifdef OUTLAND_BANKA
+        if(game_mode==game::GameMode::Explore) city_bank.light_sign(camera.position,sky.lamps);
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
@@ -15452,6 +15536,10 @@ void Renderer::run() {
             }
             map_screen.draw(verda_region,view,settings,screen_width,screen_height);
         }
+#ifdef OUTLAND_BANKA
+        if(bank_available && !map_screen.is_open() && !pause_menu.is_open() && !inventory_open)
+            city_bank.draw(screen_width,screen_height);
+#endif
         // Mouse look waits for a click in the browser (pointer lock needs one).
         if(mouse_wanted && !mouse_captured && !pause_menu.is_open() && game_mode!=game::GameMode::Home) {
             const char* line="CLICK TO PLAY  -  the mouse looks around, ESC for the menu";
