@@ -37,3 +37,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** BUG-031 then BUG-030: what is drawn and what is solid agree at the truck depot and Porto Luma's quay
 
 **Files:** src/world/physics/MeshCollision.cpp (the redirects in get), src/engine/render/Renderer.cpp (drawn_model_path), docs/BUGS.md
+
+### 2026-12-24 21:45 UTC: result
+
+BUG-030 fixed (quay apron now collides as the drawn quay; test fails without the fix) and BUG-031 closed as an audit miss (depot swap via transporto::display; now in drawn_model_path) on claude/funny-allen-n353ah at d47bbdf. Collision audit: 0 mismatches in 892 models. 199/199 tests. Branch holds BUG-014, 020, 030, 031, main merged in; not on main. BUG-018 still waits for Codex's shop fronts (none on codex/* yet).
