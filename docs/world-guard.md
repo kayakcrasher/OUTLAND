@@ -12,7 +12,7 @@ Implemented. No option: tests only, nothing in the game.
 | Test | Checks |
 | --- | --- |
 | `outland_installed_road_audit_tests` | The road audit (`outland_road_audit_tests`) on the finished island: a hatchback, a truck and a big rig can move off anywhere on every lane, no road stops just short of another, no stretch of road is cut off, and every bridge laid with its town has its deck under its road. |
-| `outland_world_guard_tests` | No building floats, is buried, or is run into another. |
+| `outland_world_guard_tests` | No building floats, is buried, is run into another, or has a tree through it. |
 
 Each was shown to fail on a planted fault: a house lifted 2 m, one sunk 4 m, two houses overlapping, and
 the bridge set 30 m back.
