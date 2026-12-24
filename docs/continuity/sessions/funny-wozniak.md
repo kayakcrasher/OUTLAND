@@ -1,0 +1,15 @@
+# funny-wozniak
+
+This session's own log (tools/team_board.py checkin and report): what it set out to do, and what came of it. Newest last.
+
+### 2026-12-24 20:47 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-009: every shop's worker behind a counter you walk up to; code done, running all tests
+
+**Files:** src/game/counters/, Furnishing.cpp (pub bar), Renderer.cpp (7 lines in furnish_island), ForaHaveno.cpp (1 line), tests, docs/counters-handoff.md, docs/BUGS.md (BUG-009)
+
+### 2026-12-24 20:49 UTC: result
+
+BUG-009 done at 218d4b4c on claude/funny-wozniak-q3e1ee, pushed, NOT merged. 200 of 200 tests; the release build (OUTLAND_DEV_TOOLS=OFF, Linux) builds. All 89 shops checked on the finished island: 78 serve at an inside counter, 11 quay terraces at a window. Looked at in the running game: Espera Strando's pub (the reported one), a kit shop, a kit pub, a clinic, a country shed, Fora's boat shed. Not tried on a phone.
