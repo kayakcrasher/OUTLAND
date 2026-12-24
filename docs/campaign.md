@@ -35,6 +35,10 @@ career is laid out for them.
 Built without `OUTLAND_FORA_HAVENO`, the same opening plays on Porto Luma's quay, with the pickup but
 no house (the words still name Fora Haveno: it is a build for testing, not one to release).
 
+### The first mission
+Once the house is taken, the skipper has a favour to ask: *La longa vojo*, six boxes of fish to the shop in Fajrejo.
+It can be turned down or left for later. See [long-road.md](long-road.md).
+
 ### Ron and Dario
 **Ron** and **Dario** are brothers, and are who they always were: Ron a working-class *Esperantisto* in
 **Okcidenta Verda**, no friend of the gangs and sad about his brother; Dario the head of **La Verda

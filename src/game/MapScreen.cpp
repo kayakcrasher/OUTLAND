@@ -301,6 +301,15 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
                         else stroke(road, style.fill, style.fill_color);
                     }
     }
+    // The way to go, over the roads it follows.
+    for (const bool casing : {true, false})
+        for (std::size_t i = 0; i + 1 < view.road.size(); ++i) {
+            const Vector2 a = to_map(area, view.road[i].x, view.road[i].z), b = to_map(area, view.road[i + 1].x, view.road[i + 1].z);
+            const float width = (casing ? 7.0F : 4.0F) * s;
+            const Color color = casing ? Color{40, 28, 8, 255} : Color{255, 206, 84, 255};
+            DrawLineEx(a, b, width, color);
+            DrawCircleV(b, width * .5F, color);
+        }
     // The gang map: each turf washed in its holder's colour, its name and what hold is left.
     const auto pixels = [&](float metres) { return metres / (2 * extent) * area.width; };
     if (view.gang_map) {

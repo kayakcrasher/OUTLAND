@@ -41,6 +41,7 @@ std::string serialise(const CampaignState& s) {
     }
     out << "races=" << s.races << "," << s.race_wins << "\n";
     if (s.street > 0) out << "street=" << s.street << "\n";
+    if (s.road > 0) out << "road=" << s.road << "," << s.road_boxes << "\n";
     if (!s.goals.empty()) {
         out << "goals=";
         for (std::size_t i = 0; i < s.goals.size(); ++i) out << (i ? "," : "") << s.goals[i];
@@ -93,6 +94,9 @@ bool parse(const std::string& text, CampaignState& s) {
             }
         } else if (key == "street") {
             s.street = std::clamp(std::atoi(value.c_str()), 0, 100000);
+        } else if (key == "road") {
+            int step = 0, boxes = 0;
+            if (std::sscanf(value.c_str(), "%d,%d", &step, &boxes) == 2) { s.road = std::clamp(step, 0, 5); s.road_boxes = std::clamp(boxes, 1, 6); }
         } else if (key == "races") {
             int r = 0, w = 0;
             if (std::sscanf(value.c_str(), "%d,%d", &r, &w) == 2 && r >= 0 && w >= 0 && w <= r) { s.races = r; s.race_wins = w; }
@@ -157,7 +161,7 @@ const std::vector<Line>& Story::waking_lines() {
                   "And take my pickup, it's out front. That's a loan, mind."},
         {skipper, "One dirt road goes out over the highlands, and the rest of Verda's at the end of it. Towns, work, trouble. "
                   "Nobody out there knows who you were. You can be who you like."},
-        {skipper, "Get some sleep, or go and find out. I'll mark the house on your map, and USE does the rest. Bonvenon hejmen, {name}. Welcome home."},
+        {skipper, "Get some sleep, or go and find out. I'll mark the house on your map, and USE does the rest. Or ask me, if you'd sooner have something to do. Bonvenon hejmen, {name}. Welcome home."},
     };
     return lines;
 }
@@ -342,6 +346,15 @@ bool Story::say(const std::vector<Line>& lines, bool then_drive_home) {
     who_ = Who::Ron;
     offering_ = false;
     then_home_ = then_drive_home;
+    telling_ = asks_ = false;
+    return true;
+}
+
+bool Story::tell(const std::vector<Line>& lines, Who who, bool asks) {
+    if (!say(lines)) return false;
+    who_ = who;
+    telling_ = true;
+    asks_ = asks;
     return true;
 }
 
@@ -358,6 +371,7 @@ void Story::start(Stage stage) {
     line_ = special_ = -1;
     ride_ = 0;
     lines_.clear();
+    telling_ = asks_ = told_ = false;
     then_home_ = homeward_ = offering_ = false;
     teleport_ = home_given_ = lodging_given_ = changed_ = false;
 }
@@ -384,6 +398,7 @@ bool Story::talk(Who who) {
         if (++special_ >= static_cast<int>(lines_.size())) {
             special_ = -1;
             lines_.clear();
+            if (telling_) { told_ = true; telling_ = asks_ = false; }
             if (then_home_) { then_home_ = false; drive_home(); }
             if (offering_) {
                 offering_ = false;
@@ -424,7 +439,7 @@ void Story::hush() {
     if (stage_ != Stage::Free) return;
     special_ = -1;
     lines_.clear();
-    then_home_ = offering_ = false;
+    then_home_ = offering_ = telling_ = asks_ = false;
     line_ = -1;
 }
 

@@ -293,6 +293,11 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         if (Vector3Length(facing) < .5F) continue;
         // (A marker place - or Picolando's front room, a marker's grown to the room: the same sign.)
         const bool marker = (place.building_size.x <= 3.01F && place.building_size.z <= 3.01F) || (place.kind == PlaceKind::Pub && near_model("civic/pizzeria.glb"));
+        const bool country_store = place.kind == PlaceKind::Shop && std::any_of(towns.begin(), towns.end(), [&](const auto& town) {
+            return std::any_of(town.assets.begin(), town.assets.end(), [&](const auto& asset) {
+                return asset.model_path.ends_with("country/general_store.glb") && flat(asset.position, place.door) < 10;
+            });
+        });
         Vector3 wall;
         if (procedural(region, place.building_id)) {
             // Procedural houses stand on the terrain at their centre; the front wall's outer face is
@@ -308,6 +313,9 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
             // stands above it, on the ledge at 5.6 m.
             if (place.sealed && near_model("towers/glass_blue_tower.glb")) lift = text.subtitle.empty() ? 6.2F : 6.45F;
 #endif
+            // The country store has a board for its name, up on its false front: any lower and the porch
+            // roof hides it.
+            if (country_store) lift = 4.5F;
             wall = facade(region, place, facing, base + lift);
         }
 #ifdef OUTLAND_FORA_HAVENO
@@ -412,7 +420,8 @@ void shopfronts(const world::VerdaRegion& region, const life::Island& island, Si
         }
         if (parliament) sign.max_width = 20;
         if (hanging) sign.max_width = place.kind == PlaceKind::Police ? 12.0F : 3.2F;   // (the fascia's length; else the canopy's mouth, between its posts)
-        const float title = place.sealed ? .8F : parliament ? .9F : .5F;
+        if (country_store) sign.max_width = 7;
+        const float title = place.sealed ? .8F : parliament ? .9F : country_store ? .62F : .5F;
         sign.front.push_back({text.title, title});
         if (!text.subtitle.empty() && !parliament) sign.front.push_back({text.subtitle, title * .45F});   // (the entablature takes one line)
         // Government buildings fly the flag from a staff beside the sign.

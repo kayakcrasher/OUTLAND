@@ -28,7 +28,7 @@ enum class Stage : std::uint8_t {
     Free,       // the game is the player's
 };
 // Who the player is talking to.
-enum class Who : std::uint8_t { Skipper, Ron };
+enum class Who : std::uint8_t { Skipper, Ron, Shopkeeper };
 
 // The road the player takes, as Ron sees it.
 enum class Path : std::uint8_t { None, Trucker, Cop, Gang };
@@ -61,6 +61,7 @@ struct CampaignState {
     int races{0}, race_wins{0};       // street races on the ring (game::racing)
     std::vector<std::string> goals;   // the chapters' goals met, and the chapters closed (game::campaign::Chapters)
     int street{0};                    // street events seen through (game::street::StreetEvents)
+    int road{0}, road_boxes{6};       // the first mission: its step, and the boxes left (game::campaign::LongRoad)
 };
 std::string serialise(const CampaignState& state);
 bool parse(const std::string& text, CampaignState& state);
@@ -157,6 +158,11 @@ public:
     // the story's own talk is on.
     bool say(const std::vector<Line>& lines, bool then_drive_home = false);
     [[nodiscard]] bool saying() const { return special_ >= 0; }
+    // The same from somebody else, heard to its end (take_told: once), or with a favour `asked` at its
+    // last line, where USE is a yes and walking off a no.
+    bool tell(const std::vector<Line>& lines, Who who, bool asks = false);
+    [[nodiscard]] bool asked() const { return asks_ && special_ >= 0 && special_ + 1 == static_cast<int>(lines_.size()); }
+    bool take_told() { const bool t = told_; told_ = false; return t; }
     // Ron drives the player home (a fade): from the prison gate.
     void drive_home();
     [[nodiscard]] bool driving_home() const { return homeward_; }
@@ -169,6 +175,7 @@ private:
     int line_{-1};
     std::vector<Line> lines_;          // the talk out of turn
     int special_{-1};
+    bool telling_{false}, asks_{false}, told_{false};
     bool then_home_{false}, homeward_{false};
     bool guest_{false}, lodger_{false}, offering_{false}, lodging_given_{false};
     Who who_{Who::Skipper};

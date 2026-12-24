@@ -213,6 +213,7 @@ add_library(
     src/game/pizza/Picolando.cpp
     src/game/campaign/Campaign.cpp
     src/game/campaign/ArrivalUI.cpp
+    src/game/campaign/LongRoad.cpp
     src/game/campaign/Chapters.cpp
     src/game/campaign/Life.cpp
     src/game/royale/SupplyDrops.cpp
@@ -1580,6 +1581,10 @@ if(OUTLAND_BUILD_TESTS)
     target_include_directories(outland_campaign_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_campaign_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_campaign_tests COMMAND outland_campaign_tests)
+    add_executable(outland_long_road_tests tests/unit/campaign/test_long_road.cpp src/game/campaign/LongRoad.cpp src/game/campaign/Campaign.cpp)
+    target_include_directories(outland_long_road_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
+    target_compile_options(outland_long_road_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME outland_long_road_tests COMMAND outland_long_road_tests)
     add_executable(outland_roadhouse_tests tests/unit/life/test_roadhouse.cpp src/game/life/Roadhouse.cpp)
     target_include_directories(outland_roadhouse_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_roadhouse_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
