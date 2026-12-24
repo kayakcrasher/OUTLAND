@@ -63,13 +63,13 @@ activities.
 
 Its motto is Neniam Cedi (Never Yield).
 
-Uncle Dario is a prominent figure in
+Dario is a prominent figure in
 the modern organization.
 
 ## Campaign reconciliation
 
 A possible campaign ending involves
-reconciliation between Uncle Dario
+reconciliation between Dario
 and Ĉefo Marko Forta.
 
 The criminal organization is dissolved
@@ -84,7 +84,7 @@ established historical event.
 - [[The Five Brotherhoods|Five-Brotherhoods]]
 - [[La Malfacilaj Jaroj|La-Malfacilaj-Jaroj]]
 - [[La Plumbaj Jaroj|La-Plumbaj-Jaroj]]
-- [[Uncle Dario|Uncle-Dario]]
+- [[Dario|Uncle-Dario]]
 - [[Ĉefo Marko Forta|Marko-Forta]]
 
 - [[La Ora Ankro|La-Ora-Ankro]]

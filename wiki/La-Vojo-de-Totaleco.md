@@ -68,7 +68,7 @@ La Verda Mano is the only criminal brotherhood offered a path to institutional p
 
 Ĉefo Marko Forta's father was a member of La Verda Mano and wore its green hand upon his chest. His death at the hands of rival gangsters shaped Marko's lifelong determination to end gang violence.
 
-Through an agreement between Ĉefo and Uncle Dario, La Verda Mano may abandon its criminal existence and become La Verda Mano Kultura Societo.
+Through an agreement between Ĉefo and Dario, La Verda Mano may abandon its criminal existence and become La Verda Mano Kultura Societo.
 
 Its members receive conditional pardons for their previous crimes in exchange for permanently abandoning criminal activity.
 

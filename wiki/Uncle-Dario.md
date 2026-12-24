@@ -1,8 +1,15 @@
-# Uncle Dario
+# Dario
 
-Uncle Dario is a prominent member
+Dario is a prominent member
 of La Verda Mano and a central
 character in OUTLAND.
+
+He is the brother of Ron, a
+working-class Esperantist of
+[[Okcidenta Verda|Okcidenta-Verda]].
+
+The brothers are not relatives
+of the player.
 
 ## Early life
 

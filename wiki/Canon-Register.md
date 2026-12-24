@@ -449,17 +449,30 @@ neighborhoods:
 - Orienta Verda
 - Industria Kvartalo
 
-Uncle Ron resides in Okcidenta Verda.
+Ron resides in Okcidenta Verda.
 
-Uncle Dario operates from La Verda
+Dario operates from La Verda
 Mano's bar in Urbocentro.
 
-The personal residences of Uncle Dario
+The personal residences of Dario
 and Ĉefo Marko Forta remain unestablished.
 
 Neighborhood histories and further
 notable residents remain open for
 future development.
+
+## The player, Ron and Dario
+
+- The player is a Verdan returning home.
+- Their ship was lost off Verda. The towboat
+  of Fora Haveno found them, without their memory.
+- The player chooses their own name and appearance.
+- Ron and Dario are brothers.
+- Ron and Dario are not the player's uncles.
+- Verda exists independently of the player, who
+  decides where they belong within it.
+- The skipper's name, the lost ship and the
+  player's earlier life remain undefined.
 
 ## National security institutions
 

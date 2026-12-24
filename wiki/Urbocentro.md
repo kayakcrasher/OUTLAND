@@ -17,7 +17,7 @@ buildings.
 
 ## Notable people
 
-Uncle Dario operates from La Verda
+Dario operates from La Verda
 Mano's downtown bar.
 
 His personal residence remains
@@ -26,6 +26,6 @@ unestablished.
 ## See also
 
 - [[Verda City|Verda-City]]
-- [[Uncle Dario|Uncle-Dario]]
+- [[Dario|Uncle-Dario]]
 - [[La Verda Mano|La-Verda-Mano]]
 - [[Vestajejo Verda|Vestajejo-Verda]]

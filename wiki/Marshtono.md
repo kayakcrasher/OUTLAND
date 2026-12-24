@@ -87,8 +87,9 @@ developed into modern infrastructure.
 
 ## Town layout
 
-Marŝtono contains 24 island houses,
-a central square, a general store,
+Marŝtono contains 46 homes, island
+houses and terraced rows, with a
+central square, a general store,
 a public house and a fish market.
 
 Its principal street connects

@@ -167,6 +167,17 @@ Leaving Fora Haveno is often
 a means of securing a future
 within it.
 
+## The start of the campaign
+
+The [[Campaign]] begins on the town's quay.
+
+The towboat finds the player after their
+ship is lost off Verda, and her skipper
+lends them an empty house up the hill
+and a pickup.
+
+The skipper's name remains unrecorded.
+
 ## Homesteading and regional development
 
 The wider settlement of the Highlands

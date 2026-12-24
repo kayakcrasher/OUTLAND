@@ -10,15 +10,14 @@ and Industria Kvartalo.
 
 ## Notable residents
 
-Uncle Ron resides in Okcidenta Verda.
+Ron resides in Okcidenta Verda.
 
-A working-class Esperantist and brother
-of Uncle Dario, Ron welcomes his nephew
-home to Verda at the beginning of
-the campaign.
+He is a working-class Esperantist
+and the brother of Dario.
 
-His house serves as the player's
-initial campaign residence.
+He offers his spare room to the player
+if they come to his door. The player
+may take it or not.
 
 ## Transportation
 
@@ -32,4 +31,4 @@ Both stations are served by La Levita.
 - [[Verda City|Verda-City]]
 - [[La Levita|La-Levita]]
 - [[Industria Kvartalo|Industria-Kvartalo]]
-- [[Uncle Dario|Uncle-Dario]]
+- [[Dario|Uncle-Dario]]
