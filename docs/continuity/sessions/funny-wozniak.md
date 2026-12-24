@@ -21,3 +21,5 @@ BUG-009 merged to main at 46b1eba8 (PR 31), at the maintainer's word. The merged
 ### 2026-12-24 21:18 UTC: result
 
 CI run 51666371622 (main at 46b1eba8, the shop counters): Android, Windows, Windows Dev and web all passed. Nobody has tried it on a phone yet.
+
+### 2026-12-24 21:18 UTC: checked out
