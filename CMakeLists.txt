@@ -959,6 +959,14 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# The team board's script (tools/team_board.py): every command on a copy of a board, offline.
+if(OUTLAND_BUILD_TESTS)
+    find_program(OUTLAND_PYTHON3 python3)
+    if(OUTLAND_PYTHON3)
+        add_test(NAME outland_team_board_tests COMMAND ${OUTLAND_PYTHON3} ${PROJECT_SOURCE_DIR}/tests/tools/test_team_board.py)
+    endif()
+endif()
+
 # The island's natural coast: capes, headlands, coves and islets where it was an egg (docs/coast.md).
 option(OUTLAND_COAST "A natural coastline round the south of the island" ON)
 if(OUTLAND_COAST)

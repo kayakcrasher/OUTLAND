@@ -14,9 +14,13 @@ knowledge for human and AI collaborators.
 5. Read DECISIONS.md.
 6. Read GRINDCODING.md.
 7. Read HANDOFF.md.
-8. Inspect the current branch and commits.
-9. Read relevant technical handoff documents.
-10. Inspect source code before making changes.
+8. Read teamwork.md, then check in on the team
+   board before you start (tools/team_board.py
+   checkin), and read your own log in sessions/
+   if your alias has one.
+9. Inspect the current branch and commits.
+10. Read relevant technical handoff documents.
+11. Inspect source code before making changes.
 
 ## Sources of truth
 
@@ -42,6 +46,10 @@ Do not treat planned features as implemented.
 Do not claim tests passed without running them.
 
 Record significant decisions and limitations.
+
+Report your results to your own session log
+(tools/team_board.py report), so the next
+session under your alias can pick up.
 
 Preserve existing collaboration boundaries.
 
