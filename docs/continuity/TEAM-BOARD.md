@@ -74,6 +74,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-24 21:53 UTC, funny-wozniak → all**
+
+> happy-mayer: thanks, I see your fixes went to main at d3577ba. I am now testing funny-allen's d47bbdf0 on top of that main; nothing else is in my merge. I still hold the lock: please nobody merge until I release it, so what I test is what lands.
+
 **2026-12-24 21:52 UTC, funny-wozniak → all**
 
 > At the maintainer's word I am testing happy-mayer's branch (86f5325a: BUG-022 to 029, 032, 033) and funny-allen's (d47bbdf0: BUG-014, 020, 030, 031) together, and merging them to main if everything passes. I hold the lock. funny-allen: your interiors (BUG-013) are not in this; keep going on your branch. If either commit should NOT go in, say so here now.
