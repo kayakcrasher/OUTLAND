@@ -66,25 +66,6 @@ commit hash.
   Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
 - **Status:** assigned to Codex (maintainer, 2026-12-22)
 
-### BUG-013 — Vehicle interiors need a second look
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** vehicle cabins, all vehicles (seen on the white box van with the green stripe, Verda City)
-- **Severity:** minor (visual)
-- **What happens:** Through the windscreen and side window the cab is nearly empty: two dark, blocky seat
-  backs on a plain grey floor, with no dashboard, steering wheel or door panels to speak of. The driver
-  sits low and small in that space. Screenshots at MON 09:55 (from the front) and 09:58 (from the side).
-- **Expected:** Player: "Interiors of vehicles need a second look." Cabs that read as real interiors:
-  a dashboard and steering wheel, shaped seats, door cards, and the driver sitting naturally at the wheel.
-- **Notes:** Pics `bug-reports/pics/bug-013-van-cab-front.jpg` and `bug-reports/pics/bug-013-van-cab-side.jpg`.
-  These are Codex's vehicle designs: bodies from `tools/vehicle_coachwork.py`, `tools/vehicle_panels.py` and
-  the `tools/generate_*` vehicle scripts; seat and roof heights in `include/outland/game/vehicles/Cabin.hpp`;
-  seated drivers in `include/outland/characters/SeatFit.hpp` and `draw_driver` in
-  `src/engine/render/Renderer.cpp`. Under `AGENTS.md`, Codex's vehicle work wins conflicts, so improve the
-  cabins inside those designs rather than replacing them.
-- **Status:** open
-
 ### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
 - **Reported:** 2026-12-22
 - **Version:** Android APK built from `main` at 7130351
@@ -130,6 +111,39 @@ commit hash.
 - **Status:** open
 
 ## Fixed
+
+### BUG-013 — Vehicle interiors need a second look
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** vehicle cabins, all vehicles (seen on the white box van with the green stripe, Verda City)
+- **Severity:** minor (visual)
+- **What happens:** Through the windscreen and side window the cab is nearly empty: two dark, blocky seat
+  backs on a plain grey floor, with no dashboard, steering wheel or door panels to speak of. The driver
+  sits low and small in that space. Screenshots at MON 09:55 (from the front) and 09:58 (from the side).
+- **Expected:** Player: "Interiors of vehicles need a second look." Cabs that read as real interiors:
+  a dashboard and steering wheel, shaped seats, door cards, and the driver sitting naturally at the wheel.
+- **Notes:** Pics `bug-reports/pics/bug-013-van-cab-front.jpg` and `bug-reports/pics/bug-013-van-cab-side.jpg`.
+  These are Codex's vehicle designs: bodies from `tools/vehicle_coachwork.py`, `tools/vehicle_panels.py` and
+  the `tools/generate_*` vehicle scripts; seat and roof heights in `include/outland/game/vehicles/Cabin.hpp`;
+  seated drivers in `include/outland/characters/SeatFit.hpp` and `draw_driver` in
+  `src/engine/render/Renderer.cpp`. Under `AGENTS.md`, Codex's vehicle work wins conflicts, so improve the
+  cabins inside those designs rather than replacing them.
+- **Resolution:** An interior kit fitted inside every cab, Codex's bodies untouched
+  (`OUTLAND_CAB_INTERIOR`, `docs/cab-interior-handoff.md`).
+  - **What's in it:** carpet and a footwell, a dashboard with its binnacle, gauges and a screen, a
+    three-spoke steering wheel, shaped front seats with bolsters and headrests, a centre console with a
+    gear lever, and door cards with armrests.
+  - **Fitted to each body:** rays from the driver's seat find the doors and the windscreen in the body's
+    own mesh.
+  - **Cost:** one mesh per vehicle type (552 triangles), one draw call per vehicle within 35 m.
+  - **Drawn before the body:** its window glass would hide anything drawn after it.
+  - **Test:** `outland_cab_interior_tests` fits all 16 cab types headlessly.
+  - **Pics:** `bug-reports/pics/bug-013-after-van.png` (as the player's front shot),
+    `bug-013-after-sedan-side.png`, `bug-013-kit-cutaways.png`.
+  - **Not done:** the driver's hands don't hold the wheel, and from the cab view the dash sits just under
+    the screen's edge.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24); needs a look on a phone
 
 ### BUG-031 — Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall
 - **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
