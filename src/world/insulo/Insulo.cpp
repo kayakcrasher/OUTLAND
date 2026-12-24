@@ -94,7 +94,9 @@ Report install(VerdaRegion& region) {
         if (b.put(verdan + "insula_domo_" + colours[house++ % 8] + ".glb", p.x, p.y, yaw, town, AssetType::House))
             b.use(BuildingPurpose::Home, p.x, p.y, yaw, town, {0, .75F, -4.6F});
         // (A tree in the back garden.)
-        b.tree(p.x + back.x * 14, p.y + back.y * 14, garden[planted++ % 4], 7.5F + static_cast<float>(planted % 3));
+        const TreeKind kind = garden[planted % 4];
+        const float height = 7.5F + static_cast<float>(++planted % 3);
+        b.tree(p.x + back.x * 14, p.y + back.y * 14, kind, height);
     };
     for (float s = 30; s <= 162; s += 22)
         for (const float side : {-1.0F, 1.0F}) home(beside(s, side, 15), facing(side), {n.x * side, n.y * side});
@@ -151,9 +153,11 @@ Report install(VerdaRegion& region) {
     // Street trees between the houses' fronts, and a ring of them round the square.
     for (float s = 41; s < 162; s += 44)
         for (const float side : {-1.0F, 1.0F}) {const Vector2 p = beside(s, side, 6.5F); b.tree(p.x, p.y, TreeKind::Street, 6.5F);}
+    // (On the diagonals between the two streets, in the square's four corners: clear of both roadways.)
     for (int k = 0; k < 8; ++k) {
-        const float a = (static_cast<float>(k) + .5F) * PI / 4, r = 21;
-        b.tree(mid.x + std::cos(a) * r, mid.y + std::sin(a) * r, k % 2 ? TreeKind::SpreadingOak : TreeKind::Oak, 9);
+        const float corner = (static_cast<float>(k / 2) + .5F) * PI / 2, r = k % 2 ? 26.0F : 20.0F;
+        const Vector2 dir{d.x * std::cos(corner) + n.x * std::sin(corner), d.y * std::cos(corner) + n.y * std::sin(corner)};
+        b.tree(mid.x + dir.x * r, mid.y + dir.y * r, k % 2 ? TreeKind::SpreadingOak : TreeKind::Oak, 9);
     }
 
     // The harbour: the stone quay, the jetty off it, boats along the wall.
@@ -181,12 +185,8 @@ Report install(VerdaRegion& region) {
             for (const auto& a : village.assets) {
                 if (a.type == AssetType::Tree) continue;
                 const float reach = std::max(a.size.x, a.size.z) * .5F + 6;
-                // (The model's footprint centre: put() shifted its origin off it.)
-                const float yaw = a.rotation_y * DEG2RAD;
-                const auto* mesh = physics::MeshCollisionLibrary::get(a.model_path);
-                const float cx = mesh ? (mesh->source_min.x + mesh->source_max.x) * .5F : 0, cz = mesh ? (mesh->source_min.z + mesh->source_max.z) * .5F : 0;
-                const Vector2 c{a.position.x + cx * std::cos(yaw) + cz * std::sin(yaw), a.position.z + cz * std::cos(yaw) - cx * std::sin(yaw)};
-                if (std::hypot(p.x - c.x, p.y - c.y) < reach) return false;
+                // (A model's position is its footprint's middle: the world centres it there.)
+                if (std::hypot(p.x - a.position.x, p.y - a.position.z) < reach) return false;
             }
             for (const auto& r : village.roads) {
                 const auto [dist, t] = to_segment({r.start.x, r.start.z}, {r.end.x, r.end.z}, p.x, p.y);

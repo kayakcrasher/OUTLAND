@@ -200,10 +200,9 @@ int main() {
             if (town.id == id)
                 for (const auto& a : town.assets) {
                     if (a.type != AssetType::House) continue;
-                    const auto* mesh = physics::MeshCollisionLibrary::get(a.model_path);
-                    if (!mesh) continue;
-                    const float yaw = a.rotation_y * DEG2RAD, cx = (mesh->source_min.x + mesh->source_max.x) * .5F, cz = (mesh->source_min.z + mesh->source_max.z) * .5F;
-                    boxes.push_back({{a.position.x + cx * std::cos(yaw) + cz * std::sin(yaw), a.position.z + cz * std::cos(yaw) - cx * std::sin(yaw)},
+                    // (A model's position is its footprint's middle: the world centres it there.)
+                    const float yaw = a.rotation_y * DEG2RAD;
+                    boxes.push_back({{a.position.x, a.position.z},
                                      {std::cos(yaw), -std::sin(yaw)}, {std::sin(yaw), std::cos(yaw)}, a.size.x * .5F, a.size.z * .5F, a.model_path});
                 }
         const auto apart = [](const Box& a, const Box& b) {
