@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | BUG-035: sinking through the towboat's deck when you walk on at the start of a new game | docs/BUGS.md; the towboat's collision/deck code (to be found) | 2026-12-25 01:17 |
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Free: waiting for the maintainer's next bug (BUG-035 is funny-wozniak's) | - | 2026-12-25 01:17 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | BUG-035: standing on the moored towboat's deck instead of sinking through it | the swimming check in Renderer.cpp, src/game/towboat/ if needed, a test, docs/BUGS.md (035 only) | 2026-12-25 00:49 |
 | happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves). No code until the maintainer answers the spec's open questions | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, small hooks in Renderer.cpp | 2026-12-24 22:55 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
