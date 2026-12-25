@@ -101,6 +101,36 @@ int main() {
         }
         check(in_the_way == 0, "no light in the way into a town square: " + std::to_string(in_the_way));
     }
+    // No yard fence inside a workshop shed, and no trailer's pickup parked in a woodshed.
+    {
+        int sheds = 0, inside = 0, trucks = 0, buried = 0;
+        for (const auto& town : region.settlements()) {
+            for (const auto& shed : town.assets) {
+                if (!shed.model_path.ends_with("/workshop_shed.glb")) continue;
+                ++sheds;
+                const float r = shed.rotation_y * DEG2RAD;
+                for (const auto& a : town.assets) {
+                    if (a.model_path.find("/Fences/") == std::string::npos) continue;
+                    const float dx = a.position.x - shed.position.x, dz = a.position.z - shed.position.z;
+                    const float along = std::abs(dx * std::cos(r) - dz * std::sin(r)), across = std::abs(dx * std::sin(r) + dz * std::cos(r));
+                    if (across < 4.8F && along - a.size.x * .5F < 5.95F) ++inside;
+                }
+            }
+            for (const auto& m : town.gameplay_markers) {
+                if (m.id.find("_altverdo_lot_") == std::string::npos) continue;
+                ++trucks;
+                const float r = m.rotation_y * DEG2RAD;
+                for (const auto& a : town.assets) {
+                    if (!a.model_path.ends_with("/woodpile.glb")) continue;
+                    // (The woodshed's long side lies along the trailer or across it: its longer half either way.)
+                    const float dx = a.position.x - m.position.x, dz = a.position.z - m.position.z;
+                    if (std::abs(dx * std::cos(r) - dz * std::sin(r)) < 1 + 1.9F && std::abs(dx * std::sin(r) + dz * std::cos(r)) < 2.2F + 1.9F) ++buried;
+                }
+            }
+        }
+        check(sheds == 2 && inside == 0, "no fence inside a workshop shed: " + std::to_string(inside) + " of " + std::to_string(sheds) + " sheds");
+        check(trucks == 3 && buried == 0, "no pickup parked in a woodshed: " + std::to_string(buried) + " of " + std::to_string(trucks));
+    }
     }
     check(count_assets(region) + static_cast<std::size_t>(report.cleared) == before + static_cast<std::size_t>(report.assets), "every piece is a world asset");
     world::VerdaRegion again(true);
