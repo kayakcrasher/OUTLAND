@@ -73,3 +73,11 @@ BUG-035 merged to main at e8775125 (PR 34), at the maintainer's word. 202 of 202
 CI run 51700481121 (main at e8775125, BUG-035): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
 
 ### 2026-12-25 01:33 UTC: checked out
+
+### 2026-12-25 03:12 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Weather: sun, overcast and rain, changing by itself (OUTLAND_WEATHER)
+
+**Files:** new: src/world/weather/, include/outland/world/weather/, tests/unit/weather/, docs/weather.md; hooks in the sky code, the lit shader's inputs, EnvironmentAudio and Renderer.cpp
