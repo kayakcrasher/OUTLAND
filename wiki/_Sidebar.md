@@ -94,12 +94,9 @@
 ### OUTLAND Development
 
 - [[Development]]
-- [[Campaign]]
-
----
-
-*Bonvenon al Verda!*
-
+- [[Engine Specifications|Engine-Specifications]]
+- [[How OUTLAND Is Made|How-OUTLAND-Is-Made]]
+- [[Notes for New Sessions|Notes-for-New-Sessions]]
 - [[Engine Architecture|Engine-Architecture]]
 - [[Rendering and Game Loop|Rendering-and-Game-Loop]]
 - [[World Architecture|World-Architecture]]
@@ -111,9 +108,14 @@
 - [[Game Modes|Game-Modes]]
 - [[Campaign Architecture|Campaign-Architecture]]
 - [[Documentation Standard|Documentation-Standard]]
+- [[Baseball Simulation|Baseball-Simulation]]
+- [[Campaign]]
+
+---
+
+*Bonvenon al Verda!*
 
 - [[History of Verda|History-of-Verda]]
-- [[Baseball Simulation|Baseball-Simulation]]
 
 - [[La Vojo de Totaleco]]
 

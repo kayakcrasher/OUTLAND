@@ -129,3 +129,31 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 PR 36 merged, main at 4fbec312: the fishing yards and nets, both on, and funny-allen's sweeps 1 and 2 (ff1e2037). 207 of 207 tests on the two together, release build starts. Not tried on a phone. CI is building.
 
 ### 2026-12-25 15:35 UTC: checked out
+
+### 2026-12-25 16:30 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-038 (fence through the Metiejo shed) and BUG-040 (pickup in a woodshed, Altverdo), at the maintainer's word; only reading until funny-allen's merge is in
+
+**Files:** src/dev/VerdaWorldKit.cpp (small), the matching lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md
+
+### 2026-12-25 16:36 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Fixing BUG-038 and BUG-040 now (main at 1bf35b3 is in my branch); also running all tests on that main with every default on
+
+**Files:** src/dev/VerdaWorldKit.cpp (small), 8 lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md
+
+### 2026-12-25 17:06 UTC: result
+
+BUG-038 and BUG-040 fixed on claude/funny-wozniak-q3e1ee at 30f769be (not on main). Eight pieces of the world changed and nothing else (compared the whole kit before and after). 210 of 210 tests on main 1bf35b3 with every default on, release build starts. Not tried on a phone.
+
+### 2026-12-25 17:55 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** LAN play for 8+ people, starting in different towns: reading and measuring what there is
+
+**Files:** none yet (reading src/net/, src/game/lan/, docs/lan-play.md)

@@ -43,7 +43,7 @@ and a format version.
 
 Example:
 
-    OUTLAND_CREATOR_MAP 7
+    OUTLAND_CREATOR_MAP 8
     GEOGRAPHY 1
 
 The geography flag identifies the
@@ -60,8 +60,8 @@ coastal layout configuration.
 | 7 | Building purposes |
 | 8 | Terrain edits |
 
-At the December 2026 source audit,
-the published world map uses V7.
+On 2026-12-25 the published world
+map uses V8.
 
 The current serializer writes V8
 and accepts versions 3 through 8.

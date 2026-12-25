@@ -11,8 +11,8 @@ world simulation, platform services and assets.
 | --- | --- |
 | src/engine | Core, rendering and audio |
 | src/game | Gameplay systems |
-| src/world | World simulation |
-| src/physics | Physics systems |
+| src/world | World simulation, including collision (src/world/physics) |
+| src/physics | Empty, reserved for later |
 | src/input | Input abstraction |
 | src/characters | Character systems |
 | src/creator | Creation tools |
@@ -77,6 +77,8 @@ The repository contains:
 - Integration tests
 - Platform tests
 - Shared test support
+
+Numbers and limits: [[Engine Specifications|Engine-Specifications]].
 
 ## Source References
 
