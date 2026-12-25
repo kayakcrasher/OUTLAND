@@ -79,3 +79,5 @@ Dev side of the wiki written: three new pages, sidebar and home page tidied, two
 ### 2026-12-25 16:36 UTC: result
 
 Dev side of the wiki on main at 4b968dc2, at the maintainer's word; the Public wiki workflow passed (run 51815513150). Docs only.
+
+### 2026-12-25 16:36 UTC: checked out

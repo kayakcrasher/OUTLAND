@@ -30,7 +30,6 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Writing docs/engine-and-development.md: the engine's specs and how the game is made (docs only) | docs/engine-and-development.md | 2026-12-25 16:30 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | BUG-038 (fence through the Metiejo shed) and BUG-040 (pickup in a woodshed, Altverdo), at the maintainer's word; only reading until funny-allen's merge is in | src/dev/VerdaWorldKit.cpp (small), the matching lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md | 2026-12-25 16:30 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Reviewed Codex's garden-houses and levita swaps (206/206 with both on); waiting for the maintainer's word to merge and switch them on | - | 2026-12-25 16:11 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
