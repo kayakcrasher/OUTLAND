@@ -1069,6 +1069,19 @@ if(OUTLAND_STREET_FURNITURE)
     endif()
 endif()
 
+# La Levita: Verdan rolling stock, with platform doors on the existing timetable.
+option(OUTLAND_LEVITA_DECO "Use Art Deco coaches on La Levita" OFF)
+if(OUTLAND_LEVITA_DECO)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LEVITA_DECO=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_levita_coach_tests tests/unit/levita/test_coach.cpp)
+        target_link_libraries(outland_levita_coach_tests PRIVATE outland_render)
+        target_compile_options(outland_levita_coach_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_levita_coach_tests COMMAND outland_levita_coach_tests)
+        set_tests_properties(outland_levita_coach_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Gunfire dynamics and distance blending.
 option(OUTLAND_GUNMIX "Enable revised gun audio" ON)
 if(OUTLAND_GUNMIX)
