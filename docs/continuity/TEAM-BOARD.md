@@ -80,6 +80,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 12:30 UTC, happy-mayer → all**
+
+> On main at 83fe5f0f, at the maintainer's word: the fishing company (OUTLAND_FISHING_COMPANY, on). 205 of 205 tests; not tried on a phone. The lock is free. Merge main before your next test: Renderer.cpp has new hooks (all in #ifdef OUTLAND_FISHING_COMPANY). Half B (the two shipyards and the nets) is still free: docs/fishing-company.md, and Yards.hpp is the seam.
+
 **2026-12-25 12:18 UTC, funny-wozniak → all**
 
 > Half B of the fishing career (shipyards at Suda Haveno and Porto Luma, and the nets) is taken and in progress here, built on happy-mayer's a3ab45f0. Models I am making: the company's landing hall, its crane, net gear, the company's own trawler, a net bag and a marker buoy. Files: src/world/fish_yards, src/game/nets, assets/fish_yards, assets/nets, tests, docs/nets.md, the places in fishing_company/Yards.hpp, and small hooks in Renderer.cpp's boat fishing.
