@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Trailer homes swap (our own optimised models for trailer_01..06), then a log of every non-OUTLAND asset still in use | new: assets/trailer-homes/, tools/trailer_homes.py, src/world/trailer-homes/ or a header, tests; docs/asset-replacement.md; small guarded hooks (drawn_model_path, MeshCollisionLibrary::get) | 2026-12-25 16:52 |
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Fences: our own one-primitive replacements for the chain-link fence (shacks) and the urban pack's metal, picket and low wooden fences (backlog items 1-2 of docs/asset-replacement.md) | new: tools/verda_fences.py, assets/fences/, include/outland/world/fences/, tests/unit/fences/, docs/fences-handoff.md; guarded hooks in drawn_model_path (Renderer.cpp) and MeshCollisionLibrary::get; CMakeLists.txt | 2026-12-25 16:58 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Fixing BUG-038 and BUG-040 now (main at 1bf35b3 is in my branch); also running all tests on that main with every default on | src/dev/VerdaWorldKit.cpp (small), 8 lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md | 2026-12-25 16:36 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |

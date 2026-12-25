@@ -161,3 +161,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-25 16:55 UTC: result
 
 Asset replacement backlog written (2dd0827): trailers turned out already replaced (Codex, OUTLAND_HOMESTEAD). Inventory of the built island after swaps: 10,301 placements of 325 models; third-party left: urban 1,762 placements, shacks 922, plus small sets; ours-but-heavy listed. Next item to build waits for the maintainer.
+
+### 2026-12-25 16:58 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Fences: our own one-primitive replacements for the chain-link fence (shacks) and the urban pack's metal, picket and low wooden fences (backlog items 1-2 of docs/asset-replacement.md)
+
+**Files:** new: tools/verda_fences.py, assets/fences/, include/outland/world/fences/, tests/unit/fences/, docs/fences-handoff.md; guarded hooks in drawn_model_path (Renderer.cpp) and MeshCollisionLibrary::get; CMakeLists.txt
