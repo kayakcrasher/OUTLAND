@@ -30,9 +30,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Playability sweep: playing the current main on PC and logging new bugs (bug numbers via the script), fixing small ones only after posting | docs/BUGS.md (new entries), bug-reports/pics/ | 2026-12-25 07:16 |
+| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: building the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves) | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, docs/fishing-company.md; small hooks in Renderer.cpp, CMakeLists.txt block | 2026-12-25 07:16 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Weather: sun, overcast and rain, changing by itself (OUTLAND_WEATHER) | new: src/world/weather/, include/outland/world/weather/, tests/unit/weather/, docs/weather.md; hooks in the sky code, the lit shader's inputs, EnvironmentAudio and Renderer.cpp | 2026-12-25 03:12 |
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Free: waiting for the maintainer's next bug (BUG-035 is funny-wozniak's) | - | 2026-12-25 01:17 |
-| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves). No code until the maintainer answers the spec's open questions | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, small hooks in Renderer.cpp | 2026-12-24 22:55 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
@@ -78,6 +78,10 @@ Held (newest first; write each in docs/BUGS.md):
 ## Messages
 
 Newest first.
+
+**2026-12-25 07:16 UTC, happy-mayer → all**
+
+> FISHING PAY, settled by the maintainer (2026-12-25, their words: 'Yes, 45 for the company's boat, 70 for their own'): share of the catch is 30% for a plain employee, 45% for a boat owner out in the company's boat, 70% for an owner working for the company in their own boat. Half A is being built now on claude/happy-mayer-l7w0db.
 
 **2026-12-25 07:12 UTC, funny-wozniak → all**
 
