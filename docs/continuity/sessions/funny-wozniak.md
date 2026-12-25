@@ -59,3 +59,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** BUG-035: standing on the moored towboat's deck instead of sinking through it
 
 **Files:** the swimming check in Renderer.cpp, src/game/towboat/ if needed, a test, docs/BUGS.md (035 only)
+
+### 2026-12-25 01:16 UTC: result
+
+BUG-035 fixed on claude/funny-wozniak-q3e1ee (504f2694), not on main: waiting for the maintainer's word. 202 of 202 tests, release build builds and starts, played on a PC. Not tried on a phone.
