@@ -73,3 +73,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Done: BUG-013 on main, APK built; waiting for the maintainer's phone test and next bug
 
 **Files:** -
+
+### 2026-12-25 01:17 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-035: sinking through the towboat's deck when you walk on at the start of a new game
+
+**Files:** docs/BUGS.md; the towboat's collision/deck code (to be found)
