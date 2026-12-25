@@ -1195,7 +1195,7 @@ if(OUTLAND_FISHING_COMPANY AND OUTLAND_WATERFRONT)
 endif()
 
 # The fishing company's yards at Suda Haveno and Porto Luma (docs/fish-yards.md).
-option(OUTLAND_FISH_YARDS "The fishing company's landing halls and cranes, and its own trawler" OFF)
+option(OUTLAND_FISH_YARDS "The fishing company's landing halls and cranes, and its own trawler" ON)
 if(OUTLAND_FISH_YARDS)
     set_property(SOURCE src/engine/render/Renderer.cpp src/game/vehicles/VehicleRenderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FISH_YARDS=1)
     target_sources(outland_render PRIVATE src/world/fish_yards/FishYards.cpp)
@@ -1212,7 +1212,7 @@ if(OUTLAND_FISH_YARDS)
 endif()
 
 # Net fishing: shoals on the sea, a net that hauls itself, a skill that grows (docs/nets.md).
-option(OUTLAND_NETS "Net fishing from a boat, and its levels" OFF)
+option(OUTLAND_NETS "Net fishing from a boat, and its levels" ON)
 if(OUTLAND_NETS)
     target_compile_definitions(outland_render PUBLIC OUTLAND_NETS=1)
     target_sources(outland_render PRIVATE src/game/nets/Nets.cpp src/game/nets/NetsDraw.cpp)

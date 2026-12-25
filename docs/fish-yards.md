@@ -1,6 +1,6 @@
 # The fishing company's yards
 
-Status: **built, behind `OUTLAND_FISH_YARDS`, off by default** until the maintainer switches it on.
+Status: **built (`OUTLAND_FISH_YARDS`, on by default since 2026-12-25).**
 The company itself is `docs/fishing-company.md`.
 
 | | Suda Haveno | Porto Luma |

@@ -1,6 +1,6 @@
 # Net fishing
 
-Status: **built, behind `OUTLAND_NETS`, off by default** until the maintainer switches it on. Half B of
+Status: **built (`OUTLAND_NETS`, on by default since 2026-12-25).** Half B of
 the fishing career (`docs/fishing-company.md` is half A; the yards are `docs/fish-yards.md`).
 
 The model is RuneScape's: one tap, then the character works by themselves, a skill grows, and the
