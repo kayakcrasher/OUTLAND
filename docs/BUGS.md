@@ -113,6 +113,20 @@ commit hash.
   (the fence meeting the shed's sides).
 - **Status:** open
 
+### BUG-040 — Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed
+- **Reported:** 2026-12-25 (Claude, playability sweep 2: every vehicle spawn on the built island)
+- **Version:** `main` at 4a4cdfe
+- **Platform:** all
+- **Area:** the Altverdo back road's trailer lots, (-1765.6, -1240.9): `vehicle_spawn_truck_altverdo_lot_9`
+- **Severity:** minor (looks wrong; the truck drives out freely)
+- **What happens:** The trailer's pickup spawns with its bed inside the lean-to woodshed beside it; the shed's roof
+  runs through the truck. Pic `bug-reports/pics/bug-040-pickup-in-woodshed.png`.
+- **Expected:** The truck parked clear of the shed.
+- **Notes:** `mountain_trailer` (`src/dev/VerdaWorldKit.cpp`) sets the car's spawn without claiming its spot, so
+  `creator_city_country_woodpile_kit11`, laid later, can land on it. Claiming the spot shifts the kit's later
+  spot-finding across the island, so fix it with a kit pass, mirrored into the map.
+- **Status:** open
+
 ## Fixed
 
 ### BUG-039 — Town squares: a street light stands in the mouth of every path into the square
