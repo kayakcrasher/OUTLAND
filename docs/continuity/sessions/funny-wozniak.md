@@ -165,3 +165,15 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** LAN stage 1, at the maintainer's word: 16 players, join or come back any time, nobody dropped while loading (BUG-041), each starts in a different town, a separate online character and save (OUTLAND_LAN_ONLINE, off)
 
 **Files:** src/net/, src/game/lan/, src/game/LanScreen.cpp, LootSave (an online profile), LAN hooks in Renderer.cpp, tests/integration/net/, docs/lan-play.md, CMakeLists.txt (one block)
+
+### 2026-12-25 19:15 UTC: result
+
+LAN stage 1 (OUTLAND_LAN_ONLINE, off by default) built on claude/funny-wozniak-q3e1ee with funny-allen: 12 players, join or come back any time in Explore, nobody dropped while loading (BUG-041), each in a town of their own, an online character with its own save, BUG-043 and BUG-044 fixed. Played on a PC with three real games and with one real game plus 11 stand-ins; not on phones or real Wi-Fi. Final full test run under way; not merged, waiting for the maintainer.
+
+### 2026-12-25 23:35 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** At the maintainer's word: LAN stage 1 switched ON and merged to main, after checking that everybody can drive and is seen in the right car (BUG-042)
+
+**Files:** src/net/, src/game/lan/, LAN hooks in Renderer.cpp, CMakeLists.txt (OUTLAND_LAN_ONLINE default), docs/lan-play.md, docs/BUGS.md
