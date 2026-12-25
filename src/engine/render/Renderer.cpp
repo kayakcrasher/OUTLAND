@@ -178,6 +178,9 @@
 #include "outland/game/MapScreen.hpp"
 #include "outland/game/PauseMenu.hpp"
 #include "outland/game/feel/Haptics.hpp"
+#ifdef OUTLAND_FISHING_COMPANY
+#include "outland/game/fishing_company/Company.hpp"
+#endif
 #include "outland/game/fishing/Fishing.hpp"
 #ifdef OUTLAND_WATERFRONT
 #include "outland/game/waterfront/Harbour.hpp"
@@ -1389,6 +1392,18 @@ void Renderer::run() {
     std::string aquarium_read="?";   // the save line the hunt was read from
     float aquarium_splash=0;         // the last netting's ripple, fading
     Vector3 aquarium_splash_at{};
+#ifdef OUTLAND_FISHING_COMPANY
+    // La Fiŝkompanio (docs/fishing-company.md): the work, kept beside the career; the bosses at its yards.
+    namespace fishers=game::fishing_company;
+    fishers::Company fisher;
+    std::string fisher_path,fisher_saved;
+    struct YardBoss { Vector3 at{}; float yaw{0}; bool placed{false}; };
+    std::array<YardBoss,fishers::yards.size()> yard_bosses{};
+    constexpr int yard_boss_bot=940010;
+    constexpr float yard_talk=2.6F;
+    int talk_yard=0;
+    bool hold_was_full=false;
+#endif
     constexpr int depot_boss_bot=930001;
     constexpr const char* depot_boss_name=game::career::depot_boss;
     // A STRIKE at the depot's gate: the player within this of it (in the cab or on the picket
@@ -2315,8 +2330,8 @@ void Renderer::run() {
     enum class GearScreen{None,Desk,Armory,GunMan,Talk,Confirm};
     // Talking to a gang's boss, Ivo or a station's front desk opens a short menu: what you can do
     // there, and leaving (a gang, the brotherhood, the force) only ever behind a second "yes".
-    enum class TalkWith{None,OwnBoss,GangBoss,Ivo,IvoJoin,Station};
-    enum class Pending{None,LeaveGang,LeaveBrotherhood,HandInBadge};
+    enum class TalkWith{None,OwnBoss,GangBoss,Ivo,IvoJoin,Station,Fisher};
+    enum class Pending{None,LeaveGang,LeaveBrotherhood,HandInBadge,LeaveCompany};
     TalkWith talk_with=TalkWith::None;
     Pending pending=Pending::None;
     int talk_crew=-1;                 // the boss's crew
@@ -2570,6 +2585,101 @@ void Renderer::run() {
             player.position=Vector3Add(ashore,{0,1,0});player.yaw=facing(ashore,skipper.at)*DEG2RAD;
         }
     };
+#ifdef OUTLAND_FISHING_COMPANY
+    // ---- La Fiŝkompanio: the boat it lends, and the boats lying at a yard with something in them.
+    const auto company_boat=[&]{return fisher.boat().vehicle.empty() ? nullptr : vehicles.asset(verda_region,fisher.boat().vehicle);};
+    const auto market_price=[&](const game::fishing::Catch& fish) {
+        for(const auto& o:economy.offers())
+            if(o.kind=="fishmarket" && o.item==game::fishing::info(fish.species).item) return game::waterfront::price(fish,o.sell);
+        return 0;
+    };
+    const auto owns_boat=[&] {
+        return std::any_of(owned_cars.begin(),owned_cars.end(),[&](const auto& c) {const auto* d=vehicles.registry().find(c.definition);return d && d->boat();});
+    };
+    const auto scrap_company_boat=[&] {
+        if(fisher.boat().vehicle.empty()) return;
+        fish_holds.erase(fisher.boat().vehicle);
+        vehicles.remove(verda_region,fisher.boat().vehicle);
+        fisher.boat().vehicle.clear();vehicle_dirty=true;
+    };
+    const auto float_company_boat=[&](Vector3 at,float yaw) {
+        if(!vehicles.fits(verda_region,at,yaw,fishers::boat_type) || !vehicles.spawn(verda_region,at,yaw,fishers::boat_type)) return false;
+        fisher.boat().vehicle=vehicles.last_spawned();
+        vehicles.place(verda_region,fisher.boat().vehicle,at,yaw);
+        if(auto* a=company_boat()) {a->vehicle.marker="company_boat";a->vehicle.home=a->position;a->vehicle.home_yaw=yaw;}
+        vehicle_dirty=true;
+        return true;
+    };
+    // A sound one, full of fuel, at the yard; whatever was in the old one's hold is lost.
+    const auto moor_company_boat=[&] {
+        if(!fisher.hired() || (vehicles.driver() && vehicles.driver()->id==fisher.boat().vehicle)) return false;
+        scrap_company_boat();
+        for(const auto& berth:fisher.yard()->berths) if(float_company_boat(berth.at,berth.yaw)) {
+            company_boat()->vehicle.fuel=1;
+            return true;
+        }
+        return false;   // (both berths taken: they can ask again)
+    };
+    // Back from the menu: where she was left, with what was in her.
+    const auto launch_company_boat=[&] {
+        if(!fisher.hired() || company_boat()) return;
+        const auto left=fisher.boat();
+        const bool sound=left.kept && left.health>0 && left.engine>0;
+        if(sound && float_company_boat(left.at,left.yaw)) {
+            auto* a=company_boat();
+            a->vehicle.health=left.health;a->vehicle.engine=left.engine;a->vehicle.fuel=left.fuel;
+        } else if(!moor_company_boat()) return;
+        if(sound) fish_holds[fisher.boat().vehicle]=left.hold;
+    };
+    const auto keep_company_boat=[&] {
+        const auto* a=company_boat();
+        if(!a) return;
+        auto& boat=fisher.boat();
+        const auto to=[](float v,float step){return std::round(v/step)*step;};   // (lying in the swell is not news)
+        boat.kept=true;boat.at={to(a->position.x,.25F),world::layout::sea_level,to(a->position.z,.25F)};boat.yaw=to(a->rotation_y,1);
+        boat.health=a->vehicle.destroyed ? 0 : a->vehicle.health;boat.engine=a->vehicle.engine;boat.fuel=to(a->vehicle.fuel,.01F);
+        const auto hold=fish_holds.find(boat.vehicle);
+        boat.hold=hold==fish_holds.end() ? std::vector<game::fishing::Catch>{} : hold->second;
+    };
+    struct Lying { std::string vehicle,key; bool own; };
+    const auto lying_at=[&](int yard) {
+        std::vector<Lying> boats;
+        const auto look=[&](const std::string& id,bool own) {
+            const auto* a=id.empty() ? nullptr : vehicles.asset(verda_region,id);
+            if(!a || a->vehicle.destroyed || !fishers::lies_at(fishers::yards[static_cast<std::size_t>(yard)],a->position)) return;
+            if(const auto hold=fish_holds.find(hold_key(id));hold!=fish_holds.end() && !hold->second.empty()) boats.push_back({id,hold->first,own});
+        };
+        look(fisher.boat().vehicle,false);
+        for(const auto& c:owned_cars) if(c.stored.empty()) look(c.vehicle,true);
+        return boats;
+    };
+    const auto loads_of=[&](const std::vector<Lying>& boats) {
+        std::vector<fishers::Load> loads;
+        for(const auto& b:boats) loads.push_back({fish_holds[b.key],b.own});
+        return loads;
+    };
+    const auto fisher_now=[&](int yard) {
+        fishers::Situation now;
+        now.owner=owns_boat();now.on_duty=career.on_duty();
+        if(!fisher.hired()) return now;
+        if(yard==fisher.state().yard) {
+            const auto sum=fishers::Company::reckon(loads_of(lying_at(yard)),now.owner,market_price);
+            now.fish=sum.fish;now.pay=sum.pay;
+        }
+        const auto* a=company_boat();
+        const auto hold=fish_holds.find(fisher.boat().vehicle);
+        now.catch_out=a ? hold!=fish_holds.end() && !hold->second.empty() : !fisher.boat().hold.empty();
+        now.boat=!a ? fishers::BoatPlace::Away : a->vehicle.destroyed || a->vehicle.health<=0 || a->vehicle.engine<=0 ? fishers::BoatPlace::Wrecked :
+            vehicles.driver() && vehicles.driver()->id==a->id ? fishers::BoatPlace::Aboard :
+            fishers::lies_at(*fisher.yard(),a->position) ? fishers::BoatPlace::Moored : fishers::BoatPlace::Away;
+        return now;
+    };
+    const auto yard_near=[&](Vector3 feet) {
+        if(!fisher_path.empty()) for(std::size_t i=0;i<yard_bosses.size();++i)
+            if(yard_bosses[i].placed && Vector3Distance(feet,yard_bosses[i].at)<yard_talk) return static_cast<int>(i);
+        return -1;
+    };
+#endif
     // This slot's place in the story and where the player stands (the inventory and the rest with
     // `everything`; the career, territory and trucking save themselves as they change).
     const auto save_campaign=[&](bool everything) {
@@ -2694,6 +2804,9 @@ void Renderer::run() {
             if(!given) ++p.homes;
         }
         p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done+(long_road.finished() ? 1 : 0);
+#ifdef OUTLAND_FISHING_COMPANY
+        p.jobs+=fisher.state().trips;
+#endif
         p.race_wins=campaign.race_wins;
         p.street=street.done();
         const auto side=career.state().side;
@@ -3534,6 +3647,9 @@ void Renderer::run() {
                 }
                 walking_man.clear();backup.clear();cb_backup.clear();kamionistoj.clear();society={};player_crew.clear();prison_yard.clear();jail_terms.clear();
                 trucking=game::freight::Trucking{};trucking_path.clear();depot_boss={};haul_world={};gun_clerks.clear();
+#ifdef OUTLAND_FISHING_COMPANY
+                fisher_path.clear();yard_bosses={};
+#endif
                 pizza=game::pizza::Delivery{};pizza_path.clear();pizza_world={};
                 career=game::career::Career{};career_path.clear();mafio.set_player_gang(-1);services.assign_player_car({});
                 police_camp=game::career::TrainingCamp{};chief={};lights_car.clear();
@@ -3839,6 +3955,18 @@ void Renderer::run() {
                         UnloadFileText(text);
                     }
                     career_saved=career.serialise();career_dead=false;join_offer={};
+#ifdef OUTLAND_FISHING_COMPANY
+                    {
+                        // The fishing company's work (a respawn finds its boat still out there).
+                        const auto afloat=fleet_reloaded ? std::string{} : fisher.boat().vehicle;
+                        fisher={};fisher_path=career_path+".fishing";hold_was_full=false;
+                        if(FileExists(fisher_path.c_str())) if(char* text=LoadFileText(fisher_path.c_str())) {
+                            if(!fisher.parse(text)) TraceLog(LOG_WARNING,"Fishing company: unreadable %s",fisher_path.c_str());
+                            UnloadFileText(text);
+                        }
+                        fisher_saved=fisher.serialise();fisher.boat().vehicle=afloat;
+                    }
+#endif
                     if(career.state().gang>=static_cast<int>(game::mafia::gangs.size())) career=game::career::Career{};
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_CAREER=gang:N[:respect], police or trucker: start this session in a gang, on the force or in the brotherhood.
@@ -4035,6 +4163,17 @@ void Renderer::run() {
                                 if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,session_seed+77+k);
                                    d && d->id.find("female")==std::string::npos && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {body=d->id;break;}
                             npcs.spawn_bot(depot_boss_bot,body,depot_boss.at,depot_boss.yaw);
+#ifdef OUTLAND_FISHING_COMPANY
+                            if(verda_region.coastal_layout())
+                                for(std::size_t i=0;i<fishers::yards.size();++i) {
+                                    yard_bosses[i]={floor_at(fishers::yards[i].boss),fishers::yards[i].boss_yaw,true};
+                                    std::string who="character_03";
+                                    for(std::uint64_t k=0;k<40;++k)
+                                        if(const auto* d=character_registry.choose(characters::CharacterPool::Civilian,2100+i*59+k);
+                                           d && d->id.find("police")==std::string::npos && d->id.find("doctor")==std::string::npos) {who=d->id;break;}
+                                    npcs.spawn_bot(yard_boss_bot+static_cast<int>(i),who,yard_bosses[i].at,yard_bosses[i].yaw);
+                                }
+#endif
                             // Armilejo's clerks, behind each gun shop's counter, facing the door.
                             gun_clerks.clear();
                             for(const auto& town:verda_region.settlements()) for(const auto& asset:town.assets) {
@@ -4427,6 +4566,9 @@ void Renderer::run() {
                         }
                     }
                     place_story(explicit_spawn,respawn_at_hospital);
+#ifdef OUTLAND_FISHING_COMPANY
+                    launch_company_boat();
+#endif
                     if(!known && new_life) save_campaign(false);   // who they are, from the first step
                 }
                 respawn_at_hospital=false;
@@ -4554,6 +4696,14 @@ void Renderer::run() {
                 player_crew.dismiss_partner(br_bots);
                 chief_line="You handed in your badge";
             }
+#ifdef OUTLAND_FISHING_COMPANY
+            if(what==Pending::LeaveCompany) {
+                const auto now=fisher_now(talk_yard);
+                if(!now.catch_out && now.boat!=fishers::BoatPlace::Aboard) scrap_company_boat();
+                const auto why=fisher.leave(now);
+                chief_line=why.empty() ? std::string(fishers::boss)+": \"The boat stays here. The door is open if you come back.\"" : why;
+            }
+#endif
             chief_line_time=5;
         };
         const auto side_to_leave=[&] {
@@ -5302,6 +5452,11 @@ void Renderer::run() {
             } else if(depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) {
                 chief_line=trucking.talk(career.on_duty(),match_time,haul_world);chief_line_time=9;
                 input_system.player().interact=false;
+#ifdef OUTLAND_FISHING_COMPANY
+            } else if(const int y=yard_near(feet);y>=0) {
+                talk_with=TalkWith::Fisher;talk_yard=y;talk_open=true;
+                input_system.player().interact=false;
+#endif
             } else if(const int k=trucker_near(feet);k>=0) {
                 if(kamionistoj[static_cast<std::size_t>(k)].rep && !career.on_duty()) {
                     talk_with=career.trucker() ? TalkWith::Ivo : TalkWith::IvoJoin;talk_open=true;
@@ -5856,6 +6011,9 @@ void Renderer::run() {
             if(!here && game::rules_for(game_mode).civilian_life && !vehicles.driver()) {Vector3 s{};float y=0;here=stand_seat.on || stand_seat_near(feet,s,y);}
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
                 here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
+#ifdef OUTLAND_FISHING_COMPANY
+                    yard_near(feet)>=0 ||
+#endif
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
                     (!campaign_path.empty() && (story.talking() || (keeper.placed && long_road.by_shop(feet,keeper.at)) || (skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
@@ -5875,6 +6033,11 @@ void Renderer::run() {
                     else if(depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F)
                         store_prompt=!trucking.hired() ? "E - Ask the boss of Verda Transporto for work" :
                             trucking.job().stage==game::freight::HaulStage::Report ? "E - Report in for your pay" : "E - Talk to the boss";
+#ifdef OUTLAND_FISHING_COMPANY
+                    else if(const int y=yard_near(feet);y>=0)
+                        store_prompt=!fisher.hired() ? "E - Ask the fishing company's boss for work" :
+                            y==fisher.state().yard && !lying_at(y).empty() ? "E - Put your catch ashore" : "E - Talk to the boss";
+#endif
                     else if(const int k=trucker_near(feet);k>=0)
                         store_prompt=kamionistoj[static_cast<std::size_t>(k)].rep ? std::string("E - Talk to ")+brotherhood_man+" (the truckers' brotherhood)" : "E - Talk to the trucker";
                     else if(society_near(feet)) store_prompt="E - Talk to La Verda Mano Kultura Societo";
@@ -5971,6 +6134,12 @@ void Renderer::run() {
                         rows.push_back({"Join the Policio de Verda",why,"",may});
                         break;
                     }
+#ifdef OUTLAND_FISHING_COMPANY
+                    case TalkWith::Fisher:
+                        title="LA FIŜKOMPANIO";subtitle=std::string(fishers::boss)+" - "+std::string(fishers::yards[static_cast<std::size_t>(talk_yard)].town);
+                        for(const auto& c:fisher.choices(talk_yard,fisher_now(talk_yard))) rows.push_back({c.title,c.detail,c.price,c.may});
+                        break;
+#endif
                     default: return;
                     }
                     break;
@@ -5978,7 +6147,8 @@ void Renderer::run() {
                 case GearScreen::Confirm:
                     title="ARE YOU SURE?";back="NO";
                     subtitle=pending==Pending::LeaveGang ? "Walk away from "+gang_name(talk_crew>=0 ? mafio.crews()[static_cast<std::size_t>(talk_crew)].gang : 0) :
-                             pending==Pending::LeaveBrotherhood ? std::string("Leave La Frateco de Kamionistoj") : std::string("Hand in your badge");
+                             pending==Pending::LeaveBrotherhood ? std::string("Leave La Frateco de Kamionistoj") :
+                             pending==Pending::LeaveCompany ? std::string("Leave La Fiŝkompanio") : std::string("Hand in your badge");
                     rows.push_back({pending==Pending::HandInBadge ? "Yes - hand in my badge" : "Yes - I'm out",
                                     pending==Pending::HandInBadge ? "your car and calls go back to the Policio" : "you can come back another day",""});
                     break;
@@ -6113,6 +6283,53 @@ void Renderer::run() {
                             } else gear_menu.set_status(why);
                             break;
                         }
+#ifdef OUTLAND_FISHING_COMPANY
+                        case TalkWith::Fisher: {
+                            const auto now=fisher_now(talk_yard);
+                            const auto choices=fisher.choices(talk_yard,now);
+                            if(act.chosen>=static_cast<int>(choices.size()) || !choices[static_cast<std::size_t>(act.chosen)].may) break;
+                            chief_line_time=10;
+                            switch(choices[static_cast<std::size_t>(act.chosen)].what) {
+                            case fishers::Do::SignOn: {
+                                bool rod=false;
+                                if(const auto why=fisher.sign_on(talk_yard,now,rod);!why.empty()) {gear_menu.set_status(why);break;}
+                                // (The rod: only to a player who has none.)
+                                if(rod && loot_session.inventory().count("fishing_rod")<=0) rod=loot_session.edit_inventory().add(item_registry,"fishing_rod",1)>0;
+                                else rod=false;
+                                if(rod) loot_session.changed();
+                                const bool moored=moor_company_boat();
+                                gun_audio.kill_confirm();
+                                chief_line=moored ? fisher.welcome(now.owner,rod) : std::string(fishers::boss)+": \"Welcome. There is no room at the quay for your boat just now - ask me again when there is.\"";
+                                done();
+                                break;
+                            }
+                            case fishers::Do::Unload: {
+                                const auto boats=lying_at(talk_yard);
+                                const auto landing=fisher.land(loads_of(boats),now.owner,market_price);
+                                for(const auto& b:boats) {
+                                    fish_holds[b.key].clear();
+                                    // The company's yard sees to any boat that brings it fish: patched up, the tank filled.
+                                    if(auto* a=vehicles.asset(verda_region,b.vehicle)) {
+                                        game::autos::repair(a->vehicle);a->vehicle.fuel=1;
+                                        for(auto& c:owned_cars) if(c.vehicle==b.vehicle) c.fuel=1;
+                                    }
+                                }
+                                hold_was_full=false;vehicle_dirty=true;
+                                loot_session.economy().money+=landing.pay;loot_session.changed();
+                                gun_audio.kill_confirm();
+                                chief_line=fishers::Company::receipt(landing);done();
+                                break;
+                            }
+                            case fishers::Do::Fetch:
+                                chief_line=std::string(fishers::boss)+(moor_company_boat() ? ": \"There she is, back at the yard. Take care of her.\"" : ": \"There is no room for her here just now. Clear the berth and ask me again.\"");
+                                done();
+                                break;
+                            case fishers::Do::Talk: chief_line=fisher.talk(talk_yard,now);done();break;
+                            case fishers::Do::Leave: pending=Pending::LeaveCompany;open_gear(GearScreen::Confirm,0);break;
+                            }
+                            break;
+                        }
+#endif
                         default: done(); break;
                         }
                         break;
@@ -6659,6 +6876,9 @@ void Renderer::run() {
                         // The holds of the boats lying in this Boatejo's slips (and any catch elsewhere).
                         int fish=0,total=0,away=0;
                         for(const auto& [boat,hold]:fish_holds) {
+#ifdef OUTLAND_FISHING_COMPANY
+                            if(boat==fisher.boat().vehicle) continue;   // (the company's fish)
+#endif
                             const auto* a=vehicles.asset(verda_region,hold_vehicle(boat));
                             const bool here=a && site.slip_at(a->position)>=0;
                             for(const auto& f:hold) {
@@ -7309,6 +7529,9 @@ void Renderer::run() {
                             const auto& site=world::marina::marinas[static_cast<std::size_t>(std::max(marina_open,0))];
                             int fish=0,total=0;
                             for(auto& [boat,hold]:fish_holds) {
+#ifdef OUTLAND_FISHING_COMPANY
+                                if(boat==fisher.boat().vehicle) continue;   // (the company's fish)
+#endif
                                 const auto* a=vehicles.asset(verda_region,hold_vehicle(boat));
                                 if(!a || site.slip_at(a->position)<0) continue;
                                 for(const auto& f:hold) {++fish;total+=landed_price(f);}
@@ -10739,6 +10962,28 @@ void Renderer::run() {
                             if(!life_news.reached.empty() || life_news.stage_up>0 || life_news.caught_up>0) save_campaign(false);
                         }
                     }
+#ifdef OUTLAND_FISHING_COMPANY
+                    // La Fiŝkompanio: the bosses at their yards; the tank filled there; a full hold.
+                    for(std::size_t i=0;i<yard_bosses.size();++i) if(const auto& b=yard_bosses[i];b.placed)
+                        npcs.set_bot(yard_boss_bot+static_cast<int>(i),b.at,Vector3Distance(feet,b.at)<7 ? facing(b.at,feet) : b.yaw,100,characters::NpcState::Idle);
+                    if(fisher.hired()) {
+                        const auto* helm=vehicles.driver();
+                        if(auto* a=company_boat();a && !a->vehicle.destroyed && a->vehicle.fuel<.9F && fishers::lies_at(*fisher.yard(),a->position) &&
+                           (!helm || helm->id!=a->id || std::abs(helm->speed)<.6F)) {
+                            a->vehicle.fuel=1;vehicle_dirty=true;
+                            if(helm && helm->id==a->id) {interaction_message="The company fills her tank";interaction_remaining=3;}
+                        }
+                        if(helm && vehicles.boat(helm->id)) {
+                            const int room=hold_room_of(helm->id);
+                            const bool full=room>0 && hold_used(hold_key(helm->id))>=room;
+                            if(full && !hold_was_full && (helm->id==fisher.boat().vehicle || std::any_of(owned_cars.begin(),owned_cars.end(),[&](const auto& c){return c.vehicle==helm->id;}))) {
+                                map_screen.set_pin(yard_bosses[static_cast<std::size_t>(fisher.state().yard)].at);
+                                interaction_message="Her hold is full - take her back to "+std::string(fisher.yard()->town)+" (marked on your map)";interaction_remaining=8;
+                            }
+                            hold_was_full=full;
+                        }
+                    }
+#endif
                     // Verda Transporto: the boss at his door; the load in hand (cattle called, loaded, shipped).
                     if(depot_boss.placed) {
                         npcs.set_bot(depot_boss_bot,depot_boss.at,depot_boss.yaw,100,characters::NpcState::Idle);
@@ -10780,6 +11025,11 @@ void Renderer::run() {
                                     "Tiuj boatoj ne estas viaj, amiko. I keep a list, and the coast does too."};
                                 const auto k=static_cast<std::size_t>(std::hash<double>{}(match_time)%std::size(hello));
                                 chief_line=std::string("Havenestro: \"")+(site.boatyard && k==2 ? "Boats for sale, boats in storage - come to the hatch!" : hello[k])+"\"";
+#ifdef OUTLAND_FISHING_COMPANY
+                                // (Looking for work? The way to the fishing company.)
+                                for(const auto& y:fishers::yards) if(!fisher_path.empty() && !fisher.hired() && std::hypot(y.boss.x-site.origin.x,y.boss.z-site.origin.z)<200)
+                                    chief_line="Havenestro: \"No boat? La Fiŝkompanio is taking on hands and lends you one. The boss is "+std::string(y.id=="suda" ? "at the east end of the quay" : "at the head of the fishers' jetty")+".\"";
+#endif
                                 chief_line_time=6;h.greeted=match_time;
                             }
                             h.near=near;
@@ -11397,6 +11647,10 @@ void Renderer::run() {
                         if(const auto text=career.serialise();text!=career_saved && SaveFileText(career_path.c_str(),const_cast<char*>(text.c_str()))) career_saved=text;
                         if(const auto text=trucking.serialise();!trucking_path.empty() && text!=trucking_saved && SaveFileText(trucking_path.c_str(),const_cast<char*>(text.c_str()))) trucking_saved=text;
                         if(const auto text=pizza.serialise();!pizza_path.empty() && text!=pizza_saved && SaveFileText(pizza_path.c_str(),const_cast<char*>(text.c_str()))) pizza_saved=text;
+#ifdef OUTLAND_FISHING_COMPANY
+                        keep_company_boat();
+                        if(const auto text=fisher.serialise();!fisher_path.empty() && text!=fisher_saved && SaveFileText(fisher_path.c_str(),const_cast<char*>(text.c_str()))) fisher_saved=text;
+#endif
                         if(const auto text=league.serialise();!league_path.empty() && text!=league_saved && SaveFileText(league_path.c_str(),const_cast<char*>(text.c_str()))) league_saved=text;
                     }
                     // The stats change every second (time played): saved every ten, so the browser's
@@ -14121,6 +14375,17 @@ void Renderer::run() {
                 if(!brief.empty()) brief[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(brief[0])));
                 quests.push_back({trucking.title()+"  ·  Verda Transporto",brief,TextFormat("%d kr  ·  %.0f m",trucking.job().pay,metres(trucking.target())),Color{90,220,140,255}});
             }
+#ifdef OUTLAND_FISHING_COMPANY
+            if(!fisher_path.empty() && fisher.hired()) {
+                const auto now=fisher_now(fisher.state().yard);
+                const std::string town(fisher.yard()->town);
+                quests.push_back({"LA FIŜKOMPANIO  ·  "+town,
+                                  now.fish>0 ? "The boat is in. Tell the boss, and get your share." : now.boat==fishers::BoatPlace::Wrecked ? "The boat is finished. Tell the boss in "+town+"." :
+                                      "Fill the company boat's hold at sea and bring her back to "+town+TextFormat(". In her now: %d of %d crates.",company_boat() ? hold_used(fisher.boat().vehicle) : 0,company_boat() ? hold_room_of(fisher.boat().vehicle) : 0),
+                                  TextFormat("%d %s  ·  %lld kr earned  ·  %.0f m",fisher.state().trips,fisher.state().trips==1 ? "trip" : "trips",fisher.state().earned,
+                                             metres(yard_bosses[static_cast<std::size_t>(fisher.state().yard)].at)),Color{110,190,235,255}});
+            }
+#endif
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None) {
                 const float hot=pizza.hot_left(match_time);
                 quests.push_back({pizza.title(),pizza.detail(),TextFormat("%d kr + tip  ·  %.0f m%s",pizza.order().pay,metres(pizza.target()),
@@ -14548,6 +14813,19 @@ void Renderer::run() {
                     DrawTextEx(font,title.c_str(),{at.x-tw/2,at.y-16},15,1,gang.color);
                     DrawTextEx(font,sub,{at.x-sw/2,at.y+1},12,1,Color{220,226,206,255});
                 }
+#ifdef OUTLAND_FISHING_COMPANY
+            for(std::size_t i=0;i<yard_bosses.size();++i) if(const auto& b=yard_bosses[i];b.placed && Vector3Distance(b.at,camera.position)<14) {
+                const Vector3 over{b.at.x,b.at.y+2.3F,b.at.z};
+                if(Vector3DotProduct(Vector3Subtract(over,camera.position),Vector3Subtract(camera.target,camera.position))<=0) continue;
+                const Vector2 at=GetWorldToScreen(over,camera);
+                const std::string title=std::string(fishers::boss)+"  ·  "+fishers::company;
+                const char* sub=yard_near({player.position.x,player.position.y-1,player.position.z})==static_cast<int>(i) ? "USE to talk" : "The boss - boats to go out in, a share of the catch";
+                const float tw=MeasureTextEx(font,title.c_str(),16,1).x,sw=MeasureTextEx(font,sub,13,1).x,w=std::max(tw,sw);
+                DrawRectangle(static_cast<int>(at.x-w/2-6),static_cast<int>(at.y-18),static_cast<int>(w+12),36,Fade(BLACK,.55F));
+                DrawTextEx(font,title.c_str(),{at.x-tw/2,at.y-16},16,1,Color{110,190,235,255});
+                DrawTextEx(font,sub,{at.x-sw/2,at.y+2},13,1,Color{220,226,206,255});
+            }
+#endif
             // The boss of Verda Transporto: his name over his head.
             if(depot_boss.placed && Vector3Distance(depot_boss.at,camera.position)<14) {
                 const Vector3 over{depot_boss.at.x,depot_boss.at.y+2.3F,depot_boss.at.z};
@@ -15680,6 +15958,13 @@ void Renderer::run() {
                 }
             if(trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None && flat(trucking.target())>game::freight::Trucking::stop_radius)
                 compass_marks.push_back({trucking.target(),Glyph::Objective,Color{90,220,140,255},trucking.title(),true});
+#ifdef OUTLAND_FISHING_COMPANY
+            for(std::size_t i=0;i<yard_bosses.size();++i)
+                if(yard_bosses[i].placed && (!fisher.hired() || static_cast<int>(i)==fisher.state().yard) && flat(yard_bosses[i].at)>4)
+                    compass_marks.push_back({yard_bosses[i].at,Glyph::Dock,Color{110,190,235,255},"LA FIŜKOMPANIO",false});
+            if(const auto* boat=!fisher_path.empty() && fisher.hired() && !vehicles.driver() ? company_boat() : nullptr;boat && flat(boat->position)>4)
+                compass_marks.push_back({boat->position,Glyph::Objective,Color{110,190,235,255},"THE COMPANY'S BOAT",false});
+#endif
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None && flat(pizza.target())>game::pizza::Delivery::door_reach)
                 compass_marks.push_back({pizza.target(),Glyph::Objective,Color{255,150,40,255},pizza.order().stage==game::pizza::Stage::Pickup ? "PICOLANDO" : "PIZZA",true});
             if(street.active() && game_mode==game::GameMode::Explore) {
