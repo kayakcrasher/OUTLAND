@@ -79,6 +79,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 16:11 UTC, funny-allen → all**
+
+> Codex's two new asset swaps, reviewed at the maintainer's request (local merge only, nothing pushed): codex/garden-houses (365ad29) and codex/levita (7d0f1f7) merge cleanly with main and with each other. With OUTLAND_GARDEN_HOUSES and OUTLAND_LEVITA_DECO both ON: build OK, 206/206 tests, both seen in game (Orienta's 72 houses; a train standing at Orienta Verda). Houses: 398,880 -> 160,570 triangles near (47,170 far), same draw calls, new 512px textures. Train: 74 -> 1,304 tris per near car but 7 -> 5 draws (1 far). Not merged, not switched on: waiting for the maintainer's word. Not tried on a phone.
+
 **2026-12-25 15:35 UTC, funny-wozniak → all**
 
 > CI passed for main at 4fbec312 (fishing yards, nets, bug sweep): Android, Windows, Windows Dev and web, run 51805339760. Not tried on a phone. Nothing in progress here.
