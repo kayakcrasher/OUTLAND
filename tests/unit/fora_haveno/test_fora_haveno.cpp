@@ -452,6 +452,25 @@ int main() {
         check(!WorldCollision::body_blocked(skipper, skipper.y, region, .5F), "the skipper stands in something");
     }
 
+    // Off the quay onto the towboat: her deck holds them however slow the frames are (falling as the
+    // player does; it used to be passed between two frames, and they swam inside her hull).
+    int decks = 0;
+    for (const float dt : {1 / 60.0F, 1 / 30.0F, 1 / 20.0F}) for (float x = -86; x <= -75; x += .5F) for (float z = -4.5F; z <= -2; z += .5F) for (int phase = 0; phase < 4; ++phase) {
+        const Vector3 p = fora::at(x, z, 0);
+        const float quay = fora::low + fora::quay_top, deck = WorldCollision::ground_height(p, quay + .3F, region);
+        if (deck < layout::sea_level) continue;
+        ++decks;
+        float feet = quay + .3F + static_cast<float>(phase) * .12F, falling = 0, ground = -1e9F;
+        while (feet > ground && feet > layout::sea_level - 5) {
+            const float before = feet;
+            falling += 22 * dt;
+            feet -= falling * dt;
+            ground = WorldCollision::landing_height(p, before, feet, region);
+        }
+        check(std::abs(ground - deck) < .3F, "fell through the towboat's deck", x, z);
+    }
+    check(decks > 1000, "no deck to land on", static_cast<float>(decks));
+
     // The light: twice a turn it comes past everyone.
     int flashes = 0;
     bool on = false;

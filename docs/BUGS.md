@@ -26,19 +26,6 @@ commit hash.
 
 ## Open
 
-### BUG-035 — Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull
-- **Reported:** 2026-12-24 (Claude, playing a new game before a merge)
-- **Version:** `main` at d3577ba4 with `claude/funny-allen-n353ah` (d47bbdf0); nothing in either changes the boat
-- **Platform:** seen on a PC; not checked on a phone
-- **Area:** Fora Haveno's quay, a few steps from where a new game starts
-- **Severity:** major (the first thing a new player can walk onto)
-- **What happens:** In a new game, holding forward from the start walks you off the quay onto the towboat. You stand
-  chest-deep in her deck, and a little later swim inside the hull, with "SHIFT to swim faster". Seen in two runs out of two.
-- **Expected:** You stand on the deck, or can't get aboard.
-- **Notes:** The deck is solid: `WorldCollision::ground_height` finds it 2.3 m under the quay, 0.8 m above the
-  sea. A guess, not checked: the swimming code takes over because the deck is so close to the water.
-- **Status:** open
-
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -111,6 +98,25 @@ commit hash.
 - **Status:** open
 
 ## Fixed
+
+### BUG-035 — Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull
+- **Reported:** 2026-12-24 (Claude, playing a new game before a merge)
+- **Version:** `main` at d3577ba4 with `claude/funny-allen-n353ah` (d47bbdf0); nothing in either changes the boat
+- **Platform:** seen on a PC; not checked on a phone
+- **Area:** Fora Haveno's quay, a few steps from where a new game starts
+- **Severity:** major (the first thing a new player can walk onto)
+- **What happens:** In a new game, holding forward from the start walks you off the quay onto the towboat. You stand
+  chest-deep in her deck, and a little later swim inside the hull, with "SHIFT to swim faster". Seen in two runs out of two.
+- **Expected:** You stand on the deck, or can't get aboard.
+- **Cause:** Not the swimming code, as first guessed. While someone falls, the game looked for a floor only under
+  where their feet were after the frame's fall, so on a slow frame they could pass a thin floor between two
+  frames. At 30 frames a second, 106 of 532 test drops went through the towboat's deck, and 164 of 1332 test
+  falls went through other models around the island. At 60, none on the deck and 33 of 1332.
+- **Fix:** The floor is looked for from where the feet were before the frame (`WorldCollision::landing_height`).
+  The same drops, at every frame rate tried: none go through. Fora Haveno's test has the towboat's deck in it.
+- **Still so:** There is open water between the quay and the hull, and you can fall in it. JUMP climbs out from
+  every place in it that was tried (299).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee`, not on `main` yet; played on a PC, not on a phone
 
 ### BUG-013 — Vehicle interiors need a second look
 - **Reported:** 2026-12-20
