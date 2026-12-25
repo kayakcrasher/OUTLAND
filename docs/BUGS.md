@@ -111,7 +111,7 @@ commit hash.
 - **Notes:** `mountain_trailer` (`src/dev/VerdaWorldKit.cpp`) sets the car's spawn without claiming its spot, so
   `creator_city_country_woodpile_kit11`, laid later, can land on it. Claiming the spot shifts the kit's later
   spot-finding across the island, so fix it with a kit pass, mirrored into the map.
-- **Resolution:** The pickup stays; the woodpile moved to the trailer's end (`woodpiles_off_pickups`, one of the
+- **Resolution:** The pickup stays; the woodpile moved to the trailer's far end, clear of its front door (`woodpiles_off_pickups`, one of the
   kit's last passes: moved any earlier, the woods planted after it would all shift). One line of
   `maps/verda_world.map` changed. `outland_world_kit_tests` checks all three trailer lots.
 - **Status:** fixed (Claude, `claude/funny-wozniak-q3e1ee`, 2026-12-25)

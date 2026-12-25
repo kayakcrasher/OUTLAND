@@ -4304,12 +4304,12 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
     kit.report.backroad_homes += homes;
 }
 // Altverdo's trailer lots: where the pickup stands behind the trailer, on the woodpile's spot, the
-// woodpile goes to the trailer's end. One of the last passes: moved any earlier, the woods planted in
-// the room left would all shift.
+// woodpile goes to the trailer's far end, clear of its front door. One of the last passes: moved any
+// earlier, the woods planted in the room left would all shift.
 void woodpiles_off_pickups(world::VerdaRegion& region) {
     for (const auto& site : back::sites()) {
         if (site.kind != back::Spot::RoadTrailer) continue;
-        const Vector3 behind = site.at(6, -7), end = site.at(8.8F, -1);
+        const Vector3 behind = site.at(6, -7), end = site.at(-8.8F, -1);
         for (auto& town : region.editable_settlements()) {
             const bool pickup = std::any_of(town.gameplay_markers.begin(), town.gameplay_markers.end(), [&](const world::GameplayMarker& m) {
                 return m.type == world::GameplayMarkerType::VehicleSpawn && std::hypot(m.position.x - behind.x, m.position.z - behind.z) < 4;
