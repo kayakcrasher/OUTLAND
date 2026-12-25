@@ -45,9 +45,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-039
+Next free: BUG-040
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
 - BUG-038: Metiejo workshop shed (west of Espera): the homestead fence runs through the inside of the shed (funny-allen, 2026-12-25 07:40 UTC)
 - BUG-037: Lumkabo: the mailbox and both woodpiles are sunk into the hill (up to 7.7 m) (funny-allen, 2026-12-25 07:40 UTC)
 - BUG-036: Release builds with tests on (OUTLAND_DEV_TOOLS=OFF, OUTLAND_BUILD_TESTS=ON) stop at tests/unit/lone-farm/test_farm.cpp (nice-ritchie, 2026-12-25 02:07 UTC)
