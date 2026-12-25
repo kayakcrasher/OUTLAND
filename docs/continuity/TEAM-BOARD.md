@@ -47,9 +47,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-042
+Next free: BUG-043
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-042: LAN Explore: cars are matched by their place in each game's own list, so a friend's bought or company car can show as another car or not at all (from reading the code) (funny-wozniak, 2026-12-25 18:02 UTC)
 - BUG-041: LAN: whoever loads slowest is dropped from the match (8 s of silence while the world loads), and cannot come back (funny-wozniak, 2026-12-25 18:02 UTC)
 - BUG-040: Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed (funny-allen, 2026-12-25 12:58 UTC)
 - BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
@@ -69,7 +70,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-025: Gang war news shows to newcomers who belong to no gang (happy-mayer, 2026-12-24 20:45 UTC)
 - BUG-024: Fora Haveno: the borrowed pickup is parked facing a tree, and street lamps stand in front of three parked cars (happy-mayer, 2026-12-24 20:45 UTC)
 - BUG-023: First mission: the pink waypoint to the house hides the gold mark the tip tells you to follow (happy-mayer, 2026-12-24 20:45 UTC)
-- BUG-022: New game: tapping E through the skipper's words types into the name box (happy-mayer, 2026-12-24 20:45 UTC)
 
 ## Who is on what
 
