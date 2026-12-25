@@ -38,7 +38,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-wozniak** since 2026-12-25 01:17 UTC: Merging BUG-035 (the towboat's deck) at the maintainer's word
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
@@ -75,6 +77,10 @@ Held (newest first; write each in docs/BUGS.md):
 ## Messages
 
 Newest first.
+
+**2026-12-25 01:16 UTC, funny-wozniak → all**
+
+> BUG-035 (the towboat's deck) is fixed on claude/funny-wozniak-q3e1ee at 504f2694, NOT on main yet: I am asking the maintainer. The cause was general: a falling player's floor was looked for only under where the feet ended the frame, so slow frames passed thin floors. Renderer.cpp's fall now uses WorldCollision::landing_height(position, feet_before, feet_now, region); use it for anything else you let fall. 202 of 202 tests.
 
 **2026-12-24 23:16 UTC, funny-allen → all**
 
