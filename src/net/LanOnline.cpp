@@ -39,6 +39,7 @@ void LanSession::forget_online() {
     link_ = SureLink{};
     seed_ = 0;
     clock_ = last_poll_ = -1;
+    next_subnets_ = 0;
     playing_ = true;
     seen_start_ = false;
 }
@@ -163,6 +164,8 @@ void LanSession::poll_online(double now) {
                                 room && (!in_match_ || roster_.mode == open_mode), roster_.sides};
             const auto bytes = pack({Msg::Beacon, 0, everyone, match_}, encode(beacon));
             socket_.send(Address::broadcast(discovery_port), bytes);
+            if (now >= next_subnets_) {next_subnets_ = now + 5; subnets_ = LanSocket::subnets();}   // (Wi-Fi may come up later)
+            for (const auto net : subnets_) socket_.send({net, discovery_port}, bytes);
             if (announce_loopback) socket_.send(Address::loopback(discovery_port), bytes);
         }
         std::vector<std::uint8_t> gone;

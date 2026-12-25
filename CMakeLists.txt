@@ -1253,9 +1253,9 @@ if(OUTLAND_FISH_YARDS)
     endif()
 endif()
 
-# The shared island over LAN: sixteen people, joining and coming back at any time, each starting in
+# The shared island over LAN: twelve people, joining and coming back at any time, each starting in
 # a town of their own with a character kept for LAN play only (docs/lan-play.md).
-option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 16 people, late joining, online characters" OFF)
+option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 12 people, late joining, online characters" OFF)
 if(OUTLAND_LAN_ONLINE)
     target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_ONLINE=1)
     target_sources(outland_render PRIVATE src/net/SureLink.cpp src/net/LanOnline.cpp
@@ -1677,6 +1677,14 @@ if(OUTLAND_BUILD_TESTS)
             endif()
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
+    endif()
+    # LAN online under load (funny-allen): twelve players, real time, through discovery.
+    if(OUTLAND_LAN_ONLINE )
+        add_executable(outland_lan_load_tests tests/integration/net/test_lan_load.cpp)
+        target_link_libraries(outland_lan_load_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_load_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_lan_load_tests COMMAND outland_lan_load_tests)
+        set_tests_properties(outland_lan_load_tests PROPERTIES RUN_SERIAL TRUE TIMEOUT 180)
     endif()
     add_executable(outland_callout_tests tests/integration/law/test_callouts.cpp)
     target_link_libraries(outland_callout_tests PRIVATE outland_render)

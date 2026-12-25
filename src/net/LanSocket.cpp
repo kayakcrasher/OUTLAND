@@ -8,11 +8,14 @@
 #elif !defined(__EMSCRIPTEN__)
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <net/if.h>
 #include <netinet/in.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <cerrno>
 #endif
+#include <algorithm>
 
 namespace outland::net {
 
@@ -36,6 +39,9 @@ bool LanSocket::open(std::uint16_t, bool) { return false; }
 void LanSocket::close() { fd_ = -1; }
 bool LanSocket::send(const Address&, const std::vector<std::uint8_t>&) const { return false; }
 bool LanSocket::receive(std::vector<std::uint8_t>&, Address&) const { return false; }
+#ifdef OUTLAND_LAN_ONLINE
+std::vector<std::uint32_t> LanSocket::subnets() { return {}; }
+#endif
 #else
 namespace {
 #if defined(_WIN32)
@@ -60,6 +66,42 @@ void non_blocking(int fd) {const int flags = ::fcntl(fd, F_GETFL, 0); ::fcntl(fd
 }
 
 bool LanSocket::supported() { return true; }
+
+#ifdef OUTLAND_LAN_ONLINE
+std::vector<std::uint32_t> LanSocket::subnets() {
+    std::vector<std::uint32_t> out;
+    const auto add = [&](std::uint32_t address) {
+        if (address != 0 && address != 0xFFFFFFFFU && std::find(out.begin(), out.end(), address) == out.end()) out.push_back(address);
+    };
+    const int fd = make_socket();
+    if (fd < 0) return out;
+#if defined(_WIN32)
+    INTERFACE_INFO list[32]{};
+    DWORD got = 0;
+    if (::WSAIoctl(static_cast<SOCKET>(fd), SIO_GET_INTERFACE_LIST, nullptr, 0, list, sizeof list, &got, nullptr, nullptr) == 0)
+        for (DWORD i = 0; i < got / sizeof(INTERFACE_INFO); ++i) {
+            const auto& it = list[i];
+            if (!(it.iiFlags & IFF_UP) || (it.iiFlags & IFF_LOOPBACK) || !(it.iiFlags & IFF_BROADCAST)) continue;
+            // (iiBroadcastAddress always says 255.255.255.255: worked out from the address and its mask.)
+            add(ntohl(it.iiAddress.AddressIn.sin_addr.s_addr) | ~ntohl(it.iiNetmask.AddressIn.sin_addr.s_addr));
+        }
+#else
+    ifreq list[32]{};
+    ifconf all{};
+    all.ifc_len = sizeof list;
+    all.ifc_req = list;
+    if (::ioctl(fd, SIOCGIFCONF, &all) == 0)
+        for (std::size_t i = 0; i < static_cast<std::size_t>(all.ifc_len) / sizeof(ifreq); ++i) {
+            ifreq it = list[i];
+            if (::ioctl(fd, SIOCGIFFLAGS, &it) != 0 || !(it.ifr_flags & IFF_UP) || (it.ifr_flags & IFF_LOOPBACK) || !(it.ifr_flags & IFF_BROADCAST)) continue;
+            if (::ioctl(fd, SIOCGIFBRDADDR, &it) == 0 && it.ifr_broadaddr.sa_family == AF_INET)
+                add(ntohl(reinterpret_cast<const sockaddr_in*>(&it.ifr_broadaddr)->sin_addr.s_addr));
+        }
+#endif
+    close_socket(fd);
+    return out;
+}
+#endif
 
 bool LanSocket::open(std::uint16_t port, bool shared) {
     close();

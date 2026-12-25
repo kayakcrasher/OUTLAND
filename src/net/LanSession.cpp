@@ -146,6 +146,17 @@ void LanSession::poll(double now) {
     while (discovery_.receive(datagram, from)) {
         Header header;
         std::size_t at = 0;
+#ifdef OUTLAND_LAN_ONLINE
+        if (std::string host; foreign_beacon(datagram, host)) {
+            const auto known = std::find_if(hosts_.begin(), hosts_.end(), [&](const HostInfo& h) { return h.foreign && h.name == host; });
+            if (known != hosts_.end()) {known->heard = now; continue;}
+            HostInfo other{host, from, {}, now};
+            other.beacon.open = false;
+            other.foreign = true;
+            hosts_.push_back(other);
+            continue;
+        }
+#endif
         if (!unpack(datagram, header, at) || header.type != Msg::Beacon) continue;
         Beacon beacon;
         Reader r(datagram.data() + at, datagram.size() - at);
@@ -154,9 +165,18 @@ void LanSession::poll(double now) {
         // A game on this machine is heard twice (broadcast and loopback): one entry, the same port and name.
         const auto local = [](const Address& a) { return (a.ip >> 24) == 127; };
         auto found = std::find_if(hosts_.begin(), hosts_.end(), [&](const HostInfo& h) {
+#ifdef OUTLAND_LAN_ONLINE
+            if (h.match != 0 && h.match == header.match) return true;
+#endif
             return h.address == game || (h.address.port == game.port && h.name == beacon.host && (local(h.address) || local(game)));
         });
-        if (found == hosts_.end()) {hosts_.push_back({beacon.host, game, beacon, now}); continue;}
+        if (found == hosts_.end()) {
+            hosts_.push_back({beacon.host, game, beacon, now});
+#ifdef OUTLAND_LAN_ONLINE
+            hosts_.back().match = header.match;
+#endif
+            continue;
+        }
         found->beacon = beacon; found->name = beacon.host; found->heard = now;
     }
     std::erase_if(hosts_, [&](const HostInfo& h) { return now - h.heard > host_forget; });

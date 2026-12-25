@@ -1,4 +1,4 @@
-// LAN play as a shared island: sixteen people, a network that loses packets, phones that take a
+// LAN play as a shared island: twelve people, a network that loses packets, phones that take a
 // minute to load, joining and coming back while the game runs, and a character with a save of its
 // own. Everything over loopback, on a clock of the test's own.
 #include "outland/game/GameMode.hpp"
@@ -69,19 +69,19 @@ struct Table {
 
 int main() {
     if (!LanSession::supported()) {std::cout << "[SKIP] no sockets here\n"; return 0;}
-    check(online && max_players == 16, "sixteen people");
-    {   // Sixteen come in, the seventeenth is told; everyone starts though a fifth of all packets is lost.
+    check(online && max_players == 12, "twelve people");
+    {   // Twelve come in, the thirteenth is told; everyone starts though a fifth of all packets is lost.
         Table t;
         t.open(explore);
-        for (int i = 1; i < 16; ++i) t.join("PLAYER " + std::to_string(i + 1), 1000U + static_cast<unsigned>(i), "look_" + std::to_string(i));
+        for (int i = 1; i < 12; ++i) t.join("PLAYER " + std::to_string(i + 1), 1000U + static_cast<unsigned>(i), "look_" + std::to_string(i));
         for (auto& p : t.everyone) p->lan->lose = .2;
         t.run(6);
         std::set<int> slots;
-        for (auto& p : t.everyone) {slots.insert(p->lan->slot()); check(p->lan->roster().players.size() == 16, "sixteen in everyone's lobby");}
-        check(slots.size() == 16, "sixteen different places");
+        for (auto& p : t.everyone) {slots.insert(p->lan->slot()); check(p->lan->roster().players.size() == 12, "twelve in everyone's lobby");}
+        check(slots.size() == 12, "twelve different places");
         auto& late = t.join("ONE TOO MANY");
         t.run(2);
-        check(!late.lan->active() && late.lan->status().find("full") != std::string::npos, "the seventeenth is told it is full: " + late.lan->status());
+        check(!late.lan->active() && late.lan->status().find("full") != std::string::npos, "the thirteenth is told it is full: " + late.lan->status());
         t.everyone.pop_back();
         t.host().lan->start_match(777);
         t.run(5);
@@ -130,14 +130,14 @@ int main() {
                 PlayerState s;
                 if (decode(m.payload, s) && s.feet.x == m.header.from) seen.insert(m.header.from);
             }
-            check(seen.size() == 15 && !seen.contains(p->lan->slot()), "everyone sees the other fifteen");
+            check(seen.size() == 11 && !seen.contains(p->lan->slot()), "everyone sees the other eleven");
         }
         check(t.everyone[6]->lan->clock() == 600.25, "one clock");
         // A change of clothes.
         t.everyone[3]->lan->set_look("look_new");
         t.run(1);
         check(t.everyone[8]->lan->look_of(t.everyone[3]->lan->slot()) == "look_new", "new clothes are seen");
-        std::cout << "  sixteen: " << sent / 2 << " datagrams/s from the host\n";
+        std::cout << "  twelve: " << sent / 2 << " datagrams/s from the host\n";
     }
     {   // Loading: a phone that doesn't answer for a minute and a half, and a host that is slow itself.
         Table t;
@@ -234,14 +234,22 @@ int main() {
         check(bee.start && bee.start->seed == 9, "the next match takes them along");
     }
     {   // Rubbish from the network.
+        std::string host;
+        auto beacon = pack({Msg::Beacon, 0, everyone, 9}, encode(Beacon{"OLD FRIEND"}));
+        check(!foreign_beacon(beacon, host), "a beacon of our own version is no stranger");
+        beacon[4] = 4;
+        check(foreign_beacon(beacon, host) && host == "OLD FRIEND", "another version's game is known by name");
+        beacon.resize(15);
+        check(!foreign_beacon(beacon, host), "...unless it is cut off");
+        for (const auto net : LanSocket::subnets()) check(net != 0 && net != 0xFFFFFFFFU && (net >> 24) != 127, "real networks only: " + Address{net, 0}.text());
         SureItem item;
         std::uint32_t link = 0;
         check(!decode_sure({1, 2, 3}, link, item), "a cut-off message is refused");
         check(!decode_sure(encode_sure(1, {1, {Msg::Start, 0, 0, 0}, {}}), link, item), "...and one that has no business in there");
         Roster roster;
-        for (std::uint8_t i = 0; i < 17; ++i) roster.players.push_back({i, "X"});
+        for (std::uint8_t i = 0; i < 13; ++i) roster.players.push_back({i, "X"});
         Roster back;
-        check(!decode(encode(roster), back), "no seventeen in a roster");
+        check(!decode(encode(roster), back), "no thirteen in a roster");
     }
     {   // The character and its save: apart from the campaign's.
         using outland::game::inventory::LootSave;

@@ -81,6 +81,14 @@ bool unpack(const std::vector<std::uint8_t>& datagram, Header& header, std::size
     return true;
 }
 
+bool foreign_beacon(const std::vector<std::uint8_t>& datagram, std::string& host) {
+    Reader r(datagram.data(), datagram.size());
+    if (r.u32() != magic || r.u8() == version || r.u8() != static_cast<std::uint8_t>(Msg::Beacon)) return false;
+    r.u8(); r.u8(); r.u32();
+    host = r.str();
+    return r.ok() && !host.empty() && host.size() <= 64;
+}
+
 const char* sides_name(Sides sides) {
     switch (sides) {
         case Sides::Squad: return "ONE SQUAD";

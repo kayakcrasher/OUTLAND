@@ -20,6 +20,10 @@ struct HostInfo {
     Address address;       // the host's game socket
     Beacon beacon;
     double heard{0};
+#ifdef OUTLAND_LAN_ONLINE
+    std::uint32_t match{0};        // the same game heard over two networks is one game
+    bool foreign{false};           // another version of OUTLAND: listed, so its player knows why, but closed
+#endif
 };
 
 struct Peer {
@@ -146,7 +150,8 @@ private:
     std::uint8_t visits_{0};
     std::uint32_t luck_{1};
     bool playing_{true}, seen_start_{false};
-    double clock_{-1}, last_poll_{-1}, next_bundle_{0};
+    double clock_{-1}, last_poll_{-1}, next_bundle_{0}, next_subnets_{0};
+    std::vector<std::uint32_t> subnets_;   // the host: every network it calls on
     std::vector<Known> known_;         // the host: everyone who has been in this game
     std::vector<Latest> latest_;       // the host: each player's newest state, for the next bundle
     SureLink link_;                    // a client's, with the host

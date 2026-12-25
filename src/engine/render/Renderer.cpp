@@ -912,6 +912,7 @@ void Renderer::run() {
     float lan_dress_wait=0;
     std::vector<std::string> lan_news;   // the news as last shown (who joined, who left)...
     double lan_news_until=0;             // ...and how long it stays up
+    bool lan_turn_due=false;         // just put down in their town: turn them so the camera has room
     double lan_hour_heard=-1;        // the island's clock as the host last said it
     lan.open_mode=static_cast<std::uint8_t>(game::GameMode::Explore);
 #endif
@@ -3638,7 +3639,7 @@ void Renderer::run() {
 #ifdef OUTLAND_LAN_ONLINE
                 if(online_island) {   // each in a town of their own
                     const auto start=game::lan::start_for(verda_region,lan_seed,lan.slot());
-                    player.position=Vector3Add(start.feet,{0,1,0});player.yaw=start.yaw*DEG2RAD;lan_town=start.name;
+                    player.position=Vector3Add(start.feet,{0,1,0});player.yaw=start.yaw*DEG2RAD;lan_town=start.name;lan_turn_due=true;
                 }
 #endif
 
@@ -9423,6 +9424,40 @@ void Renderer::run() {
         const float stair_blend=stair_motion.close;
 #else
         constexpr float stair_blend=0.F;
+#endif
+#ifdef OUTLAND_LAN_ONLINE
+        // The start of a LAN game: if something real stands where the camera goes (a sign, an awning, a
+        // lamp: more than the start's own check sees), turn to the nearest way with room behind.
+        if(std::exchange(lan_turn_due,false) && player.third_person && !respawn_at_hospital) {
+            const auto room=[&](float yaw) {
+                const Vector3 back{-std::sin(yaw)*3.6F,0,-std::cos(yaw)*3.6F},side{std::cos(yaw)*.7F,0,-std::sin(yaw)*.7F};
+                float clear=1;
+                for(const float to:{-1.0F,1.0F}) {
+                    const Vector3 eye=Vector3Add(view_origin,Vector3Add(back,Vector3Add(Vector3Scale(side,to),{0,.7F,0})));
+                    const auto hit=combat_world.trace_segment(view_origin,eye,false,false);
+                    if(hit.hit()) clear=std::min(clear,hit.fraction);
+                    // (The camera stops at shop signs too, below.)
+                    for(const auto& sign:sign_renderer.signage().signs) {
+                        if(Vector3DistanceSqr(sign.position,view_origin)>12*12) continue;
+                        const Vector3 n{std::sin(sign.yaw),0,std::cos(sign.yaw)},along{n.z,0,-n.x};
+                        const float d0=Vector3DotProduct(Vector3Subtract(view_origin,sign.position),n),d1=Vector3DotProduct(Vector3Subtract(eye,sign.position),n);
+                        if((d0>0)==(d1>0) || std::abs(d0-d1)<1e-4F) continue;
+                        const Vector3 q=Vector3Lerp(view_origin,eye,d0/(d0-d1));
+                        if(std::abs(Vector3DotProduct(Vector3Subtract(q,sign.position),along))<=sign.max_width*.5F+.3F && std::abs(q.y-sign.position.y)<=1.2F)
+                            clear=std::min(clear,d0/(d0-d1));
+                    }
+                }
+                return clear;
+            };
+            const float first=player.yaw;
+            float best=room(first);
+            for(int k=1;k<=16 && best<1;++k) {
+                const float yaw=first+static_cast<float>((k%2 ? 1 : -1)*((k+1)/2))*PI/8;
+                if(const float clear=room(yaw);clear>best+.05F) {best=clear;player.yaw=yaw;}
+            }
+            TraceLog(LOG_INFO,"OUTLAND LAN: started in %s, slot %d at %.1f %.1f, facing %.0f (room behind %.2f)",lan_town.c_str(),static_cast<int>(lan.slot()),
+                     player.position.x,player.position.z,player.yaw*RAD2DEG,best);
+        }
 #endif
         if (player.third_person && !scoped) {
             const float distance = 3.6F-1.4F*stair_blend;

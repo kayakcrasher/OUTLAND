@@ -91,11 +91,11 @@ void LanScreen::draw(int w, int h, const net::LanSession& lan, const std::string
         for (const auto& p : roster.players) {
             const std::string text = (p.slot == 0 ? "HOST  " : "      ") + p.name + (p.slot == lan.slot() ? "  (you)" : "");
 #ifdef OUTLAND_LAN_ONLINE
-            // Sixteen: two columns of eight, wider than the buttons.
+            // Twelve: two columns of six, wider than the buttons.
             {
-                const auto wide = box(60 + 395 * static_cast<float>(row / 8), 190, 385, 222, w, h);
-                if (row % 8 == 0) DrawRectangleRounded(wide, .06F, 8, Color{20, 26, 20, 200});
-                const int line_y = static_cast<int>(wide.y + (10 + 26 * static_cast<float>(row++ % 8)) * s);
+                const auto wide = box(60 + 395 * static_cast<float>(row / 6), 190, 385, 222, w, h);
+                if (row % 6 == 0) DrawRectangleRounded(wide, .06F, 8, Color{20, 26, 20, 200});
+                const int line_y = static_cast<int>(wide.y + (14 + 33 * static_cast<float>(row++ % 6)) * s);
                 const bool friendly = sides == net::Sides::Squad || (sides == net::Sides::Teams && net::side_of(sides, p.slot) == net::side_of(sides, lan.slot()));
                 const std::string who = (p.slot == 0 ? "HOST  " : "") + p.name + (p.slot == lan.slot() ? "  (you)" : "");
                 DrawText(who.c_str(), static_cast<int>(wide.x + 16 * s), line_y, small, RAYWHITE);
@@ -140,6 +140,16 @@ void LanScreen::draw(int w, int h, const net::LanSession& lan, const std::string
     DrawText(games, w / 2 - MeasureText(games, small) / 2, static_cast<int>(found.y), small, LIGHTGRAY);
     for (int i = 0; i < std::min<int>(listed, static_cast<int>(lan.hosts().size())); ++i) {
         const auto& host = lan.hosts()[static_cast<std::size_t>(i)];
+#ifdef OUTLAND_LAN_ONLINE
+        if (host.foreign) {
+            const auto r = game_button(i, w, h);
+            const std::string why = host.name + " - another version of OUTLAND (update both)";
+            DrawRectangleRounded(r, .15F, 8, Color{30, 34, 30, 200});
+            DrawText(why.c_str(), static_cast<int>(r.x + r.width / 2) - MeasureText(why.c_str(), small) / 2,
+                     static_cast<int>(r.y + (r.height - static_cast<float>(small)) / 2), small, GRAY);
+            continue;
+        }
+#endif
         const std::string text = host.name + " - " + mode_label(host.beacon.mode) +
                                  (host.beacon.sides ? std::string(" - ") + net::sides_name(static_cast<net::Sides>(host.beacon.sides)) : std::string()) +
                                  " - " + std::to_string(host.beacon.players) + (net::online ? (host.beacon.open ? " there - JOIN" : " there - closed") : host.beacon.open ? " in lobby" : " playing");

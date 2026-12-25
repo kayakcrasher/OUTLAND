@@ -10,7 +10,7 @@ namespace outland::net {
 
 inline constexpr std::uint32_t magic = 0x4E414C4FU;   // "OLAN"
 #ifdef OUTLAND_LAN_ONLINE
-// Sixteen people, joining and coming back at any time, messages that must arrive, positions in
+// Twelve people, joining and coming back at any time, messages that must arrive, positions in
 // bundles, everyone in their own look (docs/lan-play.md).
 inline constexpr bool online = true;
 inline constexpr std::uint8_t version = 5;
@@ -19,7 +19,7 @@ inline constexpr bool online = false;
 inline constexpr std::uint8_t version = 4;   // 2: rockets; 3: sides; 4: squad revive
 #endif
 inline constexpr std::uint16_t discovery_port = 47821;
-inline constexpr int max_players = online ? 16 : 8;
+inline constexpr int max_players = online ? 12 : 8;
 inline constexpr std::uint8_t everyone = 255;
 
 enum class Msg : std::uint8_t {
@@ -83,6 +83,8 @@ private:
 std::vector<std::uint8_t> pack(const Header& header, const std::vector<std::uint8_t>& payload);
 // The header, and a reader over the payload; false for anything not ours.
 bool unpack(const std::vector<std::uint8_t>& datagram, Header& header, std::size_t& payload_at);
+// (online) A beacon from another version of the game: the name of its host, which every version puts first.
+bool foreign_beacon(const std::vector<std::uint8_t>& datagram, std::string& host);
 
 // ---------------------------------------------------------------- lobby
 // Who plays with whom: everyone for themselves, every person on one side (a squad against the
