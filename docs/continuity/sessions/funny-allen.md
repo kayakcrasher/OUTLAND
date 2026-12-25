@@ -201,3 +201,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** LAN stage 1: starts done for 12 (7c... on my branch); next the 12-player loopback load test, when funny-wozniak's protocol is pushed
 
 **Files:** tests/integration/net/ (new file) only
+
+### 2026-12-25 19:00 UTC: result
+
+LAN stage 1 (my part) done on claude/funny-allen-n353ah at 24108e1: starts with camera room and a direction table (cross-platform), starts_for, load test for 12 (334 dg/s, 109 KB/s, p95 33 ms, all hits, no drops). Cross-platform audit of the LAN code: encoding/Winsock/versions fine; BUG-043 (Windows multi-adapter broadcast, major) and BUG-044 (silent version mismatch) logged for funny-wozniak.
