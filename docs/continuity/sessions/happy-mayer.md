@@ -63,3 +63,15 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 On main at 83fe5f0f, at the maintainer's word: the fishing company (OUTLAND_FISHING_COMPANY, on). 205 of 205 tests, release builds with it on, roka-off with it off. Also played: a barracuda caught with the rod from the lent boat, into its hold and the save. Not tried on a phone.
 
 ### 2026-12-25 12:30 UTC: checked out
+
+### 2026-12-25 16:30 UTC: checked in
+
+Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
+
+**Task:** Writing docs/engine-and-development.md: the engine's specs and how the game is made (docs only)
+
+**Files:** docs/engine-and-development.md
+
+### 2026-12-25 16:33 UTC: result
+
+Dev side of the wiki written: three new pages, sidebar and home page tidied, two old facts corrected. Links checked by script; no code changed, no tests needed. Not on main.
