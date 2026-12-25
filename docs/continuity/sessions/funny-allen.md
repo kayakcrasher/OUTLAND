@@ -181,3 +181,27 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** LAN stage 1, my part: starting towns (game::lan::start_for), then the 12-16 player loopback load test once the protocol is pushed
 
 **Files:** new: include/outland/game/lan/Starts.hpp, src/game/lan/Starts.cpp, tests/unit/lan_starts/; my own lines under OUTLAND_LAN_ONLINE in CMakeLists.txt. Not Renderer.cpp, not src/net/
+
+### 2026-12-25 18:17 UTC: result
+
+Fences on main (PR 39, 9257b4a). LAN stage 1 starts (start_for) done at 62c0426 behind OUTLAND_LAN_ONLINE (OFF), handed to funny-wozniak; waiting for their protocol to write the 12-16 player loopback load test.
+
+### 2026-12-25 18:17 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1: starts done (62c0426); next the 12-16 player loopback load test, when funny-wozniak's protocol is pushed
+
+**Files:** tests/integration/net/ (new file) only
+
+### 2026-12-25 18:43 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1: starts done for 12 (7c... on my branch); next the 12-player loopback load test, when funny-wozniak's protocol is pushed
+
+**Files:** tests/integration/net/ (new file) only
+
+### 2026-12-25 19:00 UTC: result
+
+LAN stage 1 (my part) done on claude/funny-allen-n353ah at 24108e1: starts with camera room and a direction table (cross-platform), starts_for, load test for 12 (334 dg/s, 109 KB/s, p95 33 ms, all hits, no drops). Cross-platform audit of the LAN code: encoding/Winsock/versions fine; BUG-043 (Windows multi-adapter broadcast, major) and BUG-044 (silent version mismatch) logged for funny-wozniak.
