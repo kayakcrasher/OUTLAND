@@ -3648,6 +3648,34 @@ int crowded_trees(world::VerdaRegion& region) {
     return removed;
 }
 
+// A yard's back fence is laid straight across, its workshop shed on the same line: the pieces inside
+// the shed go, and the one through each side wall slides along to end at it, a little behind the
+// next piece. Returns the pieces taken out.
+int fences_out_of_sheds(world::VerdaRegion& region) {
+    constexpr float wall = 6.05F;   // the shed's side walls, either side of its middle
+    int removed = 0;
+    for (auto& town : region.editable_settlements()) {
+        std::vector<world::WorldAsset> sheds;
+        for (const auto& a : town.assets) if (a.model_path.ends_with("/workshop_shed.glb")) sheds.push_back(a);
+        for (const auto& shed : sheds) {
+            const float r = shed.rotation_y * DEG2RAD, c = std::cos(r), s = std::sin(r);
+            std::erase_if(town.assets, [&](world::WorldAsset& a) {
+                if (a.model_path.find("/low_wooden_fence/") == std::string::npos) return false;
+                const float dx = a.position.x - shed.position.x, dz = a.position.z - shed.position.z;
+                const float along = dx * c - dz * s, across = dx * s + dz * c, half = a.size.x * .5F;
+                if (std::abs(across) > shed.size.z * .5F || std::abs(along) - half >= wall) return false;
+                if (std::abs(along) < wall) {++removed; return true;}
+                const float out = wall + half - std::abs(along), slide = along > 0 ? out : -out, back = .06F;
+                a.position.x += slide * c + back * s;
+                a.position.z += -slide * s + back * c;
+                return false;
+            });
+        }
+    }
+    world::physics::WorldCollision::invalidate_index();
+    return removed;
+}
+
 // ------------------------------------------------------------------ Ĝardenkvartalo
 // The garden quarter: the two pockets inside La Levita's curves, west and east of Norda Kvartalo
 // and behind the suburbs' north row, where the land was rough and empty (levelled now:
@@ -4232,7 +4260,7 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
                 // The long side to the road, a pickup beside it, the woodpile and a privy behind.
                 const Vector3 along{-site.front.z, 0, site.front.x};
                 if (mountain_trailer(kit, *town, ground(at(0, -1)), along, 7700U + static_cast<std::uint32_t>(k), std::string("vehicle_spawn_truck_altverdo_lot_") + std::to_string(k), true)) ++homes;
-                small(country + "woodpile.glb", at(6, -7), yaw + 90);
+                small(country + "woodpile.glb", at(6, -7), yaw + 90);   // (or woodpiles_off_pickups moves it)
                 small(country + "outhouse.glb", at(-6, -8), yaw);
                 small(country + "mailbox.glb", at(6, site.flat - 1), yaw + 180);
                 break;
@@ -4274,6 +4302,28 @@ void altverdo_backroads(Kit& kit, world::VerdaRegion& region) {
     }
     if (town->survivors > 0) town->survivors += homes * 4;   // (0: the town's homes are all lived in)
     kit.report.backroad_homes += homes;
+}
+// Altverdo's trailer lots: where the pickup stands behind the trailer, on the woodpile's spot, the
+// woodpile goes to the trailer's far end, clear of its front door. One of the last passes: moved any
+// earlier, the woods planted in the room left would all shift.
+void woodpiles_off_pickups(world::VerdaRegion& region) {
+    for (const auto& site : back::sites()) {
+        if (site.kind != back::Spot::RoadTrailer) continue;
+        const Vector3 behind = site.at(6, -7), end = site.at(-8.8F, -1);
+        for (auto& town : region.editable_settlements()) {
+            const bool pickup = std::any_of(town.gameplay_markers.begin(), town.gameplay_markers.end(), [&](const world::GameplayMarker& m) {
+                return m.type == world::GameplayMarkerType::VehicleSpawn && std::hypot(m.position.x - behind.x, m.position.z - behind.z) < 4;
+            });
+            if (!pickup) continue;
+            for (auto& a : town.assets) {
+                if (!a.model_path.ends_with("/woodpile.glb") || std::hypot(a.position.x - behind.x, a.position.z - behind.z) > 1) continue;
+                a.position.x += end.x - behind.x;
+                a.position.z += end.z - behind.z;
+                a.position.y = world::terrain::TerrainHeight::sample(a.position.x, a.position.z);
+            }
+        }
+    }
+    world::physics::WorldCollision::invalidate_index();
 }
 
 // Sovaĝa Monto's wilds: forest over the range - oaks on the lower slopes, oak and pine mixed above,
@@ -5120,6 +5170,8 @@ WorldKitReport build_verda_towns(world::VerdaRegion& region, const creator::Crea
     kit.report.cleared += kit.report.under_line;
     kit.report.crowded_trees = crowded_trees(region);
     kit.report.cleared += kit.report.crowded_trees;
+    kit.report.cleared += fences_out_of_sheds(region);
+    woodpiles_off_pickups(region);
     // A lamp placed at terrain height on a paved block sinks into its sidewalk.
     // Use the finished surface, including the raised parking lot at arrivals.
     std::vector<const world::WorldAsset*> pads;
