@@ -32,7 +32,6 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 |:---|:---|:---|:---|:---|:---|
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Playability sweep: playing the current main on PC and logging new bugs (bug numbers via the script), fixing small ones only after posting | docs/BUGS.md (new entries), bug-reports/pics/ | 2026-12-25 07:16 |
 | happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: building the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves) | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, docs/fishing-company.md; small hooks in Renderer.cpp, CMakeLists.txt block | 2026-12-25 07:16 |
-| funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Weather: sun, overcast and rain, changing by itself (OUTLAND_WEATHER) | new: src/world/weather/, include/outland/world/weather/, tests/unit/weather/, docs/weather.md; hooks in the sky code, the lit shader's inputs, EnvironmentAudio and Renderer.cpp | 2026-12-25 03:12 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
