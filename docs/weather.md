@@ -24,7 +24,7 @@ It is looks and sound only: nothing yet in how cars grip, fish bite or people be
 | `include/outland/world/weather/Weather.hpp`, `src/world/weather/Weather.cpp` | The rules: `at(minutes, seed, began)` gives kind, cover, rain and wet; `under(sky, state)` gives the sky as that weather leaves it. A pure function of the clock, so nothing is saved. |
 | `Rainfall.hpp`, `Rainfall.cpp` (same folders) | The streaks and splashes round the camera. It asks what is highest at places 2 m apart, a few each frame, and only while it rains. |
 | `engine/audio/RainAudio.hpp`, `RainAudio.cpp` | The loop. |
-| `assets/audio/environment/verda_rain.wav` | Original; made by `tools/weather_rain_audio.py`, no recordings. |
+| `assets/weather/rain.wav` | Original; made by `tools/weather_rain_audio.py`, no recordings. |
 | `tests/unit/weather/test_weather.cpp` | `outland_weather_tests` |
 
 To use the weather elsewhere (fishing, driving), read `sky.rain`, `sky.cover` and `sky.wet`, or call

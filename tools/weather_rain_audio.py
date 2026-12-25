@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes assets/audio/environment/verda_rain.wav: an original, procedural rain loop. No recordings.
+"""Makes assets/weather/rain.wav: an original, procedural rain loop. No recordings.
 
 A soft hiss (the far rain) under thousands of short drops, wrapped round the end so the loop has no seam.
 """
@@ -36,7 +36,7 @@ def rain():
     return [s / peak * .82 for s in out]
 
 
-path = Path(__file__).resolve().parent.parent / "assets/audio/environment/verda_rain.wav"
+path = Path(__file__).resolve().parent.parent / "assets/weather/rain.wav"
 with wave.open(str(path), "wb") as f:
     f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
     f.writeframes(b"".join(struct.pack("<h", round(s * 32767)) for s in rain()))

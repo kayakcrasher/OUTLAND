@@ -4,7 +4,7 @@
 
 namespace outland::engine::audio {
 RainAudio::RainAudio(const std::string& directory) {
-    const std::string path = directory + "/verda_rain.wav";
+    const std::string path = directory + "/rain.wav";
     if (!IsAudioDeviceReady() || !FileExists(path.c_str())) return;
     rain_ = LoadMusicStream(path.c_str());
     ready_ = IsMusicValid(rain_);

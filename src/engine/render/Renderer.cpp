@@ -2241,7 +2241,7 @@ void Renderer::run() {
     audio::EnvironmentAudio environment_audio(audio_directory("assets/audio/environment"));
 #ifdef OUTLAND_WEATHER
     // Sun, overcast and rain (docs/weather.md): from the island's clock, different every session.
-    audio::RainAudio rain_audio(audio_directory("assets/audio/environment"));
+    audio::RainAudio rain_audio(audio_directory("assets/weather"));
     world::weather::Rainfall rainfall;
     std::uint64_t weather_seed=0;
 #endif
