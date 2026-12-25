@@ -89,9 +89,16 @@ Report install(VerdaRegion& region) {
             break;
         }
     }
-    b.put(country + "mailbox.glb", 1590, street[2].z - 5, 180, top, AssetType::Wall, false);
-    b.put(country + "woodpile.glb", 1466, top_row_z - 11, 90, top);
-    b.put(country + "woodpile.glb", 1626, top_row_z - 11, 90, top);
+    // (On the ground where they stand: the street slopes past the store; the woodpiles behind two houses,
+    // on the back of their level pads - the houses reach 5.45 m back of a lot's middle, the pads 8.5 m.)
+    {
+        const float mail_z = street[2].z - 5;
+        b.put(country + "mailbox.glb", 1590, mail_z, 180, terrain::TerrainHeight::sample(1590, mail_z), AssetType::Wall, false);
+    }
+    for (const float x : {1480.0F, 1612.0F}) {
+        const Lot l = lot_top(x);
+        b.put(country + "woodpile.glb", x, l.z - 7, 0, l.y);
+    }
 
     // The quay: the fish market, the pub and a row of fishers' homes along its back, the boat shed at
     // its east end; the jetty off its middle, the boats along the wall, lamps along the edge.

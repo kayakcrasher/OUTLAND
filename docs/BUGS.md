@@ -97,7 +97,56 @@ commit hash.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
 - **Status:** open
 
+### BUG-038 — Metiejo workshop shed (west of Espera): the homestead's fence runs through the inside of the shed
+- **Reported:** 2026-12-25 (Claude, the playability sweep)
+- **Version:** `main` at 4a4cdfe
+- **Platform:** found on the built world (all platforms)
+- **Area:** the homestead with the Metiejo workshop shed, about (-1681, -198), in Espera's countryside
+- **Severity:** minor (hidden from outside; may stop you walking to the back of the shed)
+- **What happens:** The homestead's fence runs into the shed's sides and on along its inside, about 1.3 m from
+  its back wall: four closed fence pieces and an open one inside the shed's walls (map ids
+  `creator_urban_fences_low_wooden_fence_wooden_fence_closed_kit87`, `..._kit88`, `..._open_kit47` and two
+  more on that line).
+- **Expected:** The fence stops at the shed's walls.
+- **Notes:** The fence and the shed are both laid by the world kit (`src/dev/VerdaWorldKit.cpp`) and mirrored into
+  `maps/verda_world.map`: fix it in both, or the kit puts it back. Pic `bug-reports/pics/bug-038-shed-back.png`
+  (the fence meeting the shed's sides).
+- **Status:** open
+
 ## Fixed
+
+### BUG-039 — Town squares: a street light stands in the mouth of every path into the square
+- **Reported:** 2026-12-25 (Claude, the playability sweep: a walk round each town)
+- **Version:** `main` at 4a4cdfe
+- **Platform:** all
+- **Area:** the squares of Espera, Porto Luma, Suda Haveno and Roka (`src/dev/VerdaWorldKit.cpp`)
+- **Severity:** minor (you walk round it)
+- **What happens:** Every block's kerb gets a light at the middle of each side. A town square's paths come in
+  at exactly those points, so in all four county towns a light post stands dead centre in the mouth of each
+  path, 16 lights in all.
+- **Resolution:** On a square, the lights stand 9 m to one side of the path (as one already did beside the
+  aquarium's door), in `county_town`, `roka_city` and `porto_luma_city`, with the 16 lights moved to match in
+  `maps/verda_world.map`. Nothing else in the kit's world changed. They go to the side away from the bus
+  shelters: on the other side, Roka's square light stood where a shelter goes and pushed it 3.5 m off its stop
+  (`outland_street_furniture_tests` caught it); now every shelter fits in exactly as on `main`. `outland_world_kit_tests` checks that no
+  light stands within 3 m of a square's path mouth (it fails without the fix). Pic
+  `bug-reports/pics/bug-039-luma-square-before.png`.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-25)
+
+### BUG-037 — Lumkabo: the mailbox and both woodpiles are sunk into the hill
+- **Reported:** 2026-12-25 (Claude, the playability sweep)
+- **Version:** `main` at 4a4cdfe
+- **Platform:** all
+- **Area:** Lumkabo, the village on the cape (`src/world/kabo/Kabo.cpp`)
+- **Severity:** minor (looks wrong)
+- **What happens:** The mailbox by the store and the two woodpiles were put at the height of the street's top
+  (−10). But the street slopes past the store, so the mailbox stood 0.7 m into it. The woodpiles stood in the
+  gaps between the top row of houses, on the hill behind their level pads: 5.3 m and 7.7 m into the hillside,
+  out of sight.
+- **Resolution:** The mailbox stands on the ground where it is. The woodpiles moved onto the back of two
+  houses' level pads (x 1480 and 1612), behind the houses. `outland_coast_tests` now checks that every small
+  country prop in Lumkabo stands on the ground (it fails on the old placement).
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-25)
 
 ### BUG-035 — Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull
 - **Reported:** 2026-12-24 (Claude, playing a new game before a merge)

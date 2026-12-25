@@ -84,6 +84,23 @@ int main() {
         }
         check(found.size() == static_cast<std::size_t>(report.baptist_churches + report.orthodox_churches) && west_baptist && capital_both[0] && capital_both[1] && green_hand,
               "Baptists west, Orthodox east, Verda City both (La Verda Mano's chapel there)");
+    // No street light in the mouth of a town square's path: the paths come in at the middle of each
+    // side, 32.4 m from the square's middle, where the kerb lights once stood.
+    {
+        int in_the_way = 0;
+        for (const auto& town : region.settlements()) {
+            if (town.id != "village_espera" && town.id != "port_luma" && town.id != "south_haven" && town.id != "west_roka") continue;
+            for (const auto& a : town.assets) {
+                if (!a.model_path.ends_with("/street_light.glb")) continue;
+                for (const Vector2 mouth : {Vector2{0, -32.4F}, Vector2{32.4F, 0}, Vector2{0, 32.4F}, Vector2{-32.4F, 0}})
+                    if (std::hypot(a.position.x - town.center.x - mouth.x, a.position.z - town.center.z - mouth.y) < 3) {
+                        ++in_the_way;
+                        std::cout << "  a light in the way into " << town.id << "'s square at " << a.position.x << ", " << a.position.z << '\n';
+                    }
+            }
+        }
+        check(in_the_way == 0, "no light in the way into a town square: " + std::to_string(in_the_way));
+    }
     }
     check(count_assets(region) + static_cast<std::size_t>(report.cleared) == before + static_cast<std::size_t>(report.assets), "every piece is a world asset");
     world::VerdaRegion again(true);
