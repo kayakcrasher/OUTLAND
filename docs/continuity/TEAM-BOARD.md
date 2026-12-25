@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Reviewing Codex's new asset swaps (codex/garden-houses, codex/levita): build, test and look in game; no merge without the maintainer's word | none yet (read-only review in a scratch worktree) | 2026-12-25 15:44 |
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Reviewed Codex's garden-houses and levita swaps (206/206 with both on); waiting for the maintainer's word to merge and switch them on | - | 2026-12-25 16:11 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
