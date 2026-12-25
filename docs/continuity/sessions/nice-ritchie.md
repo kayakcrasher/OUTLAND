@@ -19,3 +19,11 @@ Renderer split DONE on claude/nice-ritchie-n34y3v at 2b625cc, pushed, NOT on mai
 ### 2026-12-24 21:38 UTC: result
 
 Maintainer: HOLD the Renderer split until the others' Renderer.cpp work is on main. Posted a full summary of my branch to all. Not merged. Main has moved since 062848d (funny-wozniak's counters at 46b1eba8): re-merge main and re-run split_renderer.py split/check before any merge. funny-allen fixed the same Log.cpp quit crash on their branch: expect a small conflict there.
+
+### 2026-12-25 01:18 UTC: checked in
+
+Session session_01KP1htaixyDHxZex2PDwpar, branch `claude/nice-ritchie-n34y3v`.
+
+**Task:** GPU skinning for characters (bodies skinned in the vertex shader, not on the CPU each frame), behind OUTLAND_GPU_SKINNING, CPU path kept as fallback. Renderer split still HELD.
+
+**Files:** src/characters/ (CharacterRenderer, SkeletalGait, AnimationController), src/engine/render/WorldShading.cpp (a skinned shader), new src/characters/GpuSkinning.*, tests, CMakeLists.txt (option)
