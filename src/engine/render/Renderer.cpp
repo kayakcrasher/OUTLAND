@@ -270,6 +270,9 @@
 #include "outland/game/autos/AutoMenu.hpp"
 #ifdef OUTLAND_TRANSPORTO
 #include "outland/game/transporto/Depot.hpp"
+#ifdef OUTLAND_FENCES
+#include "outland/world/fences/Fences.hpp"
+#endif
 #include "outland/game/transporto/Glow.hpp"
 #endif
 #include "outland/world/MotorTrade.hpp"
@@ -488,6 +491,9 @@ std::string drawn_model_path(const std::string& path) {
 #endif
 #ifdef OUTLAND_HOMESTEAD
     if (const auto* home = world::homestead::model(path)) return drawn_model_path(*home);
+#endif
+#ifdef OUTLAND_FENCES
+    if (const auto* fence = world::fences::model(path)) return drawn_model_path(*fence);
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = world::skyline::model(path)) return drawn_model_path(*tower);

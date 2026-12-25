@@ -973,6 +973,19 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# OUTLAND's own fences in place of the downloaded chain-link, metal, picket and low wooden fences: one draw
+# each (docs/fences-handoff.md, tools/verda_fences.py).
+option(OUTLAND_FENCES "Our own fences in place of the downloaded ones" ON)
+if(OUTLAND_FENCES)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FENCES=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fences_tests tests/unit/fences/test_fences.cpp)
+        target_link_libraries(outland_fences_tests PRIVATE outland_render)
+        target_compile_definitions(outland_fences_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_fences_tests COMMAND outland_fences_tests)
+    endif()
+endif()
+
 # Cab interiors (BUG-013): a dashboard, steering wheel, seats and door cards fitted inside every
 # vehicle's cab, drawn by VehicleRenderer (docs/cab-interior-handoff.md).
 option(OUTLAND_CAB_INTERIOR "Furnished cab interiors in cars, vans, lorries and the bus" ON)

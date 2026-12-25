@@ -6,6 +6,9 @@
 #endif
 #ifdef OUTLAND_TRANSPORTO
 #include "outland/game/transporto/Depot.hpp"
+#ifdef OUTLAND_FENCES
+#include "outland/world/fences/Fences.hpp"
+#endif
 #endif
 #include "outland/world/physics/MeshCollision.hpp"
 #ifdef OUTLAND_BANKA
@@ -518,6 +521,9 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #endif
 #ifdef OUTLAND_HOMESTEAD
     if (const auto* home = homestead::model(model_path)) return get(*home);
+#endif
+#ifdef OUTLAND_FENCES
+    if (const auto* fence = fences::model(model_path)) return get(*fence);
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = skyline::model(model_path)) return get(*tower);
