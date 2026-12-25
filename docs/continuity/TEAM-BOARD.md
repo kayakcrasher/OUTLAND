@@ -30,8 +30,8 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Free: swaps on main and APK built; waiting for the maintainer's next task | - | 2026-12-25 16:45 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Fixing BUG-038 and BUG-040 now (main at 1bf35b3 is in my branch); also running all tests on that main with every default on | src/dev/VerdaWorldKit.cpp (small), 8 lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md | 2026-12-25 16:36 |
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Reviewed Codex's garden-houses and levita swaps (206/206 with both on); waiting for the maintainer's word to merge and switch them on | - | 2026-12-25 16:11 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
