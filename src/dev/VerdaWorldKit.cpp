@@ -971,7 +971,9 @@ void roka_city(Kit& kit, world::VerdaRegion& region) {
                 return side == 0 ? at(bx + along, bz - e) : side == 1 ? at(bx + e, bz + along) : side == 2 ? at(bx - along, bz + e) : at(bx - e, bz - along);
             };
             if (!square && !yard) for (const float along : {-16.0F, 16.0F}) kit.tree(spot(along));
-            kit.put(urban + "Traffic lights/street_light.glb", spot(0), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
+            // (A square's paths come in at the middle of each side: its lights stand to one side of them,
+            // the side away from the bus shelters.)
+            kit.put(urban + "Traffic lights/street_light.glb", spot(square ? -9.0F : 0.0F), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
         }
         if (!square && bx == 0) for (const float along : {8.0F, -18.0F}) {
             const float curb = pad_size * .5F + 1.2F;   // tight to the kerb, clear of the traffic lane
@@ -1428,8 +1430,9 @@ void county_town(Kit& kit, world::VerdaRegion& region, const TownPlan& plan) {
                 return side == 0 ? at(bx + along, bz - e) : side == 1 ? at(bx + e, bz + along) : side == 2 ? at(bx - along, bz + e) : at(bx - e, bz - along);
             };
             if (!square && !open) for (const float along : {-16.0F, 16.0F}) kit.tree(spot(along));
-            // (Akvario de Suda Haveno's door is mid-side: that light stands to one side of it.)
-            const float mid = kind == TownBlock::Yard && !plan.farm && side == 2 ? 9.0F : 0.0F;
+            // (Akvario de Suda Haveno's door is mid-side, and a square's paths come in at the middle of
+            // each side: those lights stand to one side of them, a square's away from its bus shelters.)
+            const float mid = square ? -9.0F : kind == TownBlock::Yard && !plan.farm && side == 2 ? 9.0F : 0.0F;
             kit.put(urban + "Traffic lights/street_light.glb", spot(mid), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
         }
         // Kerbside cars on the streets round the square, tight to the kerb (clear of the bus).
@@ -1749,7 +1752,9 @@ void porto_luma_city(Kit& kit, world::VerdaRegion& region) {
                 return side == 0 ? at(bx + along, bz - e) : side == 1 ? at(bx + e, bz + along) : side == 2 ? at(bx - along, bz + e) : at(bx - e, bz - along);
             };
             if (!square) for (const float along : {-16.0F, 16.0F}) kit.tree(spot(along));
-            kit.put(urban + "Traffic lights/street_light.glb", spot(0), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
+            // (A square's paths come in at the middle of each side: its lights stand to one side of them,
+            // the side away from the bus shelters.)
+            kit.put(urban + "Traffic lights/street_light.glb", spot(square ? -9.0F : 0.0F), side == 0 ? 0.0F : side == 1 ? 270.0F : side == 2 ? 180.0F : 90.0F, false);
         }
         // Kerbside cars on the streets round the square.
         if (!square && (bx == 0 || bz == 0)) for (const float along : {8.0F, -18.0F}) {

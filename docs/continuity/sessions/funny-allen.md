@@ -113,3 +113,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-25 12:58 UTC: result
 
 Playability sweep 2 at ff1e203: every vehicle spawn on the built island checked as the car it becomes (scratch sweeps: footprint vs solids, other cars, nose/tail, water, slope; then a headless drive-away test of all 323 parked cars - all can be entered and driven 2 m+ away). No soft-locks. One real visual bug, BUG-040 (Altverdo pickup in a woodshed, kit-level, open). Sign text: no x-system spellings or dropped diacritics. Not yet done: the hamlets on foot.
+
+### 2026-12-25 15:10 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Holding while funny-wozniak merges ff1e2037 for the APK; not pushing until the lock is free
+
+**Files:** -

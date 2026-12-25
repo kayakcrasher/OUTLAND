@@ -115,3 +115,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 ### 2026-12-25 13:07 UTC: result
 
 Fishing career half B on claude/funny-wozniak-q3e1ee at 5d7f6b15 (main at fa8618cb merged in). Options on: 207 of 207 tests. Options off: 205 of 205, the same count as main. Release build with both on starts and runs 25 s. Played on a PC: signing on, netting, level up, shoal leaving, unloading and pay, and the touch buttons. Not tried on a phone. Not merged.
+
+### 2026-12-25 15:06 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Merging to main: fishing half B (yards, nets, on) and funny-allen's sweeps 1 and 2
+
+**Files:** CMakeLists.txt defaults, docs/nets.md, docs/fish-yards.md; merge of claude/funny-allen-n353ah

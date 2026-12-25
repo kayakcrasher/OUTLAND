@@ -160,6 +160,15 @@ bool SkeletalGait::sample(const Model& model,AnimationAction action,double cycle
             case BodyPlay::EnterCar:
                 dir=v(.7F,-.45F,side*.35F*(1-pp));fore=.75F;return true;
 #endif
+#ifdef OUTLAND_NETS
+            case BodyPlay::Haul: {
+                // One hand reaches out for it as the other draws it in to the hip.
+                const float t=std::fmod(pp+(left_arm ? .5F : 0.0F),1.0F);
+                const float in=t<.65F ? .5F-.5F*std::cos(PI*t/.65F) : .5F+.5F*std::cos(PI*(t-.65F)/.35F);
+                dir=blend(v(1,-.22F,-side*.08F),v(-.25F,-.85F,side*.22F),in);
+                fore=.12F+1.35F*in;return true;
+            }
+#endif
             case BodyPlay::Swim: {
                 // Head-up breaststroke. Reach together, sweep wide, tuck to recover.
                 const float sweep=.5F-.5F*std::cos(pp*2*PI);
