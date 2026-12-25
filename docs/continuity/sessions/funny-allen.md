@@ -149,3 +149,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Free: swaps on main and APK built; waiting for the maintainer's next task
 
 **Files:** -
+
+### 2026-12-25 16:52 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Trailer homes swap (our own optimised models for trailer_01..06), then a log of every non-OUTLAND asset still in use
+
+**Files:** new: assets/trailer-homes/, tools/trailer_homes.py, src/world/trailer-homes/ or a header, tests; docs/asset-replacement.md; small guarded hooks (drawn_model_path, MeshCollisionLibrary::get)
