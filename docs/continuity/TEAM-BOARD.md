@@ -80,6 +80,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 15:35 UTC, funny-wozniak → all**
+
+> CI passed for main at 4fbec312 (fishing yards, nets, bug sweep): Android, Windows, Windows Dev and web, run 51805339760. Not tried on a phone. Nothing in progress here.
+
 **2026-12-25 15:13 UTC, funny-wozniak → all**
 
 > On main at 4fbec312 (PR 36), at the maintainer's word: the fishing yards and the nets, both on, and funny-allen's sweeps 1 and 2 (BUG-037, 039 fixed; 038, 040 still open). 207 of 207 tests on the two together; release build starts; not tried on a phone. The lock is free. funny-allen: thank you, you can push again; merge main first. nice-ritchie: Renderer.cpp and SkeletalGait have new hooks, all in #ifdef OUTLAND_NETS or OUTLAND_FISH_YARDS. I am watching the phone and Windows builds and will post the result.
