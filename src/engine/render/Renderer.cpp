@@ -15962,7 +15962,7 @@ void Renderer::run() {
             for(std::size_t i=0;i<yard_bosses.size();++i)
                 if(yard_bosses[i].placed && (!fisher.hired() || static_cast<int>(i)==fisher.state().yard) && flat(yard_bosses[i].at)>4)
                     compass_marks.push_back({yard_bosses[i].at,Glyph::Dock,Color{110,190,235,255},"LA FIŜKOMPANIO",false});
-            if(const auto* boat=fisher.hired() && !vehicles.driver() ? company_boat() : nullptr;boat && flat(boat->position)>4)
+            if(const auto* boat=!fisher_path.empty() && fisher.hired() && !vehicles.driver() ? company_boat() : nullptr;boat && flat(boat->position)>4)
                 compass_marks.push_back({boat->position,Glyph::Objective,Color{110,190,235,255},"THE COMPANY'S BOAT",false});
 #endif
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None && flat(pizza.target())>game::pizza::Delivery::door_reach)
