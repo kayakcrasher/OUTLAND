@@ -43,6 +43,7 @@ model files: placements, draw calls (one per glTF primitive) and triangles. 10,3
 | Trailer homes, 60 | Trailer Park pack (El Bolillo Duro) `trailer_01..06` | `OUTLAND_HOMESTEAD` | 37–43 draws each → 1 |
 | Orienta's garden houses, 72 | `residential/houses/house_*` | `OUTLAND_GARDEN_HOUSES` | 398,880 → 160,570 tris (47,170 far), furnished |
 | La Levita's coaches | `city/north/l_car.glb` | `OUTLAND_LEVITA_DECO` | 7 draws → 5 near, 1 far |
+| Fences, 1,391 (chain-link, railings, pickets, low wooden) | shacks `Chainlink Fence.glb`, urban metal, picket and low wooden fences | `OUTLAND_FENCES` | 2,313 → 1,391 draws (`docs/fences-handoff.md`) |
 | Street lamps, shelters, signs | urban pack `Traffic lights/street_light*`, bus shelters | `OUTLAND_STREET_FURNITURE` | ours (`street-lamp-*`), 1 draw each |
 | Towers, workshop, depot, police HQ, Porto Luma's cranes and quay, Stela Turo | earlier city-kit and civic models | `OUTLAND_SKYLINE`, `_WORKSHOP`, `_TRANSPORTO`, `_POLICE_HQ`, `_LUMA_PORT`, `_STELA` | ours, one primitive each |
 
@@ -52,8 +53,8 @@ In order of what each saves (draw calls first).
 
 | # | What | Placements | Draws now | Notes |
 |---:|---|---:|---:|---|
-| 1 | **Chain-link fence** (`shacks/Chainlink Fence.glb`) | 760 | 1,520 (2 each) | The biggest third-party cost. One primitive halves it; a run of panels as one model cuts it further. |
-| 2 | **Urban pack fences**: metal top-bar (162, 2 draws each), white picket left/right (258), low wooden closed/open/broken (211) | 631 | 793 | One Verdan fence family, one atlas. |
+| 1 | ~~**Chain-link fence**~~ | 760 | ~~1,520~~ | **Done** (`OUTLAND_FENCES`, `docs/fences-handoff.md`): 760 draws now. |
+| 2 | ~~**Urban pack fences**~~ (metal top-bar, white picket, low wooden) | 631 | ~~793~~ | **Done** (`OUTLAND_FENCES`): 631 draws now. |
 | 3 | **Bins** (`Litter/TrashCan/trash_can_alt1.glb`) | 200 | 200 | 484 triangles each: 96,800 in all, for a bin. A 60-triangle one would do. |
 | 4 | **Modular wall pieces** (urban `Building Parts/`: brick, stucco, fancy brick; walls, windows, corners, door frames) | about 640 | about 640 | The modular buildings (BR town, Espera's edges). Our own wall set, or whole buildings in one model. |
 | 5 | **Traffic lights** (`Traffic lights/traffic_light.glb`) | 50 | 50 | 516 triangles each. |
