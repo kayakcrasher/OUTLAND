@@ -4,7 +4,7 @@ What OUTLAND runs on, its numbers and its limits. Where a number is a setting, t
 named, so it can be checked again. How the parts fit together is in
 [[Engine Architecture|Engine-Architecture]] and [[Rendering and Game Loop|Rendering-and-Game-Loop]].
 
-> **Source audit:** 2026-12-25, `main` at `4fbec312`, version 0.4.6. Figures were read from the source
+> **Source audit:** 2026-12-25, `main` at `1bf35b3b`, version 0.4.6. Figures were read from the source
 > and the published map. Status words follow the [[Documentation Standard|Documentation-Standard]].
 > The source code wins when this page is out of date.
 
@@ -17,10 +17,10 @@ named, so it can be checked again. How the parts fit together is in
 | **Built on** | raylib 6.0, pinned to one exact version: window, drawing, sound and input. The world, physics, AI, vehicles, saves and networking are OUTLAND's own code. |
 | **Other libraries** | None. There is no separate physics, AI or networking library. |
 | **Runs on** | Android, Windows, Linux, and web browsers (including iPhone Safari) |
-| **Size** | About 112,000 lines of game code in 536 files, and 27,000 lines of tests |
-| **Tests** | 207 test programs |
+| **Size** | About 112,000 lines of game code in 539 files, and 27,000 lines of tests |
+| **Tests** | 210 test programs |
 | **World** | An island about 4.4 km across, with 16,706 placed objects |
-| **Models** | 1,100 GLB files |
+| **Models** | 1,111 GLB files |
 | **Download** | About 185 MB (0.4.6: APK 189 MB, Windows zip 185 MB) |
 
 ## Platforms
@@ -41,7 +41,7 @@ One game core is shared by all four. Platform differences are kept in `src/platf
   game instead of throwing things through walls.
 - The target is **60 frames a second**. PC players can choose 30 to 240, or no cap (`Settings.hpp`).
 - The loop is `Renderer::run()` in `src/engine/render/Renderer.cpp`: one function of about 15,800 lines, in
-  a file of 16,611. See [Known limits](#known-limits).
+  a file of 16,638. See [Known limits](#known-limits).
 
 ## Drawing
 

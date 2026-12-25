@@ -3,7 +3,7 @@
 Practical things earlier sessions learned the hard way, for the next Claude, Codex or person.
 The rules themselves are in [AGENTS.md](https://github.com/kayakcrasher/OUTLAND/blob/main/AGENTS.md), which always wins over this page.
 
-> **Source audit:** 2026-12-25, `main` at `4fbec312`, version 0.4.6. Figures were read from the source
+> **Source audit:** 2026-12-25, `main` at `1bf35b3b`, version 0.4.6. Figures were read from the source
 > and the published map. Status words follow the [[Documentation Standard|Documentation-Standard]].
 > The source code wins when this page is out of date.
 

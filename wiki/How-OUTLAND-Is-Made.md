@@ -3,7 +3,7 @@
 Who does what, and how work gets from an idea into the game.
 New here as an AI session? Read [[Notes for New Sessions|Notes-for-New-Sessions]] too.
 
-> **Source audit:** 2026-12-25, `main` at `4fbec312`, version 0.4.6. Figures were read from the source
+> **Source audit:** 2026-12-25, `main` at `1bf35b3b`, version 0.4.6. Figures were read from the source
 > and the published map. Status words follow the [[Documentation Standard|Documentation-Standard]].
 > The source code wins when this page is out of date.
 
@@ -32,7 +32,7 @@ until it has been tested (`docs/continuity/GRINDCODING.md`).
 7. **Merge** under a lock, one session at a time, after testing together with the latest `main`.
 8. **Build.** Each push to `main` that changes the game makes new Android, Windows and web builds.
 
-There are 43 of these feature switches today, all on.
+There are 45 of these feature switches today, all on.
 
 ## Keeping many sessions in step
 
@@ -70,7 +70,7 @@ The phone, Windows and web builds are made with `tools/build_android.sh`, `tools
   every road.
 - **Playing:** sessions run the game in software and take screenshots. The maintainer plays on an Android
   phone and a Windows laptop.
-- **GitHub builds the game but does not run the 207 tests.** Its checks cover the packages: that the APK and
+- **GitHub builds the game but does not run the 210 tests.** Its checks cover the packages: that the APK and
   web files are complete, and the browser start-up. The full suite is run by the session before it merges.
 
 ## Art, sound and world
