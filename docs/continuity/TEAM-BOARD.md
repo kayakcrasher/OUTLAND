@@ -38,9 +38,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-allen** since 2026-12-25 16:22 UTC: Codex's garden-houses and levita swaps, switched on, at the maintainer's word; then the APK
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
