@@ -80,6 +80,7 @@ IN vec4 vertexColor;
 uniform mat4 mvp;
 uniform vec3 fogRange;
 uniform float depthBias;
+uniform float wetness;
 OUT vec2 fragTexCoord;
 OUT vec4 fragColor;
 OUT vec3 fragLight;
@@ -87,7 +88,7 @@ OUT float fragFog;
 void main() {
     fragTexCoord = vertexTexCoord;
     fragColor = vertexColor;
-    fragLight = vec3(1.0);
+    fragLight = vec3(1.0 - 0.34 * wetness);
     gl_Position = mvp * vec4(vertexPosition, 1.0);
     fragFog = clamp((gl_Position.w - fogRange.x) * fogRange.y, 0.0, 1.0) * fogRange.z;
     gl_Position.z -= depthBias * gl_Position.w;
@@ -169,7 +170,7 @@ struct State {
     Shader lit{}, flat{}, surface{}, present{};
     int present_texel{-1}, present_sharpen{-1};
     int lit_sun{-1}, lit_sun_color{-1}, lit_sky{-1}, lit_ground{-1}, lit_fog{-1}, lit_fog_color{-1};
-    int flat_fog{-1}, flat_fog_color{-1}, surface_fog{-1}, surface_fog_color{-1};
+    int flat_fog{-1}, flat_fog_color{-1}, surface_fog{-1}, surface_fog_color{-1}, surface_wet{-1};
 };
 State& state() {
     static State s;
@@ -245,6 +246,7 @@ void shading_initialize() {
     s.flat_fog_color = GetShaderLocation(s.flat, "fogColor");
     s.surface_fog = GetShaderLocation(s.surface, "fogRange");
     s.surface_fog_color = GetShaderLocation(s.surface, "fogColor");
+    s.surface_wet = GetShaderLocation(s.surface, "wetness");
     // (With the near plane at 5 cm: 4 cm at 50 m, 15 cm at 100 m, 60 cm at 200 m.)
 #ifdef OUTLAND_CITYFIX
     s.bias_location = GetShaderLocation(s.surface, "depthBias");
@@ -324,15 +326,15 @@ void shading_frame(const world::sky::SkyState& sky) {
     // the ground's bounce a little green. At night the world is darkened afterwards (the ambient
     // multiply), so here the light just goes flat.
     const float day = std::clamp(sky.daylight, 0.0F, 1.0F);
-    const float height = std::clamp(sky.sun.y * 3, 0.0F, 1.0F) * day;
+    const float height = std::clamp(sky.sun.y * 3, 0.0F, 1.0F) * day * (1 - .92F * sky.cover);   // (cloud takes the sun)
     const float sun[3]{sky.sun.x, sky.sun.y, sky.sun.z};
     const float sun_color[3]{sky.sun_color.r / 255.0F * .44F * height, sky.sun_color.g / 255.0F * .41F * height,
                              sky.sun_color.b / 255.0F * .36F * height};
     const float flat = 1 - height;   // with no sun, everything gets the same light
     const float sky_light[3]{.71F + .27F * flat, .73F + .25F * flat, .79F + .19F * flat};
     const float ground_light[3]{.56F + .41F * flat, .58F + .39F * flat, .53F + .44F * flat};
-    // The haze: from 90 m, thickest by 700 m, never hiding everything.
-    const float fog[3]{90, 1.0F / 610, .72F};
+    // The haze: from 90 m, thickest by 700 m, never hiding everything; nearer and thicker in rain.
+    const float fog[3]{90 - 55 * sky.rain, 1.0F / (610 - 250 * sky.rain), .72F + .04F * sky.cover + .10F * sky.rain};
     const Color horizon = world::sky::before_multiply(sky.horizon, sky.ambient);
     const float fog_color[3]{horizon.r / 255.0F, horizon.g / 255.0F, horizon.b / 255.0F};
     SetShaderValue(s.lit, s.lit_sun, sun, SHADER_UNIFORM_VEC3);
@@ -345,6 +347,7 @@ void shading_frame(const world::sky::SkyState& sky) {
     SetShaderValue(s.flat, s.flat_fog_color, fog_color, SHADER_UNIFORM_VEC3);
     SetShaderValue(s.surface, s.surface_fog, fog, SHADER_UNIFORM_VEC3);
     SetShaderValue(s.surface, s.surface_fog_color, fog_color, SHADER_UNIFORM_VEC3);
+    SetShaderValue(s.surface, s.surface_wet, &sky.wet, SHADER_UNIFORM_FLOAT);   // (wet asphalt is darker)
 }
 
 void shading_begin() {
