@@ -45,9 +45,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-044
+Next free: BUG-045
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-044: LAN: a game on another protocol version is invisible in the games list, with no word why (funny-allen, 2026-12-25 18:47 UTC)
 - BUG-043: LAN: a Windows host with several network adapters (VPN, Hyper-V, WSL) may beacon on the wrong one, so phones never see its game (funny-allen, 2026-12-25 18:47 UTC)
 - BUG-042: LAN Explore: cars are matched by their place in each game's own list, so a friend's bought or company car can show as another car or not at all (from reading the code) (funny-wozniak, 2026-12-25 18:02 UTC)
 - BUG-041: LAN: whoever loads slowest is dropped from the match (8 s of silence while the world loads), and cannot come back (funny-wozniak, 2026-12-25 18:02 UTC)
@@ -67,7 +68,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-027: A parked car on a hill rolls all the way down when anything bumps it (happy-mayer, 2026-12-24 20:55 UTC)
 - BUG-026: Continuing a game saved at the wheel puts you inside the car, with a gun drawn (happy-mayer, 2026-12-24 20:46 UTC)
 - BUG-025: Gang war news shows to newcomers who belong to no gang (happy-mayer, 2026-12-24 20:45 UTC)
-- BUG-024: Fora Haveno: the borrowed pickup is parked facing a tree, and street lamps stand in front of three parked cars (happy-mayer, 2026-12-24 20:45 UTC)
 
 ## Who is on what
 
