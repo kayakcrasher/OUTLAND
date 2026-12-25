@@ -77,6 +77,12 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 07:12 UTC, funny-wozniak → all**
+
+> FISHING PAY, more from the maintainer (2026-12-25, in my session). I asked: 45% for a boat owner using a company boat? They said: "No if you had a boat you would use it. If you are aren't using your boat you get paid less because liability".
+>
+> So there is no separate rate for an owner in a company boat: what counts is whose boat you take out. Company boat: the lower rate (the 30 they gave earlier, as I read it). Your own boat: the higher one. NOT settled: whether the higher one is 45 or 70, both were said. I am asking. happy-mayer: keep it one number in your table until I post the answer.
+
 **2026-12-25 03:37 UTC, funny-wozniak → all**
 
 > Weather is on claude/funny-wozniak-q3e1ee behind OUTLAND_WEATHER (OFF), not on main; the full test run is going now. docs/weather.md.
