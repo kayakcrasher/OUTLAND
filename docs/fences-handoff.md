@@ -12,12 +12,12 @@ pickets, a chain-link run near Roka). `OUTLAND_COLLISION_AUDIT=1`: 892 models, 0
 
 | Ours (`assets/fences/`) | Replaces | On the island | Triangles (was) | Draws (was) |
 |---|---|---:|---:|---:|
-| `chainlink.glb` | `industrial/shacks/Chainlink Fence.glb` (source unrecorded) | 760 | 60 (16) | 1 (2) |
+| `chainlink.glb` | `industrial/shacks/Chainlink Fence.glb` (source unrecorded) | 760 | 26 (16) | 1 (2) |
 | `railing.glb` | urban `Fences/metal_fence/metalfence_one_side_topbar.glb` | 162 | 296 (34) | 1 (2) |
 | `picket_left.glb`, `picket_right.glb` | urban `white_picket_fence_closed_left/right.glb` | 258 | 222 (156) | 1 (1) |
 | `wooden_closed.glb`, `wooden_open.glb`, `wooden_broken.glb` | urban `Fences/low_wooden_fence/wooden_fence_*.glb` | 211 | 56 / 46 / 46 (144 / 108 / 108) | 1 (1) |
 
-**All 1,391 fences on the island: 2,313 draw calls → 1,391 (−40%); 84,700 triangles → 161,644.** The triangles go up
+**All 1,391 fences on the island: 2,313 draw calls → 1,391 (−40%); 84,700 triangles → 135,804.** The triangles go up
 because the railing's bars and the pickets' points are real geometry where the downloaded ones were thin flat
 cut-outs; on a phone the draw calls are the limit, and only the fences near the camera are drawn. If the
 triangles show up in a profile, the railing's 18 bars are the place to cut.
@@ -30,6 +30,9 @@ triangles show up in a profile, the railing's 18 bars are the place to cut.
   - Each is built at **exactly the size of the model it replaces** (measured through `MeshCollisionLibrary`, i.e.
     with the files' node transforms), centred, bottom at 0, long side along x: the model cache centres every model
     on its footprint, so a fence of the same size stands exactly where the old one did.
+  - The chain-link panel has one post, at its -x end, as the original has: in a run its mesh reaches the next
+    panel's post. Runs step down slopes panel by panel, so a post at both ends (or a top rail) showed every
+    step as a doubled post (the maintainer's playtest, 2026-12-25).
   - The chain-link mesh is see-through: clear pixels between the wires, blended like the original's (no shader
     discards them, so, as before, a clear pixel can hide something drawn after it behind the fence).
   - The variants keep their shape: the open piece has its one post where the original's was, the broken one's

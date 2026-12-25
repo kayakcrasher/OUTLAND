@@ -151,13 +151,12 @@ class Fence(Builder):
 
     # ------------------------------------------------------------------ the fences
     def chainlink(self):
+        # One post, at the -x end, as the original has: in a run the mesh reaches the next panel's post. (Runs step
+        # down a slope panel by panel, so a post at both ends, or a top rail, would show every step twice.)
         W, H, D = SIZES["chainlink"]
         hw, hd, post = W / 2, D / 2, 0.06
-        for x in (-hw, hw - 2 * post):
-            self.block("galv", x, x + 2 * post, 0, H, -hd, hd, top="galv_dark")
-        self.block("galv", -hw + 2 * post, hw - 2 * post, H - 0.08, H - 0.035, -0.025, 0.025)   # the top rail
-        self.block("galv_dark", -hw + 2 * post, hw - 2 * post, 0.1, 0.12, -0.01, 0.01)        # the tension wire
-        self.mesh_panel(-hw + 2 * post, hw - 2 * post, 0.08, H - 0.06, 0)
+        self.block("galv", -hw, -hw + 2 * post, 0, H, -hd, hd, top="galv_dark")
+        self.mesh_panel(-hw + post, hw, 0.0, H - 0.1, 0)
 
     def railing(self):
         W, H, D = SIZES["railing"]
