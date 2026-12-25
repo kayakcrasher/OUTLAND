@@ -1,6 +1,7 @@
 # La Fiŝkompanio: working for the fishing company
 
-Status: **half A of the fishing career, built behind `OUTLAND_FISHING_COMPANY` (off by default).**
+Status: **half A of the fishing career, built (`OUTLAND_FISHING_COMPANY`, on by
+default since 2026-12-25).**
 The plan is `docs/fishing-career-handoff.md` (branch `claude/fishing-career-spec`). Half B, the two
 shipyards and the nets, is separate work and is not here.
 
@@ -58,7 +59,7 @@ A landing of five crates or more is a **trip**. Trips count as honest work in th
 ## Build and test
 
 ```sh
-cmake -S . -B build/codex -DOUTLAND_DEV_TOOLS=ON -DOUTLAND_FISHING_COMPANY=ON
+cmake -S . -B build/codex -DOUTLAND_DEV_TOOLS=ON
 cmake --build build/codex -j2
 ctest --test-dir build/codex -R fishing --output-on-failure
 ```
@@ -68,8 +69,8 @@ ctest --test-dir build/codex -R fishing --output-on-failure
 - **The yards themselves**, the company's colours on its boat, and its sign: half B. Until then the
   boss stands on the open quay.
 - **Nets**: half B.
-- **Weather**: the maintainer wants sun, overcast and rain that change. Nobody has it yet. A trip has no
-  time limit until then.
+- **Weather**: sun, overcast and rain change by themselves (`docs/weather.md`), but a trip does not take
+  any notice of them yet, and has no time limit.
 - **Names**: the company is "La Fiŝkompanio" (the fishing company) and its bosses "La estro" (the
   boss). Real names are the maintainer's to give.
 - The haul to the Freŝa supermarkets (later, in the plan).
