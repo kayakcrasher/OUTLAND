@@ -5,6 +5,7 @@
 namespace outland::world::weather {
 namespace {
 constexpr float overcast = .9F;
+constexpr std::int64_t hand = 5;
 
 std::uint64_t hash(std::uint64_t x) {
     x += 0x9e3779b97f4a7c15ULL;
@@ -31,11 +32,11 @@ std::int64_t spell_at(double minutes, std::uint64_t seed) {
 }
 struct Spell { Kind kind; float cover, rain; };
 Spell of(std::int64_t k, std::uint64_t seed, std::int64_t first) {
-    // Dealt out four at a time, shuffled: two of sun, one of cloud, one of rain. (Left to chance, some
+    // Dealt out five at a time, shuffled: three of sun, one of cloud, one of rain. (Left to chance, some
     // sessions never saw rain and others nothing else.) The session's first is dry.
-    const std::int64_t deal = (k - (k % 4 + 4) % 4) / 4, turn = k - deal * 4;
-    const auto wet = std::min<std::int64_t>(3, static_cast<std::int64_t>(chance(deal, seed, 4) * 4));
-    const auto grey = (wet + 1 + std::min<std::int64_t>(2, static_cast<std::int64_t>(chance(deal, seed, 5) * 3))) % 4;
+    const std::int64_t deal = (k - (k % hand + hand) % hand) / hand, turn = k - deal * hand;
+    const auto wet = std::min<std::int64_t>(hand - 1, static_cast<std::int64_t>(chance(deal, seed, 4) * hand));
+    const auto grey = (wet + 1 + std::min<std::int64_t>(hand - 2, static_cast<std::int64_t>(chance(deal, seed, 5) * (hand - 1)))) % hand;
     if (k < first || (turn != wet && turn != grey)) return {Kind::Sun, .08F * chance(k, seed, 3), 0};
     if (turn == grey || k == first) return {Kind::Overcast, overcast - .15F * chance(k, seed, 3), 0};
     return {Kind::Rain, 1, .4F + .6F * chance(k, seed, 3)};

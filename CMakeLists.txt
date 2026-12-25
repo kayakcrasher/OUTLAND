@@ -779,7 +779,7 @@ if(OUTLAND_REPAIRS)
 endif()
 
 # Sun, overcast and rain, changing by the island's clock (docs/weather.md).
-option(OUTLAND_WEATHER "The weather changes: sun, overcast and rain" OFF)
+option(OUTLAND_WEATHER "The weather changes: sun, overcast and rain" ON)
 if(OUTLAND_WEATHER)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_WEATHER=1)
     target_sources(outland_render PRIVATE src/world/weather/Weather.cpp src/world/weather/Rainfall.cpp src/engine/audio/RainAudio.cpp)

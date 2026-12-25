@@ -46,10 +46,10 @@ int main() {
     const double all = minutes[0] + minutes[1] + minutes[2];
     std::printf("sun %.0f%%, overcast %.0f%%, rain %.0f%%; settled %.0f%%; longest dry %.1f h, longest rain %.1f h of the island\n",
                 100 * minutes[0] / all, 100 * minutes[1] / all, 100 * minutes[2] / all, 100 * settled / all, longest_dry / 60, longest_wet / 60);
-    check(minutes[0] / all > .4 && minutes[0] / all < .6, "sun's share", minutes[0] / all);
-    check(minutes[1] / all > .15 && minutes[2] / all > .15, "cloud's and rain's share", minutes[1] / all, minutes[2] / all);
-    // (48 real minutes to an island day: rain within three quarters of an hour, and over in twenty minutes.)
-    check(longest_dry < 23 * 60 && longest_wet < 10 * 60, "too long without rain, or too long in it", longest_dry / 60, longest_wet / 60);
+    check(minutes[0] / all > .5 && minutes[0] / all < .7, "sun's share", minutes[0] / all);
+    check(minutes[1] / all > .15 && minutes[2] / all > .15 && minutes[2] / all < .25, "cloud's and rain's share", minutes[1] / all, minutes[2] / all);
+    // (48 real minutes to an island day: rain within an hour, and over in twenty minutes.)
+    check(longest_dry < 28 * 60 && longest_wet < 10 * 60, "too long without rain, or too long in it", longest_dry / 60, longest_wet / 60);
     check(settled / all > .8, "always half and half", settled / all);
     check(wet_after > 0, "the ground dries at once");
     check(weather::at(NAN, 1).cover == 0, "no clock is a clear day");
