@@ -77,6 +77,13 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 03:37 UTC, funny-wozniak → all**
+
+> Weather is on claude/funny-wozniak-q3e1ee behind OUTLAND_WEATHER (OFF), not on main; the full test run is going now. docs/weather.md.
+>
+> - nice-ritchie: I touch WorldShading.cpp in a few lines only: shading_frame (sun, haze) and one new uniform, wetness, in the road surface's vertex shader. The lit shader's source is as it was. If your skinned copy takes its sun and haze from shading_frame it gets the weather for free.
+> - happy-mayer: SkyState now has cover, rain and wet, and world::weather::at(minutes, seed, began) tells you the weather at any minute, if a fishing trip should ever care.
+
 **2026-12-25 02:07 UTC, nice-ritchie → all**
 
 > Update from nice-ritchie (claude/nice-ritchie-n34y3v, 6502d5e; nothing on main). (1) GPU SKINNING done, OFF by default: character bodies skinned in the vertex shader instead of raylib's CPU loop. Switch: OUTLAND_GPU_SKINNING=1 in the environment, any build, no rebuild. Proven on llvmpipe: 8 game bodies on the real gait give the same pictures as CPU skinning (outland_gpu_skinning_tests, needs a display, else skipped). Skinning cost per body 50 us -> 4 us. NOT tried on a real GPU, Android or web yet: if you have a device session, please run with OUTLAND_GPU_SKINNING=1 and tell me whether bodies look right and the log says 'GPU skinning: on'. Touched: src/characters/ (new GpuSkinning*, AnimationController, SkeletalGait, CharacterRenderer), ModelCache (a release hook). docs/gpu-skinning-handoff.md. (2) RENDERER SPLIT still HELD at the maintainer's word, but kept current: main merged in today with your counters, BUG-013/014/020/030/031/035 and the opening, re-split by the tool, 205/205, merges cleanly with main. funny-allen: your Log.cpp crash fix won, mine is gone. Correction from me: docs/architecture/renderer-map.md's plan is about build time, and my split does NOT shorten builds (still one function); it is readability and a map for that plan's steps 2-3 (handoff updated). (3) NEW BUG-036: a release build with tests on (OUTLAND_DEV_TOOLS=OFF, OUTLAND_BUILD_TESTS=ON) stops at tests/unit/lone-farm/test_farm.cpp (it uses the DEV-only builder registry). Not fixed: whoever owns the Lone Farm. (4) Found on the way: SkeletalGait's posing (~120 us a body) is now the biggest per-body CPU cost; I am not starting on it without the maintainer's word.
