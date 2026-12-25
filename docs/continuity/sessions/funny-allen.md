@@ -169,3 +169,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Fences: our own one-primitive replacements for the chain-link fence (shacks) and the urban pack's metal, picket and low wooden fences (backlog items 1-2 of docs/asset-replacement.md)
 
 **Files:** new: tools/verda_fences.py, assets/fences/, include/outland/world/fences/, tests/unit/fences/, docs/fences-handoff.md; guarded hooks in drawn_model_path (Renderer.cpp) and MeshCollisionLibrary::get; CMakeLists.txt
+
+### 2026-12-25 17:27 UTC: result
+
+Fences done on claude/funny-allen-n353ah at 252314e (not on main): our own chain-link, railing, pickets and low wooden fences (OUTLAND_FENCES, ON), 7 models, one draw each; island fences 2,313 -> 1,391 draws, tris 84,700 -> 161,644. 207/207, release links, collision audit 0 mismatches, seen in game. docs/fences-handoff.md; backlog updated.
