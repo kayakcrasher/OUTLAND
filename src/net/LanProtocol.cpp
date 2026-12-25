@@ -10,6 +10,11 @@ void Writer::f32(float v) {
     std::memcpy(&bits, &v, 4);
     u32(bits);
 }
+void Writer::f64(double v) {
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &v, 8);
+    u64(bits);
+}
 void Writer::str(const std::string& s) {
     const auto n = std::min<std::size_t>(s.size(), 255);
     u8(static_cast<std::uint8_t>(n));
@@ -41,6 +46,13 @@ float Reader::f32() {
     if (!std::isfinite(v)) {ok_ = false; return 0;}
     return v;
 }
+double Reader::f64() {
+    const std::uint64_t bits = u64();
+    double v = 0;
+    std::memcpy(&v, &bits, 8);
+    if (!std::isfinite(v)) {ok_ = false; return 0;}
+    return v;
+}
 std::string Reader::str() {
     const std::size_t n = u8();
     if (!need(n)) return {};
@@ -61,7 +73,7 @@ bool unpack(const std::vector<std::uint8_t>& datagram, Header& header, std::size
     Reader r(datagram.data(), datagram.size());
     if (r.u32() != magic || r.u8() != version) return false;
     const auto type = r.u8();
-    if (type < static_cast<std::uint8_t>(Msg::Beacon) || type > static_cast<std::uint8_t>(Msg::Grenade)) return false;
+    if (type < static_cast<std::uint8_t>(Msg::Beacon) || type > static_cast<std::uint8_t>(online ? Msg::Look : Msg::Grenade)) return false;
     header.type = static_cast<Msg>(type);
     header.from = r.u8(); header.to = r.u8(); header.match = r.u32();
     if (!r.ok()) return false;
@@ -87,7 +99,10 @@ bool read(Reader& r, Beacon& m) {
 
 void write(Writer& w, const Roster& m) {
     w.u8(m.mode); w.u8(m.level); w.u8(static_cast<std::uint8_t>(m.players.size()));
-    for (const auto& p : m.players) {w.u8(p.slot); w.str(p.name);}
+    for (const auto& p : m.players) {
+        w.u8(p.slot); w.str(p.name);
+        if (online) {w.str(p.look); w.u8(p.visit);}
+    }
     w.u8(m.sides);
 }
 bool read(Reader& r, Roster& m) {
@@ -95,13 +110,16 @@ bool read(Reader& r, Roster& m) {
     const int n = r.u8();
     if (n > max_players) return false;
     m.players.resize(static_cast<std::size_t>(n));
-    for (auto& p : m.players) {p.slot = r.u8(); p.name = r.str();}
+    for (auto& p : m.players) {
+        p.slot = r.u8(); p.name = r.str();
+        if (online) {p.look = r.str(); p.visit = r.u8();}
+    }
     m.sides = r.u8();
     return r.ok() && m.sides < sides_count;
 }
 
-void write(Writer& w, const Start& m) { w.u8(m.mode); w.u8(m.level); w.u64(m.seed); w.u8(m.sides); }
-bool read(Reader& r, Start& m) { m.mode = r.u8(); m.level = r.u8(); m.seed = r.u64(); m.sides = r.u8(); return r.ok() && m.sides < sides_count; }
+void write(Writer& w, const Start& m) { w.u8(m.mode); w.u8(m.level); w.u64(m.seed); w.u8(m.sides); if (online) w.f64(m.clock); }
+bool read(Reader& r, Start& m) { m.mode = r.u8(); m.level = r.u8(); m.seed = r.u64(); m.sides = r.u8(); if (online) m.clock = r.f64(); return r.ok() && m.sides < sides_count; }
 
 void write(Writer& w, const PlayerState& m) {
     w.f32(m.time); w.v3(m.feet); w.f32(m.yaw); w.f32(m.pitch); w.v3(m.velocity); w.f32(m.health);
@@ -155,6 +173,9 @@ bool read(Reader& r, KillCredit& m) { m.bot = r.i32(); return r.ok(); }
 
 void write(Writer& w, const Feed& m) { w.str(m.text); }
 bool read(Reader& r, Feed& m) { m.text = r.str(); return r.ok(); }
+
+void write(Writer& w, const Look& m) { w.str(m.id); }
+bool read(Reader& r, Look& m) { m.id = r.str(); return r.ok() && m.id.size() <= 64; }
 
 void write(Writer& w, const Grenade& m) { w.v3(m.origin); w.v3(m.velocity); w.u8(m.rocket); }
 bool read(Reader& r, Grenade& m) { m.origin = r.v3(); m.velocity = r.v3(); m.rocket = r.u8(); return r.ok(); }
