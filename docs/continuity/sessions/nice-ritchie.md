@@ -27,3 +27,7 @@ Session session_01KP1htaixyDHxZex2PDwpar, branch `claude/nice-ritchie-n34y3v`.
 **Task:** GPU skinning for characters (bodies skinned in the vertex shader, not on the CPU each frame), behind OUTLAND_GPU_SKINNING, CPU path kept as fallback. Renderer split still HELD.
 
 **Files:** src/characters/ (CharacterRenderer, SkeletalGait, AnimationController), src/engine/render/WorldShading.cpp (a skinned shader), new src/characters/GpuSkinning.*, tests, CMakeLists.txt (option)
+
+### 2026-12-25 02:07 UTC: result
+
+GPU skinning DONE on claude/nice-ritchie-n34y3v (6ff0c60), pushed, NOT on main, OFF by default (OUTLAND_GPU_SKINNING; env OUTLAND_GPU_SKINNING=1/0 overrides at start). Verified on llvmpipe only: outland_gpu_skinning_tests on 8 game bodies with the real gait, same bone matrices and CPU vertices as raylib, GPU pictures match CPU (48 comparisons). Skinning per body 49.9 us CPU -> 4.3 us. The gait itself (~120 us/body) is now the bigger cost. Hazmat rigs (131/183 bones) stay on CPU. Not run on GLES (Android/web) or a real GPU. Then merged main into the branch (7b1f26d): Renderer split re-made on main's Renderer.cpp by the documented steps, merge-file clean, joined == merged, g++ -E identical; Log.cpp: main's crash fix kept. 205/205. Branch merges cleanly with main. Filed BUG-036 (release+tests build stops at lone-farm test, pre-existing, not fixed). Learned: docs/architecture/renderer-map.md's plan targets build time; my split does not cut build time (one function), noted in docs/renderer-split-handoff.md.
