@@ -157,3 +157,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Trailer homes swap (our own optimised models for trailer_01..06), then a log of every non-OUTLAND asset still in use
 
 **Files:** new: assets/trailer-homes/, tools/trailer_homes.py, src/world/trailer-homes/ or a header, tests; docs/asset-replacement.md; small guarded hooks (drawn_model_path, MeshCollisionLibrary::get)
+
+### 2026-12-25 16:55 UTC: result
+
+Asset replacement backlog written (2dd0827): trailers turned out already replaced (Codex, OUTLAND_HOMESTEAD). Inventory of the built island after swaps: 10,301 placements of 325 models; third-party left: urban 1,762 placements, shacks 922, plus small sets; ours-but-heavy listed. Next item to build waits for the maintainer.
