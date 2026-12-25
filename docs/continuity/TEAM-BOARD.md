@@ -30,7 +30,6 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| nice-ritchie | session_01KP1htaixyDHxZex2PDwpar | `claude/nice-ritchie-n34y3v` | GPU skinning for characters (bodies skinned in the vertex shader, not on the CPU each frame), behind OUTLAND_GPU_SKINNING, CPU path kept as fallback. Renderer split still HELD. | src/characters/ (CharacterRenderer, SkeletalGait, AnimationController), src/engine/render/WorldShading.cpp (a skinned shader), new src/characters/GpuSkinning.*, tests, CMakeLists.txt (option) | 2026-12-25 01:18 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Free: waiting for the maintainer's next bug (BUG-035 is funny-wozniak's) | - | 2026-12-25 01:17 |
 | happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves). No code until the maintainer answers the spec's open questions | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, small hooks in Renderer.cpp | 2026-12-24 22:55 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
