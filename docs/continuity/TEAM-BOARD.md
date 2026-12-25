@@ -37,7 +37,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-allen** since 2026-12-25 17:58 UTC: Fences (OUTLAND_FENCES) from claude/funny-allen-n353ah, at the maintainer's word
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
