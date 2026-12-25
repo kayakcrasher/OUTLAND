@@ -57,3 +57,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** Merging the fishing company to main, switched on, at the maintainer's word
 
 **Files:** src/game/fishing_company/, small hooks in Renderer.cpp, CMakeLists.txt
+
+### 2026-12-25 12:30 UTC: result
+
+On main at 83fe5f0f, at the maintainer's word: the fishing company (OUTLAND_FISHING_COMPANY, on). 205 of 205 tests, release builds with it on, roka-off with it off. Also played: a barracuda caught with the rod from the lent boat, into its hold and the save. Not tried on a phone.
