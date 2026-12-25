@@ -109,6 +109,7 @@ public:
     [[nodiscard]] std::size_t undelivered() const;
     // Tests: this share of what is sent gets lost on the way (0..1), and how much was sent.
     double lose{0};
+    bool announce{true};   // (false: no beacons, so other games on this machine don't hear of it)
     std::size_t datagrams{0}, bytes{0};
 #endif
     // For tests on one machine: also announce to the loopback address.

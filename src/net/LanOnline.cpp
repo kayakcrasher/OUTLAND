@@ -156,7 +156,7 @@ void LanSession::poll_online(double now) {
         handle_online(header, {datagram.begin() + static_cast<std::ptrdiff_t>(at), datagram.end()}, from, now);
     }
     if (role_ == Role::Host) {
-        if (now >= next_beacon_) {
+        if (announce && now >= next_beacon_) {
             next_beacon_ = now + beacon_every;
             const bool room = peers_.size() + 1 < static_cast<std::size_t>(max_players);
             const Beacon beacon{name_, roster_.mode, roster_.level, static_cast<std::uint8_t>(peers_.size() + 1), socket_.port(),

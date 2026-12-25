@@ -60,7 +60,7 @@ struct Table {
     void open(std::uint8_t mode) {
         auto& h = add();
         h.lan->open_mode = explore;
-        h.lan->announce_loopback = false;
+        h.lan->announce = false;
         h.lan->set_identity(1, "look_host");
         check(h.lan->host("HOST", mode, 1, now), "host");
     }

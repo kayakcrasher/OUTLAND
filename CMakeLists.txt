@@ -973,13 +973,6 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
-# LAN stage 1 (LAN for 8 or more, each player starting in a different town): funny-wozniak owns the switch's
-# networking (src/net/, LanPlay, the Renderer hooks); funny-allen's part is where each player starts.
-option(OUTLAND_LAN_ONLINE "LAN for 8 or more, each player starting in a different town" OFF)
-if(OUTLAND_LAN_ONLINE)
-    target_sources(outland_render PRIVATE src/game/lan/Starts.cpp)
-endif()
-
 # OUTLAND's own fences in place of the downloaded chain-link, metal, picket and low wooden fences: one draw
 # each (docs/fences-handoff.md, tools/verda_fences.py).
 option(OUTLAND_FENCES "Our own fences in place of the downloaded ones" ON)
@@ -1266,7 +1259,7 @@ option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 16 people, late joining,
 if(OUTLAND_LAN_ONLINE)
     target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_ONLINE=1)
     target_sources(outland_render PRIVATE src/net/SureLink.cpp src/net/LanOnline.cpp
-        src/game/lan/OnlineCharacter.cpp src/game/lan/SharedLoot.cpp)
+        src/game/lan/OnlineCharacter.cpp src/game/lan/SharedLoot.cpp src/game/lan/Starts.cpp)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_lan_online_tests tests/integration/net/test_lan_online.cpp)
         target_link_libraries(outland_lan_online_tests PRIVATE outland_render)

@@ -912,7 +912,7 @@ void Renderer::run() {
     float lan_dress_wait=0;
     std::vector<std::string> lan_news;   // the news as last shown (who joined, who left)...
     double lan_news_until=0;             // ...and how long it stays up
-    bool lan_hour_due=false;         // the world has just loaded: set the clock by the host's
+    double lan_hour_heard=-1;        // the island's clock as the host last said it
     lan.open_mode=static_cast<std::uint8_t>(game::GameMode::Explore);
 #endif
 #ifdef OUTLAND_DEV_TOOLS
@@ -3514,7 +3514,7 @@ void Renderer::run() {
                     else {
                         wardrobe_catalogue.build(character_registry);
                         arrival.set_words({"KIU VI ESTAS?","Your character for LAN play: a life of its own, beside your campaign.",
-                                           "Their money, clothes and things are kept for LAN play only.","READY"});
+                                           "What you earn, buy and wear here is kept for LAN play only.","READY"});
                         arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
                         making_online=true;
                     }
@@ -3596,7 +3596,12 @@ void Renderer::run() {
                 EndMode3D();
                 rlViewport(0,0,GetRenderWidth(),GetRenderHeight());
             }
+#ifdef OUTLAND_LAN_ONLINE
+            // (LAN: starting, or coming round after dying - not the menu, as if thrown out.)
+            else if((newcomer || lan_match) && selected==game::GameMode::Explore) {
+#else
             else if(newcomer && selected==game::GameMode::Explore) {
+#endif
                 // WAKE UP: dark while the world loads, not the menu again.
                 ClearBackground(BLACK);
                 const float size=std::clamp(static_cast<float>(screen_height)/36,14.0F,30.0F);
@@ -3622,7 +3627,7 @@ void Renderer::run() {
                 // LAN play has a character and a save of its own: a campaign is never opened there.
                 const bool online_island=game_mode==game::GameMode::Explore && lan_match;
                 if(online_island) game::inventory::LootSave::set_campaign_slot(game::inventory::LootSave::online_slot);
-                lan_town.clear();lan_hour_due=online_island;
+                lan_town.clear();lan_hour_heard=-1;
 #endif
 
                 bool explicit_spawn=false;
@@ -3633,7 +3638,7 @@ void Renderer::run() {
 #ifdef OUTLAND_LAN_ONLINE
                 if(online_island) {   // each in a town of their own
                     const auto start=game::lan::start_for(verda_region,lan_seed,lan.slot());
-                    player.position=Vector3Add(start.feet,{0,1,0});player.yaw=start.yaw;lan_town=start.name;
+                    player.position=Vector3Add(start.feet,{0,1,0});player.yaw=start.yaw*DEG2RAD;lan_town=start.name;
                 }
 #endif
 
@@ -10696,8 +10701,10 @@ void Renderer::run() {
                 for(const auto& remote:std::vector<game::lan::Remote>(lan_play.remotes())) lan_play.remove(remote.slot,npcs,vehicles);
             }
 #ifdef OUTLAND_LAN_ONLINE
-            if(lan_hour_due && !lan.hosting() && lan.clock()>=0 && !island_life.empty()) {
-                island_life.set_clock(game::life::WorldClock{lan.clock()});lan_hour_due=false;
+            // One hour for everybody, the host's (a slow phone's clock runs behind; sleeping moves only the host's).
+            if(game_mode==game::GameMode::Explore && !lan.hosting() && lan.clock()>=0 && lan.clock()!=lan_hour_heard && !island_life.empty()) {
+                lan_hour_heard=lan.clock();
+                if(std::abs(island_life.clock().minutes-lan_hour_heard)>2) island_life.set_clock(game::life::WorldClock{lan_hour_heard});
             }
 #endif
             const Vector3 ear_forward=Vector3Subtract(camera.target,camera.position);
