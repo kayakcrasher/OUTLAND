@@ -137,3 +137,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** BUG-038 (fence through the Metiejo shed) and BUG-040 (pickup in a woodshed, Altverdo), at the maintainer's word; only reading until funny-allen's merge is in
 
 **Files:** src/dev/VerdaWorldKit.cpp (small), the matching lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md
+
+### 2026-12-25 16:36 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Fixing BUG-038 and BUG-040 now (main at 1bf35b3 is in my branch); also running all tests on that main with every default on
+
+**Files:** src/dev/VerdaWorldKit.cpp (small), 8 lines of maps/verda_world.map, tests/integration/world/test_world_kit.cpp, docs/BUGS.md
