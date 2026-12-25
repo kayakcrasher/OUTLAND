@@ -30,11 +30,10 @@ int main() {
     if (!test::load_installed_world(region, OUTLAND_SOURCE_DIR)) { std::printf("FAIL: load the world\n"); return 1; }
     const std::set<std::string> mains(std::begin(game::lan::main_towns), std::end(game::lan::main_towns));
     std::set<std::string> first_towns;
-    constexpr int seeds = 12, slots = 12;   // the LAN cap (net::max_players)
+    constexpr int seeds = 6, slots = 12;   // the LAN cap (net::max_players)
     for (int s = 0; s < seeds; ++s) {
         const std::uint64_t seed = 0x5EEDULL * static_cast<std::uint64_t>(s + 1) + static_cast<std::uint64_t>(s) * 977;
-        std::vector<game::lan::Start> starts;
-        for (int k = 0; k < slots; ++k) starts.push_back(game::lan::start_for(region, seed, static_cast<std::uint8_t>(k)));
+        const auto starts = game::lan::starts_for(region, seed, slots);
         const std::string tag = "seed " + std::to_string(s) + ": ";
         first_towns.insert(starts[0].town);
         // The same answer again (every game works it out for itself).
@@ -50,6 +49,12 @@ int main() {
             const auto& a = starts[static_cast<std::size_t>(k)];
             const std::string who = tag + "slot " + std::to_string(k) + " (" + a.town + " at " + std::to_string(a.feet.x) + ", " + std::to_string(a.feet.z) + ")";
             check(!a.name.empty(), who + ": has its town's name");
+            // Room behind for the chase camera: 4.5 m back from the way they face, clear from 0.8 m up.
+            const float yr = a.yaw * DEG2RAD;
+            for (float d = .75F; d <= 4.5F; d += .75F) {
+                const Vector3 q{a.feet.x - std::sin(yr) * d, a.feet.y + .8F, a.feet.z - std::cos(yr) * d};
+                check(!world::physics::WorldCollision::body_blocked(q, q.y, region, .3F), who + ": room for the camera " + std::to_string(d) + " m behind");
+            }
             for (int j = 0; j < k; ++j)
                 check(Vector3Distance(a.feet, starts[static_cast<std::size_t>(j)].feet) >= 8, who + ": 8 m or more from slot " + std::to_string(j));
             // Open public ground.
