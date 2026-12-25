@@ -31,7 +31,7 @@ struct Peer {
     std::uint64_t key{0};          // who they are, from one evening to the next (0: nobody we would know again)
     std::uint32_t nonce{0};        // this run of their game
     std::uint8_t phase{0};         // LanSession::Phase, as they last said
-    SureLink link;
+    SureLink link{};
 #endif
 };
 
@@ -107,6 +107,9 @@ public:
     [[nodiscard]] std::string look_of(std::uint8_t slot) const;
     // Messages still on their way (tests).
     [[nodiscard]] std::size_t undelivered() const;
+    // Tests: this share of what is sent gets lost on the way (0..1), and how much was sent.
+    double lose{0};
+    std::size_t datagrams{0}, bytes{0};
 #endif
     // For tests on one machine: also announce to the loopback address.
     bool announce_loopback{true};
@@ -140,6 +143,7 @@ private:
     std::string look_;
     std::uint32_t nonce_{0}, links_made_{0};
     std::uint8_t visits_{0};
+    std::uint32_t luck_{1};
     bool playing_{true}, seen_start_{false};
     double clock_{-1}, last_poll_{-1}, next_bundle_{0};
     std::vector<Known> known_;         // the host: everyone who has been in this game

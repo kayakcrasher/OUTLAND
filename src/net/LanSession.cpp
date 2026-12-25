@@ -111,6 +111,14 @@ void LanSession::start_match(std::uint64_t seed) {
 }
 
 void LanSession::send_to(const Address& to, Msg type, const std::vector<std::uint8_t>& payload, std::uint8_t from, std::uint8_t target) {
+#ifdef OUTLAND_LAN_ONLINE
+    ++datagrams;
+    bytes += payload.size() + 12;
+    if (lose > 0) {
+        luck_ = luck_ * 1664525U + 1013904223U;
+        if ((luck_ >> 8) / 16777216.0 < lose) return;
+    }
+#endif
     socket_.send(to, pack({type, from, target, match_}, payload));
 }
 

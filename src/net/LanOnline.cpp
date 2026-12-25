@@ -8,10 +8,12 @@ namespace outland::net {
 namespace {
 constexpr std::size_t bundle_bytes = 1200;   // fits one Wi-Fi packet with its headers
 constexpr double same_key_moment = 3;        // two games with one key heard this close together are two people
+// At most 24 bytes, never half a letter.
 std::string clean_name(std::string name) {
-    if (name.size() > 24) name.resize(24);
-    while (!name.empty() && (static_cast<unsigned char>(name.back()) & 0xC0) == 0x80 && name.size() == 24) name.pop_back();
-    if (!name.empty() && name.size() == 23 && static_cast<unsigned char>(name.back()) >= 0xC0) name.pop_back();
+    while (name.size() > 24) {
+        while (name.size() > 1 && (static_cast<unsigned char>(name.back()) & 0xC0) == 0x80) name.pop_back();
+        name.pop_back();
+    }
     return name.empty() ? std::string("PLAYER") : name;
 }
 }

@@ -32,10 +32,22 @@ bool valid(const ItemRegistry &registry, const LootSnapshot &state) {
 namespace {
 int active_slot = 1;
 }
-void LootSave::set_campaign_slot(int slot) { active_slot = std::clamp(slot, 1, campaign_slots); }
+namespace {
+// The campaign's slots, or the online character's (LAN play), which no campaign slot number reaches.
+int real_slot(int slot) {
+#ifdef OUTLAND_LAN_ONLINE
+    if (slot == LootSave::online_slot) return slot;
+#endif
+    return std::clamp(slot, 1, LootSave::campaign_slots);
+}
+}
+void LootSave::set_campaign_slot(int slot) { active_slot = real_slot(slot); }
 int LootSave::campaign_slot() { return active_slot; }
 std::string LootSave::slot_path(const std::string &map_path, int slot) {
-    slot = std::clamp(slot, 1, campaign_slots);
+    slot = real_slot(slot);
+#ifdef OUTLAND_LAN_ONLINE
+    if (slot == online_slot) return (std::filesystem::path(map_path).parent_path().parent_path() / "profiles" / "online.loot").string();
+#endif
     return (std::filesystem::path(map_path).parent_path().parent_path() / "profiles" /
             (slot == 1 ? std::string("explore.loot") : "explore_" + std::to_string(slot) + ".loot"))
         .string();

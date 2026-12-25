@@ -1253,6 +1253,21 @@ if(OUTLAND_FISH_YARDS)
     endif()
 endif()
 
+# The shared island over LAN: sixteen people, joining and coming back at any time, each starting in
+# a town of their own with a character kept for LAN play only (docs/lan-play.md).
+option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 16 people, late joining, online characters" OFF)
+if(OUTLAND_LAN_ONLINE)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_ONLINE=1)
+    target_sources(outland_render PRIVATE src/net/SureLink.cpp src/net/LanOnline.cpp
+        src/game/lan/OnlineCharacter.cpp src/game/lan/SharedLoot.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_lan_online_tests tests/integration/net/test_lan_online.cpp)
+        target_link_libraries(outland_lan_online_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_online_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_lan_online_tests COMMAND outland_lan_online_tests)
+    endif()
+endif()
+
 # Net fishing: shoals on the sea, a net that hauls itself, a skill that grows (docs/nets.md).
 option(OUTLAND_NETS "Net fishing from a boat, and its levels" ON)
 if(OUTLAND_NETS)

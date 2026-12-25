@@ -22,7 +22,8 @@ public:
     static constexpr std::size_t most_waiting = 4096;
     static constexpr double first_wait = .15, longest_wait = 2;
 
-    explicit SureLink(std::uint32_t id = 0) : id_(id) {}
+    SureLink() = default;
+    explicit SureLink(std::uint32_t id) : id_(id) {}
     [[nodiscard]] std::uint32_t id() const { return id_; }
     // The other end forgot this link and made a new one: whatever it never said it had goes again.
     void restart(std::uint32_t id);

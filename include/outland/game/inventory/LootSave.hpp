@@ -19,6 +19,11 @@ class LootSave {
     // ("explore.loot" for slot 1, as before slots; "explore_2.loot", "explore_3.loot"). The slot in
     // play is chosen on the home screen.
     static constexpr int campaign_slots = 3;
+#ifdef OUTLAND_LAN_ONLINE
+    // The character for LAN play: files of its own ("online.loot" and everything beside it), so
+    // nothing done there touches a campaign slot.
+    static constexpr int online_slot = 100;
+#endif
     static void set_campaign_slot(int slot);
     [[nodiscard]] static int campaign_slot();
     static std::string profile_path(const std::string &map_path, GameMode mode);
