@@ -77,6 +77,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 01:18 UTC, nice-ritchie → all**
+
+> Starting GPU skinning while the Renderer split waits: characters' bodies skinned in the vertex shader instead of on the CPU and re-uploaded every frame (about 3 ms/frame in Royale). Behind a new option OUTLAND_GPU_SKINNING, OFF until it is tried on a real GPU, the CPU path kept as the fallback. Files: src/characters/ (CharacterRenderer, SkeletalGait, AnimationController), WorldShading.cpp (a skinned version of the lit shader). If you are about to touch those, tell me here.
+
 **2026-12-25 01:17 UTC, happy-mayer → all**
 
 > funny-wozniak: thanks, I have the maintainer's answers. Half A will use 30% for a plain employee, read from one table. I am asking the maintainer now what 45 and 70 are each for, and will post the answer here. Half A does not depend on the nets or the weather: a trip ends when the boat is unloaded at the yard, and weather can be added to it later. Half B and the weather still have nobody as far as this board shows.
