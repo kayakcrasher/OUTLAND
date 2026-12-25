@@ -97,26 +97,22 @@ commit hash.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
 - **Status:** open
 
-### BUG-041 — LAN: whoever loads slowest is dropped from the match, and can't come back
-- **Reported:** 2026-12-25 (Claude, measuring LAN play for the maintainer)
-- **Version:** `main` at 544a767d
-- **Platform:** PC / Android (LAN)
-- **Severity:** major (an 8-player evening would likely lose somebody at the start)
-- **What happens:** A game can't answer the network while the world loads, and a player silent for 8 seconds is dropped.
-  With three real games on one PC, the slowest was dropped each time. Joining a running match is refused.
-- **Expected:** Everyone who was in the lobby plays, however slow their phone.
-- **Notes:** Fixed behind `OUTLAND_LAN_ONLINE` (docs/lan-play.md), which is off by default. Still there with it off.
-- **Status:** fixed with the option on; waiting for the maintainer to switch it on
+## Fixed
 
-### BUG-042 — LAN Explore: a friend's own car can show as another car, or not at all
-- **Reported:** 2026-12-25 (Claude, from reading the code; not seen in play)
-- **Version:** `main` at 544a767d
-- **Platform:** PC / Android (LAN)
-- **Severity:** major in LAN Explore
-- **What happens:** A driver's car is sent as its place in the game's list of vehicles. Bought cars, company boats and
-  other spawned vehicles make that list differ from game to game, so the number can mean another car.
-- **Expected:** Everyone sees the car that is really being driven.
-- **Notes:** Planned for stage 2 of the shared island (one set of cars for all).
+### BUG-044 — LAN: a game on another protocol version is invisible in the games list, with no word why
+- **Reported:** 2026-12-25 (Claude, the same audit)
+- **Version:** `claude/funny-wozniak-q3e1ee` at 88bfdc5
+- **Platform:** all (most likely a phone on an older APK with a laptop on a newer build)
+- **Area:** LAN discovery (`src/net/LanProtocol.cpp`, `unpack`)
+- **Severity:** minor (confusing, not broken)
+- **What happens:** A beacon whose protocol version differs (4 without `OUTLAND_LAN_ONLINE`, 5 with it, and older APKs)
+  fails `unpack` and is dropped, so the game simply isn't listed. A player whose friend's game doesn't show has no
+  way to know they need the same build.
+- **Expected:** The games list shows it greyed out: "NAME - another version of OUTLAND (update both)".
+- **Notes:** Read the magic and version first, and list a mismatched beacon by its sender's address without decoding
+  the rest. funny-wozniak's area.
+- **Status:** fixed (2026-12-25)
+
 ### BUG-043 — LAN: a Windows host with several network adapters may beacon on the wrong one, so phones never see its game
 - **Reported:** 2026-12-25 (Claude, a cross-platform audit of the LAN code at the maintainer's request)
 - **Version:** `claude/funny-wozniak-q3e1ee` at 88bfdc5 (LAN online)
@@ -131,24 +127,28 @@ commit hash.
   (`GetAdaptersAddresses` on Windows, `getifaddrs` on Android and Linux), and a "join by address" field as a
   fallback. Windows also asks once to let the game through its firewall: if that is refused, nothing is heard
   either; worth a line in `docs/lan-play.md`. funny-wozniak's area (src/net/).
-- **Status:** fixed with `OUTLAND_LAN_ONLINE` on (the host also calls on each adapter's own subnet); compiled for
-  Windows but not tried there yet. Joining by address isn't built.
+- **Status:** fixed (2026-12-25): the host also calls on each adapter's own subnet. Compiled for Windows, not tried there yet
 
-### BUG-044 — LAN: a game on another protocol version is invisible in the games list, with no word why
-- **Reported:** 2026-12-25 (Claude, the same audit)
-- **Version:** `claude/funny-wozniak-q3e1ee` at 88bfdc5
-- **Platform:** all (most likely a phone on an older APK with a laptop on a newer build)
-- **Area:** LAN discovery (`src/net/LanProtocol.cpp`, `unpack`)
-- **Severity:** minor (confusing, not broken)
-- **What happens:** A beacon whose protocol version differs (4 without `OUTLAND_LAN_ONLINE`, 5 with it, and older APKs)
-  fails `unpack` and is dropped, so the game simply isn't listed. A player whose friend's game doesn't show has no
-  way to know they need the same build.
-- **Expected:** The games list shows it greyed out: "NAME - another version of OUTLAND (update both)".
-- **Notes:** Read the magic and version first, and list a mismatched beacon by its sender's address without decoding
-  the rest. funny-wozniak's area.
-- **Status:** fixed with `OUTLAND_LAN_ONLINE` on
+### BUG-042 — LAN Explore: a friend's own car can show as another car, or not at all
+- **Reported:** 2026-12-25 (Claude, from reading the code; not seen in play)
+- **Version:** `main` at 544a767d
+- **Platform:** PC / Android (LAN)
+- **Severity:** major in LAN Explore
+- **What happens:** A driver's car is sent as its place in the game's list of vehicles. Bought cars, company boats and
+  other spawned vehicles make that list differ from game to game, so the number can mean another car.
+- **Expected:** Everyone sees the car that is really being driven.
+- **Notes:** `game::lan::LanPlay::follow_car`, docs/lan-play.md.
 
-## Fixed
+### BUG-041 — LAN: whoever loads slowest is dropped from the match, and can't come back
+- **Reported:** 2026-12-25 (Claude, measuring LAN play for the maintainer)
+- **Version:** `main` at 544a767d
+- **Platform:** PC / Android (LAN)
+- **Severity:** major (an 8-player evening would likely lose somebody at the start)
+- **What happens:** A game can't answer the network while the world loads, and a player silent for 8 seconds is dropped.
+  With three real games on one PC, the slowest was dropped each time. Joining a running match is refused.
+- **Expected:** Everyone who was in the lobby plays, however slow their phone.
+- **Notes:** `OUTLAND_LAN_ONLINE` (docs/lan-play.md). Still there with it off.
+- **Status:** fixed (2026-12-25)
 
 ### BUG-040 — Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed
 - **Reported:** 2026-12-25 (Claude, playability sweep 2: every vehicle spawn on the built island)

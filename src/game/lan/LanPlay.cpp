@@ -44,8 +44,14 @@ void LanPlay::received(std::uint8_t slot, const std::string& name, const net::Pl
     if (!r->known) {r->shown = state.feet; r->shown_yaw = state.yaw * RAD2DEG; r->known = true;}
 }
 
-void LanPlay::remove(std::uint8_t slot, characters::NpcSystem& npcs, vehicles::VehicleSystem& cars) {
+void LanPlay::remove(std::uint8_t slot, characters::NpcSystem& npcs, vehicles::VehicleSystem& cars, world::VerdaRegion* region) {
     if (Remote* r = find(slot)) {
+#ifdef OUTLAND_LAN_ONLINE
+        leave_car(*r, cars, region);
+        if (region && !r->stand_in.empty()) cars.remove(*region, r->stand_in);   // (kept if this player is driving it)
+#else
+        (void)region;
+#endif
         if (r->car >= 0 && r->car < static_cast<int>(cars.vehicles().size())) cars.release(cars.vehicles()[static_cast<std::size_t>(r->car)].id);
         npcs.set_bot_hidden(body_base + slot, true);
         npcs.set_bot(body_base + slot, r->shown, r->shown_yaw, 0, characters::NpcState::Dead);
@@ -62,6 +68,75 @@ void LanPlay::dress(const std::function<std::pair<std::string, std::string>(std:
         r.character = std::move(character);
         npcs.despawn_bot(body_base + r.slot);   // update() gives them the new body
     }
+}
+#endif
+
+#ifdef OUTLAND_LAN_ONLINE
+const Remote* LanPlay::driver_of(std::string_view vehicle) const {
+    for (const auto& r : remotes_) if (r.at_wheel && r.car_id == vehicle) return &r;
+    return nullptr;
+}
+
+// Out of it: it stands where they left it.
+void LanPlay::leave_car(Remote& r, vehicles::VehicleSystem& cars, world::VerdaRegion* region) {
+    if (!r.at_wheel) return;
+    r.at_wheel = false;
+    cars.release(r.car_id);
+    if (region) if (auto* asset = cars.asset(*region, r.car_id)) asset->collision = true;
+}
+
+void LanPlay::follow_car(Remote& r, float follow, float dt, vehicles::VehicleSystem& cars, world::VerdaRegion& region) {
+    const auto& s = r.state;
+    if (!(s.flags & net::StateDriving) || s.vehicle < 0) {leave_car(r, cars, &region); return;}
+    const auto mine = [&](const std::string& id) { return cars.driver() && cars.driver()->id == id; };
+    if (!r.at_wheel || r.car_key != s.car_key || cars.find(r.car_id) < 0 || mine(r.car_id)) {
+        leave_car(r, cars, &region);
+        if (seconds_ < r.car_wait) return;
+        r.car_wait = seconds_ + 1;
+        r.car_key = s.car_key;
+        r.car_id.clear();
+        for (const auto& v : cars.vehicles()) {
+            if (net::name_hash(v.id) != s.car_key || v.id.starts_with("creator_vehicle_") || mine(v.id)) continue;
+            const auto* asset = cars.asset(region, v.id);
+            if (asset && !asset->vehicle.destroyed && net::name_hash(asset->vehicle.definition) == s.car_kind && (!claim || claim(v.id))) r.car_id = v.id;
+            break;
+        }
+        if (r.car_id.empty() && stand_ins) {
+            if (r.stand_key == s.car_key && cars.find(r.stand_in) >= 0 && !mine(r.stand_in)) r.car_id = r.stand_in;
+            else {
+                if (!r.stand_in.empty()) cars.remove(region, r.stand_in);
+                r.stand_in.clear();
+                for (const auto& d : cars.registry().definitions()) {
+                    if (net::name_hash(d.id) != s.car_kind) continue;
+                    if (cars.spawn_carried(region, s.car, s.car_yaw, d.id)) {
+                        r.car_id = r.stand_in = cars.last_spawned();
+                        r.stand_key = s.car_key;
+                        // (Marked: a friend's car is no part of this player's save.)
+                        if (auto* asset = cars.asset(region, r.stand_in)) asset->vehicle.marker = "lan_" + std::to_string(r.slot);
+                    }
+                    break;
+                }
+            }
+        }
+        if (r.car_id.empty()) return;
+        r.at_wheel = true;
+        r.car_wait = 0;
+    }
+    auto* asset = cars.asset(region, r.car_id);
+    const int index = cars.find(r.car_id);
+    const auto* kind = asset ? cars.definition(*asset) : nullptr;
+    if (!kind || index < 0) return;
+    if (r.car_id == r.stand_in) {
+        asset->vehicle.painted = s.paint[3] != 0;
+        if (s.paint[3]) asset->vehicle.paint = {s.paint[0], s.paint[1], s.paint[2], 255};
+    }
+    const auto& vehicle = cars.vehicles()[static_cast<std::size_t>(index)];
+    const bool far = Vector3Distance(vehicle.position, s.car) > 15;   // (from wherever it stood here)
+    const float k = far ? 1 : follow;
+    const Vector3 at = Vector3Lerp(vehicle.position, Vector3Add(s.car, Vector3Scale(s.velocity, .05F)), k);
+    const float yaw = vehicle.yaw + wrap_degrees(s.car_yaw - vehicle.yaw) * k;
+    if (kind->boat()) cars.carry(region, r.car_id, at, yaw, 0);   // (glide() keeps to the ground: the seabed)
+    else {asset->collision = true; cars.glide(region, r.car_id, at, yaw, s.car_speed, 0, dt);}
 }
 #endif
 
@@ -94,6 +169,9 @@ std::vector<ai::OtherPlayer> LanPlay::others() const {
 
 void LanPlay::update(float dt, characters::NpcSystem& npcs, const characters::CharacterRegistry* registry,
                      vehicles::VehicleSystem& cars, world::VerdaRegion& region) {
+#ifdef OUTLAND_LAN_ONLINE
+    seconds_ += dt;
+#endif
     for (auto& r : remotes_) {
         if (!r.known) continue;
         const auto& s = r.state;
@@ -125,6 +203,9 @@ void LanPlay::update(float dt, characters::NpcSystem& npcs, const characters::Ch
         npcs.set_bot_weapon(body, s.weapon);
         npcs.set_bot_hidden(body, driving || (s.flags & net::StateDropping) != 0);
         // Their car goes where they drive it.
+#ifdef OUTLAND_LAN_ONLINE
+        follow_car(r, follow, dt, cars, region);
+#else
         const int car = driving ? s.vehicle : -1;
         if (r.car >= 0 && r.car != car && r.car < static_cast<int>(cars.vehicles().size()))
             cars.release(cars.vehicles()[static_cast<std::size_t>(r.car)].id);
@@ -135,6 +216,7 @@ void LanPlay::update(float dt, characters::NpcSystem& npcs, const characters::Ch
             const float yaw = vehicle.yaw + wrap_degrees(s.car_yaw - vehicle.yaw) * follow;
             cars.glide(region, vehicle.id, at, yaw, s.car_speed, 0, dt);
         }
+#endif
     }
 }
 
@@ -142,7 +224,12 @@ void LanPlay::draw_names(const Camera3D& camera, int width, int height, const st
     const Vector3 forward = Vector3Normalize(Vector3Subtract(camera.target, camera.position));
     for (const auto& r : remotes_) {
         const bool ours = friendly && friendly(r.slot);
-        if (!r.known || ((r.state.flags & net::StateDriving) && !ours)) continue;
+#ifdef OUTLAND_LAN_ONLINE
+        const bool show_driver = ours || name_drivers;
+#else
+        const bool show_driver = ours;
+#endif
+        if (!r.known || ((r.state.flags & net::StateDriving) && !show_driver)) continue;
         const Vector3 head{r.shown.x, r.shown.y + 2.15F, r.shown.z};
         const Vector3 to = Vector3Subtract(head, camera.position);
         const float distance = Vector3Length(to);

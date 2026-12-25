@@ -75,7 +75,7 @@ The code is in `src/net` and `src/game/lan`.
   - `OUTLAND_DEV_LAN=host` (or `host:explore`, `host:zombie`) hosts and starts once `OUTLAND_DEV_LAN_PLAYERS` (default 2) people are in.
   - `OUTLAND_DEV_LAN=join` joins the first game found.
 
-## The shared island (`OUTLAND_LAN_ONLINE`, off by default)
+## The shared island (`OUTLAND_LAN_ONLINE`, on by default since 2026-12-25)
 
 Stage 1 of the maintainer's "GTA Online, but over LAN" (2026-12-25). With the option **off**, everything above is
 unchanged. With it **on**, both sides need this version (protocol 5: older games don't see it, nor it them), and:
@@ -83,9 +83,11 @@ unchanged. With it **on**, both sides need this version (protocol 5: older games
 **What players see**
 
 - **Twelve people** instead of eight (the maintainer's cap for now). The lobby lists them in two columns.
-- **A character for LAN play.** The first LAN PLAY asks who you are (name and look). That character has its own money,
-  bag, clothes, career, cars and buildings: `profiles/online.loot` and the files beside it. LAN Explore never opens or
-  writes a campaign slot, and erasing one leaves the other alone. Everyone sees everyone in the look they picked or
+- **A character for LAN play.** The first LAN PLAY asks who you are (name and look). They start with everything the
+  campaign played last has (money, bag, clothes, career, stats, cars, buildings), copied once
+  (`LootSave::begin_online`), and keep their own from then on: `profiles/online.loot` and the files beside it. The
+  story (Ron, the skipper) stays in the campaign. LAN Explore never writes a campaign slot, and erasing one leaves the
+  other alone. Everyone sees everyone in the look they picked or
   bought. (Before this, LAN Explore used the campaign slot last played.)
 - **Everyone starts in a town of their own** (`game::lan::start_for`): the six main towns first, shuffled each game,
   then the villages and hamlets. `Starts.hpp` has the rules.
@@ -94,6 +96,12 @@ unchanged. With it **on**, both sides need this version (protocol 5: older games
   dropped gets back into theirs.
 - **Nobody is dropped for loading slowly** (BUG-041). A dropped connection mends itself: same person, same place.
   Start the app again and you are back in the same start town.
+- **The normal game:** careers, shops, fishing, the bank, Stela Turo and the driving dashboard work as they do alone.
+- **Friends' cars** (BUG-042): everyone sees the car that is really being driven, in its colour, with its driver at
+  the wheel and their name above. A parked car of the island is the same car in every game; a bought car or a boat gets
+  a stand-in, which stays where it was left, can be driven, and is never saved. Rounds through the glass hit the
+  driver, other rounds their car (tyres, engine). Being run over by a friend hurts.
+- **Everyone is on the compass** by name in Explore. How many are online stands in the bottom right corner.
 - **One clock**, the host's. Sleeping moves the island's hour only for the host.
 - Coming round after dying keeps the hour, and what others took stays taken.
 - Loot lying about belongs to the running game, not to a save: things put down on the ground are gone when the game ends.
@@ -116,10 +124,10 @@ unchanged. With it **on**, both sides need this version (protocol 5: older games
 
 **Not done yet (stages 2 to 4)**
 
-- Cars are still matched by their place in each game's own list (BUG-042), and each game has its own traffic, parked
-  cars, residents, police and La Mafio.
-- Friends show on the map and compass only when the host picks ONE SQUAD or TWO TEAMS (which also stops people on one
-  side hurting each other).
+- Each game has its own traffic, residents, police and La Mafio, and a parked car nobody has driven can stand
+  somewhere else in a friend's game. Trailers, sirens and a workshop's bolt-ons on a friend's car aren't shown.
+- Taking a friend's parked car takes a copy: they still have theirs.
+- Friends aren't on the big map yet.
 - No riding in a friend's car, no giving money, no shared jobs.
 - If the host leaves, everyone else carries on alone.
 - No joining by typing an address, for a Wi-Fi that blocks broadcasts between devices.
@@ -127,6 +135,7 @@ unchanged. With it **on**, both sides need this version (protocol 5: older games
 
 **Testing it**
 
+- `outland_lan_cars_tests`: friends' cars, stand-ins and boats on the real map.
 - `outland_lan_load_tests`: twelve games in real time, found through discovery.
 - `outland_lan_online_tests`: twelve on a network that loses a fifth of all packets, slow loading, sleeping phones,
   joining late, coming back, copied saves, and the character's own files. `outland_lan_starts_tests`: the start towns.

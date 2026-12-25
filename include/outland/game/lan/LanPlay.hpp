@@ -31,6 +31,12 @@ struct Remote {
     std::uint8_t last_flags{0};
 #ifdef OUTLAND_LAN_ONLINE
     std::string character, outfit;   // the look they picked: its body, and a texture swapped onto it
+    // The car they drive, as this game has it: the island's own (the same in every game), or a
+    // stand-in of the same kind and paint for one only their game has (bought, or a boat).
+    std::string car_id, stand_in;
+    std::uint32_t car_key{0}, stand_key{0};
+    bool at_wheel{false};
+    double car_wait{0};           // no room for one: the next try
 #endif
 };
 
@@ -41,7 +47,7 @@ public:
 
     void clear(characters::NpcSystem* npcs = nullptr);
     void received(std::uint8_t slot, const std::string& name, const net::PlayerState& state, double now);
-    void remove(std::uint8_t slot, characters::NpcSystem& npcs, vehicles::VehicleSystem& cars);
+    void remove(std::uint8_t slot, characters::NpcSystem& npcs, vehicles::VehicleSystem& cars, world::VerdaRegion* region = nullptr);
     // Smooth toward the latest states; bodies and cars follow.
     void update(float dt, characters::NpcSystem& npcs, const characters::CharacterRegistry* registry,
                 vehicles::VehicleSystem& cars, world::VerdaRegion& region);
@@ -49,6 +55,12 @@ public:
 #ifdef OUTLAND_LAN_ONLINE
     // What each of them wears (body, outfit), as `look` says: somebody who changed is drawn anew.
     void dress(const std::function<std::pair<std::string, std::string>(std::uint8_t)>& look, characters::NpcSystem& npcs);
+    // Set before update(): may this car of the island be theirs (its owner is out of it, no patrol
+    // or bus needs it)? And whether they may have stand-ins (not in a Battle Royale match).
+    std::function<bool(const std::string&)> claim;
+    bool stand_ins{true}, name_drivers{false};
+    // Whoever is at the wheel of this vehicle (nullptr: none of them).
+    [[nodiscard]] const Remote* driver_of(std::string_view vehicle) const;
 #endif
 
     [[nodiscard]] static bool is_remote_body(int bot) { return bot >= body_base && bot < body_base + net::max_players; }
@@ -70,6 +82,11 @@ public:
                world::VerdaRegion& region, float dt);
 
 private:
+#ifdef OUTLAND_LAN_ONLINE
+    void follow_car(Remote& r, float follow, float dt, vehicles::VehicleSystem& cars, world::VerdaRegion& region);
+    void leave_car(Remote& r, vehicles::VehicleSystem& cars, world::VerdaRegion* region);
+    double seconds_{0};
+#endif
     std::vector<Remote> remotes_;
     std::vector<Vector3> last_cars_;          // host: where each car was at the last snapshot
     std::vector<int> mirrored_cars_;          // client: cars moved by snapshots

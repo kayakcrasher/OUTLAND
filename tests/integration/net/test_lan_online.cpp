@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <map>
 #include <memory>
 #include <set>
@@ -277,6 +278,22 @@ int main() {
         LootSave::erase_slot(map, LootSave::online_slot);
         check(fs::exists(campaign) && LootSave::slot_empty(map, LootSave::online_slot), "...and the other way round");
         LootSave::set_campaign_slot(1);
+
+        // A new online character starts with what the player has in the campaign played last.
+        const auto put = [&](const std::string& path, const std::string& text) {fs::create_directories(fs::path(path).parent_path()); std::ofstream(path) << text;};
+        const auto get = [](const std::string& path) {std::stringstream s; s << std::ifstream(path).rdbuf(); return s.str();};
+        for (const int slot : {1, 2, 3, LootSave::online_slot}) LootSave::erase_slot(map, slot);
+        const auto online = LootSave::slot_path(map, LootSave::online_slot);
+        check(LootSave::last_played(map) == 0 && !LootSave::begin_online(map, 0) && !LootSave::begin_online(map, 1), "no campaign: nothing to start with");
+        const auto one = LootSave::slot_path(map, 1), two = LootSave::slot_path(map, 2);
+        put(one, "old"); put(two, "money"); put(two + ".career", "cop"); put(two + ".career.stats", "fit"); put(two + ".vehicles", "car"); put(two + ".campaign", "Ron");
+        fs::last_write_time(one, fs::last_write_time(two) - std::chrono::hours(5));
+        check(LootSave::last_played(map) == 2 && LootSave::begin_online(map, 2), "the last campaign played");
+        check(get(online) == "money" && get(online + ".career") == "cop" && get(online + ".career.stats") == "fit" && get(online + ".vehicles") == "car", "money, career, stats and cars come along");
+        check(!fs::exists(online + ".campaign"), "the story doesn't");
+        put(online, "richer"); put(two, "poorer");
+        check(!LootSave::begin_online(map, 2) && get(online) == "richer" && get(two) == "poorer", "once: from then on each keeps their own");
+        for (const int slot : {1, 2, 3, LootSave::online_slot}) LootSave::erase_slot(map, slot);
         fs::remove_all(root);
     }
     {   // What has been taken and put down, for somebody who comes later.

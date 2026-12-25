@@ -1255,7 +1255,7 @@ endif()
 
 # The shared island over LAN: twelve people, joining and coming back at any time, each starting in
 # a town of their own with a character kept for LAN play only (docs/lan-play.md).
-option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 12 people, late joining, online characters" OFF)
+option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 12 people, late joining, online characters" ON)   # (the maintainer, 2026-12-25)
 if(OUTLAND_LAN_ONLINE)
     target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_ONLINE=1)
     target_sources(outland_render PRIVATE src/net/SureLink.cpp src/net/LanOnline.cpp
@@ -1265,6 +1265,12 @@ if(OUTLAND_LAN_ONLINE)
         target_link_libraries(outland_lan_online_tests PRIVATE outland_render)
         target_compile_options(outland_lan_online_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         add_test(NAME outland_lan_online_tests COMMAND outland_lan_online_tests)
+        # (Friends' cars, on the real map.)
+        add_executable(outland_lan_cars_tests tests/integration/net/test_lan_cars.cpp)
+        target_link_libraries(outland_lan_cars_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_cars_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_lan_cars_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_lan_cars_tests COMMAND outland_lan_cars_tests)
     endif()
 endif()
 
@@ -1679,7 +1685,7 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
     endif()
     # LAN online under load (funny-allen): twelve players, real time, through discovery.
-    if(OUTLAND_LAN_ONLINE )
+    if(OUTLAND_LAN_ONLINE)
         add_executable(outland_lan_load_tests tests/integration/net/test_lan_load.cpp)
         target_link_libraries(outland_lan_load_tests PRIVATE outland_render)
         target_compile_options(outland_lan_load_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

@@ -41,6 +41,7 @@ public:
     // game's own). Opens on somebody at random, in the first look.
     void open(std::vector<std::string> given, std::vector<std::string> family, std::vector<std::string> looks, std::uint32_t seed);
     void close() { open_ = false; }
+    void suggest(const Newcomer& who);   // open on somebody known, rather than at random
     // What the screen says (a new campaign's words unless told otherwise).
     struct Words {
         std::string title{"KIU VI ESTAS?"}, line{"A ship lost off Verda, one survivor, and no memory of a name. Who are you?"},

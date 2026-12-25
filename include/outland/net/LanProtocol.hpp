@@ -2,6 +2,7 @@
 #include <raylib.h>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The LAN game's messages: a small binary format (little-endian) over UDP. Every datagram starts
@@ -128,10 +129,21 @@ struct PlayerState {
     std::int16_t vehicle{-1};     // index in VehicleSystem::vehicles() when driving
     Vector3 car{};
     float car_yaw{0}, car_speed{0};
+    // (online) Which car that is, for a game whose list of vehicles is another (BUG-042): a hash of its
+    // id (car_key) and of its kind (car_kind), and its paint (r, g, b, 1; all 0: as it left the factory).
+    std::uint32_t car_key{0}, car_kind{0};
+    std::uint8_t paint[4]{};
 };
+inline constexpr std::uint32_t name_hash(std::string_view text) {   // (FNV-1a: the same on every machine)
+    std::uint32_t h = 2166136261U;
+    for (const char c : text) h = (h ^ static_cast<unsigned char>(c)) * 16777619U;
+    return h;
+}
 inline constexpr std::uint8_t StateAlive = 1, StateFiring = 2, StateAiming = 4, StateCrouch = 8, StateDriving = 16,
                                StateGrounded = 32, StateCanopy = 64, StateDropping = 128;
 inline constexpr std::uint8_t StatusDowned = 1;   // knocked down (squad play): alive, crawling, bleeding out
+// (online: weapon >= HitCar: the round hit the car the player is driving, in VehicleZone weapon - HitCar)
+inline constexpr std::uint8_t HitCar = 200;
 struct Hit { std::int32_t attacker{0}; float amount{0}; Vector3 from{}; std::uint8_t weapon{0}; }; // attacker: slot, or -bot id
 struct Died { std::int32_t killer{-1}; };        // the sender died; killer as in Hit (or -1: the zone, a fall...)
 struct Taken { std::string pickup; std::uint16_t remaining{0}; };

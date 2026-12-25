@@ -77,6 +77,35 @@ bool LootSave::erase_slot(const std::string &map_path, int slot) {
     }
     return slot_empty(map_path, slot);
 }
+#ifdef OUTLAND_LAN_ONLINE
+int LootSave::last_played(const std::string &map_path) {
+    int best = 0;
+    std::filesystem::file_time_type latest{};
+    for (int slot = 1; slot <= campaign_slots; ++slot)
+        for (const auto &file : slot_files(slot_path(map_path, slot))) {
+            std::error_code ec;
+            const auto at = std::filesystem::last_write_time(file, ec);
+            if (!ec && (best == 0 || at > latest)) {latest = at; best = slot;}
+        }
+    return best;
+}
+bool LootSave::begin_online(const std::string &map_path, int slot) {
+    if (slot < 1 || slot > campaign_slots || !slot_empty(map_path, online_slot)) return false;
+    const auto from = std::filesystem::path(slot_path(map_path, slot)).stem().string();   // "explore_2"
+    const auto to = std::filesystem::path(slot_path(map_path, online_slot)).stem().string();
+    const auto files = slot_files(slot_path(map_path, slot));
+    bool any = false;
+    for (const auto &file : files) {
+        const auto rest = file.filename().string().substr(from.size());   // ".loot.career"
+        if (rest == ".loot.campaign" || rest.ends_with(".tmp")) continue;
+        std::error_code ec;
+        std::filesystem::copy_file(file, file.parent_path() / (to + rest), ec);
+        if (ec) {erase_slot(map_path, online_slot); return false;}   // all of it or none
+        any = true;
+    }
+    return any;
+}
+#endif
 std::string LootSave::vehicles_path(const std::string &map_path, int slot) {
     return slot_path(map_path, slot) + ".vehicles";
 }

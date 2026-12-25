@@ -906,6 +906,7 @@ void Renderer::run() {
     // The shared island (docs/lan-play.md): the character kept for LAN play, what has happened to the
     // island's loot since the game began, and the screen where the character is made.
     game::lan::OnlineCharacter online_character;
+    bool online_fresh=false;         // just made: not in the campaign's clothes
     game::lan::SharedLoot shared_loot;
     std::string lan_town;            // where this player started
     bool making_online=false;
@@ -2440,6 +2441,15 @@ void Renderer::run() {
     // LAN sides (net::Sides, picked in the lobby): who is on the player's side, how many of each
     // still stand, and - out of it with the side fighting on - whose shoulder the camera follows.
     net::Sides lan_sides=net::Sides::Free;
+    // LAN play that keeps the normal game's extras out (the bank, the tower, the dashboard): not the
+    // shared island, which is the normal game with friends in it.
+    const auto lan_arena=[&]{
+#ifdef OUTLAND_LAN_ONLINE
+        return lan_match && game_mode!=game::GameMode::Explore;
+#else
+        return lan_match;
+#endif
+    };
     const auto teammate=[&](std::uint8_t slot){return lan_match && lan_sides!=net::Sides::Free && net::same_side(lan_sides,lan.slot(),slot);};
     const auto teammates_alive=[&]{int n=0;for(const auto& r:lan_play.remotes()) n+=r.known && (r.state.flags&net::StateAlive) && teammate(r.slot);return n;};
     const auto side_alive=[&]{return teammates_alive()+(player_health.alive() ? 1 : 0);};
@@ -3137,6 +3147,19 @@ void Renderer::run() {
     // used to set his whole gang on the player) and no kill is theirs.
     bool bot_round=false;
     combat_world.bind_vehicles([&](Vector3 start,Vector3 end,bool occupants){return vehicles.trace(verda_region,start,end,occupants);},[&](const game::combat::BulletHit& hit,float amount){
+#ifdef OUTLAND_LAN_ONLINE
+        // A car with another player at the wheel: through the glass it is them who are hit, anywhere else
+        // their car, and both are for their own game to say.
+        if(lan_match && hit.target>=0 && static_cast<std::size_t>(hit.target)<vehicles.vehicles().size())
+            if(const auto* who=lan_play.driver_of(vehicles.vehicles()[static_cast<std::size_t>(hit.target)].id)) {
+                if(bot_round || teammate(who->slot) || !lan.in_match()) return;
+                const bool glass=hit.kind==game::combat::HitKind::VehicleWindow || hit.kind==game::combat::HitKind::VehicleOccupant;
+                lan.send(net::Msg::Hit,net::Hit{static_cast<std::int32_t>(lan.slot()),glass ? amount*.8F : amount,
+                         {player.position.x,player.position.y-1,player.position.z},
+                         static_cast<std::uint8_t>(glass ? static_cast<int>(weapons.selected()) : net::HitCar+std::clamp(hit.zone,0,50))},who->slot);
+                return;
+            }
+#endif
         vehicles.damage(verda_region,hit,amount);vehicle_dirty=true;
         // Through the glass into a bot at the wheel.
         if((hit.kind==game::combat::HitKind::VehicleWindow || hit.kind==game::combat::HitKind::VehicleOccupant) &&
@@ -3405,6 +3428,9 @@ void Renderer::run() {
             };
             const auto keep_online=[&]{
                 online_character.key=game::lan::new_key();
+                // They start with what the player has in their own game (docs/lan-play.md).
+                using game::inventory::LootSave;
+                online_fresh=LootSave::begin_online(map_path,LootSave::last_played(map_path));
                 std::error_code ec;
                 std::filesystem::create_directories(std::filesystem::path(online_file()).parent_path(),ec);
                 if(!SaveFileText(online_file().c_str(),const_cast<char*>(game::lan::serialise(online_character).c_str())))
@@ -3514,9 +3540,19 @@ void Renderer::run() {
                     if(read_online()) open_lan();
                     else {
                         wardrobe_catalogue.build(character_registry);
-                        arrival.set_words({"KIU VI ESTAS?","Your character for LAN play: a life of its own, beside your campaign.",
-                                           "What you earn, buy and wear here is kept for LAN play only.","READY"});
+                        arrival.set_words({"KIU VI ESTAS?",game::inventory::LootSave::last_played(map_path)>0 ?
+                                               "Your LAN player starts with the money, stats and cars of your last game." : "Your player for LAN games.",
+                                           "What they earn from then on is kept for LAN. Your own game stays as it is.","READY"});
                         arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
+                        // (As themselves, if they have a campaign.)
+                        if(const int last=game::inventory::LootSave::last_played(map_path);last>0) {
+                            const std::string file=game::inventory::LootSave::slot_path(map_path,last)+".campaign";
+                            game::campaign::CampaignState known;
+                            if(FileExists(file.c_str())) if(char* text=LoadFileText(file.c_str())) {
+                                if(game::campaign::parse(text,known)) arrival.suggest({known.name,known.look});
+                                UnloadFileText(text);
+                            }
+                        }
                         making_online=true;
                     }
                 }
@@ -4773,6 +4809,10 @@ void Renderer::run() {
                 else if(online_island) {   // who they are here (nothing of it is written to a campaign)
                     campaign.name=online_character.name;campaign.look=online_character.look;
                     wardrobe_catalogue.build(character_registry,campaign.look);
+                    if(std::exchange(online_fresh,false)) loot_session.economy().wearing.clear();   // (in what they just picked)
+#ifdef OUTLAND_FISHING_COMPANY
+                    launch_company_boat();
+#endif
                     if(!respawn_at_hospital && !lan_town.empty()) {interaction_message="You are in "+lan_town;interaction_remaining=6;}
                 }
 #endif
@@ -4861,7 +4901,7 @@ void Renderer::run() {
             return true;
         };
 #ifdef OUTLAND_STELA
-        const bool stela_available=game_mode==game::GameMode::Explore && !lan_match && !vehicles.driver() &&
+        const bool stela_available=game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.driver() &&
             player_health.alive() && !player_health.downed() && !mode_session.terminal() && penthouse.found();
         if(!stela_available) stela_lift.close();
         const bool stela_modal=stela_lift.active();
@@ -5034,7 +5074,7 @@ void Renderer::run() {
         bool creator_active = false;
         std::function<bool(Vector2)> reserved = [&](Vector2 point) {
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode==game::GameMode::Explore && !lan_match && vehicles.driver() && !vehicles.boat(vehicles.driver()->id) &&
+            if(game_mode==game::GameMode::Explore && !lan_arena() && vehicles.driver() && !vehicles.boat(vehicles.driver()->id) &&
                CheckCollisionPointRec(point,game::wayfinder::dashboard(screen_width,screen_height))) return true;
 #endif
             return CheckCollisionPointRec(point, audio_button);
@@ -5208,7 +5248,7 @@ void Renderer::run() {
 #ifdef OUTLAND_BANKA
         const auto bank_role=career.on_duty() ? game::banka::Role::Police :
             player_gang()>=0 ? game::banka::Role::Gang : game::banka::Role::Visitor;
-        const bool bank_available=game_mode==game::GameMode::Explore && !lan_match && city_bank.found() &&
+        const bool bank_available=game_mode==game::GameMode::Explore && !lan_arena() && city_bank.found() &&
             player_health.alive() && !player_health.downed() && !mode_session.terminal();
         if(!bank_available) city_bank.interrupt();
         if(city_bank.riding()) {
@@ -8876,7 +8916,7 @@ void Renderer::run() {
                 touches_now.push_back(id);
                 if(std::find(touches_before.begin(),touches_before.end(),id)==touches_before.end() &&
 #ifdef OUTLAND_WAYFINDER
-                   (game_mode==game::GameMode::Explore && !lan_match && !vehicles.boat(vehicles.driver()->id) ?
+                   (game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.boat(vehicles.driver()->id) ?
                     CheckCollisionPointRec(outland::input::touch_position(i),game::wayfinder::dashboard(screen_width,screen_height)) :
                     Vector2Distance(outland::input::touch_position(i),dial)<70))
 #else
@@ -10226,6 +10266,13 @@ void Renderer::run() {
                     struck_at[key]=match_time;
                     const float amount=std::clamp((std::abs(v.speed)-2.5F)*7.0F*heavy,8.0F,220.0F);
                     if(actor.bot>=0) {
+#ifdef OUTLAND_LAN_ONLINE
+                        // Another player on foot: run over, unless on the same side.
+                        if(lan_match && game::lan::LanPlay::is_remote_body(actor.bot)) {
+                            if(player_car) damage_actor(static_cast<int>(i),amount,v.position);
+                            continue;
+                        }
+#endif
                         if(!player_car) continue;   // the gangs and the troops step out of each other's cars' way
                         if(mafio.active()) mafio.provoke(actor.bot,match_time);
                         if(br_bots.damage_bot(actor.bot,amount,v.position,match_time)) {
@@ -10733,7 +10780,7 @@ void Renderer::run() {
             if(!lan.active() && !lan_host_lost) {
                 // The host has gone (or this was the host and the network went): the match goes on here alone.
                 lan_host_lost=true;interaction_message="LAN: the connection is gone - the match goes on here";interaction_remaining=4;
-                for(const auto& remote:std::vector<game::lan::Remote>(lan_play.remotes())) lan_play.remove(remote.slot,npcs,vehicles);
+                for(const auto& remote:std::vector<game::lan::Remote>(lan_play.remotes())) lan_play.remove(remote.slot,npcs,vehicles,&verda_region);
             }
 #ifdef OUTLAND_LAN_ONLINE
             // One hour for everybody, the host's (a slow phone's clock runs behind; sleeping moves only the host's).
@@ -10755,6 +10802,16 @@ void Renderer::run() {
                     net::Hit hit;
                     if(net::decode(message.payload,hit) && player_health.alive() && !mode_session.terminal() &&
                        !(hit.attacker>=0 && teammate(static_cast<std::uint8_t>(hit.attacker)))) {
+#ifdef OUTLAND_LAN_ONLINE
+                        if(hit.weapon>=net::HitCar) {   // the car this player is driving (its tyres, its engine)
+                            if(const auto* car=vehicles.driver()) {
+                                game::combat::BulletHit round;
+                                round.kind=game::combat::HitKind::Vehicle;round.target=vehicles.find(car->id);round.zone=hit.weapon-net::HitCar;
+                                vehicles.damage(verda_region,round,hit.amount);vehicle_dirty=true;
+                            }
+                            break;
+                        }
+#endif
                         hurt_player(hit.amount);hurt_from=hit.from;hurt_directional=true;lan_last_attacker=hit.attacker;
                     }
                     break;
@@ -10838,7 +10895,7 @@ void Renderer::run() {
                 case net::Msg::Leave: {
                     const auto* remote=lan_play.find(from);
                     br_bots.add_feed((remote ? remote->name : lan.name_of(from))+" LEFT");
-                    lan_play.remove(from,npcs,vehicles);
+                    lan_play.remove(from,npcs,vehicles,&verda_region);
                     break;
                 }
                 default: break;
@@ -10852,6 +10909,17 @@ void Renderer::run() {
                 const auto* look=wardrobe_catalogue.look(lan.look_of(slot));
                 return look ? std::pair{look->character,look->outfit} : std::pair<std::string,std::string>{};
             },npcs);
+#endif
+#ifdef OUTLAND_LAN_ONLINE
+            lan_play.stand_ins=lan_play.name_drivers=game_mode==game::GameMode::Explore;
+            if(!lan_play.claim) lan_play.claim=[&](const std::string& id){
+                if(!game::rules_for(game_mode).civilian_life) return true;
+                if(services.unit(id)) return false;
+                for(const auto& bus:bus_line.buses()) if(bus.vehicle==id) return false;
+                for(const auto& rig:freight.rigs()) if(rig.vehicle==id && rig.running) return false;
+                island_life.take_car(id);
+                return !vehicles.autopiloted(id);
+            };
 #endif
             lan_play.update(dt,npcs,&character_registry,vehicles,verda_region);
         }
@@ -12232,6 +12300,13 @@ void Renderer::run() {
                         if(index>=0) {
                             state.flags|=net::StateDriving;state.vehicle=static_cast<std::int16_t>(index);
                             state.car=car->position;state.car_yaw=car->yaw;state.car_speed=car->speed;
+#ifdef OUTLAND_LAN_ONLINE
+                            state.car_key=net::name_hash(car->id);
+                            if(const auto* asset=vehicles.asset(verda_region,car->id)) {
+                                state.car_kind=net::name_hash(asset->vehicle.definition);
+                                if(asset->vehicle.painted) state.paint[0]=asset->vehicle.paint.r,state.paint[1]=asset->vehicle.paint.g,state.paint[2]=asset->vehicle.paint.b,state.paint[3]=1;
+                            }
+#endif
                         }
                     }
                     lan.send(net::Msg::State,state);
@@ -12632,7 +12707,7 @@ void Renderer::run() {
 
         draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach
 #if defined(OUTLAND_STELA) || defined(OUTLAND_GARDEN_HOUSES)
-            , game_mode==game::GameMode::Explore && !lan_match && !controls.aim && camera.fovy>=48
+            , game_mode==game::GameMode::Explore && !lan_arena() && !controls.aim && camera.fovy>=48
 #endif
         );
         double sub_t2=GetTime();
@@ -13111,21 +13186,26 @@ void Renderer::run() {
                 hips.y=asset.position.y+height*std::cos(lean);
                 pose.body_roll=lean;
             };
-            const auto sit=[&](const std::string& vehicle,const std::string& character) {
+            const auto sit=[&](const std::string& vehicle,const std::string& character,unsigned int outfit=0U) {
                 if(character.empty() || vehicle==mine || !taken.insert(vehicle).second) return;
                 const auto* asset=vehicles.asset(verda_region,vehicle);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(!asset || !type || asset->vehicle.destroyed || Vector3DistanceSqr(asset->position,camera.position)>90*90) return;
                 if(asset->vehicle.mods[9]>=2) return;   // limo tint: nobody sees in
                 if(!type->two_wheeled()) {
-                    draw_driver(*asset,*type,character,&car_seat_pose,{});
+                    characters::BodyPose at_wheel;at_wheel.outfit=outfit;
+                    draw_driver(*asset,*type,character,&car_seat_pose,at_wheel);
                     return;
                 }
                 auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,asset->size.x/type->width);
-                characters::BodyPose sitting;sitting.seated=true;
+                characters::BodyPose sitting;sitting.seated=true;sitting.outfit=outfit;
                 astride(vehicle,*asset,*type,seat,sitting);
                 character_renderer.draw(character,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&car_seat_pose,sitting);
             };
+#ifdef OUTLAND_LAN_ONLINE
+            if(lan_match) for(const auto& r:lan_play.remotes())
+                if(r.at_wheel) sit(r.car_id,r.character,r.outfit.empty() ? 0U : outfit_texture(r.outfit));
+#endif
             if(game::rules_for(game_mode).civilian_life) {
                 const auto& owned=island_life.island().cars;
                 const auto& states=island_life.cars();
@@ -14311,7 +14391,7 @@ void Renderer::run() {
             const auto clock_label=island_life.clock().label();
             const int clock_width=MeasureText(clock_label.c_str(),18);
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode!=game::GameMode::Explore || lan_match)
+            if(game_mode!=game::GameMode::Explore || lan_arena())
 #endif
             DrawText(clock_label.c_str(),screen_width/2-clock_width/2,10,18,BLACK);
             const Vector3 feet{player.position.x,player.position.y-1.0F,player.position.z};
@@ -14636,17 +14716,19 @@ void Renderer::run() {
             lan_play.draw_names(camera,screen_width,screen_height,[&](std::uint8_t slot){return teammate(slot);});
             if(game_mode!=game::GameMode::BattleRoyale) {
 #ifdef OUTLAND_LAN_ONLINE
-                // Under the compass and the marks below it, clear of the clock.
                 {
+                    // How many are on: in the bottom right corner, below the buttons.
                     const int here=std::max(1,static_cast<int>(lan.roster().players.size()));
-                    const char* people=lan.host_silent(GetTime()) ? "LAN - WAITING FOR THE HOST..." : TextFormat(here==1 ? "LAN - %d PLAYER" : "LAN - %d PLAYERS",here);
                     const int size=std::max(16,screen_height/45);
-                    int y=std::max(132,screen_height*19/100);
-                    const auto row=[&](const char* text,Color ink) {
-                        const int x=screen_width/2-MeasureText(text,size)/2;
-                        DrawText(text,x+1,y+1,size,Fade(BLACK,.7F));DrawText(text,x,y,size,ink);y+=size+5;
+                    const auto put=[&](const char* text,int x,int y,Color ink) {
+                        DrawText(text,x+1,y+1,size,Fade(BLACK,.7F));DrawText(text,x,y,size,ink);
                     };
-                    row(people,Color{120,220,255,235});
+                    const char* people=TextFormat(here==1 ? "LAN - %d PLAYER ONLINE" : "LAN - %d PLAYERS ONLINE",here);
+                    put(people,screen_width-MeasureText(people,size)-18,screen_height-size-8,Color{120,220,255,235});
+                    // News (who came, who left), under the compass and the marks below it, for a while.
+                    int y=std::max(132,screen_height*19/100);
+                    const auto row=[&](const char* text,Color ink) {put(text,screen_width/2-MeasureText(text,size)/2,y,ink);y+=size+5;};
+                    if(lan.host_silent(GetTime())) row("WAITING FOR THE HOST...",Color{120,220,255,235});
                     if(br_bots.feed()!=lan_news) {lan_news=br_bots.feed();lan_news_until=GetTime()+8;}
                     if(GetTime()<lan_news_until) for(const auto& entry:lan_news) row(entry.c_str(),Color{235,215,180,255});
                 }
@@ -14660,7 +14742,7 @@ void Renderer::run() {
         }
         if (!creator_active) {
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode==game::GameMode::Explore && !lan_match)
+            if(game_mode==game::GameMode::Explore && !lan_arena())
                 game::wayfinder::status(screen_width,player_health.current(),player_health.maximum(),
                     loot_session.boost()/game::inventory::LootSession::boost_max,
                     island_life.empty() ? "" : island_life.clock().label().c_str());
@@ -15844,7 +15926,7 @@ void Renderer::run() {
             }
             // Bottom middle, between the steering stick and the pedals.
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode!=game::GameMode::Explore || lan_match || vehicles.boat(driver->id))
+            if(game_mode!=game::GameMode::Explore || lan_arena() || vehicles.boat(driver->id))
 #endif
             game::hud::draw_speedometer(gauge,{screen_width*.42F,screen_height-92.0F},66);
             // The car radio's "now playing", small and out of the way: tucked left of the gauge for a
@@ -15853,7 +15935,7 @@ void Renderer::run() {
                 const Font& font=sign_renderer.font();
                 const std::string station=car_radio.note_station(),song=car_radio.note_title();
 #ifdef OUTLAND_WAYFINDER
-                const bool dash=game_mode==game::GameMode::Explore && !lan_match && !vehicles.boat(driver->id);
+                const bool dash=game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.boat(driver->id);
                 const float right=dash ? screen_width*.52F : screen_width*.42F-82;
                 const float top=dash ? game::wayfinder::dashboard(screen_width,screen_height).y-40 : screen_height-110.F;
 #else
@@ -16444,8 +16526,8 @@ void Renderer::run() {
             }
             // The player's side (LAN): each teammate on the strip, by name.
             for(const auto& r:lan_play.remotes())
-                if(r.known && (r.state.flags&net::StateAlive) && teammate(r.slot) && (flat(r.shown)>6 || down(r)))
-                    compass_marks.push_back({r.shown,Glyph::Objective,down(r) ? Color{255,150,70,255} : Color{120,235,140,255},
+                if(r.known && (r.state.flags&net::StateAlive) && (teammate(r.slot) || (lan_match && !lan_arena())) && (flat(r.shown)>6 || down(r)))   // (on the island: everyone)
+                    compass_marks.push_back({r.shown,Glyph::Objective,down(r) ? Color{255,150,70,255} : teammate(r.slot) ? Color{120,235,140,255} : Color{120,220,255,255},
                                              down(r) ? r.name+" - DOWN" : r.name,false});
             if(game::rules_for(game_mode).civilian_life) {
                 // The nearest of each, if close enough to matter.
@@ -16558,7 +16640,7 @@ void Renderer::run() {
         if(!map_screen.is_open() && !poker_open)
         {
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode==game::GameMode::Explore && !lan_match) {
+            if(game_mode==game::GameMode::Explore && !lan_arena()) {
                 if(!inventory_open && !pause_menu.is_open() && !shop_open && !store_open && !motor_menu.is_open() &&
                    !gear_menu.is_open() && !mode_session.terminal() && !creator_active) {
                     if(screen_width<620)

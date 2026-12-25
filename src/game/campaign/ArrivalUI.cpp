@@ -62,6 +62,12 @@ std::string ArrivalUI::value(Row row) const {
     }
 }
 
+void ArrivalUI::suggest(const Newcomer& who) {
+    if (!who.name.empty()) {typed_ = who.name; typing_ = true;}
+    const auto look = std::find(looks_.begin(), looks_.end(), who.look);
+    if (look != looks_.end()) at_[static_cast<int>(Row::Look)] = static_cast<int>(look - looks_.begin());
+}
+
 Newcomer ArrivalUI::newcomer() const {
     std::string name = typed_;
     while (!name.empty() && name.back() == ' ') name.pop_back();
