@@ -157,3 +157,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** LAN play for 8+ people, starting in different towns: reading and measuring what there is
 
 **Files:** none yet (reading src/net/, src/game/lan/, docs/lan-play.md)
+
+### 2026-12-25 18:06 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** LAN stage 1, at the maintainer's word: 16 players, join or come back any time, nobody dropped while loading (BUG-041), each starts in a different town, a separate online character and save (OUTLAND_LAN_ONLINE, off)
+
+**Files:** src/net/, src/game/lan/, src/game/LanScreen.cpp, LootSave (an online profile), LAN hooks in Renderer.cpp, tests/integration/net/, docs/lan-play.md, CMakeLists.txt (one block)
