@@ -30,8 +30,8 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | LAN stage 1, my part: starting towns (game::lan::start_for), then the 12-16 player loopback load test once the protocol is pushed | new: include/outland/game/lan/Starts.hpp, src/game/lan/Starts.cpp, tests/unit/lan_starts/; my own lines under OUTLAND_LAN_ONLINE in CMakeLists.txt. Not Renderer.cpp, not src/net/ | 2026-12-25 18:07 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | LAN stage 1, at the maintainer's word: 16 players, join or come back any time, nobody dropped while loading (BUG-041), each starts in a different town, a separate online character and save (OUTLAND_LAN_ONLINE, off) | src/net/, src/game/lan/, src/game/LanScreen.cpp, LootSave (an online profile), LAN hooks in Renderer.cpp, tests/integration/net/, docs/lan-play.md, CMakeLists.txt (one block) | 2026-12-25 18:06 |
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Fences: our own one-primitive replacements for the chain-link fence (shacks) and the urban pack's metal, picket and low wooden fences (backlog items 1-2 of docs/asset-replacement.md) | new: tools/verda_fences.py, assets/fences/, include/outland/world/fences/, tests/unit/fences/, docs/fences-handoff.md; guarded hooks in drawn_model_path (Renderer.cpp) and MeshCollisionLibrary::get; CMakeLists.txt | 2026-12-25 16:58 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 

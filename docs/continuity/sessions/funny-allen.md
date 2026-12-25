@@ -173,3 +173,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-25 17:27 UTC: result
 
 Fences done on claude/funny-allen-n353ah at 252314e (not on main): our own chain-link, railing, pickets and low wooden fences (OUTLAND_FENCES, ON), 7 models, one draw each; island fences 2,313 -> 1,391 draws, tris 84,700 -> 161,644. 207/207, release links, collision audit 0 mismatches, seen in game. docs/fences-handoff.md; backlog updated.
+
+### 2026-12-25 18:07 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1, my part: starting towns (game::lan::start_for), then the 12-16 player loopback load test once the protocol is pushed
+
+**Files:** new: include/outland/game/lan/Starts.hpp, src/game/lan/Starts.cpp, tests/unit/lan_starts/; my own lines under OUTLAND_LAN_ONLINE in CMakeLists.txt. Not Renderer.cpp, not src/net/
