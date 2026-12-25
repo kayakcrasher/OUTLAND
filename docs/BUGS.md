@@ -97,6 +97,36 @@ commit hash.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
 - **Status:** open
 
+### BUG-043 — LAN: a Windows host with several network adapters may beacon on the wrong one, so phones never see its game
+- **Reported:** 2026-12-25 (Claude, a cross-platform audit of the LAN code at the maintainer's request)
+- **Version:** `claude/funny-wozniak-q3e1ee` at 88bfdc5 (LAN online)
+- **Platform:** Windows host, phones joining; found by reading the code, not yet seen
+- **Area:** LAN discovery (`src/net/LanSocket.cpp`, `src/net/LanSession.cpp`)
+- **Severity:** major (a phone and a laptop on the same Wi-Fi can't find each other)
+- **What happens:** Beacons go only to the limited broadcast address `255.255.255.255`
+  (`Address::broadcast`). Windows sends that out of one adapter only, the one with the lowest metric. On a laptop
+  with a VPN, Hyper-V or WSL adapter, that is often not the Wi-Fi, so the beacon never reaches the phones.
+- **Expected:** Every phone on the Wi-Fi sees the laptop's game.
+- **Notes:** The usual fix: also send to each up, broadcast-capable adapter's own subnet broadcast address
+  (`GetAdaptersAddresses` on Windows, `getifaddrs` on Android and Linux), and a "join by address" field as a
+  fallback. Windows also asks once to let the game through its firewall: if that is refused, nothing is heard
+  either; worth a line in `docs/lan-play.md`. funny-wozniak's area (src/net/).
+- **Status:** open
+
+### BUG-044 — LAN: a game on another protocol version is invisible in the games list, with no word why
+- **Reported:** 2026-12-25 (Claude, the same audit)
+- **Version:** `claude/funny-wozniak-q3e1ee` at 88bfdc5
+- **Platform:** all (most likely a phone on an older APK with a laptop on a newer build)
+- **Area:** LAN discovery (`src/net/LanProtocol.cpp`, `unpack`)
+- **Severity:** minor (confusing, not broken)
+- **What happens:** A beacon whose protocol version differs (4 without `OUTLAND_LAN_ONLINE`, 5 with it, and older APKs)
+  fails `unpack` and is dropped, so the game simply isn't listed. A player whose friend's game doesn't show has no
+  way to know they need the same build.
+- **Expected:** The games list shows it greyed out: "NAME - another version of OUTLAND (update both)".
+- **Notes:** Read the magic and version first, and list a mismatched beacon by its sender's address without decoding
+  the rest. funny-wozniak's area.
+- **Status:** open
+
 ## Fixed
 
 ### BUG-040 — Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed
