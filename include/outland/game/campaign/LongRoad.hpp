@@ -29,6 +29,7 @@ public:
     static constexpr int full = 6, box_pay = 100;       // boxes of fish; kronoj for each that gets there
     static constexpr float knock = 9;                   // the damage (of the pickup's 100) that loses a box
     static constexpr float arrive = 42;                 // this near the shopkeeper is there
+    static constexpr float hail = 10;                   // this near the fish can be handed over: past the pickups parked at the shop's front
     static constexpr float astray = 45;                 // this far off the line: find the way again
 
     static constexpr float first_call = 3000, top_call = 2430, high = 40;   // where the skipper rings: metres left; and how high up the second
@@ -54,6 +55,7 @@ public:
     [[nodiscard]] int pay() const { return boxes_ * box_pay; }
     [[nodiscard]] bool on() const { return step_ == Step::Pickup || step_ == Step::Driving || step_ == Step::There; }
     [[nodiscard]] bool loaded() const { return on(); }              // the boxes are in the bed
+    [[nodiscard]] bool by_shop(Vector3 feet, Vector3 shop) const;   // there, and near enough to hand it over
     [[nodiscard]] bool finished() const { return step_ >= Step::Paid; }
 
     void accept();                                                  // the player said yes

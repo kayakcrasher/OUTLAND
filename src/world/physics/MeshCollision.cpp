@@ -524,6 +524,8 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #endif
 #ifdef OUTLAND_LUMA_PORT
     if (model_path==game::luma::crane_id) return get(game::luma::crane_model);
+    // The quay is drawn as the new terminal apron, so it is solid as one too (BUG-030).
+    if (model_path==game::luma::apron_id) return get(game::luma::apron_model);
 #endif
 #ifdef OUTLAND_TRANSPORTO
     if (model_path==world::motor::depot_model) return get(game::transporto::building);

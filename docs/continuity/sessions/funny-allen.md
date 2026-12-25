@@ -13,3 +13,79 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-24 20:09 UTC: result
 
 Shipped today: 0.4.6 (public pre-release, tag on 847c2c6); the teamwork protocol and team_board.py's new commands (PR #30); docs/road-to-0.5.0.md. Earlier: the coast, Lumkabo, Marŝtono and its bridge (with happy-mayer's fix), ELIRO 3A signs, kit bake, the wiki pages. Next: BUG-014, BUG-020, close BUG-018, a playability sweep.
+
+### 2026-12-24 20:50 UTC: result
+
+BUG-014 fixed on claude/funny-allen-n353ah at 294df0a (not on main): the north-south highway eases from x = 0 to Espera's x = 40 street after the ring's roundabout; map pieces, kerbs, a lamp and the radio station mirrored; kit church search from the east on x = 0. 197/197 tests, including a new check in outland_highway_tests. Screenshots in bug-reports/pics/bug-014-after*.png.
+
+### 2026-12-24 21:01 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-020: the dev collision audit (OUTLAND_COLLISION_AUDIT=1) runs after the window, and checks the models the game really draws
+
+**Files:** src/engine/render/Renderer.cpp (OUTLAND_COLLISION_AUDIT block only), docs/BUGS.md
+
+### 2026-12-24 21:12 UTC: result
+
+BUG-020 fixed on claude/funny-allen-n353ah at da1d363 (not on main). The crash was src/platform/Log.cpp: GetTime() after the window closed -> GLFW error -> logged -> GetTime() -> stack overflow; the log keeps its own clock now. The audit checks drawn models (drawn_model_path() shared with the renderer): 892 models, exit 0 (was 139). Found BUG-030 and BUG-031 (happy-mayer's area). 198/198 tests. With BUG-014 (294df0a) waiting for the maintainer's word to merge.
+
+### 2026-12-24 21:33 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-031 then BUG-030: what is drawn and what is solid agree at the truck depot and Porto Luma's quay
+
+**Files:** src/world/physics/MeshCollision.cpp (the redirects in get), src/engine/render/Renderer.cpp (drawn_model_path), docs/BUGS.md
+
+### 2026-12-24 21:45 UTC: result
+
+BUG-030 fixed (quay apron now collides as the drawn quay; test fails without the fix) and BUG-031 closed as an audit miss (depot swap via transporto::display; now in drawn_model_path) on claude/funny-allen-n353ah at d47bbdf. Collision audit: 0 mismatches in 892 models. 199/199 tests. Branch holds BUG-014, 020, 030, 031, main merged in; not on main. BUG-018 still waits for Codex's shop fronts (none on codex/* yet).
+
+### 2026-12-24 21:48 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-013: an interior kit (dashboard, wheel, seats, door cards) drawn inside every cab, fitted from Cabin.hpp; Codex's bodies untouched
+
+**Files:** src/game/vehicles/interior/ (new), include/outland/game/vehicles/Interior.hpp (new), tools/interior_kit.py + assets/vehicle-interior/ (new), a hook where vehicle bodies are drawn in Renderer.cpp, CMakeLists.txt
+
+### 2026-12-24 22:44 UTC: result
+
+BUG-013 fixed on claude/funny-allen-n353ah at 698e628 (not on main): an interior kit fitted inside every cab (OUTLAND_CAB_INTERIOR, ON), bodies untouched; measured from each body's mesh; 552 tris, one draw call per car within 35 m. 200/200 tests, release build links. Seen in game on Linux (van, sedan); not on a phone. Open: driver's hands don't hold the wheel; cab view unchanged (dash under the screen edge).
+
+### 2026-12-24 22:52 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Merging BUG-013 (cab interiors) to main, then the APK via CI
+
+**Files:** src/game/vehicles/interior/, include/outland/game/vehicles/Interior.hpp, VehicleRenderer.cpp/.hpp (guarded hook), CMakeLists.txt, docs/BUGS.md, docs/cab-interior-handoff.md
+
+### 2026-12-24 23:06 UTC: result
+
+BUG-013 (cab interiors) on main at 4a4cdfe (PR 33), at the maintainer's word: 200/200 tests and release build on the merged branch. CI run 51683431519 building the APK. Lock released.
+
+### 2026-12-24 23:16 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Done: BUG-013 on main, APK built; waiting for the maintainer's phone test and next bug
+
+**Files:** -
+
+### 2026-12-25 01:17 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** BUG-035: sinking through the towboat's deck when you walk on at the start of a new game
+
+**Files:** docs/BUGS.md; the towboat's collision/deck code (to be found)
+
+### 2026-12-25 01:17 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Free: waiting for the maintainer's next bug (BUG-035 is funny-wozniak's)
+
+**Files:** -

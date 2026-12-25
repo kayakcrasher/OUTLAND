@@ -50,7 +50,7 @@
             game::hud::draw_speedometer(gauge,{screen_width*.42F,screen_height-92.0F},66);
             // The car radio's "now playing", small and out of the way: tucked left of the gauge for a
             // few seconds after getting in, tuning or a new song. (Titles are Esperanto: the sign font.)
-            if(const float shown=car_radio.note(); shown>0 && !map_screen.is_open() && !inventory_open) {
+            if(const float shown=car_radio.note(); shown>0 && interaction_remaining<=0 && !map_screen.is_open() && !inventory_open) {   // (a message there has the line)
                 const Font& font=sign_renderer.font();
                 const std::string station=car_radio.note_station(),song=car_radio.note_title();
 #ifdef OUTLAND_WAYFINDER
@@ -77,7 +77,7 @@
                 DrawText("W/S drive | A/D steer | SPACE handbrake | SHIFT boost | C park | H horn | V cab view | E exit",
                          static_cast<int>(screen_width*.42F)+84,screen_height-26,15,YELLOW);
         }
-        else if(!creator_active && !inventory_open && store_prompt.empty() && vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0)DrawText("USE / E - Enter vehicle",screen_width/2-120,screen_height-100,20,YELLOW);
+        else if(!creator_active && !inventory_open && store_prompt.empty() && vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0)DrawText("USE - Enter vehicle",screen_width/2-120,screen_height-100,20,YELLOW);
         if(game_mode!=game::GameMode::DevLab && !mode_session.terminal() && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
             const int objective_bottom=game::PlayUI::draw_objective(mode_session,screen_width);
             if(game_mode==game::GameMode::BattleRoyale) {
@@ -267,7 +267,7 @@
             const Font& font=sign_renderer.font();
             const float size=20,width=MeasureTextEx(font,store_prompt.c_str(),size,1).x;
 #ifdef OUTLAND_TOWBOAT
-            const int clear_of_dial=vehicles.driver() && vehicles.boat(vehicles.driver()->id) ? 112 : 0;   // (at a helm: over the speedometer)
+            const int clear_of_dial=vehicles.driver() ? 112 : 0;   // (at a helm or a wheel: over the dial)
 #else
             constexpr int clear_of_dial=0;
 #endif

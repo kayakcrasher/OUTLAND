@@ -73,6 +73,8 @@ class VehicleSystem {
     [[nodiscard]] bool showroom_open() const { return showroom_open_; }
     bool enter(world::VerdaRegion &region, int index, Vector3 player);
     bool exit(world::VerdaRegion &region, Vector3 &destination, bool forced = false);
+    // Feet inside a car or a truck (a game saved at the wheel) go to where its driver would get out.
+    bool step_clear(world::VerdaRegion &region, Vector3 &feet) const;
     // The driven boat lies alongside a quay, jetty, breakwater or beach: where USE would step
     // ashore (false out at sea, or not in a boat).
     bool landing(const world::VerdaRegion &region, Vector3 &out) const;
@@ -87,6 +89,7 @@ class VehicleSystem {
     void set_trace_ignore(std::string id) { trace_ignore_ = std::move(id); }
     [[nodiscard]] const std::string& trace_ignore() const { return trace_ignore_; }
     // Something solid in the footprint, or ground too steep to stand a vehicle on (placing one).
+    bool beside(const world::VerdaRegion &region, const world::WorldAsset &asset, const VehicleDefinition &definition, Vector3 &spot) const;
     bool blocked(const world::VerdaRegion &region, Vector3 position, float yaw,
                  const VehicleDefinition &definition, float scale,
                  std::string_view ignore = {}) const;

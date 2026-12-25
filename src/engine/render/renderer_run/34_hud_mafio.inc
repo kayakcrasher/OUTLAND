@@ -828,7 +828,7 @@
                 DrawRectangle(static_cast<int>(screen_width/2-mw/2-14),screen_height-static_cast<int>(talk_lift)-206,static_cast<int>(mw+28),30,Fade(BLACK,.6F*alpha));
                 DrawTextEx(font,career.message().c_str(),{screen_width/2-mw/2,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)},19,1,Fade(tint,alpha));
             }
-            if(mafio.message_time()>0) {
+            if(mafio.message_time()>0 && (!mafio.message_news() || underworld())) {
                 const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
                 const float mw=MeasureTextEx(font,mafio.message().c_str(),18,1).x;
                 DrawRectangle(static_cast<int>(screen_width/2-mw/2-12),screen_height-static_cast<int>(talk_lift)-240,static_cast<int>(mw+24),28,Fade(Color{60,10,10,255},.65F*alpha));

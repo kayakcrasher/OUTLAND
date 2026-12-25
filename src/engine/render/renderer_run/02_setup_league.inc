@@ -342,7 +342,7 @@
         namespace fora=world::fora_haveno;
         const float stones=fora::low+fora::quay_top;
         opening.ashore=fora::at(fora::ashore.x,fora::ashore.y,stones);opening.skipper=fora::at(fora::skipper.x,fora::skipper.y,stones);
-        opening.pickup=fora::at(fora::lodging_pickup.x,fora::lodging_pickup.y,fora::high);opening.pickup_yaw=fora::yaw;opening.house=true;
+        opening.pickup=fora::at(fora::lodging_pickup.x,fora::lodging_pickup.y,fora::high);opening.pickup_yaw=fora::lodging_pickup_yaw;opening.house=true;
     }
 #else
     opening.ashore={world::harbour::brow_foot.x-.8F,world::layout::cargo_quay_height,world::harbour::brow_foot.z+1.2F};

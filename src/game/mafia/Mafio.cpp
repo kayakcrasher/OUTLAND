@@ -378,6 +378,7 @@ bool Mafio::send_hit_squad(int from, int target, ai::BattleRoyaleBots& bots, ai:
     wars_.push_back(std::move(war));
     say(std::string(gangs[static_cast<std::size_t>(home.gang)].name) + " are driving on " +
         std::string(gangs[static_cast<std::size_t>(victim.gang)].name) + " in " + victim.town);
+    message_news_ = true;
     return true;
 }
 

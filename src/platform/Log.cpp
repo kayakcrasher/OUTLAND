@@ -1,7 +1,7 @@
 #include "outland/platform/Runtime.hpp"
 #include <raylib.h>
-#include <chrono>
 #include <cstdarg>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -34,20 +34,16 @@ const char* level_name(int level) {
     }
 }
 
-// Seconds since the log opened. Not raylib's GetTime(): after CloseWindow GLFW reports that call
-// as an error through TraceLog - back into this callback - and the recursion overflowed the stack
-// on every desktop quit.
-double log_clock() {
-    static const auto start=std::chrono::steady_clock::now();
-    return std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
-}
-
 void write_line(int level, const char* text, va_list args) {
     char message[2048];
     std::vsnprintf(message,sizeof message,text,args);
     std::fprintf(stderr,"%s: %s\n",level_name(level),message);
     if(!log_file) return;
-    std::fprintf(log_file,"[%9.2f] %s: %s\n",log_clock(),level_name(level),message);
+    // (Seconds by our own clock, not raylib's GetTime(): after the window closes, GetTime() reports a GLFW
+    // error through this very log, which asked for the time again - a crash on the way out, BUG-020.)
+    static const auto started = std::chrono::steady_clock::now();
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    std::fprintf(log_file,"[%9.2f] %s: %s\n",seconds,level_name(level),message);
     std::fflush(log_file);   // a crash keeps everything up to here
 }
 
@@ -93,7 +89,6 @@ void start_log() {
         log_file=std::fopen(path.string().c_str(),"w");
     }
 #endif
-    (void)log_clock();   // the log's clock starts with it
     SetTraceLogCallback(write_line);
     std::time_t now=std::time(nullptr);
     char stamp[64];std::strftime(stamp,sizeof stamp,"%Y-%m-%d %H:%M:%S",std::localtime(&now));

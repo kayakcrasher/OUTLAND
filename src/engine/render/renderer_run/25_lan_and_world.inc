@@ -422,7 +422,7 @@
                         if(story.stage()==game::campaign::Stage::Free && story.line()) {
                             const auto who=story.speaking();
                             const bool to_skipper=who==game::campaign::Who::Skipper,to_keeper=who==game::campaign::Who::Shopkeeper;
-                            if(!(to_keeper ? keeper.placed : to_skipper ? skipper.placed : uncle_ron.placed) || Vector3Distance(to_keeper ? keeper.at : to_skipper ? skipper.at : uncle_ron.at,feet)>(story.saying() ? 12.0F : ron_talk_range+2))
+                            if(!(to_keeper ? keeper.placed : to_skipper ? skipper.placed : uncle_ron.placed) || Vector3Distance(to_keeper ? keeper.at : to_skipper ? skipper.at : uncle_ron.at,feet)>(to_keeper ? game::campaign::LongRoad::hail+5 : story.saying() ? 12.0F : ron_talk_range+2))
                                 story.hush();
                         }
                         // Off the quay without a word: no house, no pickup, nothing owed. (The offer stands.)
@@ -475,6 +475,8 @@
 #endif
                             if(story.take_told()) {
                                 if(long_road.step()==Step::Open) {
+                                    // (The waypoint to the house has done its work: from here the gold marks lead.)
+                                    if(const auto pin=map_screen.pin();pin && std::hypot(pin->x-opening.pickup.x,pin->z-opening.pickup.z)<60) map_screen.clear_pin();
                                     ready_pickup();long_road.accept();place_keeper();find_long_road();
                                 } else if(long_road.step()==Step::There) {
                                     const int pay=long_road.pay();
@@ -500,7 +502,10 @@
                                     if(ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);}
                                 }
                                 if(news.box_lost) {interaction_message=TextFormat("A box went over the side: %d left. Easy on the bumps",long_road.boxes());interaction_remaining=5;}
-                                if(news.lost) {chief_line=game::campaign::address("Skipper (phone): \"Never mind the fish, {name}. Are you in one piece? Come and see me on the quay, we'll try again.\"",name);chief_line_time=9;}
+                                if(news.lost) {chief_line=game::campaign::address("Skipper (phone): \"Never mind the fish, {name}. Are you in one piece? Come and see me on the quay, we'll try again.\"",name);chief_line_time=9;
+                                    // (Out in the hills with no car: the way back to him.)
+                                    if(skipper.placed) {map_screen.set_pin(skipper.at);interaction_message="The skipper is marked on your map";interaction_remaining=8;}
+                                }
                                 // Off the line for good: the way from here.
                                 if((road_wait-=dt)<=0) {road_wait=4;if(!long_road.has_road() || long_road.off_road()) find_long_road();}
                             } else road_moved|=long_road.update({}).moved_on;

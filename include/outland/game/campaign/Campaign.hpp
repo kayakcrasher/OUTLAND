@@ -48,6 +48,10 @@ struct CampaignState {
     std::string look;                 // how they look, in the clothes they came in (game::wardrobe id; "": the game's own)
     bool lodging{false};              // the room in Fora Haveno is theirs
     std::string loan_car;             // the skipper's pickup, on loan (vehicle id)
+    // Where it was left, and how it was: it is spawned, so the next run has to put it back.
+    bool loan_left{false};
+    Vector3 loan_at{};
+    float loan_yaw{0}, loan_health{100}, loan_engine{100}, loan_fuel{1};
     // Ron and the player's choices.
     bool met_ron{false};              // they have talked
     bool room{false};                 // the player took his spare room

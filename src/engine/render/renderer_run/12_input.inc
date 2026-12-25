@@ -613,7 +613,7 @@
                 else if(settled && long_road.step()==game::campaign::LongRoad::Step::Paid) story.tell(game::campaign::LongRoad::thanks(),game::campaign::Who::Skipper);
                 else story.talk(game::campaign::Who::Skipper);
                 input_system.player().interact=false;
-            } else if(!campaign_path.empty() && keeper.placed && long_road.step()==game::campaign::LongRoad::Step::There && Vector3Distance(feet,keeper.at)<ron_talk_range) {
+            } else if(!campaign_path.empty() && keeper.placed && long_road.by_shop(feet,keeper.at)) {
                 story.tell(long_road.handing_over(),game::campaign::Who::Shopkeeper);input_system.player().interact=false;
             } else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range && !story.intro()) {
                 // He has something to say about the road the player took; otherwise a word.
@@ -1132,6 +1132,19 @@
                     store_prompt=std::string(touch_ui ? "USE - Buy the " : "E - Buy the ")+sale.name+"  ("+std::to_string(sale.price)+" kr)";
                 }
             }
+            // Somebody the story is about, with a car parked beside them: USE is a word with them, and says so.
+            const auto story_prompt=[&](Vector3 at) -> const char* {
+                if(campaign_path.empty()) return nullptr;
+                if(story.room_offered()) return story.speaking()==game::campaign::Who::Skipper ? "E - Take the house and the pickup" : "E - Take the room";
+                if(story.asked()) return "E - Take the job";
+                if(story.talking()) return "E - Continue";
+                if(keeper.placed && long_road.by_shop(at,keeper.at)) return "E - Hand over the fish";
+                if(skipper.placed && Vector3Distance(at,skipper.at)<ron_talk_range) return "E - Talk to the skipper";
+                if(uncle_ron.placed && Vector3Distance(at,uncle_ron.at)<ron_talk_range) return "E - Talk to Ron";
+                return nullptr;
+            };
+            if(store_prompt.empty() && player_health.alive() && !vehicles.driver() && game_mode==game::GameMode::Explore && !career_path.empty() && vehicles.nearest(verda_region,feet)>=0)
+                if(const char* word=story_prompt(feet)) store_prompt=touch_ui ? std::string("USE - ")+(word+4) : std::string(word);
             int show_lot=-1;
             bool here=store_mannequin>=0 || at_store_counter || nearby_shop || at_table || car_lot_desk(feet)>=0 || car_on_show(feet,show_lot)>=0 || lift_here || train_here || train_ride.riding() ||
                 vehicles.nearest(verda_region,feet)>=0 || loot_session.world().nearest(feet,2.8F)>=0 ||
@@ -1182,19 +1195,14 @@
             if(!here && game_mode==game::GameMode::Explore && !career_path.empty()) {
                 here=(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) || (chief.placed && Vector3Distance(feet,chief.at)<world::policio::chief_talk) || (police_camp.placed() && police_camp.at_line(feet)) || arrestable(feet)>=0 || (career.on_duty() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0 || routine.to_ticket(feet,br_bots)>=0)) ||
                     (depot_boss.placed && Vector3Distance(feet,depot_boss.at)<2.6F) || pizza.at_counter(feet,pizza_world)>=0 || trucker_near(feet)>=0 || society_near(feet) || gun_man_near(feet)>=0 ||
-                    (!campaign_path.empty() && (story.talking() || (keeper.placed && long_road.step()==game::campaign::LongRoad::Step::There && Vector3Distance(feet,keeper.at)<ron_talk_range) || (skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
+                    (!campaign_path.empty() && (story.talking() || (keeper.placed && long_road.by_shop(feet,keeper.at)) || (skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) || (uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range))) ||
                     boss_near(feet)>=0 || station_desk(feet)!=nullptr || recruit_near(feet)>=0 ||
                     booking.stage==2 || inside_line<inside_lines.size() ||
                     (gate_pickup.active && Vector3Distance(feet,gate_pickup.at)<4.5F) ||
                     (prison_until>=0 && (Vector3Distance(feet,prison_bunk(in_shu))<2.2F || prison_yard.snitch()>=0 || prison_station(feet)>=0 || workout_station>=0 || near_dealer(feet) || at_shelf(feet) || at_drain(feet) || at_hamper(feet) || escape_route>=0));
                 // Who you'd be talking to.
                 if(store_prompt.empty() && player_health.alive()) {
-                    if(!campaign_path.empty() && story.room_offered()) store_prompt=story.speaking()==game::campaign::Who::Skipper ? "E - Take the house and the pickup" : "E - Take the room";
-                    else if(!campaign_path.empty() && story.asked()) store_prompt="E - Take the job";
-                    else if(!campaign_path.empty() && story.talking()) store_prompt="E - Continue";
-                    else if(!campaign_path.empty() && keeper.placed && long_road.step()==game::campaign::LongRoad::Step::There && Vector3Distance(feet,keeper.at)<ron_talk_range) store_prompt="E - Hand over the fish";
-                    else if(!campaign_path.empty() && skipper.placed && Vector3Distance(feet,skipper.at)<ron_talk_range) store_prompt="E - Talk to the skipper";
-                    else if(!campaign_path.empty() && uncle_ron.placed && Vector3Distance(feet,uncle_ron.at)<ron_talk_range) store_prompt="E - Talk to Ron";
+                    if(const char* word=story_prompt(feet)) store_prompt=word;
                     else if(!career.on_duty() && !vehicles.driver() && street.can_help(feet,br_bots)) store_prompt="E - Change his wheel";
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";

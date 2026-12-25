@@ -49,6 +49,7 @@
     // The island's cars before anyone played: every game starts from these.
     std::vector<world::WorldAsset> original_fleet=vehicles.checkpoint(verda_region);
     bool builder_had_fleet=false;
+    bool fleet_reloaded=false;   // the spawned cars of the last game are gone, and their ids with them
     int slot_played=0;   // the slot last played in this run (0: none, or it was erased since)
     std::vector<world::WorldAsset> match_fleet;
     bool match_fleet_active=false, fleet_was_dirty=false;
@@ -69,7 +70,7 @@
     // The cars of the game about to start: the island's own, then as `path` left them (or `older`, a
     // save from when the slots shared one file).
     const auto load_vehicles=[&](const std::string& path,const std::string& older) {
-        vehicles.restore_fleet(verda_region,original_fleet);
+        vehicles.restore_fleet(verda_region,original_fleet);fleet_reloaded=true;
         vehicle_state_path=path;vehicle_save_protected=false;
         const bool own=FileExists(path.c_str());
         const std::string& from=own ? path : older;
@@ -287,9 +288,11 @@
         const int v=vehicles.find(campaign.loan_car);
         const auto* a=v>=0 ? vehicles.asset(verda_region,campaign.loan_car) : nullptr;
         const bool sound=a && a->vehicle.health>0 && a->vehicle.engine>0;
-        if(!sound || Vector3Distance(a->position,bay)>300) park_pickup(campaign.loan_car,bay,opening.pickup_yaw);
+        // (At the house already: turned to the street, if it was left nose in.)
+        const float off=a ? Vector3Distance(a->position,bay) : 0;
+        if(!sound || off>300 || off<6) park_pickup(campaign.loan_car,bay,opening.pickup_yaw);
         if(auto* mine=vehicles.asset(verda_region,campaign.loan_car)) {
-            if(!sound) mine->vehicle.health=mine->vehicle.engine=100;
+            if(!sound) game::autos::repair(mine->vehicle);
             mine->vehicle.fuel=std::max(mine->vehicle.fuel,.6F);
         }
         vehicle_dirty=true;
@@ -384,7 +387,15 @@
         using game::campaign::Stage;
         place_skipper();
         // The pickup (again, if the last one is at the bottom of the sea).
-        if(campaign.loan_car.empty() || vehicles.find(campaign.loan_car)<0) park_pickup(campaign.loan_car,floor_at(opening.pickup),opening.pickup_yaw);
+        if(campaign.loan_car.empty() || vehicles.find(campaign.loan_car)<0) {
+            // (Back from the menu: where it was left. A wreck is seen to, and stands at the house.)
+            const bool left=campaign.loan_left && campaign.loan_health>0 && campaign.loan_engine>0;
+            park_pickup(campaign.loan_car,left ? campaign.loan_at : floor_at(opening.pickup),left ? campaign.loan_yaw : opening.pickup_yaw);
+            if(auto* mine=left ? vehicles.asset(verda_region,campaign.loan_car) : nullptr) {
+                mine->vehicle.home=floor_at(opening.pickup);mine->vehicle.home_yaw=opening.pickup_yaw;
+                mine->vehicle.health=campaign.loan_health;mine->vehicle.engine=campaign.loan_engine;mine->vehicle.fuel=campaign.loan_fuel;
+            }
+        }
         if(story.stage()==Stage::Free) {own_ron_house();own_lodging();}
         if(long_road.on()) place_keeper();
         // Ron at home, on his own front path, whoever comes by.
@@ -396,7 +407,10 @@
         }
         if(explicit_spawn || respawned) return;
         if(story.stage()==Stage::Free && campaign.has_position) {
-            player.position=Vector3Add(floor_at(campaign.position),{0,1,0});player.yaw=campaign.yaw*DEG2RAD;
+            // (Saved at the wheel: beside the car, not in the middle of it.)
+            Vector3 feet_at=floor_at(campaign.position);
+            vehicles.step_clear(verda_region,feet_at);
+            player.position=Vector3Add(feet_at,{0,1,0});player.yaw=campaign.yaw*DEG2RAD;
         } else if(story.stage()==Stage::Free && campaign.room && ron_in) {
             player.position=Vector3Add(spots.guest,{0,1,0});player.yaw=spots.guest_yaw*DEG2RAD;
         } else {
@@ -418,6 +432,10 @@
             campaign.has_position=true;
             campaign.position=car ? car->position : Vector3{player.position.x,player.position.y-1,player.position.z};
             campaign.yaw=player.yaw*RAD2DEG;
+        }
+        if(const auto* lent=campaign.loan_car.empty() ? nullptr : vehicles.asset(verda_region,campaign.loan_car)) {
+            campaign.loan_left=true;campaign.loan_at=lent->position;campaign.loan_yaw=lent->rotation_y;
+            campaign.loan_health=lent->vehicle.health;campaign.loan_engine=lent->vehicle.engine;campaign.loan_fuel=lent->vehicle.fuel;
         }
         campaign.saved_at=static_cast<std::int64_t>(std::time(nullptr));
         float best=1e30F;

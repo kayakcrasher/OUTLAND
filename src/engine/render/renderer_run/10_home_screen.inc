@@ -1157,6 +1157,7 @@
                     campaign_path=loot+".campaign";
                     bool known=false;
                     if(FileExists(campaign_path.c_str())) if(char* text=LoadFileText(campaign_path.c_str())) {known=game::campaign::parse(text,campaign);UnloadFileText(text);}
+                    if(std::exchange(fleet_reloaded,false)) {campaign.loan_car.clear();campaign.ron_truck.clear();}   // (another car may have the number by now)
                     if(!known) {campaign={};if(FileExists(loot.c_str()) || FileExists(career_path.c_str())) {campaign.stage=game::campaign::Stage::Free;campaign.room=campaign.met_ron=true;}}   // a save from before the story
 #ifdef OUTLAND_DEV_TOOLS
                     // (skip: with the room at Ron's taken.)
@@ -1179,8 +1180,8 @@
                     } else film_cover=0;
                     opening_film.release();
 #endif
-                    // Just out of the sea: the gun stays in the bag until the story lets go.
-                    if(story.stage()!=game::campaign::Stage::Free) weapons.holster();
+                    // Just out of the sea, or back from the menu: the gun stays in the bag until it is drawn.
+                    weapons.holster();
                     phone=game::campaign::Phone{};phone.set_done(campaign.calls);
                     {
                         std::vector<std::string> chapter_goals;

@@ -129,7 +129,7 @@ void harbour(Builder& b, Report& report) {
     report.boats += b.put(own + "towboat.glb", towboat.x, towboat.y, 90, layout::sea_level);   // (solid: walk aboard)
     b.use(BuildingPurpose::Dock, -82, 3.6F, 0, top, {0, .1F, 0}, towboat_post);
     // The fish market on the quay, the jetty off it past the market, the fleet along the wall.
-    if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, 0});
+    if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, -4.0F});   // (its way in is clear of the front stalls)
     b.put(city + "civic/fishers_jetty.glb", 74, -22, 180, top - 10);
     int hull = 0;
     for (const float x : {-36.0F, -14.0F, 38.0F}) {
@@ -234,8 +234,9 @@ void upper_town(Builder& b) {
 
 void street_lamps(Builder& b) {
     const float middle = middle_street + street / 2 + .5F, rear = back_street - street / 2 - .5F;
-    for (const float x : {-71.5F, -54.5F, 0.0F, 54.5F, 71.5F}) b.lamp(x, middle, 90, high + paving);
-    for (const float x : {-71.5F, -54.5F, -8.5F, 8.5F, 54.5F, 71.5F}) if (std::abs(x) != 54.5F) b.lamp(x, rear, -90, high + paving);
+    // (Not in front of a car parked between the houses: it drives straight out over the pavement.)
+    for (const float x : {-71.5F, -50.0F, 0.0F, 50.0F, 71.5F}) b.lamp(x, middle, 90, high + paving);
+    for (const float x : {-67.5F, -8.5F, 8.5F, 71.5F}) b.lamp(x, rear, -90, high + paving);
     int side = 1;
     for (const float x : cross_streets) for (const float z : {60.0F, 109.0F}) {
         side = -side;

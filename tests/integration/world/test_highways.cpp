@@ -1,5 +1,6 @@
 // Verda's highways: the network laid in the world map, the graded roadbed, the median barrier
 // (cars stop at it, people climb over), and traffic keeping to its lane clear of the barrier.
+#include "outland/world/VerdaLayout.hpp"
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/world/Highways.hpp"
 #include "outland/world/Ranches.hpp"
@@ -54,6 +55,18 @@ int main() {
                     check(std::abs(point.x - line.points.front().x) < .01F, "Espera entrance meets its edge street squarely");
                 if (std::abs(point.z - line.points.back().z) <= 6)
                     check(std::abs(point.x - line.points.back().x) < .01F, "Suda Haveno entrance meets its edge street squarely");
+            }
+            // It meets Espera on one of the town's north-south streets, never the middle of a block (BUG-014):
+            // they run at x = c - 120, c - 40, c + 40 and c + 120 round the town's centre c.
+            const auto& espera = *world::layout::find("village_espera");
+            bool on_street = false;
+            for (const float o : {-120.0F, -40.0F, 40.0F, 120.0F}) on_street = on_street || std::abs(line.points.front().x - (espera.center.x + o)) < .01F;
+            check(on_street, "the highway meets Espera on one of its streets (x = " + std::to_string(line.points.front().x) + ")");
+            // And it still crosses the ring due north, where the interchange is.
+            for (std::size_t i = 0; i + 1 < n; ++i) {
+                const auto a = line.points[i], b = line.points[i + 1];
+                if (std::hypot(a.x, a.z) >= 1500 && std::hypot(b.x, b.z) <= 1500 && a.z < 0)
+                    check(std::abs(a.x) < .01F && std::abs(b.x) < .01F, "the highway crosses the ring at x = 0 north of the city");
             }
         }
         if (line.name == "east-west") {

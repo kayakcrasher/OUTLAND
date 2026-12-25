@@ -26,25 +26,6 @@ commit hash.
 
 ## Open
 
-### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** shops everywhere (seen at La Forgesita Insulo, a pub/drinkejo at Espera Strando)
-- **Severity:** major
-- **What happens:** "USE - Shop: Pub" only shows near the front door. Walk inside to the bar and you
-  can't buy anything. Screenshot at MON 15:16, with the map showing the player at Espera Strando.
-- **Expected:** Player: "We need dedicated NPC worker for each shop." A clerk or bartender stands at
-  each shop's counter, and you buy by walking up to them and pressing USE.
-- **Notes:** Pics `bug-reports/pics/bug-009-pub-shop-at-entrance.jpg` and
-  `bug-reports/pics/bug-009-map-context.jpg`. The cause is in `src/engine/render/Renderer.cpp` (around
-  line 4225): a shop is served within 2.5 m of its door, or within 3.4 m of its `inside` point. That
-  point is the building's purpose marker, which the world kit places about 2.6 m inside the front wall
-  (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
-  Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
-  for every shop.
-- **Status:** in progress (OUTLAND_COUNTERS). See [counter checks](counters-handoff.md).
-
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
@@ -71,46 +52,6 @@ commit hash.
   `include/outland/world/MotorTrade.hpp`; fuel and refuelling: `game::autos`. Placement: `src/dev/VerdaWorldKit.cpp`.
   Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
 - **Status:** assigned to Codex (maintainer, 2026-12-22)
-
-### BUG-013 — Vehicle interiors need a second look
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** vehicle cabins, all vehicles (seen on the white box van with the green stripe, Verda City)
-- **Severity:** minor (visual)
-- **What happens:** Through the windscreen and side window the cab is nearly empty: two dark, blocky seat
-  backs on a plain grey floor, with no dashboard, steering wheel or door panels to speak of. The driver
-  sits low and small in that space. Screenshots at MON 09:55 (from the front) and 09:58 (from the side).
-- **Expected:** Player: "Interiors of vehicles need a second look." Cabs that read as real interiors:
-  a dashboard and steering wheel, shaped seats, door cards, and the driver sitting naturally at the wheel.
-- **Notes:** Pics `bug-reports/pics/bug-013-van-cab-front.jpg` and `bug-reports/pics/bug-013-van-cab-side.jpg`.
-  These are Codex's vehicle designs: bodies from `tools/vehicle_coachwork.py`, `tools/vehicle_panels.py` and
-  the `tools/generate_*` vehicle scripts; seat and roof heights in `include/outland/game/vehicles/Cabin.hpp`;
-  seated drivers in `include/outland/characters/SeatFit.hpp` and `draw_driver` in
-  `src/engine/render/Renderer.cpp`. Under `AGENTS.md`, Codex's vehicle work wins conflicts, so improve the
-  cabins inside those designs rather than replacing them.
-- **Status:** open
-
-### BUG-014 — Espera's entrance doesn't line up with the town's blocks
-- **Reported:** 2026-12-21
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
-- **Severity:** major (layout)
-- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
-  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
-  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
-  1654 m N, just south of Espera.
-- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
-  "The entire town might have to shift to make the entrance match the block system."
-- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
-  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
-  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
-  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
-  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
-  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
-  under `AGENTS.md`.
-- **Status:** open
 
 ### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
 - **Reported:** 2026-12-22
@@ -147,6 +88,108 @@ commit hash.
     (its place is just inside the door), which could block the way in.
 - **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
 
+### BUG-034 — Fajrejo: the dirt road and the shop's paving flicker into each other where they meet
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fajrejo, before Vilaĝa Vendejo (about x -1680, z -45)
+- **Severity:** cosmetic
+- **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
+- **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
+- **Status:** open
+
+## Fixed
+
+### BUG-035 — Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull
+- **Reported:** 2026-12-24 (Claude, playing a new game before a merge)
+- **Version:** `main` at d3577ba4 with `claude/funny-allen-n353ah` (d47bbdf0); nothing in either changes the boat
+- **Platform:** seen on a PC; not checked on a phone
+- **Area:** Fora Haveno's quay, a few steps from where a new game starts
+- **Severity:** major (the first thing a new player can walk onto)
+- **What happens:** In a new game, holding forward from the start walks you off the quay onto the towboat. You stand
+  chest-deep in her deck, and a little later swim inside the hull, with "SHIFT to swim faster". Seen in two runs out of two.
+- **Expected:** You stand on the deck, or can't get aboard.
+- **Cause:** Not the swimming code, as first guessed. While someone falls, the game looked for a floor only under
+  where their feet were after the frame's fall, so on a slow frame they could pass a thin floor between two
+  frames. At 30 frames a second, 106 of 532 test drops went through the towboat's deck, and 164 of 1332 test
+  falls went through other models around the island. At 60, none on the deck and 33 of 1332.
+- **Fix:** The floor is looked for from where the feet were before the frame (`WorldCollision::landing_height`).
+  The same drops, at every frame rate tried: none go through. Fora Haveno's test has the towboat's deck in it.
+- **Still so:** There is open water between the quay and the hull, and you can fall in it. JUMP climbs out from
+  every place in it that was tried (299).
+- **Status:** fixed on `main` (504f2694, 2026-12-25); played on a PC, not on a phone
+
+### BUG-013 — Vehicle interiors need a second look
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** vehicle cabins, all vehicles (seen on the white box van with the green stripe, Verda City)
+- **Severity:** minor (visual)
+- **What happens:** Through the windscreen and side window the cab is nearly empty: two dark, blocky seat
+  backs on a plain grey floor, with no dashboard, steering wheel or door panels to speak of. The driver
+  sits low and small in that space. Screenshots at MON 09:55 (from the front) and 09:58 (from the side).
+- **Expected:** Player: "Interiors of vehicles need a second look." Cabs that read as real interiors:
+  a dashboard and steering wheel, shaped seats, door cards, and the driver sitting naturally at the wheel.
+- **Notes:** Pics `bug-reports/pics/bug-013-van-cab-front.jpg` and `bug-reports/pics/bug-013-van-cab-side.jpg`.
+  These are Codex's vehicle designs: bodies from `tools/vehicle_coachwork.py`, `tools/vehicle_panels.py` and
+  the `tools/generate_*` vehicle scripts; seat and roof heights in `include/outland/game/vehicles/Cabin.hpp`;
+  seated drivers in `include/outland/characters/SeatFit.hpp` and `draw_driver` in
+  `src/engine/render/Renderer.cpp`. Under `AGENTS.md`, Codex's vehicle work wins conflicts, so improve the
+  cabins inside those designs rather than replacing them.
+- **Resolution:** An interior kit fitted inside every cab, Codex's bodies untouched
+  (`OUTLAND_CAB_INTERIOR`, `docs/cab-interior-handoff.md`).
+  - **What's in it:** carpet and a footwell, a dashboard with its binnacle, gauges and a screen, a
+    three-spoke steering wheel, shaped front seats with bolsters and headrests, a centre console with a
+    gear lever, and door cards with armrests.
+  - **Fitted to each body:** rays from the driver's seat find the doors and the windscreen in the body's
+    own mesh.
+  - **Cost:** one mesh per vehicle type (552 triangles), one draw call per vehicle within 35 m.
+  - **Drawn before the body:** its window glass would hide anything drawn after it.
+  - **Test:** `outland_cab_interior_tests` fits all 16 cab types headlessly.
+  - **Pics:** `bug-reports/pics/bug-013-after-van.png` (as the player's front shot),
+    `bug-013-after-sedan-side.png`, `bug-013-kit-cutaways.png`.
+  - **Not done:** the driver's hands don't hold the wheel, and from the cab view the dash sits just under
+    the screen's edge.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24); needs a look on a phone
+
+### BUG-031 — Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall
+- **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
+- **Version:** `claude/funny-allen-n353ah` with `main` of 2026-12-24
+- **Area:** Verda Transporto's depot (`OUTLAND_TRANSPORTO`)
+- **Severity:** major if confirmed in game: you would drive into walls you can't see
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1` reports `civic/truck_depot.glb` drawn as itself (18 meshes,
+  9 m tall), while `MeshCollisionLibrary::get` collides it as `assets/transporto/depoto.glb` (1 mesh, 14.4 m
+  tall). Either something else draws the new hall over the old model, or the old model is drawn and the
+  new hall's walls are invisible.
+- **Expected:** One building, drawn and solid the same.
+- **Notes:** Check in game at the depot. If the new hall is drawn by another path, the audit should learn
+  it (`drawn_model_path()`). claude/happy-mayer-l7w0db's area.
+- **Resolution:** Not a real mismatch: the audit missed a swap. The renderer draws the new Transporto hall
+  wherever the old depot stands, through `game::transporto::display()` in the static world's draw lists,
+  which the audit didn't know about. The same function swaps two 68 m parking slabs, by position, for
+  `dungado.glb` and `floto.glb`: both flat, within 2 cm of the slab, so as solid as what is drawn. The
+  depot's unconditional swap is now in `drawn_model_path()` too, which the renderer and the audit share.
+  - With BUG-030, `OUTLAND_COLLISION_AUDIT=1` reports **0 mismatches in 892 models**.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
+
+### BUG-030 — Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron
+- **Reported:** 2026-12-24 (Claude, the collision audit, BUG-020)
+- **Version:** `claude/funny-allen-n353ah` with `main` of 2026-12-24
+- **Area:** Porto Luma's cargo terminal (`OUTLAND_LUMA_PORT`)
+- **Severity:** minor (check in game)
+- **What happens:** `OUTLAND_COLLISION_AUDIT=1` reports `civic/quay_apron.glb`, drawn as
+  `assets/luma-port/quay.glb` (1 mesh), still collides as the old apron (6 meshes). Their bounds agree to
+  a centimetre, so the difference is in the detail: anything the new quay has and the old didn't (or the
+  other way round) can be walked through, or stops you where nothing is drawn.
+- **Expected:** What collides is what is drawn: `MeshCollisionLibrary::get` redirects the apron as the
+  renderer does (`game::luma::apron_id` → `apron_model`), as it already does for the crane.
+- **Notes:** The renderer's redirect is in `drawn_model_path()` (`Renderer.cpp`); the collision's is in
+  `MeshCollisionLibrary::get` (`MeshCollision.cpp`). claude/happy-mayer-l7w0db's area.
+- **Resolution:** A real mismatch. `MeshCollisionLibrary::get` (`src/world/physics/MeshCollision.cpp`)
+  redirected Porto Luma's crane to the new gantry but not the quay, so the quay stayed solid as the old
+  apron while the new one was drawn. It now redirects the apron to `assets/luma-port/quay.glb` as the
+  renderer does. `outland_luma_port_tests` checks it (it fails without the fix).
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
+
 ### BUG-020 — The dev collision audit (OUTLAND_COLLISION_AUDIT=1) crashes and flags swapped models
 - **Reported:** 2026-12-23 (Claude, during the optimisation audit)
 - **Version:** `main` at 9a4adde
@@ -160,9 +203,179 @@ commit hash.
 - **Expected:** The audit runs after the window exists and resolves the same model swaps the renderer does
   (`get_world_asset_model`), so a mismatch means a real difference between what's drawn and what's solid.
 - **Notes:** See `docs/optimisation-audit-2026-12.md`.
-- **Status:** open
+- **Resolution:** Two separate faults.
+  - **The crash was the game's log, not the audit.** `src/platform/Log.cpp` stamped every line with
+    raylib's `GetTime()`. Once the window has closed, GLFW is shut down, so `GetTime()` reported a GLFW
+    error through this same log, which asked for the time again, until the stack overflowed. Any line
+    logged after the window closed did it; the audit, which ends just after start-up, always did. The log
+    now keeps its own clock (`std::chrono::steady_clock`). The audit no longer closes the window itself:
+    the normal shutdown does that.
+  - **The false mismatches:** the audit loaded each model's original file. It now checks the model the
+    game really draws, from one function the renderer uses too (`drawn_model_path()` in `Renderer.cpp`),
+    plus the police HQ's and the bank's replacements.
+  - **Result:** `OUTLAND_COLLISION_AUDIT=1 ./outland` checks 892 models and exits 0, with no GLFW errors
+    (before: exit 139 and 2,108 GLFW errors). It reports two real mismatches, logged as BUG-030 and
+    BUG-031.
+  - **Test:** `outland_log_tests`: the log writes, stamped, with no window open. raylib keeps GLFW's
+    functions to itself, so the GLFW loop can't be set up without a display; the audit run above is the
+    proof of the crash and its fix.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
 
-## Fixed
+### BUG-014 — Espera's entrance doesn't line up with the town's blocks
+- **Reported:** 2026-12-21
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Espera, the main road into town from the south (the north-south highway off the ring)
+- **Severity:** major (layout)
+- **What happens:** Driving north into Espera, the road runs straight into the middle of a row of brick
+  buildings and their sidewalk, instead of meeting one of the town's streets. Houses stand at odd angles
+  on either side of the approach. Screenshot at MON 10:19, with the map putting the player at 3 m W,
+  1654 m N, just south of Espera.
+- **Expected:** The entrance road meets the town on one of its streets, in line with the block grid. Player:
+  "The entire town might have to shift to make the entrance match the block system."
+- **Notes:** Pics `bug-reports/pics/bug-014-espera-entrance.jpg` and `bug-reports/pics/bug-014-map-context.jpg`.
+  The highway: `src/world/Highways.cpp` (around line 67, "from Espera's edge street"; Codex's `align()` at
+  line 91 leaves Espera alone because "Espera already runs due north"). The town: `espera()` and
+  `county_town(... "village_espera" ...)` in `src/dev/VerdaWorldKit.cpp` (around line 1455). Shifting the
+  town also moves its places in `maps/verda_world.map` (mirrored by hand, see `docs/claude-handoff.md`),
+  and Espera's bus stop, crews and other spots named in the kit. Codex's road alignment wins conflicts
+  under `AGENTS.md`.
+- **Resolution:** Espera's north-south streets run at x = -120, -40, 40 and 120, so no straight line
+  at x = 0 could meet one. The highway now eases across from x = 0 to Espera's x = 40 street over its last
+  140 m, after the ring's roundabout (`src/world/Highways.cpp`, `espera_street_x`). Its last 16 m are
+  straight, so it meets the edge street squarely, and the curve is a smoothstep tangent to the road at
+  both ends. The ring crossing and its interchange stay at x = 0.
+  - The x = 40 street carries on through the town and up Strandvojo to Espera Strando, which was already
+    on x = 40: one axis from the highway to the beach.
+  - The town itself did not move.
+  - In `maps/verda_world.map`: the highway's three old pieces became the kit's 50 along the bend. The
+    pavement opens at the new mouth and closes the old one. A lamp moves out of the verge, and the Roko
+    radio station moves 3 m west.
+  - The kit now looks for a church on the island's north-south line from the east, so Espera's stays
+    Orthodox and in the east, as the map has it.
+  - Tested by `outland_highway_tests`: the highway meets Espera on one of its streets and still crosses
+    the ring at x = 0. Pics `bug-reports/pics/bug-014-after.png`, `bug-014-after-approach.png`.
+- **Status:** fixed (Claude, `claude/funny-allen-n353ah`, 2026-12-24)
+
+### BUG-022 — New game: tapping USE through the skipper's words types into the name box
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** new game, the name and look screen
+- **Severity:** minor
+- **What happens:** USE tapped quickly through the talk goes on into the name box: the suggested name is wiped and replaced
+  by "e".
+- **Notes:** The box takes no typing for its first 1.5 s, and for as long as USE is still being tapped (`TypingGate`).
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/campaign/test_arrival.cpp`.
+
+### BUG-023 — First mission: the pink waypoint to the house hides the gold mark the tip tells you to follow
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** The long road out
+- **Severity:** minor
+- **What happens:** The tip says to follow the gold mark, but the house's pink waypoint sits on the same spot.
+- **Notes:** Taking the job clears that waypoint. One the player set elsewhere stays.
+- **Status:** fixed (2026-12-24, bd16bc1). Checked in the game.
+
+### BUG-024 — Fora Haveno: the borrowed pickup is parked facing a tree, and street lamps stand in front of three parked cars
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fora Haveno
+- **Severity:** minor
+- **What happens:** The first thing a new driver does is drive into a tree, or into the lamp in front of the drive.
+- **Notes:** The pickup faces the street; five lamps moved along the kerb. Every parked car can now drive straight out.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/fora_haveno/test_fora_haveno.cpp`.
+
+### BUG-025 — Gang war news shows to newcomers who belong to no gang
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** everywhere on foot
+- **Severity:** minor
+- **What happens:** "… are driving on …" appears in the first minutes, about people the player has never heard of.
+- **Notes:** Only gang members and police on duty get the news. Words said to the player still show.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/mafia/test_mafio.cpp`.
+
+### BUG-026 — Continuing a game saved at the wheel puts you inside the car, with a gun drawn
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** campaign saves
+- **Severity:** major
+- **What happens:** The player comes back standing in the middle of the vehicle, pistol in hand though it was put away.
+- **Notes:** They come back beside it, where its driver would get out, and the gun is in the bag.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/vehicles/test_vehicles.cpp`.
+
+### BUG-027 — A parked car on a hill rolls all the way down when anything bumps it
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** vehicles, everywhere with a slope
+- **Severity:** major
+- **What happens:** Get out on the highland road, a car behind touches yours, and it rolls off by itself: 64 m the first time.
+- **Notes:** Gravity pulled at any car going over 1.5 m/s, driver or not. With nobody in it, it now slides to a stop as on the flat.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/vehicles/test_vehicles.cpp`.
+
+### BUG-028 — Continuing a game sends the borrowed pickup back to the house, however far away you left it
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** campaign saves, The long road out
+- **Severity:** blocker
+- **What happens:** Save half way over the highlands and you come back alone on the mountain. The pickup and the fish are up to
+  3.6 km behind, and neither the goal nor the mark shows.
+- **Notes:** Spawned vehicles aren't made again from the save. The slot now keeps where the pickup stands, its state and its fuel
+  (`loan_at`). A game saved before this still starts with the pickup at the house.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/campaign/test_campaign.cpp`; checked in the game, after a restart and from the menu.
+
+### BUG-029 — First mission: a parked pickup stands between you and the shopkeeper, so USE steals it and brings the police
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** Fajrejo, The long road out
+- **Severity:** major
+- **What happens:** Two pickups just like the player's are parked before the shop. USE a step too early takes one: wanted, seconds before
+  the end of the first mission.
+- **Notes:** The fish can be handed over from 10 m (it was 4.5), and there USE is the shopkeeper's.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/unit/campaign/test_long_road.cpp`.
+
+### BUG-032 — With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** hints on screen
+- **Severity:** minor
+- **What happens:** The hint names the wrong thing, and reads "[E] / E". A passer-by's name also shows through the talk box, and at the
+  wheel it is half hidden behind the little map.
+- **Notes:** The hint is the one for the person. Names show on foot only, and not during a talk. The radio's song title makes way for
+  a message.
+- **Status:** fixed (2026-12-24, bd16bc1). Checked in the game.
+
+### BUG-033 — First mission: after wrecking the pickup nothing shows the way back to the skipper
+- **Reported:** 2026-12-24 (found playing the opening through)
+- **Platform:** all
+- **Area:** The long road out
+- **Severity:** major
+- **What happens:** "Come and see me on the quay", from 4 km away with no car and no mark. Back quickly enough, the new pickup's door
+  wouldn't open: it still counted as destroyed.
+- **Notes:** The skipper is marked on the map, and the pickup is fully repaired.
+- **Status:** fixed (2026-12-24, bd16bc1). Test in `tests/integration/vehicles/test_vehicles.cpp`; wrecked and driven again in the game.
+
+### BUG-009 — Shops only serve you at the entrance; each shop needs its own NPC worker
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** shops everywhere (seen at La Forgesita Insulo, a pub/drinkejo at Espera Strando)
+- **Severity:** major
+- **What happens:** "USE - Shop: Pub" only shows near the front door. Walk inside to the bar and you
+  can't buy anything. Screenshot at MON 15:16, with the map showing the player at Espera Strando.
+- **Expected:** Player: "We need dedicated NPC worker for each shop." A clerk or bartender stands at
+  each shop's counter, and you buy by walking up to them and pressing USE.
+- **Notes:** Pics `bug-reports/pics/bug-009-pub-shop-at-entrance.jpg` and
+  `bug-reports/pics/bug-009-map-context.jpg`. The cause is in `src/engine/render/Renderer.cpp` (around
+  line 4225): a shop is served within 2.5 m of its door, or within 3.4 m of its `inside` point. That
+  point is the building's purpose marker, which the world kit places about 2.6 m inside the front wall
+  (`kit.purpose(... -half_d + 2.6F)` in `src/dev/VerdaWorldKit.cpp`), not at the counter or bar.
+  Picolando and Freŝa already have clerks behind their counters, and La Ringo has a bartender; reuse that
+  for every shop.
+- **Fix:** every shop has a worker behind a counter, and that is where you buy; buildings with no counter got
+  one. In the reported pub the bartender now stands at the bar at the back. The quay terraces still sell at a
+  window, since nobody can go in (BUG-018). See [shop counters](counters-handoff.md).
+- **Status:** fixed (2026-12-24), tests in `tests/unit/counters/` and
+  `tests/integration/world/test_shop_counters.cpp`. Not yet tried on a phone.
 
 ### BUG-021 — Jumping goes through walls
 - **Reported:** 2026-12-23

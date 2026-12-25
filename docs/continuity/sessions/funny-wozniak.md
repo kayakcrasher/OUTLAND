@@ -1,0 +1,75 @@
+# funny-wozniak
+
+This session's own log (tools/team_board.py checkin and report): what it set out to do, and what came of it. Newest last.
+
+### 2026-12-24 20:47 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-009: every shop's worker behind a counter you walk up to; code done, running all tests
+
+**Files:** src/game/counters/, Furnishing.cpp (pub bar), Renderer.cpp (7 lines in furnish_island), ForaHaveno.cpp (1 line), tests, docs/counters-handoff.md, docs/BUGS.md (BUG-009)
+
+### 2026-12-24 20:49 UTC: result
+
+BUG-009 done at 218d4b4c on claude/funny-wozniak-q3e1ee, pushed, NOT merged. 200 of 200 tests; the release build (OUTLAND_DEV_TOOLS=OFF, Linux) builds. All 89 shops checked on the finished island: 78 serve at an inside counter, 11 quay terraces at a window. Looked at in the running game: Espera Strando's pub (the reported one), a kit shop, a kit pub, a clinic, a country shed, Fora's boat shed. Not tried on a phone.
+
+### 2026-12-24 21:02 UTC: result
+
+BUG-009 merged to main at 46b1eba8 (PR 31), at the maintainer's word. The merged code is the code tested: 200 of 200, release build builds and starts. CI build 51666371622 is running; result to follow.
+
+### 2026-12-24 21:18 UTC: result
+
+CI run 51666371622 (main at 46b1eba8, the shop counters): Android, Windows, Windows Dev and web all passed. Nobody has tried it on a phone yet.
+
+### 2026-12-24 21:18 UTC: checked out
+
+### 2026-12-24 21:37 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-030 and BUG-031: Porto Luma's quay and the truck depot collide as a different model than the one drawn
+
+**Files:** src/world/physics/MeshCollision.cpp (which model an asset collides as), the drawing hook for those two, tests/integration/world/, docs/BUGS.md (030, 031 only)
+
+### 2026-12-24 21:37 UTC: checked out
+
+### 2026-12-24 21:52 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Merging happy-mayer (86f5325a) and funny-allen (d47bbdf0) together: all tests, release build, the first mission, then main if all pass
+
+**Files:** merges only; docs/BUGS.md (joining the two lists)
+
+### 2026-12-24 22:21 UTC: result
+
+Merged to main at 33065364 (PR 32): funny-allen's d47bbdf0 on top of happy-mayer's d3577ba4. 201 of 201 tests on the combination; release build builds and starts; the new game's start and 300 m of the first drive played on a PC. Logged BUG-035 (towboat deck). CI run 51677415860 is running.
+
+### 2026-12-24 22:37 UTC: result
+
+CI run 51677415860 (main at 33065364): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
+
+### 2026-12-24 22:37 UTC: checked out
+
+### 2026-12-25 00:49 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-035: standing on the moored towboat's deck instead of sinking through it
+
+**Files:** the swimming check in Renderer.cpp, src/game/towboat/ if needed, a test, docs/BUGS.md (035 only)
+
+### 2026-12-25 01:16 UTC: result
+
+BUG-035 fixed on claude/funny-wozniak-q3e1ee (504f2694), not on main: waiting for the maintainer's word. 202 of 202 tests, release build builds and starts, played on a PC. Not tried on a phone.
+
+### 2026-12-25 01:17 UTC: result
+
+BUG-035 merged to main at e8775125 (PR 34), at the maintainer's word. 202 of 202 tests; release build starts. CI run 51700481121 is running.
+
+### 2026-12-25 01:33 UTC: result
+
+CI run 51700481121 (main at e8775125, BUG-035): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
+
+### 2026-12-25 01:33 UTC: checked out

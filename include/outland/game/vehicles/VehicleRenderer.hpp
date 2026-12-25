@@ -46,6 +46,12 @@ class VehicleRenderer {
     [[nodiscard]] static Profile profile(const Model &body);
   private:
     std::unordered_map<std::string, Profile> profiles_;
+    // Each vehicle type's cab interior (game::vehicles::interior, BUG-013): one mesh, built once.
+    struct Interiors {
+        std::unordered_map<std::string, Model> models;
+        ~Interiors();
+    } interiors_;
+    const Model* interior(const VehicleDefinition& type);
     // A boat's wake: the foam she leaves astern (where her stern was, when, how fast she went).
     struct Foam { Vector3 at; float yaw, born, strength, beam; };
     std::unordered_map<std::string, std::vector<Foam>> wakes_;

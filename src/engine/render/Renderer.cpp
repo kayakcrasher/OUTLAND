@@ -459,23 +459,35 @@ private:
 };
 #endif
 
-Model* get_world_asset_model(const std::string& path, const characters::CharacterRegistry& registry) {
+// The model the game draws for a world asset's model path: the replacements several features make
+// (one place for the renderer and for OUTLAND_COLLISION_AUDIT, which checks it against collision).
+std::string drawn_model_path(const std::string& path) {
 #ifdef OUTLAND_STELA
-    if (path==game::economy::Penthouse::model) return get_world_asset_model(game::stela::detail,registry);
+    if (path==game::economy::Penthouse::model) return drawn_model_path(game::stela::detail);
 #endif
 #ifdef OUTLAND_WORKSHOP
-    if(game::workshop::replaces(path)) return get_world_asset_model(game::workshop::model,registry);
+    if(game::workshop::replaces(path)) return drawn_model_path(game::workshop::model);
 #endif
 #ifdef OUTLAND_HOMESTEAD
-    if (const auto* home = world::homestead::model(path)) return get_world_asset_model(*home, registry);
+    if (const auto* home = world::homestead::model(path)) return drawn_model_path(*home);
 #endif
 #ifdef OUTLAND_SKYLINE
-    if (const auto* tower = world::skyline::model(path)) return get_world_asset_model(*tower, registry);
+    if (const auto* tower = world::skyline::model(path)) return drawn_model_path(*tower);
 #endif
 #ifdef OUTLAND_LUMA_PORT
-    if (path==game::luma::crane_id) return get_world_asset_model(game::luma::crane_model,registry);
-    if (path==game::luma::apron_id) return get_world_asset_model(game::luma::apron_model,registry);
+    if (path==game::luma::crane_id) return drawn_model_path(game::luma::crane_model);
+    if (path==game::luma::apron_id) return drawn_model_path(game::luma::apron_model);
 #endif
+#ifdef OUTLAND_TRANSPORTO
+    // Verda Transporto's hall, wherever the old depot stands (game::transporto::display, which also
+    // swaps two parking slabs by position: flat, as solid as the slab they replace) (BUG-031).
+    if (path==world::motor::depot_model) return drawn_model_path(game::transporto::building);
+#endif
+    return path;
+}
+
+Model* get_world_asset_model(const std::string& requested, const characters::CharacterRegistry& registry) {
+    const std::string path = drawn_model_path(requested);
     const auto* character = registry.find_model(path);
     return world_asset_model_cache().load(path, [character, &path](Model& model) {
         if (character) return character->pool == characters::CharacterPool::Arms ||

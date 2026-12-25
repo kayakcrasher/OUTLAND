@@ -45,6 +45,8 @@ bool furnished_home(const life::Place& place);
 // only if somebody lives there; without it every home is.
 std::vector<Piece> furnish(const std::vector<life::Place>& places, float (*ground)(float, float), const std::string& skip = {},
                            const std::vector<bool>* lived_in = nullptr);
+// Where a Main Street pub's bar stands (its middle, in the building's frame: x across the front, z to the back).
+Vector2 pub_bar(const life::Place& place);
 std::vector<Piece> furnish_pub(const life::Place& place, float base);
 std::vector<Piece> furnish_home(const life::Place& place, float base);
 

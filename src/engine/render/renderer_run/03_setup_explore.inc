@@ -227,15 +227,24 @@
         for (const auto& asset : catalog.assets()) {
             const auto* shape = world::physics::MeshCollisionLibrary::get(asset.model_path);
             if (!shape) continue;
-            const std::string packaged = std::string(GetApplicationDirectory()) + asset.model_path;
-            Model model = LoadModel((FileExists(packaged.c_str()) ? packaged : asset.model_path).c_str());
+            // What the game draws for it (its replacement, if a feature swaps it), as the renderer and the
+            // model cache resolve it; the bank is drawn whole near by (game::banka).
+            std::string drawn = drawn_model_path(asset.model_path);
+#ifdef OUTLAND_POLICE_HQ
+            if (drawn == "assets/verda/city/civic/police_hq.glb") drawn = "assets/police-hq/cefejo.glb";
+#endif
+#ifdef OUTLAND_BANKA
+            if (drawn == game::banka::bank) drawn = game::banka::full;
+#endif
+            const std::string packaged = std::string(GetApplicationDirectory()) + drawn;
+            Model model = LoadModel((FileExists(packaged.c_str()) ? packaged : drawn).c_str());
             const auto bounds = GetModelBoundingBox(model);
             const bool same = model.meshCount == static_cast<int>(shape->mesh_knocked_out.size()) &&
                 Vector3Distance(bounds.min, shape->source_min) < .01F && Vector3Distance(bounds.max, shape->source_max) < .01F;
             if (!same) {
                 ++mismatched;
-                TraceLog(LOG_WARNING, "COLLISION AUDIT mismatch %s: meshes %d/%zu bounds (%.2f %.2f %.2f)-(%.2f %.2f %.2f) vs (%.2f %.2f %.2f)-(%.2f %.2f %.2f)",
-                    asset.model_path.c_str(), model.meshCount, shape->mesh_knocked_out.size(), bounds.min.x, bounds.min.y, bounds.min.z,
+                TraceLog(LOG_WARNING, "COLLISION AUDIT mismatch %s (drawn: %s): meshes %d/%zu bounds (%.2f %.2f %.2f)-(%.2f %.2f %.2f) vs (%.2f %.2f %.2f)-(%.2f %.2f %.2f)",
+                    asset.model_path.c_str(), drawn.c_str(), model.meshCount, shape->mesh_knocked_out.size(), bounds.min.x, bounds.min.y, bounds.min.z,
                     bounds.max.x, bounds.max.y, bounds.max.z, shape->source_min.x, shape->source_min.y, shape->source_min.z,
                     shape->source_max.x, shape->source_max.y, shape->source_max.z);
             }
@@ -244,7 +253,8 @@
             UnloadModel(model);
         }
         TraceLog(LOG_INFO, "COLLISION AUDIT: %d models checked, %d mismatched, %d with windows knocked out", checked, mismatched, knocked);
-        CloseWindow();
+        // (Not CloseWindow() here: what this function set up before the audit is released on the way
+        // out and needs the window's graphics context - closing it first crashed, BUG-020.)
         return;
     }
 #endif
@@ -486,6 +496,13 @@
             const auto furniture=game::interiors::furnish_home(game::economy::place_of(home),home.centre.y);
             pieces.insert(pieces.end(),furniture.begin(),furniture.end());
         }
+#ifdef OUTLAND_COUNTERS
+        // A counter in the shops that have none, for the attendant to stand behind.
+        {
+            const auto desks=game::counters::desks(staff);
+            pieces.insert(pieces.end(),desks.begin(),desks.end());
+        }
+#endif
         int pubs=0,homes=0;
         for(std::size_t k=0;k<places.size();++k) {
             const auto& place=places[k];

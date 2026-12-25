@@ -16,7 +16,7 @@
 #endif
             DrawText(clock_label.c_str(),screen_width/2-clock_width/2,10,18,BLACK);
             const Vector3 feet{player.position.x,player.position.y-1.0F,player.position.z};
-            if(const auto* resident=poker_open ? nullptr : island_life.facing(feet,Vector3Subtract(camera.target,camera.position),3.5F)) {
+            if(const auto* resident=poker_open || vehicles.driver() || story.talking() ? nullptr : island_life.facing(feet,Vector3Subtract(camera.target,camera.position),3.5F)) {
                 // Names are Esperanto (Paŭlo, Kovač): drawn with the sign font, which has the letters.
                 auto line=island_life.describe(*resident);
                 if(const auto* verdan=verdan_of(*resident)) line+=acquaintances.friend_of(verdan->id) ? "  - a friend" : acquaintances.met(verdan->id)>0 ? "  - you've met" : "";

@@ -425,6 +425,11 @@ int main() {
             check(std::abs(piece.at.y - p.y) < .1F, "furniture off the floor", piece.at.y, p.y);
         }
         check(bed && pieces.size() == 5, "a bed to sleep in");
+        {   // It stands nose to the street: the way ahead of it is the way out.
+            const auto from = fora::at(fora::lodging_pickup.x, fora::lodging_pickup.y);
+            const auto ahead = fora::local(from.x + 5 * std::sin(fora::lodging_pickup_yaw * DEG2RAD), from.z + 5 * std::cos(fora::lodging_pickup_yaw * DEG2RAD));
+            check(ahead.y < fora::lodging_pickup.y - 4.9F, "the pickup faces the garden", ahead.x, ahead.y);
+        }
         for (float z = fora::lodging_pickup.y + 1.5F; z > fora::middle_street; z -= .5F) {
             const auto at = fora::at(fora::lodging_pickup.x, z);
             const float feet = WorldCollision::ground_height({at.x, fora::high + .5F, at.z}, fora::high + .5F, region);
@@ -434,10 +439,37 @@ int main() {
         std::string error;
         check(types.load("assets/verda/vehicles/vehicle_manifest.tsv", error), "the vehicles");
         outland::game::vehicles::VehicleSystem cars(types);
-        check(cars.fits(region, home.parking, fora::yaw, "truck"), "no room for the pickup beside the house");
+        check(cars.fits(region, home.parking, fora::lodging_pickup_yaw, "truck"), "no room for the pickup beside the house");
+        // Whatever is parked between the houses drives straight out to the middle of its street: no lamp in its way.
+        struct Parked { const char* type; float x, z, street; };
+        for (const Parked& c : {Parked{"truck", fora::lodging_pickup.x, fora::lodging_pickup.y, fora::middle_street}, Parked{"truck", 4, 98, fora::middle_street},
+                                Parked{"hatchback", 54.6F, 100, fora::middle_street}, Parked{"hatchback", -71.5F, 120, fora::back_street}}) {
+            const float way = c.street > c.z ? 1.0F : -1.0F;
+            for (float z = c.z + way * 5; (c.street - z) * way > 0; z += way * .5F)   // (clear of where it stands itself)
+                check(cars.fits(region, fora::at(c.x, z, fora::high), fora::yaw + (way > 0 ? 0.0F : 180.0F), c.type), "a parked car can't drive straight out", c.x, z);
+        }
         const auto skipper = fora::at(fora::skipper.x, fora::skipper.y, fora::low + fora::quay_top);
         check(!WorldCollision::body_blocked(skipper, skipper.y, region, .5F), "the skipper stands in something");
     }
+
+    // Off the quay onto the towboat: her deck holds them however slow the frames are (falling as the
+    // player does; it used to be passed between two frames, and they swam inside her hull).
+    int decks = 0;
+    for (const float dt : {1 / 60.0F, 1 / 30.0F, 1 / 20.0F}) for (float x = -86; x <= -75; x += .5F) for (float z = -4.5F; z <= -2; z += .5F) for (int phase = 0; phase < 4; ++phase) {
+        const Vector3 p = fora::at(x, z, 0);
+        const float quay = fora::low + fora::quay_top, deck = WorldCollision::ground_height(p, quay + .3F, region);
+        if (deck < layout::sea_level) continue;
+        ++decks;
+        float feet = quay + .3F + static_cast<float>(phase) * .12F, falling = 0, ground = -1e9F;
+        while (feet > ground && feet > layout::sea_level - 5) {
+            const float before = feet;
+            falling += 22 * dt;
+            feet -= falling * dt;
+            ground = WorldCollision::landing_height(p, before, feet, region);
+        }
+        check(std::abs(ground - deck) < .3F, "fell through the towboat's deck", x, z);
+    }
+    check(decks > 1000, "no deck to land on", static_cast<float>(decks));
 
     // The light: twice a turn it comes past everyone.
     int flashes = 0;

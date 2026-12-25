@@ -810,6 +810,10 @@ float WorldCollision::ground_height(
     return ground;
 }
 
+float WorldCollision::landing_height(const Vector3 position, const float feet_before, const float feet_now, const VerdaRegion& region) {
+    return ground_height(position, std::max(feet_before, feet_now), region, .25F);
+}
+
 namespace {
 // Something standing at chest height here (1.3 to 1.7 m over the feet): a model's own shape, and all
 // of anything without one, or of a car, that is as tall as that.

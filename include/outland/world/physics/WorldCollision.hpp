@@ -110,6 +110,9 @@ public:
         const VerdaRegion& region,
         float step = 0.5F
     );
+    // What holds someone in the air who was at `feet_before` and is now at `feet_now`: looked for from the
+    // higher of the two, so a fast fall on a slow frame can't pass a thin floor (a boat's deck) between them.
+    static float landing_height(Vector3 position, float feet_before, float feet_now, const VerdaRegion& region);
     // Climb over something waist-high, or in at a model building's window (the sill blocks, the opening
     // above is clear). Whatever stands in the way at chest height stops it: wall, fence or shut door.
     static bool mesh_vault_target(

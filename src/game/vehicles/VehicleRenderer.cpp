@@ -1,4 +1,7 @@
 #include "outland/game/vehicles/Cabin.hpp"
+#ifdef OUTLAND_CAB_INTERIOR
+#include "outland/game/vehicles/Interior.hpp"
+#endif
 #include "outland/game/vehicles/VehicleRenderer.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/game/autos/Autos.hpp"
@@ -398,6 +401,12 @@ void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion
         // lower or higher over the wheels.
         const float lift = (a->vehicle.wheel - 1) * d->wheel_radius * scale;
         const float ride = std::isfinite(a->vehicle.ride) ? a->vehicle.ride * scale : 0;
+#ifdef OUTLAND_CAB_INTERIOR
+        // The cab's interior, close enough to see into (not in a wreck, nor behind a limo's tint): drawn
+        // before the body, whose window glass would otherwise hide it (as the drivers are, in Renderer).
+        if (!a->vehicle.destroyed && a->vehicle.mods[9] < 2 && Vector3DistanceSqr(a->position, camera) < 35 * 35)
+            if (const auto *cab = interior(*d)) DrawModelEx(*cab, {0, lift + ride, 0}, {0, 1, 0}, 0, {scale, scale, scale}, tint);
+#endif
         DrawModelEx(*body, {0, d->body_offset * scale + lift + ride, 0}, {0, 1, 0}, 0, {scale, scale, scale},
                     tint);
 #ifdef OUTLAND_WATERFRONT
@@ -544,5 +553,61 @@ void VehicleRenderer::camera(Camera3D &camera, const VehicleSystem &system,
     camera.up = {0, 1, 0};
     camera.fovy = fov_ + speed * 10;
     following_ = true;
+}
+
+VehicleRenderer::Interiors::~Interiors() {
+    if (IsWindowReady()) for (auto &[id, model] : models) UnloadModel(model);
+}
+
+// One vehicle type's cab interior as one mesh: its boxes (unit cubes, each placed by its part's
+// transform), lit by face, in vertex colours. An empty model for a type without one.
+const Model *VehicleRenderer::interior(const VehicleDefinition &type) {
+#ifdef OUTLAND_CAB_INTERIOR
+    if (auto found = interiors_.models.find(type.id); found != interiors_.models.end())
+        return found->second.meshCount > 0 ? &found->second : nullptr;
+    Model model{};
+    if (interior::fitted(type)) {
+        const auto cab = cabin(type);
+        const auto parts = interior::parts(type, cab, interior::measure(type, cab, interior::body_probe(type)));
+        // A cube's six faces: the normal, then two axes across it.
+        static constexpr float faces[6][9]{{1, 0, 0, 0, 1, 0, 0, 0, 1},  {-1, 0, 0, 0, 1, 0, 0, 0, -1}, {0, 1, 0, 0, 0, 1, 1, 0, 0},
+                                           {0, -1, 0, 1, 0, 0, 0, 0, 1}, {0, 0, 1, 1, 0, 0, 0, 1, 0},   {0, 0, -1, 0, 1, 0, 1, 0, 0}};
+        Mesh mesh{};
+        mesh.vertexCount = static_cast<int>(parts.size()) * 36;
+        mesh.triangleCount = static_cast<int>(parts.size()) * 12;
+        mesh.vertices = static_cast<float *>(MemAlloc(mesh.vertexCount * 3 * sizeof(float)));
+        mesh.normals = static_cast<float *>(MemAlloc(mesh.vertexCount * 3 * sizeof(float)));
+        mesh.colors = static_cast<unsigned char *>(MemAlloc(mesh.vertexCount * 4));
+        int k = 0;
+        for (const auto &part : parts) {
+            for (const auto &f : faces) {
+                const Vector3 n{f[0], f[1], f[2]}, u{f[3], f[4], f[5]}, w{f[6], f[7], f[8]};
+                // Faces turned to the sky are lighter, those beneath darker: a cab reads without lights.
+                Vector3 world_n = Vector3Normalize(Vector3Subtract(Vector3Transform(n, part.transform), Vector3Transform({0, 0, 0}, part.transform)));
+                const float light = .72F + .28F * world_n.y + .08F * std::abs(world_n.x);
+                const auto shade = [&](unsigned char c) { return static_cast<unsigned char>(std::clamp(c * light, 0.0F, 255.0F)); };
+                const Vector3 corner[4]{Vector3Scale(Vector3Add(n, Vector3Add(Vector3Negate(u), Vector3Negate(w))), .5F),
+                                        Vector3Scale(Vector3Add(n, Vector3Add(u, Vector3Negate(w))), .5F),
+                                        Vector3Scale(Vector3Add(n, Vector3Add(u, w)), .5F),
+                                        Vector3Scale(Vector3Add(n, Vector3Add(Vector3Negate(u), w)), .5F)};
+                for (const int i : {0, 1, 2, 0, 2, 3}) {
+                    const Vector3 p = Vector3Transform(corner[i], part.transform);
+                    mesh.vertices[k * 3] = p.x; mesh.vertices[k * 3 + 1] = p.y; mesh.vertices[k * 3 + 2] = p.z;
+                    mesh.normals[k * 3] = world_n.x; mesh.normals[k * 3 + 1] = world_n.y; mesh.normals[k * 3 + 2] = world_n.z;
+                    mesh.colors[k * 4] = shade(part.colour.r); mesh.colors[k * 4 + 1] = shade(part.colour.g);
+                    mesh.colors[k * 4 + 2] = shade(part.colour.b); mesh.colors[k * 4 + 3] = 255;
+                    ++k;
+                }
+            }
+        }
+        UploadMesh(&mesh, false);
+        model = LoadModelFromMesh(mesh);
+    }
+    auto &stored = interiors_.models.emplace(type.id, model).first->second;
+    return stored.meshCount > 0 ? &stored : nullptr;
+#else
+    (void)type;
+    return nullptr;
+#endif
 }
 } // namespace outland::game::vehicles
