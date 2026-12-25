@@ -71,3 +71,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** Writing docs/engine-and-development.md: the engine's specs and how the game is made (docs only)
 
 **Files:** docs/engine-and-development.md
+
+### 2026-12-25 16:33 UTC: result
+
+Dev side of the wiki written: three new pages, sidebar and home page tidied, two old facts corrected. Links checked by script; no code changed, no tests needed. Not on main.
