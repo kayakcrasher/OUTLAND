@@ -81,6 +81,9 @@
 #include "outland/input/NativeTouch.hpp"
 #include "outland/platform/Runtime.hpp"
 #include "outland/engine/render/ViewFrustum.hpp"
+#ifdef OUTLAND_LEVITA_DECO
+#include "outland/game/levita/Draw.hpp"
+#endif
 #ifdef OUTLAND_KIT_BAKE
 #include "outland/engine/render/KitBake.hpp"
 #endif
@@ -13181,6 +13184,13 @@ void Renderer::run() {
         // La Levita's four trains (world::north) on their timetable round the loop, each car on its own
         // stretch of the line (round the curves too).
         if(verda_region.coastal_layout() && camera.position.z<520 && camera.position.z>-500 && std::abs(camera.position.x)<600)
+#ifdef OUTLAND_LEVITA_DECO
+        {
+            static const float street=world::terrain::TerrainHeight::sample(0,0);
+            game::levita_coach::draw(view,camera.position,street,GetTime(),
+                [&](const std::string& path){ return get_world_asset_model(path,character_registry); });
+        }
+#else
             if(Model* car_model=get_world_asset_model("assets/verda/city/north/l_car.glb",character_registry)) {
                 static const float street=world::terrain::TerrainHeight::sample(0,0);
                 for(int k=0;k<world::north::train_count;++k) {
@@ -13193,6 +13203,7 @@ void Renderer::run() {
                     }
                 }
             }
+#endif
         double sub_t3=GetTime();
         sign_renderer.draw(camera.position,camera.target,static_cast<float>(GetTime()));
         // The traffic signals' lamps, on island traffic's signal clock.
