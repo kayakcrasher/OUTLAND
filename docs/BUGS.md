@@ -116,7 +116,7 @@ commit hash.
   The same drops, at every frame rate tried: none go through. Fora Haveno's test has the towboat's deck in it.
 - **Still so:** There is open water between the quay and the hull, and you can fall in it. JUMP climbs out from
   every place in it that was tried (299).
-- **Status:** fixed on `claude/funny-wozniak-q3e1ee`, not on `main` yet; played on a PC, not on a phone
+- **Status:** fixed on `main` (504f2694, 2026-12-25); played on a PC, not on a phone
 
 ### BUG-013 — Vehicle interiors need a second look
 - **Reported:** 2026-12-20
