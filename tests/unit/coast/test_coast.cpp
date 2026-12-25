@@ -98,6 +98,21 @@ int main() {
         check(std::abs(ground(l.x, l.z) - l.y) < .3F, "a lower plot", x, ground(l.x, l.z));
     }
     check(std::abs(ground(1560, 1900) - kabo::quay) < .2F, "the quay", ground(1560, 1900));
+    // The village's small things (the mailbox, the woodpiles) stand on the ground: not floating, not
+    // sunk into the hill (they once stood at the street's height, up to 7.7 m into it).
+    for (const auto& town : region.settlements())
+        if (town.id == kabo::id)
+            for (const auto& a : town.assets) {
+                if (a.model_path.find("/city/country/") == std::string::npos || a.type == AssetType::House) continue;
+                const float r = a.rotation_y * DEG2RAD;
+                float highest = -1e9F;
+                for (const float u : {-.45F, .45F}) for (const float v : {-.45F, .45F}) {
+                    const float x = u * a.size.x, z = v * a.size.z;
+                    highest = std::max(highest, ground(a.position.x + x * std::cos(r) + z * std::sin(r), a.position.z - x * std::sin(r) + z * std::cos(r)));
+                }
+                check(highest < a.position.y + .3F, "sunk into the ground: " + a.id, highest, a.position.y);
+                check(ground(a.position.x, a.position.z) > a.position.y - .3F, "floating: " + a.id, ground(a.position.x, a.position.z), a.position.y);
+            }
     // The whole quay's wall has water before it, deep enough for the boats.
     for (float x = kabo::quay_box.x0; x <= kabo::quay_box.x1; x += 6)
         check(ground(x, kabo::quay_box.z1 + 6) < L::sea_level - 3, "land before the quay's wall", x, ground(x, kabo::quay_box.z1 + 6));

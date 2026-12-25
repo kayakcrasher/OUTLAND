@@ -3,6 +3,9 @@
 #include "outland/game/vehicles/Interior.hpp"
 #endif
 #include "outland/game/vehicles/VehicleRenderer.hpp"
+#ifdef OUTLAND_FISH_YARDS
+#include "outland/world/fish_yards/FishYards.hpp"
+#endif
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include <algorithm>
@@ -378,7 +381,14 @@ void VehicleRenderer::draw(const VehicleSystem &system, const world::VerdaRegion
 #ifdef OUTLAND_WATERFRONT
         static const std::string skiff="assets/waterfront/active_skiff.glb";
         const bool rowing=d->rowed() && system.driver()==&v && std::abs(v.speed)>.1F && !a->vehicle.destroyed;
+#ifdef OUTLAND_FISH_YARDS
+        // La Fiŝkompanio's boats are in the company's colours.
+        static const std::string company=world::fish_yards::trawler;
+        const bool lent=a->vehicle.marker=="company_boat" && d->id=="boat_trawler";
+        const auto& body_path=lent ? company : rowing ? skiff : d->body;
+#else
         const auto& body_path=rowing ? skiff : d->body;
+#endif
 #else
         const auto& body_path=d->body;
 #endif

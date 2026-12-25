@@ -6,8 +6,13 @@
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/Marina.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#ifdef OUTLAND_FISH_YARDS
+#include "outland/world/fish_yards/FishYards.hpp"
+#endif
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#include "outland/world/terrain/TerrainHeight.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -24,6 +29,9 @@ int main() {
     world::physics::MeshCollisionLibrary::add_root(".");
     world::VerdaRegion region(true);
     check(creator::CreatorMapIO::load(region, "maps/verda_world.map"), "the map");
+#ifdef OUTLAND_FISH_YARDS
+    world::fish_yards::install(region);
+#endif
     game::vehicles::VehicleRegistry types;
     std::string error;
     check(types.load("assets/verda/vehicles/vehicle_manifest.tsv", error), "the vehicles " + error);
@@ -36,7 +44,8 @@ int main() {
         const std::string town(yard.town);
         check(yard_of(yard.id) == static_cast<int>(y), "found by its name: " + town);
         for (const Vector3 place : {yard.boss, yard.drop}) {
-            const float floor = WorldCollision::ground_height({place.x, sea + 8, place.z}, sea + 8, region);
+            const float from = std::max(place.y, world::terrain::TerrainHeight::sample(place.x, place.z)) + 1.5F;   // (as the game does: under a roof, not on it)
+            const float floor = WorldCollision::ground_height({place.x, from, place.z}, from, region);
             check(std::isfinite(floor) && floor > sea + 1 && floor < sea + 6, town + ": a quay to stand on", floor - sea);
             check(!WorldCollision::body_blocked({place.x, floor, place.z}, floor, region, .4F), town + ": room to stand");
         }
