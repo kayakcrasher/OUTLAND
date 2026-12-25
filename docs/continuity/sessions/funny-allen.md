@@ -185,3 +185,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-25 18:17 UTC: result
 
 Fences on main (PR 39, 9257b4a). LAN stage 1 starts (start_for) done at 62c0426 behind OUTLAND_LAN_ONLINE (OFF), handed to funny-wozniak; waiting for their protocol to write the 12-16 player loopback load test.
+
+### 2026-12-25 18:17 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1: starts done (62c0426); next the 12-16 player loopback load test, when funny-wozniak's protocol is pushed
+
+**Files:** tests/integration/net/ (new file) only
