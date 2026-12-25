@@ -95,3 +95,11 @@ Weather merged to main at fea4e18d (PR 35), on, at the maintainer's word; rain i
 CI run 51747205322 (main at fea4e18d, the weather): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
 
 ### 2026-12-25 07:42 UTC: checked out
+
+### 2026-12-25 12:11 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Fishing career, half B: the two shipyards and the nets (tap once, levels, moving shoals)
+
+**Files:** new: src/world/fish_yards/, src/game/nets/, their headers and tests, assets/fish_yards/, assets/nets/, docs/nets.md; Yards.hpp's places; small hooks in Renderer.cpp
