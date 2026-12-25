@@ -8651,6 +8651,7 @@ void Renderer::run() {
         }
 
         if (!creator_flying && !player.grounded) {
+            const float feet_before = player.position.y - 1.0F;
 
             player.vertical_velocity -=
                 gravity * dt;
@@ -8660,11 +8661,11 @@ void Renderer::run() {
                 dt;
 
             const float terrain_ground =
-                swim_floor(world::physics::WorldCollision::ground_height(
+                swim_floor(world::physics::WorldCollision::landing_height(
                     player.position,
+                    feet_before,
                     player.position.y - 1.0F,
-                    verda_region,
-                    0.25F
+                    verda_region
                 ));
 
             const float player_ground_y =
