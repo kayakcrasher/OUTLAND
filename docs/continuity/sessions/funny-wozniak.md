@@ -51,3 +51,11 @@ Merged to main at 33065364 (PR 32): funny-allen's d47bbdf0 on top of happy-mayer
 CI run 51677415860 (main at 33065364): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
 
 ### 2026-12-24 22:37 UTC: checked out
+
+### 2026-12-25 00:49 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-035: standing on the moored towboat's deck instead of sinking through it
+
+**Files:** the swimming check in Renderer.cpp, src/game/towboat/ if needed, a test, docs/BUGS.md (035 only)
