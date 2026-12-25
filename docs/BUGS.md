@@ -97,6 +97,22 @@ commit hash.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
 - **Status:** open
 
+### BUG-036 — Release builds with tests on stop at the Lone Farm's test
+- **Reported:** 2026-12-25 (Claude, nice-ritchie, checking a release build)
+- **Version:** `main` at 504f2694 (and every branch with the Lone Farm, 713bb5b)
+- **Platform:** Linux build machine; any platform that builds the tests without the DEV tools
+- **Area:** the build: `tests/unit/lone-farm/test_farm.cpp`
+- **Severity:** minor (the game itself builds; only a release build with its tests stops)
+- **What happens:** `cmake -DOUTLAND_DEV_TOOLS=OFF -DOUTLAND_BUILD_TESTS=ON` then a build stops with
+  `'CreatorAssetRegistry' is not a member of 'outland::creator'` in test_farm.cpp (lines 21-22).
+  With the tests off (`OUTLAND_BUILD_TESTS=OFF`) the release build builds and links.
+- **Expected:** The release configuration builds its tests, as the DEV one does.
+- **Cause:** The test fills the builder's asset registry (`farm::add`), which exists only with the DEV
+  tools, but the test is registered in both configurations (CMakeLists.txt, the Lone Farm block).
+- **Fix:** Not done (not my file): register that test only with `OUTLAND_DEV_TOOLS`, or skip its
+  registry part without them.
+- **Status:** open
+
 ## Fixed
 
 ### BUG-035 — Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull
