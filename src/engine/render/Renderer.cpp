@@ -157,6 +157,9 @@
 #include "outland/game/career/Crew.hpp"
 #include "outland/game/career/Callouts.hpp"
 #include "outland/assets/ModelCache.hpp"
+#ifdef OUTLAND_GARDEN_HOUSES
+#include "outland/world/garden-houses/Houses.hpp"
+#endif
 #ifdef OUTLAND_HOMESTEAD
 #include "outland/world/homestead/Homes.hpp"
 #include "outland/world/homestead/Board.hpp"
@@ -516,7 +519,13 @@ Model* get_world_asset_model(const std::string& requested, const characters::Cha
 // facing is resolved once per model path.
 struct WorldDrawCache {
     struct Item { Vector3 position; float centre_y, radius, reach_sq, yaw; int model; };
-    struct Path { std::string path; float facing{0}; };   // (models are not held: the cache evicts and loads a few a frame)
+    struct Path {   // Models are not held: the cache evicts and loads a few a frame.
+        std::string path;
+        float facing{0};
+#ifdef OUTLAND_GARDEN_HOUSES
+        const world::garden_houses::Style* house{world::garden_houses::installed(path)};
+#endif
+    };
     static constexpr float cell = 64;
     std::unordered_map<std::uint64_t, std::vector<Item>> cells;
     // Pieces 40 m or more across and 5 m tall (a bridge's spans, a quay's wall, a mole) are seen from much further off than
@@ -639,6 +648,10 @@ void draw_model_backed_world_assets(
                 }
 #endif
                 Model* model = nullptr;
+#ifdef OUTLAND_GARDEN_HOUSES
+                if (path.house && world::garden_houses::use_exterior(skyline, distance_sq))
+                    model = get_world_asset_model(path.house->exterior, registry);
+#endif
 #ifdef OUTLAND_STELA
                 if (path.path==game::economy::Penthouse::model && game::stela::use_distant(skyline,dx*dx+dz*dz))
                     model = get_world_asset_model(game::stela::distant,registry);
@@ -963,6 +976,9 @@ void Renderer::run() {
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");
         if(initial_map!=map_path && FileExists(map_path.c_str()))
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
+#ifdef OUTLAND_GARDEN_HOUSES
+        if (loaded) TraceLog(LOG_INFO, "Orienta Verda: %d garden houses", world::garden_houses::install(verda_region));
+#endif
 #ifdef OUTLAND_STREET_FURNITURE
         // Last: the passes above find lamps and stops by their old models.
         if (loaded) {
@@ -12389,7 +12405,7 @@ void Renderer::run() {
         double sub_t1=GetTime();
 
         draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach
-#ifdef OUTLAND_STELA
+#if defined(OUTLAND_STELA) || defined(OUTLAND_GARDEN_HOUSES)
             , game_mode==game::GameMode::Explore && !lan_match && !controls.aim && camera.fovy>=48
 #endif
         );

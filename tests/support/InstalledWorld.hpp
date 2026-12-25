@@ -5,6 +5,9 @@
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
+#ifdef OUTLAND_GARDEN_HOUSES
+#include "outland/world/garden-houses/Houses.hpp"
+#endif
 #ifdef OUTLAND_HOMESTEAD
 #include "outland/world/homestead/Board.hpp"
 #endif
@@ -100,6 +103,9 @@ inline bool load_installed_world(world::VerdaRegion& region, const std::string& 
 #endif
 #ifdef OUTLAND_PAVEMENTS
     world::pavements::install(region);
+#endif
+#ifdef OUTLAND_GARDEN_HOUSES
+    world::garden_houses::install(region);
 #endif
 #ifdef OUTLAND_STREET_FURNITURE
     world::street_furniture::install(region);
