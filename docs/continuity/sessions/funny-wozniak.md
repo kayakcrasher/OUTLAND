@@ -149,3 +149,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 ### 2026-12-25 17:06 UTC: result
 
 BUG-038 and BUG-040 fixed on claude/funny-wozniak-q3e1ee at 30f769be (not on main). Eight pieces of the world changed and nothing else (compared the whole kit before and after). 210 of 210 tests on main 1bf35b3 with every default on, release build starts. Not tried on a phone.
+
+### 2026-12-25 17:55 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** LAN play for 8+ people, starting in different towns: reading and measuring what there is
+
+**Files:** none yet (reading src/net/, src/game/lan/, docs/lan-play.md)
