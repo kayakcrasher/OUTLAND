@@ -37,3 +37,11 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** Fishing career, half A: the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves). No code until the maintainer answers the spec's open questions
 
 **Files:** new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, small hooks in Renderer.cpp
+
+### 2026-12-25 07:16 UTC: checked in
+
+Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
+
+**Task:** Fishing career, half A: building the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves)
+
+**Files:** new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, docs/fishing-company.md; small hooks in Renderer.cpp, CMakeLists.txt block
