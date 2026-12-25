@@ -75,3 +75,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 ### 2026-12-25 16:33 UTC: result
 
 Dev side of the wiki written: three new pages, sidebar and home page tidied, two old facts corrected. Links checked by script; no code changed, no tests needed. Not on main.
+
+### 2026-12-25 16:36 UTC: result
+
+Dev side of the wiki on main at 4b968dc2, at the maintainer's word; the Public wiki workflow passed (run 51815513150). Docs only.
