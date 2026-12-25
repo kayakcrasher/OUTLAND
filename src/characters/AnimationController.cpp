@@ -1,5 +1,6 @@
 #include "outland/assets/RaylibContract.hpp"
 #include "outland/characters/AnimationController.hpp"
+#include "outland/characters/GpuSkinning.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -82,7 +83,7 @@ bool AnimationController::apply_sample(Model& model,std::span<const ModelAnimati
     if(sample.clip>=0 && static_cast<std::size_t>(sample.clip)<clips.size()) {
         const auto& clip=clips[static_cast<std::size_t>(sample.clip)];
         if(compatible(model,clip) && sample.frame>=0 && sample.frame<clip.keyframeCount && clip.keyframePoses[sample.frame] && clip.keyframePoses[(sample.frame+1)%clip.keyframeCount]) {
-            UpdateModelAnimation(model,clip,sample.frame);
+            gpu_skinning::pose_model(model,clip,static_cast<float>(sample.frame));
             return true;
         }
     }
@@ -90,7 +91,7 @@ bool AnimationController::apply_sample(Model& model,std::span<const ModelAnimati
         auto* pose=model.skeleton.bindPose;
         ModelAnimation bind{};bind.boneCount=model.skeleton.boneCount;bind.keyframeCount=1;
         bind.keyframePoses=&pose;
-        UpdateModelAnimation(model,bind,0);
+        gpu_skinning::pose_model(model,bind,0);
     }
     return false;
 }

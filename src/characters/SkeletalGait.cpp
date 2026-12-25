@@ -1,4 +1,5 @@
 #ifdef OUTLAND_STAIRS
+#include "outland/characters/GpuSkinning.hpp"
 #include "outland/game/stairs/Legs.hpp"
 #endif
 #ifdef OUTLAND_WATERFRONT
@@ -660,6 +661,6 @@ bool SkeletalGait::apply(Model& model,AnimationAction action,double cycle,float 
     if(skin) to_skin_space(model,*skin);
     auto* frame=pose_.data();ModelAnimation animation{};animation.boneCount=model.skeleton.boneCount;
     animation.keyframeCount=1;animation.keyframePoses=&frame;
-    UpdateModelAnimation(model,animation,0);return true;
+    gpu_skinning::pose_model(model,animation,0);return true;
 }
 }

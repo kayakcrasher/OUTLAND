@@ -270,6 +270,8 @@ add_library(
     src/game/aircraft/DropRenderer.cpp
     src/characters/AnimationController.cpp
     src/characters/SkeletalGait.cpp
+    src/characters/GpuSkinning.cpp
+    src/characters/GpuSkinningGL.cpp
     src/world/physics/WorldCollision.cpp
     src/world/physics/MeshCollision.cpp
     src/world/navigation/NavGrid.cpp
@@ -314,6 +316,14 @@ add_library(
 option(OUTLAND_QUICK_RENDERER "Compile Renderer.cpp at -O1 for faster development builds" OFF)
 if(OUTLAND_QUICK_RENDERER AND NOT MSVC)
     set_source_files_properties(src/engine/render/Renderer.cpp PROPERTIES COMPILE_OPTIONS "-O1")
+endif()
+
+# GPU skinning for character bodies (docs/gpu-skinning-handoff.md): the vertex shader skins them
+# instead of the CPU every frame. OFF until it has been tried on real GPUs; the environment variable
+# OUTLAND_GPU_SKINNING=1 or =0 overrides this default when the game starts, in any build.
+option(OUTLAND_GPU_SKINNING "Skin character bodies on the GPU by default" OFF)
+if(OUTLAND_GPU_SKINNING)
+    set_property(SOURCE src/characters/GpuSkinning.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GPU_SKINNING=1)
 endif()
 
 if(Python3_Interpreter_FOUND)
@@ -1412,7 +1422,7 @@ if(OUTLAND_BUILD_TESTS)
     add_test(NAME outland_model_cache_tests COMMAND outland_model_cache_tests)
 
     add_executable(outland_character_renderer_tests tests/integration/assets/test_character_renderer.cpp
-        src/characters/CharacterRegistry.cpp src/characters/CharacterRenderer.cpp src/characters/AnimationController.cpp src/characters/SkeletalGait.cpp src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp)
+        src/characters/CharacterRegistry.cpp src/characters/CharacterRenderer.cpp src/characters/AnimationController.cpp src/characters/SkeletalGait.cpp src/characters/GpuSkinning.cpp src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp)
     target_include_directories(outland_character_renderer_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_character_renderer_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_character_renderer_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -1435,6 +1445,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_mesh_collision_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_mesh_collision_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_mesh_collision_tests COMMAND outland_mesh_collision_tests)
+    # GPU skinning against raylib's CPU skinning (needs a window: skipped, 77, without a display).
+    add_executable(outland_gpu_skinning_tests tests/integration/assets/test_gpu_skinning.cpp)
+    target_link_libraries(outland_gpu_skinning_tests PRIVATE outland_render)
+    target_compile_options(outland_gpu_skinning_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_gpu_skinning_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_gpu_skinning_tests COMMAND outland_gpu_skinning_tests)
+    set_tests_properties(outland_gpu_skinning_tests PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(outland_trace_index_tests tests/integration/world/test_trace_index.cpp)
     target_link_libraries(outland_trace_index_tests PRIVATE outland_render)
     target_compile_options(outland_trace_index_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -1782,12 +1799,12 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_kit_slab_validation COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_kit_slabs.py" --check)
         add_test(NAME outland_starter_catalog_validation COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/generate_starter_catalog.py" --check)
     endif()
-    add_executable(outland_skeletal_gait_tests tests/integration/assets/test_skeletal_gait.cpp src/characters/SkeletalGait.cpp src/characters/AnimationController.cpp)
+    add_executable(outland_skeletal_gait_tests tests/integration/assets/test_skeletal_gait.cpp src/characters/SkeletalGait.cpp src/characters/AnimationController.cpp src/characters/GpuSkinning.cpp)
     target_include_directories(outland_skeletal_gait_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_skeletal_gait_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_skeletal_gait_tests COMMAND outland_skeletal_gait_tests)
 
-    add_executable(outland_animation_tests tests/integration/assets/test_animation_controller.cpp src/characters/AnimationController.cpp)
+    add_executable(outland_animation_tests tests/integration/assets/test_animation_controller.cpp src/characters/AnimationController.cpp src/characters/GpuSkinning.cpp)
     target_include_directories(outland_animation_tests PRIVATE "${PROJECT_SOURCE_DIR}/include" ${RAYLIB_INCLUDE_DIRS})
     target_compile_options(outland_animation_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME outland_animation_tests COMMAND outland_animation_tests)

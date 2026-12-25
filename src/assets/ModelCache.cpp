@@ -92,6 +92,7 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
         auto oldest = std::min_element(entries_.begin(), entries_.end(),
             [](const auto& a, const auto& b) { return a.second.last_used < b.second.last_used; });
         if(oldest->second.clips) UnloadModelAnimations(oldest->second.clips,oldest->second.clip_count);
+        if(release_hook_) release_hook_(oldest->second.model);
         release(oldest->second.model);
         std::erase_if(resolved_paths_,[&](const auto& alias){return alias.second==oldest->first;});
         entries_.erase(oldest);
@@ -121,6 +122,7 @@ void ModelCache::mark_posed(const Model* model,bool value) {
 void ModelCache::clear() {
     for (auto& [path, entry] : entries_) {
         if(entry.clips) UnloadModelAnimations(entry.clips,entry.clip_count);
+        if(release_hook_) release_hook_(entry.model);
         release(entry.model);
     }
     entries_.clear();

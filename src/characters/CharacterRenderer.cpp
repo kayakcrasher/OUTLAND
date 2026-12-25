@@ -2,6 +2,7 @@
 #include "outland/engine/render/ViewFrustum.hpp"
 #include "outland/assets/RaylibContract.hpp"
 #include "outland/characters/CharacterRenderer.hpp"
+#include "outland/characters/GpuSkinning.hpp"
 #include <raymath.h>
 #include "outland/characters/AnimationAssetCatalog.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
@@ -42,7 +43,10 @@ bool skeleton_needs_skin_space(const Model& model,const Matrix& skin) {
 }
 }
 CharacterRenderer::CharacterRenderer(const CharacterRegistry& registry,std::string root)
-    :registry_(registry),asset_root_(std::move(root)) {}
+    :registry_(registry),asset_root_(std::move(root)) {
+    // A body's GPU-skinning buffers go with it when the cache lets it go.
+    models_.set_release_hook([](Model& model){gpu_skinning::detach(model);});
+}
 bool CharacterRenderer::prepare(const CharacterDefinition& definition,Model& model) {
     const auto basis=definition.z_up ? MatrixRotateX(-PI*.5F) : MatrixIdentity();
     model.transform=basis;
@@ -71,6 +75,8 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
         TraceLog(LOG_ERROR,"OUTLAND character unavailable: %s (%s)",id.c_str(),path.c_str());
         return; // No placeholder body or procedural fallback.
     }
+    // Skinned in the vertex shader from now on, where it can be (characters::gpu_skinning).
+    if(gpu_skinning::wanted()) gpu_skinning::attach(*model);
     // Clips are loaded only from this model: raylib 6 clips no longer carry rig topology.
     // Never retarget by bone count alone; the generated audit describes source rigs.
     const auto clips=models_.animations(model);
@@ -125,6 +131,7 @@ void CharacterRenderer::draw(const std::string& id,Vector3 feet,float yaw,float 
     if(body.seated && cabin.y>cabin.x) {
         const auto before=feet;
         const float original=scale;
+        if(gpu_skinning::attached(*model)) gpu_skinning::skin_on_cpu(*model);   // (the fit reads posed vertices)
         fit_seated_model(*model,cabin,feet.y,scale);
         if(held && held->hat)
             held->crown=Vector3Add(feet,Vector3Scale(Vector3Subtract(held->crown,before),scale/original));

@@ -91,6 +91,17 @@ gone (your branch edited a section title), put the line back or tell `nice-ritch
 Or the other way round: on a split branch, `tools/split_renderer.py join` gives you the one-piece
 file to merge or compare, and `split` cuts it again afterwards.
 
+## How it fits docs/architecture/renderer-map.md (main's plan)
+
+That plan's aim is **build time**: the optimizer's cost grows with one function's size, and `run()`
+is one function. **This split does not change that.** The `#include`d parts are still one function
+in one translation unit, so an edit to any part recompiles the whole of `run()` as before. What it
+gives is readability, smaller files to own and merge, and a map that matches the plan's sections
+(home screen, input, motor trade, drawing, HUD...). That should make the plan's steps 2 and 3
+(gather the variables into a `GameSession`, then pull sections out as real functions) easier to do
+and to review, one part at a time. The plan's step 1, moving the file-scope helpers out, is not
+done here.
+
 ## Not done (next steps, for the maintainer to choose)
 
 - The parts still share `run()`'s ~1,000 locals. Turning the big ones into real functions, or a

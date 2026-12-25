@@ -35,6 +35,9 @@ public:
     void mark_posed(const Model* model,bool value);
     [[nodiscard]] std::size_t size() const { return entries_.size(); }
     void clear();
+    // Called with each cached model just before it is unloaded (evicted, or by clear()), for
+    // anything kept alongside it (characters::gpu_skinning's bone buffers).
+    void set_release_hook(std::function<void(Model&)> hook) { release_hook_ = std::move(hook); }
 
 private:
     struct Entry { Model model{}; std::uint64_t last_used{0}; ModelAnimation* clips{nullptr}; int clip_count{0}; bool animation_attempted{false}, posed{false}; };
@@ -44,6 +47,7 @@ private:
     std::uint64_t sequence_{0};
     int remaining_loads_{std::numeric_limits<int>::max()};
     bool deferred_{false};
+    std::function<void(Model&)> release_hook_;
 };
 
 } // namespace outland::assets

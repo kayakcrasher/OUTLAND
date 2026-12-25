@@ -84,6 +84,7 @@
 #include "outland/world/insulo/Insulo.hpp"
 #endif
 #include "outland/engine/render/Renderer.hpp"
+#include "outland/characters/GpuSkinning.hpp"
 #include "outland/engine/audio/EnvironmentAudio.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
 #include "outland/game/combat/CombatFeedback.hpp"
@@ -773,6 +774,7 @@ bool Renderer::initialize(
     }
 
     render::shading_initialize();
+    characters::gpu_skinning::install();
 
     // Renderer handles Escape as return-to-home; raylib must not close first.
     SetExitKey(KEY_NULL);
@@ -1080,6 +1082,7 @@ void Renderer::shutdown() {
 
     world_asset_model_cache().clear();
     render::shading_shutdown();
+    characters::gpu_skinning::shutdown();
     CloseWindow();
 
     initialized_ = false;
