@@ -193,3 +193,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** LAN stage 1: starts done (62c0426); next the 12-16 player loopback load test, when funny-wozniak's protocol is pushed
 
 **Files:** tests/integration/net/ (new file) only
+
+### 2026-12-25 18:43 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1: starts done for 12 (7c... on my branch); next the 12-player loopback load test, when funny-wozniak's protocol is pushed
+
+**Files:** tests/integration/net/ (new file) only
