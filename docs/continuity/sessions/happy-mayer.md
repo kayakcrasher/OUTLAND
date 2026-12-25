@@ -45,3 +45,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** Fishing career, half A: building the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves)
 
 **Files:** new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, docs/fishing-company.md; small hooks in Renderer.cpp, CMakeLists.txt block
+
+### 2026-12-25 07:55 UTC: result
+
+Fishing career, half A (OUTLAND_FISHING_COMPANY, off) on claude/happy-mayer-l7w0db: 205 of 205 tests with it on (main with the weather merged in), release and roka-off build with it off. Played on PC: signing on at Suda Haveno, out and back in the lent trawler, a restart mid-trip, unloading at 30%, a mackerel caught and landed from an own dinghy at 70%, the boat fetched at Porto Luma. Not on main, not tried on a phone. Half B (yards, nets) still free.
