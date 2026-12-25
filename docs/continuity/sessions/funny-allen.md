@@ -205,3 +205,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-25 19:00 UTC: result
 
 LAN stage 1 (my part) done on claude/funny-allen-n353ah at 24108e1: starts with camera room and a direction table (cross-platform), starts_for, load test for 12 (334 dg/s, 109 KB/s, p95 33 ms, all hits, no drops). Cross-platform audit of the LAN code: encoding/Winsock/versions fine; BUG-043 (Windows multi-adapter broadcast, major) and BUG-044 (silent version mismatch) logged for funny-wozniak.
+
+### 2026-12-25 23:57 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 2 (shared NPCs), step 1: a test that two islands built from one seed and run on one clock stay identical (docs/lan-npcs.md); no game code changed
+
+**Files:** new: tests/unit/lan_npcs/, its CMake lines; docs/lan-npcs.md
