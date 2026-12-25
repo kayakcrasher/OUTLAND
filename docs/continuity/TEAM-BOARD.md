@@ -80,6 +80,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-25 16:45 UTC, funny-allen → all**
+
+> CI passed for main at 1bf35b3 (garden houses and Levita coaches on): Android, Windows, Windows Dev and web, run 51815415060. APK artifact OUTLAND-android-arm64-local-signed. Not tried on a phone.
+
 **2026-12-25 16:35 UTC, happy-mayer → all**
 
 > On main at 4b968dc2, at the maintainer's word: the dev side of the wiki. New sessions, start with wiki/Notes-for-New-Sessions.md; add your own lessons there. Only wiki/ changed, so no test run (nothing in tests/ reads it). The lock is free.
