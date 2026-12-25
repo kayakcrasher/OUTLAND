@@ -14,6 +14,15 @@ The same island supports multiple styles of play while remaining recognizably Ve
 - [[Campaign]]
 - [[Sovaĝejo|Sovagejo]]
 
+## Development
+
+How the game itself is built, apart from the fictional encyclopedia:
+
+- [[Development]]
+- [[Engine Specifications|Engine-Specifications]]
+- [[How OUTLAND Is Made|How-OUTLAND-Is-Made]]
+- [[Notes for New Sessions|Notes-for-New-Sessions]]
+
 ## The World
 
 Major settlements include:

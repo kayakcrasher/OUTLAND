@@ -7,6 +7,12 @@ This section documents the development of
 OUTLAND separately from the fictional
 encyclopedia of Verda.
 
+## Start Here
+
+- [[Engine Specifications|Engine-Specifications]]: platforms, numbers and limits
+- [[How OUTLAND Is Made|How-OUTLAND-Is-Made]]: who does what, from idea to release
+- [[Notes for New Sessions|Notes-for-New-Sessions]]: practical lessons for the next Claude, Codex or person
+
 ## Development Documentation
 
 | Area | Subject |
@@ -35,6 +41,8 @@ encyclopedia of Verda.
 - Keep documentation synchronized with development.
 - Make the project accessible to future contributors.
 - Maintain clear references for AI-assisted development.
+
+## All Development Pages
 
 - [[Engine Architecture|Engine-Architecture]]
 - [[Rendering and Game Loop|Rendering-and-Game-Loop]]
