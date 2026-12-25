@@ -30,8 +30,8 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Merging the fishing company to main, switched on, at the maintainer's word | src/game/fishing_company/, small hooks in Renderer.cpp, CMakeLists.txt | 2026-12-25 12:10 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Playability sweep 2: vehicle spawn points (inside things, facing trees/lamps, in water, on steep slopes), then hamlets and the ring road on foot | docs/BUGS.md (new entries); fixes only after posting | 2026-12-25 12:08 |
-| happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: building the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves) | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, docs/fishing-company.md; small hooks in Renderer.cpp, CMakeLists.txt block | 2026-12-25 07:16 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
