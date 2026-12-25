@@ -1,4 +1,7 @@
 #include "outland/creator/CreatorMapIO.hpp"
+#ifdef OUTLAND_GARDEN_HOUSES
+#include "outland/world/garden-houses/Houses.hpp"
+#endif
 
 #include "outland/world/Building.hpp"
 #include "outland/world/GameplayMarker.hpp"
@@ -233,7 +236,11 @@ bool CreatorMapIO::save(
                     asset.type
                 ) << ' '
                 << std::quoted(
+#ifdef OUTLAND_GARDEN_HOUSES
+                    world::garden_houses::saved_path(asset.model_path)
+#else
                     asset.model_path
+#endif
                 ) << ' '
 
                 << asset.position.x << ' '
