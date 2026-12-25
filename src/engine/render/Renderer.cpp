@@ -280,6 +280,11 @@
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/lan/LanPlay.hpp"
+#ifdef OUTLAND_LAN_ONLINE
+#include "outland/game/lan/OnlineCharacter.hpp"
+#include "outland/game/lan/SharedLoot.hpp"
+#include "outland/game/lan/Starts.hpp"
+#endif
 #include "outland/game/lan/SquadRevive.hpp"
 #include "outland/net/LanSession.hpp"
 #include <random>
@@ -889,10 +894,27 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
     bool lan_dev_done=false;
 #endif
+#ifdef OUTLAND_LAN_ONLINE
+    std::string lan_name=[&]{
+#else
     const std::string lan_name=[&]{
+#endif
         if(const char* name=std::getenv("OUTLAND_LAN_NAME"); name && *name) return std::string(name).substr(0,16);
         return "LUDANTO "+std::to_string(10+static_cast<int>(std::random_device{}()%90));
     }();
+#ifdef OUTLAND_LAN_ONLINE
+    // The shared island (docs/lan-play.md): the character kept for LAN play, what has happened to the
+    // island's loot since the game began, and the screen where the character is made.
+    game::lan::OnlineCharacter online_character;
+    game::lan::SharedLoot shared_loot;
+    std::string lan_town;            // where this player started
+    bool making_online=false;
+    float lan_dress_wait=0;
+    std::vector<std::string> lan_news;   // the news as last shown (who joined, who left)...
+    double lan_news_until=0;             // ...and how long it stays up
+    bool lan_hour_due=false;         // the world has just loaded: set the clock by the host's
+    lan.open_mode=static_cast<std::uint8_t>(game::GameMode::Explore);
+#endif
 #ifdef OUTLAND_DEV_TOOLS
     dev::DevLab dev_lab;
 #endif
@@ -1064,9 +1086,16 @@ void Renderer::run() {
     game::inventory::LootSession loot_session(item_registry);
     // In a LAN match the others see what the player takes and drops.
     loot_session.taken=[&](const std::string& pickup,int remaining) {
+#ifdef OUTLAND_LAN_ONLINE
+        if(lan_match) shared_loot.took({pickup,static_cast<std::uint16_t>(std::max(0,remaining))});
+#endif
         if(lan_match && lan.in_match()) lan.send(net::Msg::Taken,net::Taken{pickup,static_cast<std::uint16_t>(std::max(0,remaining))});
     };
     loot_session.dropped=[&](const game::inventory::WorldPickup& pickup) {
+#ifdef OUTLAND_LAN_ONLINE
+        if(lan_match) shared_loot.put_down({pickup.id,pickup.item,static_cast<std::uint16_t>(std::max(0,pickup.quantity)),
+                                            static_cast<std::uint16_t>(std::max(0,pickup.loaded_rounds)),pickup.position});
+#endif
         if(lan_match && lan.in_match())
             lan.send(net::Msg::Dropped,net::Dropped{pickup.id,pickup.item,static_cast<std::uint16_t>(std::max(0,pickup.quantity)),
                                                      static_cast<std::uint16_t>(std::max(0,pickup.loaded_rounds)),pickup.position});
@@ -3363,12 +3392,48 @@ void Renderer::run() {
             game::GameMode selected=game::GameMode::Home;
             lan.poll(GetTime());
             std::optional<net::Start> lan_start;
+#ifdef OUTLAND_LAN_ONLINE
+            // The character for LAN play: read once, made the first time.
+            const auto online_file=[&]{return game::lan::character_path(game::inventory::LootSave::slot_path(map_path,game::inventory::LootSave::online_slot));};
+            const auto read_online=[&]{
+                if(!online_character.made() && FileExists(online_file().c_str())) if(char* text=LoadFileText(online_file().c_str())) {
+                    if(!game::lan::parse(text,online_character)) TraceLog(LOG_WARNING,"LAN: unreadable %s",online_file().c_str());
+                    UnloadFileText(text);
+                }
+                return online_character.made();
+            };
+            const auto keep_online=[&]{
+                online_character.key=game::lan::new_key();
+                std::error_code ec;
+                std::filesystem::create_directories(std::filesystem::path(online_file()).parent_path(),ec);
+                if(!SaveFileText(online_file().c_str(),const_cast<char*>(game::lan::serialise(online_character).c_str())))
+                    TraceLog(LOG_WARNING,"LAN: could not keep the character");
+                platform::flush_saves();
+            };
+            const auto open_lan=[&]{
+                if(const char* name=std::getenv("OUTLAND_LAN_NAME"); !name || !*name) lan_name=online_character.name;
+                lan.set_identity(online_character.key,online_character.look);
+                lan_screen_open=true;lan.browse();
+            };
+#endif
 #ifdef OUTLAND_DEV_TOOLS
             // OUTLAND_DEV_LAN=host[:explore] or join: through the LAN screen unattended (two games on one
             // machine); the host starts once OUTLAND_DEV_LAN_PLAYERS (2) are in the lobby.
             if(const char* dev_lan=std::getenv("OUTLAND_DEV_LAN"); dev_lan && *dev_lan && !lan_dev_done) {
                 const std::string want=dev_lan;
+#ifdef OUTLAND_LAN_ONLINE
+                if(!lan_screen_open) {
+                    if(!read_online()) {   // unattended: somebody, by the name given
+                        wardrobe_catalogue.build(character_registry);
+                        const auto looks=wardrobe_catalogue.arrivals();
+                        online_character={lan_name,looks.empty() ? std::string{} : looks[std::hash<std::string>{}(lan_name)%looks.size()],0};
+                        keep_online();
+                    }
+                    open_lan();
+                }
+#else
                 if(!lan_screen_open) {lan_screen_open=true;lan.browse();}
+#endif
                 if(want.rfind("host",0)==0) {
                     const auto mode=want.find("explore")!=std::string::npos ? game::GameMode::Explore : game::GameMode::BattleRoyale;
                     const char* count=std::getenv("OUTLAND_DEV_LAN_PLAYERS");
@@ -3386,7 +3451,11 @@ void Renderer::run() {
                 case Kind::Back: lan.stop();lan_screen_open=false;break;
                 case Kind::Leave: lan.stop();lan.browse();break;
                 case Kind::Host:
+#ifdef OUTLAND_LAN_ONLINE
+                    lan.host(lan_name,static_cast<std::uint8_t>(game::GameMode::Explore),static_cast<std::uint8_t>(home_screen.bot_level()),GetTime());
+#else
                     lan.host(lan_name,static_cast<std::uint8_t>(game::GameMode::BattleRoyale),static_cast<std::uint8_t>(home_screen.bot_level()),GetTime());
+#endif
                     break;
                 case Kind::Join:
                     if(action.index>=0 && action.index<static_cast<int>(lan.hosts().size()))
@@ -3423,6 +3492,15 @@ void Renderer::run() {
                 using Answer=game::campaign::ArrivalUI::Result;
                 const auto answer=arrival.update(screen_width,screen_height,IsWindowFocused());
                 if(answer!=Answer::None) arrival.close();
+#ifdef OUTLAND_LAN_ONLINE
+                if(making_online && answer!=Answer::None) {
+                    making_online=false;
+                    if(answer==Answer::Go) {
+                        online_character={arrival.newcomer().name,arrival.newcomer().look,0};
+                        keep_online();open_lan();
+                    }
+                } else
+#endif
                 if(answer==Answer::Go) {newcomer=arrival.newcomer();selected=game::GameMode::Explore;home_screen.close_slots();}
 #ifdef OUTLAND_RESCUE
                 if(answer==Answer::Back) opening_film.release();
@@ -3430,9 +3508,25 @@ void Renderer::run() {
             } else {
                 const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
+#ifdef OUTLAND_LAN_ONLINE
+                if(home_screen.take_lan()) {
+                    if(read_online()) open_lan();
+                    else {
+                        wardrobe_catalogue.build(character_registry);
+                        arrival.set_words({"KIU VI ESTAS?","Your character for LAN play: a life of its own, beside your campaign.",
+                                           "Their money, clothes and things are kept for LAN play only.","READY"});
+                        arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
+                        making_online=true;
+                    }
+                }
+#else
                 if(home_screen.take_lan()) {lan_screen_open=true;lan.browse();}
+#endif
                 if(home_screen.take_new()>0) {
                     wardrobe_catalogue.build(character_registry);
+#ifdef OUTLAND_LAN_ONLINE
+                    arrival.set_words({});
+#endif
                     arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
 #ifdef OUTLAND_RESCUE
                     opening_film.start(verda_region,floor_at(opening.skipper),floor_at(opening.ashore));
@@ -3461,6 +3555,9 @@ void Renderer::run() {
             }
             queued_mode=game::GameMode::Home;
             if(lan_start) {
+#ifdef OUTLAND_LAN_ONLINE
+                lan.set_playing(false);shared_loot.clear();   // (the world is about to load)
+#endif
                 lan_match=true;lan_seed=lan_start->seed;lan_sides=static_cast<net::Sides>(lan_start->sides);spectate_slot=-1;squad_revive.reset();was_downed=false;
                 home_screen.set_bot_level(static_cast<game::ai::BotLevel>(std::min<int>(lan_start->level,2)));
                 selected=static_cast<game::GameMode>(lan_start->mode);
@@ -3521,12 +3618,24 @@ void Renderer::run() {
                     selected;
                 // The campaign plays in the save slot chosen on the home screen.
                 if(game_mode==game::GameMode::Explore && !lan_match) game::inventory::LootSave::set_campaign_slot(home_screen.slot());
+#ifdef OUTLAND_LAN_ONLINE
+                // LAN play has a character and a save of its own: a campaign is never opened there.
+                const bool online_island=game_mode==game::GameMode::Explore && lan_match;
+                if(online_island) game::inventory::LootSave::set_campaign_slot(game::inventory::LootSave::online_slot);
+                lan_town.clear();lan_hour_due=online_island;
+#endif
 
                 bool explicit_spawn=false;
                 // A LAN match: one seed for everyone (the same towns, loot, bots, helicopters and zone).
                 const auto session_seed=lan_match ? lan_seed : static_cast<std::uint64_t>(GetTime()*1000.0)+1;
                 player.position=Vector3Add(game::session_spawn(verda_region,game_mode,session_seed),{0,1,0});
                 player.yaw=player.pitch=0;
+#ifdef OUTLAND_LAN_ONLINE
+                if(online_island) {   // each in a town of their own
+                    const auto start=game::lan::start_for(verda_region,lan_seed,lan.slot());
+                    player.position=Vector3Add(start.feet,{0,1,0});player.yaw=start.yaw;lan_town=start.name;
+                }
+#endif
 
                 player.vertical_velocity =
                     0.0F;
@@ -3550,6 +3659,13 @@ void Renderer::run() {
 #endif
                 weapons.reset(game_mode == game::GameMode::DevLab);
                 if(game_mode!=game::GameMode::DevLab)loot_session.start(game_mode,map_path,weapons);
+#ifdef OUTLAND_LAN_ONLINE
+                // The bag and the money are the character's; what lies about is this game's, the same for all.
+                if(online_island) {
+                    loot_session.edit_world().clear();
+                    shared_loot.apply(loot_session.edit_world(),item_registry);
+                }
+#endif
                 map_screen.close();shown_zone=-1;
 #ifdef OUTLAND_DEV_TOOLS
                 // OUTLAND_DEV_ARMOURY=1: every gun, loaded, for trying them out.
@@ -3584,7 +3700,11 @@ void Renderer::run() {
                     using game::inventory::LootSave;
                     const int slot=LootSave::campaign_slot();
                     const bool new_game=LootSave::slot_empty(map_path,slot);
+#ifdef OUTLAND_LAN_ONLINE
+                    load_vehicles(LootSave::vehicles_path(map_path,slot),new_game || online_island ? std::string{} : shared_vehicle_path);
+#else
                     load_vehicles(LootSave::vehicles_path(map_path,slot),new_game ? std::string{} : shared_vehicle_path);
+#endif
                     if(new_game || slot!=slot_played) {
                         prison_until=-1;contraband={};deal_pick=0;shakedown_wait=game::law::shakedown_max;
                         escape_route=-1;escape_t=0;escape_fade=-1;workout_station=-1;workout_t=0;yard_punch=-1;yard_punch_wait=0;
@@ -3612,6 +3732,10 @@ void Renderer::run() {
                 lan_play.clear();lan_state_wait=lan_snapshot_wait=0;lan_last_attacker=-1;lan_death_sent=lan_host_lost=false;
                 squad_revive.reset();was_downed=false;player_health.set_downable(false);
                 loot_session.drop_prefix=lan_match ? "drop_s"+std::to_string(lan.slot())+"_" : std::string{};
+#ifdef OUTLAND_LAN_ONLINE
+                // (Never the name of something they put down before they died or left and came back.)
+                if(online_island) loot_session.drop_prefix+=std::to_string(std::random_device{}()%1000000)+"_";
+#endif
                 build_mode.set_active(false);bus_dwell_seen.clear();
                 if(game::rules_for(game_mode).civilian_life) {
                     builds_path=game::build::PlayerBuilds::path_beside(game::inventory::LootSave::profile_path(map_path,game_mode));
@@ -3662,6 +3786,9 @@ void Renderer::run() {
                         island_life.move_in(player_builds.building(piece),piece.residents,static_cast<std::uint64_t>(piece.serial)*7919U);
                     island_life.bind_vehicles(&vehicles,&verda_region); // residents drive the island's cars
                     island_life.reset(npcs,game::life::WorldClock::at(0,9,30));
+#ifdef OUTLAND_LAN_ONLINE
+                    if(online_island && lan.clock()>=0) island_life.set_clock(game::life::WorldClock{lan.clock()});   // the hour it is for the others
+#endif
 #ifdef OUTLAND_WEATHER
                     weather_seed=session_seed;rainfall.clear();
 #endif
@@ -4636,6 +4763,13 @@ void Renderer::run() {
 #endif
                     if(!known && new_life) save_campaign(false);   // who they are, from the first step
                 }
+#ifdef OUTLAND_LAN_ONLINE
+                else if(online_island) {   // who they are here (nothing of it is written to a campaign)
+                    campaign.name=online_character.name;campaign.look=online_character.look;
+                    wardrobe_catalogue.build(character_registry,campaign.look);
+                    if(!respawn_at_hospital && !lan_town.empty()) {interaction_message="You are in "+lan_town;interaction_remaining=6;}
+                }
+#endif
                 respawn_at_hospital=false;
                 mode_session.start(game_mode,static_cast<int>(br_bots.bots().size()),home_screen.bot_level());
                 if(lan_match) mode_session.add_participants(std::max(0,static_cast<int>(lan.roster().players.size())-1));
@@ -4673,7 +4807,11 @@ void Renderer::run() {
                 inventory_open = false;
                 interaction_remaining = 0;
                 // On foot in a LAN match, everyone starts a few steps apart rather than inside each other.
+#ifdef OUTLAND_LAN_ONLINE
+                if(lan_match && lan.slot()>0 && !dropping && !online_island) {
+#else
                 if(lan_match && lan.slot()>0 && !dropping) {
+#endif
                     const float angle=static_cast<float>(lan.slot())*.785F;
                     const float x=player.position.x+std::cos(angle)*2.5F,z=player.position.z+std::sin(angle)*2.5F,top=player.position.y+.2F;
                     const Vector3 feet{x,world::physics::WorldCollision::ground_height({x,top,z},top,verda_region),z};
@@ -4870,6 +5008,9 @@ void Renderer::run() {
                         else if(again) {queued_mode=game::GameMode::Home;lan.end_match();lan_screen_open=true;lan_match=false;} // the lobby, for the next one
                         else {lan.stop();lan_match=false;}
                         lan_play.clear(&npcs);
+#ifdef OUTLAND_LAN_ONLINE
+                        if(lan_restart) lan.set_playing(false);   // (loading again: don't give this player up)
+#endif
                     }
                     restore_match_fleet();
                     vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
@@ -10543,12 +10684,22 @@ void Renderer::run() {
         // LAN play: what the others did since the last frame.
         const bool lan_royale=lan_match && game_mode==game::GameMode::BattleRoyale;
         if(lan_match) {
+#ifdef OUTLAND_LAN_ONLINE
+            lan.set_playing(true);
+            if(!lan_royale && !island_life.empty()) lan.set_clock(island_life.clock().minutes);
+            if(game_mode==game::GameMode::Explore) if(const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue)) lan.set_look(look->id);
+#endif
             lan.poll(GetTime());
             if(!lan.active() && !lan_host_lost) {
                 // The host has gone (or this was the host and the network went): the match goes on here alone.
                 lan_host_lost=true;interaction_message="LAN: the connection is gone - the match goes on here";interaction_remaining=4;
                 for(const auto& remote:std::vector<game::lan::Remote>(lan_play.remotes())) lan_play.remove(remote.slot,npcs,vehicles);
             }
+#ifdef OUTLAND_LAN_ONLINE
+            if(lan_hour_due && !lan.hosting() && lan.clock()>=0 && !island_life.empty()) {
+                island_life.set_clock(game::life::WorldClock{lan.clock()});lan_hour_due=false;
+            }
+#endif
             const Vector3 ear_forward=Vector3Subtract(camera.target,camera.position);
             for(const auto& message:lan.take_inbox()) {
                 const auto from=message.header.from;
@@ -10577,11 +10728,17 @@ void Renderer::run() {
                 }
                 case net::Msg::Taken: {
                     net::Taken taken;
+#ifdef OUTLAND_LAN_ONLINE
+                    if(net::decode(message.payload,taken)) shared_loot.took(taken);
+#endif
                     if(net::decode(message.payload,taken)) loot_session.edit_world().taken_elsewhere(taken.pickup,taken.remaining);
                     break;
                 }
                 case net::Msg::Dropped: {
                     net::Dropped dropped;
+#ifdef OUTLAND_LAN_ONLINE
+                    if(net::decode(message.payload,dropped)) shared_loot.put_down(dropped);
+#endif
                     if(net::decode(message.payload,dropped))
                         loot_session.edit_world().drop(item_registry,dropped.item,dropped.quantity,dropped.position,dropped.loaded,dropped.pickup);
                     break;
@@ -10625,6 +10782,17 @@ void Renderer::run() {
                     else grenades.spawn_remote(grenade.origin,grenade.velocity,teammate(from));
                     break;
                 }
+#ifdef OUTLAND_LAN_ONLINE
+                case net::Msg::Join: {
+                    br_bots.add_feed(lan.name_of(from)+" JOINED");
+                    // The host tells whoever comes late what has been taken and what lies about.
+                    if(lan.hosting() && !lan_royale) {
+                        for(const auto& dropped:shared_loot.dropped()) lan.send(net::Msg::Dropped,dropped,from);
+                        for(const auto& taken:shared_loot.taken()) lan.send(net::Msg::Taken,taken,from);
+                    }
+                    break;
+                }
+#endif
                 case net::Msg::Leave: {
                     const auto* remote=lan_play.find(from);
                     br_bots.add_feed((remote ? remote->name : lan.name_of(from))+" LEFT");
@@ -10636,6 +10804,13 @@ void Renderer::run() {
             }
             for(const auto& [where,weapon]:lan_play.take_shots())
                 gun_audio.world_shot(static_cast<game::combat::WeaponId>(std::min<int>(weapon,static_cast<int>(game::combat::weapon_count)-1)),where,camera.position,ear_forward);
+#ifdef OUTLAND_LAN_ONLINE
+            // Everyone in the clothes they picked (looked at now and then).
+            if(lan_dress_wait-=dt;lan_dress_wait<=0) lan_dress_wait=.5F,lan_play.dress([&](std::uint8_t slot){
+                const auto* look=wardrobe_catalogue.look(lan.look_of(slot));
+                return look ? std::pair{look->character,look->outfit} : std::pair<std::string,std::string>{};
+            },npcs);
+#endif
             lan_play.update(dt,npcs,&character_registry,vehicles,verda_region);
         }
         // A LAN client mirrors the host's bots instead of running its own (unless the host has gone).
@@ -13645,6 +13820,10 @@ void Renderer::run() {
                 if(actor.bot>=crowd_bot && actor.bot<crowd_bot+crowd_green) {body.outfit=actor.bot==crowd_bot ? outfits.kapo.id : outfits.soldato.id;return;}
                 // The Green Hand's cultural society: their colours, no guns.
                 if(actor.bot>=society_bot && actor.bot<society_bot+society_size) {body.outfit=actor.bot==society_bot ? outfits.kapo.id : outfits.soldato.id;return;}
+#ifdef OUTLAND_LAN_ONLINE
+                if(game::lan::LanPlay::is_remote_body(actor.bot))
+                    if(const auto* who=lan_play.find(game::lan::LanPlay::slot_of(actor.bot));who && !who->outfit.empty()) body.outfit=outfit_texture(who->outfit);
+#endif
                 // Another player knocked down (squad play): on their knees, no gun.
                 if(game::lan::LanPlay::is_remote_body(actor.bot))
                     if(const auto* who=lan_play.find(game::lan::LanPlay::slot_of(actor.bot));who && down(*who)) {body.downed=1;return;}
@@ -14414,10 +14593,27 @@ void Renderer::run() {
         if(lan_match) {
             lan_play.draw_names(camera,screen_width,screen_height,[&](std::uint8_t slot){return teammate(slot);});
             if(game_mode!=game::GameMode::BattleRoyale) {
+#ifdef OUTLAND_LAN_ONLINE
+                // Under the compass and the marks below it, clear of the clock.
+                {
+                    const int here=std::max(1,static_cast<int>(lan.roster().players.size()));
+                    const char* people=lan.host_silent(GetTime()) ? "LAN - WAITING FOR THE HOST..." : TextFormat(here==1 ? "LAN - %d PLAYER" : "LAN - %d PLAYERS",here);
+                    const int size=std::max(16,screen_height/45);
+                    int y=std::max(132,screen_height*19/100);
+                    const auto row=[&](const char* text,Color ink) {
+                        const int x=screen_width/2-MeasureText(text,size)/2;
+                        DrawText(text,x+1,y+1,size,Fade(BLACK,.7F));DrawText(text,x,y,size,ink);y+=size+5;
+                    };
+                    row(people,Color{120,220,255,235});
+                    if(br_bots.feed()!=lan_news) {lan_news=br_bots.feed();lan_news_until=GetTime()+8;}
+                    if(GetTime()<lan_news_until) for(const auto& entry:lan_news) row(entry.c_str(),Color{235,215,180,255});
+                }
+#else
                 const char* people=TextFormat("LAN - %d PLAYERS",1+static_cast<int>(lan_play.remotes().size()));
                 DrawText(people,screen_width/2-MeasureText(people,18)/2,16,18,Color{120,220,255,235});
                 int line=0;
                 for(const auto& entry:br_bots.feed()) DrawText(entry.c_str(),screen_width/2-MeasureText(entry.c_str(),16)/2,40+20*line++,16,Color{235,215,180,255});
+#endif
             }
         }
         if (!creator_active) {

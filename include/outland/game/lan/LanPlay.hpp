@@ -29,6 +29,9 @@ struct Remote {
     int car{-1};                  // the car they are gliding (released when they stop driving)
     int fired{0};                 // shots heard since last asked (for the gunfire sound)
     std::uint8_t last_flags{0};
+#ifdef OUTLAND_LAN_ONLINE
+    std::string character, outfit;   // the look they picked: its body, and a texture swapped onto it
+#endif
 };
 
 class LanPlay {
@@ -42,6 +45,11 @@ public:
     // Smooth toward the latest states; bodies and cars follow.
     void update(float dt, characters::NpcSystem& npcs, const characters::CharacterRegistry* registry,
                 vehicles::VehicleSystem& cars, world::VerdaRegion& region);
+
+#ifdef OUTLAND_LAN_ONLINE
+    // What each of them wears (body, outfit), as `look` says: somebody who changed is drawn anew.
+    void dress(const std::function<std::pair<std::string, std::string>(std::uint8_t)>& look, characters::NpcSystem& npcs);
+#endif
 
     [[nodiscard]] static bool is_remote_body(int bot) { return bot >= body_base && bot < body_base + net::max_players; }
     [[nodiscard]] static std::uint8_t slot_of(int bot) { return static_cast<std::uint8_t>(bot - body_base); }

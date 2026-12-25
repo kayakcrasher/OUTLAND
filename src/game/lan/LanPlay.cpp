@@ -35,7 +35,7 @@ Remote* LanPlay::find(std::uint8_t slot) {
 void LanPlay::received(std::uint8_t slot, const std::string& name, const net::PlayerState& state, double now) {
     Remote* r = find(slot);
     if (!r) {remotes_.push_back({}); r = &remotes_.back(); r->slot = slot;}
-    if (r->known && state.time < r->state.time && r->state.time - state.time < 30) return; // late, out of order
+    if (r->known && state.time < r->state.time && r->state.time - state.time < (net::online ? 2 : 30)) return; // late, out of order
     if (state.flags & net::StateFiring) ++r->fired;   // shots in the 1/20 s before this state
     r->last_flags = state.flags;
     r->name = name;
@@ -52,6 +52,18 @@ void LanPlay::remove(std::uint8_t slot, characters::NpcSystem& npcs, vehicles::V
     }
     std::erase_if(remotes_, [&](const Remote& r) { return r.slot == slot; });
 }
+
+#ifdef OUTLAND_LAN_ONLINE
+void LanPlay::dress(const std::function<std::pair<std::string, std::string>(std::uint8_t)>& look, characters::NpcSystem& npcs) {
+    for (auto& r : remotes_) {
+        auto [character, outfit] = look(r.slot);
+        r.outfit = std::move(outfit);
+        if (character.empty() || character == r.character) continue;
+        r.character = std::move(character);
+        npcs.despawn_bot(body_base + r.slot);   // update() gives them the new body
+    }
+}
+#endif
 
 std::vector<std::pair<Vector3, std::uint8_t>> LanPlay::take_shots() {
     std::vector<std::pair<Vector3, std::uint8_t>> out;
@@ -99,6 +111,9 @@ void LanPlay::update(float dt, characters::NpcSystem& npcs, const characters::Ch
                 if (!definition) definition = registry->choose(characters::CharacterPool::Hostile, seed);
                 if (definition) character = definition->id;
             }
+#ifdef OUTLAND_LAN_ONLINE
+            if (registry && registry->find(r.character)) character = r.character;
+#endif
             npcs.spawn_bot(body, character, r.shown, r.shown_yaw);
         }
         const bool alive = (s.flags & net::StateAlive) != 0, driving = (s.flags & net::StateDriving) != 0;
