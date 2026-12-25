@@ -1,6 +1,6 @@
 # Verda garden houses
 
-Implemented behind `OUTLAND_GARDEN_HOUSES` (default OFF). When enabled, the 72 detached houses in Orienta Verda use new furnished models and lighter exteriors at a distance. The four county gang houses, Domo ĉe la Maro and rural houses retain their original models. No edits to the published map or existing GLBs.
+Implemented behind `OUTLAND_GARDEN_HOUSES`, switched ON by default at the maintainer's word (2026-12-25). When enabled, the 72 detached houses in Orienta Verda use new furnished models and lighter exteriors at a distance. The four county gang houses, Domo ĉe la Maro and rural houses retain their original models. No edits to the published map or existing GLBs.
 
 ## Models
 

@@ -1,6 +1,6 @@
 # La Levita • Verdan rolling stock
 
-Implemented for the moving trains in Explore and the other modes that draw the line. The switch `OUTLAND_LEVITA_DECO` defaults to OFF. The Creator catalogue, static train pieces, track layout and stations are unchanged.
+Implemented for the moving trains in Explore and the other modes that draw the line. The switch `OUTLAND_LEVITA_DECO` is ON by default, at the maintainer's word (2026-12-25). The Creator catalogue, static train pieces, track layout and stations are unchanged.
 
 ## Design
 

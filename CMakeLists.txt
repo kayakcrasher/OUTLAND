@@ -1038,7 +1038,7 @@ if(OUTLAND_KIT_BAKE)
 endif()
 
 # Orienta Verda: fitted homes on the original lots, lightweight exteriors at a distance.
-option(OUTLAND_GARDEN_HOUSES "Use the Verdan houses in the eastern suburbs" OFF)
+option(OUTLAND_GARDEN_HOUSES "Use the Verdan houses in the eastern suburbs" ON)
 if(OUTLAND_GARDEN_HOUSES)
     set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorMapIO.cpp
                  APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_GARDEN_HOUSES=1)
@@ -1070,7 +1070,7 @@ if(OUTLAND_STREET_FURNITURE)
 endif()
 
 # La Levita: Verdan rolling stock, with platform doors on the existing timetable.
-option(OUTLAND_LEVITA_DECO "Use Art Deco coaches on La Levita" OFF)
+option(OUTLAND_LEVITA_DECO "Use Art Deco coaches on La Levita" ON)
 if(OUTLAND_LEVITA_DECO)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LEVITA_DECO=1)
     if(OUTLAND_BUILD_TESTS)
