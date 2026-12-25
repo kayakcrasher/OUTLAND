@@ -97,3 +97,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Playability sweep: playing the current main on PC and logging new bugs (bug numbers via the script), fixing small ones only after posting
 
 **Files:** docs/BUGS.md (new entries), bug-reports/pics/
+
+### 2026-12-25 08:40 UTC: result
+
+Playability sweep 1 on claude/funny-allen-n353ah at 4f4dd24 (not on main). Method: scratch sweeps over the installed world for small props floating/buried, trees and props in lanes, things in front of purpose-marked doors, props inside buildings; then a walk round 7 towns. Most hits were false alarms (modular upper storeys, kerb faces, aprons, open fronts). Real: BUG-037 Lumkabo props sunk into the hill (fixed, coast test), BUG-039 a light in the mouth of every square path in 4 county towns (fixed, world kit test; moved away from the bus shelters after street_furniture_tests caught a shelter pushed 3.5 m), BUG-038 a fence inside the Metiejo shed (logged). 200/200 tests.
