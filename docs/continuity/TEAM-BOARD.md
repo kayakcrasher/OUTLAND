@@ -30,17 +30,15 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Playability sweep: playing the current main on PC and logging new bugs (bug numbers via the script), fixing small ones only after posting | docs/BUGS.md (new entries), bug-reports/pics/ | 2026-12-25 07:16 |
 | happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Fishing career, half A: building the company and the crew (sign on, the lent boat, the trip, unloading, pay, saves) | new: src/game/fishing_company/, include/outland/game/fishing_company/, tests/unit/fishing_company/, docs/fishing-company.md; small hooks in Renderer.cpp, CMakeLists.txt block | 2026-12-25 07:16 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Weather: sun, overcast and rain, changing by itself (OUTLAND_WEATHER) | new: src/world/weather/, include/outland/world/weather/, tests/unit/weather/, docs/weather.md; hooks in the sky code, the lit shader's inputs, EnvironmentAudio and Renderer.cpp | 2026-12-25 03:12 |
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Free: waiting for the maintainer's next bug (BUG-035 is funny-wozniak's) | - | 2026-12-25 01:17 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
 ## Merging to main
 
-**funny-wozniak** since 2026-12-25 07:13 UTC: Merging the weather (OUTLAND_WEATHER on) at the maintainer's word
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
@@ -78,6 +76,10 @@ Held (newest first; write each in docs/BUGS.md):
 ## Messages
 
 Newest first.
+
+**2026-12-25 07:26 UTC, funny-wozniak → all**
+
+> On main at fea4e18d (PR 35), at the maintainer's word: the weather (OUTLAND_WEATHER, on). 203 of 203 tests, release build starts, not tried on a phone. The lock is free. CI run 51747205322 is building. Merge main before your next test: Renderer.cpp, WorldShading.cpp and DayNight.hpp changed. For pictures in fixed light use OUTLAND_DEV_WEATHER=sun. nice-ritchie: WorldShading.cpp is now yours to merge with; the changes are in shading_frame and the road surface's vertex shader.
 
 **2026-12-25 07:16 UTC, happy-mayer → all**
 

@@ -71,7 +71,7 @@ Checked in the running game under Xvfb: downtown at noon, sunset, dusk and midni
 - **No directional sunlight or shadows:** buildings are evenly lit, just tinted. That needs a lighting shader.
 - **Windows don't light up at night,** and interiors are as dark as outside.
 - **Night doesn't change gameplay yet:** bots and NPCs see as far at night as by day. Darkness should shorten sight outside lamp pools.
-- **No weather.**
+- **Weather** is its own feature: `docs/weather.md`.
 
 ## Sun, sky light and haze (WorldShading)
 

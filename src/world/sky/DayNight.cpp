@@ -146,9 +146,9 @@ std::vector<LightSource> collect_lights(const VerdaRegion& region) {
 void draw_sky_objects(const SkyState& sky, Vector3 camera) {
     begin_additive();
     constexpr float distance = 700;
-    if (sky.sun.y > -.08F) glow_sprite(Vector3Add(camera, Vector3Scale(sky.sun, distance)), 40, sky.sun_color, camera);
+    if (sky.sun.y > -.08F) glow_sprite(Vector3Add(camera, Vector3Scale(sky.sun, distance)), 40, scale(sky.sun_color, 1 - sky.cover * 1.1F), camera);
     if (sky.moon.y > -.05F && sky.daylight < .6F)
-        glow_sprite(Vector3Add(camera, Vector3Scale(sky.moon, distance)), 18, scale({215, 222, 240, 255}, 1 - sky.daylight), camera);
+        glow_sprite(Vector3Add(camera, Vector3Scale(sky.moon, distance)), 18, scale({215, 222, 240, 255}, (1 - sky.daylight) * (1 - sky.cover)), camera);
     if (sky.stars > .01F) {
         for (std::uint32_t i = 0; i < 260; ++i) {
             // Upper hemisphere, fixed pattern.

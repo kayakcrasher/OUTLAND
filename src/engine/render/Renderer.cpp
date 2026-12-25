@@ -83,6 +83,11 @@
 #include "outland/world/insulo/Insulo.hpp"
 #endif
 #include "outland/engine/render/Renderer.hpp"
+#ifdef OUTLAND_WEATHER
+#include "outland/engine/audio/RainAudio.hpp"
+#include "outland/world/weather/Rainfall.hpp"
+#include "outland/world/weather/Weather.hpp"
+#endif
 #include "outland/engine/audio/EnvironmentAudio.hpp"
 #include "outland/game/combat/CombatRenderer.hpp"
 #include "outland/game/combat/CombatFeedback.hpp"
@@ -2249,6 +2254,12 @@ void Renderer::run() {
         return DirectoryExists(packaged.c_str()) ? packaged : std::string(local);
     };
     audio::EnvironmentAudio environment_audio(audio_directory("assets/audio/environment"));
+#ifdef OUTLAND_WEATHER
+    // Sun, overcast and rain (docs/weather.md): from the island's clock, different every session.
+    audio::RainAudio rain_audio(audio_directory("assets/weather"));
+    world::weather::Rainfall rainfall;
+    std::uint64_t weather_seed=0;
+#endif
     // Gunfire you hear: your own reports, everyone else's placed in the world, grenade blasts,
     // reloads, rounds going past, hits, pickups, the zone and your heart when you are hurt.
     audio::GunAudio gun_audio(audio_directory("assets/audio/weapons"),audio_directory("assets/audio/environment"));
@@ -3293,6 +3304,9 @@ void Renderer::run() {
             creator_touch_ui.update(creator_controller, screen_width, screen_height, true);
 #endif
             environment_audio.update(player.position, player.grounded, false, verda_region);
+#ifdef OUTLAND_WEATHER
+            rain_audio.update(1,0,0,0);
+#endif
             game::GameMode selected=game::GameMode::Home;
             lan.poll(GetTime());
             std::optional<net::Start> lan_start;
@@ -3595,6 +3609,9 @@ void Renderer::run() {
                         island_life.move_in(player_builds.building(piece),piece.residents,static_cast<std::uint64_t>(piece.serial)*7919U);
                     island_life.bind_vehicles(&vehicles,&verda_region); // residents drive the island's cars
                     island_life.reset(npcs,game::life::WorldClock::at(0,9,30));
+#ifdef OUTLAND_WEATHER
+                    weather_seed=session_seed;rainfall.clear();
+#endif
                     // Linio 1: the island buses, each with a driver.
                     if(bus_line.build(verda_region,vehicles,&character_registry,++bus_seed)) bus_line.start(verda_region,vehicles);
 #ifdef OUTLAND_REPAIRS
@@ -11957,6 +11974,32 @@ void Renderer::run() {
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
         auto sky=world::sky::sky_at(hour);
+#ifdef OUTLAND_WEATHER
+        // (Explore only: a Battle Royale match keeps its even light.)
+        {
+            namespace weather=world::weather;
+            weather::State now;
+            if(game_mode==game::GameMode::Explore && !island_life.empty())
+                now=weather::at(island_life.clock().minutes,weather_seed,game::life::WorldClock::at(0,9,30).minutes);
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_WEATHER=sun|overcast|rain: that and nothing else. A number: that session's weather.
+            if(const char* forced=std::getenv("OUTLAND_DEV_WEATHER")) {
+                if(const int seed=std::atoi(forced);seed>0) weather_seed=static_cast<std::uint64_t>(seed);
+                for(const auto kind:{weather::Kind::Sun,weather::Kind::Overcast,weather::Kind::Rain})
+                    if(std::string_view(forced)==weather::name(kind)) now=weather::settled(kind);
+            }
+#endif
+            if(static weather::Kind last=weather::Kind::Sun;now.kind!=last) {last=now.kind;TraceLog(LOG_INFO,"OUTLAND weather: %s",weather::name(last));}
+            sky=weather::under(sky,now);
+            const bool still=pause_menu.is_open() && !lan_match;
+            if(!still) rainfall.update(dt,sky.rain,camera.position,[&](float x,float z) {
+                constexpr float above=400;
+                return std::max(world::physics::WorldCollision::ground_height({x,above,z},above,verda_region),world::layout::sea_level);
+            },settings.graphics==game::GameSettings::Graphics::Fast ? 6 : 10);
+            const bool enclosed=(vehicles.driver() && !boat_fish) || riding_now || bus_ride>=0;
+            rain_audio.update(GetFrameTime(),still ? 0 : sky.rain,std::max(rainfall.sheltered(),enclosed ? .6F : 0.0F),environment_audio.muted() ? 0 : environment_audio.volume());
+        }
+#endif
         // Indoors at the bank, the police headquarters, Kristala Turo and the truck depot the lights are on after dark.
         float indoors=0;
 #ifdef OUTLAND_SKYLINE
@@ -13782,6 +13825,9 @@ void Renderer::run() {
 #endif
 #ifdef OUTLAND_BANKA
         if(game_mode==game::GameMode::Explore) city_bank.light_sign(camera.position,sky.lamps);
+#endif
+#ifdef OUTLAND_WEATHER
+        rainfall.draw(camera,sky,settings.graphics==game::GameSettings::Graphics::Fast,vehicles.driver() || riding_now || bus_ride>=0 ? 2.6F : 0);
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
         world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));

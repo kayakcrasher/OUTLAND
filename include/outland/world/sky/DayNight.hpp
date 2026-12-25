@@ -19,6 +19,7 @@ struct SkyState {
     float stars{0};                // 0 .. 1
     Vector3 sun{0, 1, 0}, moon{0, -1, 0}; // unit directions toward them
     Color sun_color{WHITE};
+    float cover{0}, rain{0}, wet{0};      // the weather's (world::weather::under): 0 on a clear day
 };
 
 // Pure function of the hour (0..24, wraps). Continuous: no visible jumps from minute to minute.

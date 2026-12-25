@@ -89,3 +89,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Free: waiting for the maintainer's next bug (BUG-035 is funny-wozniak's)
 
 **Files:** -
+
+### 2026-12-25 07:16 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Playability sweep: playing the current main on PC and logging new bugs (bug numbers via the script), fixing small ones only after posting
+
+**Files:** docs/BUGS.md (new entries), bug-reports/pics/

@@ -85,3 +85,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 ### 2026-12-25 03:55 UTC: result
 
 Weather (OUTLAND_WEATHER, OFF by default) finished on claude/funny-wozniak-q3e1ee at 315a0650, not on main: waiting for the maintainer's word. ctest with it on: 100% tests passed, 0 tests failed out of 203. Release build builds and starts with it on and off (before the sound file moved folder). Played on a PC. Not tried on a phone; nobody has heard the rain sound.
+
+### 2026-12-25 07:26 UTC: result
+
+Weather merged to main at fea4e18d (PR 35), on, at the maintainer's word; rain is one spell in five. 203 of 203 tests; release build starts. CI run 51747205322 is running. Not tried on a phone.
