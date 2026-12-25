@@ -778,6 +778,20 @@ if(OUTLAND_REPAIRS)
     endif()
 endif()
 
+# Sun, overcast and rain, changing by the island's clock (docs/weather.md).
+option(OUTLAND_WEATHER "The weather changes: sun, overcast and rain" OFF)
+if(OUTLAND_WEATHER)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_WEATHER=1)
+    target_sources(outland_render PRIVATE src/world/weather/Weather.cpp src/world/weather/Rainfall.cpp src/engine/audio/RainAudio.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_weather_tests tests/unit/weather/test_weather.cpp)
+        target_link_libraries(outland_weather_tests PRIVATE outland_render)
+        target_compile_options(outland_weather_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_weather_tests COMMAND outland_weather_tests)
+        set_tests_properties(outland_weather_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Jumps, and no walls in empty air (docs/airtime-handoff.md).
 option(OUTLAND_AIRTIME "Cars fly off crests; nothing solid stands above, below or beside what is drawn" ON)
 if(OUTLAND_AIRTIME)
