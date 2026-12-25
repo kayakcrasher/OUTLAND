@@ -137,3 +137,39 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Reviewed Codex's garden-houses and levita swaps (206/206 with both on); waiting for the maintainer's word to merge and switch them on
 
 **Files:** -
+
+### 2026-12-25 16:45 UTC: result
+
+Codex's garden-houses and levita merged to main and switched on at 1bf35b3 (PR 37), at the maintainer's word: 206/206, release builds, CI 51815415060 green, APK built. Before/after: houses 398,880 -> 160,570 tris near (47,170 far), same draws; train 74 tris/7 draws -> 1,304/5 per near car. Survey for more house swaps posted to Codex: trailers (60 homes, 2,345 draws), North Quarter three-flats and walk-ups (79, 1,373 draws), bungalows (25), Main Street rows (199, 2,336 draws).
+
+### 2026-12-25 16:45 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Free: swaps on main and APK built; waiting for the maintainer's next task
+
+**Files:** -
+
+### 2026-12-25 16:52 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Trailer homes swap (our own optimised models for trailer_01..06), then a log of every non-OUTLAND asset still in use
+
+**Files:** new: assets/trailer-homes/, tools/trailer_homes.py, src/world/trailer-homes/ or a header, tests; docs/asset-replacement.md; small guarded hooks (drawn_model_path, MeshCollisionLibrary::get)
+
+### 2026-12-25 16:55 UTC: result
+
+Asset replacement backlog written (2dd0827): trailers turned out already replaced (Codex, OUTLAND_HOMESTEAD). Inventory of the built island after swaps: 10,301 placements of 325 models; third-party left: urban 1,762 placements, shacks 922, plus small sets; ours-but-heavy listed. Next item to build waits for the maintainer.
+
+### 2026-12-25 16:58 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Fences: our own one-primitive replacements for the chain-link fence (shacks) and the urban pack's metal, picket and low wooden fences (backlog items 1-2 of docs/asset-replacement.md)
+
+**Files:** new: tools/verda_fences.py, assets/fences/, include/outland/world/fences/, tests/unit/fences/, docs/fences-handoff.md; guarded hooks in drawn_model_path (Renderer.cpp) and MeshCollisionLibrary::get; CMakeLists.txt
+
+### 2026-12-25 17:27 UTC: result
+
+Fences done on claude/funny-allen-n353ah at 252314e (not on main): our own chain-link, railing, pickets and low wooden fences (OUTLAND_FENCES, ON), 7 models, one draw each; island fences 2,313 -> 1,391 draws, tris 84,700 -> 161,644. 207/207, release links, collision audit 0 mismatches, seen in game. docs/fences-handoff.md; backlog updated.
