@@ -97,6 +97,28 @@ commit hash.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
 - **Status:** open
 
+### BUG-041 — LAN: whoever loads slowest is dropped from the match, and can't come back
+- **Reported:** 2026-12-25 (Claude, measuring LAN play for the maintainer)
+- **Version:** `main` at 544a767d
+- **Platform:** PC / Android (LAN)
+- **Severity:** major (an 8-player evening would likely lose somebody at the start)
+- **What happens:** A game can't answer the network while the world loads, and a player silent for 8 seconds is dropped.
+  With three real games on one PC, the slowest was dropped each time. Joining a running match is refused.
+- **Expected:** Everyone who was in the lobby plays, however slow their phone.
+- **Notes:** Fixed behind `OUTLAND_LAN_ONLINE` (docs/lan-play.md), which is off by default. Still there with it off.
+- **Status:** fixed with the option on; waiting for the maintainer to switch it on
+
+### BUG-042 — LAN Explore: a friend's own car can show as another car, or not at all
+- **Reported:** 2026-12-25 (Claude, from reading the code; not seen in play)
+- **Version:** `main` at 544a767d
+- **Platform:** PC / Android (LAN)
+- **Severity:** major in LAN Explore
+- **What happens:** A driver's car is sent as its place in the game's list of vehicles. Bought cars, company boats and
+  other spawned vehicles make that list differ from game to game, so the number can mean another car.
+- **Expected:** Everyone sees the car that is really being driven.
+- **Notes:** Planned for stage 2 of the shared island (one set of cars for all).
+- **Status:** open
+
 ## Fixed
 
 ### BUG-040 — Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed

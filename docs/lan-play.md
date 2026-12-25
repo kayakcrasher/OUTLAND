@@ -74,3 +74,55 @@ The code is in `src/net` and `src/game/lan`.
 - Dev builds can drive the lobby unattended:
   - `OUTLAND_DEV_LAN=host` (or `host:explore`, `host:zombie`) hosts and starts once `OUTLAND_DEV_LAN_PLAYERS` (default 2) people are in.
   - `OUTLAND_DEV_LAN=join` joins the first game found.
+
+## The shared island (`OUTLAND_LAN_ONLINE`, off by default)
+
+Stage 1 of the maintainer's "GTA Online, but over LAN" (2026-12-25). With the option **off**, everything above is
+unchanged. With it **on**, both sides need this version (protocol 5: older games don't see it, nor it them), and:
+
+**What players see**
+
+- **Sixteen people** instead of eight. The lobby lists them in two columns.
+- **A character for LAN play.** The first LAN PLAY asks who you are (name and look). That character has its own money,
+  bag, clothes, career, cars and buildings: `profiles/online.loot` and the files beside it. LAN Explore never opens or
+  writes a campaign slot, and erasing one leaves the other alone. Everyone sees everyone in the look they picked or
+  bought. (Before this, LAN Explore used the campaign slot last played.)
+- **Everyone starts in a town of their own** (`game::lan::start_for`): the six main towns first, shuffled each game,
+  then the villages and hamlets. `Starts.hpp` has the rules.
+- **Join or come back at any time** in Explore. The games list says `- JOIN`. Latecomers get the island's hour, and
+  what has been taken or put down so far. A LAN Battle Royale can't be joined halfway, but somebody whose Wi-Fi
+  dropped gets back into theirs.
+- **Nobody is dropped for loading slowly** (BUG-041). A dropped connection mends itself: same person, same place.
+  Start the app again and you are back in the same start town.
+- **One clock**, the host's. Sleeping moves the island's hour only for the host.
+- Coming round after dying keeps the hour, and what others took stays taken.
+- Loot lying about belongs to the running game, not to a save: things put down on the ground are gone when the game ends.
+
+**How it works** (`src/net/LanOnline.cpp`, `src/net/SureLink.cpp`)
+
+- **What must arrive, does:** hits, deaths, loot, grenades, the feed and changes of clothes are numbered, sent again
+  until received, and handed over once and in order (`SureLink`). The start and the roster are repeated each second.
+- **Positions travel in bundles:** the host sends each game one datagram with everybody in it, 20 times a second. For
+  sixteen people that is about 330 datagrams a second from the host, where one datagram per position would be 4,800.
+- **Patience:** a game says when it is loading. Silence is allowed for 120 s while loading, 45 s in the lobby and 15 s
+  in play. A game that was itself away doesn't count that against the others. After 5 s without the host a client
+  shows `WAITING FOR THE HOST` and keeps asking to be let back in, for 120 s.
+- **Knowing people again:** the character file holds a random number (`KEY`), sent to the host only, that gets them
+  their old slot. If two games turn up with one number (a copied save), the second is treated as somebody else.
+- **Loot so far** is `game::lan::SharedLoot`, kept by every game and told to latecomers by the host.
+
+**Not done yet (stages 2 to 4)**
+
+- Cars are still matched by their place in each game's own list (BUG-042), and each game has its own traffic, parked
+  cars, residents, police and La Mafio.
+- Friends show on the map and compass only when the host picks ONE SQUAD or TWO TEAMS (which also stops people on one
+  side hurting each other).
+- No riding in a friend's car, no giving money, no shared jobs.
+- If the host leaves, everyone else carries on alone.
+- Not tried on real phones or a real Wi-Fi.
+
+**Testing it**
+
+- `outland_lan_online_tests`: sixteen on a network that loses a fifth of all packets, slow loading, sleeping phones,
+  joining late, coming back, copied saves, and the character's own files. `outland_lan_starts_tests`: the start towns.
+- Dev builds: `OUTLAND_DEV_LAN=host:explore` and `join` work as above, `join` also into a running game.
