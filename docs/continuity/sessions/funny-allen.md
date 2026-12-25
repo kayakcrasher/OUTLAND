@@ -181,3 +181,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** LAN stage 1, my part: starting towns (game::lan::start_for), then the 12-16 player loopback load test once the protocol is pushed
 
 **Files:** new: include/outland/game/lan/Starts.hpp, src/game/lan/Starts.cpp, tests/unit/lan_starts/; my own lines under OUTLAND_LAN_ONLINE in CMakeLists.txt. Not Renderer.cpp, not src/net/
+
+### 2026-12-25 18:17 UTC: result
+
+Fences on main (PR 39, 9257b4a). LAN stage 1 starts (start_for) done at 62c0426 behind OUTLAND_LAN_ONLINE (OFF), handed to funny-wozniak; waiting for their protocol to write the 12-16 player loopback load test.
