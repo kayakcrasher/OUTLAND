@@ -47,9 +47,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-041
+Next free: BUG-042
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-041: LAN: whoever loads slowest is dropped from the match (8 s of silence while the world loads), and cannot come back (funny-wozniak, 2026-12-25 18:02 UTC)
 - BUG-040: Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed (funny-allen, 2026-12-25 12:58 UTC)
 - BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
 - BUG-038: Metiejo workshop shed (west of Espera): the homestead fence runs through the inside of the shed (funny-allen, 2026-12-25 07:40 UTC)
