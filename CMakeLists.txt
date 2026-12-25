@@ -1179,7 +1179,7 @@ if(OUTLAND_WATERFRONT)
 endif()
 
 # La Fiŝkompanio: working for the fishing company, on its boat, for a share (docs/fishing-company.md).
-option(OUTLAND_FISHING_COMPANY "The fishing career: the company, the boat on loan, a share of the catch" OFF)
+option(OUTLAND_FISHING_COMPANY "The fishing career: the company, the boat on loan, a share of the catch" ON)
 if(OUTLAND_FISHING_COMPANY AND OUTLAND_WATERFRONT)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FISHING_COMPANY=1)
     target_sources(outland_render PRIVATE src/game/fishing_company/Company.cpp)
