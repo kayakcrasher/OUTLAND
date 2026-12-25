@@ -123,3 +123,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Merging to main: fishing half B (yards, nets, on) and funny-allen's sweeps 1 and 2
 
 **Files:** CMakeLists.txt defaults, docs/nets.md, docs/fish-yards.md; merge of claude/funny-allen-n353ah
+
+### 2026-12-25 15:13 UTC: result
+
+PR 36 merged, main at 4fbec312: the fishing yards and nets, both on, and funny-allen's sweeps 1 and 2 (ff1e2037). 207 of 207 tests on the two together, release build starts. Not tried on a phone. CI is building.
