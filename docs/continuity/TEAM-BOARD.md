@@ -37,7 +37,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-wozniak** since 2026-12-25 15:06 UTC: Merging half B (yards and nets, switched on) together with funny-allen's sweeps (ff1e2037), at the maintainer's word
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
