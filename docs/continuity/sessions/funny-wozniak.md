@@ -67,3 +67,7 @@ BUG-035 fixed on claude/funny-wozniak-q3e1ee (504f2694), not on main: waiting fo
 ### 2026-12-25 01:17 UTC: result
 
 BUG-035 merged to main at e8775125 (PR 34), at the maintainer's word. 202 of 202 tests; release build starts. CI run 51700481121 is running.
+
+### 2026-12-25 01:33 UTC: result
+
+CI run 51700481121 (main at e8775125, BUG-035): Android, Windows, Windows Dev and web all passed. Not tried on a phone.
