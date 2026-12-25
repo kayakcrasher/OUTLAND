@@ -37,7 +37,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-wozniak** since 2026-12-25 17:54 UTC: Merging BUG-038 and BUG-040 (30f769be), at the maintainer's word
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
