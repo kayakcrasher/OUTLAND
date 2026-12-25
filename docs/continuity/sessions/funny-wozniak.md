@@ -81,3 +81,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Weather: sun, overcast and rain, changing by itself (OUTLAND_WEATHER)
 
 **Files:** new: src/world/weather/, include/outland/world/weather/, tests/unit/weather/, docs/weather.md; hooks in the sky code, the lit shader's inputs, EnvironmentAudio and Renderer.cpp
+
+### 2026-12-25 03:55 UTC: result
+
+Weather (OUTLAND_WEATHER, OFF by default) finished on claude/funny-wozniak-q3e1ee at 315a0650, not on main: waiting for the maintainer's word. ctest with it on: 100% tests passed, 0 tests failed out of 203. Release build builds and starts with it on and off (before the sound file moved folder). Played on a PC. Not tried on a phone; nobody has heard the rain sound.
