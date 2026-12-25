@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-036
+Next free: BUG-037
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-036: Release builds with tests on (OUTLAND_DEV_TOOLS=OFF, OUTLAND_BUILD_TESTS=ON) stop at tests/unit/lone-farm/test_farm.cpp (nice-ritchie, 2026-12-25 02:07 UTC)
 - BUG-035: Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull (funny-wozniak, 2026-12-24 22:20 UTC)
 - BUG-034: Fajrejo: the dirt road and the shop's paving flicker into each other where they meet (happy-mayer, 2026-12-24 21:20 UTC)
 - BUG-033: First mission: after wrecking the pickup nothing shows the way back to the skipper (happy-mayer, 2026-12-24 21:12 UTC)
