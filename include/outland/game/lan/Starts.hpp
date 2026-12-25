@@ -1,5 +1,5 @@
 #pragma once
-// Where each player starts a LAN match on the shared island (LAN stage 1, docs/lan-play.md): every slot in a
+// Where each player starts a LAN match on the shared island (LAN stage 1, docs/lan-play.md; 12 players for now): every slot in a
 // different town while towns last - the six main towns first (shuffled by the match's seed), then the villages
 // and hamlets - on open public ground: not in a building or shop, not on a road, not in the water, not on a
 // ranch, and never within 8 m of another player's start.
