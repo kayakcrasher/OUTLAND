@@ -973,6 +973,13 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# LAN stage 1 (LAN for 8 or more, each player starting in a different town): funny-wozniak owns the switch's
+# networking (src/net/, LanPlay, the Renderer hooks); funny-allen's part is where each player starts.
+option(OUTLAND_LAN_ONLINE "LAN for 8 or more, each player starting in a different town" OFF)
+if(OUTLAND_LAN_ONLINE)
+    target_sources(outland_render PRIVATE src/game/lan/Starts.cpp)
+endif()
+
 # OUTLAND's own fences in place of the downloaded chain-link, metal, picket and low wooden fences: one draw
 # each (docs/fences-handoff.md, tools/verda_fences.py).
 option(OUTLAND_FENCES "Our own fences in place of the downloaded ones" ON)
@@ -1649,6 +1656,20 @@ if(OUTLAND_BUILD_TESTS)
             endif()
         endif()
     endforeach()
+    # LAN stage 1, funny-allen's part: the starts' test (the source is added further down, outside the tests).
+    if(OUTLAND_LAN_ONLINE)
+        add_executable(outland_lan_starts_tests tests/unit/lan_starts/test_starts.cpp)
+        target_link_libraries(outland_lan_starts_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_starts_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_lan_starts_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_include_directories(outland_lan_starts_tests PRIVATE tests)
+        foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+            if(OUTLAND_${pass})
+                target_compile_definitions(outland_lan_starts_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+        endforeach()
+        add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
+    endif()
     add_executable(outland_callout_tests tests/integration/law/test_callouts.cpp)
     target_link_libraries(outland_callout_tests PRIVATE outland_render)
     target_compile_options(outland_callout_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
