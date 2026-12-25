@@ -16,6 +16,12 @@
 #ifdef OUTLAND_LONE_FARM
 #include "outland/world/lone_farm/Farm.hpp"
 #endif
+#ifdef OUTLAND_FISH_YARDS
+#include "outland/world/fish_yards/FishYards.hpp"
+#endif
+#ifdef OUTLAND_NETS
+#include "outland/game/nets/NetsDraw.hpp"
+#endif
 #ifdef OUTLAND_CROPS
 #include "outland/world/crops/Crops.hpp"
 #endif
@@ -942,6 +948,12 @@ void Renderer::run() {
 #ifdef OUTLAND_LONE_FARM
         if (loaded) TraceLog(LOG_INFO,"Lone Farm: %d pieces",world::lone_farm::install(verda_region));
 #endif
+#ifdef OUTLAND_FISH_YARDS
+        if (loaded) {
+            const auto yard=world::fish_yards::install(verda_region);
+            TraceLog(yard.missing ? LOG_WARNING : LOG_INFO,"Fish yards: %d models, %d missing",yard.models,yard.missing);
+        }
+#endif
 #ifdef OUTLAND_PAVEMENTS
         if (loaded) {
             const auto mended=world::pavements::install(verda_region);
@@ -1172,6 +1184,22 @@ void Renderer::run() {
     // Fishing from a boat (docs/fishing.md): stopped out at sea, USE takes the rod out; the player
     // stands at her rail (on the side the cast goes) and is still her skipper.
     bool boat_fish=false;
+#ifdef OUTLAND_NETS
+    // The nets (docs/nets.md): the shoals round the boat, the net being hauled (boat_fish is on with it:
+    // the same place at the rail, the same boat lying still), the skill and where it is kept.
+    game::nets::Shoals shoals;
+    game::nets::Netting netting;
+    game::nets::Skill net_skill;
+    std::string net_path;
+    int net_saved=0,net_unsaved=0,net_level_up=0;
+    float net_level_shown=0,net_gain_shown=0;
+    std::string net_gain;
+    Vector3 net_rail{},net_out{};
+    std::mt19937 net_rng{std::random_device{}()};
+    const auto hauling=[&]{return netting.active();};
+#else
+    const auto hauling=[]{return false;};
+#endif
     // The fishing rod in hands: a slot in the weapon cycle (the guns, then the rod, then empty hands)
     // once there is a rod in the bag. On foot it fishes wherever you face; on your boat, once she's
     // stopped clear of the land. (BUG-019: it used to come out only with USE at a quay's edge.)
@@ -3967,6 +3995,18 @@ void Renderer::run() {
                         fisher_saved=fisher.serialise();fisher.boat().vehicle=afloat;
                     }
 #endif
+#ifdef OUTLAND_NETS
+                    net_skill={};net_path=career_path+".nets";net_level_shown=net_gain_shown=0;shoals.clear();
+                    if(FileExists(net_path.c_str())) if(char* text=LoadFileText(net_path.c_str())) {
+                        if(!net_skill.parse(text)) TraceLog(LOG_WARNING,"Nets: unreadable %s",net_path.c_str());
+                        UnloadFileText(text);
+                    }
+                    net_saved=net_skill.xp;
+#ifdef OUTLAND_DEV_TOOLS
+                    // OUTLAND_DEV_NETS=level: start at this Fishing level.
+                    if(const char* dev=std::getenv("OUTLAND_DEV_NETS");dev && *dev) net_skill.xp=game::nets::xp_for(std::atoi(dev));
+#endif
+#endif
                     if(career.state().gang>=static_cast<int>(game::mafia::gangs.size())) career=game::career::Career{};
 #ifdef OUTLAND_DEV_TOOLS
                     // OUTLAND_DEV_CAREER=gang:N[:respect], police or trucker: start this session in a gang, on the force or in the brotherhood.
@@ -4915,8 +4955,8 @@ void Renderer::run() {
                 const bool officer=!car && career.serving() && game_mode==game::GameMode::Explore;
                 input_system.set_officer(officer);touch_hud.set_officer(officer);
                 const bool aboard=wheel && vehicles.boat(wheel->id);
-                input_system.set_boat_fishing(aboard && boat_fish);
-                touch_hud.set_boat(aboard,boat_fish);
+                input_system.set_boat_fishing(aboard && boat_fish && !hauling());
+                touch_hud.set_boat(aboard,boat_fish && !hauling());
                 const bool rod_on_foot=rod_in_hands && !car;
                 input_system.set_rod(rod_on_foot);touch_hud.set_rod(rod_on_foot);
                 const bool usable=use_available || (shore_cast && !rod_in_hands) || boat_fish;   // (the rod in hand is put away with GUN, not USE)
@@ -5107,6 +5147,20 @@ void Renderer::run() {
         int store_mannequin=-1;
         bool at_store_counter=false;
         store_prompt.clear();
+#ifdef OUTLAND_NETS
+        // At the helm: what stopping here is good for.
+        const game::nets::Shoal* net_here=nullptr;
+        if(const auto* helm=vehicles.driver();helm && !net_path.empty() && vehicles.boat(helm->id) && player_health.alive() && !(boat_fish && !hauling())) {
+            net_here=shoals.near(helm->position);
+            // (Lying where USE steps ashore, it does that.)
+            if(Vector3 shore{};net_here && !hauling() && std::abs(helm->speed)<1.5F && vehicles.landing(verda_region,shore)) net_here=nullptr;
+            const std::string key=touch_ui ? "USE - " : "E - ";
+            if(hauling()) store_prompt=key+"Take the net in";
+            else if(net_here && game::nets::needs(net_here->water)>net_skill.level())
+                store_prompt=TextFormat("A shoal of the %s: that takes Fishing level %d, you are %d",game::fishing::water_name(net_here->water),game::nets::needs(net_here->water),net_skill.level());
+            else if(net_here) store_prompt=std::abs(helm->speed)<1.5F ? key+"Shoot the net" : std::string("A shoal! Stop here to net it");
+        }
+#endif
         // STORE ROBBERY: at the job's counter with a gun out, USE takes the till.
         if(career.job().kind==game::career::JobKind::RobStore && !career.job().taken && !vehicles.driver() && player_health.alive() && weapons.available()) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
@@ -7755,6 +7809,26 @@ void Renderer::run() {
                 const auto* boat=vehicles.asset(verda_region,vehicles.driver()->id);
                 const auto* boat_def=boat ? vehicles.definition(*boat) : nullptr;
                 if(GetTime()-entered_at<.75) {}
+#ifdef OUTLAND_NETS
+                else if(hauling()) {
+                    netting.stop();boat_fish=false;
+                    interaction_message="The net's aboard - back at the helm";interaction_remaining=2;
+                }
+                // Stopped by a shoal: one tap, and the net is out until the fish move on or she's full.
+                else if(net_here && !boat_fish && boat_def && boat_def->boat() && std::abs(vehicles.driver()->speed)<1.5F && !vehicles.landing(verda_region,shore)) {
+                    const int need=game::nets::needs(net_here->water);
+                    if(need>net_skill.level()) interaction_message=TextFormat("You need Fishing level %d for the %s - you are level %d",need,game::fishing::water_name(net_here->water),net_skill.level());
+                    else if(hold_used(hold_key(boat->id))>=hold_room_of(boat->id)) interaction_message="Her hold is full - sell what's in it first";
+                    else {
+                        boat_fish=true;rod_in_hands=false;fishing.stop();weapons.holster();
+                        netting.start(*net_here);
+                        fish_yaw=std::atan2(net_here->at.x-boat->position.x,net_here->at.z-boat->position.z);
+                        interaction_message="Net out! You haul by yourself now - the hold fills as you go";
+                        TraceLog(LOG_INFO,"OUTLAND nets: out in the %s, level %d",game::fishing::water_name(net_here->water),net_skill.level());
+                    }
+                    interaction_remaining=4;
+                }
+#endif
                 // Fishing from her: USE puts the rod away (you're back at the helm).
                 else if(boat_fish) {
                     boat_fish=false;fishing.stop();rod_in_hands=false;
@@ -8233,11 +8307,11 @@ void Renderer::run() {
                 const auto* a=car ? vehicles.asset(verda_region,car->id) : nullptr;
                 const auto* d=a ? vehicles.definition(*a) : nullptr;
                 namespace F=game::fishing;
-                if(!d || !d->boat() || !fishing.active() || !player_health.alive() || loot_session.inventory().count("fishing_rod")<=0) {
+                if(!d || !d->boat() || !player_health.alive() || (!hauling() && (!fishing.active() || loot_session.inventory().count("fishing_rod")<=0))) {
                     boat_fish=false;fishing.stop();
                 } else if(take_helm) {
                     boat_fish=false;fishing.stop();rod_in_hands=false;
-                    interaction_message="Rod away - under way";interaction_remaining=2;
+                    interaction_message=hauling() ? "The net's aboard - under way" : "Rod away - under way";interaction_remaining=2;
                 } else if(controls.jump) {
                     boat_fish=false;fishing.stop();rod_in_hands=false;
                     Vector3 out{};
@@ -8246,6 +8320,7 @@ void Renderer::run() {
                         interaction_message="Over the side";interaction_remaining=2;
                     }
                 } else {
+                    // (The net stays on the side it was shot.)
                     if(fishing.stage()==F::Stage::Ready || fishing.stage()==F::Stage::Winding) {
                         const Vector3 look=Vector3Subtract(camera.target,camera.position);
                         if(std::hypot(look.x,look.z)>.01F) fish_yaw=std::atan2(look.x,look.z);
@@ -8262,8 +8337,71 @@ void Renderer::run() {
                     boat_fish_at={a->position.x+right.x*lx+fore.x*lz,seat.y-drop+1.0F,a->position.z+right.z*lx+fore.z*lz};
                     player.position=boat_fish_at;
                     player.vertical_velocity=0;
+#ifdef OUTLAND_NETS
+                    if(hauling()) {
+                        const float beam=d->length>8 ? 2.0F : d->width*.5F;
+                        net_out={right.x*side,0,right.z*side};
+                        net_rail={a->position.x+net_out.x*beam+fore.x*lz,seat.y-drop+.75F,a->position.z+net_out.z*beam+fore.z*lz};
+                        fish_yaw=std::atan2(net_out.x,net_out.z);
+                        const std::string hold=hold_key(a->id);
+                        const int hour=static_cast<int>(island_life.empty() ? 12.0F : island_life.clock().hour());
+                        const auto event=netting.update(dt,shoals,net_skill.level(),hour,hold_room_of(a->id)-hold_used(hold),net_rng);
+                        if(event==game::nets::Event::Caught) {
+                            const auto& haul=netting.last();
+                            const int before=net_skill.level();
+                            net_gain.clear();
+                            for(int n=0;n<haul.count;++n) {
+                                const auto& fish=haul.fish[static_cast<std::size_t>(n)];
+                                fish_holds[hold].push_back({fish.species,fish.kg});
+                                const bool best=fish_journal.record(fish);
+                                net_gain+=(n ? " + " : "")+std::string(F::info(fish.species).name)+(fish.kg<1 ? TextFormat(" %d g",static_cast<int>(std::lround(fish.kg*1000))) : TextFormat(" %.1f kg",fish.kg))+(best ? "!" : "");
+                            }
+                            net_skill.xp+=haul.xp;
+                            net_gain+=TextFormat("   +%d XP",haul.xp);net_gain_shown=2.6F;
+                            haptics.hit_given(false);
+                            if(++net_unsaved>=5) {loot_session.changed();net_unsaved=0;}
+                            if(const int now=net_skill.level();now>before) {
+                                net_level_up=now;net_level_shown=6;
+                                haptics.hit_taken(8);
+                                TraceLog(LOG_INFO,"OUTLAND nets: level %d",now);
+                            }
+                        } else if(event==game::nets::Event::Moved) {
+                            boat_fish=false;
+                            interaction_message="The fish have moved on - look for the birds";interaction_remaining=5;
+                        } else if(event==game::nets::Event::Full) {
+                            boat_fish=false;
+                            interaction_message="Her hold is full - take her in and sell the catch";interaction_remaining=6;
+                        }
+                    }
+#endif
                 }
             }
+#ifdef OUTLAND_NETS
+            if(!boat_fish && hauling()) netting.stop();
+            if(net_unsaved>0 && !hauling()) {loot_session.changed();net_unsaved=0;}
+            net_level_shown-=dt;net_gain_shown-=dt;
+            // The shoals gather round a boat with someone at her helm.
+            if(const auto* helm=vehicles.driver();helm && !net_path.empty() && vehicles.boat(helm->id)) {
+                shoals.update(dt,helm->position,net_skill.level(),[&](float x,float z)->std::optional<game::fishing::Water> {
+                    const float over=world::layout::sea_level+1;
+                    for(int k=0;k<8;++k) {     // room to lie there and swing the net
+                        const float round=static_cast<float>(k)*PI/4;
+                        if(world::terrain::TerrainHeight::sample(x+30*std::sin(round),z+30*std::cos(round))>world::layout::sea_level-1.5F ||
+                           !fish_water_at(x+24*std::sin(round),z+24*std::cos(round),over)) return std::nullopt;
+                    }
+                    return fish_water_at(x,z,over) ? std::optional(fish_sea_kind(x,z,over)) : std::nullopt;
+                },net_rng);
+#ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_SHOAL=seconds: always a shoal beside the boat, each staying so long.
+                static const float dev_shoal=[]{const char* v=std::getenv("OUTLAND_DEV_SHOAL");return v ? static_cast<float>(std::atof(v)) : 0.0F;}();
+                if(dev_shoal>0 && !shoals.near(helm->position)) {
+                    const float turn=helm->yaw*DEG2RAD;
+                    const Vector3 at{helm->position.x+18*std::cos(turn),world::layout::sea_level,helm->position.z-18*std::sin(turn)};
+                    shoals.put(at,fish_sea_kind(at.x,at.z,world::layout::sea_level+1),dev_shoal);
+                }
+#endif
+            } else shoals.clear();
+#endif
             // Touch USE normally appears only near an interactable. Sample the shore
             // periodically for the button, then check the exact heading on the tap.
             if(touch_ui && !vehicles.driver() && !swimming && !fishing.active() &&
@@ -11651,6 +11789,10 @@ void Renderer::run() {
                         keep_company_boat();
                         if(const auto text=fisher.serialise();!fisher_path.empty() && text!=fisher_saved && SaveFileText(fisher_path.c_str(),const_cast<char*>(text.c_str()))) fisher_saved=text;
 #endif
+#ifdef OUTLAND_NETS
+                        if(!net_path.empty() && net_skill.xp!=net_saved)
+                            if(const auto text=net_skill.serialise();SaveFileText(net_path.c_str(),const_cast<char*>(text.c_str()))) net_saved=net_skill.xp;
+#endif
                         if(const auto text=league.serialise();!league_path.empty() && text!=league_saved && SaveFileText(league_path.c_str(),const_cast<char*>(text.c_str()))) league_saved=text;
                     }
                     // The stats change every second (time played): saved every ten, so the browser's
@@ -13238,6 +13380,11 @@ void Renderer::run() {
 #ifdef OUTLAND_WATERFRONT
         game::waterfront::activity(camera.position,static_cast<float>(GetTime()),character_renderer,car_seat_pose);
 #endif
+#ifdef OUTLAND_NETS
+        for(const auto& shoal:shoals.all()) if(shoal.id) game::nets::draw_shoal(shoal,camera.position,static_cast<float>(GetTime()));
+        if(hauling()) game::nets::draw_net(net_rail,net_out,netting,static_cast<float>(GetTime()),
+            get_world_asset_model("assets/nets/bag.glb",character_registry),get_world_asset_model("assets/nets/buoy.glb",character_registry));
+#endif
         // World-space rings stay behind the swimmer and fade over one second.
         if(swimming) for(const auto& ring:swim_wake) if(ring.age<1)
             DrawCircle3D(ring.centre,.23F+.57F*ring.age,{1,0,0},90,Fade(Color{184,240,241,255},.58F*(1-ring.age)));
@@ -13571,6 +13718,13 @@ void Renderer::run() {
                 body.play=movement_strength>.05F ? characters::BodyPlay::Swim : characters::BodyPlay::Tread;
                 body.play_phase=swim_cycle;
                 character_feet.y+=.045F*std::sin(2*PI*swim_cycle);
+#ifdef OUTLAND_NETS
+            } else if(hauling() && !player_health.downed()) {
+                // Hand over hand, leaning into it.
+                body.play=characters::BodyPlay::Haul;
+                body.play_phase=std::fmod(netting.phase()*2,1.0F);
+                body.crouch=.16F+.12F*std::sin(2*PI*body.play_phase);
+#endif
             } else if(fishing.active() && !player_health.downed()) {
                 body.hold=characters::BodyHold::Rod;
                 body.aim_pitch=fishing.rod_angle();
@@ -13628,7 +13782,7 @@ void Renderer::run() {
             if(!stand_seat.on && !fishing.active() && body.play==characters::BodyPlay::None && !body.seated && body.crouch<.1F)
                 body.steps=stair_motion.sample(player.position,player.yaw,verda_region);
 #endif
-            const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : fishing.active() ? fish_yaw : player.yaw, body);
+            const auto held=character_renderer.draw_player(character_feet, stand_seat.on ? stand_seat.yaw*DEG2RAD : fishing.active() || hauling() ? fish_yaw : player.yaw, body);
             const auto* hat=store_open ? (store_ui.hat()>=0 ? &wardrobe_catalogue.hats()[static_cast<std::size_t>(store_ui.hat())] : nullptr) :
                 uniform ? nullptr : game::wardrobe::wearing_hat(loot_session.economy(),wardrobe_catalogue);
             if(hat && !scoped && !royale_hat) draw_cowboy_hat(held,hat->model.c_str());
@@ -14056,6 +14210,34 @@ void Renderer::run() {
                 default: break;
             }
         }
+#ifdef OUTLAND_NETS
+        // Netting: the level and how far to the next, the hold, what came in; a new level, large.
+        if((hauling() || net_level_shown>0) && !creator_active && !inventory_open) {
+            const Font& font=sign_renderer.font();
+            const auto label=[&](const char* text,int y,int size,Color colour) {
+                const int w=static_cast<int>(MeasureTextEx(font,text,static_cast<float>(size),1).x);
+                DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2+1),static_cast<float>(y+1)},static_cast<float>(size),1,Fade(BLACK,.7F));
+                DrawTextEx(font,text,{static_cast<float>(screen_width/2-w/2),static_cast<float>(y)},static_cast<float>(size),1,colour);
+            };
+            constexpr Color sea{110,205,235,255};
+            const int w=std::min(300,screen_width-80),x=screen_width/2-w/2,y=screen_height-300;   // (over the prompt)
+            if(const auto* boat=hauling() ? vehicles.driver() : nullptr) {
+                DrawRectangle(x-8,y-24,w+16,56,Fade(BLACK,.45F));
+                label(TextFormat("Fishing  %d",net_skill.level()),y-20,17,RAYWHITE);
+                DrawRectangle(x,y,w,8,Fade(BLACK,.6F));
+                DrawRectangle(x,y,static_cast<int>(static_cast<float>(w)*net_skill.progress()),8,sea);
+                const int used=hold_used(hold_key(boat->id)),room=hold_room_of(boat->id);
+                label(TextFormat("Fish hold %d / %d",used,room),y+12,15,used>=room ? Color{255,120,90,255} : Fade(RAYWHITE,.8F));
+                if(net_gain_shown>0) label(net_gain.c_str(),y-54-static_cast<int>(10*(1-net_gain_shown/2.6F)),19,Fade(Color{255,226,140,255},std::min(1.0F,net_gain_shown)));
+            }
+            if(net_level_shown>0) {
+                const float show=std::min(1.0F,net_level_shown);
+                label(TextFormat("FISHING LEVEL %d",net_level_up),screen_height/4,34,Fade(Color{255,214,90,255},show));
+                const auto open=game::nets::opened_at(net_level_up);
+                label(open.empty() ? "Fuller nets" : ("You can net now: "+open).c_str(),screen_height/4+40,18,Fade(RAYWHITE,show));
+            }
+        }
+#endif
         // At the wheel of a big rig: the trailer (dropped or hitched) - J, or a tap here on a touch screen.
         if(const auto* car=vehicles.driver();car && !creator_active && !inventory_open)
             if(const auto* asset=vehicles.asset(verda_region,car->id);asset && asset->vehicle.definition=="semi") {
@@ -14382,8 +14564,11 @@ void Renderer::run() {
                 quests.push_back({"LA FIŜKOMPANIO  ·  "+town,
                                   now.fish>0 ? "The boat is in. Tell the boss, and get your share." : now.boat==fishers::BoatPlace::Wrecked ? "The boat is finished. Tell the boss in "+town+"." :
                                       "Fill the company boat's hold at sea and bring her back to "+town+TextFormat(". In her now: %d of %d crates.",company_boat() ? hold_used(fisher.boat().vehicle) : 0,company_boat() ? hold_room_of(fisher.boat().vehicle) : 0),
-                                  TextFormat("%d %s  ·  %lld kr earned  ·  %.0f m",fisher.state().trips,fisher.state().trips==1 ? "trip" : "trips",fisher.state().earned,
-                                             metres(yard_bosses[static_cast<std::size_t>(fisher.state().yard)].at)),Color{110,190,235,255}});
+#ifdef OUTLAND_NETS
+                                  TextFormat("Fishing level %d  ·  ",net_skill.level())+std::string
+#endif
+                                  (TextFormat("%d %s  ·  %lld kr earned  ·  %.0f m",fisher.state().trips,fisher.state().trips==1 ? "trip" : "trips",fisher.state().earned,
+                                             metres(yard_bosses[static_cast<std::size_t>(fisher.state().yard)].at))),Color{110,190,235,255}});
             }
 #endif
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None) {
@@ -15964,6 +16149,11 @@ void Renderer::run() {
                     compass_marks.push_back({yard_bosses[i].at,Glyph::Dock,Color{110,190,235,255},"LA FIŜKOMPANIO",false});
             if(const auto* boat=!fisher_path.empty() && fisher.hired() && !vehicles.driver() ? company_boat() : nullptr;boat && flat(boat->position)>4)
                 compass_marks.push_back({boat->position,Glyph::Objective,Color{110,190,235,255},"THE COMPANY'S BOAT",false});
+#endif
+#ifdef OUTLAND_NETS
+            if(const auto* helm=vehicles.driver();helm && !hauling())
+                if(const auto* shoal=shoals.closest(helm->position,net_skill.level());shoal && flat(shoal->at)>game::nets::Shoals::reach)
+                    compass_marks.push_back({shoal->at,Glyph::Objective,Color{110,205,235,255},"SHOAL",true});
 #endif
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None && flat(pizza.target())>game::pizza::Delivery::door_reach)
                 compass_marks.push_back({pizza.target(),Glyph::Objective,Color{255,150,40,255},pizza.order().stage==game::pizza::Stage::Pickup ? "PICOLANDO" : "PIZZA",true});

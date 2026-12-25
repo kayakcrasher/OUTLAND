@@ -2,8 +2,8 @@
 
 Status: **half A of the fishing career, built (`OUTLAND_FISHING_COMPANY`, on by
 default since 2026-12-25).**
-The plan is `docs/fishing-career-handoff.md` (branch `claude/fishing-career-spec`). Half B, the two
-shipyards and the nets, is separate work and is not here.
+The plan is `docs/fishing-career-handoff.md` (branch `claude/fishing-career-spec`). Half B is
+`docs/fish-yards.md` (the two yards) and `docs/nets.md` (the nets).
 
 ## Playing it
 

@@ -26,6 +26,9 @@ enum class BodyPlay : unsigned char { None, Ready, Squat, Stance, Swing, Pitch, 
 #ifdef OUTLAND_STREETSCAPE
     , EnterCar, OpenDoor, Climb
 #endif
+#ifdef OUTLAND_NETS
+    , Haul   // a net or a rope, hand over hand
+#endif
 };
 // How far up the bar a pull-up has the body (0 hanging .. 1 chin over), for a rep's play_phase.
 inline float pullup_rise(float phase) { return .5F - .5F * std::cos(phase * 6.2831853F); }

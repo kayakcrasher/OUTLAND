@@ -102,6 +102,9 @@ std::string Company::welcome(bool owner, bool rod) const {
     if (!hired()) return {};
     std::string line = state_.yard == 0 ? "She is at the end of the quay, bow to the sea." : "She lies along the jetty, bow to the sea.";
     line += rod ? " There is a rod for you." : "";
+#ifdef OUTLAND_NETS
+    line += " There is a net aboard: stop her where the birds are and shoot it.";
+#endif
     line += " Fill her hold, lie her up here again and come and tell me. We sell it; ";
     line += owner ? std::to_string(shares.owner) + " percent is yours - " + std::to_string(shares.own_boat) + " if you use your own boat." :
                     std::to_string(shares.crew) + " percent is yours.";
