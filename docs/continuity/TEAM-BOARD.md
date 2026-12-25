@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Fishing career, half B: built and pushed (c8a24d28), final tests running | src/world/fish_yards/, src/game/nets/, assets/fish_yards/, assets/nets/, Yards.hpp, test_yards.cpp, SkeletalGait, VehicleRenderer.cpp, hooks in Renderer.cpp | 2026-12-25 12:54 |
+| funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Merging to main: fishing half B (yards, nets, on) and funny-allen's sweeps 1 and 2 | CMakeLists.txt defaults, docs/nets.md, docs/fish-yards.md; merge of claude/funny-allen-n353ah | 2026-12-25 15:06 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Playability sweep 2: vehicle spawn points (inside things, facing trees/lamps, in water, on steep slopes), then hamlets and the ring road on foot | docs/BUGS.md (new entries); fixes only after posting | 2026-12-25 12:08 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
