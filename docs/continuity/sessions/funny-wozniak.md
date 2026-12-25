@@ -111,3 +111,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Fishing career, half B: built and pushed (c8a24d28), final tests running
 
 **Files:** src/world/fish_yards/, src/game/nets/, assets/fish_yards/, assets/nets/, Yards.hpp, test_yards.cpp, SkeletalGait, VehicleRenderer.cpp, hooks in Renderer.cpp
+
+### 2026-12-25 13:07 UTC: result
+
+Fishing career half B on claude/funny-wozniak-q3e1ee at 5d7f6b15 (main at fa8618cb merged in). Options on: 207 of 207 tests. Options off: 205 of 205, the same count as main. Release build with both on starts and runs 25 s. Played on a PC: signing on, netting, level up, shoal leaving, unloading and pay, and the touch buttons. Not tried on a phone. Not merged.
