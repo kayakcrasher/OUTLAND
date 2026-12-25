@@ -38,7 +38,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**happy-mayer** since 2026-12-25 16:35 UTC: claude/happy-mayer-l7w0db: the dev wiki pages (wiki/ only)
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
