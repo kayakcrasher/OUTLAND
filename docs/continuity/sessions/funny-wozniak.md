@@ -191,3 +191,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** At the maintainer's word: an opening film for LAN PLAY: a drone over Verda City, the Sovaĝa mountains and the islands, then OUTLAND LAN over the sea (new option OUTLAND_LAN_SCENE)
 
 **Files:** src/game/lan/ (new files), hooks in Renderer.cpp at the LAN screen, CMakeLists.txt, docs/lan-scene.md
+
+### 2026-12-26 01:45 UTC: result
+
+LAN opening film with Blua Floro (Verda Popolko) is on claude/funny-wozniak-q3e1ee, OUTLAND_LAN_SCENE, OFF. Tried in real games on one PC with sound recorded; full suites running. Not merged: waiting for the maintainer.
