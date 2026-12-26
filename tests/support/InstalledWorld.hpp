@@ -49,6 +49,9 @@
 #ifdef OUTLAND_FISH_YARDS
 #include "outland/world/fish_yards/FishYards.hpp"
 #endif
+#ifdef OUTLAND_BALLPARK_LOTS
+#include "outland/world/ballpark_lots/Lots.hpp"
+#endif
 #ifdef OUTLAND_PAVEMENTS
 #include "outland/world/pavements/Pavements.hpp"
 #endif
@@ -100,6 +103,9 @@ inline bool load_installed_world(world::VerdaRegion& region, const std::string& 
 #endif
 #ifdef OUTLAND_FISH_YARDS
     world::fish_yards::install(region);
+#endif
+#ifdef OUTLAND_BALLPARK_LOTS
+    world::ballpark_lots::install(region);
 #endif
 #ifdef OUTLAND_PAVEMENTS
     world::pavements::install(region);

@@ -233,6 +233,7 @@
 #endif
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
+#include "outland/world/ballpark_lots/Lots.hpp"
 #include "outland/game/sports/BallGame.hpp"
 #include "outland/game/sports/League.hpp"
 #include "outland/game/economy/Homes.hpp"
@@ -1039,6 +1040,10 @@ void Renderer::run() {
             const auto yard=world::fish_yards::install(verda_region);
             TraceLog(yard.missing ? LOG_WARNING : LOG_INFO,"Fish yards: %d models, %d missing",yard.models,yard.missing);
         }
+#endif
+#ifdef OUTLAND_BALLPARK_LOTS
+        // (Before the pavements, which meet its edges.)
+        if (loaded) TraceLog(LOG_INFO,"Ballpark car parks: %d laid",world::ballpark_lots::install(verda_region));
 #endif
 #ifdef OUTLAND_PAVEMENTS
         if (loaded) {

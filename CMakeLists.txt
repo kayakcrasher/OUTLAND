@@ -897,6 +897,14 @@ if(OUTLAND_CROPS)
     endif()
 endif()
 
+# The ballparks' car parks: bays for the crowd at all five parks, and the way in and out of them
+# (docs/ballpark_lots.md). Off: the parks' own small lots, and the fans on the kerbs near by.
+option(OUTLAND_BALLPARK_LOTS "Car parks for the crowd at the ballparks" ON)
+if(OUTLAND_BALLPARK_LOTS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/life/LifeTraffic.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_BALLPARK_LOTS=1)
+    target_sources(outland_render PRIVATE src/world/ballpark_lots/Lots.cpp)
+endif()
+
 # Pavements and street lamps.
 option(OUTLAND_PAVEMENTS "Whole town pavements, and street lamps that light the street" ON)
 if(OUTLAND_PAVEMENTS)
@@ -1701,6 +1709,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_world_guard_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_world_guard_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_world_guard_tests COMMAND outland_world_guard_tests)
+    # Where a ball game's crowd parks, at each of the five parks (BUG-052).
+    add_executable(outland_ballpark_parking_tests tests/integration/sports/test_ballpark_parking.cpp)
+    target_link_libraries(outland_ballpark_parking_tests PRIVATE outland_render)
+    target_compile_options(outland_ballpark_parking_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_ballpark_parking_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_ballpark_parking_tests COMMAND outland_ballpark_parking_tests)
+    add_test(NAME outland_ballpark_driving_tests COMMAND outland_ballpark_parking_tests drive)
     # Every shop's worker, stood clear and reached on foot from the street (BUG-009).
     if(OUTLAND_COUNTERS)
         add_executable(outland_shop_counters_tests tests/integration/world/test_shop_counters.cpp)
@@ -1710,11 +1725,12 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_shop_counters_tests COMMAND outland_shop_counters_tests)
     endif()
     set(OUTLAND_WORLD_PASSES HOMESTEAD SIDEWALKS GRADE QUAY DRIVEWAYS BANKA ROKA HIGHLANDS FORA_HAVENO COAST CROPS
-        LONE_FARM FISH_YARDS PAVEMENTS GARDEN_HOUSES STREET_FURNITURE)
+        LONE_FARM FISH_YARDS BALLPARK_LOTS PAVEMENTS GARDEN_HOUSES STREET_FURNITURE)
     foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
         if(OUTLAND_${pass})
             target_compile_definitions(outland_road_audit_tests PRIVATE OUTLAND_${pass}=1)
             target_compile_definitions(outland_world_guard_tests PRIVATE OUTLAND_${pass}=1)
+            target_compile_definitions(outland_ballpark_parking_tests PRIVATE OUTLAND_${pass}=1)
             if(TARGET outland_garden_orienta_tests)
                 target_compile_definitions(outland_garden_orienta_tests PRIVATE OUTLAND_${pass}=1)
             endif()
