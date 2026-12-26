@@ -237,3 +237,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 PR 42 merged into main, all ON: OUTLAND_TITLE (GNOMEdata screen, new menu), OUTLAND_LEVITA_STATIONS, OUTLAND_ESPERA_TOWER. 213/213 + 6/6 LAN tests, release build starts. Not tried on a phone.
 
 ### 2026-12-26 04:06 UTC: checked out
+
+### 2026-12-26 04:22 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** After the maintainer's LAN test (works; phone great, Windows poor): static beside the menu on phones, no BOTS choice in LAN Explore, Windows speed (graphics chip choice, sockets, menu load)
+
+**Files:** Renderer.cpp Home loop, LanScreen.cpp, LanSocket.cpp, main.cpp
