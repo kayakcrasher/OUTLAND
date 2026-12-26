@@ -957,6 +957,13 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# Every country cabin (farmhouses, log cabins) as the Fora Haveno cottage, island-wide (the maintainer, 2026-12-26).
+option(OUTLAND_COUNTRY_COTTAGE "All country cabins as the Fora Haveno cottage" ON)
+if(OUTLAND_COUNTRY_COTTAGE)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COUNTRY_COTTAGE=1)
+endif()
+
 # The skipper's loan cottage in Fora Haveno
 option(OUTLAND_FORA_COTTAGE "The skipper's loan cottage in Fora Haveno" ON)
 if(OUTLAND_FORA_COTTAGE AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
@@ -1792,6 +1799,20 @@ if(OUTLAND_BUILD_TESTS)
             endif()
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
+    endif()
+    # Every country cabin is the cottage, with room for it.
+    if(OUTLAND_COUNTRY_COTTAGE)
+        add_executable(outland_country_cottage_tests tests/unit/country_cottage/test_country_cottage.cpp)
+        target_link_libraries(outland_country_cottage_tests PRIVATE outland_render)
+        target_compile_options(outland_country_cottage_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_country_cottage_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_include_directories(outland_country_cottage_tests PRIVATE tests)
+        foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+            if(OUTLAND_${pass})
+                target_compile_definitions(outland_country_cottage_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+        endforeach()
+        add_test(NAME outland_country_cottage_tests COMMAND outland_country_cottage_tests)
     endif()
     # BUG-058: out of every Verdan island house's back door onto its porch and down to the garden.
     if(OUTLAND_VERDAN_PORCH)

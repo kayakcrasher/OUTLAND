@@ -1,6 +1,9 @@
 #ifdef OUTLAND_MARNAFTO
 #include "outland/game/marnafto/Pump.hpp"
 #endif
+#ifdef OUTLAND_COUNTRY_COTTAGE
+#include "outland/world/country_cottage/Cottage.hpp"
+#endif
 #ifdef OUTLAND_WORKSHOP
 #include "outland/game/workshop/Shop.hpp"
 #endif
@@ -508,6 +511,12 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_COUNTRY_COTTAGE
+    if (world::country_cottage::replaces(model_path)) {
+        static const std::string cottage = world::country_cottage::model;
+        return get(cottage);
+    }
+#endif
 #ifdef OUTLAND_MARNAFTO
     if (model_path == world::motor::gas_model) {
         static const std::string station = game::marnafto::model;

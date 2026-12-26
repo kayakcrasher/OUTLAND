@@ -19,3 +19,23 @@ ctest --test-dir build/house --output-on-failure -R '^outland_(fora_cottage|fora
 In Explore, accept the skipper's offer and follow the marker uphill. Check the two approaches, walk to the bed, and drive the pickup down to the street. Android camera and frame pacing still need device testing.
 
 Linux Debug build passed with the option on. All seven targeted tests passed. The original three targeted campaign, rescue and town checks also passed before enabling the replacement.
+
+## Island-wide: every country cabin is the cottage (Claude funny-allen, 2026-12-26)
+
+The maintainer asked for all the cabins to be this model. `OUTLAND_COUNTRY_COTTAGE` (on) swaps the five country cabin
+models by path where models load (`src/assets/ModelCache.cpp`, `src/world/physics/MeshCollision.cpp`, next to the
+Marnafto swap): `farmhouse_cream/blue/grey.glb` and `log_cabin(_dark).glb` under `assets/verda/city/country/`. The list
+is `include/outland/world/country_cottage/Cottage.hpp`. Nothing else changes: the map, the lots, every house's id and
+its furnishing (floors 0.4 m, the cottage's 0.405 m).
+
+That's 18 houses: Fora Haveno's eight farmhouses (the skipper's by Codex's own hook), Espera's farms (four farmhouses,
+five log cabins), the highlands cabin and Sovaĝejo's. One 272 KB model with one material in place of five with seven or
+eight materials each. The cottage is 3,714 triangles against 604 (farmhouse) and 376 (cabin): about 60,000 more
+triangles over the island, never more than a handful in view at once.
+
+`outland_country_cottage_tests`: every cabin collides as the cottage, nothing solid, no tree trunk and no road stands
+inside its walls (the log cabins' spots are smaller, 8.4 × 9.1 m against 10.2 × 11.7 m; all have room), and its floor
+inside is underfoot with room to stand. In game: `bug-reports/pics/country-cottage-espera.png`.
+
+Not done: the builder's catalogue (`CityAssetCatalog.hpp`) still lists the five old models by name and footprint; one
+placed by hand draws as the cottage but claims the old footprint.

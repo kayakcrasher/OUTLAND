@@ -1,6 +1,9 @@
 #ifdef OUTLAND_MARNAFTO
 #include "outland/game/marnafto/Pump.hpp"
 #endif
+#ifdef OUTLAND_COUNTRY_COTTAGE
+#include "outland/world/country_cottage/Cottage.hpp"
+#endif
 #include "outland/assets/RaylibContract.hpp"
 #include "outland/assets/ModelCache.hpp"
 #include <raymath.h>
@@ -50,6 +53,12 @@ ModelCache::~ModelCache() { clear(); }
 Model* ModelCache::load(const std::string& path, const std::function<bool(Model&)>& prepare, bool animations) {
     deferred_=false;
     if (path.empty()) return nullptr;
+#ifdef OUTLAND_COUNTRY_COTTAGE
+    if (world::country_cottage::replaces(path)) {
+        static const std::string cottage = world::country_cottage::model;
+        return load(cottage, prepare, animations);
+    }
+#endif
 #ifdef OUTLAND_MARNAFTO
     if (path == world::motor::gas_model) {
         static const std::string station = game::marnafto::model;
