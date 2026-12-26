@@ -231,3 +231,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Checking Codex's Espera Strando tower (codex/espera-tower) in the running game, at the maintainer's word. Levita stations and OUTLAND_TITLE are tested on the same branch and wait for the word to merge
 
 **Files:** CMakeLists.txt (OUTLAND_ESPERA_TOWER), Renderer.cpp tower hooks, CreatorMapIO.cpp, espera-tower files
+
+### 2026-12-26 03:41 UTC: result
+
+PR 42 merged into main, all ON: OUTLAND_TITLE (GNOMEdata screen, new menu), OUTLAND_LEVITA_STATIONS, OUTLAND_ESPERA_TOWER. 213/213 + 6/6 LAN tests, release build starts. Not tried on a phone.
