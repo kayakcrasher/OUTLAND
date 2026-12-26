@@ -37,9 +37,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-wozniak** since 2026-12-26 03:40 UTC: Merging Levita stations, Espera Strando tower and the new menu (OUTLAND_TITLE) into main, at the maintainer's word
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
