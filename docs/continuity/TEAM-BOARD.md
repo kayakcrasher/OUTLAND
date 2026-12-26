@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-052
+Next free: BUG-053
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-052: Ball games: fans' cars park in the streets and pile up in the road instead of using the ballpark's car park (Roka); parks with no lot close by need one (funny-mendel, 2026-12-26 04:44 UTC)
 - BUG-051: Roka industrial streets: a strip of bare grass between the 2.5 m pavement and the buildings / parking lot edge (funny-mendel, 2026-12-26 04:41 UTC)
 - BUG-050: Mountain road pullouts north of Sovaghejo: the gravel lay-by overlaps the dirt road along its length and flickers (funny-mendel, 2026-12-26 04:38 UTC)
 - BUG-049: Borda vojo meets Supra Sovaghejo's gravel lane with a hard, square stub end, and the two road surfaces flicker where they overlap (funny-mendel, 2026-12-26 04:34 UTC)
@@ -68,7 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-035: Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull (funny-wozniak, 2026-12-24 22:20 UTC)
 - BUG-034: Fajrejo: the dirt road and the shop's paving flicker into each other where they meet (happy-mayer, 2026-12-24 21:20 UTC)
 - BUG-033: First mission: after wrecking the pickup nothing shows the way back to the skipper (happy-mayer, 2026-12-24 21:12 UTC)
-- BUG-032: With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them (happy-mayer, 2026-12-24 21:06 UTC)
 
 ## Who is on what
 
