@@ -1,6 +1,7 @@
 #pragma once
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#include "outland/world/Highways.hpp"
 #include "outland/world/coast/Coast.hpp"
 #include "outland/world/coast/Builder.hpp"
 #include <algorithm>
@@ -10,11 +11,11 @@
 
 // Marŝtono (docs/coast.md): the town on the islet off the south-west bay
 // (coast::town_islet), its own harbour and lighthouse, and the high bridge that carries its road out
-// from La Ringo. Off the ring's outer carriageway by a slip road and back on by another (laid like the
-// ring's rest areas'), the road runs out across the island to the cliff, over the bridge 45 m above the
-// water - by Verdan law a bridge over open water leaves room for the largest ship beneath it - onto the
-// islet's headland, and down round its north side into the town. The main street runs straight across
-// the islet from there to the harbour. The game's own models only.
+// from La Ringo. One road: a T-junction on the ring, straight out across the island to the cliff, over
+// the bridge 45 m above the water - by Verdan law a bridge over open water leaves room for the largest
+// ship beneath it - and on down the islet's hill, in line with the bridge all the way, into the square
+// (the first street). The main street crosses it there and runs down to the harbour. The game's own
+// models only.
 namespace outland::world::insulo {
 
 inline constexpr const char* id = "island_marstono";
@@ -30,7 +31,10 @@ inline Vector2 at(float degrees, float r) { return {centre.x + r * std::cos(degr
 
 // The levels (world y).
 inline constexpr float deck = layout::sea_level + 45;         // the bridge's roadway (its girders 41 m over the water)
-inline constexpr float town = layout::sea_level + coast::town_islet.top;   // the islet's level ground
+// The town's level ground. (Built up over the islet's own, 9 m above the sea: from the bridge's deck
+// down to that would be too steep a street.)
+inline constexpr float town = layout::sea_level + 18;
+inline constexpr float lighthouse_ground = layout::sea_level + coast::town_islet.top + 1;
 inline constexpr float quay = layout::sea_level + 4;          // the quay, level with the jetty's deck
 inline constexpr float berth = layout::sea_level - 5;
 
@@ -38,33 +42,12 @@ inline constexpr float berth = layout::sea_level - 5;
 inline constexpr float bridge_from = 2260, bridge_to = 2800, span = 60;
 inline constexpr int spans = 9;
 
-// The slip roads off the ring and back on (each point as high as the ring at its distance along it), the
-// short road between them, and the road out to the bridge (evened out from the land, never steeper than
-// 7%, its ends pinned to the slips' and the deck's). Worked out once from the terrain (docs/coast.md).
-inline constexpr std::array<Vector3, 7> off{{
-    {-1193.7F, -8.84F, 908.4F},
-    {-1193.7F, -8.76F, 915.9F},
-    {-1185.1F, -8.17F, 929.6F},
-    {-1170.3F, -5.57F, 966.8F},
-    {-1164.7F, -3.75F, 996.7F},
-    {-1160.5F, -2.91F, 1009.3F},
-    {-1152.4F, -2.07F, 1018.6F},
-}};
-inline constexpr std::array<Vector3, 7> on{{
-    {-1096.4F, 3.53F, 1078.5F},
-    {-1087.8F, 4.33F, 1087.3F},
-    {-1075.5F, 4.89F, 1092.4F},
-    {-1046.1F, 5.63F, 1100.0F},
-    {-1010.0F, 6.21F, 1117.4F},
-    {-997.0F, 6.35F, 1126.9F},
-    {-989.4F, 6.38F, 1127.4F},
-}};
-inline constexpr std::array<Vector3, 3> aisle{{
-    {-1152.4F, -2.07F, 1018.6F},
-    {-1124.8F, 0.73F, 1048.9F},
-    {-1096.4F, 3.53F, 1078.5F},
-}};
-inline constexpr std::array<Vector3, 30> approach{{
+// The road out to the bridge, from the ring's centre line (at the ring's height there; its first piece is
+// the junction's mouth, drawn by engine/junctions/Mouth): evened out from the land, never steeper than
+// 7%, its ends pinned to the ring's and the deck's. Worked out once from the terrain (docs/coast.md).
+inline constexpr std::array<Vector3, 32> approach{{
+    {-1097.0F, 0.73F, 1023.0F},
+    {-1114.6F, 0.73F, 1039.4F},
     {-1124.8F, 0.73F, 1048.9F},
     {-1143.1F, 2.48F, 1066.0F},
     {-1161.5F, 4.24F, 1083.1F},
@@ -97,42 +80,63 @@ inline constexpr std::array<Vector3, 30> approach{{
     {-1652.8F, 13.00F, 1541.3F},
 }};
 
-// Off the bridge (it lands at -43 degrees, `landing` from the islet's middle where its abutment ends)
-// the road bends right on a 20 m curve, then runs down from the headland round the islet's north side,
-// out from the curve's end to radius 262 (7.3%), to -159 degrees; then the main street straight across
-// through the middle to the harbour (21 degrees), level, and down onto the quay.
-inline constexpr float rim = 262, landing = 250, landing_angle = -43, bend = 20, descent_from = -47.97F, descent_to = -159, harbour_angle = 21;
+// The junction's mouth: the ring's edge flares into the road on a curve of this radius each side, from
+// `mouth_from` out from the island's middle to `mouth_to`. The ring climbs 7% past it.
+inline constexpr float ring = 1500, ring_climb = -.07F;
+inline constexpr float road_width = 7, bed_half = 4.2F, bank = 22;
+inline constexpr float mouth_bend = 14.6F, mouth_from = ring + highways::paved_half, mouth_to = mouth_from + mouth_bend;
+// Half the mouth's width, d metres out from the ring's paved edge; and how far out it has eaten into the
+// ring's verge, w metres to the side of its middle (0 past its corners).
+inline float mouth_half(float d) {
+    const float u = mouth_bend - std::clamp(d, 0.0F, mouth_bend);
+    return road_width * .5F + mouth_bend - std::sqrt(std::max(0.0F, mouth_bend * mouth_bend - u * u));
+}
+inline float mouth_depth(float w) {
+    const float u = road_width * .5F + mouth_bend - std::abs(w);
+    return u <= 0 ? 0 : u >= mouth_bend ? mouth_bend : mouth_bend - std::sqrt(mouth_bend * mouth_bend - u * u);
+}
+// Is this piece of road the mouth (engine/junctions draws it)?
+inline bool is_mouth(Vector3 start, Vector3 end) { return start.x == approach[0].x && start.z == approach[0].z && end.x == approach[1].x && end.z == approach[1].z; }
+// Out along the road's line from the island's middle, and to its side (the way the ring's points run).
+inline Vector2 beside_road(float x, float z) { const Vector2 o = outward(); return {x * o.x + z * o.y, z * o.x - x * o.y}; }
+
+// The bridge lands at -43 degrees, `landing` from the islet's middle where its abutment ends. From there
+// the first street runs straight on down the bridge's own line, through the square in the middle and on
+// toward the lighthouse. The main street crosses it at the square: from its west end (-159 degrees),
+// level, to the harbour (21 degrees), then down onto the quay.
+inline constexpr float landing = 250, landing_angle = -43, foot_angle = -159, foot = 262, west_end = 246, harbour_angle = 21;
 inline constexpr float quay_face = 290;   // the quay's wall, out from the middle along harbour_angle
 inline constexpr float lighthouse_angle = 135, lighthouse_r = 280;
-inline constexpr float road_width = 7, bed_half = 4.2F, bank = 22;
 
-// A point on the headland: r from the islet's middle toward the bridge, w to the right of the road off it.
-inline Vector2 headland(float r, float w) {
-    const float c = std::cos(landing_angle * DEG2RAD), s = std::sin(landing_angle * DEG2RAD);
-    return {centre.x + r * c + w * s, centre.y + r * s - w * c};
+// Down from one level to another at an even grade, eased in and out of it over `curve` metres.
+inline float down(float from, float to, float length, float curve, float at) {
+    const float t = std::clamp(at, 0.0F, length), grade = (from - to) / (length - curve);
+    const float u = std::min(t, length - t);   // (the same curve at each end)
+    const float fall = u < curve ? grade * u * u / (2 * curve) : grade * (u - curve * .5F);
+    return t <= length * .5F ? from - fall : to + fall;
 }
-// The curve off the bridge, level with it, at a fraction t.
-inline Vector3 curve(float t) {
-    const Vector2 p = headland(landing - bend * std::sin(t * 90 * DEG2RAD), bend * (1 - std::cos(t * 90 * DEG2RAD)));
-    return {p.x, deck, p.y};
+// The first street, `a` metres from the square toward the bridge (12.9%), and its south-west arm beyond.
+inline constexpr float hill_top = 249, hill_foot = 22, first_end = -172;
+inline float first_level(float a) { return down(deck, town, hill_top - hill_foot, 18, hill_top - a); }
+inline Vector2 toward_bridge() { return {std::cos(landing_angle * DEG2RAD), std::sin(landing_angle * DEG2RAD)}; }
+inline Vector3 first(float a) { const Vector2 p = at(landing_angle, a); return {p.x, first_level(a), p.y}; }
+// The houses beside it: each on its own plot, level with the street at its door (the middle of the plot),
+// a bank between one plot and the next.
+inline constexpr float plot_first = 48, plot_last = 158, plot_every = 22, plot_half = 7.6F;
+inline float plot_level(float a) {
+    const float before = plot_first - plot_half;
+    if (a <= before) return first_level(before - 11) + (first_level(plot_first) - first_level(before - 11)) * ease((a - before + 11) / 11);
+    const float k = std::clamp(std::floor((a - plot_first) / plot_every), 0.0F, (plot_last - plot_first) / plot_every);
+    const float here = plot_first + k * plot_every, past = a - here - plot_half;
+    const float low = first_level(here);
+    if (past <= 0) return low;
+    return low + (first_level(std::min(here + plot_every, plot_last + plot_every)) - low) * ease(past / (plot_every - 2 * plot_half));
 }
-// The descent's bed at a fraction t (0 the curve's end, 1 the bottom).
-inline float descent_radius(float t) { const float in = std::hypot(landing - bend, bend); return in + (rim - in) * ease(t / .4F); }
-inline Vector3 descent(float t) {
-    const Vector2 p = at(descent_from + (descent_to - descent_from) * t, descent_radius(t));
-    return {p.x, deck + (town - deck) * t, p.y};
-}
-// The main street: the descent's foot, the middle, then down to the quay.
-inline Vector3 street(int i) {
-    const Vector2 foot = at(descent_to, rim), mid = centre, harbour = at(harbour_angle, 190), down = at(harbour_angle, quay_face - 20.5F);   // (the quay's back edge)
-    switch (i) {
-    case 0: return {foot.x, town, foot.y};
-    case 1: return {mid.x, town, mid.y};
-    case 2: return {harbour.x, town, harbour.y};
-    default: return {down.x, quay, down.y};
-    }
-}
-inline constexpr int street_points = 4;
+// The main street, `r` metres from the square toward the harbour.
+inline constexpr float harbour_from = 146, harbour_foot = quay_face - 20.5F;   // (the quay's back edge)
+inline float main_level(float r) { return r <= harbour_from ? town : down(town, quay, harbour_foot - harbour_from, 14, r - harbour_from); }
+inline Vector3 main_street(float r) { const Vector2 p = at(harbour_angle, r); return {p.x, main_level(r), p.y}; }
+inline Vector2 harbour_out() { return {std::cos(harbour_angle * DEG2RAD), std::sin(harbour_angle * DEG2RAD)}; }
 
 // Distance from (x, z) to the segment a-b, and how far along it (0..1).
 inline std::pair<float, float> to_segment(Vector2 a, Vector2 b, float x, float z) {
@@ -152,16 +156,6 @@ template <std::size_t N> std::pair<float, float> bed(const std::array<Vector3, N
 // A quick way out: all of it lies in here.
 inline bool in_box(float x, float z) { return x > -2620 && x < -930 && z > 880 && z < 2470; }
 
-inline float degrees_of(float x, float z) { return std::atan2(z - centre.y, x - centre.x) * RAD2DEG; }
-inline Vector2 harbour_out() { return {std::cos(harbour_angle * DEG2RAD), std::sin(harbour_angle * DEG2RAD)}; }
-// The descent's bed nearest (x, z): distance and height (a large distance off its arc).
-inline std::pair<float, float> descent_bed(float x, float z) {
-    const float a = degrees_of(x, z), r = std::hypot(x - centre.x, z - centre.y);
-    const float t = (a - descent_from) / (descent_to - descent_from);
-    if (t < -.05F || t > 1.05F) return {1e9F, 0};
-    return {std::abs(r - descent_radius(std::clamp(t, 0.0F, 1.0F))), deck + (town - deck) * std::clamp(t, 0.0F, 1.0F)};
-}
-
 // Up on the bridge's deck (its parapets keep you there): the sea under it is no matter.
 inline bool on_bridge(float x, float y, float z) {
     if (y < deck - 2 || !in_box(x, z)) return false;
@@ -170,42 +164,60 @@ inline bool on_bridge(float x, float y, float z) {
     return along > bridge_from - 10 && along < bridge_to + 10 && std::abs(across) < 6.2F;
 }
 
-// The land at (x, z) cut and filled to the roads, the headland, the quay's berth and the lighthouse
+// The land at (x, z) cut and filled to the roads, the hill, the quay's berth and the lighthouse
 // (inline: TerrainHeight.cpp is built into some test programs on its own).
 inline float shaped(float x, float z, float h) {
     if (!in_box(x, z)) return h;
     const auto to = [&](float level, float w) { h += (level - h) * std::clamp(w, 0.0F, 1.0F); };
-    // The slip roads and the road between them, on short banks beside the ring; the road out to the
-    // bridge on longer ones.
-    // (Clear of the ring's own roadbed: its grading comes after this, and is worked out from this land.)
-    if (std::abs(std::hypot(x, z) - 1500) > 14)
-        for (const auto& [d, y] : {bed(off, x, z), bed(on, x, z), bed(aisle, x, z)})
-            if (d < bed_half + 8) to(y, 1 - ease((d - bed_half) / 8));
-    // (Ending square at the landing: past it the cliff falls away under the bridge.)
-    if (const Vector2 o = outward(); x * o.x + z * o.y < bridge_from + 1)
-        if (const auto [d, y] = bed(approach, x, z); d < bed_half + bank) to(y, 1 - ease((d - bed_half) / bank));
+    // The road out to the bridge, on long banks. By the ring its bed is as wide as the junction's mouth,
+    // and leans with the ring's climb where it meets it.
+    // (Clear of the ring's own roadbed: its grading comes after this, and is worked out from this land.
+    // And ending square at the landing: past it the cliff falls away under the bridge.)
+    if (const Vector2 p = beside_road(x, z); p.x < bridge_from + 1 && p.x > ring && std::hypot(x, z) > ring + 14)
+        if (auto [d, y] = bed(approach, x, z); d < bed_half + 20 + bank) {
+            if (p.x < mouth_to + 20) {
+                d = std::max(0.0F, d - mouth_half(p.x - mouth_from) + road_width * .5F);
+                y += ring_climb * std::clamp(p.y, -40.0F, 40.0F) * (1 - ease((p.x - mouth_from) / 28));
+            }
+            to(y, 1 - ease((d - bed_half) / bank));
+        }
     const float r = std::hypot(x - centre.x, z - centre.y);
     if (r > coast::town_islet.radius + 160) return h;
-    // The islet's headland, built up under the bridge's landing, and the road's bed down round it.
+    const Vector2 up = toward_bridge(), o = harbour_out();
+    const float dx = x - centre.x, dz = z - centre.y;
+    const float a = dx * up.x + dz * up.y, across = std::abs(dx * up.y - dz * up.x);   // by the first street
+    const float m = dx * o.x + dz * o.y, off = std::abs(dx * o.y - dz * o.x);          // by the main street
+    // The town's level ground (less of it toward the harbour, where the land keeps its own height).
     {
-        const Vector2 top = headland(240, 8);   // (level under the abutment and the curve)
-        if (const float d = std::hypot(x - top.x, z - top.y) - 24; d < 40) to(deck, 1 - ease(d / 40));
+        const float toward = m > 0 ? 1 - ease((off / std::max(m, 1.0F) - .12F) / .22F) : 0;
+        const float flat = 250 - 84 * toward;
+        to(town, 1 - ease((r - flat) / (50 + 20 * toward)));
+    }
+    // The hill the first street comes down, up to the bridge's landing.
+    if (a > hill_foot && a < landing + 10) {
+        const float flat = 30 - 16 * ease((a - 172) / 40);
+        to(first_level(a), 1 - ease((across - flat) / 45));
+    } else if (a >= landing + 10) {
+        const Vector2 top = at(landing_angle, landing + 10);
+        to(deck, 1 - ease((std::hypot(x - top.x, z - top.y) - 14) / 45));
         // (Square at the bridge's end: past it the land drops away under the deck, or a car coming up
         // onto the bridge would follow the slope down beneath it.)
-        const float c = std::cos(landing_angle * DEG2RAD), s = std::sin(landing_angle * DEG2RAD), dx = x - centre.x, dz = z - centre.y;
-        if (dx * c + dz * s > landing + 10 && std::abs(dx * s - dz * c) < 7) h = std::min(h, deck - 5);
-        if (const auto [d, y] = descent_bed(x, z); d < bed_half + bank) to(y, 1 - ease((d - bed_half) / bank));
+        if (across < 7) h = std::min(h, deck - 5);
     }
-    // The main street across the islet and down onto the quay.
-    for (int i = 0; i + 1 < street_points; ++i) {
-        const Vector3 a = street(i), b = street(i + 1);
-        const auto [d, t] = to_segment({a.x, a.z}, {b.x, b.z}, x, z);
-        const float half = i + 2 < street_points ? bed_half : bed_half + 2;   // (wider where it is cut down to the quay)
-        if (d < half + 10) to(a.y + (b.y - a.y) * t, 1 - ease((d - half) / 10));
+    // The plots up the hill, either side of the street.
+    if (a > plot_first - plot_half - 11 && a < 185 && across < 36)
+        to(plot_level(a), (1 - ease((across - 28) / 8)) * (1 - ease((a - plot_last - plot_half - 3) / 12)));
+    // The level ground beside the main street: its houses, the square and the terraced rows.
+    if (m < harbour_from) to(town, (1 - ease((off - 19) / 8)) * (1 - ease((-m - west_end - 6) / 20)));
+    // The streets' own beds.
+    if (a > hill_foot && a < landing + 10 && across < bed_half + 4) to(first_level(a), 1 - ease((across - bed_half) / 4));
+    if (m >= harbour_from && m < harbour_foot + 2) {
+        const float cut = 6 + 18 * ease((m - harbour_from) / 40);   // (longer banks where it is cut down to the quay)
+        to(main_level(m), 1 - ease((off - bed_half - 2) / cut));
     }
     // The quay: the ground under its deck, and the berth dredged before its wall.
     {
-        const Vector2 o = harbour_out(), face = at(harbour_angle, quay_face);
+        const Vector2 face = at(harbour_angle, quay_face);
         const float out = (x - face.x) * o.x + (z - face.y) * o.y, along = std::abs(-(x - face.x) * o.y + (z - face.y) * o.x);
         if (out < 0 && out > -22 && along < 30) to(quay - .45F, 1);
         if (out > -.5F && out < 80 && along < 46) to(std::min(h, berth), (1 - ease((along - 30) / 16)) * (1 - ease((out - 60) / 20)));
@@ -213,11 +225,10 @@ inline float shaped(float x, float z, float h) {
     // The lighthouse's level ground.
     {
         const Vector2 p = at(lighthouse_angle, lighthouse_r);
-        if (const float d = std::hypot(x - p.x, z - p.y) - 9; d < 12) to(town + 1, 1 - ease(d / 12));
+        if (const float d = std::hypot(x - p.x, z - p.y) - 9; d < 12) to(lighthouse_ground, 1 - ease(d / 12));
     }
     return h;
 }
-
 
 using Report = coast::Report;
 Report install(VerdaRegion& region);

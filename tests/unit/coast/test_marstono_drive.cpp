@@ -1,5 +1,5 @@
-// Marŝtono by road: a car, a pickup and a big rig driven from La Ringo's slip road over the bridge and
-// down to the quay, and back again, by the game's own driving. On foot the bridge is open too.
+// Marŝtono by road: a car, a pickup and a big rig driven off La Ringo, over the bridge, straight down
+// into the square and on to the quay, and back again, by the game's own driving. On foot the bridge is open too.
 #include <raylib.h>
 #include <raymath.h>
 #include "outland/creator/CreatorMapIO.hpp"
@@ -27,13 +27,11 @@ int main() {
 
     // The way there, a point every 2 m.
     const Vector2 out = I::outward();
-    std::vector<Vector3> way(I::off.begin(), I::off.end());
-    way.push_back(I::aisle[1]);
-    way.insert(way.end(), I::approach.begin() + 1, I::approach.end());
+    std::vector<Vector3> way(I::approach.begin(), I::approach.end());
     for (float s = I::bridge_from + 10; s < I::bridge_to; s += 20) way.push_back({out.x * s, I::deck, out.y * s});
-    for (int i = 0; i <= 5; ++i) way.push_back(I::curve(static_cast<float>(i) / 5));
-    for (int i = 1; i <= 24; ++i) way.push_back(I::descent(static_cast<float>(i) / 24));
-    for (int i = 1; i < I::street_points; ++i) way.push_back(I::street(i));
+    for (float a = I::landing; a >= 0; a -= 10) way.push_back(I::first(a));
+    for (float r = 10; r < I::harbour_foot; r += 10) way.push_back(I::main_street(r));
+    way.push_back(I::main_street(I::harbour_foot));
     const Vector2 onto = I::at(I::harbour_angle, I::quay_face - 14);
     way.push_back({onto.x, I::quay, onto.y});
     std::vector<Vector3> line;

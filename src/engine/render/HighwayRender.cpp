@@ -1,6 +1,10 @@
 #ifdef OUTLAND_JUNCTIONS
 #include "outland/engine/junctions/Surface.hpp"
 #include "outland/engine/junctions/Bank.hpp"
+#include "outland/engine/junctions/Mouth.hpp"
+#endif
+#ifdef OUTLAND_COAST
+#include "outland/world/insulo/Insulo.hpp"
 #endif
 #include "outland/engine/render/HighwayRender.hpp"
 #include "outland/engine/render/WorldShading.hpp"
@@ -116,6 +120,16 @@ RingEdge ring_edge(const Frame& f, float half) {
 std::pair<float, float> trim(float o0, float o1, float side, float reach) {
     if (side > 0) o1 = std::min(o1, reach); else o0 = std::max(o0, -reach);
     return {o0, std::max(o0, o1)};
+}
+
+// How much of the ring's gravel verge the mouth of Marŝtono's road takes up here (world/insulo).
+float verge_cut([[maybe_unused]] const Frame& f, [[maybe_unused]] float side) {
+#if defined(OUTLAND_COAST) && defined(OUTLAND_JUNCTIONS)
+    const float o = side * hw::paved_half;
+    const auto p = world::insulo::beside_road(f.centre.x + f.cross.x * o, f.centre.z + f.cross.z * o);
+    if (p.x > world::insulo::ring && p.x < world::insulo::mouth_to) return std::min(hw::verge, world::insulo::mouth_depth(p.y));
+#endif
+    return 0;
 }
 
 bool inside(const std::vector<hw::Span>& spans, float s) {
@@ -461,7 +475,13 @@ void draw(const world::Road& road, const hw::RoadInfo& info, int begin, int end)
                 for (const auto& band : paved) strip(a, b, sa, sb, band.o0, band.o1, band.o0 / texture_across, band.o1 / texture_across, lift);
                 if (apron) for (const auto& band : lanes) strip(a, b, sa, sb, band.o0, band.o1, band.o0 / texture_across, band.o1 / texture_across, lift);
             } else if (!boulevard) {   // (a city boulevard has pavements, not gravel)
-                for (const auto& band : verges) strip(a, b, sa, sb, band.o0, band.o1, 0, 1, lift - .03F);
+                for (const auto& band : verges) {
+                    // (Cut back to the edge of a side road's mouth.)
+                    const float side = band.o0 < 0 ? -1.0F : 1.0F;
+                    const float ca = verge_cut(a, side), cb = verge_cut(b, side);
+                    if (side > 0) strip(a, b, sa, sb, band.o0 + ca, band.o1, 0, 1, lift - .03F, band.o0 + cb, band.o1);
+                    else strip(a, b, sa, sb, band.o0, band.o1 - ca, 0, 1, lift - .03F, band.o0, band.o1 - cb);
+                }
             }
             a = b;
         }
@@ -584,6 +604,15 @@ void draw_apron(const hw::Apron& a) {
         }
     }
     rlEnd();
+}
+
+void draw_mouth(const world::Road& road, int begin, int end) {
+#ifdef OUTLAND_JUNCTIONS
+    (void)road; (void)end;
+    if (begin == 0) junctions::mouth(resources().plain.id, asphalt_tint, rlGetTextureIdDefault());
+#else
+    world::geometry::road(road, begin, end);
+#endif
 }
 
 void draw_link(const world::Road& road, int begin, int end, const std::vector<hw::Rail>& rails) {

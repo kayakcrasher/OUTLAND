@@ -1209,10 +1209,9 @@ void highway_signs(const world::VerdaRegion& region, Signage& out) {
 }
 
 #ifdef OUTLAND_COAST
-// Marŝtono's exit off La Ringo (world/insulo): ELIRO 3A, between Suda Haveno's exit and Roka's, off the
-// outer carriageway only. A green board a kilometre before it and one at its slip road; RINGVOJO where
-// the slip back on meets the ring; and on the inner carriageway, which can't turn off there, a board
-// sending Marŝtono's traffic on to the next exit to come back round.
+// Marŝtono's exit off La Ringo (world/insulo): ELIRO 3A, between Suda Haveno's exit and Roka's, a
+// T-junction both carriageways turn off at. On each, a green board a kilometre before it and one
+// just short of it; RINGVOJO where the road comes back up to the ring.
 void marstono_signs(const world::VerdaRegion& region, Signage& out) {
     namespace hw = world::highways;
     namespace in = world::insulo;
@@ -1238,27 +1237,17 @@ void marstono_signs(const world::VerdaRegion& region, Signage& out) {
     };
     const float verge = hw::paved_half + hw::verge + 2.5F;
     const std::string exit = "ELIRO 3A", town = "MARŜTONO";
-    // The outer carriageway: a kilometre out, and at the slip road off (it leaves 150 m before the junction).
-    add(on_ring(1150, verge), facing(1150, -1), {{exit, .55F}, {town, .85F}, {"1 km", .5F}});
-    add(on_ring(190, verge), facing(190, -1), {{exit + "  »", .7F}, {town, .85F}});
-    // Where the slip back on meets the ring, for the traffic coming out of Marŝtono.
-    {
-        const Vector3 a = in::on[in::on.size() - 3], b = in::on[in::on.size() - 2];
-        const Vector3 along{b.x - a.x, 0, b.z - a.z}, right{-(b.z - a.z), 0, b.x - a.x};
-        const float l = std::max(.01F, std::hypot(right.x, right.z));
-        const Vector3 at{a.x + right.x / l * 7, 0, a.z + right.z / l * 7};
-        add(at, {-along.x, 0, -along.z}, {{"RINGVOJO", .75F}, {"ELIRO 3A", .5F}}, 2.4F);
+    // The outer carriageway, then the inner (it turns left, across the painted median).
+    for (const float way : {-1.0F, 1.0F}) {
+        add(on_ring(-way * 1000, -way * verge), facing(-way * 1000, way), {{exit, .55F}, {town, .85F}, {"1 km", .5F}});
+        add(on_ring(-way * 60, -way * verge), facing(-way * 60, way), {{way < 0 ? exit + "  »" : "«  " + exit, .7F}, {town, .85F}});
     }
-    // The inner carriageway: no way off here; the next exit that way round, and back.
+    // On the road itself, for the traffic coming out of Marŝtono.
     {
-        int next = 0;
-        float nearest = 1e9F;
-        for (const auto& x : hw::interchanges()) {
-            float ahead = std::atan2(x.at.z, x.at.x) - bearing;
-            while (ahead <= 0) ahead += 2 * PI;
-            if (ahead < nearest) {nearest = ahead; next = x.number;}
-        }
-        if (next) add(on_ring(-400, -verge), facing(-400, 1), {{town, .7F}, {"TRA ELIRO " + std::to_string(next), .55F}});
+        const Vector3 a = in::approach[2], b = in::approach[3];
+        const Vector3 along{a.x - b.x, 0, a.z - b.z};
+        const float l = std::hypot(along.x, along.z);
+        add({b.x - along.z / l * 7, 0, b.z + along.x / l * 7}, {-along.x / l, 0, -along.z / l}, {{"RINGVOJO", .75F}, {"ELIRO 3A", .5F}}, 2.4F);
     }
 }
 #endif

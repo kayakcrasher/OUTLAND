@@ -140,6 +140,9 @@ void StaticWorld::draw(const world::VerdaRegion& region, Vector3 camera, const V
         const auto draw_road = [&] {
             if (highway) highway::draw(road, *highway, chunk.begin, chunk.end);
             else if (road.type == world::RoadType::Ramp || road.type == world::RoadType::Roundabout) highway::draw_link(road, chunk.begin, chunk.end, highways.rails(chunk.settlement, chunk.index));
+#ifdef OUTLAND_COAST
+            else if (world::insulo::is_mouth(road.start, road.end)) highway::draw_mouth(road, chunk.begin, chunk.end);
+#endif
             else world::geometry::road(road, chunk.begin, chunk.end, chunk.joints);
         };
         // Never record while lifted: rlgl bakes the current transform into the vertices, and the

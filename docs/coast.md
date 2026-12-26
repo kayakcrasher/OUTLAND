@@ -15,7 +15,7 @@ The islet town's name, Marŝtono, is the maintainer's.
 | Lumkabo (working name): village in the cape's cove, quay, jetty, boats, lighthouse | implemented |
 | Kaba vojo: dirt road from Suda Haveno's east street; Luma vojeto: track up the cape to the light | implemented |
 | Marŝtono: the town on the big islet, its harbour and lighthouse | implemented |
-| Its road off La Ringo (slip roads off the outer carriageway and back on) and the high bridge | implemented |
+| Its road: one T-junction off La Ringo, straight out over the high bridge and down into the square | implemented |
 
 ## The coast (`include/outland/world/coast/Coast.hpp`)
 
@@ -74,30 +74,31 @@ The town on the islet off the south-west bay, built when the map loads. The game
 plus four generated for it (`tools/coast_models.py`, `assets/coast/`): a 60 m bridge span, the same with
 its pier built in, the bridge's abutment, and the islet's stone quay.
 
-- **Off La Ringo.** A slip road leaves the ring's outer carriageway and another rejoins it, 150 m either
-  side of the junction, laid on the same curve as the ring's rest areas' slips. Each point stands as
-  high as the ring at its distance along it. A short road joins them, and the road out leaves from its
-  middle.
-  - Traffic on the inner carriageway can't turn off there (the median barrier). It goes on to the next
-    exit and comes back round.
-- **The road out**: 722 m across the island to the cliff top, never steeper than 7%.
+- **Off La Ringo** (BUG-064, 2026-12-26): one road, one T-junction. The ring's paved edge flares into the
+  road on a 14.6 m curve each side, drawn as one surface (`engine/junctions/Mouth`), with the ring's gravel
+  verge cut back to it and a give-way line. The median is paint there, so both carriageways turn off.
+  - It used to be a slip road off, another back on, and a link between them.
+- **The road out**: 760 m across the island to the cliff top, never steeper than 7%.
 - **The bridge**: 540 m in nine 60 m spans on twin-column piers, its roadway 45 m over the water, its
   girders 41 m.
   - *Verdan law (the maintainer, 2026-12-24): a bridge over open water leaves room for the largest ship
     to pass beneath it.* Porto Luma's cargo ship stands 32 m from keel to mast.
   - An abutment at each end; footways and green rails along both sides.
   - Cars and people use the deck as ground (model-backed floors), and the parapets keep them on it.
-- **The headland.** The islet is built up under the bridge's landing. Off the bridge the road bends right
-  on a 20 m curve (`curve()`), then comes down round the islet's north side (out to radius 262 m from the
-  islet's middle, 7.3%) to the town's level, 9 m above the sea.
+- **The first street** (BUG-063, 2026-12-26). Off the bridge the road runs straight on, on the bridge's own
+  line, down the hill into the square, and on toward the lighthouse. No loop round the islet.
+  - The deck is 45 m above the sea. The town was 9 m above it, too steep a drop for one straight street, so
+    its level ground is now built up to 18 m (`town`). The hill is 12.9% (`first_level()`), eased in and out.
+  - The houses up the hill stand on plots of their own, each level with the street at its door (`plot_level()`).
+  - The main street falls the 14 m to the quay past the terraced rows, also 12-13% (`main_level()`).
+  - The bridge itself, the quay, the jetty and the lighthouse have not moved.
 - **Driving there.** Cars are kept out of deep water by `WorldCollision`; `on_bridge()` lets them (and a LAN
   player's car, `VehicleSystem::glide`) up on this deck. The land ends square under both ends of the
   bridge, and the bridge's road isn't drawn on the ground below it (`StaticWorld`).
   `tests/unit/coast/test_marstono_drive.cpp` drives a car, a pickup and a big rig from La Ringo to the quay
   and back.
 - **The town**:
-  - The main street runs straight across the islet from there to the harbour, with a cross street
-    through the square in the middle.
+  - The main street runs straight across the islet, crossing the first street at the square, to the harbour.
   - Island houses 22 m apart along both streets (38), each with a tree in its back garden.
   - Terraced rows (Suda Haveno's harbour rows, 8) shoulder to shoulder down the main street to the harbour.
   - The general store and, across the street, the Baptist chapel on the square: a church in every
@@ -111,11 +112,8 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
 - **The lighthouse** on the islet's south-west point.
 - No gang there (`Mafio.cpp`).
 - **Road signs** (`Signage.cpp`, `marstono_signs`). The exit is **ELIRO 3A**, between Suda Haveno's exit
-  (3) and Roka's (4):
-  - a green board 1 km before it on the outer carriageway (ELIRO 3A / MARŜTONO / 1 km);
-  - one at the slip road (ELIRO 3A » / MARŜTONO);
-  - RINGVOJO where the slip back on meets the ring;
-  - on the inner carriageway, which can't turn off there, MARŜTONO / TRA ELIRO 4.
+  (3) and Roka's (4): on each carriageway a green board 1 km before it and one just short of it, and
+  RINGVOJO on the road itself where it comes back up to the ring.
 - Large models (40 m or more across and 5 m tall) are now drawn out to 2.5 times the usual distance
   (`Renderer.cpp`, `WorldDrawCache::far`): the bridge from the shore, and 39 others such as the oil rigs,
   the cargo ship and the elevated stations.
@@ -135,7 +133,8 @@ its pier built in, the bridge's abutment, and the islet's stone quay.
 - no two buildings standing in each other, in either town;
 - the bridge's clearance by Verdan law and water under it;
 - both landings level with the deck;
-- the slips on La Ringo's centre line, the road out reaching the deck, every road's slope and bed;
+- the road's start on La Ringo, no step in the junction, the road out and the first street on the bridge's
+  line, every road's slope and bed, every building level on its ground;
 - the town's level, the quay, the berth and the lighthouse's ground.
 
 ## The quay at Lumkabo

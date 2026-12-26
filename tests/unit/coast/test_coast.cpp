@@ -46,10 +46,10 @@ int main() {
     const auto ground = [](float x, float z) { return terrain::TerrainHeight::sample(x, z); };
     check(ground(1950, 1950) > L::sea_level + 20, "the cape's back", ground(1950, 1950));
     for (const auto& i : coast::islets) check(ground(i.x, i.z) > L::sea_level + 2, "an islet under water", i.x, i.z);
-    // The town islet: level ground across its middle, 300 m of water to the island.
+    // The town islet: level ground across its middle (Marŝtono's, built up over the islet's own), 300 m of water to the island.
     const auto& t = coast::town_islet;
     for (const Vector2 o : {Vector2{0, 0}, {180, 0}, {-180, 0}, {0, 180}, {0, -180}, {130, 130}})
-        check(std::abs(ground(t.x + o.x, t.z + o.y) - (L::sea_level + t.top)) < .3F, "the town islet's pad", o.x, o.y);
+        check(std::abs(ground(t.x + o.x, t.z + o.y) - insulo::town) < .3F, "the town islet's pad", o.x, o.y);
     {
         const float r = std::hypot(t.x, t.z), ux = t.x / r, uz = t.z / r;
         for (float d = t.radius + 50; d < t.radius + 250; d += 10)
@@ -178,9 +178,19 @@ int main() {
         check(over_water >= 18, "water under the bridge", static_cast<float>(over_water));
         // The landings: level with the deck at both ends.
         check(std::abs(ground(out.x * I::bridge_from, out.y * I::bridge_from) - I::deck) < .5F, "the island's landing", ground(out.x * I::bridge_from, out.y * I::bridge_from));
-        check(std::abs(ground(I::descent(0).x, I::descent(0).z) - I::deck) < .5F, "the islet's landing", ground(I::descent(0).x, I::descent(0).z));
-        // The slip roads start and end on the ring's centre line; the road out meets the bridge.
-        check(std::abs(std::hypot(I::off.front().x, I::off.front().z) - 1500) < .5F && std::abs(std::hypot(I::on.back().x, I::on.back().z) - 1500) < .5F, "the slips on La Ringo");
+        check(std::abs(ground(I::first(I::landing).x, I::first(I::landing).z) - I::deck) < .5F, "the islet's landing", ground(I::first(I::landing).x, I::first(I::landing).z));
+        // One road from the ring (BUG-064): it starts on the ring's centre line and runs straight out to the bridge.
+        check(std::abs(std::hypot(I::approach.front().x, I::approach.front().z) - 1500) < .5F, "the road's start on La Ringo");
+        for (const auto& p : I::approach) check(std::abs(I::beside_road(p.x, p.z).y) < .5F, "the road out off the bridge's line", p.x, p.z);
+        // Its mouth on the ring: level with the ring's edge all along it, and no step between there and the road.
+        for (float w = -17; w <= 17; w += 2)
+            for (float d = 0; d < I::mouth_bend; d += 1) {
+                if (std::abs(w) > I::mouth_half(d)) continue;
+                const float b = std::atan2(out.y, out.x) + w / 1500, r = I::mouth_from + d;
+                const auto land = [&](float at) { return ground(at * std::cos(b), at * std::sin(b)); };
+                check(std::abs(land(r) - land(r + 1)) < .12F, "a step in the junction", w, d);
+                check(std::abs(land(r) - land(I::mouth_from)) < .9F, "the junction leans off the ring", w, d);
+            }
         check(std::abs(I::approach.back().y - I::deck) < .3F, "the road out reaches the deck", I::approach.back().y);
         const auto gentle = [&](const auto& line, float most, const char* what) {
             for (std::size_t i = 0; i + 1 < line.size(); ++i) {
@@ -190,12 +200,26 @@ int main() {
             }
         };
         gentle(I::approach, .075F, "the road out");
-        gentle(I::off, .09F, "the slip off");
-        gentle(I::on, .09F, "the slip on");
-        for (int i = 0; i <= 24; ++i) {
-            const Vector3 p = I::descent(i / 24.0F);
-            check(std::abs(ground(p.x, p.z) - p.y) < .4F, "the descent off its bed", static_cast<float>(i), ground(p.x, p.z) - p.y);
-        }
+        // Off the bridge the first street runs straight on, in line with it, into the square (BUG-063).
+        std::vector<Vector3> first, main;
+        for (float a = I::landing; a >= 0; a -= 5) first.push_back(I::first(a));
+        for (float r = -I::west_end; r <= I::harbour_foot; r += 5) main.push_back(I::main_street(r));
+        gentle(first, .135F, "the first street");
+        gentle(main, .135F, "the main street");
+        for (const auto& p : first) check(std::abs(I::beside_road(p.x, p.z).y) < 1, "the first street off the bridge's line", p.x, p.z);
+        // Every house level with the ground at its corners, and with the street at its door.
+        for (const auto& town : region.settlements())
+            if (town.id == I::id)
+                for (const auto& a : town.assets) {
+                    if (a.type != AssetType::House || a.model_path.ends_with("lighthouse.glb")) continue;
+                    const float yaw = a.rotation_y * DEG2RAD;
+                    for (const float u : {-.5F, 0.0F, .5F})
+                        for (const float v : {-.5F, 0.0F, .5F}) {
+                            const float x = a.position.x + a.size.x * u * std::cos(yaw) + a.size.z * v * std::sin(yaw);
+                            const float z = a.position.z - a.size.x * u * std::sin(yaw) + a.size.z * v * std::cos(yaw);
+                            check(std::abs(ground(x, z) - a.position.y) < .7F, "off its plot: " + a.id, ground(x, z), a.position.y);
+                        }
+                }
         // The town's level, the street down onto the quay, the berth, the lighthouse's ground.
         check(std::abs(ground(I::centre.x, I::centre.y) - I::town) < .3F, "the islet's middle", ground(I::centre.x, I::centre.y));
         const Vector2 face = I::at(I::harbour_angle, I::quay_face);
@@ -204,7 +228,7 @@ int main() {
         check(std::abs(ground(behind.x, behind.y) - (I::quay - .45F)) < .3F, "under the islet's quay", ground(behind.x, behind.y));
         (void)face;
         const Vector2 lh = I::at(I::lighthouse_angle, I::lighthouse_r);
-        check(std::abs(ground(lh.x, lh.y) - (I::town + 1)) < .3F, "the islet lighthouse's ground", ground(lh.x, lh.y));
+        check(std::abs(ground(lh.x, lh.y) - I::lighthouse_ground) < .3F, "the islet lighthouse's ground", ground(lh.x, lh.y));
     }
 
     // No two buildings stand in each other, in either town (footprints as turned rectangles).

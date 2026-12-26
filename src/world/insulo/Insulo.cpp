@@ -21,7 +21,8 @@ template <std::size_t N> void lay(Settlement& town, const std::array<Vector3, N>
 
 bool built_over(float x, float z) {
     if (!in_box(x, z)) return false;
-    for (const auto& [d, y] : {bed(off, x, z), bed(on, x, z), bed(aisle, x, z), bed(approach, x, z)}) if (d < bed_half + 5) return true;
+    if (bed(approach, x, z).first < bed_half + 5) return true;
+    if (const Vector2 p = beside_road(x, z); p.x > ring && p.x < mouth_to && std::abs(p.y) < mouth_half(p.x - mouth_from) + 5) return true;
     return std::hypot(x - centre.x, z - centre.y) < coast::town_islet.radius + 20;
 }
 
@@ -43,20 +44,22 @@ Report install(VerdaRegion& region) {
     village.state = SettlementState::Peaceful;
     village.center = {centre.x, town, centre.y};
 
-    // The roads: off the ring and back on, out to the bridge, over it, down round the headland, the main street.
-    lay(village, off, road_width, RoadType::Ramp, report);
-    lay(village, on, road_width, RoadType::Ramp, report);
-    lay(village, aisle, road_width, RoadType::Asphalt, report);
+    // The roads: from the ring out to the bridge, over it, straight on down the first street to the
+    // square and beyond it, and the main street across.
     lay(village, approach, road_width, RoadType::Asphalt, report);
     const Vector2 out = outward();
     const Vector3 from{out.x * bridge_from, deck, out.y * bridge_from}, to{out.x * bridge_to, deck, out.y * bridge_to};
-    village.roads.push_back({approach.back(), from, road_width, RoadType::Asphalt});
-    village.roads.push_back({from, to, road_width, RoadType::Asphalt});
-    village.roads.push_back({to, curve(0), road_width, RoadType::Asphalt});
-    report.roads += 3;
-    for (int i = 0; i < 5; ++i) {village.roads.push_back({curve(i / 5.0F), curve((i + 1) / 5.0F), road_width, RoadType::Asphalt}); ++report.roads;}
-    for (int i = 0; i < 24; ++i) {village.roads.push_back({descent(i / 24.0F), descent((i + 1) / 24.0F), road_width, RoadType::Asphalt}); ++report.roads;}
-    for (int i = 0; i + 1 < street_points; ++i) {village.roads.push_back({street(i), street(i + 1), 8, RoadType::Asphalt}); ++report.roads;}
+    const auto run = [&](Vector3 p, Vector3 q, float width) {village.roads.push_back({p, q, width, RoadType::Asphalt}); ++report.roads;};
+    run(approach.back(), from, road_width);
+    run(from, to, road_width);
+    run(to, first(landing), road_width);
+    constexpr int down_hill = 19, to_quay = 10;
+    for (int i = 0; i < down_hill; ++i) run(first(landing * (1 - static_cast<float>(i) / down_hill)), first(landing * (1 - static_cast<float>(i + 1) / down_hill)), road_width);
+    run(first(0), first(first_end), road_width);
+    run(main_street(-west_end), main_street(0), 8);
+    run(main_street(0), main_street(harbour_from), 8);
+    const auto step = [&](int i) { return harbour_from + (harbour_foot - harbour_from) * static_cast<float>(i) / to_quay; };
+    for (int i = 0; i < to_quay; ++i) run(main_street(step(i)), main_street(step(i + 1)), 8);
 
     Builder b(village, report, "marstono_");
     // The bridge: an abutment on each side, nine spans, a pier under every join.
@@ -74,25 +77,24 @@ Report install(VerdaRegion& region) {
         }
     }
 
-    // The town. Along the main street: island houses either side from the descent's foot, their fronts
+    // The town. Along the main street: island houses either side from its west end, their fronts
     // to it; the general store by the square in the middle; then terraced rows on both sides down to
-    // the harbour, with the pub and the fish market at the end. Along the cross street through the
-    // square: more houses. Lamps along both; trees in the back gardens, along the streets, round the
+    // the harbour, with the pub and the fish market at the end. Along the first street, up the hill to
+    // the bridge and beyond the square: more houses. Lamps along both; trees in the back gardens, along the streets, round the
     // square, and in groves over the rest of the islet.
-    const Vector3 foot = street(0), harbour = street(2);
-    const Vector2 d = [&] { const float l = std::hypot(harbour.x - foot.x, harbour.z - foot.z); return Vector2{(harbour.x - foot.x) / l, (harbour.z - foot.z) / l}; }();
-    const Vector2 n{-d.y, d.x};
+    // (Distances along the main street, `s`, are from `foot`, 262 m west of the square.)
+    const Vector2 d = harbour_out(), n{-d.y, d.x}, start = at(foot_angle + 180, -foot);
     static constexpr const char* colours[]{"ochre", "rose", "sky", "white", "rose", "ochre", "white", "sky"};
     static constexpr const char* rows[]{"harbour_row_a", "harbour_row_b", "harbour_row_c"};
     static constexpr TreeKind garden[]{TreeKind::Oak, TreeKind::SpreadingOak, TreeKind::Street, TreeKind::TallOak};
     int house = 0, row = 0, planted = 0;
     const auto beside = [&](float s, float side, float off_street) {
-        return Vector2{foot.x + d.x * s + n.x * side * off_street, foot.z + d.y * s + n.y * side * off_street};
+        return Vector2{start.x + d.x * s + n.x * side * off_street, start.y + d.y * s + n.y * side * off_street};
     };
     const auto facing = [&](float side) { return yaw_to({n.x * side, n.y * side}); };   // (its front to the street)
-    const auto home = [&](Vector2 p, float yaw, Vector2 back) {
-        if (b.put(verdan + "insula_domo_" + colours[house++ % 8] + ".glb", p.x, p.y, yaw, town, AssetType::House))
-            b.use(BuildingPurpose::Home, p.x, p.y, yaw, town, {0, .75F, -4.6F});
+    const auto home = [&](Vector2 p, float yaw, Vector2 back, float level = town) {
+        if (b.put(verdan + "insula_domo_" + colours[house++ % 8] + ".glb", p.x, p.y, yaw, level, AssetType::House))
+            b.use(BuildingPurpose::Home, p.x, p.y, yaw, level, {0, .75F, -4.6F});
         // (A tree in the back garden.)
         const TreeKind kind = garden[planted % 4];
         const float height = 7.5F + static_cast<float>(++planted % 3);
@@ -107,19 +109,19 @@ Report install(VerdaRegion& region) {
             if (b.put(suda + rows[row++ % 3] + ".glb", p.x, p.y, facing(side), town, AssetType::House))
                 b.use(BuildingPurpose::Home, p.x, p.y, facing(side), town, {0, .35F, -3.4F});
         }
-    // The cross street through the square in the middle.
-    const Vector2 mid{centre.x, centre.y};
-    const auto cross = [&](float along, float side, float off_street) {
-        return Vector2{mid.x + n.x * along + d.x * side * off_street, mid.y + n.y * along + d.y * side * off_street};
+    // The first street, through the square in the middle: up the hill to the bridge (each house on its
+    // own plot, level with the street at its door), and on beyond the square.
+    const Vector2 mid{centre.x, centre.y}, up = toward_bridge(), aside{-up.y, up.x};
+    const auto first_street = [&](float along, float side, float off_street) {
+        return Vector2{mid.x + up.x * along + aside.x * side * off_street, mid.y + up.y * along + aside.y * side * off_street};
     };
-    village.roads.push_back({{cross(-172, 0, 0).x, town, cross(-172, 0, 0).y}, {cross(172, 0, 0).x, town, cross(172, 0, 0).y}, 7, RoadType::Asphalt});
-    ++report.roads;
     for (const float arm : {-1.0F, 1.0F})
-        for (float along = 48; along <= 158; along += 22)
-            for (const float side : {-1.0F, 1.0F}) home(cross(arm * along, side, 15), yaw_to({d.x * side, d.y * side}), {d.x * side, d.y * side});
-    for (const float along : {-140.0F, -70.0F, 70.0F, 140.0F}) {
-        const Vector2 p = cross(along, 1, 5.2F);
-        b.lamp(p.x, p.y, 0, town);
+        for (float along = plot_first; along <= plot_last; along += plot_every)
+            for (const float side : {-1.0F, 1.0F})
+                home(first_street(arm * along, side, 15), yaw_to({aside.x * side, aside.y * side}), {aside.x * side, aside.y * side}, arm > 0 ? first_level(along) : town);
+    for (const float along : {-147.0F, -81.0F, 81.0F, 147.0F, 200.0F, 240.0F}) {   // (between two houses' plots)
+        const Vector2 p = first_street(along, 1, 5.2F);
+        b.lamp(p.x, p.y, 0, terrain::TerrainHeight::sample(p.x, p.y));
     }
     {
         const Vector2 p = beside(222, -1, 19);
@@ -144,21 +146,20 @@ Report install(VerdaRegion& region) {
             b.use(BuildingPurpose::Shop, p.x, p.y, facing(-1), town, {0, .35F, -4.0F});
     }
     for (float s = 20; s < 440; s += 40) {
-        // (Not in the mouth of the cross street.)
-        const float middle = (centre.x - foot.x) * d.x + (centre.y - foot.z) * d.y;
-        const Vector2 p = beside(std::abs(s - middle) < 8 ? middle + 10 : s, s < 220 ? 1.0F : -1.0F, 5.6F);
-        b.lamp(p.x, p.y, 0, town);
+        // (Not in the mouth of the first street.)
+        const Vector2 p = beside(std::abs(s - foot) < 12 ? foot + 14 : s, s < 220 ? 1.0F : -1.0F, 5.6F);
+        b.lamp(p.x, p.y, 0, s - foot > harbour_from ? terrain::TerrainHeight::sample(p.x, p.y) : town);
     }
     b.put(country + "mailbox.glb", beside(206, -1, 7).x, beside(206, -1, 7).y, facing(-1), town, AssetType::Wall, false);
     // Street trees between the houses' fronts, and a ring of them round the square.
     for (float s = 41; s < 162; s += 44)
         for (const float side : {-1.0F, 1.0F}) {const Vector2 p = beside(s, side, 6.5F); b.tree(p.x, p.y, TreeKind::Street, 6.5F);}
-    // (On the diagonals between the two streets, in the square's four corners: clear of both roadways.)
+    // (Midway between the two streets, in the square's four corners: clear of both roadways, and within
+    // 17 m of the middle, short of the terraced rows past the square.)
     for (int k = 0; k < 8; ++k) {
-        // (Within 17 m of the middle: clear of the streets' roadways and of the terraced rows past the square.)
-        const float corner = (static_cast<float>(k / 2) + .5F) * PI / 2, r = k % 2 ? 16.5F : 12.0F;
-        const Vector2 dir{d.x * std::cos(corner) + n.x * std::sin(corner), d.y * std::cos(corner) + n.y * std::sin(corner)};
-        b.tree(mid.x + dir.x * r, mid.y + dir.y * r, k % 2 ? TreeKind::SpreadingOak : TreeKind::Oak, 9);
+        const float acute = harbour_angle - landing_angle, corner = harbour_angle + (k / 2 % 2 ? (180 - acute) * .5F : -acute * .5F) + (k / 4 ? 180.0F : 0.0F);
+        const Vector2 p = at(corner, k % 2 ? 16.5F : 12.0F);
+        b.tree(p.x, p.y, k % 2 ? TreeKind::SpreadingOak : TreeKind::Oak, 9);
     }
 
     // The harbour: the stone quay, the jetty off it, boats along the wall.
@@ -175,9 +176,9 @@ Report install(VerdaRegion& region) {
 
     // The lighthouse on the islet's south-west point.
     const Vector2 l = at(lighthouse_angle, lighthouse_r);
-    b.put(suda + "lighthouse.glb", l.x, l.y, yaw_to({std::cos(lighthouse_angle * DEG2RAD), std::sin(lighthouse_angle * DEG2RAD)}), town + 1, AssetType::House);
+    b.put(suda + "lighthouse.glb", l.x, l.y, yaw_to({std::cos(lighthouse_angle * DEG2RAD), std::sin(lighthouse_angle * DEG2RAD)}), lighthouse_ground, AssetType::House);
 
-    // Groves over the rest of the islet and up the headland: clear of the buildings, the roads, the quay
+    // Groves over the rest of the islet and up the hill: clear of the buildings, the roads, the quay
     // and the lighthouse (a fixed scatter, the same every time).
     {
         std::uint32_t seed = 2087;
@@ -193,11 +194,8 @@ Report install(VerdaRegion& region) {
                 const auto [dist, t] = to_segment({r.start.x, r.start.z}, {r.end.x, r.end.z}, p.x, p.y);
                 if (dist < r.width * .5F + 5) return false;
             }
-            if (descent_bed(p.x, p.y).first < bed_half + 6) return false;
             const Vector2 face = at(harbour_angle, quay_face);
             if (std::hypot(p.x - face.x, p.y - face.y) < 60) return false;
-            // (Nor on the headland's pad where the bridge's road comes off: claude/happy-mayer-l7w0db's curve.)
-            if (std::hypot(p.x + 2060, p.y - 1920) < 45) return false;
             const Vector2 light = at(lighthouse_angle, lighthouse_r);
             return std::hypot(p.x - light.x, p.y - light.y) > 22;
         };
