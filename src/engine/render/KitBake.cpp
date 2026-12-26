@@ -15,7 +15,8 @@
 namespace outland::engine::kit_bake {
 
 bool bakes(std::string_view path) {
-    return path.find("assets/verda/kit/") != std::string_view::npos || path.find("/Building Parts/") != std::string_view::npos;
+    return path.find("assets/verda/kit/") != std::string_view::npos || path.find("/Building Parts/") != std::string_view::npos ||
+           path.starts_with("assets/paving-fill/");   // (the pavements' fill tiles: thousands of small squares)
 }
 
 void append(Batch& batch, const Source& source, const Matrix& transform, Vector3 position, float yaw) {
