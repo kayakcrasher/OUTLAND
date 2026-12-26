@@ -33,6 +33,12 @@ public:
     [[nodiscard]] bool is_open() const { return fd_ >= 0; }
     [[nodiscard]] std::uint16_t port() const { return port_; }
 
+#ifdef OUTLAND_LAN_ONLINE
+    // The broadcast address of every network this machine is on. (255.255.255.255 leaves Windows by
+    // one adapter only, which with a VPN or a virtual machine is often not the Wi-Fi: BUG-043.)
+    [[nodiscard]] static std::vector<std::uint32_t> subnets();
+#endif
+
     bool send(const Address& to, const std::vector<std::uint8_t>& bytes) const;
     // One datagram if one is waiting (false when none is).
     bool receive(std::vector<std::uint8_t>& bytes, Address& from) const;

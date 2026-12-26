@@ -10,6 +10,11 @@ void Writer::f32(float v) {
     std::memcpy(&bits, &v, 4);
     u32(bits);
 }
+void Writer::f64(double v) {
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &v, 8);
+    u64(bits);
+}
 void Writer::str(const std::string& s) {
     const auto n = std::min<std::size_t>(s.size(), 255);
     u8(static_cast<std::uint8_t>(n));
@@ -41,6 +46,13 @@ float Reader::f32() {
     if (!std::isfinite(v)) {ok_ = false; return 0;}
     return v;
 }
+double Reader::f64() {
+    const std::uint64_t bits = u64();
+    double v = 0;
+    std::memcpy(&v, &bits, 8);
+    if (!std::isfinite(v)) {ok_ = false; return 0;}
+    return v;
+}
 std::string Reader::str() {
     const std::size_t n = u8();
     if (!need(n)) return {};
@@ -61,12 +73,20 @@ bool unpack(const std::vector<std::uint8_t>& datagram, Header& header, std::size
     Reader r(datagram.data(), datagram.size());
     if (r.u32() != magic || r.u8() != version) return false;
     const auto type = r.u8();
-    if (type < static_cast<std::uint8_t>(Msg::Beacon) || type > static_cast<std::uint8_t>(Msg::Grenade)) return false;
+    if (type < static_cast<std::uint8_t>(Msg::Beacon) || type > static_cast<std::uint8_t>(online ? Msg::Look : Msg::Grenade)) return false;
     header.type = static_cast<Msg>(type);
     header.from = r.u8(); header.to = r.u8(); header.match = r.u32();
     if (!r.ok()) return false;
     payload_at = 12;
     return true;
+}
+
+bool foreign_beacon(const std::vector<std::uint8_t>& datagram, std::string& host) {
+    Reader r(datagram.data(), datagram.size());
+    if (r.u32() != magic || r.u8() == version || r.u8() != static_cast<std::uint8_t>(Msg::Beacon)) return false;
+    r.u8(); r.u8(); r.u32();
+    host = r.str();
+    return r.ok() && !host.empty() && host.size() <= 64;
 }
 
 const char* sides_name(Sides sides) {
@@ -87,7 +107,10 @@ bool read(Reader& r, Beacon& m) {
 
 void write(Writer& w, const Roster& m) {
     w.u8(m.mode); w.u8(m.level); w.u8(static_cast<std::uint8_t>(m.players.size()));
-    for (const auto& p : m.players) {w.u8(p.slot); w.str(p.name);}
+    for (const auto& p : m.players) {
+        w.u8(p.slot); w.str(p.name);
+        if (online) {w.str(p.look); w.u8(p.visit);}
+    }
     w.u8(m.sides);
 }
 bool read(Reader& r, Roster& m) {
@@ -95,23 +118,28 @@ bool read(Reader& r, Roster& m) {
     const int n = r.u8();
     if (n > max_players) return false;
     m.players.resize(static_cast<std::size_t>(n));
-    for (auto& p : m.players) {p.slot = r.u8(); p.name = r.str();}
+    for (auto& p : m.players) {
+        p.slot = r.u8(); p.name = r.str();
+        if (online) {p.look = r.str(); p.visit = r.u8();}
+    }
     m.sides = r.u8();
     return r.ok() && m.sides < sides_count;
 }
 
-void write(Writer& w, const Start& m) { w.u8(m.mode); w.u8(m.level); w.u64(m.seed); w.u8(m.sides); }
-bool read(Reader& r, Start& m) { m.mode = r.u8(); m.level = r.u8(); m.seed = r.u64(); m.sides = r.u8(); return r.ok() && m.sides < sides_count; }
+void write(Writer& w, const Start& m) { w.u8(m.mode); w.u8(m.level); w.u64(m.seed); w.u8(m.sides); if (online) w.f64(m.clock); }
+bool read(Reader& r, Start& m) { m.mode = r.u8(); m.level = r.u8(); m.seed = r.u64(); m.sides = r.u8(); if (online) m.clock = r.f64(); return r.ok() && m.sides < sides_count; }
 
 void write(Writer& w, const PlayerState& m) {
     w.f32(m.time); w.v3(m.feet); w.f32(m.yaw); w.f32(m.pitch); w.v3(m.velocity); w.f32(m.health);
     w.u8(m.weapon); w.u8(m.flags); w.u8(m.dive); w.u8(m.status); w.u8(m.reviving); w.u8(m.revive); w.u16(static_cast<std::uint16_t>(m.vehicle));
     if (m.vehicle >= 0) {w.v3(m.car); w.f32(m.car_yaw); w.f32(m.car_speed);}
+    if (online && m.vehicle >= 0) {w.u32(m.car_key); w.u32(m.car_kind); for (const auto c : m.paint) w.u8(c);}
 }
 bool read(Reader& r, PlayerState& m) {
     m.time = r.f32(); m.feet = r.v3(); m.yaw = r.f32(); m.pitch = r.f32(); m.velocity = r.v3(); m.health = r.f32();
     m.weapon = r.u8(); m.flags = r.u8(); m.dive = r.u8(); m.status = r.u8(); m.reviving = r.u8(); m.revive = r.u8(); m.vehicle = static_cast<std::int16_t>(r.u16());
     if (m.vehicle >= 0) {m.car = r.v3(); m.car_yaw = r.f32(); m.car_speed = r.f32();}
+    if (online && m.vehicle >= 0) {m.car_key = r.u32(); m.car_kind = r.u32(); for (auto& c : m.paint) c = r.u8();}
     return r.ok();
 }
 
@@ -155,6 +183,9 @@ bool read(Reader& r, KillCredit& m) { m.bot = r.i32(); return r.ok(); }
 
 void write(Writer& w, const Feed& m) { w.str(m.text); }
 bool read(Reader& r, Feed& m) { m.text = r.str(); return r.ok(); }
+
+void write(Writer& w, const Look& m) { w.str(m.id); }
+bool read(Reader& r, Look& m) { m.id = r.str(); return r.ok() && m.id.size() <= 64; }
 
 void write(Writer& w, const Grenade& m) { w.v3(m.origin); w.v3(m.velocity); w.u8(m.rocket); }
 bool read(Reader& r, Grenade& m) { m.origin = r.v3(); m.velocity = r.v3(); m.rocket = r.u8(); return r.ok(); }

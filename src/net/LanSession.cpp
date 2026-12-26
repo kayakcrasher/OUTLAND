@@ -24,6 +24,10 @@ bool LanSession::host(const std::string& name, std::uint8_t mode, std::uint8_t l
     match_ = (static_cast<std::uint32_t>(device()) << 1) | 1U;
     roster_ = {mode, level, {{0, name}}};
     next_beacon_ = now;
+#ifdef OUTLAND_LAN_ONLINE
+    roster_.players.front().look = look_;
+    last_poll_ = -1;
+#endif
     status_ = "Hosting - waiting for players";
     return true;
 }
@@ -42,9 +46,15 @@ bool LanSession::join(const HostInfo& host, const std::string& name, double now)
     match_ = 0;
     name_ = name;
     host_heard_ = now;
+#ifdef OUTLAND_LAN_ONLINE
+    last_poll_ = -1;
+    nonce_ = std::random_device{}();
+    ask_to_join(now);
+#else
     Writer w;
     w.str(name);
     send_to(host_address_, Msg::Join, w.bytes, 0, 0);
+#endif
     joining_ = true;
     next_join_ = now + 1;
     status_ = "Joining " + host.name + "...";
@@ -52,6 +62,14 @@ bool LanSession::join(const HostInfo& host, const std::string& name, double now)
 }
 
 void LanSession::stop() {
+#ifdef OUTLAND_LAN_ONLINE
+    // (Said three times: a goodbye lost on the way would leave a body standing for a while.)
+    if (role_ == Role::Host || role_ == Role::Client)
+        for (int again = 0; again < 2; ++again) {
+            if (role_ == Role::Client) send_to(host_address_, Msg::Leave, {}, slot_, 0);
+            else for (const auto& p : peers_) send_to(p.address, Msg::Leave, {}, slot_, p.slot);
+        }
+#endif
     if (role_ == Role::Host)
         for (const auto& p : peers_) send_to(p.address, Msg::Leave, {}, slot_, p.slot);
     if (role_ == Role::Client) send_to(host_address_, Msg::Leave, {}, slot_, 0);
@@ -65,6 +83,9 @@ void LanSession::stop() {
     joining_ = false;
     slot_ = 0;
     match_ = 0;
+#ifdef OUTLAND_LAN_ONLINE
+    forget_online();
+#endif
 }
 
 void LanSession::set_lobby(std::uint8_t mode, std::uint8_t level, std::uint8_t sides) {
@@ -77,6 +98,12 @@ void LanSession::set_lobby(std::uint8_t mode, std::uint8_t level, std::uint8_t s
 
 void LanSession::start_match(std::uint64_t seed) {
     if (role_ != Role::Host) return;
+#ifdef OUTLAND_LAN_ONLINE
+    seed_ = seed;
+    clock_ = -1;
+    latest_.clear();
+    for (auto& p : peers_) p.phase = static_cast<std::uint8_t>(Phase::Lobby);
+#endif
     const Start start{roster_.mode, roster_.level, seed, roster_.sides};
     for (const auto& p : peers_) send_to(p.address, Msg::Start, encode(start), 0, p.slot);
     start_ = start;
@@ -84,10 +111,22 @@ void LanSession::start_match(std::uint64_t seed) {
 }
 
 void LanSession::send_to(const Address& to, Msg type, const std::vector<std::uint8_t>& payload, std::uint8_t from, std::uint8_t target) {
+#ifdef OUTLAND_LAN_ONLINE
+    ++datagrams;
+    bytes += payload.size() + 12;
+    if (lose > 0) {
+        luck_ = luck_ * 1664525U + 1013904223U;
+        if ((luck_ >> 8) / 16777216.0 < lose) return;
+    }
+#endif
     socket_.send(to, pack({type, from, target, match_}, payload));
 }
 
 void LanSession::send_raw(Msg type, const std::vector<std::uint8_t>& payload, std::uint8_t to) {
+#ifdef OUTLAND_LAN_ONLINE
+    send_online(type, payload, to);
+    return;
+#endif
     if (role_ == Role::Host) {
         for (const auto& p : peers_) if (to == everyone || to == p.slot) send_to(p.address, type, payload, 0, to);
     } else if (role_ == Role::Client && match_ != 0) {
@@ -107,6 +146,17 @@ void LanSession::poll(double now) {
     while (discovery_.receive(datagram, from)) {
         Header header;
         std::size_t at = 0;
+#ifdef OUTLAND_LAN_ONLINE
+        if (std::string host; foreign_beacon(datagram, host)) {
+            const auto known = std::find_if(hosts_.begin(), hosts_.end(), [&](const HostInfo& h) { return h.foreign && h.name == host; });
+            if (known != hosts_.end()) {known->heard = now; continue;}
+            HostInfo other{host, from, {}, now};
+            other.beacon.open = false;
+            other.foreign = true;
+            hosts_.push_back(other);
+            continue;
+        }
+#endif
         if (!unpack(datagram, header, at) || header.type != Msg::Beacon) continue;
         Beacon beacon;
         Reader r(datagram.data() + at, datagram.size() - at);
@@ -115,12 +165,25 @@ void LanSession::poll(double now) {
         // A game on this machine is heard twice (broadcast and loopback): one entry, the same port and name.
         const auto local = [](const Address& a) { return (a.ip >> 24) == 127; };
         auto found = std::find_if(hosts_.begin(), hosts_.end(), [&](const HostInfo& h) {
+#ifdef OUTLAND_LAN_ONLINE
+            if (h.match != 0 && h.match == header.match) return true;
+#endif
             return h.address == game || (h.address.port == game.port && h.name == beacon.host && (local(h.address) || local(game)));
         });
-        if (found == hosts_.end()) {hosts_.push_back({beacon.host, game, beacon, now}); continue;}
+        if (found == hosts_.end()) {
+            hosts_.push_back({beacon.host, game, beacon, now});
+#ifdef OUTLAND_LAN_ONLINE
+            hosts_.back().match = header.match;
+#endif
+            continue;
+        }
         found->beacon = beacon; found->name = beacon.host; found->heard = now;
     }
     std::erase_if(hosts_, [&](const HostInfo& h) { return now - h.heard > host_forget; });
+#ifdef OUTLAND_LAN_ONLINE
+    poll_online(now);
+    return;
+#endif
     while (socket_.receive(datagram, from)) {
         Header header;
         std::size_t at = 0;

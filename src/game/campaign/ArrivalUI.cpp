@@ -62,6 +62,12 @@ std::string ArrivalUI::value(Row row) const {
     }
 }
 
+void ArrivalUI::suggest(const Newcomer& who) {
+    if (!who.name.empty()) {typed_ = who.name; typing_ = true;}
+    const auto look = std::find(looks_.begin(), looks_.end(), who.look);
+    if (look != looks_.end()) at_[static_cast<int>(Row::Look)] = static_cast<int>(look - looks_.begin());
+}
+
 Newcomer ArrivalUI::newcomer() const {
     std::string name = typed_;
     while (!name.empty() && name.back() == ' ') name.pop_back();
@@ -177,8 +183,8 @@ void ArrivalUI::draw(int w, int h, const Font& font) const {
     };
     ClearBackground(Color{24, 31, 25, 255});
     DrawRectangleGradientV(0, 0, w, h, Color{52, 73, 56, 255}, Color{17, 20, 17, 255});
-    write("KIU VI ESTAS?", 30, 24, 40, RAYWHITE);
-    write("A ship lost off Verda, one survivor, and no memory of a name. Who are you?", 30, 72, 21, soft);
+    write(words_.title, 30, 24, 40, RAYWHITE);
+    write(words_.line, 30, 72, 21, soft);
 
     const Rectangle frame = figure_box(w, h);
     DrawRectangleGradientV(static_cast<int>(frame.x), static_cast<int>(frame.y), static_cast<int>(frame.width), static_cast<int>(frame.height), Color{84, 108, 96, 255}, Color{30, 38, 32, 255});
@@ -208,8 +214,8 @@ void ArrivalUI::draw(int w, int h, const Font& font) const {
         }
         if (focus_ == r) DrawRectangleLinesEx({left.x - 3, left.y - 3, right.x + right.width - left.x + 6, left.height + 6}, 3, Color{230, 170, 60, 255});
     }
-    write("What you do with it is up to you.", 410, 560, 17, LIGHTGRAY);
-    const char* labels[]{"BACK", "SURPRISE ME", "WAKE UP"};
+    write(words_.note, 410, 560, 17, LIGHTGRAY);
+    const char* labels[]{"BACK", "SURPRISE ME", words_.go.c_str()};
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = button(static_cast<Button>(i), w, h);
         const bool hover = CheckCollisionPointRec(GetMousePosition(), r);

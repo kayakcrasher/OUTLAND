@@ -86,10 +86,27 @@ void LanScreen::draw(int w, int h, const net::LanSession& lan, const std::string
         const auto& roster = lan.roster();
         const auto list = box(200, 190, 500, 222, w, h);
         const auto sides = static_cast<net::Sides>(roster.sides);
-        DrawRectangleRounded(list, .06F, 8, Color{20, 26, 20, 200});
+        if (!net::online) DrawRectangleRounded(list, .06F, 8, Color{20, 26, 20, 200});
         int row = 0;
         for (const auto& p : roster.players) {
             const std::string text = (p.slot == 0 ? "HOST  " : "      ") + p.name + (p.slot == lan.slot() ? "  (you)" : "");
+#ifdef OUTLAND_LAN_ONLINE
+            // Twelve: two columns of six, wider than the buttons.
+            {
+                const auto wide = box(60 + 395 * static_cast<float>(row / 6), 190, 385, 222, w, h);
+                if (row % 6 == 0) DrawRectangleRounded(wide, .06F, 8, Color{20, 26, 20, 200});
+                const int line_y = static_cast<int>(wide.y + (14 + 33 * static_cast<float>(row++ % 6)) * s);
+                const bool friendly = sides == net::Sides::Squad || (sides == net::Sides::Teams && net::side_of(sides, p.slot) == net::side_of(sides, lan.slot()));
+                const std::string who = (p.slot == 0 ? "HOST  " : "") + p.name + (p.slot == lan.slot() ? "  (you)" : "");
+                DrawText(who.c_str(), static_cast<int>(wide.x + 16 * s), line_y, small, RAYWHITE);
+                if (sides == net::Sides::Teams) {
+                    const char* tag = net::side_of(sides, p.slot) == 0 ? "A" : "B";
+                    DrawText(tag, static_cast<int>(wide.x + wide.width - 16 * s) - MeasureText(tag, small), line_y, small,
+                             friendly ? Color{120, 230, 140, 255} : Color{240, 140, 110, 255});
+                }
+                continue;
+            }
+#endif
             const int y = static_cast<int>(list.y + (12 + 26 * static_cast<float>(row++)) * s);
             DrawText(text.c_str(), static_cast<int>(list.x + 20 * s), y, small, RAYWHITE);
             // Who is on whose side.
@@ -104,7 +121,8 @@ void LanScreen::draw(int w, int h, const net::LanSession& lan, const std::string
             button(mode_button(w, h), TextFormat("MODE: %s", mode_label(roster.mode)), s);
             button(level_button(w, h), TextFormat("BOTS: %s", ai::bot_level_name(static_cast<ai::BotLevel>(roster.level))), s);
             button(sides_button(w, h), TextFormat("SIDES: %s", net::sides_name(sides)), s);
-            button(start_button(w, h), roster.players.size() > 1 ? "START THE MATCH" : "START (ALONE FOR NOW)", s, true);
+            button(start_button(w, h), net::online && static_cast<GameMode>(roster.mode) == GameMode::Explore ? "START (OTHERS CAN JOIN ANY TIME)" :
+                   roster.players.size() > 1 ? "START THE MATCH" : "START (ALONE FOR NOW)", s, true);
         } else {
             const std::string waiting = std::string(mode_label(roster.mode)) + " - bots " + ai::bot_level_name(static_cast<ai::BotLevel>(roster.level)) +
                                         " - " + net::sides_name(sides);
@@ -122,9 +140,19 @@ void LanScreen::draw(int w, int h, const net::LanSession& lan, const std::string
     DrawText(games, w / 2 - MeasureText(games, small) / 2, static_cast<int>(found.y), small, LIGHTGRAY);
     for (int i = 0; i < std::min<int>(listed, static_cast<int>(lan.hosts().size())); ++i) {
         const auto& host = lan.hosts()[static_cast<std::size_t>(i)];
+#ifdef OUTLAND_LAN_ONLINE
+        if (host.foreign) {
+            const auto r = game_button(i, w, h);
+            const std::string why = host.name + " - another version of OUTLAND (update both)";
+            DrawRectangleRounded(r, .15F, 8, Color{30, 34, 30, 200});
+            DrawText(why.c_str(), static_cast<int>(r.x + r.width / 2) - MeasureText(why.c_str(), small) / 2,
+                     static_cast<int>(r.y + (r.height - static_cast<float>(small)) / 2), small, GRAY);
+            continue;
+        }
+#endif
         const std::string text = host.name + " - " + mode_label(host.beacon.mode) +
                                  (host.beacon.sides ? std::string(" - ") + net::sides_name(static_cast<net::Sides>(host.beacon.sides)) : std::string()) +
-                                 " - " + std::to_string(host.beacon.players) + (host.beacon.open ? " in lobby" : " playing");
+                                 " - " + std::to_string(host.beacon.players) + (net::online ? (host.beacon.open ? " there - JOIN" : " there - closed") : host.beacon.open ? " in lobby" : " playing");
         button(game_button(i, w, h), text.c_str(), s);
     }
     button(back_button(w, h), "BACK", s);
