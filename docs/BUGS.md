@@ -53,6 +53,10 @@ commit hash.
     drawn model. Run it round this spot. Docs/cities.md's earlier invisible-barrier sweep covered the five towns but
     not the countryside between them.
   - Related invisible-barrier bugs: **BUG-016** (La Ringo's off ramp).
+- **Seen again (TUE 18:45, same session):** the player came back and hit it again at the same spot (still 2.6 km
+  from the same waypoint), so it's repeatable and fixed in place. The map's position readout puts it at about
+  **282 m W** of the island's centre, in ZONO Verdkerno, on its south-west edge (the south figure is cut off in the
+  photo). Pics `bug-reports/pics/bug-057-invisible-wall-again.jpg`, `bug-057-map-coords.jpg`.
 - **Status:** open
 
 ### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
