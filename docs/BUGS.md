@@ -26,6 +26,33 @@ commit hash.
 
 ## Open
 
+### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** Kvartalo Verdana (the Verdan quarter inside La Levita's south curves, Verda City): the Insulaj Domoj,
+  white lime-washed houses with green shutters, terracotta roof and a band of green star tiles round the foot
+- **Severity:** minor (design; the back door is awkward to use and looks unfinished)
+- **What happens:** Player: "These models need a back porch." Round the back of the house, the back door
+  stands in the wall with its sill on top of the green star-tile band, about knee height above the lawn. No step, no
+  landing, no porch: it opens onto thin air over the grass. TUE 20:14.
+- **Expected:** Every island house has a back porch: a small tiled or stone terrace/landing at floor level outside
+  the back door, with steps down to the garden (Verdan style to match the front loggia: a low parapet, a pergola or
+  awning, a pot or two). Walking out the back door lands you on it.
+- **Repro steps:** Verda City → Kvartalo Verdana (south, inside La Levita's curves) → walk round the back of any
+  Insula Domo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-058-insula-domo-back-door.jpg`.
+  - Model: `insula_domo()` in `tools/generate_city_kit.py` (~line 5039). `base = .45`, floor slab on top, so the floor
+    and the back door's sill (`walk_in(..., (1.6, 2.6))`, the back opening) sit ≈ 0.6–0.65 m up. The front gets a loggia
+    "up two steps" (`lz` block ~line 5097). The back gets nothing.
+  - Add a back terrace + steps in `insula_domo()` and regenerate `verdan/insula_domo_*.glb`. Then widen the lot claim
+    in `verdan_piece()` (`src/dev/VerdaWorldKit.cpp` ~line 4860, `half_d`) so nothing is placed on the new porch, and
+    update the enterable-building record (`dev::KitBuilding`) if the back door becomes a way in.
+  - Worth checking the other Verdan model, the Arkadaj Blokoj (`'A'`), and Codex's Orienta garden houses
+    (`tools/garden_houses.py`) for the same raised back door.
+- **Status:** open
+
 ### BUG-057 — Invisible wall in the open field south-west of Verda City
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
