@@ -53,7 +53,7 @@ commit hash.
     (recessed) or ≥ 10 cm proud, not 4 cm, so they never depth-fight.
 - **Status:** open
 
-### BUG-054 — Windows: Verda City (Verda Urbo) flickers
+### BUG-054 — Windows: Verda City's roads flicker (overlapping road surfaces)
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
 - **Platform:** Windows (reported there; the phone build wasn't mentioned as flickering)
@@ -79,7 +79,17 @@ commit hash.
     3. Coplanar ground surfaces (road/pavement/lot pieces at one height) flicker on any GPU. See BUG-034,
        BUG-049, BUG-050. If it's the streets and not the buildings, it's that family.
   - Ask the maintainer for a screenshot or short video and whether the phone shows it too.
-- **Status:** open (needs detail)
+- **Update (maintainer, same day):** "I think it is the roads, because on the new Codex roads nothing is
+  flickering." So it's the old road strips depth-fighting where they overlap (junctions, crossings, road over road
+  or lot), not the buildings. Where Codex rebuilt the surfaces, it's steady.
+  - **The model fix is already in the code:** Codex's junction surfaces (commit 35dc610, `src/engine/junctions/Surface.cpp`,
+    `include/outland/engine/junctions/Surface.hpp`, wired in `src/engine/render/HighwayRender.cpp`) **split each
+    approach strip against the polygon of the road it meets and emit each outside piece once**. No two road surfaces
+    are drawn over the same ground, so nothing can depth-fight. Doing the same for Verda City's street grid (and the
+    town and country roads in general) should cure this, plus **BUG-034, BUG-049, BUG-050**. One central fix for all four.
+  - Windows probably shows it more than the phone because of the GPU and depth precision (BUG-046). Removing the
+    overlaps fixes it everywhere regardless.
+- **Status:** open
 
 ### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
 - **Reported:** 2026-12-26
@@ -194,6 +204,7 @@ commit hash.
   - Same root as **BUG-049** (Supra Sovaĝejo's lane ends) and **BUG-034** (Fajrejo). One fix for coplanar road
     surfaces (a draw order or depth offset per road type, or trimming a branch road at its parent's edge) should
     clear all of them. Worth doing it once, centrally, in the road mesh/draw code.
+  - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
 - **Status:** open
 
 ### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
@@ -228,6 +239,7 @@ commit hash.
     (Fajrejo: dirt road and the shop's paving flicker into each other). A general fix in the road/decal draw
     order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
   - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
+  - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
 - **Status:** open
 
 ### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
