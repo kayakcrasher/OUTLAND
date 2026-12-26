@@ -26,6 +26,36 @@ commit hash.
 
 ## Open
 
+### BUG-059 — Night: street lights and headlights need redoing to look realistic
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** rendering at night: street lamps, car headlights (and tail lights), everywhere. Seen in downtown Verda City
+  outside La Laca Fiŝkaptisto, TUE 22:16
+- **Severity:** major (design: half of every in-game day is night)
+- **What happens:** Player: "Streetlights and headlights need to be redone to be more realistic." The street lamp
+  throws one big flat cream ellipse onto the road and pavement, with a hard edge. The lamp's light doesn't touch the
+  building front, the parked car or the pedestrian beside it, and the pool looks painted on. The player's car shows no
+  beams, no lit road ahead and no glowing lamps on the car itself. Parked and traffic cars have no lights at all.
+- **Expected:** Light that behaves like light. Lamps light what's under and near them (walls, cars, people) with a soft
+  falloff and a visible cone or glare. Headlights throw two beams down the road that light whatever they hit. Every car
+  shows lit head and tail lamps at night, with brake lights.
+- **Repro steps:** Any town after ~20:00; drive or stand under a street light.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-059-night-lights.jpg`.
+  - Current system (`docs/day-night-lighting.md`, `src/world/sky/DayNight.cpp`): the scene is darkened, then light
+    is **added as sprites and flat discs** (`draw_lights()` ~line 164: a `glow_disc` "pool" 0.12 m above the ground under
+    each lamp within `lamp_pool_range` 240 m, plus bulb sprites; `draw_headlights()` ~line 195: one 9 × 4.5 m disc 10 m
+    ahead of the car). Called from `Renderer.cpp` ~line 14655–14706, **only for the player's car, the towboat and
+    buses**, so traffic and parked cars get none.
+  - Fix idea: real per-pixel lighting in the world shader (`src/engine/render/WorldShading.cpp`). Pass the nearest N
+    lamps (position, colour, radius) and the player's two headlight spotlights as uniforms, with distance falloff and a
+    cone for the headlights, so walls, cars and characters are lit. Keep the far "town glow" bulb sprites. Add emissive
+    head/tail lamp quads or materials to every vehicle model at night (brake lights on braking). Mind the phone budget:
+    cap lights per draw, cull by distance.
+  - Night gameplay limits in the same doc ("bots see as far at night") could ride on the same light data.
+- **Status:** open
+
 ### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
