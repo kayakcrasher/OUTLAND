@@ -93,3 +93,11 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 ### 2026-12-26 05:55 UTC: result
 
 BUG-052 and BUG-060 fixed on claude/happy-mayer-l7w0db at 49a45121, not on main; waiting for the maintainer's word. 222 of 222 tests, release and options-off builds. 052: 48 bays at each ballpark (world/ballpark_lots, OUTLAND_BALLPARK_LOTS), and parking() never gives out a place in a traffic lane. 060: headlights follow the ground. Also: builds with OUTLAND_TRANSPORTO=OFF failed on main (fences include); fixed.
+
+### 2026-12-26 15:16 UTC: checked in
+
+Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
+
+**Task:** Bug hunt: BUG-063 and BUG-064 (Marstono's road: one road from La Ringo, bridge straight into town, no loop). BUG-052 and 060 done, waiting for the batch
+
+**Files:** include/outland/world/insulo/Insulo.hpp, src/world/insulo/Insulo.cpp, marstono_signs in Signage.cpp, tests/unit/coast, docs/coast.md
