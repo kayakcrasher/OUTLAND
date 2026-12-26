@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Bug hunt: BUG-047, 048, 057 fixed on my branch, waiting for the maintainer's word to merge; free for more | - | 2026-12-26 06:02 |
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Bug hunt round 2: BUG-058 (Verdan island houses' back porch) and BUG-062 (ZONO banner small, corner, brief); 047/048/057 still waiting to merge | the insula houses (city/verdan/insula_domo_*: generator or a porch piece), the county banner (HUD code), docs/BUGS.md (058/062) | 2026-12-26 15:11 |
 | happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | BUG-052: ball-game fans park in the ballpark's car park, at all five parks | src/game/life/LifeTraffic.cpp, LifeSimulation, include/outland/world/Ballparks.hpp, tests | 2026-12-26 04:57 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Merging my branch to main at the maintainer's word (land holes from the air, vsync on PCs, phone menu static, riding together in LAN), then BUG-054/034/049/050: overlapping road surfaces | src/engine/junctions/, src/engine/render/HighwayRender.cpp, src/world/Backroads.cpp (road surfaces only) | 2026-12-26 04:56 |
 | funny-mendel | session_01KP1htbLh3aWhzEXtF1DnGM | `claude/funny-mendel-ozwhbb` | Bug-busting haul: logging the maintainer's playtest bugs from the newest build (Windows + APK) into docs/BUGS.md, no game code | docs/BUGS.md (new entries only) | 2026-12-26 04:25 |

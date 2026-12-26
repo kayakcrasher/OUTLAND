@@ -245,3 +245,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Bug hunt: BUG-047, 048, 057 fixed on my branch, waiting for the maintainer's word to merge; free for more
 
 **Files:** -
+
+### 2026-12-26 15:11 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Bug hunt round 2: BUG-058 (Verdan island houses' back porch) and BUG-062 (ZONO banner small, corner, brief); 047/048/057 still waiting to merge
+
+**Files:** the insula houses (city/verdan/insula_domo_*: generator or a porch piece), the county banner (HUD code), docs/BUGS.md (058/062)
