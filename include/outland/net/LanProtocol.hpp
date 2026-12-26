@@ -14,10 +14,17 @@ inline constexpr std::uint32_t magic = 0x4E414C4FU;   // "OLAN"
 // Twelve people, joining and coming back at any time, messages that must arrive, positions in
 // bundles, everyone in their own look (docs/lan-play.md).
 inline constexpr bool online = true;
+#ifdef OUTLAND_LAN_RIDE
+inline constexpr std::uint8_t version = 6;   // 6: passengers
+inline constexpr bool rides = true;
+#else
 inline constexpr std::uint8_t version = 5;
+inline constexpr bool rides = false;
+#endif
 #else
 inline constexpr bool online = false;
 inline constexpr std::uint8_t version = 4;   // 2: rockets; 3: sides; 4: squad revive
+inline constexpr bool rides = false;
 #endif
 inline constexpr std::uint16_t discovery_port = 47821;
 inline constexpr int max_players = online ? 12 : 8;
@@ -133,6 +140,9 @@ struct PlayerState {
     // id (car_key) and of its kind (car_kind), and its paint (r, g, b, 1; all 0: as it left the factory).
     std::uint32_t car_key{0}, car_kind{0};
     std::uint8_t paint[4]{};
+    // (rides) A passenger: in whose car (the driver's slot, 255: nobody's) and in which of its seats
+    // (game::lan::passenger_seats).
+    std::uint8_t ride{255}, seat{0};
 };
 inline constexpr std::uint32_t name_hash(std::string_view text) {   // (FNV-1a: the same on every machine)
     std::uint32_t h = 2166136261U;

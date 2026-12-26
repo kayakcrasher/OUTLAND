@@ -89,7 +89,7 @@ void TerrainWorld::update(Vector3 position) {
     // A chunk the driver would not take is tried again now and then (not every frame: a driver
     // that keeps refusing must not cost a rebuild a frame).
     if (++updates_ % 90 == 0) std::erase_if(chunks_, [](const auto& c) { return !c->loaded(); });
-    if (x == center_x_ && z == center_z_ && !geography_changed && chunks_.size() == wanted)
+    if (x == center_x_ && z == center_z_ && !geography_changed && complete_ && chunks_.size() == wanted)
         return;
     if (geography_changed) {
         chunks_.clear();
@@ -98,25 +98,29 @@ void TerrainWorld::update(Vector3 position) {
     }
     center_x_ = x;
     center_z_ = z;
-    // Out of range, or built coarse for a far ring that is now near: built again.
+    complete_ = false;
+    // Out of range. (One built coarse for a far ring that is now near is built again below, and stands
+    // until its finer one is ready: taken away first, the land had holes for a few frames at every
+    // chunk's edge, a flicker of whole fields - BUG-046.)
     std::erase_if(chunks_, [&](const auto &c) {
-        const int ring = static_cast<int>(std::max(std::abs(static_cast<double>(c->chunk_x()) - x), std::abs(static_cast<double>(c->chunk_z()) - z)));
-        return ring > radius_ || (ring <= kRadius && c->resolution() != resolution_for(c->chunk_x(), c->chunk_z(), ring));
+        return std::max(std::abs(static_cast<double>(c->chunk_x()) - x), std::abs(static_cast<double>(c->chunk_z()) - z)) > radius_;
     });
     int built=0;
     for(int ring=0;ring<=radius_;++ring)
         for(int dz=-ring;dz<=ring;++dz) for(int dx=-ring;dx<=ring;++dx) {
             if(std::max(std::abs(dx),std::abs(dz))!=ring) continue;
             const int ix=x+dx,iz=z+dz;
-            const bool exists=std::any_of(chunks_.begin(),chunks_.end(),[&](const auto& c){return c->chunk_x()==ix && c->chunk_z()==iz;});
-            if(!exists) {
-                chunks_.push_back(std::make_unique<TerrainChunk>(ix,iz,kChunkSize,resolution_for(ix,iz,ring)));
-                if(++built>=build_budget) return;
-            }
+            const auto found=std::find_if(chunks_.begin(),chunks_.end(),[&](const auto& c){return c->chunk_x()==ix && c->chunk_z()==iz;});
+            if(found!=chunks_.end() && (ring>kRadius || (*found)->resolution()==resolution_for(ix,iz,ring))) continue;
+            auto chunk=std::make_unique<TerrainChunk>(ix,iz,kChunkSize,resolution_for(ix,iz,ring));
+            if(found!=chunks_.end()) *found=std::move(chunk);
+            else chunks_.push_back(std::move(chunk));
+            if(++built>=build_budget) return;
         }
+    complete_=true;
 }
 bool TerrainWorld::settled(Vector3 position) const {
-    return static_cast<int>(std::floor(position.x / kChunkSize)) == center_x_ && static_cast<int>(std::floor(position.z / kChunkSize)) == center_z_ &&
+    return complete_ && static_cast<int>(std::floor(position.x / kChunkSize)) == center_x_ && static_cast<int>(std::floor(position.z / kChunkSize)) == center_z_ &&
            chunks_.size() == static_cast<std::size_t>((2 * radius_ + 1) * (2 * radius_ + 1));
 }
 void TerrainWorld::draw(const engine::ViewFrustum* view) const {

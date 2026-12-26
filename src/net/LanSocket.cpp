@@ -116,6 +116,17 @@ bool LanSocket::open(std::uint16_t port, bool shared) {
         ::setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, flag, sizeof on);
 #endif
     }
+    // Room for a burst while a frame is late or the world loads (Windows gives 64 KB by itself).
+    const int room = 1 << 20;
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&room), sizeof room);
+#ifdef _WIN32
+    // Windows reports each datagram a player who left never took as an error on the NEXT read, and
+    // receive() took that for "nothing more to read": the others' news then waited, frame after frame.
+    constexpr DWORD udp_connreset = 0x9800000C;   // SIO_UDP_CONNRESET, which MinGW's headers lack
+    BOOL report = FALSE;
+    DWORD got = 0;
+    ::WSAIoctl(static_cast<SOCKET>(fd), udp_connreset, &report, sizeof report, nullptr, 0, &got, nullptr, nullptr);
+#endif
     sockaddr_in local{};
     local.sin_family = AF_INET;
     local.sin_addr.s_addr = htonl(INADDR_ANY);

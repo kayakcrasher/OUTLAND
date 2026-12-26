@@ -1303,6 +1303,20 @@ if(OUTLAND_LAN_ONLINE)
     endif()
 endif()
 
+# Riding along in a friend's car, truck or boat (docs/lan-play.md). Needs OUTLAND_LAN_ONLINE.
+option(OUTLAND_LAN_RIDE "LAN: get in as a passenger with another player" ON)   # (the maintainer, 2026-12-26)
+if(OUTLAND_LAN_RIDE AND OUTLAND_LAN_ONLINE)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_RIDE=1)
+    target_sources(outland_render PRIVATE src/game/lan/Ride.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_lan_ride_tests tests/unit/lan_ride/test_ride.cpp)
+        target_link_libraries(outland_lan_ride_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_ride_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_lan_ride_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_lan_ride_tests COMMAND outland_lan_ride_tests)
+    endif()
+endif()
+
 # The film a LAN game opens on: a drone over Verda City, the mountains and the islands, then the
 # lettering over the sea (docs/lan-scene.md). Needs OUTLAND_LAN_ONLINE.
 option(OUTLAND_LAN_SCENE "Open a LAN game on a drone flight over Verda" ON)   # (the maintainer, 2026-12-26)
