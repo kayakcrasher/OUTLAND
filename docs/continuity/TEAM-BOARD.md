@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-057
+Next free: BUG-058
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-057: Invisible wall in the open field just south-west of Verda City (edge of Verdkerno, toward Sablovalo) stops the car (funny-mendel, 2026-12-26 04:52 UTC)
 - BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
 - BUG-055: Verda City south of downtown: the plain boxy 4-storey brick blocks (stone bands, small windows) need replacing with proper buildings (funny-mendel, 2026-12-26 04:49 UTC)
 - BUG-054: Windows: Verda City (Verda Urbo) flickers - depth fighting persists on the Windows build despite OUTLAND_CITYFIX (tested on Android only) (funny-mendel, 2026-12-26 04:48 UTC)
@@ -68,7 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-040: Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed (funny-allen, 2026-12-25 12:58 UTC)
 - BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
 - BUG-038: Metiejo workshop shed (west of Espera): the homestead fence runs through the inside of the shed (funny-allen, 2026-12-25 07:40 UTC)
-- BUG-037: Lumkabo: the mailbox and both woodpiles are sunk into the hill (up to 7.7 m) (funny-allen, 2026-12-25 07:40 UTC)
 
 ## Who is on what
 
