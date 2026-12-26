@@ -212,7 +212,7 @@ std::array<HeadlightRow, 9> headlight_pool(Vector3 car, float yaw_degrees, const
         row.middle = at(0);
         row.left = width > 0 ? at(-width) : row.middle;
         row.right = width > 0 ? at(width) : row.middle;
-        row.bright = 1 - std::abs(t);
+        row.bright = 1 - t * t;
         from = row.middle.y - lift;
     }
     return rows;
@@ -221,7 +221,7 @@ std::array<HeadlightRow, 9> headlight_pool(Vector3 car, float yaw_degrees, const
 void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky, const GroundHeight& ground) {
     if (sky.lamps < .05F) return;
     const auto rows = headlight_pool(car, yaw_degrees, ground);
-    const Color colour = scale({255, 245, 215, 255}, .5F * sky.lamps);
+    const Color colour = scale({255, 245, 215, 255}, .42F * sky.lamps);
     begin_additive();
     rlBegin(RL_TRIANGLES);
     const auto point = [&](Vector3 p, float bright) {
@@ -232,9 +232,14 @@ void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky, const 
         const auto& a = rows[i];
         const auto& b = rows[i + 1];
         for (const bool left : {true, false}) {
+            // (Two strips a side, brightest down the middle: no crease there.)
             const Vector3 near = left ? a.left : a.right, far = left ? b.left : b.right;
-            point(a.middle, a.bright); point(b.middle, b.bright); point(far, 0);
-            point(a.middle, a.bright); point(far, 0); point(near, 0);
+            const Vector3 near_half = Vector3Lerp(a.middle, near, .5F), far_half = Vector3Lerp(b.middle, far, .5F);
+            constexpr float half = .72F;
+            point(a.middle, a.bright); point(b.middle, b.bright); point(far_half, b.bright * half);
+            point(a.middle, a.bright); point(far_half, b.bright * half); point(near_half, a.bright * half);
+            point(near_half, a.bright * half); point(far_half, b.bright * half); point(far, 0);
+            point(near_half, a.bright * half); point(far, 0); point(near, 0);
         }
     }
     rlEnd();
