@@ -195,3 +195,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 ### 2026-12-26 01:45 UTC: result
 
 LAN opening film with Blua Floro (Verda Popolko) is on claude/funny-wozniak-q3e1ee, OUTLAND_LAN_SCENE, OFF. Tried in real games on one PC with sound recorded; full suites running. Not merged: waiting for the maintainer.
+
+### 2026-12-26 02:05 UTC: result
+
+LAN opening film with Blua Floro merged: PR 41, 582d2975. OUTLAND_LAN_SCENE is ON by default.
