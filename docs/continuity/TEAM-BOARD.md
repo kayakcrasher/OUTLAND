@@ -30,6 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-mendel | session_01KP1htbLh3aWhzEXtF1DnGM | `claude/funny-mendel-ozwhbb` | Bug-busting haul: logging the maintainer's playtest bugs from the newest build (Windows + APK) into docs/BUGS.md, no game code | docs/BUGS.md (new entries only) | 2026-12-26 04:25 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | After the maintainer's LAN test (works; phone great, Windows poor): static beside the menu on phones, no BOTS choice in LAN Explore, Windows speed (graphics chip choice, sockets, menu load) | Renderer.cpp Home loop, LanScreen.cpp, LanSocket.cpp, main.cpp | 2026-12-26 04:22 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Shared NPCs (LAN stage 2): step 1 done (eaced63, schedules identical across games); waiting for funny-wozniak's OK on the split and for stage 1 on main before step 2 | - | 2026-12-26 00:06 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
