@@ -833,8 +833,16 @@ bool Renderer::initialize(
     // No multisampling by default: on phones it multiplies the pixel work of every frame, and the
     // world is drawn into a scaled render target anyway (OUTLAND_MSAA=1 brings it back).
     const char* msaa = std::getenv("OUTLAND_MSAA");
+    // PC: every picture waits for the monitor, as phones and browsers do by themselves. Without it the
+    // screen changed in the middle of being shown, and flickered (BUG-046). OUTLAND_VSYNC=0 turns it off.
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    const char* vsync = std::getenv("OUTLAND_VSYNC");
+    const unsigned wait_for_monitor = vsync && *vsync == '0' ? 0 : FLAG_VSYNC_HINT;
+#else
+    const unsigned wait_for_monitor = 0;
+#endif
     SetConfigFlags(
-        (msaa && *msaa == '1' ? FLAG_MSAA_4X_HINT : 0) |
+        (msaa && *msaa == '1' ? FLAG_MSAA_4X_HINT : 0) | wait_for_monitor |
         FLAG_WINDOW_RESIZABLE
     );
 
@@ -2432,7 +2440,11 @@ void Renderer::run() {
         vehicle_renderer.set_field_of_view(settings.field_of_view);
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
         // PC: the frame cap and the window (browsers and phones pace and size themselves).
-        SetTargetFPS(settings.frame_rate);
+        // (A cap at the monitor's own rate is left to the monitor: two clocks at the same rate drift, and
+        // drop a picture now and then. The cap stays a little above it, for a driver that won't wait.)
+        const int monitor_rate=GetMonitorRefreshRate(GetCurrentMonitor());
+        const bool monitor_paces=IsWindowState(FLAG_VSYNC_HINT) && monitor_rate>0 && settings.frame_rate>=monitor_rate;
+        SetTargetFPS(monitor_paces ? monitor_rate+10 : settings.frame_rate);
         const bool fullscreen=settings.display==game::GameSettings::Display::Fullscreen;
         if(fullscreen!=IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) ToggleBorderlessWindowed();
 #endif
@@ -3441,7 +3453,8 @@ void Renderer::run() {
     RenderTexture2D title_target{};
     std::vector<world::sky::LightSource> title_lights;
     bool title_direct=false,title_was_open=false;   // (direct: a driver without off-screen buffers, drawn straight to the screen)
-    int title_frame=0;
+    int title_frame=0,title_counted=0;
+    float title_detail=.8F,title_seconds=0;
     // OUTLAND_DEV_TITLE_TO=/some/folder: every frame, as a picture (docs/title.md).
     const auto record_title=[] {
 #ifdef OUTLAND_DEV_TOOLS
@@ -3459,7 +3472,14 @@ void Renderer::run() {
     const auto draw_title_world=[&](int w,int h) {
         using world::terrain::TerrainWorld;
         const bool fast=settings.graphics==game::GameSettings::Graphics::Fast;
-        const float detail=fast ? .5F : .8F;
+        // A machine that can't keep up gets fewer pixels, a step for every slow second.
+        title_seconds+=GetFrameTime();++title_counted;
+        if(title_flight.waiting()) {title_seconds=0;title_counted=0;}
+        else if(title_seconds>=1) {
+            if(static_cast<float>(title_counted)/title_seconds<48) title_detail=std::max(.4F,title_detail-.1F);
+            title_seconds=0;title_counted=0;
+        }
+        const float detail=fast ? std::min(.5F,title_detail) : title_detail;
         int tw=std::max(64,static_cast<int>(static_cast<float>(GetRenderWidth())*detail)),th=std::max(64,static_cast<int>(static_cast<float>(GetRenderHeight())*detail));
         if(!title_direct && (title_target.id==0 || title_target.texture.width!=tw || title_target.texture.height!=th)) {
             if(title_target.id!=0) UnloadRenderTexture(title_target);
@@ -3476,6 +3496,8 @@ void Renderer::run() {
             DrawTexturePro(title_target.texture,{0,0,static_cast<float>(title_target.texture.width),-static_cast<float>(title_target.texture.height)},
                 {0,0,static_cast<float>(w),static_cast<float>(h)},{0,0},0,WHITE);
         };
+        // (All of the screen: a phone's is wider than the picture, and the strips beside it are nobody else's to clear.)
+        ClearBackground(BLACK);
         // (FAST graphics: every other frame is enough for a slow drift.)
         if(fast && !title_direct && title_frame%2!=0 && !title_flight.waiting()) {show();return;}
         if(title_direct) {tw=w;th=h;}

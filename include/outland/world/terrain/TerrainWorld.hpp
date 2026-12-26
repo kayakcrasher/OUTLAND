@@ -46,6 +46,7 @@ private:
     static constexpr int kFarResolution = 10;
     int radius_{ground_radius};
     int center_x_{0}, center_z_{0};
+    bool complete_{false};   // every ring built, each at its grid
     bool coastal_layout_{false};
     std::uint64_t paving_{0};
     unsigned updates_{0};   // TerrainChunk::paving_revision() the chunks were built under
