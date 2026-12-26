@@ -26,6 +26,33 @@ commit hash.
 
 ## Open
 
+### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** the road from La Ringo (the ring highway) out to Marŝtono's bridge, south-west of Roka / Sablovalo
+- **Severity:** minor (design / layout; companion to BUG-063)
+- **What happens:** Player: "The road in from La Ringo is a mess. It just needs to be one road. Preferably in the Codex
+  style." Instead of a single road, the way in is several overlapping pieces: an off-slip from the ring's outer
+  carriageway, an on-slip back onto it, a short link road ("aisle") between them like a rest area, then the approach
+  road out across the island to the cliff and the bridge.
+- **Expected:** One road. A single clean junction off La Ringo (built like Codex's junctions: one surface with the
+  approach clipped to the ring, no overlapping strips, kerbs/coping following the bank), then one road straight out to
+  the bridge, which stays as it is. With BUG-063, one line from La Ringo over the bridge into the town's cross street.
+- **Repro steps:** Drive La Ringo's south-west side to the Marŝtono turn-off.
+- **Notes:**
+  - Layout: `include/outland/world/insulo/Insulo.hpp` ~line 41: the baked point lists `off` (7 points), `on` (7), `aisle`
+    and `approach` ("worked out once from the terrain", `docs/coast.md`), laid in `src/world/insulo/Insulo.cpp` ~line 47
+    as `RoadType::Ramp` × 2 + `Asphalt` × 2. The terrain banks for them are in `TerrainHeight.cpp` (Insulo's land function).
+  - "Codex style": `src/engine/junctions/Surface.cpp` / `Bank.cpp` (commit 35dc610, used for the roundabout approaches
+    via `src/engine/render/HighwayRender.cpp`). Approach strips are split against the polygon of the road they meet and
+    emitted once (no flicker, see BUG-054), with continuous coping along the bank. Build the Marŝtono turn-off as one
+    such junction: either a plain T off the ring (if traffic rules allow on La Ringo) or a single slip that becomes the
+    approach, not slip + link + slip.
+  - Keep the road's 7% limit and its ends pinned to the ring and the deck (as the comment says). Check ring traffic
+    and nav (`src/world/roads/RoadGraph.cpp`, the highway network) still join it after the change.
+- **Status:** open
+
 ### BUG-063 — Marŝtono: drop the big loop round the islet; line the bridge up with the first street
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main`, Windows x64
