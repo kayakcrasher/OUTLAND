@@ -2320,7 +2320,13 @@ void Renderer::run() {
 #ifdef OUTLAND_REPAIRS
     const auto strando_pier=world::repairs::install(verda_region);
 #endif
+#ifdef OUTLAND_BALLPARK_LOTS
+    const auto ballpark_paving=world::ballpark_lots::installed(verda_region) ? world::ballpark::find(verda_region) : std::array<world::ballpark::Site,5>{};
+#endif
     vehicles.bind_surface([&](Vector3 p,float from) {
+#ifdef OUTLAND_BALLPARK_LOTS
+        if (const float paved=world::ballpark_lots::surface(ballpark_paving,p);std::isfinite(paved)) return paved;
+#endif
 #ifdef OUTLAND_REPAIRS
         if (const float deck=strando_pier.surface(p,from);std::isfinite(deck)) return deck;
 #endif
@@ -14876,7 +14882,9 @@ void Renderer::run() {
         if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
         if(roka_works) game::roka::draw_park_glow(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored));
 #endif
-        if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky);
+        // (Laid along the road ahead, up hill and down. The towboat's lie level, on the water.)
+        const auto lit_ground=[&](Vector3 p,float from) {return vehicles.ground(p,from);};
+        if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky,lit_ground);
 #ifdef OUTLAND_TOWBOAT
         if(towboat.out()) world::sky::draw_headlights(towboat.position(),towboat.yaw(),sky);
 #endif
@@ -14891,7 +14899,7 @@ void Renderer::run() {
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
-            if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
+            if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky,lit_ground);
         EndMode3D();
         talk_lift=0;
 #ifdef OUTLAND_CITYFIX

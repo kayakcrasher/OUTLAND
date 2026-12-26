@@ -192,13 +192,52 @@ void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Ve
     end_additive();
 }
 
-void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky) {
-    if (sky.lamps < .05F) return;
-    begin_additive();
+std::array<HeadlightRow, 9> headlight_pool(Vector3 car, float yaw_degrees, const GroundHeight& ground) {
+    constexpr float lift = .12F, middle = 10, reach = 9, half_width = 4.5F;
     const float a = yaw_degrees * DEG2RAD;
     const Vector3 forward{std::sin(a), 0, std::cos(a)}, side{std::cos(a), 0, -std::sin(a)};
-    const Vector3 pool = Vector3Add(car, Vector3Add(Vector3Scale(forward, 10), {0, .12F, 0}));
-    glow_disc(pool, Vector3Scale(forward, 9), Vector3Scale(side, 4.5F), scale({255, 245, 215, 255}, .5F * sky.lamps));
+    std::array<HeadlightRow, 9> rows{};
+    float from = car.y;   // the ground is followed outward from the car: up the road, not onto what is over it
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const float t = static_cast<float>(i) / 4 - 1, width = half_width * std::sqrt(std::max(0.0F, 1 - t * t));
+        const auto at = [&](float across) {
+            Vector3 p = Vector3Add(car, Vector3Add(Vector3Scale(forward, middle + reach * t), Vector3Scale(side, across)));
+            float y = ground ? ground(p, from) : car.y;
+            // (Over a quay's edge or against a wall it stays level, not hung down or stood up on end.)
+            if (!std::isfinite(y) || std::abs(y - from) > 1.6F) y = from;
+            p.y = y + lift;
+            return p;
+        };
+        auto& row = rows[i];
+        row.middle = at(0);
+        row.left = width > 0 ? at(-width) : row.middle;
+        row.right = width > 0 ? at(width) : row.middle;
+        row.bright = 1 - std::abs(t);
+        from = row.middle.y - lift;
+    }
+    return rows;
+}
+
+void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky, const GroundHeight& ground) {
+    if (sky.lamps < .05F) return;
+    const auto rows = headlight_pool(car, yaw_degrees, ground);
+    const Color colour = scale({255, 245, 215, 255}, .5F * sky.lamps);
+    begin_additive();
+    rlBegin(RL_TRIANGLES);
+    const auto point = [&](Vector3 p, float bright) {
+        const Color c = scale(colour, bright);
+        rlColor4ub(c.r, c.g, c.b, 255); rlVertex3f(p.x, p.y, p.z);
+    };
+    for (std::size_t i = 0; i + 1 < rows.size(); ++i) {
+        const auto& a = rows[i];
+        const auto& b = rows[i + 1];
+        for (const bool left : {true, false}) {
+            const Vector3 near = left ? a.left : a.right, far = left ? b.left : b.right;
+            point(a.middle, a.bright); point(b.middle, b.bright); point(far, 0);
+            point(a.middle, a.bright); point(far, 0); point(near, 0);
+        }
+    }
+    rlEnd();
     end_additive();
 }
 }

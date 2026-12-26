@@ -50,7 +50,9 @@ int main(int argc, char** argv) {
     game::vehicles::VehicleSystem vehicles(catalog);
     vehicles.set_training_structure(false);
     vehicles.reconcile(region);
-    vehicles.bind_surface([&](Vector3 p, float from) { return world::physics::WorldCollision::ground_height({p.x, 0, p.z}, from, region); });   // (as the game does)
+#ifdef OUTLAND_BALLPARK_LOTS
+    vehicles.bind_surface([sites = B::find(region)](Vector3 p, float) { return world::ballpark_lots::surface(sites, p); });   // (as the game does)
+#endif
     characters::NpcSystem npcs;
     LifeSimulation life;
     life.build(region, &characters);

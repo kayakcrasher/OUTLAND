@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 // The ballparks' car parks (BUG-052, docs/ballpark_lots.md). Each park's own lot is mostly bus bays and
@@ -84,6 +85,16 @@ struct Bay {
 inline constexpr const char* model = "assets/ballpark_lots/ground/lot.glb";
 // The model's bounds, in the park's frame.
 inline constexpr Vector3 model_min{-68, -.25F, -78.7F}, model_max{68, .08F, -52.4F};
+
+// The car parks' ground at (x, z), for wheels: the paving, not the land bedded under it. NaN off them.
+[[nodiscard]] inline float surface(const std::array<ballpark::Site, 5>& sites, Vector3 world) {
+    for (const auto& site : sites) {
+        if (site.team < 0 || std::abs(world.x - site.origin.x) > 110 || std::abs(world.z - site.origin.z) > 110) continue;
+        const Vector3 p = site.to_local(world);
+        if (std::abs(p.x) < model_max.x && p.z > model_min.z && p.z < model_max.z) return site.origin.y + .05F;
+    }
+    return std::numeric_limits<float>::quiet_NaN();
+}
 
 // Lays the paving at every park on the island map, and takes up the ends of the pavements beside the
 // road in where the front lane crosses them. Returns how many were laid; again: 0.
