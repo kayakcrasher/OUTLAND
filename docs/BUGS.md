@@ -26,6 +26,28 @@ commit hash.
 
 ## Open
 
+### BUG-060 — Headlights go out when driving uphill
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the player's headlights (also the bus and towboat, which use the same call)
+- **Severity:** minor (with BUG-059 it makes night driving on hills dark)
+- **What happens:** Player: "When I go uphill the headlights go out." On a rising country highway at night, the road
+  ahead of the car is completely dark. No headlight pool at all. TUE 23:38.
+- **Expected:** The headlights light the road ahead on any slope, uphill, downhill and on crests.
+- **Repro steps:** At night, drive up any hill (e.g. the highways out of Verda City). The light ahead vanishes as the
+  road starts to climb.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-060-headlights-uphill.jpg`.
+  - **Cause (from the code):** `draw_headlights()` in `src/world/sky/DayNight.cpp` (~line 195) builds the pool from a
+    **level** forward vector (`{sin a, 0, cos a}`) and places a flat 9 × 4.5 m disc 10 m ahead at **the car's own height
+    + 0.12 m**. Uphill, the road 10–19 m ahead is higher than that, so the disc is under the road surface and the depth
+    test hides it. (Downhill it floats above the road instead.)
+  - Quick fix: sample the ground at the pool's points (`TerrainHeight::sample` / the road surface) and lay the disc on
+    it, or tilt it to the car's pitch. Proper fix: the real headlight spotlights proposed in **BUG-059**, which light the
+    road wherever it is.
+- **Status:** open
+
 ### BUG-059 — Night: street lights and headlights need redoing to look realistic
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
