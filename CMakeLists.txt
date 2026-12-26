@@ -537,7 +537,7 @@ add_custom_command(TARGET outland POST_BUILD
 endif()
 
 # Espera Strando, east promenade. The shared map keeps its vacant lot.
-option(OUTLAND_ESPERA_TOWER "Twelve-storey Espera Strando tower and express lift" OFF)
+option(OUTLAND_ESPERA_TOWER "Twelve-storey Espera Strando tower and express lift" ON)
 if(OUTLAND_ESPERA_TOWER)
     set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorMapIO.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ESPERA_TOWER=1)

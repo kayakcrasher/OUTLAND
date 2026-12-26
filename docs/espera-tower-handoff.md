@@ -1,6 +1,6 @@
 # Espera Strando east promenade tower
 
-Implemented on `codex/espera-tower`, opt-in with `OUTLAND_ESPERA_TOWER` (default OFF). The tower follows [Espera Strando](espera-strando.md) and [Verdan style](verdan-style.md). Its jade balcony bands, striped shades, cream walls and gilded sunburst face the sea. The brick Hotelo Strando and nearby cottages stay in place. This adds no named business, rental system or new story canon.
+Built on `codex/espera-tower`, switched by `OUTLAND_ESPERA_TOWER`: ON at the maintainer's word (2026-12-26). The tower follows [Espera Strando](espera-strando.md) and [Verdan style](verdan-style.md). Its jade balcony bands, striped shades, cream walls and gilded sunburst face the sea. The brick Hotelo Strando and nearby cottages stay in place. This adds no named business, rental system or new story canon.
 
 ## Find and use it
 
