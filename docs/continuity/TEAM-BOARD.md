@@ -77,6 +77,7 @@ Held (newest first; write each in docs/BUGS.md):
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
+| `claude/happy-mayer-l7w0db` | BUG-052: ball-game parking, all five parks | src/game/life/LifeTraffic.cpp, include/outland/world/Ballparks.hpp | 2026-12-26 |
 | `claude/nice-ritchie-n34y3v` | GPU skinning (OUTLAND_GPU_SKINNING): characters skinned in the vertex shader; plus the HELD Renderer split and the CPU perf work | src/characters/, src/engine/render/WorldShading.cpp, src/assets/ModelCache.cpp (if needed), CMakeLists.txt, src/engine/render/Renderer.cpp, renderer_run/, tools/split_renderer.py | 2026-12-25 |
 | `claude/funny-allen-n353ah` | Bug cleanup after 0.4.6: BUG-014 (Espera's entrance), BUG-020 (dev collision audit), closing BUG-018, and a playability sweep logging new bugs | docs/BUGS.md (new entries), src/dev/VerdaWorldKit.cpp + maps/verda_world.map (Espera's entrance only), Renderer.cpp (OUTLAND_COLLISION_AUDIT block only) | 2026-12-24 |
 | `codex/street-furniture` | The models for the street furniture | `assets/street-furniture/` | 2026-12-22 |
