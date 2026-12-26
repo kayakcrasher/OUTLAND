@@ -40,7 +40,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-mendel** since 2026-12-26 05:21 UTC: Bug log batch 5 (BUG-062..064, docs only)
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
