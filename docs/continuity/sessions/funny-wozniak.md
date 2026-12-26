@@ -199,3 +199,11 @@ LAN opening film with Blua Floro (Verda Popolko) is on claude/funny-wozniak-q3e1
 ### 2026-12-26 02:05 UTC: result
 
 LAN opening film with Blua Floro merged: PR 41, 582d2975. OUTLAND_LAN_SCENE is ON by default.
+
+### 2026-12-26 02:10 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** At the maintainer's word: a GNOMEdata screen at start-up, and a drone flight over Verda behind a touched-up main menu (new option OUTLAND_TITLE, OFF)
+
+**Files:** src/game/title/ (new), src/game/HomeScreen.cpp, hooks in Renderer.cpp at the menu, CMakeLists.txt, docs/title.md
