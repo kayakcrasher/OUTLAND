@@ -253,3 +253,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Bug hunt round 2: BUG-058 (Verdan island houses' back porch) and BUG-062 (ZONO banner small, corner, brief); 047/048/057 still waiting to merge
 
 **Files:** the insula houses (city/verdan/insula_domo_*: generator or a porch piece), the county banner (HUD code), docs/BUGS.md (058/062)
+
+### 2026-12-26 16:05 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Cabins -> Codex's cottage island-wide + Marnafto merged in; BUG-047/048/057/058/062 done; then the build when everyone's done
+
+**Files:** src/assets/ModelCache.cpp, src/world/physics/MeshCollision.cpp (one hook each), include/outland/world/country_cottage/, CMakeLists.txt
