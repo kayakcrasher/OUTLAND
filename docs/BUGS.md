@@ -26,6 +26,34 @@ commit hash.
 
 ## Open
 
+### BUG-054 — Windows: Verda City (Verda Urbo) flickers
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows (reported there; the phone build wasn't mentioned as flickering)
+- **Area:** Verda City, rendering
+- **Severity:** major (the capital is the most-visited place)
+- **What happens:** Player: "On Windows Verda Urbo is flickering." No screenshot yet. The detail still to come is
+  what flickers: building faces and windows swapping with the wall behind, roads and pavements, or the whole city
+  popping in and out.
+- **Expected:** Verda City draws steadily on Windows, as on the phone.
+- **Repro steps:** Windows x64 build → drive or walk into Verda City and move the camera.
+- **Notes:**
+  - There's already a fix for exactly this, **`OUTLAND_CITYFIX`** (ON; `include/outland/render/cityfix/Depth.hpp`,
+    `src/engine/render/WorldShading.cpp`, `docs/cityfix-handoff.md`). It raises the near plane to 30 cm round Verda
+    so 4 cm window-glass-over-brick gaps get enough 24-bit depth steps. The handoff says it was **checked on
+    Android only**.
+  - Things to check on Windows:
+    1. Is the depth buffer really 24-bit there? (raylib/GLFW context hints on Windows, and on a laptop with two
+       GPUs; see **BUG-046**: Windows picks the weak integrated chip, which may give a 16-bit depth buffer or a
+       different driver path.)
+    2. Does `OUTLAND_CITYFIX` reach the Windows build (CMake option in the CI Windows job, line ~1180 of
+       `CMakeLists.txt`)? Is the near-plane change applied on the Windows render path (`rlSetClipPlanes` calls in
+       `Renderer.cpp` ~line 3491/3518)?
+    3. Coplanar ground surfaces (road/pavement/lot pieces at one height) flicker on any GPU. See BUG-034,
+       BUG-049, BUG-050. If it's the streets and not the buildings, it's that family.
+  - Ask the maintainer for a screenshot or short video and whether the phone shows it too.
+- **Status:** open (needs detail)
+
 ### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
