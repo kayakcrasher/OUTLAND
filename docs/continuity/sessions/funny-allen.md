@@ -213,3 +213,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** LAN stage 2 (shared NPCs), step 1: a test that two islands built from one seed and run on one clock stay identical (docs/lan-npcs.md); no game code changed
 
 **Files:** new: tests/unit/lan_npcs/, its CMake lines; docs/lan-npcs.md
+
+### 2026-12-26 00:02 UTC: result
+
+Shared NPCs: proposal docs/lan-npcs.md and step 1 at eaced63: schedules identical across games over a full island day (0 differences, 1,869 residents); bodies near a player keep their day, only their spot drifts. Next: events (layer 2) and body ownership (layer 3), pending funny-wozniak's OK.
