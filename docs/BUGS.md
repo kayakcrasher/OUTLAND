@@ -169,7 +169,15 @@ commit hash.
   from the same waypoint), so it's repeatable and fixed in place. The map's position readout puts it at about
   **282 m W** of the island's centre, in ZONO Verdkerno, on its south-west edge (the south figure is cut off in the
   photo). Pics `bug-reports/pics/bug-057-invisible-wall-again.jpg`, `bug-057-map-coords.jpg`.
-- **Status:** open
+- **Resolution:** A cliff in the land, not a collider. La Levita's corridor levelling (`north::corridor_outside`,
+  `include/outland/world/NorthQuarter.hpp`) returned 1e9 outside its two boxes. Where the line runs near a box's edge, the
+  city's pad weight switched to another district's distance in one step, and the land jumped 1.4-3.8 m along a straight
+  line at **z = 360** (x -100 to -400, south and south-west of Verda City; 282 m W is on it): steeper than any car climbs
+  (28 degrees), and it reads as a grassy bank. Past the boxes the distance now keeps growing by how far outside the box
+  the point is, so the levelling fades out over 80 m. South-west of the city, slopes steeper than 24 degrees over a car's
+  length went from 255 to 0. No map asset stands on land that moved; three highway points moved 15-39 cm, inside its
+  grades. Test: `outland_terrain_seams_tests` (no jump across any box edge; a car can cross every edge; fails without the fix).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
 ### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
 - **Reported:** 2026-12-26
@@ -446,7 +454,15 @@ commit hash.
   - The pickup: `settle()` in `src/world/highlands/Highlands.cpp` (`case Place::Trailer`) parks it at
     `at(-7, 5)`, which here is on the bank. Fixing the pad level should fix that too.
   - Changing the pad level changes the terrain hook, so check `maps/verda_world.map` and the world-kit tests.
-- **Status:** open
+- **Resolution:** As the notes said: the pad was levelled to the average of the old slope round it, 39.96 m, while
+  the highland track 13.9 m away runs at 53.12 m, 13.2 m above the yard. In `highlands::plan()`
+  (`include/outland/world/highlands/Tracks.hpp`) a site with a track passing within 6 m of its level ground now stands
+  level with that track (if they differ by more than 1 m), and the tracks are laid again, so any that end on a moved
+  site meet it. The trailer, its pickup (`at(-7, 5)`), woodpile, outhouse and mailbox are placed on the pad at load, so
+  they rise with it; nothing in the map stands there. Of the other sites, none had a track that close and that far off.
+  Test: `outland_highlands_tests` checks every site with a track close by is within 1 m of it (fails without the fix:
+  "13.9 m from its track, 13.2 m below it").
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
 ### BUG-047 — Cars sink into paved squares as if the paving were water
 - **Reported:** 2026-12-26
@@ -480,7 +496,15 @@ commit hash.
     apron is also listed as paved in `include/outland/world/kabo/Kabo.hpp` (`quay_box`). Check that the
     car's ground/water sampling sees these raised levels (the terrain hook) and not the berth/sea beneath.
     BUG-035 (sinking through the towboat deck) is in the same town.
-- **Status:** open
+- **Resolution:** Not the water, as it turned out: nowhere there counts as sea. Cars rested on the **land** under
+  the paving, and Fora Haveno's quay apron and square are paving models laid over it, 0.15 to 0.67 m above the land, so
+  cars sat that deep in them. The game's vehicle surface (Renderer.cpp, `bind_surface`) now takes
+  `WorldCollision::paving`: the floor of any model at least 2.4 m across, not a building or tree, lying within 1.2 m
+  above the land (aprons, squares, quays, paved pads, kerbs), never props, walls or monuments. A roof still wins for a
+  car coming down from the air; the parking garage keeps its own. Parked cars cost nothing (they don't ask for the
+  ground). Test: `outland_vehicle_paving_tests` (parked on, and driven onto, the apron and the square). Pic after:
+  `bug-reports/pics/bug-047-after-apron.png` (the red sedan on the cobbles, wheels on the stones).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
