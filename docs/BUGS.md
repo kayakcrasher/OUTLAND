@@ -560,7 +560,9 @@ commit hash.
 - **Severity:** cosmetic
 - **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
-- **Status:** open
+- **Fix (funny-wozniak):** the "paving" is a 16 m wide gravel road the dirt tracks run onto; the gravel is now cut at the
+  track's edge (`world::roads::give_way`, as BUG-050). The dev build's flicker check marked that edge before, and nothing after.
+- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
 
 ## Fixed
 
