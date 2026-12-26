@@ -48,6 +48,22 @@ gangs**, and **zombies**, have their own systems: the same pattern, later (step 
 4. **Police and the wanted level**, and **residents' cars** (traffic and parked).
 5. **La Mafio, the gangs, zombies.**
 
+## Step 1, done: the schedules match (2026-12-26)
+
+`outland_lan_npcs_tests` (`tests/unit/lan_npcs/test_shared_schedules.cpp`), on the island as the game builds it:
+three simulations, 1,869 residents and 222 island cars each, run through a whole island day in the same steps on
+one clock, two with nobody near and one with a player standing in Verda City whose bodies walk (`NpcSystem`).
+
+- **Twin islands: 0 differences** all day (activity, place, trip, times, positions; every island car).
+- **Far from the player: 0 differences.** One game's player changes nothing elsewhere.
+- **The 126 residents who were bodies near the player** (up to 24 at once): **0** are in another activity or place
+  than on the island with no player; **125** stand more than 2 m from where that island has them.
+
+So layer 1 holds even through being a body: physics never knocks anyone off their day. What differs is only where
+a body stands near a player, and that is exactly layer 3. Layer 3 has to keep **body positions** in step near
+players, not anyone's schedule. (Not yet tested: a phone against a desktop; the generator is integer, the
+schedules are clock arithmetic in doubles, which every platform does alike.)
+
 ## Who
 
 Proposed: funny-wozniak keeps the network (message types, SureLink, the session, the Renderer hooks); funny-allen

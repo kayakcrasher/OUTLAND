@@ -1670,6 +1670,20 @@ if(OUTLAND_BUILD_TESTS)
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
     endif()
+    # LAN stage 2, step 1 (docs/lan-npcs.md): the islanders' days are the same in every game. Runs with or
+    # without OUTLAND_LAN_ONLINE: it tests game::life only.
+    add_executable(outland_lan_npcs_tests tests/unit/lan_npcs/test_shared_schedules.cpp)
+    target_link_libraries(outland_lan_npcs_tests PRIVATE outland_render)
+    target_compile_options(outland_lan_npcs_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_lan_npcs_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_include_directories(outland_lan_npcs_tests PRIVATE tests)
+    foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+        if(OUTLAND_${pass})
+            target_compile_definitions(outland_lan_npcs_tests PRIVATE OUTLAND_${pass}=1)
+        endif()
+    endforeach()
+    add_test(NAME outland_lan_npcs_tests COMMAND outland_lan_npcs_tests)
+    set_tests_properties(outland_lan_npcs_tests PROPERTIES TIMEOUT 900)
     # LAN online under load (funny-allen): twelve players, real time, through discovery. Needs funny-wozniak's
     # network (src/net/LanOnline.cpp, on claude/funny-wozniak-q3e1ee) in the same OUTLAND_LAN_ONLINE build.
     if(OUTLAND_LAN_ONLINE AND EXISTS "${PROJECT_SOURCE_DIR}/src/net/LanOnline.cpp")
