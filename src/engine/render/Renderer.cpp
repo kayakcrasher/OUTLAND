@@ -1043,7 +1043,7 @@ void Renderer::run() {
 #ifdef OUTLAND_PAVEMENTS
         if (loaded) {
             const auto mended=world::pavements::install(verda_region);
-            TraceLog(LOG_INFO,"Pavements mended: %d laid, %d lifted, %d fences set back, %d lamps turned, %d moved, %d stood",mended.laid,mended.lifted,mended.fences,mended.turned,mended.moved,mended.stood);
+            TraceLog(LOG_INFO,"Pavements mended: %d laid, %d lifted, %d fences set back, %d lamps turned, %d moved, %d stood, %d fill tiles",mended.laid,mended.lifted,mended.fences,mended.turned,mended.moved,mended.stood,mended.filled);
         }
 #endif
         TraceLog(loaded ? LOG_INFO:LOG_ERROR,loaded ? "Saved Verda map loaded":"Map load failed - using training region");

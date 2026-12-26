@@ -9,6 +9,7 @@ struct Report {
     int turned{0};    // lamps turned to reach over their street
     int moved{0};     // lamps brought to the kerb
     int stood{0};     // lamps stood on their ground (they floated over it, or were sunk in it)
+    int filled{0};    // fill tiles laid: Transporto's yard, the Levita plazas, the gaps to lots and works
 };
 // Mends the town pavements and the street lamps once the map is loaded (docs/pavements.md). Run
 // after everything else that lays paving. Running it again changes nothing.

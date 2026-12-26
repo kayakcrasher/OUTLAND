@@ -82,7 +82,11 @@ commit hash.
     not just this one.
   - The viaduct legs' footing pads in the grass between stops are fine. Inside a station plaza they should sit on the paving.
   - Same family as BUG-051 / BUG-053 (paving stops short and leaves grass showing).
-- **Status:** open
+- **Fix:** At load, a 20 × 44 m paved plaza under each of the nine stops, round the entrances and between the
+  legs, and a 3 m path from the plaza to the nearest paving within 40 m (the two stops in the fields, Suda
+  Okcidento and Suda Oriento, now have one north to the street). (`docs/pavements.md`, "Fills".)
+- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
+  Windows or a phone
 
 ### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
 - **Reported:** 2026-12-26
@@ -181,7 +185,12 @@ commit hash.
     place. Whoever fixes one should check the other, and pave to the new hall's footprint.
   - The same "grass inside a lot" problem exists in town streets (BUG-051, Roka). A general "pave to the lot edge"
     pass would help both.
-- **Status:** open
+- **Fix:** At load, `pavements` fills every open cell of the yard's box with paving tiles: round the diesel
+  lane (up to the island's kerb), in front of the hall, along the truck park's verges, and west of and behind the
+  lots. The filling station and the hall are paved up to where they meet the ground, not their bounding boxes.
+  No map change. (`docs/pavements.md`, "Fills"; `outland_pavements_tests`.)
+- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux (software
+  rendering), not on Windows or a phone
 
 ### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
 - **Reported:** 2026-12-26
@@ -238,7 +247,13 @@ commit hash.
   - Probably the same in other towns' industrial/commercial blocks (Roka is just where it was seen). Related
     to **BUG-015** (unfinished sidewalks in Verda City).
   - The barrier props: check whoever places them (Roka's lot in `src/dev/VerdaWorldKit.cpp`) sits them on the paving once extended.
-- **Status:** open
+- **Fix:** Two parts. The pavement now counts works buildings, not only houses, as built up, so it runs on in
+  front of Roka's ironworks (it stopped at z 406). And the gap between the pavement and a lot, an apron or a
+  works building within 6 m is paved, everywhere in town, up to where the building meets the ground (the low
+  wall of the works' gate, not its 1.9 m box). Houses keep their front lawns. The barriers along the lot now
+  stand on paving. (`docs/pavements.md`; `outland_paving_fill_tests`.)
+- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
+  Windows or a phone
 
 ### BUG-050 — Mountain road pullouts: the gravel lay-by and the dirt road overlap and flicker
 - **Reported:** 2026-12-26

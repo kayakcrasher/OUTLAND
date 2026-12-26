@@ -1,13 +1,17 @@
 #include "outland/world/pavements/Pavements.hpp"
 #include "Ground.hpp"
 #include "outland/world/VerdaLayout.hpp"
+#include "outland/world/NorthQuarter.hpp"
+#include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/roads/HighwayNetwork.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
+#include <cstdlib>
 #include <cstdint>
 #include <numeric>
 #include <string>
+#include <memory>
 #include <unordered_map>
 
 namespace outland::world::pavements {
@@ -29,6 +33,7 @@ float piece_length(const WorldAsset& a) {
 static bool other_paving(const WorldAsset& a) {
     const std::string_view m = a.model_path;
     return m.find("/ground/") != m.npos || m.starts_with("assets/sidewalks/") || m.starts_with("assets/quay/") || m.starts_with("assets/grade/") ||
+           m.starts_with("assets/paving-fill/") ||
            m.find("_apron.glb") != m.npos || m.find("courtyard.glb") != m.npos;
 }
 bool paving(const WorldAsset& a) { return piece_length(a) > 0 || other_paving(a); }
@@ -151,7 +156,10 @@ void pave(VerdaRegion& region, const std::vector<Street>& streets, int& lifted, 
             if (!house && a.size.x * a.size.z < 2 && a.model_path.find("Fences") == std::string::npos) continue;
             if (a.size.y < .3F) continue;                                    // (paint on the road)
             if (a.position.y > TerrainHeight::sample(a.position.x, a.position.z) + 3) continue;   // (overhead)
-            if (house) buildings.add(r);
+            // Built up: a house, or a works building - a hall, a shed, a gate, a mill (BUG-051: Roka's ironworks
+            // had no pavement in front of it, only houses counted). Not a fence or a prop.
+            const bool fence = a.model_path.find("Fences") != std::string::npos || a.model_path.find("fence") != std::string::npos;
+            if (house || (!fence && a.size.y >= 2.5F && a.size.x * a.size.z >= 20)) buildings.add(r);
             if (a.model_path.find("garage") != std::string::npos) blocked.add(Rect(a.position, a.rotation_y, r.hx + 4, r.hz + 4));
             if (house) {r.hx = std::max(.1F, r.hx - .6F); r.hz = std::max(.1F, r.hz - .6F);}   // (its lowest step)
             blocked.add(r);
@@ -292,18 +300,377 @@ void pave(VerdaRegion& region, const std::vector<Street>& streets, int& lifted, 
         }));
 }
 
+// ---- Fills: paving to the edge (BUG-051, BUG-053, BUG-056) ----
+// Square tiles (tools/paving_fill_pieces.py: the strip's own pavers, 15 cm top, buried skirt) on a
+// half-metre grid, never over other paving, a street, a building or the water:
+//  - yards: the whole of Verda Transporto's yard (layout::freight_*), round the diesel lane too;
+//  - stations: a plaza under each La Levita stop, 20 x 44 m, and a path to the nearest paving;
+//  - gaps: beside a street's pavement, out to a lot, an apron or a works building within 6 m.
+//    Not out to a house: front gardens keep their lawns.
+namespace {
+struct Tile { int cells; const char* model; };
+constexpr Tile tiles[]{{16, "assets/paving-fill/tile_8.glb"}, {8, "assets/paving-fill/tile_4.glb"}, {4, "assets/paving-fill/tile_2.glb"},
+                       {2, "assets/paving-fill/tile_1.glb"}, {1, "assets/paving-fill/tile_0_5.glb"}};
+constexpr float gap_reach = 6, plaza_half_x = 10, plaza_half_z = 22, path_width = 3, path_reach = 40;
+
+enum class Ground { Open, Paved, Works, Blocked };
+
+// Where a model meets the ground: its solid triangles with a corner within 0.4 m of its foot, drawn
+// into a quarter-metre mask in its own frame (a floor or a kerb as its area, a wall as its two faces).
+// A canopy's roof, an awning, the top of a low wall or a roof's overhang keep no paving off, and nor
+// does the space between a gate's pillars. Without a collision mesh: none (the whole footprint counts).
+struct Mask {
+    static constexpr float res = .25F;
+    float x0{0}, z0{0};
+    int nx{0}, nz{0};
+    std::vector<char> on;
+    [[nodiscard]] bool at(float x, float z) const {
+        const int i = static_cast<int>(std::floor((x - x0) / res)), j = static_cast<int>(std::floor((z - z0) / res));
+        return i >= 0 && j >= 0 && i < nx && j < nz && on[static_cast<std::size_t>(i * nz + j)];
+    }
+};
+const Mask* mask_of(const std::string& path) {
+    static std::unordered_map<std::string, std::unique_ptr<Mask>> masks;
+    if (const auto found = masks.find(path); found != masks.end()) return found->second.get();
+    std::unique_ptr<Mask> mask;
+    if (const auto* mesh = physics::MeshCollisionLibrary::get(path)) {
+        std::vector<const physics::MeshTriangle*> low;
+        float x0 = 1e9F, x1 = -1e9F, z0 = 1e9F, z1 = -1e9F;
+        for (const auto& t : mesh->triangles) {
+            if (std::min({t.a.y, t.b.y, t.c.y}) > mesh->min.y + .4F) continue;
+            low.push_back(&t);
+            for (const Vector3& v : {t.a, t.b, t.c}) {x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); z0 = std::min(z0, v.z); z1 = std::max(z1, v.z);}
+        }
+        if (!low.empty()) {
+            mask = std::make_unique<Mask>();
+            mask->x0 = x0 - Mask::res; mask->z0 = z0 - Mask::res;
+            mask->nx = static_cast<int>((x1 - x0) / Mask::res) + 3; mask->nz = static_cast<int>((z1 - z0) / Mask::res) + 3;
+            mask->on.assign(static_cast<std::size_t>(mask->nx * mask->nz), 0);
+            const auto mark = [&](float x, float z) {
+                const int i = static_cast<int>(std::floor((x - mask->x0) / Mask::res)), j = static_cast<int>(std::floor((z - mask->z0) / Mask::res));
+                if (i >= 0 && j >= 0 && i < mask->nx && j < mask->nz) mask->on[static_cast<std::size_t>(i * mask->nz + j)] = 1;
+            };
+            for (const auto* t : low) {
+                const Vector2 p[3]{{t->a.x, t->a.z}, {t->b.x, t->b.z}, {t->c.x, t->c.z}};
+                // Its edges (a wall stands edge-on), then its area (a floor, a kerb).
+                for (int e = 0; e < 3; ++e) {
+                    const Vector2 a = p[e], b = p[(e + 1) % 3];
+                    const int steps = static_cast<int>(std::hypot(b.x - a.x, b.y - a.y) / (Mask::res * .5F)) + 1;
+                    for (int k = 0; k <= steps; ++k) {const float f = static_cast<float>(k) / static_cast<float>(steps); mark(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f);}
+                }
+                const float area = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
+                if (std::abs(area) < 1e-4F) continue;
+                const float lx = std::min({p[0].x, p[1].x, p[2].x}), hx = std::max({p[0].x, p[1].x, p[2].x});
+                const float lz = std::min({p[0].y, p[1].y, p[2].y}), hz = std::max({p[0].y, p[1].y, p[2].y});
+                for (float x = std::floor((lx - mask->x0) / Mask::res) * Mask::res + mask->x0 + Mask::res * .5F; x <= hx; x += Mask::res)
+                    for (float z = std::floor((lz - mask->z0) / Mask::res) * Mask::res + mask->z0 + Mask::res * .5F; z <= hz; z += Mask::res) {
+                        const float w0 = ((p[1].x - x) * (p[2].y - z) - (p[2].x - x) * (p[1].y - z)) / area;
+                        const float w1 = ((p[2].x - x) * (p[0].y - z) - (p[0].x - x) * (p[2].y - z)) / area;
+                        if (w0 >= -.01F && w1 >= -.01F && 1 - w0 - w1 >= -.01F) mark(x, z);
+                    }
+            }
+            // Inside counts as standing too: a hall's or a church's floor space, reached from outside only
+            // through a door, is not open ground (a fill walking in at the door would pave the nave). The
+            // walls are thickened by 1.25 m to close the doors (up to 2.5 m), what the outside reaches is
+            // found, then thinned back; what it never reached is inside.
+            const int nx = mask->nx, nz = mask->nz, grow = 5;
+            const auto index = [&](int i, int j) { return static_cast<std::size_t>(i * nz + j); };
+            std::vector<int> near(static_cast<std::size_t>(nx * nz), 1 << 20);   // steps to the nearest wall
+            std::vector<std::pair<int, int>> queue;
+            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (mask->on[index(i, j)]) {near[index(i, j)] = 0; queue.push_back({i, j});}
+            for (std::size_t q = 0; q < queue.size(); ++q) {
+                const auto [i, j] = queue[q];
+                if (near[index(i, j)] >= grow) continue;
+                for (const auto [di, dj] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    const int a = i + di, b = j + dj;
+                    if (a < 0 || b < 0 || a >= nx || b >= nz || near[index(a, b)] <= near[index(i, j)] + 1) continue;
+                    near[index(a, b)] = near[index(i, j)] + 1; queue.push_back({a, b});
+                }
+            }
+            // The outside, among the cells clear of the thickened walls, from the mask's edge (the mask is a
+            // cell wider than the model all round, so its edge is outside)...
+            std::vector<int> out(static_cast<std::size_t>(nx * nz), -1);
+            queue.clear();
+            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j)
+                if ((i == 0 || j == 0 || i == nx - 1 || j == nz - 1) && near[index(i, j)] > grow) {out[index(i, j)] = 0; queue.push_back({i, j});}
+            // ...then grown back over the thickening (not through a wall itself), as far as it was thickened.
+            for (std::size_t q = 0; q < queue.size(); ++q) {
+                const auto [i, j] = queue[q];
+                for (const auto [di, dj] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    const int a = i + di, b = j + dj;
+                    if (a < 0 || b < 0 || a >= nx || b >= nz || out[index(a, b)] >= 0 || mask->on[index(a, b)]) continue;
+                    const int depth = near[index(a, b)] > grow ? 0 : out[index(i, j)] + 1;
+                    if (depth > grow) continue;
+                    out[index(a, b)] = depth; queue.push_back({a, b});
+                }
+            }
+            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (out[index(i, j)] < 0) mask->on[index(i, j)] = 1;
+        }
+    }
+    return masks.emplace(path, std::move(mask)).first->second.get();
+}
+
+// Something standing on the ground: its box (for the broad look), and where it really touches.
+struct Standing { Rect box; const Mask* mask; Vector2 at; float cos, sin; bool works; };
+
+class Filler {
+public:
+    Filler(const VerdaRegion& region, const std::vector<Street>& streets) : streets_(streets), network_(highways::network(region)) {
+        // Each street in the 32 m squares its edge (and a highway's verge) reaches.
+        for (std::size_t n = 0; n < streets.size(); ++n) {
+            const auto& st = streets[n];
+            const float margin = st.half + highway_verge + 1;
+            const Vector2 b{st.a.x + st.along.x * st.length, st.a.y + st.along.y * st.length};
+            for (int x = square(std::min(st.a.x, b.x) - margin); x <= square(std::max(st.a.x, b.x) + margin); ++x)
+                for (int z = square(std::min(st.a.y, b.y) - margin); z <= square(std::max(st.a.y, b.y) + margin); ++z)
+                    near_[key(x, z)].push_back(n);
+        }
+        for (const auto& town : region.settlements()) {
+            for (const auto& a : town.assets) {
+                if (a.type == AssetType::Tree || !a.vehicle.definition.empty()) continue;
+                const Rect r(a.position, a.rotation_y, a.size.x * .5F, a.size.z * .5F);
+                if (paving(a)) {paved_.add(r); continue;}
+                // (The map types some civic buildings as houses - the filling station, the depot: not homes with gardens.)
+                const bool house = a.type == AssetType::House && a.model_path.find("/civic/") == std::string::npos;
+                const bool fence = a.model_path.find("Fences") != std::string::npos || a.model_path.find("fence") != std::string::npos;
+                if (!house && !fence && a.size.x * a.size.z < 2) continue;      // (lamps, bins, posts: paved round)
+                if (a.size.y < .3F) continue;                                    // (paint on the road)
+                if (a.position.y > TerrainHeight::sample(a.position.x, a.position.z) + 3) continue;   // (overhead: the viaduct's deck)
+                if (a.model_path.ends_with("l_station.glb")) continue;          // (a station stands over its own plaza)
+                // A works building: a hall, a shed, a depot, a factory. Not a house, a fence or a prop. A house
+                // and a fence keep their whole box (a front garden's lawn is not filled); the rest only
+                // where they meet the ground.
+                const float yaw = a.rotation_y * DEG2RAD;
+                stand(Standing{r, house || fence || a.model_path.empty() ? nullptr : mask_of(a.model_path), {a.position.x, a.position.z},
+                               std::cos(yaw), std::sin(yaw), !house && !fence && a.size.y >= 2.5F && a.size.x * a.size.z >= 20});
+            }
+            for (const auto& b : town.buildings)
+                stand(Standing{Rect(b.position, b.rotation_y, b.size.x * .5F, b.size.z * .5F), nullptr, {b.position.x, b.position.z}, 1, 0, false});
+        }
+    }
+    // What is on the ground at a cell (a 0.5 m square at c, turned by yaw).
+    Ground ground(Vector2 c, float yaw) const {
+        const Rect r({c.x, 0, c.y}, yaw, cell * .5F, cell * .5F);
+        const auto hit = [&](const Rect& b) { return overlap(r, b); };
+        if (const auto found = near_.find(key(square(c.x), square(c.y))); found != near_.end())
+            for (const float u : {-r.hx, r.hx}) for (const float v : {-r.hz, r.hz}) {
+                const Vector2 p = r.point(u, v);
+                for (const auto n : found->second) {
+                    const auto& s = streets_[n];
+                    // (Further off than any margin along or across it can't be in reach: no square root.)
+                    const float x = p.x - s.a.x, z = p.y - s.a.y, t = x * s.along.x + z * s.along.y;
+                    if (std::abs(z * s.along.x - x * s.along.y) - s.half > highway_verge + .05F || std::max(-t, t - s.length) > highway_verge + .05F) continue;
+                    if (off(s, p) < (s.type == RoadType::Highway && !layout::in_downtown(p.x, p.y) ? highway_verge : -.03F)) return Ground::Paved;
+                }
+            }
+        if (paved_.any(c, 1.5F, hit)) return Ground::Paved;
+        bool blocked = false, works = false;
+        for (int x = square(c.x - 1.5F); x <= square(c.x + 1.5F); ++x)
+            for (int z = square(c.y - 1.5F); z <= square(c.y + 1.5F); ++z) {
+                const auto found = standing_.find(key(x, z));
+                if (found == standing_.end()) continue;
+                for (const auto n : found->second) {
+                    const auto& st = all_[n];
+                    if (!overlap(r, st.box)) continue;
+                    bool touches = !st.mask;
+                    if (st.mask) for (const float u : {-r.hx + .02F, 0.0F, r.hx - .02F}) for (const float v : {-r.hz + .02F, 0.0F, r.hz - .02F}) {
+                        const Vector2 p = r.point(u, v);
+                        const float dx = p.x - st.at.x, dz = p.y - st.at.y;
+                        touches |= st.mask->at(dx * st.cos - dz * st.sin, dx * st.sin + dz * st.cos);
+                    }
+                    if (touches) {blocked = true; works |= st.works;}
+                }
+            }
+        if (blocked) return works ? Ground::Works : Ground::Blocked;
+        if (network_.on_apron(c.x, c.y)) return Ground::Paved;
+        return Ground::Open;   // (the water is kept off where the tiles are laid: lay() samples the land anyway)
+    }
+    // Tiles over the wanted cells of a grid: centre(i, j) is cell (i, j)'s middle (fractions allowed).
+    template <class Centre> void lay(int nu, int nv, std::vector<char>& want, float yaw, Centre&& centre) {
+        const auto wanted = [&](int i, int j) { return i >= 0 && j >= 0 && i < nu && j < nv && want[static_cast<std::size_t>(i * nv + j)]; };
+        // Biggest first, at any cell (not only at multiples of the size): far fewer small leftovers. A
+        // summed table per size says in one look whether a block was all wanted before this size began;
+        // only then are its cells looked at one by one (a tile laid since may have taken some).
+        std::vector<int> sum(static_cast<std::size_t>((nu + 1) * (nv + 1)));
+        const auto at = [&](int i, int j) -> int& { return sum[static_cast<std::size_t>(i * (nv + 1) + j)]; };
+        for (const auto& t : tiles) {
+            for (int i = 0; i < nu; ++i) for (int j = 0; j < nv; ++j) at(i + 1, j + 1) = at(i, j + 1) + at(i + 1, j) - at(i, j) + (wanted(i, j) ? 1 : 0);
+            const int whole = t.cells * t.cells;
+            for (int i = 0; i + t.cells <= nu; ++i)
+                for (int j = 0; j + t.cells <= nv; ++j) {
+                    if (!wanted(i, j) || at(i + t.cells, j + t.cells) - at(i, j + t.cells) - at(i + t.cells, j) + at(i, j) != whole) continue;
+                    bool all = true;
+                    for (int a = 0; a < t.cells && all; ++a) for (int b = 0; b < t.cells && all; ++b) all = wanted(i + a, j + b);
+                    if (!all) continue;
+                    // Level enough for a tile this big (the skirt hides a little under a small one).
+                    // The block's corners, edge middles and middle (in cell coordinates: -0.5 is a cell's edge).
+                    const float i0 = static_cast<float>(i) - .5F, j0 = static_cast<float>(j) - .5F, n = static_cast<float>(t.cells);
+                    float low = 1e9F, high = -1e9F;
+                    for (const float a : {0.0F, .5F, 1.0F}) for (const float b : {0.0F, .5F, 1.0F}) {
+                        const Vector2 p = centre(i0 + a * n, j0 + b * n);
+                        const float land = TerrainHeight::sample(p.x, p.y);
+                        low = std::min(low, land); high = std::max(high, land);
+                    }
+                    if (high - low > (t.cells == 1 ? .3F : .1F) || low < layout::sea_level + .4F) continue;   // (level, and dry)
+                    const Vector2 c = centre(i0 + n * .5F, j0 + n * .5F);
+                    WorldAsset a;
+                    a.id = std::string(ids) + "fill_" + std::to_string(std::lround(c.x * 100)) + "_" + std::to_string(std::lround(c.y * 100));
+                    a.type = AssetType::Wall;
+                    a.model_path = t.model;
+                    a.position = {c.x, high - skirt, c.y};
+                    const float side = static_cast<float>(t.cells) * cell;
+                    a.size = {side, thick, side};
+                    a.rotation_y = yaw;
+                    a.vehicle.home = a.position;
+                    a.vehicle.home_yaw = yaw;
+                    paved_.add(Rect(a.position, yaw, side * .5F, side * .5F));
+                    fresh_.push_back(std::move(a));
+                    for (int u = 0; u < t.cells; ++u) for (int v = 0; v < t.cells; ++v) want[static_cast<std::size_t>((i + u) * nv + j + v)] = 0;
+                }
+        }
+    }
+    // Every open cell of a rectangle (centre, yaw, half sizes) paved.
+    void area(Vector2 at, float yaw, float half_u, float half_v) {
+        const Rect frame({at.x, 0, at.y}, yaw, half_u, half_v);
+        const int nu = static_cast<int>(half_u * 2 / cell), nv = static_cast<int>(half_v * 2 / cell);
+        const auto centre = [&](float i, float j) { return frame.point(-half_u + (i + .5F) * cell, -half_v + (j + .5F) * cell); };
+        std::vector<char> want(static_cast<std::size_t>(nu * nv), 0);
+        for (int i = 0; i < nu; ++i) for (int j = 0; j < nv; ++j) want[static_cast<std::size_t>(i * nv + j)] = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Open;
+        lay(nu, nv, want, yaw, centre);
+    }
+    // From the middle of each side of a plaza, a path out to the nearest paving or street: the shortest.
+    void path_from(Vector2 at, float yaw, float half_u, float half_v) {
+        const Rect frame({at.x, 0, at.y}, yaw, half_u, half_v);
+        const int across = static_cast<int>(path_width / cell), reach = static_cast<int>(path_reach / cell);
+        int best = reach + 1, best_side = -1;
+        for (int side = 0; side < 4; ++side) {
+            const auto centre = [&](float i, float j) {   // i along the path (out from the side), j across it
+                const float out = (i + .5F) * cell, w = -path_width * .5F + (j + .5F) * cell;
+                switch (side) {
+                    case 0: return frame.point(half_u + out, w);
+                    case 1: return frame.point(-half_u - out, w);
+                    case 2: return frame.point(w, half_v + out);
+                    default: return frame.point(w, -half_v - out);
+                }
+            };
+            for (int i = 0; i < reach && i < best; ++i) {
+                bool paved = false, blocked = false;
+                for (int j = 0; j < across; ++j) {
+                    const auto g = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw);
+                    paved |= g == Ground::Paved;
+                    blocked |= g == Ground::Blocked || g == Ground::Works;
+                }
+                if (paved) {best = i; best_side = side; break;}
+                if (blocked) break;
+            }
+        }
+        if (best_side < 0 || best == 0) return;
+        const int side = best_side;
+        const auto centre = [&](float i, float j) {
+            const float out = (i + .5F) * cell, w = -path_width * .5F + (j + .5F) * cell;
+            switch (side) {
+                case 0: return frame.point(half_u + out, w);
+                case 1: return frame.point(-half_u - out, w);
+                case 2: return frame.point(w, half_v + out);
+                default: return frame.point(w, -half_v - out);
+            }
+        };
+        std::vector<char> want(static_cast<std::size_t>(best * across), 0);
+        for (int i = 0; i < best; ++i) for (int j = 0; j < across; ++j)
+            want[static_cast<std::size_t>(i * across + j)] = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Open;
+        lay(best, across, want, yaw, centre);
+    }
+    // Beside each street's pavement, out to the lot, apron or works building it stops short of.
+    void gaps() {
+        for (const auto& s : streets_) {
+            if (s.type != RoadType::Asphalt || s.half < 3 || s.length < 8) continue;
+            const float yaw = std::atan2(-s.along.y, s.along.x) * RAD2DEG;
+            for (const float side : {-1.0F, 1.0F}) {
+                const Vector2 out{-s.along.y * side, s.along.x * side};
+                const int nu = static_cast<int>(s.length / cell), nv = static_cast<int>(gap_reach / cell);
+                std::vector<char> want(static_cast<std::size_t>(nu * nv), 0);
+                // The grid starts at the street's edge; a column's pavement is skipped, then its gap measured.
+                const auto centre = [&](float i, float j) {
+                    const float along = (i + .5F) * cell, across = s.half + (j + .5F) * cell;
+                    return Vector2{s.a.x + s.along.x * along + out.x * across, s.a.y + s.along.y * along + out.y * across};
+                };
+                for (int i = 0; i < nu; ++i) {
+                    int j = 0;
+                    while (j < nv && ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Paved) ++j;
+                    if (j == 0 || j >= nv) continue;                     // (no pavement here, or nothing but paving)
+                    const int from = j;
+                    Ground g = Ground::Open;
+                    while (j < nv && (g = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw)) == Ground::Open) ++j;
+                    if (j >= nv || j == from || (g != Ground::Paved && g != Ground::Works)) continue;   // (a lawn, a house, nothing near)
+                    for (int k = from; k < j; ++k) want[static_cast<std::size_t>(i * nv + k)] = 1;
+                }
+                lay(nu, nv, want, yaw, centre);
+            }
+        }
+    }
+    std::vector<WorldAsset>& fresh() { return fresh_; }
+private:
+    static int square(float v) { return static_cast<int>(std::floor(v / 32)); }
+    static std::int64_t key(int x, int z) { return (static_cast<std::int64_t>(x) << 32) ^ static_cast<std::uint32_t>(z); }
+    const std::vector<Street>& streets_;
+    std::unordered_map<std::int64_t, std::vector<std::size_t>> near_;   // streets by 32 m square
+    const highways::Network& network_;
+    void stand(const Standing& st) {
+        const std::size_t n = all_.size();
+        all_.push_back(st);
+        const float reach = st.box.reach();
+        for (int x = square(st.box.at.x - reach); x <= square(st.box.at.x + reach); ++x)
+            for (int z = square(st.box.at.y - reach); z <= square(st.box.at.y + reach); ++z) standing_[key(x, z)].push_back(n);
+    }
+    Index paved_;
+    std::vector<Standing> all_;                                              // what stands on the ground
+    std::unordered_map<std::int64_t, std::vector<std::size_t>> standing_;   // ... by 32 m square
+    std::vector<WorldAsset> fresh_;
+};
+}
+
+int fill(VerdaRegion& region, const std::vector<Street>& streets) {
+#ifdef OUTLAND_DEV_TOOLS
+    // OUTLAND_DEV_FILL=0: no fills, as before (to compare).
+    if (const char* v = std::getenv("OUTLAND_DEV_FILL"); v && *v == '0') return 0;
+#endif
+    Filler filler(region, streets);
+    // Verda Transporto's yard, all of it (BUG-053): the truck park, the hall's front, the diesel lane.
+    filler.area({(layout::freight_x0 + layout::freight_x1) * .5F, (layout::freight_z0 + layout::freight_z1) * .5F}, 0,
+                (layout::freight_x1 - layout::freight_x0) * .5F, (layout::freight_z1 - layout::freight_z0) * .5F);
+    // Each La Levita stop (BUG-056): a plaza under the station, and a path to the nearest paving.
+    for (const auto& town : region.settlements())
+        for (const auto& a : town.assets) {
+            if (!a.model_path.ends_with("l_station.glb")) continue;
+            const Vector2 at{a.position.x, a.position.z};
+            filler.area(at, a.rotation_y, plaza_half_x, plaza_half_z);
+            filler.path_from(at, a.rotation_y, plaza_half_x, plaza_half_z);
+        }
+    // Beside the pavements, out to what they stop short of (BUG-051).
+    filler.gaps();
+    auto& fresh = filler.fresh();
+    const int laid = static_cast<int>(fresh.size());
+    auto& towns = region.runtime_settlements();
+    towns.front().assets.insert(towns.front().assets.end(), std::make_move_iterator(fresh.begin()), std::make_move_iterator(fresh.end()));
+    return laid;
+}
+
 Report install(VerdaRegion& region) {
     Report report;
     if (!region.coastal_layout()) return report;
     const auto streets = streets_of(region);
     report.fences = set_back_fences(region, streets);
     // (Again while there is anything to do: a scrap taken up leaves room for a proper piece.)
-    for (int pass = 0; pass < 4; ++pass) {
+    // The fills go round with it: a filled gap can join a short run of pavement on, and a new run can
+    // open the next gap.
+    for (int pass = 0; pass < 6; ++pass) {
         int lifted = 0, laid = 0;
         pave(region, streets, lifted, laid);
+        const int filled = fill(region, streets);
         report.lifted += lifted;
         report.laid += laid;
-        if (lifted + laid == 0) break;
+        report.filled += filled;
+        if (lifted + laid + filled == 0) break;
     }
     physics::WorldCollision::invalidate_index();
     stand_lamps(region, streets, report.turned, report.moved, report.stood);
