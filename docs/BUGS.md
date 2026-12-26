@@ -26,6 +26,38 @@ commit hash.
 
 ## Open
 
+### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** the north-west highlands, the trailer home on the west coast south of Fora Haveno (Ferarbaro,
+  just below the Altverdo line). Highlands site `{Place::Trailer, {-2425, -1290}, ...}`
+- **Severity:** major (a home you can't drive to or use)
+- **What happens:** Player: "This ground needs to be raised to the same level as the road. There is NO way this
+  is usable." The dirt road runs along the top of the slope. The trailer, its porch, woodpile and shed stand on a
+  patch of grass well below it, down a steep green bank, with no driveway down. The trailer's red pickup
+  spawns on the bank itself, nose-down beside the road. TUE 08:03.
+- **Expected:** The trailer's yard level with the road (or a short, drivable driveway down to it), the pickup
+  parked on the level yard, and the bank between them gentle enough to walk and drive.
+- **Repro steps:** From Fora Haveno take the dirt road south down the west coast. The trailer is on the sea
+  side of the road, about two thirds of the way to Ranĉo Montaro's latitude.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-048-trailer-below-road.jpg` and `bug-048-map-context.jpg`.
+  - The site is in `include/outland/world/highlands/Places.inc` (line 6): centre (-2425, -1290), facing
+    (-2410, -1285), flat 11.
+  - **Cause (from the code):** `include/outland/world/highlands/Tracks.hpp` (~line 89–94) sets each pad's
+    level to the **average of the old terrain** in a ring round the site, not the road's level. On a steep coastal
+    slope that average lands well below the road above it. Roads passing near (not ending on the pad,
+    `Join::Pad`) keep their own height, so the cut-and-fill (`~line 222`, flat 11 + blend 16) leaves a steep bank between them.
+  - Fix idea: for a site beside a road, take the pad level from the nearest road point (or clamp it within ~1 m
+    of it). Or give it a short `Join::Pad` spur in `Courses.inc`, so the pad and the road meet level. The
+    other highland sites (cabin, lookouts, the second trailer at (-1214, -2275)) are worth checking for the same
+    gap.
+  - The pickup: `settle()` in `src/world/highlands/Highlands.cpp` (`case Place::Trailer`) parks it at
+    `at(-7, 5)`, which here is on the bank. Fixing the pad level should fix that too.
+  - Changing the pad level changes the terrain hook, so check `maps/verda_world.map` and the world-kit tests.
+- **Status:** open
+
 ### BUG-047 — Cars sink into paved squares as if the paving were water
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42 CI artifacts), seen on the Windows x64 build
