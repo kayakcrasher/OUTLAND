@@ -67,7 +67,7 @@ front toward the nearest road, and lays an access road to it. The terrain is lev
 - **The locker room** (Vestejo) by the car park on the home side, beyond the grandstand's end. You can go in: there are lockers in the
   club's colours, benches, a crest and the showers. Its door is on the car park.
 - **The car park** at the front, with two bus bays in the team's colour (home and visitors) and
-  the gate, behind the grandstand.
+  the gate, behind the grandstand. The crowd's bays are either side of it (`docs/ballpark_lots.md`).
 - **A scoreboard** beyond centre field (see [the scoreboard](#the-scoreboard)) and four light towers.
 
 The frame (the plate, the bases, the fielders' spots, the seats, the bays) is in

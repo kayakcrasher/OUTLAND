@@ -14,7 +14,7 @@ import generate_city_kit as kit
 OUT = Path(__file__).resolve().parents[1] / 'assets/ballpark_lots/ground/lot.glb'
 WIDTH, LENGTH = 2.75, 5.2
 ROW_1, ROW_2 = -70.9, -60.2
-TOP, PAINT = .05, .06
+TOP, PAINT = .05, .08
 
 
 def build():
@@ -31,11 +31,12 @@ def build():
     slab(-68, -62.9, -44.3, -52.4, ('-x', '+x', '+z'))
     slab(4, -78.7, 30, -76, ('-z', '-x'))
     slab(-30, -78.7, -4, -76, ('-z', '+x'))
+    b.box((-4, -.25, -76.35), (4, TOP + .005, -75.9), {'+y': 'asphalt'})      # over the joint where the road in ends
 
     def row(x0, count, z):
         for k in range(count + 1):
             x = x0 + WIDTH * k
-            b.box((x - .06, TOP, z - LENGTH / 2), (x + .06, PAINT, z + LENGTH / 2), {'+y': 'paint'})
+            b.box((x - .08, TOP, z - LENGTH / 2), (x + .08, PAINT, z + LENGTH / 2), {'+y': 'paint'})
     row(21.2 - WIDTH / 2, 3, ROW_1)
     row(-21.2 - WIDTH * 2.5, 3, ROW_1)
     row(35.7 - WIDTH / 2, 12, ROW_1)

@@ -299,38 +299,6 @@ commit hash.
     pass would help both.
 - **Status:** open
 
-### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** La Verda Basballigo game days, seen at Roka's ballpark (Verda City at Roka, top of the 1st, TUE 13:12–13:15).
-  Applies to every park.
-- **Severity:** major (blocks traffic; looks broken)
-- **What happens:** Player: "Baseball parking needs a fix. In Roka's case they have a complete parking lot right out
-  front that needs to be utilized. If other fields don't have a lot that close then we need to make one."
-  During the game, fans' cars are crammed along the street outside the police station and double-parked or stopped
-  in the traffic lanes, all heading the same way. Meanwhile the ballpark's own big car park out front holds only a
-  handful of cars and the two club buses.
-- **Expected:** Fans drive into the ballpark's car park and fill its bays (overflow to a nearby lot), and the
-  streets stay clear. Every park has a car park close to its gate. Where one is missing, build one.
-- **Repro steps:** Be near Roka's ballpark (or any park) when a game starts. Fans set off ahead of first pitch.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-052-roka-fans-cars-in-street.jpg`, `bug-052-roka-ballpark-lot.jpg`.
-  - **Cause (from the code):** fans' cars use the generic `LifeSimulation::parking()` in
-    `src/game/life/LifeTraffic.cpp` (~line 71). It takes the **nearest road to the park's door** (the gate,
-    `world::ballpark::gate`), tries 11 kerbside slots 6.5 m apart, then a small ring (6–16 m) round the gate. When all
-    are taken it falls back to `spot = road.point`, **the middle of the road**. With hundreds of fans
-    (`world::ballpark::rows * seats_per_row`, Renderer.cpp ~line 12249 "The town turns out"), most cars end up stacked
-    in the street.
-  - Fix idea: give each ballpark a list of car-park bays in its model frame (`include/outland/world/Ballparks.hpp`,
-    next to the bus bays and `gate`; the lot is in `ballpark()` in `tools/generate_city_kit.py`). Add a
-    `PlaceKind::Ballpark` branch in `parking()` that hands out a free bay, then an overflow lot, and never the road
-    point. Also make the final fallback never park on the carriageway for any place.
-  - Check all five parks (`world::ballpark::parks`). Those whose model car park is small, or far from the town's
-    streets (Verda City, Espera, Porto Luma, Suda Haveno), need a bigger lot or an overflow lot built by the world kit
-    (`ballparks()` in `src/dev/VerdaWorldKit.cpp`).
-- **Status:** open
-
 ### BUG-051 — Roka's industrial streets: bare grass between the pavement and the buildings and lot edges
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
@@ -554,6 +522,41 @@ commit hash.
 - **Status:** open
 
 ## Fixed
+
+### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** La Verda Basballigo game days, seen at Roka's ballpark (Verda City at Roka, top of the 1st, TUE 13:12–13:15).
+  Applies to every park.
+- **Severity:** major (blocks traffic; looks broken)
+- **What happens:** Player: "Baseball parking needs a fix. In Roka's case they have a complete parking lot right out
+  front that needs to be utilized. If other fields don't have a lot that close then we need to make one."
+  During the game, fans' cars are crammed along the street outside the police station and double-parked or stopped
+  in the traffic lanes, all heading the same way. Meanwhile the ballpark's own big car park out front holds only a
+  handful of cars and the two club buses.
+- **Expected:** Fans drive into the ballpark's car park and fill its bays (overflow to a nearby lot), and the
+  streets stay clear. Every park has a car park close to its gate. Where one is missing, build one.
+- **Repro steps:** Be near Roka's ballpark (or any park) when a game starts. Fans set off ahead of first pitch.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-052-roka-fans-cars-in-street.jpg`, `bug-052-roka-ballpark-lot.jpg`.
+  - **Cause (from the code):** fans' cars use the generic `LifeSimulation::parking()` in
+    `src/game/life/LifeTraffic.cpp` (~line 71). It takes the **nearest road to the park's door** (the gate,
+    `world::ballpark::gate`), tries 11 kerbside slots 6.5 m apart, then a small ring (6–16 m) round the gate. When all
+    are taken it falls back to `spot = road.point`, **the middle of the road**. With hundreds of fans
+    (`world::ballpark::rows * seats_per_row`, Renderer.cpp ~line 12249 "The town turns out"), most cars end up stacked
+    in the street.
+  - Fix idea: give each ballpark a list of car-park bays in its model frame (`include/outland/world/Ballparks.hpp`,
+    next to the bus bays and `gate`; the lot is in `ballpark()` in `tools/generate_city_kit.py`). Add a
+    `PlaceKind::Ballpark` branch in `parking()` that hands out a free bay, then an overflow lot, and never the road
+    point. Also make the final fallback never park on the carriageway for any place.
+  - Check all five parks (`world::ballpark::parks`). Those whose model car park is small, or far from the town's
+    streets (Verda City, Espera, Porto Luma, Suda Haveno), need a bigger lot or an overflow lot built by the world kit
+    (`ballparks()` in `src/dev/VerdaWorldKit.cpp`).
+- **Status:** fixed (2026-12-26). Every park has 48 bays on its own ground, and fans use them first, nearest the
+  gate; when they are full, the nearest free kerb. No parking place is given out in a traffic lane any more, for anywhere on
+  the island. (A car that gets stuck on the way is still left where it stopped, as before.) With the biggest crowd the game sends, 48 cars stood in the lanes at three of the parks before, and none do now
+  (`outland_ballpark_parking_tests`, `outland_ballpark_driving_tests`; docs/ballpark_lots.md).
 
 ### BUG-046 — Windows: the picture flickers
 - **Reported:** 2026-12-26 (the maintainer, playing LAN: "Windows, everything was flickering"; fine on the phone)

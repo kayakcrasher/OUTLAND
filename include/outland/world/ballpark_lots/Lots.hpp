@@ -83,7 +83,7 @@ struct Bay {
 
 inline constexpr const char* model = "assets/ballpark_lots/ground/lot.glb";
 // The model's bounds, in the park's frame.
-inline constexpr Vector3 model_min{-68, -.25F, -78.7F}, model_max{68, .06F, -52.4F};
+inline constexpr Vector3 model_min{-68, -.25F, -78.7F}, model_max{68, .08F, -52.4F};
 
 // Lays the paving at every park on the island map, and takes up the ends of the pavements beside the
 // road in where the front lane crosses them. Returns how many were laid; again: 0.
