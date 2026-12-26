@@ -26,6 +26,34 @@ commit hash.
 
 ## Open
 
+### BUG-047 — Cars sink into paved squares as if the paving were water
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42 CI artifacts), seen on the Windows x64 build
+- **Platform:** Windows (the maintainer is also running the newest APK)
+- **Area:** vehicles on paved (cobbled/setts) squares and quays in a seaside town
+- **Severity:** major
+- **What happens:** A red sedan sits half-sunk in the cobbled paving. In one shot it's level with its wheels
+  and sills below the stones. In the other its nose is buried and it's tilted forward, the rear wheel up
+  on the surface. Player: "It's like the pavement is water for vehicles." The car is floating/settling as
+  if in the sea, not resting on the paving. Seen twice in one session (MON 10:20 and 10:54), once with
+  1 wanted star. The square is beside the road, with a dark green clapboard building with a yellow sign,
+  a lamp post, the sea and a quay railing behind. Coloured terraced shops (La Rigla Kovo, Feraĵvendejo)
+  and a church on the hill are nearby.
+- **Expected:** Cars drive and park on paved squares and quays exactly as on the road.
+- **Repro steps:** Drive (or let a traffic car drive) off the asphalt onto the paved square by the sea and stop.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-047-car-sunk-square-a.jpg` and `-b.jpg` (photos of the Windows screen).
+  - "Like water" points at the vehicle water/buoyancy path: places where the **terrain** under a paved
+    model is at or below sea level (quays, the dredged harbour edges, cut pads) may count as sea for cars,
+    even though a paved model sits on top. Compare how BUG-004 (0d8c6fa) taught vehicles the Strando pier
+    deck: `src/game/vehicles/VehicleSystem.cpp`, `src/world/physics/WorldCollision.cpp` (~line 319, the
+    car-over-water check), `src/world/repairs/Pier.cpp`. A general fix should take the walkable surface
+    (model floor) for vehicle ground and water, not the terrain/sea level alone.
+  - Related: BUG-004 (pier deck), `bug-reports/2026-12-16-bug-session.md` #10 (car stuck at a lot edge),
+    BUG-035 (sinking through the towboat deck).
+  - Exact town not yet confirmed (looks like a harbour-side square: Suda Haveno or Porto Luma).
+- **Status:** open
+
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
