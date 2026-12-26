@@ -101,3 +101,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** Bug hunt: BUG-063 and BUG-064 (Marstono's road: one road from La Ringo, bridge straight into town, no loop). BUG-052 and 060 done, waiting for the batch
 
 **Files:** include/outland/world/insulo/Insulo.hpp, src/world/insulo/Insulo.cpp, marstono_signs in Signage.cpp, tests/unit/coast, docs/coast.md
+
+### 2026-12-26 15:37 UTC: result
+
+BUG-063 and BUG-064 done on claude/happy-mayer-l7w0db (e0d00eba), NOT on main: Marŝtono's road is one straight line from La Ringo to the quay. 222/222 tests passed.

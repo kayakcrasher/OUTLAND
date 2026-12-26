@@ -217,6 +217,10 @@ void upper_town(Builder& b) {
         }
         const float z = h.back ? rear - deep : front + deep, turn = h.back ? 180.0F : 0.0F;
         const bool empty = !h.back && h.x == lodging_house.x;   // (nobody lives there until somebody is lent it)
+#ifdef OUTLAND_FORA_COTTAGE
+        // Match the original filename to preserve all numbered house IDs.
+        if (empty) model = own + "fora-cottage/farmhouse_cream.glb";
+#endif
         if (b.put(model, h.x, z, turn, high, AssetType::House) && !empty) b.use(purpose, h.x, z, turn, high, inside);
     }
     // Gardens between the backs, and trees along the hill's foot over the back street.

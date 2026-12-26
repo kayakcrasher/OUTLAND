@@ -1,3 +1,6 @@
+#ifdef OUTLAND_MARNAFTO
+#include "outland/game/marnafto/Pump.hpp"
+#endif
 #include "outland/world/MotorTrade.hpp"
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
@@ -42,9 +45,13 @@ std::vector<Site> sites(const VerdaRegion& region) {
 
 bool at_pump(const Site& gas, Vector3 car) {
     const Vector3 p = gas.to_local(car);
+#ifdef OUTLAND_MARNAFTO
+    return gas.kind == Kind::Gas && game::marnafto::pump(p)!=0;
+#else
     if (p.z < gas_pumps_z0 - 3 || p.z > gas_pumps_z1 + 3.3F) return false;   // anywhere under the canopy, beside an island
     for (const float x : gas_islands) if (std::abs(p.x - x) < 3.4F) return true;
     return false;
+#endif
 }
 
 bool in_depot(const Site& depot, Vector3 p) {
