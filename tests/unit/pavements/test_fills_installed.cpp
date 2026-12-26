@@ -62,7 +62,10 @@ int main() {
                     if (++overlaps <= 5) std::cerr << "  over " << b.a->model_path << " at " << x << ", " << z << '\n';
                     break;
                 }
-            if (off_street(region, x, z) < -.05F) ++on_street;
+            // (An edge's quarter-metre trim may lie up to 10 cm over a street's edge - it is a kerb there - and
+                // no tile's middle on a street.)
+                const bool trim = f.hx < .2F;
+                if (off_street(region, x, z) < (u == 0 && v == 0 ? 0.0F : trim ? -.1F : -.05F)) ++on_street;
         }
     std::cout << "fill points over other paving " << overlaps << ", on a street " << on_street << '\n';
     check(overlaps == 0, "no fill tile over other paving (coplanar paving flickers)");

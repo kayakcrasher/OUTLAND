@@ -13,6 +13,7 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace outland::world::pavements {
 namespace {
@@ -311,6 +312,7 @@ namespace {
 struct Tile { int cells; const char* model; };
 constexpr Tile tiles[]{{16, "assets/paving-fill/tile_8.glb"}, {8, "assets/paving-fill/tile_4.glb"}, {4, "assets/paving-fill/tile_2.glb"},
                        {2, "assets/paving-fill/tile_1.glb"}, {1, "assets/paving-fill/tile_0_5.glb"}};
+constexpr const char* edge_tile = "assets/paving-fill/tile_0_25.glb";   // (the edges' quarter-metre trims)
 constexpr float gap_reach = 6, plaza_half_x = 10, plaza_half_z = 22, path_width = 3, path_reach = 40;
 
 enum class Ground { Open, Paved, Works, Blocked };
@@ -319,14 +321,58 @@ enum class Ground { Open, Paved, Works, Blocked };
 // into a quarter-metre mask in its own frame (a floor or a kerb as its area, a wall as its two faces).
 // A canopy's roof, an awning, the top of a low wall or a roof's overhang keep no paving off, and nor
 // does the space between a gate's pillars. Without a collision mesh: none (the whole footprint counts).
+// Whether a convex square (four corners) and a triangle (three points; edge-on, a segment) overlap:
+// separating axes, the square's two and the triangle's edges' normals.
+bool square_meets_triangle(const Vector2 (&q)[4], const Vector2* t) {
+    const auto apart = [&](Vector2 n) {
+        if (n.x * n.x + n.y * n.y < 1e-12F) return false;
+        float a0 = 1e30F, a1 = -1e30F, b0 = 1e30F, b1 = -1e30F;
+        for (const auto& p : q) {const float d = p.x * n.x + p.y * n.y; a0 = std::min(a0, d); a1 = std::max(a1, d);}
+        for (int k = 0; k < 3; ++k) {const float d = t[k].x * n.x + t[k].y * n.y; b0 = std::min(b0, d); b1 = std::max(b1, d);}
+        const float scale = std::sqrt(n.x * n.x + n.y * n.y) * .005F;   // (5 mm: touching is not meeting)
+        return a1 < b0 + scale || b1 < a0 + scale;
+    };
+    for (int e = 0; e < 2; ++e) if (apart({q[e + 1].y - q[e].y, q[e].x - q[e + 1].x})) return false;
+    for (int e = 0; e < 3; ++e) if (apart({t[(e + 1) % 3].y - t[e].y, t[e].x - t[(e + 1) % 3].x})) return false;
+    return true;
+}
+
 struct Mask {
     static constexpr float res = .25F;
     float x0{0}, z0{0};
     int nx{0}, nz{0};
-    std::vector<char> on;
-    [[nodiscard]] bool at(float x, float z) const {
-        const int i = static_cast<int>(std::floor((x - x0) / res)), j = static_cast<int>(std::floor((z - z0) / res));
-        return i >= 0 && j >= 0 && i < nx && j < nz && on[static_cast<std::size_t>(i * nz + j)];
+    std::vector<char> on, inner;                    // touched by a triangle or inside; inside (closed off)
+    std::vector<Vector2> tri;                       // the low triangles, three points each, in the model's frame
+    std::vector<float> flat;                        // per triangle: its height over the model's foot if level, else -1
+    std::vector<std::vector<std::uint32_t>> near;   // per cell: the triangles that touch it
+    // Whether a square (its corners, in the model's frame) meets where the model stands: exactly, against
+    // the triangles themselves (the quarter-metre cells only say where to look).
+    [[nodiscard]] bool touches(const Vector2 (&q)[4]) const {
+        float lx = 1e30F, hx = -1e30F, lz = 1e30F, hz = -1e30F;
+        for (const auto& p : q) {lx = std::min(lx, p.x); hx = std::max(hx, p.x); lz = std::min(lz, p.y); hz = std::max(hz, p.y);}
+        const int i0 = std::max(0, static_cast<int>(std::floor((lx - x0) / res))), i1 = std::min(nx - 1, static_cast<int>(std::floor((hx - x0) / res)));
+        const int j0 = std::max(0, static_cast<int>(std::floor((lz - z0) / res))), j1 = std::min(nz - 1, static_cast<int>(std::floor((hz - z0) / res)));
+        for (int i = i0; i <= i1; ++i)
+            for (int j = j0; j <= j1; ++j) {
+                const auto c = static_cast<std::size_t>(i * nz + j);
+                if (!on[c]) continue;
+                if (inner[c]) return true;
+                for (const auto t : near[c]) if (square_meets_triangle(q, &tri[t * 3])) return true;
+            }
+        return false;
+    }
+    // Whether a square (corners in the model's frame) lies over one of its level surfaces within `margin`
+    // of `height` (over its foot): a tile's top there would fight it for the same depth and flicker.
+    [[nodiscard]] bool level_near(const Vector2 (&q)[4], float height, float margin) const {
+        float lx = 1e30F, hx = -1e30F, lz = 1e30F, hz = -1e30F;
+        for (const auto& p : q) {lx = std::min(lx, p.x); hx = std::max(hx, p.x); lz = std::min(lz, p.y); hz = std::max(hz, p.y);}
+        const int i0 = std::max(0, static_cast<int>(std::floor((lx - x0) / res))), i1 = std::min(nx - 1, static_cast<int>(std::floor((hx - x0) / res)));
+        const int j0 = std::max(0, static_cast<int>(std::floor((lz - z0) / res))), j1 = std::min(nz - 1, static_cast<int>(std::floor((hz - z0) / res)));
+        for (int i = i0; i <= i1; ++i)
+            for (int j = j0; j <= j1; ++j)
+                for (const auto t : near[static_cast<std::size_t>(i * nz + j)])
+                    if (flat[t] >= 0 && std::abs(flat[t] - height) < margin && square_meets_triangle(q, &tri[t * 3])) return true;
+        return false;
     }
 };
 const Mask* mask_of(const std::string& path) {
@@ -346,12 +392,22 @@ const Mask* mask_of(const std::string& path) {
             mask->x0 = x0 - Mask::res; mask->z0 = z0 - Mask::res;
             mask->nx = static_cast<int>((x1 - x0) / Mask::res) + 3; mask->nz = static_cast<int>((z1 - z0) / Mask::res) + 3;
             mask->on.assign(static_cast<std::size_t>(mask->nx * mask->nz), 0);
+            mask->inner.assign(mask->on.size(), 0);
+            mask->near.assign(mask->on.size(), {});
+            std::uint32_t id = 0;
             const auto mark = [&](float x, float z) {
                 const int i = static_cast<int>(std::floor((x - mask->x0) / Mask::res)), j = static_cast<int>(std::floor((z - mask->z0) / Mask::res));
-                if (i >= 0 && j >= 0 && i < mask->nx && j < mask->nz) mask->on[static_cast<std::size_t>(i * mask->nz + j)] = 1;
+                if (i < 0 || j < 0 || i >= mask->nx || j >= mask->nz) return;
+                const auto c = static_cast<std::size_t>(i * mask->nz + j);
+                mask->on[c] = 1;
+                if (mask->near[c].empty() || mask->near[c].back() != id) mask->near[c].push_back(id);
             };
             for (const auto* t : low) {
                 const Vector2 p[3]{{t->a.x, t->a.z}, {t->b.x, t->b.z}, {t->c.x, t->c.z}};
+                id = static_cast<std::uint32_t>(mask->tri.size() / 3);
+                mask->tri.insert(mask->tri.end(), {p[0], p[1], p[2]});
+                const bool level = std::abs(t->a.y - t->b.y) < .005F && std::abs(t->a.y - t->c.y) < .005F;
+                mask->flat.push_back(level ? t->a.y - mesh->min.y : -1.0F);
                 // Its edges (a wall stands edge-on), then its area (a floor, a kerb).
                 for (int e = 0; e < 3; ++e) {
                     const Vector2 a = p[e], b = p[(e + 1) % 3];
@@ -404,18 +460,26 @@ const Mask* mask_of(const std::string& path) {
                     out[index(a, b)] = depth; queue.push_back({a, b});
                 }
             }
-            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (out[index(i, j)] < 0) mask->on[index(i, j)] = 1;
+            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (out[index(i, j)] < 0 && !mask->on[index(i, j)]) mask->on[index(i, j)] = mask->inner[index(i, j)] = 1;
         }
     }
     return masks.emplace(path, std::move(mask)).first->second.get();
 }
 
 // Something standing on the ground: its box (for the broad look), and where it really touches.
-struct Standing { Rect box; const Mask* mask; Vector2 at; float cos, sin; bool works; };
+struct Standing { Rect box; const Mask* mask; Vector2 at; float cos, sin; bool works; float foot{0}; };
 
 class Filler {
 public:
     Filler(const VerdaRegion& region, const std::vector<Street>& streets) : streets_(streets), network_(highways::network(region)) {
+        // The highway network's aprons (driveway cuts through a lot's kerb), by 32 m square.
+        const auto& aprons = network_.aprons();
+        for (std::size_t n = 0; n < aprons.size(); ++n) {
+            const auto& a = aprons[n];
+            float lx = 1e30F, hx = -1e30F, lz = 1e30F, hz = -1e30F;
+            for (const Vector3& p : {a.lot_left, a.lot_right, a.road_left, a.road_right}) {lx = std::min(lx, p.x); hx = std::max(hx, p.x); lz = std::min(lz, p.z); hz = std::max(hz, p.z);}
+            for (int x = square(lx - 1); x <= square(hx + 1); ++x) for (int z = square(lz - 1); z <= square(hz + 1); ++z) aprons_near_[key(x, z)].push_back(n);
+        }
         // Each street in the 32 m squares its edge (and a highway's verge) reaches.
         for (std::size_t n = 0; n < streets.size(); ++n) {
             const auto& st = streets[n];
@@ -442,17 +506,21 @@ public:
                 // where they meet the ground.
                 const float yaw = a.rotation_y * DEG2RAD;
                 stand(Standing{r, house || fence || a.model_path.empty() ? nullptr : mask_of(a.model_path), {a.position.x, a.position.z},
-                               std::cos(yaw), std::sin(yaw), !house && !fence && a.size.y >= 2.5F && a.size.x * a.size.z >= 20});
+                               std::cos(yaw), std::sin(yaw), !house && !fence && a.size.y >= 2.5F && a.size.x * a.size.z >= 20, a.position.y});
             }
             for (const auto& b : town.buildings)
                 stand(Standing{Rect(b.position, b.rotation_y, b.size.x * .5F, b.size.z * .5F), nullptr, {b.position.x, b.position.z}, 1, 0, false});
         }
     }
     // What is on the ground at a cell (a 0.5 m square at c, turned by yaw).
-    Ground ground(Vector2 c, float yaw) const {
-        const Rect r({c.x, 0, c.y}, yaw, cell * .5F, cell * .5F);
+    // `streets`: false to look past the streets and the aprons (an edge's trim may lie over their edge).
+    // `top`: an edge's trim, its top at this height: it may lie over the edge of what stands there, except
+    // over a level surface of it at the trim's own height (callers check its middle is clear).
+    // `exact`: an apron as it is drawn (for the trims), not with Network::on_apron's margins.
+    Ground ground(Vector2 c, float yaw, float half = cell * .5F, bool streets = true, float top = -1e9F, bool exact = false) const {
+        const Rect r({c.x, 0, c.y}, yaw, half, half);
         const auto hit = [&](const Rect& b) { return overlap(r, b); };
-        if (const auto found = near_.find(key(square(c.x), square(c.y))); found != near_.end())
+        if (const auto found = near_.find(key(square(c.x), square(c.y))); streets && found != near_.end())
             for (const float u : {-r.hx, r.hx}) for (const float v : {-r.hz, r.hz}) {
                 const Vector2 p = r.point(u, v);
                 for (const auto n : found->second) {
@@ -473,16 +541,21 @@ public:
                     const auto& st = all_[n];
                     if (!overlap(r, st.box)) continue;
                     bool touches = !st.mask;
-                    if (st.mask) for (const float u : {-r.hx + .02F, 0.0F, r.hx - .02F}) for (const float v : {-r.hz + .02F, 0.0F, r.hz - .02F}) {
-                        const Vector2 p = r.point(u, v);
-                        const float dx = p.x - st.at.x, dz = p.y - st.at.y;
-                        touches |= st.mask->at(dx * st.cos - dz * st.sin, dx * st.sin + dz * st.cos);
+                    if (st.mask) {
+                        Vector2 q[4];   // the cell's corners in the model's frame (round the square, in order)
+                        int k = 0;
+                        for (const auto [u, v] : {std::pair{-r.hx, -r.hz}, {r.hx, -r.hz}, {r.hx, r.hz}, {-r.hx, r.hz}}) {
+                            const Vector2 p = r.point(u, v);
+                            const float dx = p.x - st.at.x, dz = p.y - st.at.y;
+                            q[k++] = {dx * st.cos - dz * st.sin, dx * st.sin + dz * st.cos};
+                        }
+                        touches = top > -1e8F ? st.mask->level_near(q, top - st.foot, .025F) : st.mask->touches(q);
                     }
                     if (touches) {blocked = true; works |= st.works;}
                 }
             }
         if (blocked) return works ? Ground::Works : Ground::Blocked;
-        if (network_.on_apron(c.x, c.y)) return Ground::Paved;
+        if (streets && (exact ? on_apron(c) : aprons_near_.contains(key(square(c.x), square(c.y))) && network_.on_apron(c.x, c.y))) return Ground::Paved;
         return Ground::Open;   // (the water is kept off where the tiles are laid: lay() samples the land anyway)
     }
     // Tiles over the wanted cells of a grid: centre(i, j) is cell (i, j)'s middle (fractions allowed).
@@ -529,13 +602,64 @@ public:
                 }
         }
     }
+    // The cells along a fill's edge: not open themselves, beside one that is. trim() paves what of them is open.
+    template <class Centre> void edges_of(int nu, int nv, const std::vector<char>& want, float yaw, Centre&& centre) {
+        const auto open = [&](int i, int j) { return i >= 0 && j >= 0 && i < nu && j < nv && want[static_cast<std::size_t>(i * nv + j)]; };
+        for (int i = 0; i < nu; ++i)
+            for (int j = 0; j < nv; ++j)
+                if (!open(i, j) && (open(i - 1, j) || open(i + 1, j) || open(i, j - 1) || open(i, j + 1)))
+                    edges_.push_back({centre(static_cast<float>(i), static_cast<float>(j)), yaw});
+    }
+    // Each edge cell in quarters: those clear of the street, the paving and what stands there get a
+    // quarter-metre tile, so a fill runs up to the forecourt, the lot or the road, not half a metre short.
+    void trim() {
+        std::unordered_set<std::int64_t> seen;
+        for (const auto& [c, yaw] : edges_) {
+            if (!seen.insert((static_cast<std::int64_t>(std::lround(c.x * 8)) << 32) ^ static_cast<std::uint32_t>(std::lround(c.y * 8))).second) continue;
+            const Rect cellr({c.x, 0, c.y}, yaw, cell * .5F, cell * .5F);
+            for (const float u : {-.125F, .125F}) for (const float v : {-.125F, .125F}) {
+                const Vector2 q = cellr.point(u, v);
+                const Rect r({q.x, 0, q.y}, yaw, .125F, .125F);
+                float low = 1e9F, high = -1e9F;
+                for (const float a : {-.125F, 0.0F, .125F}) for (const float b : {-.125F, 0.0F, .125F}) {
+                    const Vector2 p = r.point(a, b);
+                    const float land = TerrainHeight::sample(p.x, p.y);
+                    low = std::min(low, land); high = std::max(high, land);
+                }
+                if (high - low > .3F || low < layout::sea_level + .4F) continue;
+                // Its middle clear of everything. Its edge may lie over a street's or an apron's edge, or the
+                // edge of what stands there (a forecourt, a kerb, a wall's foot): lower or higher than it, it
+                // is a kerb, not a flicker - never over other paving, or a level surface at its own height.
+                if (ground(q, yaw, .05F, true, -1e9F, true) != Ground::Open || ground(q, yaw, .125F, false, high + thick) != Ground::Open) continue;
+                WorldAsset a;
+                a.id = std::string(ids) + "fill_" + std::to_string(std::lround(q.x * 100)) + "_" + std::to_string(std::lround(q.y * 100));
+                a.type = AssetType::Wall;
+                a.model_path = edge_tile;
+                a.position = {q.x, high - skirt, q.y};
+                a.size = {.25F, thick, .25F};
+                a.rotation_y = yaw;
+                a.vehicle.home = a.position;
+                a.vehicle.home_yaw = yaw;
+                paved_.add(r);
+                fresh_.push_back(std::move(a));
+            }
+        }
+        edges_.clear();
+    }
     // Every open cell of a rectangle (centre, yaw, half sizes) paved.
     void area(Vector2 at, float yaw, float half_u, float half_v) {
         const Rect frame({at.x, 0, at.y}, yaw, half_u, half_v);
         const int nu = static_cast<int>(half_u * 2 / cell), nv = static_cast<int>(half_v * 2 / cell);
         const auto centre = [&](float i, float j) { return frame.point(-half_u + (i + .5F) * cell, -half_v + (j + .5F) * cell); };
         std::vector<char> want(static_cast<std::size_t>(nu * nv), 0);
-        for (int i = 0; i < nu; ++i) for (int j = 0; j < nv; ++j) want[static_cast<std::size_t>(i * nv + j)] = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Open;
+        for (int i = 0; i < nu; ++i) for (int j = 0; j < nv; ++j) {
+            const Vector2 c = centre(static_cast<float>(i), static_cast<float>(j));
+            const Ground g = ground(c, yaw);
+            want[static_cast<std::size_t>(i * nv + j)] = g == Ground::Open;
+            // (A cell in an apron's margin - beside a driveway - is an edge too.)
+            if (g == Ground::Paved && apron_margin(c)) edges_.push_back({c, yaw});
+        }
+        edges_of(nu, nv, want, yaw, centre);
         lay(nu, nv, want, yaw, centre);
     }
     // From the middle of each side of a plaza, a path out to the nearest paving or street: the shortest.
@@ -575,19 +699,38 @@ public:
                 default: return frame.point(w, -half_v - out);
             }
         };
-        std::vector<char> want(static_cast<std::size_t>(best * across), 0);
+        std::vector<char> want(static_cast<std::size_t>((best + 1) * across), 0);
         for (int i = 0; i < best; ++i) for (int j = 0; j < across; ++j)
             want[static_cast<std::size_t>(i * across + j)] = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Open;
+        edges_of(best + 1, across, want, yaw, centre);   // (and the row where it meets the paving)
         lay(best, across, want, yaw, centre);
     }
     // Beside each street's pavement, out to the lot, apron or works building it stops short of.
+    // (Again for the streets near what the last round laid - a gap paved on one street can close the next
+    // one's - until a round lays nothing.)
+    // The edges are trimmed after each round too: a trim can be what the next street's gap runs up to.
     void gaps() {
-        for (const auto& s : streets_) {
-            if (s.type != RoadType::Asphalt || s.half < 3 || s.length < 8) continue;
+        std::vector<char> look(streets_.size(), 1);
+        for (int round = 0; round < 8; ++round) {
+            const std::size_t before = fresh_.size();
+            gaps(look);
+            trim();
+            if (fresh_.size() == before) break;
+            std::fill(look.begin(), look.end(), 0);
+            std::unordered_set<std::int64_t> touched;
+            for (std::size_t t = before; t < fresh_.size(); ++t) touched.insert(key(square(fresh_[t].position.x), square(fresh_[t].position.z)));
+            for (const auto k : touched) if (const auto found = near_.find(k); found != near_.end()) for (const auto n : found->second) look[n] = 1;
+        }
+    }
+    void gaps(const std::vector<char>& look) {
+        for (std::size_t n = 0; n < streets_.size(); ++n) {
+            const auto& s = streets_[n];
+            if (!look[n] || s.type != RoadType::Asphalt || s.half < 3 || s.length < 8) continue;
             const float yaw = std::atan2(-s.along.y, s.along.x) * RAD2DEG;
             for (const float side : {-1.0F, 1.0F}) {
                 const Vector2 out{-s.along.y * side, s.along.x * side};
-                const int nu = static_cast<int>(s.length / cell), nv = static_cast<int>(gap_reach / cell);
+                // (Room for the pavement itself, up to 4 m, and then the gap's 6 m beyond it.)
+                const int nu = static_cast<int>(s.length / cell), nv = static_cast<int>((gap_reach + 4) / cell), most = static_cast<int>(gap_reach / cell);
                 std::vector<char> want(static_cast<std::size_t>(nu * nv), 0);
                 // The grid starts at the street's edge; a column's pavement is skipped, then its gap measured.
                 const auto centre = [&](float i, float j) {
@@ -596,13 +739,21 @@ public:
                 };
                 for (int i = 0; i < nu; ++i) {
                     int j = 0;
-                    while (j < nv && ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Paved) ++j;
+                    while (j < nv && ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw) == Ground::Paved) {
+                        // (The pavement's own band: where a strip stops short of a driveway, trimmed to its edge.)
+                        const Vector2 c = centre(static_cast<float>(i), static_cast<float>(j));
+                        if (apron_margin(c)) edges_.push_back({c, yaw});
+                        ++j;
+                    }
                     if (j == 0 || j >= nv) continue;                     // (no pavement here, or nothing but paving)
                     const int from = j;
                     Ground g = Ground::Open;
                     while (j < nv && (g = ground(centre(static_cast<float>(i), static_cast<float>(j)), yaw)) == Ground::Open) ++j;
-                    if (j >= nv || j == from || (g != Ground::Paved && g != Ground::Works)) continue;   // (a lawn, a house, nothing near)
+                    if (j >= nv || j == from || j - from > most || (g != Ground::Paved && g != Ground::Works)) continue;   // (a lawn, a house, nothing near)
                     for (int k = from; k < j; ++k) want[static_cast<std::size_t>(i * nv + k)] = 1;
+                    // (Where the gap meets the pavement and what it ran up to: trimmed to the edge.)
+                    edges_.push_back({centre(static_cast<float>(i), static_cast<float>(from - 1)), yaw});
+                    edges_.push_back({centre(static_cast<float>(i), static_cast<float>(j)), yaw});
                 }
                 lay(nu, nv, want, yaw, centre);
             }
@@ -614,6 +765,31 @@ private:
     static std::int64_t key(int x, int z) { return (static_cast<std::int64_t>(x) << 32) ^ static_cast<std::uint32_t>(z); }
     const std::vector<Street>& streets_;
     std::unordered_map<std::int64_t, std::vector<std::size_t>> near_;   // streets by 32 m square
+    std::unordered_map<std::int64_t, std::vector<std::size_t>> aprons_near_;   // aprons by 32 m square
+    // On an apron as it is drawn: Network::on_apron's own shape (from the lot's front edge out to the road's,
+    // wider there if it flares) without its margins - 2% of a lot's width either side, half a metre at a
+    // filling station, would leave that much grass beside a driveway.
+    [[nodiscard]] bool on_apron(Vector2 c) const {
+        const auto found = aprons_near_.find(key(square(c.x), square(c.y)));
+        if (found == aprons_near_.end()) return false;
+        for (const auto n : found->second) {
+            const auto& a = network_.aprons()[n];
+            const Vector2 o{(a.lot_left.x + a.lot_right.x) * .5F, (a.lot_left.z + a.lot_right.z) * .5F};
+            const Vector2 e1{a.lot_right.x - a.lot_left.x, a.lot_right.z - a.lot_left.z}, road{a.road_right.x - a.road_left.x, a.road_right.z - a.road_left.z};
+            const Vector2 e2{(a.road_left.x + a.road_right.x) * .5F - o.x, (a.road_left.z + a.road_right.z) * .5F - o.y}, q{c.x - o.x, c.y - o.y};
+            const float e2e2 = e2.x * e2.x + e2.y * e2.y, lot = std::hypot(e1.x, e1.y);
+            if (e2e2 < 1e-6F || lot < 1e-3F) continue;
+            const float v = (q.x * e2.x + q.y * e2.y) / e2e2;
+            const float u = (q.x * e1.x + q.y * e1.y) / (lot * (lot + (std::hypot(road.x, road.y) - lot) * std::clamp(v, 0.0F, 1.0F))) + .5F;
+            if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return true;
+        }
+        return false;
+    }
+    // In an apron's margin: Network::on_apron says apron, the apron as drawn does not (beside a driveway,
+    // where a pavement strip stops short of it): a cell to trim to the drawn edge.
+    [[nodiscard]] bool apron_margin(Vector2 c) const {
+        return aprons_near_.contains(key(square(c.x), square(c.y))) && network_.on_apron(c.x, c.y) && !on_apron(c);
+    }
     const highways::Network& network_;
     void stand(const Standing& st) {
         const std::size_t n = all_.size();
@@ -626,6 +802,7 @@ private:
     std::vector<Standing> all_;                                              // what stands on the ground
     std::unordered_map<std::int64_t, std::vector<std::size_t>> standing_;   // ... by 32 m square
     std::vector<WorldAsset> fresh_;
+    std::vector<std::pair<Vector2, float>> edges_;   // cells along the fills' edges, and their grid's turn
 };
 }
 
@@ -647,6 +824,7 @@ int fill(VerdaRegion& region, const std::vector<Street>& streets) {
             filler.path_from(at, a.rotation_y, plaza_half_x, plaza_half_z);
         }
     // Beside the pavements, out to what they stop short of (BUG-051).
+    // (Each round of them trims its edges to the quarter metre, and the yards' and stations' edges with the first.)
     filler.gaps();
     auto& fresh = filler.fresh();
     const int laid = static_cast<int>(fresh.size());
@@ -666,7 +844,8 @@ Report install(VerdaRegion& region) {
     for (int pass = 0; pass < 6; ++pass) {
         int lifted = 0, laid = 0;
         pave(region, streets, lifted, laid);
-        const int filled = fill(region, streets);
+        // (The fills settle by themselves: again only when the pavement changed under them.)
+        const int filled = pass == 0 || lifted + laid > 0 ? fill(region, streets) : 0;
         report.lifted += lifted;
         report.laid += laid;
         report.filled += filled;

@@ -52,15 +52,28 @@ How a cell is judged:
 - **Kept off:** a street (a highway's 1.85 m verge outside downtown), any paving, a highway apron or
   a driveway cut, the water, and whatever stands there.
 - **What stands there:** for a house or a fence, its whole box. For anything else, only where its
-  model meets the ground: its collision triangles within 0.4 m of its foot, drawn into a 0.25 m mask
-  once per model. A canopy's roof, an awning, the top of a low wall and a gate's opening keep no
-  paving off.
+  model meets the ground: its collision triangles within 0.4 m of its foot, found through a 0.25 m
+  mask once per model and then tested exactly (square against triangle, separating axes). A canopy's
+  roof, an awning, the top of a low wall and a gate's opening keep no paving off.
 - **Inside counts as standing:** a closed building's floor space is reached from outside only
   through doors up to 2.5 m wide, so it is not open ground. Without this, a fill walking in at a
   church door paved the nave.
 - **Tile sizes:** 8, 4, 2, 1 and 0.5 m, biggest first, laid anywhere on the grid. A tile is laid
   only on level, dry land, and never over other paving: coplanar paving flickers (the BUG-054
   family).
+- **The edges, to the quarter metre:** the half-metre grid would stop up to half a metre short of a
+  forecourt, a lot or a road. So every cell along a fill's edge is split into quarters, and each
+  quarter whose middle is clear gets a 0.25 m trim. So does every cell in a driveway apron's margin:
+  `Network::on_apron` reaches 2% of an apron's width past its drawn edge, half a metre at a filling
+  station, and a pavement strip stops that short of the driveway.
+- **A trim's edge may overhang:** a street's edge, an apron's, or the edge of what stands there (a
+  forecourt, a kerb, a wall's foot), by up to about 10 cm. Those surfaces are lower or higher than
+  the tile, so the overlap reads as a kerb, not a flicker. Two overlaps are never allowed: other
+  paving (the same 15 cm), and a model's level surface within 2.5 cm of the trim's top (the filling
+  station has one at 15 cm).
+- **Settling:** each round of gap fills is trimmed at once, and the streets near what a round laid
+  are looked at again, since a trim can be what the next gap runs up to. The pavement and the fills
+  settle together, so a second run lays nothing.
 
 The tiles (`assets/paving-fill/tile_*.glb`) are cut by `tools/paving_fill_pieces.py` from the 4 m
 pavement strip, as `tools/sidewalks_pieces.py` cuts its lengths: the same pavers, 15 cm top and
@@ -70,16 +83,17 @@ about 350 meshes, not a draw call each. `OUTLAND_DEV_FILL=0` (DEV builds) leaves
 compare.
 
 Measured (this container, RelWithDebInfo):
-- `pavements::install` takes about 1.0 s with the fills, against 0.3 s before.
-- About 3,400 tiles on the pavements test's island, and about 3,900 on the installed island.
+- `pavements::install` takes about 1.8 s with the fills, against 0.3 s before. Spatial indexes of
+  the streets and aprons keep that down; without them it was over 90 s.
+- About 10,300 tiles on the pavements test's island (about half of them edge trims), and about
+  10,700 on the installed island.
 - Tests: `outland_pavements_tests` checks the yard, every station and its path, a house's lawn, the
   churches, and no tile over paving or on a street. `outland_paving_fill_tests` checks the same over
-  every world pass, and Roka's ironworks street.
+  every world pass, and Roka's ironworks street. Both let a trim overhang a street's edge by up to
+  10 cm, and no tile's middle lie on a street.
 
 ## Known limitations
 - Where a street has no buildings within 30 m it still has no pavement, as before.
 - The quay road at Porto Luma (x 2177, z -508 to -524) keeps a kerb of about 0.35 m.
-- Fills: a few small corners remain where a model's footprint is wider than what shows of it at the
-  ground: the end of the diesel island by its bollard, the foot of Roka's gate pillar (under 0.5 m
-  each). The fills add about 0.7 s to loading on this machine. That has not been measured on a
-  phone.
+- Fills: the fills add about 1.5 s to loading on this machine. That has not been measured on a
+  phone. A quarter-metre trim can still leave a sliver under 0.25 m against an edge at an odd angle.

@@ -2,7 +2,7 @@
 
 Cut from OUTLAND's own 4 m pavement strip, as tools/sidewalks_pieces.py cuts its lengths: the same
 pavers, the same 15 cm top and 50 cm buried skirt, the texture scaled with the piece so the pavers keep
-their size. Five sizes tile any gap on a half-metre grid with few pieces.
+their size. Five sizes tile any gap on a half-metre grid with few pieces; the quarter-metre one trims the edges.
 
     python3 tools/paving_fill_pieces.py          writes assets/paving-fill/tile_*.glb
     python3 tools/paving_fill_pieces.py --check  fails if the committed tiles differ from a fresh cut
@@ -15,7 +15,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 source = (root / 'assets/verda/city/ground/sidewalk_strip_4.glb').read_bytes()
 size = struct.unpack_from('<I', source, 12)[0]
-SIZES = {'tile_0_5': .5, 'tile_1': 1, 'tile_2': 2, 'tile_4': 4, 'tile_8': 8}
+SIZES = {'tile_0_25': .25, 'tile_0_5': .5, 'tile_1': 1, 'tile_2': 2, 'tile_4': 4, 'tile_8': 8}
 
 
 def cut(side):

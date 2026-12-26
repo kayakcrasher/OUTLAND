@@ -159,7 +159,10 @@ int main() {
             for (const float u : {-.8F, 0.0F, .8F}) for (const float v : {-.8F, 0.0F, .8F}) {
                 const float x = f.x + u * f.hx * f.c + v * f.hz * f.s, z = f.z - u * f.hx * f.s + v * f.hz * f.c;
                 for (const auto& b : paved) if (b.a != f.a && std::abs(b.x - x) < 70 && std::abs(b.z - z) < 70 && inside(b, x, z, -.03F)) {++overlaps; break;}
-                if (off_street(region, x, z) < -.05F) ++on_street;
+                // (An edge's quarter-metre trim may lie up to 10 cm over a street's edge - it is a kerb there - and
+                // no tile's middle on a street.)
+                const bool trim = f.hx < .2F;
+                if (off_street(region, x, z) < (u == 0 && v == 0 ? 0.0F : trim ? -.1F : -.05F)) ++on_street;
             }
         }
         std::cout << "fill points over other paving " << overlaps << ", on a street " << on_street << '\n';
@@ -205,7 +208,11 @@ int main() {
         }
     }
 
+    std::set<std::string> fill_ids;
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets) if (a.model_path.starts_with("assets/paving-fill/")) fill_ids.insert(a.id);
     const auto again = pavements::install(region);
+    for (const auto& town : region.settlements()) for (const auto& a : town.assets)
+        if (a.model_path.starts_with("assets/paving-fill/") && !fill_ids.contains(a.id)) std::cout << "  again laid " << a.model_path << " at " << a.position.x << ", " << a.position.z << '\n';
     std::cout << "again: laid " << again.laid << ", lifted " << again.lifted << ", fences " << again.fences << ", turned " << again.turned
               << ", moved " << again.moved << ", stood " << again.stood << ", filled " << again.filled << '\n';
     assert(again.laid == 0 && again.lifted == 0 && again.fences == 0 && again.turned == 0 && again.moved == 0 && again.stood == 0 && again.filled == 0);
