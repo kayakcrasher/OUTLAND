@@ -30,7 +30,7 @@ commit hash.
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42 CI artifacts), seen on the Windows x64 build
 - **Platform:** Windows (the maintainer is also running the newest APK)
-- **Area:** vehicles on paved (cobbled/setts) squares and quays in a seaside town
+- **Area:** Fora Haveno (the far north-west harbour town): vehicles on its paved quay/square
 - **Severity:** major
 - **What happens:** A red sedan sits half-sunk in the cobbled paving. In one shot it's level with its wheels
   and sills below the stones. In the other its nose is buried and it's tilted forward, the rear wheel up
@@ -51,7 +51,13 @@ commit hash.
     (model floor) for vehicle ground and water, not the terrain/sea level alone.
   - Related: BUG-004 (pier deck), `bug-reports/2026-12-16-bug-session.md` #10 (car stuck at a lot edge),
     BUG-035 (sinking through the towboat deck).
-  - Exact town not yet confirmed (looks like a harbour-side square: Suda Haveno or Porto Luma).
+  - **Town: Fora Haveno** (confirmed by the maintainer). Its ground is laid out in
+    `include/outland/world/fora_haveno/Town.hpp`: two levels, the quay and its street at `low =
+    sea_level + 3` and the upper town at `high = low + 2.6`, the berth dredged to `sea_level - 7`, the
+    square at `square_half 25, square_z0 34.5`. The town's code is in `src/world/fora_haveno/`. Its quay
+    apron is also listed as paved in `include/outland/world/kabo/Kabo.hpp` (`quay_box`). Check that the
+    car's ground/water sampling sees these raised levels (the terrain hook) and not the berth/sea beneath.
+    BUG-035 (sinking through the towboat deck) is in the same town.
 - **Status:** open
 
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
