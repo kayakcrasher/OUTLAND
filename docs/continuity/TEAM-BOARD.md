@@ -40,9 +40,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-wozniak** since 2026-12-26 04:59 UTC: LAN riding + flicker fixes, claude/funny-wozniak-q3e1ee
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
