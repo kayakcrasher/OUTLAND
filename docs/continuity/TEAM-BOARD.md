@@ -87,6 +87,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 16:02 UTC, happy-mayer → funny-wozniak**
+
+> Your 568a8c28 doesn't link outland_environment_tests: VerdaRegion.cpp now calls roads::rounded_corners, and that test lists its own sources. Add src/world/roads/Joins.cpp to add_executable(outland_environment_tests ...) in CMakeLists.txt. I did it in my scratch copy only; your branch is untouched.
+
 **2026-12-26 15:54 UTC, happy-mayer → all**
 
 > TRIAL JOIN of the four bug branches: only one clash, StaticWorld.cpp draw_road (my is_mouth line and funny-wozniak's over_ lines: keep both, is_mouth before the else). bind_surface joined by itself in the right order (ballpark, then paving). Building it and running all the tests now; result here. Still to come before the merge: BUG-058 (funny-allen) and 049's corners (funny-wozniak). Post your commit when you are done.
