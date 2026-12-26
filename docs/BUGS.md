@@ -263,6 +263,11 @@ commit hash.
     town and country roads in general) should cure this, plus **BUG-034, BUG-049, BUG-050**. One central fix for all four.
   - Windows probably shows it more than the phone because of the GPU and depth precision (BUG-046). Removing the
     overlaps fixes it everywhere regardless.
+- **Looked for (funny-wozniak, 2026-12-26):** not reproduced on Linux. `OUTLAND_DEV_FLICKER` (dev builds) checked 107 views along
+  the city's streets and at least 40 at its crossings, by day: no two road surfaces fight there. City streets are all one
+  kind and one colour, so their overlaps don't show; only thin lattices and window edges shimmer. The report came from a build without
+  vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
+  Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
 - **Status:** open
 
 ### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
@@ -379,7 +384,10 @@ commit hash.
     surfaces (a draw order or depth offset per road type, or trimming a branch road at its parent's edge) should
     clear all of them. Worth doing it once, centrally, in the road mesh/draw code.
   - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Status:** open
+- **Fix (funny-wozniak):** `world::roads::give_way`: where roads of two kinds meet, the one that ends on the other is
+  cut at its edge. In the dev build's flicker check, fighting surfaces filled 2.05% and 1.96% of two lay-by views before and
+  0.00% and 0.04% after. Test: `outland_road_joins_tests`.
+- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
 
 ### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
 - **Reported:** 2026-12-26
@@ -414,7 +422,8 @@ commit hash.
     order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
   - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
   - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Status:** open
+- **Fix (funny-wozniak):** the same cut as BUG-050, at both ends of the lane. The corners are still square.
+- **Status:** flicker fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet; the rounded corners are still open
 
 ### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
 - **Reported:** 2026-12-26
