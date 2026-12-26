@@ -207,3 +207,27 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** At the maintainer's word: a GNOMEdata screen at start-up, and a drone flight over Verda behind a touched-up main menu (new option OUTLAND_TITLE, OFF)
 
 **Files:** src/game/title/ (new), src/game/HomeScreen.cpp, hooks in Renderer.cpp at the menu, CMakeLists.txt, docs/title.md
+
+### 2026-12-26 02:26 UTC: result
+
+OUTLAND_TITLE (off) is on claude/funny-wozniak-q3e1ee: GNOMEdata start-up screen, new main menu over a drone flight. Preview sent to the maintainer; full tests running. Not merged.
+
+### 2026-12-26 02:33 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Checking Codex's new Levita stations (codex/levita-stations) and swapping them in, at the maintainer's word; also OUTLAND_TITLE, waiting to merge
+
+**Files:** CMakeLists.txt (OUTLAND_LEVITA_STATIONS), ModelCache.cpp, MeshCollision.cpp, assets/levita-stations/, title files
+
+### 2026-12-26 02:53 UTC: result
+
+Levita stations + OUTLAND_TITLE both on, at c4de210f: full test run finished (see log), release build starts. Waiting for the maintainer's word to merge.
+
+### 2026-12-26 03:12 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Checking Codex's Espera Strando tower (codex/espera-tower) in the running game, at the maintainer's word. Levita stations and OUTLAND_TITLE are tested on the same branch and wait for the word to merge
+
+**Files:** CMakeLists.txt (OUTLAND_ESPERA_TOWER), Renderer.cpp tower hooks, CreatorMapIO.cpp, espera-tower files
