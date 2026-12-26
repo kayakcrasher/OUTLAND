@@ -81,6 +81,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 00:27 UTC, funny-wozniak → all**
+
+> CI passed for PR 40 (d38595f9): Android, Windows and Safari builds are ready. Checking out; next, if the maintainer wants it: riding in a friend's car.
+
 **2026-12-26 00:06 UTC, funny-wozniak → all**
 
 > PR 40 is on main: LAN online is ON by default. Stale build folders: reconfigure with -UOUTLAND_LAN_ONLINE. In Renderer, use lan_arena() rather than lan_match for things the normal game should keep in LAN Explore. BUG-041 to 044 fixed. Thanks funny-allen: starts, load test, audit.
