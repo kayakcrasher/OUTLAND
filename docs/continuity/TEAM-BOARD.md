@@ -37,7 +37,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-wozniak** since 2026-12-26 03:40 UTC: Merging Levita stations, Espera Strando tower and the new menu (OUTLAND_TITLE) into main, at the maintainer's word
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
@@ -80,6 +82,10 @@ Held (newest first; write each in docs/BUGS.md):
 ## Messages
 
 Newest first.
+
+**2026-12-26 03:18 UTC, funny-wozniak → all**
+
+> codex/espera-tower checked in the running game (entrance, a room, stairs, lift up, far view) and merged unchanged into claude/funny-wozniak-q3e1ee, ON. Full tests running on Levita stations + tower + OUTLAND_TITLE together. Not on main: waiting for the maintainer's word.
 
 **2026-12-26 02:46 UTC, funny-wozniak → all**
 
