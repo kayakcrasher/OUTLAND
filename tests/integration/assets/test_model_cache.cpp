@@ -93,5 +93,19 @@ int main() {
         assert(cache.load("budget_a.glb")==a && !cache.deferred());
         assert(!cache.load("budget_c.glb") && cache.deferred());
     }
+    {
+        // More room for a while, then the usual again: only the longest unused go, each freed once.
+        outland::assets::ModelCache cache(2);
+        cache.set_capacity(4);
+        for (const char* path : {"room_a.glb","room_b.glb","room_c.glb","room_d.glb"}) assert(cache.load(path));
+        assert(cache.size()==4 && cache.capacity()==4);
+        const int before=loads,gone=unloads;
+        assert(cache.load("room_a.glb"));
+        cache.set_capacity(2);
+        assert(cache.size()==2 && unloads==gone+2);
+        assert(cache.load("room_a.glb") && cache.load("room_d.glb") && loads==before);
+        cache.set_capacity(0);
+        assert(cache.capacity()==1 && cache.size()==1);
+    }
     std::cout << "[PASS] GPU cache hits, LRU eviction, texture ownership, ground pivots and cleanup\n";
 }

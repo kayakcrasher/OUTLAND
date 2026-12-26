@@ -281,7 +281,8 @@ void SignRenderer::draw(Vector3 camera, Vector3 camera_target, float time_second
     for (const auto& flag : signage_.flags) if (visible(flag.tip, flag_range)) flags.push_back(&flag);
     for (const auto& flag : banners_) if (visible(flag.tip, flag_range)) flags.push_back(&flag);
     for (const auto* flag : flags) {
-        const float r = flag->width > 3 ? .09F : .05F;
+        // (From the air a staff is thinner than a pixel, and its flag would hang there alone.)
+        const float r = std::max(flag->width > 3 ? .09F : .05F, from_the_air ? Vector3Distance(flag->tip, camera) * .0008F : 0.0F);
         DrawCylinderEx(flag->base, flag->tip, r, r * .75F, 6, Color{205, 208, 212, 255});
         DrawCube(Vector3Add(flag->tip, {0, .06F, 0}), r * 3, r * 2.4F, r * 3, Color{214, 180, 70, 255});
     }

@@ -88,14 +88,7 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
     model.transform = MatrixMultiply(model.transform, MatrixTranslate(
         -(bounds.min.x + bounds.max.x) * .5F, -bounds.min.y,
         -(bounds.min.z + bounds.max.z) * .5F));
-    if (entries_.size() >= capacity_) {
-        auto oldest = std::min_element(entries_.begin(), entries_.end(),
-            [](const auto& a, const auto& b) { return a.second.last_used < b.second.last_used; });
-        if(oldest->second.clips) UnloadModelAnimations(oldest->second.clips,oldest->second.clip_count);
-        release(oldest->second.model);
-        std::erase_if(resolved_paths_,[&](const auto& alias){return alias.second==oldest->first;});
-        entries_.erase(oldest);
-    }
+    if (entries_.size() >= capacity_) drop_oldest();
     auto result = entries_.emplace(resolved, Entry{model, ++sequence_});
     resolved_paths_[path]=resolved;
     if(animations) {
@@ -104,6 +97,20 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
         if(!result.first->second.clips) result.first->second.clip_count=0;
     }
     return &result.first->second.model;
+}
+
+void ModelCache::drop_oldest() {
+    auto oldest = std::min_element(entries_.begin(), entries_.end(),
+        [](const auto& a, const auto& b) { return a.second.last_used < b.second.last_used; });
+    if(oldest->second.clips) UnloadModelAnimations(oldest->second.clips,oldest->second.clip_count);
+    release(oldest->second.model);
+    std::erase_if(resolved_paths_,[&](const auto& alias){return alias.second==oldest->first;});
+    entries_.erase(oldest);
+}
+
+void ModelCache::set_capacity(std::size_t capacity) {
+    capacity_ = std::max<std::size_t>(1, capacity);
+    while (entries_.size() > capacity_) drop_oldest();
 }
 
 std::span<const ModelAnimation> ModelCache::animations(const Model* model) const {

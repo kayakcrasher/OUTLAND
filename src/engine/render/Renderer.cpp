@@ -282,6 +282,10 @@
 #include "outland/game/lan/LanPlay.hpp"
 #ifdef OUTLAND_LAN_ONLINE
 #include "outland/game/lan/OnlineCharacter.hpp"
+#ifdef OUTLAND_LAN_SCENE
+#include "outland/game/lan/Opening.hpp"
+#include "outland/game/lan/OpeningSong.hpp"
+#endif
 #include "outland/game/lan/SharedLoot.hpp"
 #include "outland/game/lan/Starts.hpp"
 #endif
@@ -553,6 +557,10 @@ struct WorldDrawCache {
 };
 WorldDrawCache& world_draw_cache() { static WorldDrawCache cache; return cache; }
 
+#ifdef OUTLAND_LAN_SCENE
+// Pieces in view whose model had to wait for a later frame (the opening film waits for them in the black).
+int& world_models_to_come() { static int count=0; return count; }
+#endif
 void draw_model_backed_world_assets(
     const world::VerdaRegion& region,
     const Vector3& camera_position,
@@ -671,6 +679,9 @@ void draw_model_backed_world_assets(
                     model = get_world_asset_model(game::stela::distant,registry);
 #endif
                 if (!model) model = get_world_asset_model(path.path, registry);
+#ifdef OUTLAND_LAN_SCENE
+                if (model == nullptr && world_asset_model_cache().deferred()) ++world_models_to_come();
+#endif
                 if (model == nullptr) return;
                 ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
 #ifdef OUTLAND_WATERFRONT
@@ -906,6 +917,9 @@ void Renderer::run() {
     // The shared island (docs/lan-play.md): the character kept for LAN play, what has happened to the
     // island's loot since the game began, and the screen where the character is made.
     game::lan::OnlineCharacter online_character;
+#ifdef OUTLAND_LAN_SCENE
+    game::lan::Opening lan_film;     // the drone flight a LAN game opens on
+#endif
     bool online_fresh=false;         // just made: not in the campaign's clothes
     game::lan::SharedLoot shared_loot;
     std::string lan_town;            // where this player started
@@ -2815,6 +2829,9 @@ void Renderer::run() {
         return bag.count("vest_heavy")>0 ? 2 : bag.count("vest_light")>0 ? 1 : 0;
     };
     const auto hurt_player=[&](float amount){
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.active()) return;   // (watching the opening: nobody can touch them)
+#endif
         static constexpr float soak[]{0.0F,.30F,.45F};
         if(amount<=0) return;
         player_health.damage(amount*(1-soak[armour_level()]));
@@ -2823,6 +2840,9 @@ void Renderer::run() {
     };
     game::vehicles::VehicleAudio vehicle_audio;
     game::radio::RadioAudio radio_audio;
+#ifdef OUTLAND_LAN_SCENE
+    game::lan::OpeningSong lan_song;   // under the film a LAN game opens on
+#endif
     vehicles.bind_occupant_damage([&](float amount){player_health.damage(amount);});
     // Verda Transporto's shed takes a rig without its trailer: drop it (J) outside first.
     bool depot_barred=false;
@@ -3337,6 +3357,14 @@ void Renderer::run() {
         }
         nav_searches_this_frame=0;
         world_asset_model_cache().begin_frame(1);
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.active() && lan_film.cover()>=1) world_asset_model_cache().begin_frame(6);   // (nobody sees the wait)
+        // The whole city from the air is some 140 models: with the usual room they push each other out, and towers blink.
+        {
+            static const std::size_t usual=world_asset_model_cache().capacity();
+            if(const std::size_t room=lan_film.filming() ? 192 : usual;room!=world_asset_model_cache().capacity()) world_asset_model_cache().set_capacity(room);
+        }
+#endif
         character_renderer.begin_frame();
         perf.begin(GetTime());
         const double frame_start=GetTime();
@@ -4814,6 +4842,14 @@ void Renderer::run() {
                     launch_company_boat();
 #endif
                     if(!respawn_at_hospital && !lan_town.empty()) {interaction_message="You are in "+lan_town;interaction_remaining=6;}
+#ifdef OUTLAND_LAN_SCENE
+                    if(respawn_at_hospital) lan_film.stop();   // (seen it)
+                    else lan_film.start();
+#ifdef OUTLAND_DEV_TOOLS
+                    // OUTLAND_DEV_LAN_SHOT=2: from that shot on.
+                    if(const char* from=std::getenv("OUTLAND_DEV_LAN_SHOT")) lan_film.start(std::atoi(from));
+#endif
+#endif
                 }
 #endif
                 respawn_at_hospital=false;
@@ -4893,6 +4929,9 @@ void Renderer::run() {
             save_campaign(false);campaign_path.clear();
             restore_match_fleet();
             vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
+#ifdef OUTLAND_LAN_SCENE
+            lan_song.stop();
+#endif
             shop_open=inventory_open=false;
             if(lan_match) {lan.stop();lan_play.clear(&npcs);lan_match=false;}
             game_mode=game::GameMode::Home;
@@ -5060,6 +5099,9 @@ void Renderer::run() {
                     }
                     restore_match_fleet();
                     vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
+#ifdef OUTLAND_LAN_SCENE
+            lan_song.stop();
+#endif
                     shop_open=inventory_open=false;input_system.cancel_controls();
                     game_mode=game::GameMode::Home;continue;
                 }
@@ -5195,6 +5237,33 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && dev_lab.tools_open())input_system.cancel_controls();
 #endif
         if((!player_health.alive() || mode_session.terminal()) && !creator_active) input_system.player()={};
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.active()) {
+            const bool was_filming=lan_film.filming();
+            // A tap, a click, a key or a button: enough, straight to the game (whatever it also opened).
+            static bool held=true;
+            // (Not GetKeyPressed(): the builder's text fields empty that queue first.)
+            bool pressed=outland::input::touch_count()>0 || IsMouseButtonDown(MOUSE_BUTTON_LEFT) || GetGamepadButtonPressed()>GAMEPAD_BUTTON_UNKNOWN;
+            for(int key=KEY_SPACE;!pressed && key<=KEY_KB_MENU;++key) pressed=IsKeyDown(key);
+            if(pressed && !held && lan_film.skippable()) lan_film.skip();
+            held=pressed;
+            if(pause_menu.is_open()) {lan_film.skip();pause_menu.close();}
+            if(map_screen.is_open()) map_screen.close();
+            float step=GetFrameTime();
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_LAN_FILM=12.5: a still of that second; "rate:24": that many frames a second, however slow (to record it).
+            if(const char* film=std::getenv("OUTLAND_DEV_LAN_FILM")) {
+                if(std::string_view(film).starts_with("rate:")) step=1.0F/std::max(1.0F,static_cast<float>(std::atof(film+5)));
+                else {lan_film.seek(static_cast<float>(std::atof(film)));step=0;}
+            }
+#endif
+            lan_film.advance(step,world_models_to_come()==0 && terrain_world.settled(lan_film.filming() ? camera.position : Vector3{player.position.x,0,player.position.z}));
+            input_system.player()={};
+            interaction_remaining=std::max(interaction_remaining,6.0F);   // (where they are: said when they can read it)
+            if(was_filming && !lan_film.filming()) input_system.cancel_controls();
+        }
+        lan_song.update(lan_film,GetFrameTime(),environment_audio.muted() ? 0.0F : environment_audio.volume()*settings.radio_volume);
+#endif
 #ifdef OUTLAND_RESCUE
         if(film_cover>0) {
             film_cover-=std::min(GetFrameTime(),.1F);   // (the frame after a load can take seconds)
@@ -9568,12 +9637,25 @@ void Renderer::run() {
             drop_camera_ready=true;
             camera.fovy+=((skydiver.stage()==DiveStage::Freefall ? settings.field_of_view+10.0F : settings.field_of_view)-camera.fovy)*(1-std::exp(-dt*3));
         } else drop_camera_ready=false;
+#ifdef OUTLAND_LAN_SCENE
+        sign_renderer.from_the_air=lan_film.filming();
+        if(lan_film.filming()) lan_film.aim(camera);
+        else if(lan_film.active()) camera.fovy=settings.field_of_view;
+        const bool aerial=dropping || lan_film.filming();
+#else
+        const bool aerial=dropping;
+#endif
         // High above the island the town draws further out, so the ground below reads.
         const float camera_height=camera.position.y-world::terrain::TerrainHeight::sample(camera.position.x,camera.position.z);
         // High in the drop the land is streamed farther (coarser) round the camera, and roads,
         // houses and trees reach out with it - never past its edge, or they hang in the sky.
-        terrain_world.set_radius(dropping && camera_height>60 ? world::terrain::TerrainWorld::far_radius : world::terrain::TerrainWorld::ground_radius);
-        const float draw_reach=dropping ? std::clamp(1+(camera_height-40)/280,1.0F,std::max(1.0F,(terrain_world.reach()-24)/340)) : 1.0F;
+        terrain_world.set_radius(aerial && camera_height>(dropping ? 60.0F : 0.0F) ? world::terrain::TerrainWorld::far_radius : world::terrain::TerrainWorld::ground_radius);
+#ifdef OUTLAND_LAN_SCENE
+        const float draw_reach=lan_film.filming() ? (terrain_world.reach()-24)/340 : aerial ?
+#else
+        const float draw_reach=aerial ?
+#endif
+            std::clamp(1+(camera_height-40)/280,1.0F,std::max(1.0F,(terrain_world.reach()-24)/340)) : 1.0F;
 
         if (game_mode == game::GameMode::DevLab && IsKeyPressed(KEY_T)) combat_world.reset_targets();
         combat_world.update(dt,game_mode == game::GameMode::DevLab);
@@ -12432,6 +12514,9 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.filming()) hour=game::lan::Opening::hour;
+#endif
         auto sky=world::sky::sky_at(hour);
 #ifdef OUTLAND_WEATHER
         // (Explore only: a Battle Royale match keeps its even light.)
@@ -12449,6 +12534,9 @@ void Renderer::run() {
             }
 #endif
             if(static weather::Kind last=weather::Kind::Sun;now.kind!=last) {last=now.kind;TraceLog(LOG_INFO,"OUTLAND weather: %s",weather::name(last));}
+#ifdef OUTLAND_LAN_SCENE
+            if(lan_film.filming()) now=weather::settled(weather::Kind::Sun);
+#endif
             sky=weather::under(sky,now);
             const bool still=pause_menu.is_open() && !lan_match;
             if(!still) rainfall.update(dt,sky.rain,camera.position,[&](float x,float z) {
@@ -12500,6 +12588,9 @@ void Renderer::run() {
         // The scale follows the frame rate unless OUTLAND_RENDER_SCALE fixes it.
         render_scale.update(GetFrameTime(),last_submit_seconds);
         world_draw_stats().models=world_draw_stats().meshes=0;
+#ifdef OUTLAND_LAN_SCENE
+        world_models_to_come()=0;
+#endif
         // (In device pixels: on a HiDPI browser screen the canvas holds more pixels than the screen's
         // CSS size the HUD is laid out in.)
         const float scene_scale=direct_scene ? 1.0F : render_scale.scale();
@@ -12545,6 +12636,9 @@ void Renderer::run() {
             prison_tour.eye=Vector3Lerp(prison_tour.eye,eye,k);prison_tour.look=Vector3Lerp(prison_tour.look,look,k);
             camera.position=prison_tour.eye;camera.target=prison_tour.look;
         }
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.filming()) lan_film.aim(camera);
+#endif
 #ifdef OUTLAND_DEV_TOOLS
         // Dev builds: OUTLAND_DEV_EYE="x,y,z,tx,ty,tz" holds the camera there (aerial screenshots).
         if(const char* eye=std::getenv("OUTLAND_DEV_EYE")) {
@@ -12654,7 +12748,7 @@ void Renderer::run() {
 #endif
         const double scene_near=cityfix::near_plane(camera.position.x,camera.position.z,
             !player.third_person || ads_view_blend>0 || scoped,
-            dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed,usual_near);
+            aerial && (!dropping || skydiver.stage()!=game::aircraft::DiveStage::Landed),usual_near);
         rlSetClipPlanes(scene_near,RL_CULL_DISTANCE_FAR);
 #else
         rlSetClipPlanes(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed ? .6 : RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
@@ -12669,7 +12763,14 @@ void Renderer::run() {
 
         const ViewFrustum view(camera,static_cast<float>(screen_width)/std::max(1,screen_height));
         terrain_world.update(camera.position);
+#ifdef OUTLAND_LAN_SCENE
+        // (Behind the black of a cut, a good deal of land a frame.)
+        if(lan_film.active() && lan_film.cover()>=1) for(int k=0;k<4 && !terrain_world.settled(camera.position);++k) terrain_world.update(camera.position);
+#endif
         terrain_world.draw(&view);
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.at_sea()) game::lan::Opening::draw_open_sea(camera.position,terrain_world.reach());
+#endif
         if(perf.enabled()) perf.mark(FrameStage::Terrain,GetTime());
 
         // ----------------------------------------------------
@@ -12702,7 +12803,7 @@ void Renderer::run() {
         // Houses, street trees and roads come from static meshes, except while the Creator is
         // moving them about.
         if(creator_active) {verda_region.draw(camera.position,&view);static_world.invalidate();}
-        else static_world.draw(verda_region,camera.position,&view,draw_reach,dropping ? std::clamp((camera_height-60)*.006F,0.0F,3.0F) : 0.0F);
+        else static_world.draw(verda_region,camera.position,&view,draw_reach,aerial ? std::clamp((camera_height-60)*.006F,0.0F,3.0F) : 0.0F);
         double sub_t1=GetTime();
 
         draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach
@@ -14359,6 +14460,25 @@ void Renderer::run() {
                 {0,0,static_cast<float>(screen_width),static_cast<float>(screen_height)},{0,0},0,WHITE);
             if(smooth) render::present_end();
         }
+#ifdef OUTLAND_LAN_SCENE
+        // The opening: the picture and the lettering, and nothing of what the game writes on the screen.
+        if(lan_film.filming()) {
+            lan_film.draw(camera,screen_width,screen_height,sign_renderer.font(),touch_ui ? "TAP TO SKIP" : "ANY KEY TO SKIP");
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_LAN_FILM_TO=/some/folder: every frame of it, once rolling.
+            if(const char* folder=std::getenv("OUTLAND_DEV_LAN_FILM_TO");folder && *folder && lan_film.time()>0) {
+                static int frame=0;
+                rlDrawRenderBatchActive();
+                Image picture=LoadImageFromScreen();
+                ExportImage(picture,TextFormat("%s/%05d.png",folder,frame++));
+                UnloadImage(picture);
+            }
+#endif
+            last_submit_seconds=static_cast<float>(GetTime()-frame_start);
+            EndDrawing();
+            continue;
+        }
+#endif
         if(justice.wanted()>0 || justice.message_time()>0) {
             // Wanted stars and what the police just did.
             if(justice.wanted()>0) {
@@ -16906,6 +17026,12 @@ void Renderer::run() {
         constexpr bool dev_fps=true;
 #else
         constexpr bool dev_fps=false;
+#endif
+#ifdef OUTLAND_LAN_SCENE
+        // Back from the opening: up out of the black.
+        if(lan_film.active()) {
+            lan_film.draw(camera,screen_width,screen_height,sign_renderer.font(),nullptr);
+        } else
 #endif
         if(dev_fps || settings.show_fps) DrawFPS(screen_width - 90, 10);
 

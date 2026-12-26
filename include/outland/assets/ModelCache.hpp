@@ -30,6 +30,10 @@ public:
     // Budget only new GPU models; hot cache hits remain available immediately.
     void begin_frame(int loads) { remaining_loads_=std::max(0,loads); }
     bool deferred() const { return deferred_; }
+    // Room for this many models from now on. Made smaller, the longest unused go (call it between frames:
+    // pointers to those are gone).
+    void set_capacity(std::size_t capacity);
+    [[nodiscard]] std::size_t capacity() const { return capacity_; }
     std::span<const ModelAnimation> animations(const Model* model) const;
     bool posed(const Model* model) const;
     void mark_posed(const Model* model,bool value);
@@ -38,6 +42,7 @@ public:
 
 private:
     struct Entry { Model model{}; std::uint64_t last_used{0}; ModelAnimation* clips{nullptr}; int clip_count{0}; bool animation_attempted{false}, posed{false}; };
+    void drop_oldest();
     std::unordered_map<std::string, Entry> entries_;
     std::unordered_map<std::string, std::string> resolved_paths_;
     std::size_t capacity_;

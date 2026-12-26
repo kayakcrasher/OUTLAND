@@ -1274,6 +1274,20 @@ if(OUTLAND_LAN_ONLINE)
     endif()
 endif()
 
+# The film a LAN game opens on: a drone over Verda City, the mountains and the islands, then the
+# lettering over the sea (docs/lan-scene.md). Needs OUTLAND_LAN_ONLINE.
+option(OUTLAND_LAN_SCENE "Open a LAN game on a drone flight over Verda" ON)   # (the maintainer, 2026-12-26)
+if(OUTLAND_LAN_SCENE AND OUTLAND_LAN_ONLINE)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LAN_SCENE=1)
+    target_sources(outland_render PRIVATE src/game/lan/Opening.cpp src/game/lan/OpeningSong.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_lan_scene_tests tests/unit/lan_scene/test_opening.cpp)
+        target_link_libraries(outland_lan_scene_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_lan_scene_tests COMMAND outland_lan_scene_tests)
+    endif()
+endif()
+
 # Net fishing: shoals on the sea, a net that hauls itself, a skill that grows (docs/nets.md).
 option(OUTLAND_NETS "Net fishing from a boat, and its levels" ON)
 if(OUTLAND_NETS)
