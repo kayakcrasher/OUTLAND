@@ -231,7 +231,17 @@ commit hash.
     update the enterable-building record (`dev::KitBuilding`) if the back door becomes a way in.
   - Worth checking the other Verdan model, the Arkadaj Blokoj (`'A'`), and Codex's Orienta garden houses
     (`tools/garden_houses.py`) for the same raised back door.
-- **Status:** open
+- **Resolution:** A back porch behind every Insula Domo, all 72 (Verda City's Verdan quarter, Lumkabo, Marŝtono, Fora
+  Haveno): a tiled terrace at the house's floor level (0.65 m) outside the back door, two steps down to the garden, a low
+  rendered parapet with a pot of geraniums each side, the green star tiles along its face, and a green awning over the
+  door. It is its own model (`tools/verdan_porch.py`, `assets/verdan-porch/back_porch.glb`, 118 triangles, one draw),
+  laid at load by `world::verdan_porch::install` (`OUTLAND_VERDAN_PORCH`, on): changing the house model would have moved
+  every house (the model cache centres a model on its footprint), so the houses, the map and the lots are untouched. Three
+  woodpiles stood where porches go: Lumkabo's two moved 3 m east (`Kabo.cpp`), one in Fora Haveno to (84, 108.5)
+  (`ForaHaveno.cpp`). Test: `outland_verdan_porch_tests`, out of every back door onto the porch at floor level and down to
+  the garden, no step over 0.5 m, nothing in the way. Pic after: `bug-reports/pics/bug-058-after-porch.png`. Not done: the
+  Arkadaj Blokoj and Codex's garden houses (the notes ask to check them too).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
 ### BUG-057 — Invisible wall in the open field south-west of Verda City
 - **Reported:** 2026-12-26

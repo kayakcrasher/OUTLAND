@@ -223,7 +223,7 @@ void upper_town(Builder& b) {
     for (const float x : {-71.5F, -54.5F, -8.5F, 8.5F, 54.5F, 71.5F}) b.tree(x, 109.5F, std::abs(x) > 60 ? TreeKind::Oak : TreeKind::Street, std::abs(x) > 60 ? 8.0F : 6.5F);
     for (const float x : {-70.0F, -52.0F, 6.0F, 24.0F, 50.0F, 76.0F}) b.tree(x, 140.5F, TreeKind::Oak, 8.5F);
     b.put(country + "woodpile.glb", -63, 109, 4, high);
-    b.put(country + "woodpile.glb", 80, 109, 184, high);
+    b.put(country + "woodpile.glb", 84, 108.5F, 184, high);   // (clear of the house's back porch: BUG-058)
     b.put(country + "boat_trailer.glb", 24.5F, 98, 0, high);
     b.car("truck", 4, 98, 180, high);
     b.car("hatchback", -71.5F, 120, 0, high);

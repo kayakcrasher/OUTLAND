@@ -276,6 +276,9 @@
 #ifdef OUTLAND_FENCES
 #include "outland/world/fences/Fences.hpp"
 #endif
+#ifdef OUTLAND_VERDAN_PORCH
+#include "outland/world/verdan_porch/Porch.hpp"
+#endif
 #include "outland/game/transporto/Glow.hpp"
 #endif
 #include "outland/world/MotorTrade.hpp"
@@ -1062,6 +1065,12 @@ void Renderer::run() {
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
 #ifdef OUTLAND_GARDEN_HOUSES
         if (loaded) TraceLog(LOG_INFO, "Orienta Verda: %d garden houses", world::garden_houses::install(verda_region));
+#endif
+#ifdef OUTLAND_VERDAN_PORCH
+        if (loaded) {
+            const auto porches=world::verdan_porch::install(verda_region);
+            TraceLog(LOG_INFO,"Verdan back porches: %d laid, %d without room, %d trees cleared",porches.laid,porches.skipped,porches.trees);
+        }
 #endif
 #ifdef OUTLAND_STREET_FURNITURE
         // Last: the passes above find lamps and stops by their old models.

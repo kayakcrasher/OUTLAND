@@ -1002,6 +1002,14 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
+# BUG-058: a back porch behind every Verdan island house (docs: include/outland/world/verdan_porch/Porch.hpp,
+# tools/verdan_porch.py), laid at load.
+option(OUTLAND_VERDAN_PORCH "Back porches on the Verdan island houses" ON)
+if(OUTLAND_VERDAN_PORCH)
+    target_sources(outland_render PRIVATE src/world/verdan_porch/Porch.cpp)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_VERDAN_PORCH=1)
+endif()
+
 # OUTLAND's own fences in place of the downloaded chain-link, metal, picket and low wooden fences: one draw
 # each (docs/fences-handoff.md, tools/verda_fences.py).
 option(OUTLAND_FENCES "Our own fences in place of the downloaded ones" ON)
@@ -1724,7 +1732,7 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_shop_counters_tests COMMAND outland_shop_counters_tests)
     endif()
     set(OUTLAND_WORLD_PASSES HOMESTEAD SIDEWALKS GRADE QUAY DRIVEWAYS BANKA ROKA HIGHLANDS FORA_HAVENO COAST CROPS
-        LONE_FARM FISH_YARDS PAVEMENTS GARDEN_HOUSES STREET_FURNITURE)
+        LONE_FARM FISH_YARDS PAVEMENTS GARDEN_HOUSES VERDAN_PORCH STREET_FURNITURE)
     foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
         if(OUTLAND_${pass})
             target_compile_definitions(outland_road_audit_tests PRIVATE OUTLAND_${pass}=1)
@@ -1753,6 +1761,20 @@ if(OUTLAND_BUILD_TESTS)
             endif()
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
+    endif()
+    # BUG-058: out of every Verdan island house's back door onto its porch and down to the garden.
+    if(OUTLAND_VERDAN_PORCH)
+        add_executable(outland_verdan_porch_tests tests/unit/verdan_porch/test_porch.cpp)
+        target_link_libraries(outland_verdan_porch_tests PRIVATE outland_render)
+        target_compile_options(outland_verdan_porch_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_verdan_porch_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_include_directories(outland_verdan_porch_tests PRIVATE tests)
+        foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+            if(OUTLAND_${pass})
+                target_compile_definitions(outland_verdan_porch_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+        endforeach()
+        add_test(NAME outland_verdan_porch_tests COMMAND outland_verdan_porch_tests)
     endif()
     # BUG-057: no cliff in the land where La Levita's corridor levelling meets the hills.
     add_executable(outland_terrain_seams_tests tests/unit/terrain_seams/test_corridor_seams.cpp)
