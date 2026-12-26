@@ -105,3 +105,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 ### 2026-12-26 15:37 UTC: result
 
 BUG-063 and BUG-064 done on claude/happy-mayer-l7w0db (e0d00eba), NOT on main: Marŝtono's road is one straight line from La Ringo to the quay. 222/222 tests passed.
+
+### 2026-12-26 15:54 UTC: result
+
+BUG-055 done on claude/happy-mayer-l7w0db (0c525375), NOT on main. Full run: 221 of 223 passed; the other 2 only counted lit buildings, their counts were updated and both pass.
