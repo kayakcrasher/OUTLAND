@@ -26,6 +26,39 @@ commit hash.
 
 ## Open
 
+### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the view of a town from out of it (here Verda City from the highway, WED 00:53)
+- **Severity:** minor (design)
+- **What happens:** Player: "We need to improve the lights on the horizon. Is there a way we could use the actual city
+  lights themselves?" On the horizon, the town is a line of large, fuzzy cream blobs, all about the same size whatever
+  their distance, merging into a smeared band. No buildings, windows or shape of the town behind them. The town
+  itself is dark.
+- **Expected:** A town at night looks like a town: many small points of light at their true positions and size
+  (street lamps, lit windows, signs, traffic), getting smaller and denser with distance, with a soft glow in the sky
+  above it. Ideally the town's real lights, the same ones you see up close.
+- **Repro steps:** At night, drive out of any town and look back, or approach Verda City along a highway.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-061-horizon-blobs.jpg`.
+  - **Cause (from the code):** `draw_lights()` in `src/world/sky/DayNight.cpp` (~line 172). Beyond `lamp_pool_range`
+    (240 m) each street lamp is drawn as a single bulb sprite whose size **grows linearly with distance**
+    (`2.6F * d / lamp_pool_range`), so every far lamp covers about the same screen area. Rows of lamps then overlap
+    into blobs. Past `lamp_glow_range` (900 m, `include/outland/world/sky/` ~line 44) nothing is drawn at all, so a town
+    farther than 900 m is simply dark.
+  - Answer to "can we use the actual city lights?": yes, the data exists:
+    1. **Lamps:** `collect_lights` already has every lamp's real position. Draw far lamps as small, constant-*world*-size
+       points (or 1–2 px, with a slight distance fade) instead of growing sprites, and raise the range to the whole island.
+       ~1,300 lamps is cheap as one point-sprite batch.
+    2. **Windows:** give buildings lit windows at night (an emissive window mask in the models or a night texture,
+       randomly on per room and time). Several towers already show yellow windows. Do it for all town buildings and
+       the far LOD models (garden houses' `far_*.glb`, Codex's skyline work).
+    3. **Sky glow:** a faint warm dome over each town (`layout::sites`) seen from far off.
+    4. Traffic head/tail lights (BUG-059) add moving points on the roads.
+  - Pairs with **BUG-059** (lamps and headlights as real lighting).
+- **Status:** open
+
 ### BUG-060 — Headlights go out when driving uphill
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
