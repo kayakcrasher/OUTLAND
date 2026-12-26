@@ -1423,6 +1423,7 @@ if(OUTLAND_BUILD_TESTS)
     add_executable(outland_environment_tests
         tests/integration/world/test_verda_environment.cpp
         src/world/VerdaRegion.cpp
+        src/world/roads/Joins.cpp
         src/world/assets/VerdanArchitecture.cpp
         src/world/foliage/FoliageSystem.cpp
         src/world/physics/WorldCollision.cpp
