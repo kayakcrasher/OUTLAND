@@ -30,6 +30,8 @@ With the biggest crowd the game sends (70 of the town and 40 from away, those wi
   pavements beside the road in where the lane crosses them, and runs before the pavements' pass, which meets its edges.
 - `assets/ballpark_lots/ground/lot.glb`: original, made by `tools/ballpark_lots_build.py` (`--check` compares). Keep the
   script and `Lots.hpp` together.
+- `Renderer.cpp`, `vehicles.bind_surface`: a car on the paving stands on it (`ballpark_lots::surface`), not on the land bedded
+  20 cm under it.
 - `src/game/life/LifeTraffic.cpp`: `parking()` hands out the bays; `route_car()` adds the car park's lanes to the route;
   `creep()` moves a car that can be seen through the car park at a crawl with its corners rounded. (Under the
   autopilot they turned in crooked and clipped each other.) It waits for people, the player and other cars.
