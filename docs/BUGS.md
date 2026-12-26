@@ -26,6 +26,35 @@ commit hash.
 
 ## Open
 
+### BUG-057 — Invisible wall in the open field south-west of Verda City
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** the grass just outside Verda City's south-west edge, where the green Verdkerno zone meets Ferarbaro /
+  Marĉfluo, heading south-west toward Sablovalo. Just south-west of the south H bus stop, below Stela Turo.
+- **Severity:** major (blocks driving; may be part of a long line)
+- **What happens:** Player: "Invisible wall." Driving south-west across open grass (waypoint set 2.6 km off, out
+  past the ring road toward Marŝtono), the car stops dead at 0 km/h against nothing. Nothing is visible there: grass,
+  a few tufts, a hill. TUE 17:59.
+- **Expected:** Open countryside is drivable. Nothing solid that isn't drawn.
+- **Repro steps:** From the south side of Verda City, drive off-road south-west across the field toward Sablovalo /
+  Marŝtono, just past the city's green edge.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-057-invisible-wall-field.jpg`, `bug-057-map-context.jpg` (the player's arrow at the
+    south-west edge of the green Verdkerno circle; the pink waypoint line runs south-west).
+  - Candidates to check:
+    1. A collider without a drawn model: a model swapped for rendering but not for collision, or deleted from the
+       draw list but not the collision list (cf. **BUG-030/031**, drawn as one model and colliding as another), or a
+       prop the kit cleared from a town while its collision stayed.
+    2. La Levita's viaduct or a station collider out of place (the loop runs round the city's edge; see BUG-056 for the
+       nearby station), or Codex's redirected `stacio.glb` collision (`src/world/physics/MeshCollision.cpp`).
+    3. The edge of the city's level pad (`layout::capital_flat_radius`): a terrain step or a "kept plot" box.
+  - Tool: the dev collision audit (`OUTLAND_COLLISION_AUDIT=1`, `Renderer.cpp`; **BUG-020**) lists colliders with no
+    drawn model. Run it round this spot. Docs/cities.md's earlier invisible-barrier sweep covered the five towns but
+    not the countryside between them.
+  - Related invisible-barrier bugs: **BUG-016** (La Ringo's off ramp).
+- **Status:** open
+
 ### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42, with `OUTLAND_LEVITA_STATIONS` ON), Windows x64
