@@ -16463,22 +16463,25 @@ void Renderer::run() {
                 build_mode.draw_hud(player_builds,screen_width,screen_height,touch_ui);
             // Entering a zone: its name, what it means, and what it is like.
             const int here=static_cast<int>(world::zones::zone_at(player.position));
-            if(here!=shown_zone) {shown_zone=here;zone_banner=4.5F;}
+            // (Small and brief, in the top right corner under the buttons, out of the road's way: BUG-062.)
+            constexpr float banner_time=2.5F,banner_fade=.35F;
+            if(here!=shown_zone) {shown_zone=here;zone_banner=banner_time;}
             if(zone_banner>0 && !map_screen.is_open()) {
                 zone_banner-=GetFrameTime();
                 const auto& zone=world::zones::zones[static_cast<std::size_t>(here)];
-                const float alpha=std::clamp(std::min(zone_banner,4.5F-zone_banner)*2,0.0F,1.0F);
+                const float alpha=std::clamp(std::min(zone_banner,banner_time-zone_banner)/banner_fade,0.0F,1.0F);
                 const Font& font=sign_renderer.font();
                 const std::string title="ZONO "+std::string(zone.name);
-                const float big=34,small=18;
+                const float big=20,small=13,pad=10,bar=4;
                 const float tw=MeasureTextEx(font,title.c_str(),big,1).x;
-                const std::string sub=std::string(zone.meaning)+"  ·  "+std::string(zone.character);
+                const std::string sub=std::string(zone.meaning);
                 const float sw=MeasureTextEx(font,sub.c_str(),small,1).x;
-                const float top=screen_height*.27F;
-                DrawRectangle(static_cast<int>(screen_width/2-std::max(tw,sw)/2-18),static_cast<int>(top-10),static_cast<int>(std::max(tw,sw)+36),static_cast<int>(big+small+30),Fade(BLACK,.5F*alpha));
-                DrawRectangle(static_cast<int>(screen_width/2-std::max(tw,sw)/2-18),static_cast<int>(top-10),6,static_cast<int>(big+small+30),Fade(zone.color,alpha));
-                DrawTextEx(font,title.c_str(),{screen_width/2-tw/2,top},big,1,Fade(RAYWHITE,alpha));
-                DrawTextEx(font,sub.c_str(),{screen_width/2-sw/2,top+big+6},small,1,Fade(Color{220,226,206,255},alpha));
+                const float w=std::max(tw,sw)+pad*2+bar,h=big+small+pad*2;
+                const float right=screen_width-12.0F,top=90;   // (the BUILD / MAP / MENU row ends at y 78)
+                DrawRectangle(static_cast<int>(right-w),static_cast<int>(top),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.55F*alpha));
+                DrawRectangle(static_cast<int>(right-bar),static_cast<int>(top),static_cast<int>(bar),static_cast<int>(h),Fade(zone.color,alpha));
+                DrawTextEx(font,title.c_str(),{right-bar-pad-tw,top+pad-2},big,1,Fade(RAYWHITE,alpha));
+                DrawTextEx(font,sub.c_str(),{right-bar-pad-sw,top+pad+big},small,1,Fade(Color{220,226,206,255},alpha));
             }
         }
 
