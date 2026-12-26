@@ -101,7 +101,7 @@ unchanged. With it **on**, both sides need this version (protocol 5: older games
   the wheel and their name above. A parked car of the island is the same car in every game; a bought car or a boat gets
   a stand-in, which stays where it was left, can be driven, and is never saved. Rounds through the glass hit the
   driver, other rounds their car (tyres, engine). Being run over by a friend hurts.
-- **Everyone is on the compass** by name in Explore. How many are online stands in the bottom right corner.
+- **Everyone is on the compass** (a blue mark) in Explore, whatever sides the host picks. How many are online stands in the bottom right corner.
 - **One clock**, the host's. Sleeping moves the island's hour only for the host.
 - Coming round after dying keeps the hour, and what others took stays taken.
 - Loot lying about belongs to the running game, not to a save: things put down on the ground are gone when the game ends.
