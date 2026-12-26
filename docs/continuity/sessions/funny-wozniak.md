@@ -207,3 +207,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** At the maintainer's word: a GNOMEdata screen at start-up, and a drone flight over Verda behind a touched-up main menu (new option OUTLAND_TITLE, OFF)
 
 **Files:** src/game/title/ (new), src/game/HomeScreen.cpp, hooks in Renderer.cpp at the menu, CMakeLists.txt, docs/title.md
+
+### 2026-12-26 02:26 UTC: result
+
+OUTLAND_TITLE (off) is on claude/funny-wozniak-q3e1ee: GNOMEdata start-up screen, new main menu over a drone flight. Preview sent to the maintainer; full tests running. Not merged.
