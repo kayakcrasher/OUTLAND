@@ -26,6 +26,33 @@ commit hash.
 
 ## Open
 
+### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** Verda City, just south of downtown near Stela Turo and the south bus stop (the crossroads with the zebra
+  crossings at TUE 16:27)
+- **Severity:** major (design: the capital's look)
+- **What happens:** Player: "We need to replace these buildings." The blocks round the crossroads are plain
+  four-storey boxes: flat brick or tan walls, a pale stone band at each floor, rows of tiny identical windows, one
+  small door, flat roofs with no detail. They read as placeholders next to the newer models elsewhere (the Chicago
+  neighbourhood's walk-ups and three-flats, Kvartalo Verdana's arcaded blocks, the harbour terraces).
+- **Expected:** Proper Verdan city buildings here: shopfronts and awnings at street level, varied heights and
+  facades, real entrances, roof detail, and enterable where others are.
+- **Repro steps:** Verda City → south of downtown, round the crossroads by Stela Turo / the south H stop.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-055-verda-boxy-blocks.jpg` and `bug-055-map-context.jpg`.
+  - I haven't pinned down which pieces these are. Likely the older generic city blocks (from `maps/verda_world.map` or
+    an early city-kit apartment/office block), not the newer `walkup_*` / `three_flat` / `verdan/` models placed in
+    `src/dev/VerdaWorldKit.cpp`. Find them by position in the running game (the dev build's collision audit or
+    asset picker) before replacing.
+  - Good replacements already in the kit: `verdan/` (Kvartalo Verdana's Arkadaj Blokoj and Insulaj Domoj), the
+    Chicago walk-ups, `suda/harbour_row_*` terraces. Or a new downtown set in `tools/generate_city_kit.py`.
+  - Possibly the same buildings as **BUG-054** (Verda City flickers on Windows). The cityfix handoff names a
+    walk-up whose window glass sits 4 cm in front of the brick. New models should put windows *into* the wall
+    (recessed) or ≥ 10 cm proud, not 4 cm, so they never depth-fight.
+- **Status:** open
+
 ### BUG-054 — Windows: Verda City (Verda Urbo) flickers
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
