@@ -26,7 +26,7 @@ commit hash.
 
 ## Open
 
-### BUG-049 — Borda vojo's join onto Supra Sovaĝejo's lane: a hard stub end, and the two surfaces flicker
+### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
 - **Platform:** Windows
@@ -39,8 +39,15 @@ commit hash.
   surfaces overlap they z-fight (flicker) as the camera moves. TUE 09:15, rain.
 - **Expected:** A proper T-junction: the dirt road widens and curves into the lane with rounded corners, and one
   surface wins cleanly where they overlap, with no flicker.
-- **Repro steps:** Drive north from Sovaĝejo up the mountain road to the Supra Sovaĝejo fork, along the hamlet's
-  lane to where Borda vojo leaves it (between the last north-side trailer and the lamp by the fire pit).
+- **Also at the other end (same day, TUE 10:38):** Player: "Same thing with the other side of this trailer park."
+  Where the hamlet's gravel lane leaves the mountain road (Sovaĝa Monto's dirt road) at the fork, by the
+  "SUPRA SOVAĜEJO" sign, the grey lane ends square on the brown road with a visible flickering patch where they
+  overlap. Pics `bug-reports/pics/bug-049-fork-join.jpg` and `bug-049-fork-map-context.jpg`. That lane is laid in
+  `sovagejo_mountain()` (`src/dev/VerdaWorldKit.cpp`): `{up.fork → up.centre}` with `mtn::lane_width`, starting
+  on the mountain road's centre line (`world::mountain::hamlet().fork`, `include/outland/world/MountainRoad.hpp`).
+- **Repro steps:** Drive north from Sovaĝejo up the mountain road to the Supra Sovaĝejo fork (first join), then along
+  the hamlet's lane to where Borda vojo leaves it, between the last north-side trailer and the lamp by the fire pit
+  (second join).
 - **Notes:**
   - Pics `bug-reports/pics/bug-049-borda-vojo-join.jpg` and `bug-049-map-context.jpg`.
   - The join is made in `src/world/Backroads.cpp` (~line 129, `d.end == end_hamlet`): the track's last two
