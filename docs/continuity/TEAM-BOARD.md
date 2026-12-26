@@ -37,7 +37,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-Nobody is merging to main.
+**funny-wozniak** since 2026-12-26 02:03 UTC: LAN opening film (OUTLAND_LAN_SCENE) switched on, at the maintainer's word
+
+Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
 
 ## Focus
 
