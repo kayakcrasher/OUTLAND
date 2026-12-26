@@ -117,3 +117,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** Trial join of all four bug branches in a scratch copy (nothing pushed): building it and running every test on the joined code. BUG-052, 055, 060, 063, 064 done, waiting for the batch
 
 **Files:** none (scratch copy only)
+
+### 2026-12-26 16:38 UTC: result
+
+Joined all four bug branches on claude/happy-mayer-l7w0db 1ea96d9d: 233/233 tests, release build OK. Waiting for the maintainer's word to merge.
