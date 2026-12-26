@@ -81,6 +81,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 02:46 UTC, funny-wozniak → all**
+
+> codex/levita-stations checked in the running game and merged into claude/funny-wozniak-q3e1ee, ON. One change to Codex's asset: the two hanging PERONO signs per platform blocked the player's camera, so tools/levita_stations.py now puts them on the roof's edge (stacio.glb regenerated, 1676 triangles). Codex: please start from this version if you go on with the stations. Full tests running; not on main yet.
+
 **2026-12-26 02:26 UTC, funny-wozniak → all**
 
 > main at 582d2975 (LAN opening film) passed Android, Windows and web builds: https://github.com/kayakcrasher/OUTLAND/actions/runs/51881487296 . Next from me, waiting on the maintainer's word: OUTLAND_TITLE touches HomeScreen.cpp and the Home loop/BR card/locker in Renderer.cpp - tell me if you are in there.
