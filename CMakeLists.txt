@@ -905,6 +905,26 @@ if(OUTLAND_BALLPARK_LOTS)
     target_sources(outland_render PRIVATE src/world/ballpark_lots/Lots.cpp)
 endif()
 
+# Our own blocks of flats, with shopfronts and halls, in place of the downloaded boxes in Verda City,
+# Roka, Suda Haveno and Espera (docs/flats.md, BUG-055). Off: the old boxes. (Their windows light up
+# with OUTLAND_SKYLINE.)
+option(OUTLAND_FLATS "Verdan blocks of flats in place of the plain boxes" ON)
+if(OUTLAND_FLATS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp src/game/skyline/Glow.cpp src/game/roka/Night.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FLATS=1)
+    if(OUTLAND_SKYLINE)
+        target_sources(outland_render PRIVATE src/game/flats/Glow.cpp)
+        if(OUTLAND_BUILD_TESTS)
+            add_executable(outland_flats_tests tests/unit/flats/test_flats.cpp)
+            target_include_directories(outland_flats_tests PRIVATE tests/support)
+            target_link_libraries(outland_flats_tests PRIVATE outland_render)
+            target_compile_options(outland_flats_tests PRIVATE -UNDEBUG)
+            add_test(NAME outland_flats_tests COMMAND outland_flats_tests)
+            set_tests_properties(outland_flats_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        endif()
+    endif()
+endif()
+
 # Pavements and street lamps.
 option(OUTLAND_PAVEMENTS "Whole town pavements, and street lamps that light the street" ON)
 if(OUTLAND_PAVEMENTS)

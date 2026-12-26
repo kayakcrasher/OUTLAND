@@ -44,6 +44,7 @@ model files: placements, draw calls (one per glTF primitive) and triangles. 10,3
 | Orienta's garden houses, 72 | `residential/houses/house_*` | `OUTLAND_GARDEN_HOUSES` | 398,880 → 160,570 tris (47,170 far), furnished |
 | La Levita's coaches | `city/north/l_car.glb` | `OUTLAND_LEVITA_DECO` | 7 draws → 5 near, 1 far |
 | Fences, 1,391 (chain-link, railings, pickets, low wooden) | shacks `Chainlink Fence.glb`, urban metal, picket and low wooden fences | `OUTLAND_FENCES` | 2,313 → 1,391 draws (`docs/fences-handoff.md`) |
+| Blocks of flats, 22 | urban pack `Buildings Prebuild/flat_square_*`, `flat_Lshape_brick` | `OUTLAND_FLATS` | ours (`docs/flats.md`), 1 draw each; 3,600–4,400 tris (were ~1,140–1,330), halls to walk through |
 | Street lamps, shelters, signs | urban pack `Traffic lights/street_light*`, bus shelters | `OUTLAND_STREET_FURNITURE` | ours (`street-lamp-*`), 1 draw each |
 | Towers, workshop, depot, police HQ, Porto Luma's cranes and quay, Stela Turo | earlier city-kit and civic models | `OUTLAND_SKYLINE`, `_WORKSHOP`, `_TRANSPORTO`, `_POLICE_HQ`, `_LUMA_PORT`, `_STELA` | ours, one primitive each |
 

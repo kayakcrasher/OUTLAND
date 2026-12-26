@@ -170,6 +170,9 @@
 #include "outland/world/homestead/Homes.hpp"
 #include "outland/world/homestead/Board.hpp"
 #endif
+#ifdef OUTLAND_FLATS
+#include "outland/world/flats/Flats.hpp"
+#endif
 #ifdef OUTLAND_SKYLINE
 #include "outland/game/skyline/Glow.hpp"
 #include "outland/game/skyline/Kristala.hpp"
@@ -517,6 +520,9 @@ std::string drawn_model_path(const std::string& path) {
 #endif
 #ifdef OUTLAND_FENCES
     if (const auto* fence = world::fences::model(path)) return drawn_model_path(*fence);
+#endif
+#ifdef OUTLAND_FLATS
+    if (const auto* block = world::flats::model(path)) return drawn_model_path(*block);
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = world::skyline::model(path)) return drawn_model_path(*tower);

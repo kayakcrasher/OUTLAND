@@ -27,6 +27,9 @@
 #ifdef OUTLAND_SKYLINE
 #include "outland/world/skyline/Towers.hpp"
 #endif
+#ifdef OUTLAND_FLATS
+#include "outland/world/flats/Flats.hpp"
+#endif
 #include <memory>
 #include <unordered_map>
 
@@ -530,6 +533,9 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #endif
 #ifdef OUTLAND_FENCES
     if (const auto* fence = fences::model(model_path)) return get(*fence);
+#endif
+#ifdef OUTLAND_FLATS
+    if (const auto* block = flats::model(model_path)) return get(*block);
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = skyline::model(model_path)) return get(*tower);
