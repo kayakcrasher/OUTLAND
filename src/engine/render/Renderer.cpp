@@ -272,11 +272,11 @@
 #include "outland/game/wardrobe/StoreUI.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
-#ifdef OUTLAND_TRANSPORTO
-#include "outland/game/transporto/Depot.hpp"
 #ifdef OUTLAND_FENCES
 #include "outland/world/fences/Fences.hpp"
 #endif
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
 #include "outland/game/transporto/Glow.hpp"
 #endif
 #include "outland/world/MotorTrade.hpp"

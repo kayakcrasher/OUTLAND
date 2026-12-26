@@ -4,11 +4,11 @@
 #ifdef OUTLAND_LUMA_PORT
 #include "outland/game/luma-port/Terminal.hpp"
 #endif
-#ifdef OUTLAND_TRANSPORTO
-#include "outland/game/transporto/Depot.hpp"
 #ifdef OUTLAND_FENCES
 #include "outland/world/fences/Fences.hpp"
 #endif
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
 #endif
 #include "outland/world/physics/MeshCollision.hpp"
 #ifdef OUTLAND_BANKA
