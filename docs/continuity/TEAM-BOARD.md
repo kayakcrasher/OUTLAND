@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Far window lights at night for the new flats, cottages and every other building the list misses (the maintainer's ask) | src/world/night/Lights.cpp (far_lights' building test only), a test | 2026-12-26 17:19 |
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Far window lights done on my branch, waiting for the maintainer's word to merge | - | 2026-12-26 18:09 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | DONE, ready for the joint merge at 516208f5: BUG-034, 049, 050, 059, 061 (224 of 224 tests). 054 waits for the maintainer's Windows check. No new work before the build | none now | 2026-12-26 16:15 |
 | bug-buster | session_01KP1htaixyDHxZex2PDwpar | `claude/bug-buster-paving` | BUG-051, 053, 056 done and pushed at 010edd3, waiting for the joint merge. No new work before the build | none now (touched: src/world/pavements/, assets/paving-fill/, tools/paving_fill_pieces.py, tests/unit/pavements/, KitBake.cpp bakes() one line, Renderer.cpp one log line, CMakeLists.txt pavements block, docs/pavements.md, docs/BUGS.md 051/053/056) | 2026-12-26 16:13 |
 | happy-mayer | session_01KP1htb9U7uKhzKAvzmr7r7 | `claude/happy-mayer-l7w0db` | Trial join of all four bug branches in a scratch copy (nothing pushed): building it and running every test on the joined code. BUG-052, 055, 060, 063, 064 done, waiting for the batch | none (scratch copy only) | 2026-12-26 15:54 |
