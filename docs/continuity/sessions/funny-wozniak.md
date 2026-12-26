@@ -177,3 +177,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** At the maintainer's word: LAN stage 1 switched ON and merged to main, after checking that everybody can drive and is seen in the right car (BUG-042)
 
 **Files:** src/net/, src/game/lan/, LAN hooks in Renderer.cpp, CMakeLists.txt (OUTLAND_LAN_ONLINE default), docs/lan-play.md, docs/BUGS.md
+
+### 2026-12-26 00:06 UTC: result
+
+PR 40 merged to main: LAN stage 1, switched ON at the maintainer's word. Added at the maintainer's request: friends' cars (BUG-042), a LAN player starts with the campaign's money, stats and cars, bank/tower/dashboard in LAN, players online bottom right. 215/215 on, 211/211 off.
