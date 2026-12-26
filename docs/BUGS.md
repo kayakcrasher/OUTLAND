@@ -115,7 +115,11 @@ commit hash.
   - Change: anchor to the right (`x = screen_width - width - margin`), `top` just below the top-right buttons
     (`map_button` / menu row; mind `touch_ui` layouts where the GUN/FIRE buttons sit on the right), sizes around 20/13,
     duration ~2.5 s (keep the fade-in/out, scaled). Keep it hidden while the map is open, as now.
-- **Status:** open
+- **Resolution:** The banner is now small and brief, in the top-right corner just under the BUILD / MAP / MENU row
+  (y 90, clear of the phone's touch buttons further down): "ZONO <name>" in 20 px over its meaning in 13 px, right-aligned,
+  with the zone's colour as a bar at its right edge. It shows for 2.5 s (was 4.5) with a 0.35 s fade in and out, and still
+  hides while the map is open. Pic `bug-reports/pics/bug-062-after-banner.png` (taken from a build holding it on screen).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
 ### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
 - **Reported:** 2026-12-26
