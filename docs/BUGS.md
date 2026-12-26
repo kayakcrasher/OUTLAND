@@ -26,6 +26,31 @@ commit hash.
 
 ## Open
 
+### BUG-051 — Roka's industrial streets: bare grass between the pavement and the buildings and lot edges
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Roka (west coast town), the industrial side: the street running south past the brick factory hall
+  (chimney, shipyard crane behind) and the big paved parking lot with white concrete barriers
+- **Severity:** minor (looks unfinished)
+- **What happens:** Player: "Pavement has bare grass showing and needs the sidewalk to extend to the building and
+  parking lot's edge." Beside the kerb there's one 2.5 m row of pavement slabs, then a bare strip of
+  bright grass (1–3 m) before the brick building's own paved apron, and before the parking lot's edge further on.
+  Concrete barriers stand in the grass strip. TUE 12:13 and 12:21.
+- **Expected:** In town, the pavement runs from the kerb right up to the building fronts and the parking lot edge,
+  with no leftover grass strip. Barriers along the lot sit on paving.
+- **Repro steps:** Roka → the industrial streets on the town's south/west side, near the chimney and the crane.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-051-roka-grass-by-building.jpg`, `bug-051-roka-grass-by-lot.jpg`, `bug-051-map-context.jpg`.
+  - Pavements are laid at load by `pavements::install` (`src/world/pavements/Paving.cpp`, docs `docs/pavements.md`):
+    a fixed `strip = 2.5F` along each asphalt street ≥ 6 m. Nothing fills the gap between that strip and a building,
+    a pad or a lot. Fix idea: where the gap to a building/lot/paved pad is under ~6 m, pave it all the way (extra
+    rows of cells out to the obstacle), so the grass strip disappears. Keep garden lawns in residential streets.
+  - Probably the same in other towns' industrial/commercial blocks (Roka is just where it was seen). Related
+    to **BUG-015** (unfinished sidewalks in Verda City).
+  - The barrier props: check whoever places them (Roka's lot in `src/dev/VerdaWorldKit.cpp`) sits them on the paving once extended.
+- **Status:** open
+
 ### BUG-050 — Mountain road pullouts: the gravel lay-by and the dirt road overlap and flicker
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
