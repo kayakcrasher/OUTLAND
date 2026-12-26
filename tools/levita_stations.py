@@ -294,9 +294,11 @@ class Station(Builder):
         for z in range(-18,18,6):
             self.top(3.73,7.08,11.1,z,z+6,"roof")
             self.top(5.06,5.38,10.7,z+1.34,z+4.66,LIGHT,-1)
+        # On the roof's edge, read from the trains and across the tracks. (Hung over the platform they
+        # stood right between a waiting rider and the camera behind them.)
+        for z in (-12.9,7.8):
+            self.side(3.72,10.73,11.08,z-.78,z+.78,-1,self.number)
         for d in (-1,1):
-            for z in (-12.9,7.8):
-                self.front(4.33,6.34,10.21,10.71,z,d,self.number)
             self.side(6.88,10.02,10.46,.49,2.12,d,"exit" if d<0 else self.number)
             for z in (.54,2.06):
                 self.side(6.88,10.46,10.71,z-.03,z+.03,d,DARK)

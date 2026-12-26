@@ -1,6 +1,6 @@
 # La Levita station kit
 
-Implemented behind `OUTLAND_LEVITA_STATIONS`, default OFF. Enabling it replaces the shared station at all nine stops. The coaches have their own option. Existing saves keep the original asset IDs. The line, fare, timetable, boarding controls and station names are unchanged.
+Implemented behind `OUTLAND_LEVITA_STATIONS`, ON at the maintainer's word (2026-12-26). `-DOUTLAND_LEVITA_STATIONS=OFF` brings the old station back. Enabling it replaces the shared station at all nine stops. The coaches have their own option. Existing saves keep the original asset IDs. The line, fare, timetable, boarding controls and station names are unchanged.
 
 ## Asset
 
@@ -10,7 +10,8 @@ Implemented behind `OUTLAND_LEVITA_STATIONS`, default OFF. Enabling it replaces 
 - Each forecourt is 2.76 m wide and 8 m long, including a 1.5 m sloped approach to its 20 cm plinth. The entrance stands beyond the wide track supports. The street diagram shows the nine stops in that platform's travel order and the 3 kr fare. This is fixed artwork. If the loop or fare changes, update the generator.
 - The two flights per side have 21 risers each and a shared intermediate landing at 4.05 m. Both platform surfaces stay at 7.9 m. The ramp only covers the street approach. Access to the trains is by stairs.
 - The 40 × 3 m platforms have a textured warning strip, four boarding chevrons at the door positions, end guards, bench seats and sheltered waiting space. The back rail opens at the upper landing. The centre and trackside lanes stay clear. The game adds the stop names on the back rails.
-- Geometry falls from 1,728 to 1,684 triangles per stop and six material primitives become one. The file grows from 144,180 to 188,844 bytes. The new atlas costs more texture memory than the old six 64 × 64 textures. No device frame rate or memory measurements.
+- The platform numbers are on the roof's edge, facing the tracks. They first hung across the platform at 2.3 m, where they stood between a waiting player and the camera (as in BUG-017). Keep that space clear.
+- Geometry falls from 1,728 to 1,676 triangles per stop and six material primitives become one. The file grows from 144,180 to 188,284 bytes. The new atlas costs more texture memory than the old six 64 × 64 textures. No device frame rate or memory measurements.
 
 ## Integration
 

@@ -553,7 +553,7 @@ if(OUTLAND_BANKA)
 endif()
 
 # La Levita stations share the same replacement mesh for drawing and collision.
-option(OUTLAND_LEVITA_STATIONS "Verdan station entrances, stairs and platforms" OFF)
+option(OUTLAND_LEVITA_STATIONS "Verdan station entrances, stairs and platforms" ON)
 if(OUTLAND_LEVITA_STATIONS)
     set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LEVITA_STATIONS=1)
