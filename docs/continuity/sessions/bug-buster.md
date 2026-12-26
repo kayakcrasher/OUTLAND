@@ -33,3 +33,11 @@ Maintainer's playtest of the paving: grass at Transporto's filling station. Fixe
 ### 2026-12-26 16:12 UTC: result
 
 Filling station follow-up fixed on claude/bug-buster-paving: shop-wall strip (closure mistook a 6 cm slab edge for a wall), same-height trims sunk 4 cm, yard fill east to the gantry road. 221/221, idempotent. Hairlines of a few cm remain at block/board feet.
+
+### 2026-12-26 16:13 UTC: checked in
+
+Session session_01KP1htaixyDHxZex2PDwpar, branch `claude/bug-buster-paving`.
+
+**Task:** BUG-051, 053, 056 done and pushed at 010edd3, waiting for the joint merge. No new work before the build
+
+**Files:** none now (touched: src/world/pavements/, assets/paving-fill/, tools/paving_fill_pieces.py, tests/unit/pavements/, KitBake.cpp bakes() one line, Renderer.cpp one log line, CMakeLists.txt pavements block, docs/pavements.md, docs/BUGS.md 051/053/056)
