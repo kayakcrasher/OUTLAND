@@ -1276,7 +1276,7 @@ endif()
 
 # The film a LAN game opens on: a drone over Verda City, the mountains and the islands, then the
 # lettering over the sea (docs/lan-scene.md). Needs OUTLAND_LAN_ONLINE.
-option(OUTLAND_LAN_SCENE "Open a LAN game on a drone flight over Verda" OFF)
+option(OUTLAND_LAN_SCENE "Open a LAN game on a drone flight over Verda" ON)   # (the maintainer, 2026-12-26)
 if(OUTLAND_LAN_SCENE AND OUTLAND_LAN_ONLINE)
     set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LAN_SCENE=1)
     target_sources(outland_render PRIVATE src/game/lan/Opening.cpp src/game/lan/OpeningSong.cpp)

@@ -1,6 +1,6 @@
 # The film a LAN game opens on
 
-Status: **implemented**, behind `OUTLAND_LAN_SCENE` (default **OFF**; needs `OUTLAND_LAN_ONLINE`).
+Status: **implemented**, behind `OUTLAND_LAN_SCENE` (**ON** since 2026-12-26, at the maintainer's word; needs `OUTLAND_LAN_ONLINE`).
 
 When a LAN game starts, a drone flies over the live island before the player gets control: Verda City, the
 Sovaĝa mountains (round the north side of Sovaĝa Monto, then up over its top with the highlands behind),
