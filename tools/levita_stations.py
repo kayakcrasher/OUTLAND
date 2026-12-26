@@ -13,14 +13,14 @@ OUT = Path(__file__).resolve().parents[1] / "assets/levita-stations/stacio.glb"
 JADE, STONE = "#16745c", "#89837a"
 
 
-def seal(d, x, y, r):
+def seal(d, x, y, r, aspect=1):
     for k, color in [(1,GOLD),(.91,TEAL),(.8,IVORY)]:
         a = r*k
-        d.ellipse((x-a,y-a,x+a,y+a), color)
+        d.ellipse((x-a,y-a*aspect,x+a,y+a*aspect), color)
     points = []
     for i in range(10):
         a = r*(.77 if i%2 == 0 else .32)
-        points.append((x+a*sin(pi*i/5),y-a*cos(pi*i/5)))
+        points.append((x+a*sin(pi*i/5),y-a*aspect*cos(pi*i/5)))
     d.polygon(points, JADE)
 
 
@@ -63,10 +63,12 @@ class Sheet:
                         d.rectangle((i,j,i+19,j+19),JADE if (i+j)%40 else IVORY)
                 for i in (51,344):
                     d.line((i,0,i,499),TEAL,5)
-                seal(d,200,419,66)
+                # Correct for the 2.76 by 6.5 metre forecourt UV stretch.
+                seal(d,200,424,72,2.76*500/(6.5*400))
                 for i in range(3):
                     for s in (-1,1):
-                        d.line((200+s*73,402+i*17,200+s*(123-10*i),402+i*17),TEAL,10)
+                        y = 412+i*12
+                        d.line((200+s*78,y,200+s*(123-10*i),y),TEAL,6)
         stops = ["Okcidenta Parko","Okcidento","Centro","Oriento","Orienta Verda",
                  "Sudorienta","Suda Oriento","Suda Okcidento","Sudokcidenta"]
         for i in range(2):
@@ -192,24 +194,25 @@ class Station(Builder):
             self.face([(x,y+k,z),(X,y+k,z),(X,Y+k,Z),(x,Y+k,Z)],(0,d,0),m)
 
     def entrance(self):
-        self.top(4.25,8.3,.2,12,18.5,"apron")
-        self.front(4.25,8.3,0,.2,12,-1,STONE)
-        self.face([(4.25,0,20),(8.3,0,20),(8.3,.2,18.5),(4.25,.2,18.5)],(0,1,0),"ramp")
-        for x,d in ((4.25,-1),(8.3,1)):
+        self.top(5.54,8.3,.2,12,18.5,"apron")
+        self.front(5.54,8.3,0,.2,12,-1,STONE)
+        self.face([(5.54,0,20),(8.3,0,20),(8.3,.2,18.5),(5.54,.2,18.5)],(0,1,0),"ramp")
+        for x,d in ((5.54,-1),(8.3,1)):
             self.side(x,0,.2,12,18.5,d,STONE)
             self.face([(x,0,18.5),(x,0,20),(x,.2,18.5)],(d,0,0),STONE)
+        # Start outside the sidewalk centreline at X=5.25 on the eastern street.
         # The existing wide bents have footings as far forward as Z=16.5.
         # Put the gateway and floor roundel beyond those, leaving the stair axis open.
-        for x in (4.64,8.12):
+        for x in (5.72,8.12):
             self.box(x-.18,x+.18,.2,3.02,16.78,17.26,"pillar")
             self.box(x-.18,x+.18,2.84,3.02,16.6,17.32,TEAL,None,GOLD)
-        self.box(4.25,8.3,3.02,3.34,16.6,18.74,"edge","roof",IVORY)
-        self.box(5.02,5.5,3.81,7.46,16.97,17.43,"steel")
-        self.box(4.54,8.04,3.34,3.59,16.74,18.53,JADE,GOLD)
-        self.box(5.0,7.14,3.59,3.81,16.91,18.36,TEAL,GOLD)
-        self.box(4.79,7.79,2.56,3.26,18.74,18.84,DARK,GOLD,GOLD)
-        self.front(4.79,7.79,2.56,3.26,18.848,1,"portal")
-        self.top(5.01,7.74,3.005,17.74,18.11,LIGHT,-1)
+        self.box(5.54,8.3,3.02,3.34,16.6,18.74,"edge","roof",IVORY)
+        self.box(5.86,6.28,3.81,7.46,16.97,17.43,"steel")
+        self.box(5.69,8.18,3.34,3.59,16.74,18.53,JADE,GOLD)
+        self.box(5.82,7.84,3.59,3.81,16.91,18.36,TEAL,GOLD)
+        self.box(5.57,8.27,2.56,3.26,18.74,18.84,DARK,GOLD,GOLD)
+        self.front(5.57,8.27,2.56,3.26,18.848,1,"portal")
+        self.top(5.82,7.94,3.005,17.74,18.11,LIGHT,-1)
         self.front(6.72,8.19,2.49,2.83,17.4,1,self.number)
         self.front(6.72,8.19,2.49,2.83,17.4,-1,"exit")
         for d in (-1,1):

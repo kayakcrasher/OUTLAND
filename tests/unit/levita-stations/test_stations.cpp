@@ -52,7 +52,7 @@ void walk_station(const world::VerdaRegion& region, float street, int i, int tra
         check(std::abs(p.y-street-height)<.03F,where+" incorrect level "+std::to_string(p.y-street));
     };
     walk(7.6F,17.5F,.2F);
-    walk(6.275F,17.5F,.2F); // The central mosaic must be clear of existing rail supports.
+    walk(6.92F,17.5F,.2F); // The central mosaic must be clear of existing rail supports.
     walk(7.6F,17.5F,.2F);
     walk(7.6F,17,.2F);
     check(lv::platform_at(p,street).station<0,where+" boarding from the street");
