@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-056
+Next free: BUG-057
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
 - BUG-055: Verda City south of downtown: the plain boxy 4-storey brick blocks (stone bands, small windows) need replacing with proper buildings (funny-mendel, 2026-12-26 04:49 UTC)
 - BUG-054: Windows: Verda City (Verda Urbo) flickers - depth fighting persists on the Windows build despite OUTLAND_CITYFIX (tested on Android only) (funny-mendel, 2026-12-26 04:48 UTC)
 - BUG-053: Verda Transporto depot (Verda City industrial quarter): bare grass between the yard road, the depot apron, the truck park and the diesel island; needs the yard paved (funny-mendel, 2026-12-26 04:47 UTC)
@@ -68,7 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
 - BUG-038: Metiejo workshop shed (west of Espera): the homestead fence runs through the inside of the shed (funny-allen, 2026-12-25 07:40 UTC)
 - BUG-037: Lumkabo: the mailbox and both woodpiles are sunk into the hill (up to 7.7 m) (funny-allen, 2026-12-25 07:40 UTC)
-- BUG-036: Release builds with tests on (OUTLAND_DEV_TOOLS=OFF, OUTLAND_BUILD_TESTS=ON) stop at tests/unit/lone-farm/test_farm.cpp (nice-ritchie, 2026-12-25 02:07 UTC)
 
 ## Who is on what
 
