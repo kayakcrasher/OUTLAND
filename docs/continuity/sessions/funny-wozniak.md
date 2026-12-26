@@ -245,3 +245,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** After the maintainer's LAN test (works; phone great, Windows poor): static beside the menu on phones, no BOTS choice in LAN Explore, Windows speed (graphics chip choice, sockets, menu load)
 
 **Files:** Renderer.cpp Home loop, LanScreen.cpp, LanSocket.cpp, main.cpp
+
+### 2026-12-26 04:56 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Merging my branch to main at the maintainer's word (land holes from the air, vsync on PCs, phone menu static, riding together in LAN), then BUG-054/034/049/050: overlapping road surfaces
+
+**Files:** src/engine/junctions/, src/engine/render/HighwayRender.cpp, src/world/Backroads.cpp (road surfaces only)
