@@ -140,13 +140,17 @@ inline float distance(float x, float z) {
     return d;
 }
 // How far (x, z) is outside the levelled strip under the line where it crosses open country (the
-// city's corners: north of the suburbs, and the south side below the suburbs and downtown; 1e9
-// elsewhere - the city's ground is level there).
+// city's corners: north of the suburbs, and the south side below the suburbs and downtown). Past
+// those two boxes the distance keeps growing by how far outside the box (x, z) is, so the strip's
+// levelling fades out across the box's edge: it used to stop dead there (1e9 outside), and where
+// the line runs near an edge the land had a cliff along it - 1.4 to 3.8 m high at the south box's
+// z = 360, an invisible wall to a car (BUG-057).
 inline float corridor_outside(float x, float z) {
-    const bool north = z <= -150 && z >= -360 && std::abs(x) >= 150 && std::abs(x) <= 400;
-    const bool south = z >= 170 && z <= 360 && std::abs(x) <= 400;
-    if (!north && !south) return 1e9F;
-    return std::max(distance(x, z) - 14, 0.0F);
+    const float ax = std::abs(x);
+    // How far outside each box (0 inside).
+    const float north = std::hypot(std::max({ax - 400, 150 - ax, 0.0F}), std::max({z - (-150), -360 - z, 0.0F}));
+    const float south = std::hypot(std::max(ax - 400, 0.0F), std::max({z - 360, 170 - z, 0.0F}));
+    return std::max(distance(x, z) - 14, 0.0F) + std::min(north, south);
 }
 inline float station_s(std::size_t i) { return along(stations[i].at.x, stations[i].at.y); }
 // A point beside the line: `s` along it, `lateral` to the left of the way it runs.

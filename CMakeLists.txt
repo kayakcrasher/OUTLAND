@@ -1670,6 +1670,11 @@ if(OUTLAND_BUILD_TESTS)
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
     endif()
+    # BUG-057: no cliff in the land where La Levita's corridor levelling meets the hills.
+    add_executable(outland_terrain_seams_tests tests/unit/terrain_seams/test_corridor_seams.cpp)
+    target_link_libraries(outland_terrain_seams_tests PRIVATE outland_render)
+    target_compile_options(outland_terrain_seams_tests PRIVATE -UNDEBUG)
+    add_test(NAME outland_terrain_seams_tests COMMAND outland_terrain_seams_tests)
     # BUG-047: cars ride on paving laid over the land (WorldCollision::paving), not the land beneath it.
     add_executable(outland_vehicle_paving_tests tests/unit/vehicle_paving/test_paving.cpp)
     target_link_libraries(outland_vehicle_paving_tests PRIVATE outland_render)
