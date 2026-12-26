@@ -174,5 +174,18 @@ int main() {
     }
     std::printf("%d boards\n", boards);
     assert(boards == (high::courses.size() > 6 ? 10 : 9));   // (and Fora Haveno's, when it is there)
+    // BUG-048: a site with a track passing close by is level with it (the west-coast trailer's yard was 13 m below the
+    // track 14 m away, down a bank no car could climb).
+    for (const auto& site : high::plan().sites) {
+        float best = 1e9F, level = site.centre.y;
+        for (const auto& t : high::plan().tracks)
+            for (const auto& q : t.points)
+                if (const float d = std::hypot(q.x - site.centre.x, q.z - site.centre.z); d < best) {best = d; level = q.y;}
+        if (best < site.flat + 6) {
+            if (std::abs(level - site.centre.y) > 1)
+                std::printf("site at %.0f, %.0f: %.1f m from its track, %.1f m below it\n", site.centre.x, site.centre.z, best, level - site.centre.y);
+            assert(std::abs(level - site.centre.y) <= 1);
+        }
+    }
     std::puts("highlands tests passed");
 }

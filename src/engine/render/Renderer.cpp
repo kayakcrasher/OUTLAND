@@ -1,3 +1,6 @@
+#ifdef OUTLAND_MARNAFTO
+#include "outland/game/marnafto/Pump.hpp"
+#endif
 #ifdef OUTLAND_ESPERA_TOWER
 #include "outland/world/espera-tower/Tower.hpp"
 #endif
@@ -278,6 +281,9 @@
 #include "outland/game/autos/AutoMenu.hpp"
 #ifdef OUTLAND_FENCES
 #include "outland/world/fences/Fences.hpp"
+#endif
+#ifdef OUTLAND_VERDAN_PORCH
+#include "outland/world/verdan_porch/Porch.hpp"
 #endif
 #ifdef OUTLAND_TRANSPORTO
 #include "outland/game/transporto/Depot.hpp"
@@ -1075,6 +1081,12 @@ void Renderer::run() {
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
 #ifdef OUTLAND_GARDEN_HOUSES
         if (loaded) TraceLog(LOG_INFO, "Orienta Verda: %d garden houses", world::garden_houses::install(verda_region));
+#endif
+#ifdef OUTLAND_VERDAN_PORCH
+        if (loaded) {
+            const auto porches=world::verdan_porch::install(verda_region);
+            TraceLog(LOG_INFO,"Verdan back porches: %d laid, %d without room, %d trees cleared",porches.laid,porches.skipped,porches.trees);
+        }
 #endif
 #ifdef OUTLAND_STREET_FURNITURE
         // Last: the passes above find lamps and stops by their old models.
@@ -2343,12 +2355,16 @@ void Renderer::run() {
         if(verda_region.coastal_layout())
             for(const auto& r:world::boat_ramps::ramps)
                 if(r.on(p,.3F)) return std::max(r.surface(r.to_local(p).z),world::terrain::TerrainHeight::sample(p.x,p.z));
+        if(!garage_here || !garage_site.over(p,1.5F)) {
+            // The paving laid over the land - a quay's apron, a square, a kerb - not the land under it (BUG-047:
+            // at Fora Haveno cars sat 0.67 m deep in the apron, "as if the pavement were water").
+            const float paved=world::physics::WorldCollision::paving(p,from,verda_region);
 #ifdef OUTLAND_AIRTIME
-        // (Up in the air it can come down on a roof.)
-        if(!garage_here || !garage_site.over(p,1.5F)) return world::physics::WorldCollision::rooftop(p,from,verda_region);
-#else
-        if(!garage_here || !garage_site.over(p,1.5F)) return std::numeric_limits<float>::quiet_NaN();
+            // (Up in the air it can come down on a roof.)
+            if(const float roof=world::physics::WorldCollision::rooftop(p,from,verda_region);std::isfinite(roof) && !(roof<paved)) return roof;
 #endif
+            return std::isfinite(paved) ? std::max(paved,world::terrain::TerrainHeight::sample(p.x,p.z)) : std::numeric_limits<float>::quiet_NaN();
+        }
         return world::physics::WorldCollision::ground_height({p.x,from,p.z},from,verda_region,1.0F);
     });
     // Off the roads and paved ground (the towns' and yards' level pads count as paved): rough.
@@ -7396,8 +7412,24 @@ void Renderer::run() {
                 switch(screen) {
                 case MotorScreen::Pump: {
                     title="MARNAFTO";subtitle="Nafto el niaj propraj platformoj";back="LEAVE";
+#ifdef OUTLAND_MARNAFTO
+                    if(car && motor_site>=0 && motor_site<static_cast<int>(motor_sites.size())) {
+                        const auto& site=motor_sites[static_cast<std::size_t>(motor_site)];
+                        const float fuel=car->vehicle.fuel;
+                        const int number=game::marnafto::pump(site.to_local(car->position));
+                        subtitle=TextFormat("Pump %d   /   %d kr/L   /   %.1f L in tank",number,autos::litre_price,fuel*autos::tank_litres);
+                        for(int row=0;row<3;++row) {
+                            const auto sale=game::marnafto::quote(fuel,wallet.money,row);
+                            const auto label=row==0 ? (sale.fuel<1 ? "Buy available fuel" : "Fill up") : row==1 ? "Add 10 L" : "Add 20 L";
+                            const auto reason=fuel>=1 ? "Full" : row*10>(1-fuel)*autos::tank_litres+.0001F ? "Not enough room" : "Not enough cash";
+                            rows.push_back({label,sale.paid ? TextFormat("%.1f L",sale.litres) : reason,
+                                            sale.paid ? kr(static_cast<int>(sale.paid)) : "",sale.paid>0});
+                        }
+                    }
+#else
                     const int cost=car ? autos::fill_cost(car->vehicle.fuel) : 0;
                     rows.push_back({"Fill up",TextFormat("%d%% in the tank",car ? static_cast<int>(car->vehicle.fuel*100+.5F) : 0),cost>0 ? kr(cost) : "Full",cost>0});
+#endif
                     break;
                 }
                 case MotorScreen::Depot: {
@@ -8283,11 +8315,21 @@ void Renderer::run() {
                                         motor_screen==MotorScreen::HomeGarage)) {
                     switch(motor_screen) {
                     case MotorScreen::Pump: {
+#ifdef OUTLAND_MARNAFTO
+                        const auto sale=game::marnafto::quote(car->vehicle.fuel,wallet.money,chosen);
+                        if(sale.paid>0) {
+                            car->vehicle.fuel=sale.fuel;
+                            wallet.money-=sale.paid;
+                            loot_session.changed();vehicle_dirty=true;
+                            motor_menu.set_status(TextFormat("Added %.1f L   /   Paid %lld kr",sale.litres,static_cast<long long>(sale.paid)));
+                        }
+#else
                         const float before=car->vehicle.fuel;
                         const auto money=wallet.money;
                         car->vehicle.fuel=autos::fill(before,wallet.money);
                         loot_session.changed();vehicle_dirty=true;
                         motor_menu.set_status(car->vehicle.fuel>before ? TextFormat("Filled up: %lld kr. Thank you for choosing Marnafto",static_cast<long long>(money-wallet.money)) : "Not enough kronoj");
+#endif
                         open_motor(MotorScreen::Pump,0);
                         break;
                     }
@@ -16563,22 +16605,25 @@ void Renderer::run() {
                 build_mode.draw_hud(player_builds,screen_width,screen_height,touch_ui);
             // Entering a zone: its name, what it means, and what it is like.
             const int here=static_cast<int>(world::zones::zone_at(player.position));
-            if(here!=shown_zone) {shown_zone=here;zone_banner=4.5F;}
+            // (Small and brief, in the top right corner under the buttons, out of the road's way: BUG-062.)
+            constexpr float banner_time=2.5F,banner_fade=.35F;
+            if(here!=shown_zone) {shown_zone=here;zone_banner=banner_time;}
             if(zone_banner>0 && !map_screen.is_open()) {
                 zone_banner-=GetFrameTime();
                 const auto& zone=world::zones::zones[static_cast<std::size_t>(here)];
-                const float alpha=std::clamp(std::min(zone_banner,4.5F-zone_banner)*2,0.0F,1.0F);
+                const float alpha=std::clamp(std::min(zone_banner,banner_time-zone_banner)/banner_fade,0.0F,1.0F);
                 const Font& font=sign_renderer.font();
                 const std::string title="ZONO "+std::string(zone.name);
-                const float big=34,small=18;
+                const float big=20,small=13,pad=10,bar=4;
                 const float tw=MeasureTextEx(font,title.c_str(),big,1).x;
-                const std::string sub=std::string(zone.meaning)+"  ·  "+std::string(zone.character);
+                const std::string sub=std::string(zone.meaning);
                 const float sw=MeasureTextEx(font,sub.c_str(),small,1).x;
-                const float top=screen_height*.27F;
-                DrawRectangle(static_cast<int>(screen_width/2-std::max(tw,sw)/2-18),static_cast<int>(top-10),static_cast<int>(std::max(tw,sw)+36),static_cast<int>(big+small+30),Fade(BLACK,.5F*alpha));
-                DrawRectangle(static_cast<int>(screen_width/2-std::max(tw,sw)/2-18),static_cast<int>(top-10),6,static_cast<int>(big+small+30),Fade(zone.color,alpha));
-                DrawTextEx(font,title.c_str(),{screen_width/2-tw/2,top},big,1,Fade(RAYWHITE,alpha));
-                DrawTextEx(font,sub.c_str(),{screen_width/2-sw/2,top+big+6},small,1,Fade(Color{220,226,206,255},alpha));
+                const float w=std::max(tw,sw)+pad*2+bar,h=big+small+pad*2;
+                const float right=screen_width-12.0F,top=90;   // (the BUILD / MAP / MENU row ends at y 78)
+                DrawRectangle(static_cast<int>(right-w),static_cast<int>(top),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.55F*alpha));
+                DrawRectangle(static_cast<int>(right-bar),static_cast<int>(top),static_cast<int>(bar),static_cast<int>(h),Fade(zone.color,alpha));
+                DrawTextEx(font,title.c_str(),{right-bar-pad-tw,top+pad-2},big,1,Fade(RAYWHITE,alpha));
+                DrawTextEx(font,sub.c_str(),{right-bar-pad-sw,top+pad+big},small,1,Fade(Color{220,226,206,255},alpha));
             }
         }
 

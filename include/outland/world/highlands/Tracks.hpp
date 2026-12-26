@@ -94,66 +94,82 @@ inline const Plan& plan() {
             site.centre = {d.centre.x, sum / 24, d.centre.y};
             P.sites.push_back(site);
         }
-        for (const auto& course : courses) {
-            std::vector<Vector2> bends(course.bends.begin(), course.bends.begin() + course.count);
-            // Its ends, on what they join.
-            const auto join = [&](Vector2& end, Join to, float& level) {
-                float best = 1e9F;
-                const Vector2 want = end;
-                const auto look = [&](const auto& tracks) {
-                    for (const auto& t : tracks) for (const auto& p : t.points)
-                        if (const float d = std::hypot(p.x - want.x, p.z - want.y); d < best) {best = d; end = {p.x, p.z}; level = p.y;}
+        const auto lay_tracks = [&] {
+            P.tracks.clear();
+            for (const auto& course : courses) {
+                std::vector<Vector2> bends(course.bends.begin(), course.bends.begin() + course.count);
+                // Its ends, on what they join.
+                const auto join = [&](Vector2& end, Join to, float& level) {
+                    float best = 1e9F;
+                    const Vector2 want = end;
+                    const auto look = [&](const auto& tracks) {
+                        for (const auto& t : tracks) for (const auto& p : t.points)
+                            if (const float d = std::hypot(p.x - want.x, p.z - want.y); d < best) {best = d; end = {p.x, p.z}; level = p.y;}
+                    };
+                    if (to == Join::Own) look(P.tracks);
+                    if (to == Join::Backroad) look(backroads::tracks());
+                    if (to == Join::Free) level = before(end.x, end.y);
+                    if (to == Join::Pad) for (const auto& site : P.sites)
+                        if (const float d = std::hypot(site.centre.x - want.x, site.centre.z - want.y); d < best) {best = d; level = site.centre.y;}
                 };
-                if (to == Join::Own) look(P.tracks);
-                if (to == Join::Backroad) look(backroads::tracks());
-                if (to == Join::Free) level = before(end.x, end.y);
-                if (to == Join::Pad) for (const auto& site : P.sites)
-                    if (const float d = std::hypot(site.centre.x - want.x, site.centre.z - want.y); d < best) {best = d; level = site.centre.y;}
-            };
-            float first = 0, last = 0;
-            join(bends.front(), course.from, first);
-            join(bends.back(), course.to, last);
-            const auto line = county::spline(bends, step);
-            const std::size_t n = line.size();
-            Track t;
-            t.name = course.name;
-            t.forest = course.forest;
-            std::vector<float> land(n), h(n);
-            for (std::size_t i = 0; i < n; ++i) {
-                t.s.push_back(i ? t.s.back() + std::hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y) : 0.0F);
-                land[i] = before(line[i].x, line[i].y);
+                float first = 0, last = 0;
+                join(bends.front(), course.from, first);
+                join(bends.back(), course.to, last);
+                const auto line = county::spline(bends, step);
+                const std::size_t n = line.size();
+                Track t;
+                t.name = course.name;
+                t.forest = course.forest;
+                std::vector<float> land(n), h(n);
+                for (std::size_t i = 0; i < n; ++i) {
+                    t.s.push_back(i ? t.s.back() + std::hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y) : 0.0F);
+                    land[i] = before(line[i].x, line[i].y);
+                }
+                constexpr long k = 7;
+                for (std::size_t i = 0; i < n; ++i) {
+                    float sum = 0;
+                    for (long d = -k; d <= k; ++d) sum += land[static_cast<std::size_t>(std::clamp(static_cast<long>(i) + d, 0L, static_cast<long>(n) - 1))];
+                    h[i] = sum / (2 * k + 1);
+                }
+                std::vector<bool> fixed(n, false);
+                for (std::size_t i = 0; i < n; ++i) {
+                    if (t.s[i] <= 7) {h[i] = first; fixed[i] = true;}
+                    if (t.s.back() - t.s[i] <= 7) {h[i] = last; fixed[i] = true;}
+                    for (const auto& site : P.sites) if (std::hypot(line[i].x - site.centre.x, line[i].y - site.centre.z) < site.flat + 1) {h[i] = site.centre.y; fixed[i] = true;}
+                }
+                // The gentlest cuts and fills that keep the grade: between the highest profile under the
+                // land and the lowest over it.
+                const float rise = max_grade * step;
+                std::vector<float> low = h, high = h;
+                for (int pass = 0; pass < 3; ++pass) {
+                    for (std::size_t i = 1; i < n; ++i) if (!fixed[i]) {low[i] = std::min(low[i], low[i - 1] + rise); high[i] = std::max(high[i], high[i - 1] - rise);}
+                    for (std::size_t i = n - 1; i-- > 0;) if (!fixed[i]) {low[i] = std::min(low[i], low[i + 1] + rise); high[i] = std::max(high[i], high[i + 1] - rise);}
+                }
+                for (std::size_t i = 0; i < n; ++i) if (!fixed[i]) h[i] = (low[i] + high[i]) * .5F;
+                for (int pass = 0; pass < 6; ++pass) {   // (what is pinned wins)
+                    for (std::size_t i = 1; i < n; ++i) if (!fixed[i]) h[i] = std::clamp(h[i], h[i - 1] - rise, h[i - 1] + rise);
+                    for (std::size_t i = n - 1; i-- > 0;) if (!fixed[i]) h[i] = std::clamp(h[i], h[i + 1] - rise, h[i + 1] + rise);
+                }
+                for (std::size_t i = 0; i < n; ++i) {
+                    t.points.push_back({line[i].x, h[i], line[i].y});
+                    t.band.push_back(std::clamp(7 + 1.7F * std::abs(h[i] - land[i]), 7.0F, Plan::widest));
+                }
+                P.tracks.push_back(std::move(t));
             }
-            constexpr long k = 7;
-            for (std::size_t i = 0; i < n; ++i) {
-                float sum = 0;
-                for (long d = -k; d <= k; ++d) sum += land[static_cast<std::size_t>(std::clamp(static_cast<long>(i) + d, 0L, static_cast<long>(n) - 1))];
-                h[i] = sum / (2 * k + 1);
-            }
-            std::vector<bool> fixed(n, false);
-            for (std::size_t i = 0; i < n; ++i) {
-                if (t.s[i] <= 7) {h[i] = first; fixed[i] = true;}
-                if (t.s.back() - t.s[i] <= 7) {h[i] = last; fixed[i] = true;}
-                for (const auto& site : P.sites) if (std::hypot(line[i].x - site.centre.x, line[i].y - site.centre.z) < site.flat + 1) {h[i] = site.centre.y; fixed[i] = true;}
-            }
-            // The gentlest cuts and fills that keep the grade: between the highest profile under the
-            // land and the lowest over it.
-            const float rise = max_grade * step;
-            std::vector<float> low = h, high = h;
-            for (int pass = 0; pass < 3; ++pass) {
-                for (std::size_t i = 1; i < n; ++i) if (!fixed[i]) {low[i] = std::min(low[i], low[i - 1] + rise); high[i] = std::max(high[i], high[i - 1] - rise);}
-                for (std::size_t i = n - 1; i-- > 0;) if (!fixed[i]) {low[i] = std::min(low[i], low[i + 1] + rise); high[i] = std::max(high[i], high[i + 1] - rise);}
-            }
-            for (std::size_t i = 0; i < n; ++i) if (!fixed[i]) h[i] = (low[i] + high[i]) * .5F;
-            for (int pass = 0; pass < 6; ++pass) {   // (what is pinned wins)
-                for (std::size_t i = 1; i < n; ++i) if (!fixed[i]) h[i] = std::clamp(h[i], h[i - 1] - rise, h[i - 1] + rise);
-                for (std::size_t i = n - 1; i-- > 0;) if (!fixed[i]) h[i] = std::clamp(h[i], h[i + 1] - rise, h[i + 1] + rise);
-            }
-            for (std::size_t i = 0; i < n; ++i) {
-                t.points.push_back({line[i].x, h[i], line[i].y});
-                t.band.push_back(std::clamp(7 + 1.7F * std::abs(h[i] - land[i]), 7.0F, Plan::widest));
-            }
-            P.tracks.push_back(std::move(t));
+        };
+        lay_tracks();
+        // A site with a track passing close by stands level with it (BUG-048): the average of the slope round it
+        // put the west-coast trailer's yard 13 m below the track 14 m away, down a bank no car could climb. (A track
+        // that ends on the site already meets it level.) Then the tracks again, so those ending on a site moved meet it.
+        bool moved = false;
+        for (auto& site : P.sites) {
+            float best = 1e9F, level = site.centre.y;
+            for (const auto& t : P.tracks)
+                for (const auto& q : t.points)
+                    if (const float d = std::hypot(q.x - site.centre.x, q.z - site.centre.z); d < best) {best = d; level = q.y;}
+            if (best < site.flat + 6 && std::abs(level - site.centre.y) > 1) {site.centre.y = level; moved = true;}
         }
+        if (moved) lay_tracks();
         float x1 = -1e9F, z1 = -1e9F;
         const auto grow = [&](Vector3 p, float r) {P.x0 = std::min(P.x0, p.x - r); P.z0 = std::min(P.z0, p.z - r); x1 = std::max(x1, p.x + r); z1 = std::max(z1, p.z + r);};
         for (const auto& t : P.tracks) for (const auto& p : t.points) grow(p, Plan::far + Plan::cell);

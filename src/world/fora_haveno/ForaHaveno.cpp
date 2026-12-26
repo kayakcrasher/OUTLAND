@@ -217,13 +217,17 @@ void upper_town(Builder& b) {
         }
         const float z = h.back ? rear - deep : front + deep, turn = h.back ? 180.0F : 0.0F;
         const bool empty = !h.back && h.x == lodging_house.x;   // (nobody lives there until somebody is lent it)
+#ifdef OUTLAND_FORA_COTTAGE
+        // Match the original filename to preserve all numbered house IDs.
+        if (empty) model = own + "fora-cottage/farmhouse_cream.glb";
+#endif
         if (b.put(model, h.x, z, turn, high, AssetType::House) && !empty) b.use(purpose, h.x, z, turn, high, inside);
     }
     // Gardens between the backs, and trees along the hill's foot over the back street.
     for (const float x : {-71.5F, -54.5F, -8.5F, 8.5F, 54.5F, 71.5F}) b.tree(x, 109.5F, std::abs(x) > 60 ? TreeKind::Oak : TreeKind::Street, std::abs(x) > 60 ? 8.0F : 6.5F);
     for (const float x : {-70.0F, -52.0F, 6.0F, 24.0F, 50.0F, 76.0F}) b.tree(x, 140.5F, TreeKind::Oak, 8.5F);
     b.put(country + "woodpile.glb", -63, 109, 4, high);
-    b.put(country + "woodpile.glb", 80, 109, 184, high);
+    b.put(country + "woodpile.glb", 84, 108.5F, 184, high);   // (clear of the house's back porch: BUG-058)
     b.put(country + "boat_trailer.glb", 24.5F, 98, 0, high);
     b.car("truck", 4, 98, 180, high);
     b.car("hatchback", -71.5F, 120, 0, high);
