@@ -26,6 +26,97 @@ commit hash.
 
 ## Open
 
+### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** the road from La Ringo (the ring highway) out to Marŝtono's bridge, south-west of Roka / Sablovalo
+- **Severity:** minor (design / layout; companion to BUG-063)
+- **What happens:** Player: "The road in from La Ringo is a mess. It just needs to be one road. Preferably in the Codex
+  style." Instead of a single road, the way in is several overlapping pieces: an off-slip from the ring's outer
+  carriageway, an on-slip back onto it, a short link road ("aisle") between them like a rest area, then the approach
+  road out across the island to the cliff and the bridge.
+- **Expected:** One road. A single clean junction off La Ringo (built like Codex's junctions: one surface with the
+  approach clipped to the ring, no overlapping strips, kerbs/coping following the bank), then one road straight out to
+  the bridge, which stays as it is. With BUG-063, one line from La Ringo over the bridge into the town's cross street.
+- **Repro steps:** Drive La Ringo's south-west side to the Marŝtono turn-off.
+- **Notes:**
+  - Layout: `include/outland/world/insulo/Insulo.hpp` ~line 41: the baked point lists `off` (7 points), `on` (7), `aisle`
+    and `approach` ("worked out once from the terrain", `docs/coast.md`), laid in `src/world/insulo/Insulo.cpp` ~line 47
+    as `RoadType::Ramp` × 2 + `Asphalt` × 2. The terrain banks for them are in `TerrainHeight.cpp` (Insulo's land function).
+  - "Codex style": `src/engine/junctions/Surface.cpp` / `Bank.cpp` (commit 35dc610, used for the roundabout approaches
+    via `src/engine/render/HighwayRender.cpp`). Approach strips are split against the polygon of the road they meet and
+    emitted once (no flicker, see BUG-054), with continuous coping along the bank. Build the Marŝtono turn-off as one
+    such junction: either a plain T off the ring (if traffic rules allow on La Ringo) or a single slip that becomes the
+    approach, not slip + link + slip.
+  - Keep the road's 7% limit and its ends pinned to the ring and the deck (as the comment says). Check ring traffic
+    and nav (`src/world/roads/RoadGraph.cpp`, the highway network) still join it after the change.
+- **Status:** open
+
+### BUG-063 — Marŝtono: drop the big loop round the islet; line the bridge up with the first street
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** Marŝtono, the town islet off the south-west bay: the road from the high bridge into the town
+- **Severity:** minor (design / layout)
+- **What happens:** Player: "The bridge is perfect. The large loop on the island is not. I want the bridge to line up
+  with that first street." On the map, the road comes off the bridge onto the islet's north-east headland, then
+  swings right round a big loop over the islet's north side (most of the way round the town) before it reaches the
+  streets in the middle.
+- **Expected:** Keep the bridge exactly as it is. Off its end the road runs **straight on, in line with the bridge**,
+  into the first town street, so the bridge and that street form one line into the town. No loop.
+- **Repro steps:** Map → zoom on Marŝtono (south-west). Or drive across the bridge from La Ringo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-063-marstono-loop-map.jpg`.
+  - Layout: `include/outland/world/insulo/Insulo.hpp` (~lines 96–135): the bridge lands at `landing_angle = -43°`,
+    `landing = 250` m from the islet's middle. Then `curve()` (a 20 m bend right), `descent()` round the rim
+    (`rim = 262`, from -48° to `descent_to = -159°`), then `street()` (the main street from the descent's foot through
+    the middle to the harbour at 21°). Built in `src/world/insulo/Insulo.cpp`. The terrain cut follows the same
+    functions in `TerrainHeight.cpp`.
+  - **Why the loop exists, and the catch:** the bridge deck is at `deck = sea_level + 45` (the Verdan-law ship clearance)
+    and the town at `town = sea_level + 9`, so the road must lose **36 m**. The loop spreads that over ~500 m (7.3%).
+    Straight from the landing to the islet's middle is only ~250 m (≈14%), too steep.
+  - Ways to keep the bridge and go straight:
+    1. A straight ramp road on the bridge's line, as a stepped viaduct/embankment down from the abutment into the
+       first street, continuing **past** the middle if needed to keep ≤ 8%, with the street grid laid along that line.
+    2. Re-plan the town's streets so its first (main) street *is* the bridge's line (-43° → 137°), with the descent along it.
+    3. Let the last spans before the abutment slope down (the clearance only matters over the channel), so less
+       height is left to lose on the islet. Check this against the "perfect" bridge first.
+  - Check after: the harbour road to the quay (`harbour_angle`), the lighthouse track (`lighthouse_angle`), Mafio /
+    Signage / title-flight / LAN-opening references to Marŝtono (`src/game/...`), and the map file.
+- **Which street (maintainer, same day):** "the short street pointing toward the bridge". That's the **cross
+  street** through the square (`src/world/insulo/Insulo.cpp` ~line 110–115: `cross(±172, …)` along `n`, perpendicular to
+  the main street's direction `d`). Its north-east arm points up toward the headland. The main street runs foot
+  (-159°) → middle → harbour (21°), so the cross street lies at about **-69° / 111°**, while the bridge lands at **-43°**.
+  Make the bridge and that arm one straight line: either swing the town's street plan about the middle by ~26° so the
+  cross street points at -43° (the bridge's line, `landing_angle`), or keep the plan and bring the road off the bridge
+  straight onto the arm's end. Then drop `curve()`/`descent()` and the loop. The 36 m drop (above) still has to be
+  taken on that straight line, on a ramp or viaduct that meets the arm level at the town.
+- **Status:** open
+
+### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** HUD, the zone/county name shown when you cross into another zone (Verdkerno, Altverdo, Lumamaro,
+  Marĉfluo, Ferarbaro)
+- **Severity:** minor (UI polish; the banner gets in the way of driving)
+- **What happens:** Player: "When you go to another county let it be smaller and on the right-hand corner briefly."
+  Crossing a zone line puts a large banner across the middle of the screen, about a quarter of the way down: "ZONO
+  <name>" in 34 px over a second line (meaning · character) in 18 px, on a dark box. It stays 4.5 s, right over the road
+  ahead.
+- **Expected:** A small, short notice in the right-hand corner (top right, under the BUILD/MAP/MENU buttons, clear of
+  them and of the phone's touch buttons): the zone name with its colour bar, maybe the meaning in smaller type, shown
+  for about 2–2.5 s with a quick fade.
+- **Repro steps:** Drive across any zone boundary (e.g. out of Verda City along a highway).
+- **Notes:**
+  - Code: `src/engine/render/Renderer.cpp` ~line 16277 ("Entering a zone: its name, what it means..."):
+    `zone_banner = 4.5F`, `big = 34, small = 18`, centred at `screen_width / 2`, `top = screen_height * .27F`.
+  - Change: anchor to the right (`x = screen_width - width - margin`), `top` just below the top-right buttons
+    (`map_button` / menu row; mind `touch_ui` layouts where the GUN/FIRE buttons sit on the right), sizes around 20/13,
+    duration ~2.5 s (keep the fade-in/out, scaled). Keep it hidden while the map is open, as now.
+- **Status:** open
+
 ### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
