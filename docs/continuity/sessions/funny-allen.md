@@ -261,3 +261,7 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Cabins -> Codex's cottage island-wide + Marnafto merged in; BUG-047/048/057/058/062 done; then the build when everyone's done
 
 **Files:** src/assets/ModelCache.cpp, src/world/physics/MeshCollision.cpp (one hook each), include/outland/world/country_cottage/, CMakeLists.txt
+
+### 2026-12-26 16:10 UTC: result
+
+At d665f13: BUG-058 (porches), 062 (banner), codex/marnafto-cottage merged, cabins -> cottage island-wide (18). 227/227 tests. Waiting for the team, then merge and build.
