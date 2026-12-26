@@ -30,9 +30,9 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
+| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Bug hunt: BUG-047 (cars sink into Fora Haveno's paving), BUG-048 (highlands trailer yard far below its road), BUG-057 (invisible wall SW of Verda City); reading now, code after funny-wozniak's merge | VehicleSystem/WorldCollision (vehicle ground), src/world/highlands/, docs/BUGS.md (047/048/057 only); will post before touching VerdaWorldKit.cpp or the map | 2026-12-26 04:57 |
 | funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Merging my branch to main at the maintainer's word (land holes from the air, vsync on PCs, phone menu static, riding together in LAN), then BUG-054/034/049/050: overlapping road surfaces | src/engine/junctions/, src/engine/render/HighwayRender.cpp, src/world/Backroads.cpp (road surfaces only) | 2026-12-26 04:56 |
 | funny-mendel | session_01KP1htbLh3aWhzEXtF1DnGM | `claude/funny-mendel-ozwhbb` | Bug-busting haul: logging the maintainer's playtest bugs from the newest build (Windows + APK) into docs/BUGS.md, no game code | docs/BUGS.md (new entries only) | 2026-12-26 04:25 |
-| funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Shared NPCs (LAN stage 2): step 1 done (eaced63, schedules identical across games); waiting for funny-wozniak's OK on the split and for stage 1 on main before step 2 | - | 2026-12-26 00:06 |
 | fishing-career | - | `claude/fishing-career-spec` | Fishing career: spec only (docs/fishing-career-handoff.md), no code yet | docs/fishing-career-handoff.md | 2026-12-24 22:28 |
 | ron-demotion | - | `claude/ron-demotion-handoff` | Ron demotion: handoff doc only, no code yet | docs/ron-demotion-handoff.md | 2026-12-24 21:59 |
 
