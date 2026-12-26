@@ -297,6 +297,7 @@ add_library(
     src/world/terrain/TerrainChunk.cpp
     src/world/terrain/Dig.cpp
     src/world/terrain/TerrainWorld.cpp
+    src/world/terrain/OpenSea.cpp
 
     src/creator/CreatorMapIO.cpp
     src/input/InputSystem.cpp
@@ -1285,6 +1286,19 @@ if(OUTLAND_LAN_SCENE AND OUTLAND_LAN_ONLINE)
         target_link_libraries(outland_lan_scene_tests PRIVATE outland_render)
         target_compile_options(outland_lan_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         add_test(NAME outland_lan_scene_tests COMMAND outland_lan_scene_tests)
+    endif()
+endif()
+
+# The start-up screen (GNOMEdata) and the main menu with the island behind it (docs/title.md).
+option(OUTLAND_TITLE "GNOMEdata start-up screen, and the main menu over a flight across Verda" OFF)
+if(OUTLAND_TITLE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/HomeScreen.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_TITLE=1)
+    target_sources(outland_render PRIVATE src/game/title/Splash.cpp src/game/title/Flight.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_title_tests tests/unit/title/test_title.cpp)
+        target_link_libraries(outland_title_tests PRIVATE outland_render)
+        target_compile_options(outland_title_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_title_tests COMMAND outland_title_tests)
     endif()
 endif()
 

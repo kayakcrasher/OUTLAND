@@ -286,6 +286,13 @@
 #include "outland/game/lan/Opening.hpp"
 #include "outland/game/lan/OpeningSong.hpp"
 #endif
+#ifdef OUTLAND_TITLE
+#include "outland/game/title/Flight.hpp"
+#include "outland/game/title/Splash.hpp"
+#endif
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
+#include "outland/world/terrain/OpenSea.hpp"
+#endif
 #include "outland/game/lan/SharedLoot.hpp"
 #include "outland/game/lan/Starts.hpp"
 #endif
@@ -557,7 +564,7 @@ struct WorldDrawCache {
 };
 WorldDrawCache& world_draw_cache() { static WorldDrawCache cache; return cache; }
 
-#ifdef OUTLAND_LAN_SCENE
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
 // Pieces in view whose model had to wait for a later frame (the opening film waits for them in the black).
 int& world_models_to_come() { static int count=0; return count; }
 #endif
@@ -679,7 +686,7 @@ void draw_model_backed_world_assets(
                     model = get_world_asset_model(game::stela::distant,registry);
 #endif
                 if (!model) model = get_world_asset_model(path.path, registry);
-#ifdef OUTLAND_LAN_SCENE
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
                 if (model == nullptr && world_asset_model_cache().deferred()) ++world_models_to_come();
 #endif
                 if (model == nullptr) return;
@@ -859,6 +866,18 @@ void Renderer::run() {
         return;
     }
 
+#ifdef OUTLAND_TITLE
+    // GNOMEdata, up before anything is loaded and until the menu is ready (docs/title.md).
+    Font title_font=game::title::load_big_font();
+    game::title::Splash splash;
+    bool title_wanted=true;
+#ifdef OUTLAND_DEV_TOOLS
+    // (Not in runs that go straight into a game; OUTLAND_DEV_SPLASH=0: never.)
+    for(const char* straight:{"OUTLAND_DEV_LAN","OUTLAND_DEV_MODE"}) if(std::getenv(straight)) title_wanted=false;
+    if(const char* wanted=std::getenv("OUTLAND_DEV_SPLASH")) title_wanted=*wanted!='0';
+#endif
+    if(title_wanted) splash.open(title_font);
+#endif
     PlayerState player;
     FrameTimings perf;
     RenderScale render_scale;
@@ -3041,6 +3060,58 @@ void Renderer::run() {
     const auto default_name=[](game::royale::CosmeticKind kind) {
         return kind==game::royale::CosmeticKind::Hat ? "No hat" : kind==game::royale::CosmeticKind::Outfit ? "Your own clothes" : "Verda green";
     };
+#ifdef OUTLAND_TITLE
+    const auto draw_royale_home=[&](int w,int h) {
+        if(w<1150) return;
+        const Font& font=sign_renderer.font();
+        constexpr Color ink{246,244,234,255},soft{190,202,192,255},gold{236,184,84,255},done{140,214,150,255};
+        const auto panel=royale_panel(w,h);
+        const float x=panel.x+20,width=panel.width-40;
+        float y=panel.y+18;
+        const auto write=[&](const char* what,float at,float top,float size,Color c){DrawTextEx(font,what,{at,top},size,0,c);};
+        const auto right=[&](const char* what,float top,float size,Color c){write(what,x+width-MeasureTextEx(font,what,size,0).x,top,size,c);};
+        const auto bar=[&](float top,float wide,float part,Color c){
+            DrawRectangleRounded({x,top,wide,6},1,4,Color{255,255,255,34});
+            if(part>.01F) DrawRectangleRounded({x,top,std::max(6.0F,wide*std::min(part,1.0F)),6},1,4,c);
+        };
+        DrawRectangleRounded(panel,.03F,8,Color{14,22,20,206});
+        DrawRectangleRoundedLinesEx(panel,.03F,8,1,Color{255,255,255,38});
+        const int level=br_record.level();
+        write("BATTLE ROYALE",x,y,18,ink);right(TextFormat("LEVEL %d",level),y,18,gold);
+        y+=30;
+        bar(y,width,1-static_cast<float>(br_record.to_next())/static_cast<float>(std::max<std::int64_t>(1,br_record.step())),gold);
+        y+=14;
+        write(TextFormat("%lld XP to level %d",static_cast<long long>(br_record.to_next()),level+1),x,y,13,soft);
+        right(TextFormat("%d played, %d won",br_record.matches,br_record.wins),y,13,soft);
+        y+=34;
+        write("TODAY'S CHALLENGES",x,y,13,gold);
+        y+=24;
+        for(const auto& c:br_progress.challenges()) {
+            const char* xp=TextFormat("+%d XP",c.xp);
+            const float xp_wide=MeasureTextEx(font,xp,13,0).x;
+            const float is=MeasureTextEx(font,c.text.c_str(),14,0).x,room=width-xp_wide-14;
+            write(c.text.c_str(),x,y,is>room ? 14*room/is : 14,c.done ? done : ink);
+            right(TextFormat("+%d XP",c.xp),y,13,gold);
+            y+=22;
+            bar(y+3,width-92,static_cast<float>(c.progress)/static_cast<float>(std::max(1,c.target)),c.done ? done : Color{150,196,214,255});
+            right(c.done ? "DONE" : c.kind==game::royale::ChallengeKind::DriveMetres ? TextFormat("%.1f / %d km",c.progress/1000.0F,c.target/1000) :
+                  TextFormat("%d / %d",c.progress,c.target),y,12,soft);
+            y+=23;
+        }
+        y+=6;
+        const game::royale::Cosmetic* next=nullptr;
+        for(const auto& c:game::royale::cosmetics()) if(c.level>level) {next=&c;break;}
+        std::string upcoming=next ? TextFormat("Next: level %d - %s",next->level,next->name.c_str()) : "Every unlock is yours.";
+        if(MeasureTextEx(font,upcoming.c_str(),13,0).x>width) if(const auto cut=upcoming.find(" (");cut!=std::string::npos) upcoming.erase(cut);
+        const float is=MeasureTextEx(font,upcoming.c_str(),13,0).x;
+        write(upcoming.c_str(),x,y,is>width ? 13*width/is : 13,soft);
+        const auto b=locker_button(w,h);
+        const bool lit=CheckCollisionPointRec(GetMousePosition(),b);
+        DrawRectangleRounded(b,.15F,8,lit ? Color{44,72,58,238} : Color{255,255,255,20});
+        DrawRectangleRoundedLinesEx(b,.15F,8,1,lit ? gold : Color{255,255,255,60});
+        write("LOCKER",b.x+(b.width-MeasureTextEx(font,"LOCKER",17,0).x)/2,b.y+(b.height-17)/2,17,ink);
+    };
+#else
     const auto draw_royale_home=[&](int w,int h) {
         if(w<1150) return;
         const auto panel=royale_panel(w,h);
@@ -3092,17 +3163,25 @@ void Renderer::run() {
         const char* label="LOCKER";
         DrawText(label,static_cast<int>(b.x+b.width/2)-MeasureText(label,20)/2,static_cast<int>(b.y)+12,20,RAYWHITE);
     };
+#endif
     const auto draw_locker=[&](int w,int h) {
+#ifdef OUTLAND_TITLE
+        const auto wide=[&](const char* text,int size){return static_cast<int>(MeasureTextEx(sign_renderer.font(),text,static_cast<float>(size)*.94F,0).x);};
+        const auto write=[&](const char* text,int x,int y,int size,Color ink){DrawTextEx(sign_renderer.font(),text,{static_cast<float>(x),static_cast<float>(y)},static_cast<float>(size)*.94F,0,ink);};
+#else
+        const auto wide=[](const char* text,int size){return MeasureText(text,size);};
+        const auto write=[](const char* text,int x,int y,int size,Color ink){DrawText(text,x,y,size,ink);};
+#endif
         DrawRectangle(0,0,w,h,Color{14,18,15,245});
         const char* title="LOCKER";
-        DrawText(title,w/2-MeasureText(title,34)/2,40,34,RAYWHITE);
+        write(title,w/2-wide(title,34)/2,40,34,RAYWHITE);
         const char* sub=TextFormat("Level %d  ·  worn in Battle Royale  ·  levels unlock more",br_record.level());
-        DrawText(sub,w/2-MeasureText(sub,15)/2,84,15,Color{170,180,165,255});
+        write(sub,w/2-wide(sub,15)/2,84,15,Color{170,180,165,255});
         const int level=br_record.level();
         for(int column=0;column<3;++column) {
             const auto kind=static_cast<game::royale::CosmeticKind>(column);
             const auto head=locker_row(column,-1,w,h);
-            DrawText(game::royale::cosmetic_kind_name(kind),static_cast<int>(head.x),static_cast<int>(head.y)+14,18,Color{140,210,255,255});
+            write(game::royale::cosmetic_kind_name(kind),static_cast<int>(head.x),static_cast<int>(head.y)+14,18,Color{140,210,255,255});
             const auto entries=locker_entries(kind);
             for(int row=0;row<static_cast<int>(entries.size());++row) {
                 const auto* c=entries[static_cast<std::size_t>(row)];
@@ -3120,13 +3199,13 @@ void Renderer::run() {
                 const std::string name=c ? c->name : default_name(kind);
                 DrawTextEx(sign_renderer.font(),name.c_str(),{static_cast<float>(tx),r.y+10},17,1,locked ? Color{110,116,108,255} : RAYWHITE);
                 const char* tag=locked ? TextFormat("LEVEL %d",c->level) : worn ? "WORN" : "";
-                DrawText(tag,static_cast<int>(r.x+r.width)-MeasureText(tag,13)-10,static_cast<int>(r.y)+14,13,locked ? Color{200,150,90,255} : Color{150,230,140,255});
+                write(tag,static_cast<int>(r.x+r.width)-wide(tag,13)-10,static_cast<int>(r.y)+14,13,locked ? Color{200,150,90,255} : Color{150,230,140,255});
             }
         }
         const auto b=locker_close(w,h);
         DrawRectangleRounded(b,.15F,8,CheckCollisionPointRec(GetMousePosition(),b) ? Color{80,100,72,240} : Color{38,45,38,230});
         DrawRectangleRoundedLines(b,.15F,8,WHITE);
-        DrawText("BACK",static_cast<int>(b.x+b.width/2)-MeasureText("BACK",20)/2,static_cast<int>(b.y)+14,20,RAYWHITE);
+        write("BACK",static_cast<int>(b.x+b.width/2)-wide("BACK",20)/2,static_cast<int>(b.y)+14,20,RAYWHITE);
     };
     // The locker's clicks (true while it is open: the home screen underneath takes none).
     const auto locker_input=[&](int w,int h) {
@@ -3347,6 +3426,90 @@ void Renderer::run() {
     constexpr float jump_speed =
         8.5F;
 
+#ifdef OUTLAND_TITLE
+    game::title::Flight title_flight;
+    RenderTexture2D title_target{};
+    std::vector<world::sky::LightSource> title_lights;
+    bool title_direct=false,title_was_open=false;   // (direct: a driver without off-screen buffers, drawn straight to the screen)
+    int title_frame=0;
+    // OUTLAND_DEV_TITLE_TO=/some/folder: every frame, as a picture (docs/title.md).
+    const auto record_title=[] {
+#ifdef OUTLAND_DEV_TOOLS
+        static const char* const folder=std::getenv("OUTLAND_DEV_TITLE_TO");
+        if(!folder || !*folder) return;
+        static int frame=0;
+        rlDrawRenderBatchActive();
+        Image picture=LoadImageFromScreen();
+        ExportImage(picture,TextFormat("%s/%05d.png",folder,frame++));
+        UnloadImage(picture);
+#endif
+    };
+    // The island behind the menu (call it between BeginDrawing and the menu's own drawing), by way of a
+    // smaller picture of its own: the land, the sea, the towns and their lamps.
+    const auto draw_title_world=[&](int w,int h) {
+        using world::terrain::TerrainWorld;
+        const bool fast=settings.graphics==game::GameSettings::Graphics::Fast;
+        const float detail=fast ? .5F : .8F;
+        int tw=std::max(64,static_cast<int>(static_cast<float>(GetRenderWidth())*detail)),th=std::max(64,static_cast<int>(static_cast<float>(GetRenderHeight())*detail));
+        if(!title_direct && (title_target.id==0 || title_target.texture.width!=tw || title_target.texture.height!=th)) {
+            if(title_target.id!=0) UnloadRenderTexture(title_target);
+            title_target=LoadRenderTexture(tw,th);
+            if(!IsRenderTextureValid(title_target) || !rlFramebufferComplete(title_target.id)) {
+                UnloadRenderTexture(title_target);title_target={};title_direct=true;
+            } else {
+                SetTextureFilter(title_target.texture,TEXTURE_FILTER_BILINEAR);
+                render::deepen_depth(title_target);
+            }
+        }
+        const auto show=[&]{
+            if(title_direct) return;
+            DrawTexturePro(title_target.texture,{0,0,static_cast<float>(title_target.texture.width),-static_cast<float>(title_target.texture.height)},
+                {0,0,static_cast<float>(w),static_cast<float>(h)},{0,0},0,WHITE);
+        };
+        // (FAST graphics: every other frame is enough for a slow drift.)
+        if(fast && !title_direct && title_frame%2!=0 && !title_flight.waiting()) {show();return;}
+        if(title_direct) {tw=w;th=h;}
+        if(title_lights.empty()) title_lights=world::sky::collect_lights(verda_region);
+        const auto& shot=title_flight.shot();
+        Camera3D eye{};
+        title_flight.aim(eye);
+        const auto air=world::sky::sky_at(shot.hour);
+        world_models_to_come()=0;
+        if(!title_direct) BeginTextureMode(title_target);
+        ClearBackground(world::sky::before_multiply(air.horizon,air.ambient));
+        DrawRectangleGradientV(0,0,tw,th*3/5,world::sky::before_multiply(air.zenith,air.ambient),world::sky::before_multiply(air.horizon,air.ambient));
+        rlSetClipPlanes(.6,RL_CULL_DISTANCE_FAR);
+        render::shading_frame(air);
+        BeginMode3D(eye);
+        render::shading_begin();
+        const ViewFrustum view(eye,static_cast<float>(w)/static_cast<float>(std::max(1,h)));
+        terrain_world.set_radius(TerrainWorld::far_radius);
+        for(int k=0;k<(title_flight.waiting() ? 5 : 1);++k) terrain_world.update(eye.position);
+        terrain_world.draw(&view);
+        if(shot.sea) world::terrain::draw_open_sea(eye.position,terrain_world.reach());
+        foliage_system.draw(eye.position,verda_region,&view);
+        const float reach=(terrain_world.reach()-24)/340;
+        const float height=eye.position.y-world::terrain::TerrainHeight::sample(eye.position.x,eye.position.z);
+        static_world.draw(verda_region,eye.position,&view,reach,std::clamp((height-60)*.006F,0.0F,3.0F));
+        draw_model_backed_world_assets(verda_region,eye.position,character_registry,view,reach
+#if defined(OUTLAND_STELA) || defined(OUTLAND_GARDEN_HOUSES)
+            ,true
+#endif
+        );
+        render::shading_end();
+        EndMode3D();
+        BeginBlendMode(BLEND_MULTIPLIED);
+        DrawRectangle(0,0,tw,th,air.ambient);
+        EndBlendMode();
+        BeginMode3D(eye);
+        world::sky::draw_sky_objects(air,eye.position);
+        world::sky::draw_lights(title_lights,air,eye.position,static_cast<float>(GetTime()));
+        EndMode3D();
+        rlSetClipPlanes(RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
+        if(!title_direct) EndTextureMode();
+        show();
+    };
+#endif
     while (!WindowShouldClose()) {
         platform::begin_frame();
         if(platform::save_requested() && game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab) {
@@ -3357,12 +3520,19 @@ void Renderer::run() {
         }
         nav_searches_this_frame=0;
         world_asset_model_cache().begin_frame(1);
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
+        bool from_the_air=false,behind_black=false;
 #ifdef OUTLAND_LAN_SCENE
-        if(lan_film.active() && lan_film.cover()>=1) world_asset_model_cache().begin_frame(6);   // (nobody sees the wait)
+        from_the_air=lan_film.filming();behind_black=lan_film.active() && lan_film.cover()>=1;
+#endif
+#ifdef OUTLAND_TITLE
+        if(game_mode==game::GameMode::Home) {from_the_air=true;behind_black=title_flight.waiting();}
+#endif
+        if(behind_black) world_asset_model_cache().begin_frame(6);   // (nobody sees the wait)
         // The whole city from the air is some 140 models: with the usual room they push each other out, and towers blink.
         {
             static const std::size_t usual=world_asset_model_cache().capacity();
-            if(const std::size_t room=lan_film.filming() ? 192 : usual;room!=world_asset_model_cache().capacity()) world_asset_model_cache().set_capacity(room);
+            if(const std::size_t room=from_the_air ? 192 : usual;room!=world_asset_model_cache().capacity()) world_asset_model_cache().set_capacity(room);
         }
 #endif
         character_renderer.begin_frame();
@@ -3443,6 +3613,44 @@ void Renderer::run() {
 #endif
             game::GameMode selected=game::GameMode::Home;
             lan.poll(GetTime());
+#ifdef OUTLAND_TITLE
+            // The flight goes on behind the menu and its settings; the other pages have grounds of their own.
+            const bool title_open=!lan_screen_open && !arrival.is_open() && !locker_open;
+            float step=GetFrameTime();
+            if(title_open && !title_was_open) title_flight.rewind();
+            title_was_open=title_open;
+            home_screen.set_fonts(&sign_renderer.font(),&title_font);
+            if(title_open) {
+#ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_TITLE="1,8.5": a still of that place, that second. OUTLAND_DEV_TITLE_RATE=24: that many frames a second.
+                if(const char* still=std::getenv("OUTLAND_DEV_TITLE")) {
+                    int place=0;float second=0;
+                    if(std::sscanf(still,"%d,%f",&place,&second)==2) {title_flight.seek(place,second);step=0;}
+                }
+                if(const char* rate=std::getenv("OUTLAND_DEV_TITLE_RATE")) {
+                    if(const char* place=std::getenv("OUTLAND_DEV_TITLE_FROM");place && title_frame==0) {title_flight.seek(std::atoi(place),0);title_flight.rewind();}
+                    step=1.0F/std::max(1.0F,static_cast<float>(std::atof(rate)));
+                    if(title_frame==0 && title_wanted) splash.start();   // (the recording has all of it)
+                }
+#endif
+                Camera3D eye{};
+                title_flight.aim(eye);
+                title_flight.advance(step,title_frame>2 && world_models_to_come()==0 && terrain_world.settled(eye.position));
+                ++title_frame;
+            }
+            if(splash.active()) {
+                splash.advance(step,!title_flight.waiting());
+                if(splash.covers()) {
+                    BeginDrawing();
+                    draw_title_world(screen_width,screen_height);   // (its models load behind the white)
+                    splash.draw(screen_width,screen_height,title_font);
+                    record_title();
+                    EndDrawing();
+                    continue;
+                }
+                if(!splash.active()) splash.close();
+            }
+#endif
             std::optional<net::Start> lan_start;
 #ifdef OUTLAND_LAN_ONLINE
             // The character for LAN play: read once, made the first time.
@@ -3570,7 +3778,7 @@ void Renderer::run() {
                         wardrobe_catalogue.build(character_registry);
                         arrival.set_words({"KIU VI ESTAS?",game::inventory::LootSave::last_played(map_path)>0 ?
                                                "Your LAN player starts with the money, stats and cars of your last game." : "Your player for LAN games.",
-                                           "What they earn from then on is kept for LAN. Your own game stays as it is.","READY"});
+                                           "What they earn is kept for LAN, apart from your own game.","READY"});
                         arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
                         // (As themselves, if they have a campaign.)
                         if(const int last=game::inventory::LootSave::last_played(map_path);last>0) {
@@ -3673,12 +3881,28 @@ void Renderer::run() {
                 DrawTextEx(sign_renderer.font(),"LOADING...",{static_cast<float>(screen_width)-size*7,static_cast<float>(screen_height)-size*2},size,1,Color{150,156,146,255});
             }
             else {
+#ifdef OUTLAND_TITLE
+                draw_title_world(screen_width,screen_height);
+                DrawRectangle(0,0,screen_width,screen_height,Fade(Color{8,14,14,255},title_flight.cover()));
+                home_screen.set_over_scene(true);
+#endif
                 home_screen.draw(screen_width,screen_height);
                 if(!home_screen.slots_open() && !home_settings && royale_loaded) draw_royale_home(screen_width,screen_height);
                 if(locker_open) draw_locker(screen_width,screen_height);
             }
             if(home_settings || !pause_menu.is_open()) pause_menu.draw(settings,screen_width,screen_height,&sign_renderer.font(),can_quit_game);   // (and its status line)
+#ifdef OUTLAND_TITLE
+            splash.draw(screen_width,screen_height,title_font);   // (the last of the black, going)
+            record_title();
+#endif
             EndDrawing();
+#ifdef OUTLAND_TITLE
+            if(selected!=game::GameMode::Home) {   // the picture's memory is the game's now
+                if(title_target.id!=0) UnloadRenderTexture(title_target);
+                title_target={};title_was_open=false;
+                home_screen.set_over_scene(false);
+            }
+#endif
 
             if (
                 selected !=
@@ -12769,7 +12993,7 @@ void Renderer::run() {
 #endif
         terrain_world.draw(&view);
 #ifdef OUTLAND_LAN_SCENE
-        if(lan_film.at_sea()) game::lan::Opening::draw_open_sea(camera.position,terrain_world.reach());
+        if(lan_film.at_sea()) world::terrain::draw_open_sea(camera.position,terrain_world.reach());
 #endif
         if(perf.enabled()) perf.mark(FrameStage::Terrain,GetTime());
 
@@ -17057,6 +17281,11 @@ void Renderer::run() {
         EndDrawing();
     }
     if(scene_target.id!=0) UnloadRenderTexture(scene_target);
+#ifdef OUTLAND_TITLE
+    if(title_target.id!=0) UnloadRenderTexture(title_target);
+    splash.close();
+    UnloadFont(title_font);
+#endif
     static_world.invalidate();
 #ifdef OUTLAND_DEV_TOOLS
     if(creator_session.dirty() && !creator_session.save(verda_region))TraceLog(LOG_ERROR,"Unsaved Creator edits: %s",creator_session.path().c_str());

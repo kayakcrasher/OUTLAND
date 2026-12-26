@@ -34,7 +34,6 @@ public:
     [[nodiscard]] float letters() const;                        // seconds since the lettering began (negative: not yet)
     void aim(Camera3D& camera) const;
     [[nodiscard]] bool at_sea() const { return filming() && shot_ >= 3; }
-    static void draw_open_sea(Vector3 camera, float land);      // beyond the `land` metres streamed round the camera
     void seek(float seconds);                                   // (dev builds: a still of any moment)
     static float length();                                      // of all the shots, in seconds
 

@@ -21,6 +21,11 @@ public:
         int screen_height
     ) const;
 
+    // (Used with OUTLAND_TITLE.) The menu's fonts, kept by the caller: its text and its big title; and
+    // whether the island is already drawn behind it.
+    void set_fonts(const Font* text, const Font* title) { text_font_ = text; title_font_ = title; }
+    void set_over_scene(bool over) { over_scene_ = over; }
+
     static Rectangle mode_button(int index,int width,int height);
     static Rectangle difficulty_button(int width,int height);
     static Rectangle lan_button(int width,int height);
@@ -54,6 +59,9 @@ public:
     void set_bot_level(ai::BotLevel level) { bot_level_ = level; }
 
 private:
+    const Font* text_font_{nullptr};
+    const Font* title_font_{nullptr};
+    bool over_scene_{false};
     std::unordered_set<int> previous_;
     ai::BotLevel bot_level_{ai::BotLevel::Medium};
     bool lan_{false}, settings_{false};
