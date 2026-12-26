@@ -2323,12 +2323,16 @@ void Renderer::run() {
         if(verda_region.coastal_layout())
             for(const auto& r:world::boat_ramps::ramps)
                 if(r.on(p,.3F)) return std::max(r.surface(r.to_local(p).z),world::terrain::TerrainHeight::sample(p.x,p.z));
+        if(!garage_here || !garage_site.over(p,1.5F)) {
+            // The paving laid over the land - a quay's apron, a square, a kerb - not the land under it (BUG-047:
+            // at Fora Haveno cars sat 0.67 m deep in the apron, "as if the pavement were water").
+            const float paved=world::physics::WorldCollision::paving(p,from,verda_region);
 #ifdef OUTLAND_AIRTIME
-        // (Up in the air it can come down on a roof.)
-        if(!garage_here || !garage_site.over(p,1.5F)) return world::physics::WorldCollision::rooftop(p,from,verda_region);
-#else
-        if(!garage_here || !garage_site.over(p,1.5F)) return std::numeric_limits<float>::quiet_NaN();
+            // (Up in the air it can come down on a roof.)
+            if(const float roof=world::physics::WorldCollision::rooftop(p,from,verda_region);std::isfinite(roof) && !(roof<paved)) return roof;
 #endif
+            return std::isfinite(paved) ? std::max(paved,world::terrain::TerrainHeight::sample(p.x,p.z)) : std::numeric_limits<float>::quiet_NaN();
+        }
         return world::physics::WorldCollision::ground_height({p.x,from,p.z},from,verda_region,1.0F);
     });
     // Off the roads and paved ground (the towns' and yards' level pads count as paved): rough.
