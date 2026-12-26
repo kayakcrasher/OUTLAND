@@ -940,6 +940,20 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# The skipper's loan cottage in Fora Haveno
+option(OUTLAND_FORA_COTTAGE "The skipper's loan cottage in Fora Haveno" OFF)
+if(OUTLAND_FORA_COTTAGE AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/world/fora_haveno/ForaHaveno.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FORA_COTTAGE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_cottage_tests tests/unit/fora-cottage/test_fora_cottage.cpp)
+        target_link_libraries(outland_fora_cottage_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_cottage_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_fora_cottage_tests COMMAND outland_fora_cottage_tests)
+        set_tests_properties(outland_fora_cottage_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Fora Haveno's towboat, called out by players in trouble at sea (docs/towboat.md).
 option(OUTLAND_TOWBOAT "The towboat rescues players whose boats are wrecked" ON)
 if(OUTLAND_TOWBOAT AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
