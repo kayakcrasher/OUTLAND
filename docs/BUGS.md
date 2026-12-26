@@ -26,6 +26,40 @@ commit hash.
 
 ## Open
 
+### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Verda City's industrial quarter (west of Okcidenta), Verda Transporto's yard: the yard road (z = -84),
+  the depot hall and office (north side), the truck park and containers (south side), the company's diesel lane
+- **Severity:** minor (looks unfinished)
+- **What happens:** Player: "Grass exposed at Verda Trucking. Needs more parking lot fill in." Three spots
+  (TUE 14:57, 15:11, 15:30):
+  1. Truck park: green verges with lamps between the yard road and the truck park's slabs, and gaps between
+     the paved pieces where the rigs park.
+  2. In front of the VERDA TRANSPORTO hall: a grass strip between the pavement and the hall's forecourt/parking.
+  3. The diesel island (pumps under a canopy) stands on bare grass, with grass between it and the road and the
+     pavement. A truck can't reach it over paving.
+- **Expected:** The whole yard is hard standing: asphalt/concrete from the road to the hall, round the diesel lane,
+  and across the truck park, with no grass inside the depot's bounds (`layout::freight_*`). Verges only at the
+  outer edge.
+- **Repro steps:** Verda City → west past Okcidenta along the truckers' road (z = -84) through the VERDA TRANSPORTO gantry.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-053-transporto-truck-park.jpg`, `bug-053-transporto-front.jpg`,
+    `bug-053-transporto-diesel-on-grass.jpg`.
+  - Built by `freight_depot()` in `src/dev/VerdaWorldKit.cpp` (~line 2741): the yard road (`truck_road`) and turning
+    bay, the depot model at (-560, -52), **two `ground/parking_lot_68.glb` pads** (68 × 68 m) at x -524 / -592,
+    z -126, and the diesel island at `layout::depot_diesel` (-612, -72) with no pad under it. Nothing paves north of the
+    road (between it and the hall), east of x -490 or west of x -626.
+  - Fix idea: lay one ground pad (or several `parking_lot_*`/concrete pieces) over the whole
+    `freight_x0..x1 × freight_z0..z1` box (`include/outland/world/VerdaLayout.hpp` ~line 97) under everything, plus a
+    pad under the diesel lane. The pavements pass (`src/world/pavements/Paving.cpp`) then stops at the yard's edge.
+  - **BUG-031** (depot drawn as the old `truck_depot.glb`, collides as the new Transporto hall) is in the same
+    place. Whoever fixes one should check the other, and pave to the new hall's footprint.
+  - The same "grass inside a lot" problem exists in town streets (BUG-051, Roka). A general "pave to the lot edge"
+    pass would help both.
+- **Status:** open
+
 ### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
