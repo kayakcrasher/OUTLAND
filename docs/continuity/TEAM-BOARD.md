@@ -40,9 +40,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-allen** since 2026-12-26 16:42 UTC: Joint merge of claude/happy-mayer-l7w0db at 1ea96d9 (everyone's bugs) at the maintainer's word, then the Windows + APK build
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
