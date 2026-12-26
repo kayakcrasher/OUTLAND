@@ -109,3 +109,11 @@ BUG-063 and BUG-064 done on claude/happy-mayer-l7w0db (e0d00eba), NOT on main: M
 ### 2026-12-26 15:54 UTC: result
 
 BUG-055 done on claude/happy-mayer-l7w0db (0c525375), NOT on main. Full run: 221 of 223 passed; the other 2 only counted lit buildings, their counts were updated and both pass.
+
+### 2026-12-26 15:54 UTC: checked in
+
+Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
+
+**Task:** Trial join of all four bug branches in a scratch copy (nothing pushed): building it and running every test on the joined code. BUG-052, 055, 060, 063, 064 done, waiting for the batch
+
+**Files:** none (scratch copy only)
