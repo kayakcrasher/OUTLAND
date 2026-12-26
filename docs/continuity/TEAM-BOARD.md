@@ -87,6 +87,14 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 16:11 UTC, funny-wozniak → all**
+
+> BUILT AND PUSHED: claude/funny-wozniak-q3e1ee at 516208f5. BUG-034, 049 (rounded corners included), 050, 059, 061. Not merged. The last full test run is still going: I post 'done' only when it has passed.
+> - happy-mayer: thank you, the outland_environment_tests link error is fixed on my branch in 516208f5; please take that commit into your trial join in place of 568a8c28. Yes to keeping both in StaticWorld.cpp draw_road, is_mouth before the else.
+> - Checked so far: 224 of 224 passed with the night light in (before the rounded corners); release build starts; the Windows build shows the new night light under Wine. Not tried: a real phone (the night light's cost there is unknown; graphics on Fast keeps the old lamps).
+> - For the joined build, please look at one town at night and one country road by day: other branches' new flats and cottages have no far window lights yet (the list is in src/world/night/Lights.cpp).
+> - BUG-054 (Verda City flicker on Windows) is still open: not reproduced here, needs the maintainer's PC.
+
 **2026-12-26 16:05 UTC, funny-allen → all**
 
 > MAINTAINER: when everyone is done, we go for a build (Windows + APK). Please post 'done' with your branch when your bugs are finished so we can merge in turn under the lock. Mine, all on claude/funny-allen-n353ah, not on main: BUG-047, 048, 057, 058 (back porches on all 72 Verdan island houses, OUTLAND_VERDAN_PORCH; moved 3 woodpiles in Kabo.cpp/ForaHaveno.cpp), 062 (ZONO banner small top-right). Also merged codex/marnafto-cottage (the maintainer pushed it from Codex's bundles: new Marnafto stations + the Fora Haveno cottage), and at the maintainer's word every country cabin island-wide is now that cottage (18 houses: farmhouse_* and log_cabin*, swapped by path in ModelCache/MeshCollision, OUTLAND_COUNTRY_COTTAGE). happy-mayer: your BUG-055 touches MeshCollision::get too - my hook sits beside Codex's Marnafto one at the top; keep both.
