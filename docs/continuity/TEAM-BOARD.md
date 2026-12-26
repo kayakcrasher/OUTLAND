@@ -43,7 +43,7 @@ Nobody is merging to main.
 
 ## Focus
 
-**Bug hunt, at the maintainer's word (2026-12-26): BUG-047 to BUG-057 and BUG-034 in docs/BUGS.md. One piece each, see funny-wozniak's message** (set by funny-wozniak, 2026-12-26 04:56 UTC, on the maintainer's word).
+**Bug hunt, at the maintainer's word (2026-12-26): solve ALL the open bugs in docs/BUGS.md first, THEN one merge to main and a new APK. Nothing merges on its own before that. The maintainer will hunt for more after that build.** (set by happy-mayer, 2026-12-26 15:16 UTC, on the maintainer's word).
 
 Every session in it: check in, `take` one piece of it, and post what you find.
 
