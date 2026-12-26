@@ -26,6 +26,35 @@ commit hash.
 
 ## Open
 
+### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42, with `OUTLAND_LEVITA_STATIONS` ON), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** La Levita (Verda City's elevated railway), the stop on the south-west of the city, west of Stela Turo,
+  where the viaduct runs over open grass rather than a street
+- **Severity:** minor (looks unfinished; walkable)
+- **What happens:** Player: "We need to fill some pavement for station stops so the grass isn't exposed." The
+  two LA LEVITA entrances (portals, stairs and small tiled forecourts) sit in a grass field under the viaduct. The
+  viaduct's legs stand on little concrete pads in the grass. No paved apron round the entrances, no path to the
+  street, grass right up to the bottom step. TUE 17:18.
+- **Expected:** Each stop has a paved plaza under the station: from the entrances out to the nearest pavement/street,
+  round the viaduct legs between them, with no grass inside it.
+- **Repro steps:** Verda City → south-west, under La Levita west of Stela Turo (the stop nearest the west end of the
+  city's south side).
+- **Notes:**
+  - Pics `bug-reports/pics/bug-056-levita-station-on-grass.jpg`, `bug-056-map-context.jpg`.
+  - The station model `assets/levita-stations/stacio.glb` (`tools/levita_stations.py`, handoff
+    `docs/levita-stations-handoff.md`) assumes its origin is **"on the street under the middle of the rails"**: its
+    forecourts are only 2.76 × 8 m. Stops where the loop crosses open ground (it was extended round the whole city)
+    get no street under them, so the forecourts land on grass.
+  - Fix idea: at every stop, lay a paved pad (e.g. 20 × 44 m, the station's footprint plus a margin) under the station
+    and a footpath to the nearest pavement. Do it in the world kit where La Levita's stops are placed, or in
+    `pavements::install` (`src/world/pavements/Paving.cpp`) as "pave round each station". Check all nine stops,
+    not just this one.
+  - The viaduct legs' footing pads in the grass between stops are fine. Inside a station plaza they should sit on the paving.
+  - Same family as BUG-051 / BUG-053 (paving stops short and leaves grass showing).
+- **Status:** open
+
 ### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
