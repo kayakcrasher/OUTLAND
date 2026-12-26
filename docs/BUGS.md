@@ -26,6 +26,29 @@ commit hash.
 
 ## Open
 
+### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** HUD, the zone/county name shown when you cross into another zone (Verdkerno, Altverdo, Lumamaro,
+  Marĉfluo, Ferarbaro)
+- **Severity:** minor (UI polish; the banner gets in the way of driving)
+- **What happens:** Player: "When you go to another county let it be smaller and on the right-hand corner briefly."
+  Crossing a zone line puts a large banner across the middle of the screen, about a quarter of the way down: "ZONO
+  <name>" in 34 px over a second line (meaning · character) in 18 px, on a dark box. It stays 4.5 s, right over the road
+  ahead.
+- **Expected:** A small, short notice in the right-hand corner (top right, under the BUILD/MAP/MENU buttons, clear of
+  them and of the phone's touch buttons): the zone name with its colour bar, maybe the meaning in smaller type, shown
+  for about 2–2.5 s with a quick fade.
+- **Repro steps:** Drive across any zone boundary (e.g. out of Verda City along a highway).
+- **Notes:**
+  - Code: `src/engine/render/Renderer.cpp` ~line 16277 ("Entering a zone: its name, what it means..."):
+    `zone_banner = 4.5F`, `big = 34, small = 18`, centred at `screen_width / 2`, `top = screen_height * .27F`.
+  - Change: anchor to the right (`x = screen_width - width - margin`), `top` just below the top-right buttons
+    (`map_button` / menu row; mind `touch_ui` layouts where the GUN/FIRE buttons sit on the right), sizes around 20/13,
+    duration ~2.5 s (keep the fade-in/out, scaled). Keep it hidden while the map is open, as now.
+- **Status:** open
+
 ### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
