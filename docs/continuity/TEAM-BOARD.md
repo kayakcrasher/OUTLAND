@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-048
+Next free: BUG-049
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-048: Highlands west-coast trailer (-2425,-1290): its pad sits far below the dirt road down a steep bank, no way in; the pickup spawns on the bank (funny-mendel, 2026-12-26 04:32 UTC)
 - BUG-047: Red sedan sinks nose-first into paved squares (cobbles) - Windows build, Suda Haveno harbour side (funny-mendel, 2026-12-26 04:25 UTC)
 - BUG-046: Windows: laptops with two graphics chips run OUTLAND on the weak one; a peer that left makes the game socket stop reading early each frame (funny-wozniak, 2026-12-26 04:22 UTC)
 - BUG-045: Main menu on phones: static in the strips beside the 16:9 picture (never cleared) (funny-wozniak, 2026-12-26 04:22 UTC)
@@ -68,7 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-031: Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall (funny-allen, 2026-12-24 21:05 UTC)
 - BUG-030: Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron (funny-allen, 2026-12-24 21:05 UTC)
 - BUG-029: First mission: a parked pickup stands between you and the shopkeeper, so USE steals it and brings the police (happy-mayer, 2026-12-24 21:03 UTC)
-- BUG-028: Continuing a game sends the borrowed pickup back to the house, however far away you left it (happy-mayer, 2026-12-24 20:57 UTC)
 
 ## Who is on what
 
