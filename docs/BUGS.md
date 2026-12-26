@@ -26,6 +26,39 @@ commit hash.
 
 ## Open
 
+### BUG-063 — Marŝtono: drop the big loop round the islet; line the bridge up with the first street
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** Marŝtono, the town islet off the south-west bay: the road from the high bridge into the town
+- **Severity:** minor (design / layout)
+- **What happens:** Player: "The bridge is perfect. The large loop on the island is not. I want the bridge to line up
+  with that first street." On the map, the road comes off the bridge onto the islet's north-east headland, then
+  swings right round a big loop over the islet's north side (most of the way round the town) before it reaches the
+  streets in the middle.
+- **Expected:** Keep the bridge exactly as it is. Off its end the road runs **straight on, in line with the bridge**,
+  into the first town street, so the bridge and that street form one line into the town. No loop.
+- **Repro steps:** Map → zoom on Marŝtono (south-west). Or drive across the bridge from La Ringo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-063-marstono-loop-map.jpg`.
+  - Layout: `include/outland/world/insulo/Insulo.hpp` (~lines 96–135): the bridge lands at `landing_angle = -43°`,
+    `landing = 250` m from the islet's middle. Then `curve()` (a 20 m bend right), `descent()` round the rim
+    (`rim = 262`, from -48° to `descent_to = -159°`), then `street()` (the main street from the descent's foot through
+    the middle to the harbour at 21°). Built in `src/world/insulo/Insulo.cpp`. The terrain cut follows the same
+    functions in `TerrainHeight.cpp`.
+  - **Why the loop exists, and the catch:** the bridge deck is at `deck = sea_level + 45` (the Verdan-law ship clearance)
+    and the town at `town = sea_level + 9`, so the road must lose **36 m**. The loop spreads that over ~500 m (7.3%).
+    Straight from the landing to the islet's middle is only ~250 m (≈14%), too steep.
+  - Ways to keep the bridge and go straight:
+    1. A straight ramp road on the bridge's line, as a stepped viaduct/embankment down from the abutment into the
+       first street, continuing **past** the middle if needed to keep ≤ 8%, with the street grid laid along that line.
+    2. Re-plan the town's streets so its first (main) street *is* the bridge's line (-43° → 137°), with the descent along it.
+    3. Let the last spans before the abutment slope down (the clearance only matters over the channel), so less
+       height is left to lose on the islet. Check this against the "perfect" bridge first.
+  - Check after: the harbour road to the quay (`harbour_angle`), the lighthouse track (`lighthouse_angle`), Mafio /
+    Signage / title-flight / LAN-opening references to Marŝtono (`src/game/...`), and the map file.
+- **Status:** open
+
 ### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main`, Windows x64
