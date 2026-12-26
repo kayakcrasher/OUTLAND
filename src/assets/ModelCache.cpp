@@ -1,3 +1,6 @@
+#ifdef OUTLAND_MARNAFTO
+#include "outland/game/marnafto/Pump.hpp"
+#endif
 #include "outland/assets/RaylibContract.hpp"
 #include "outland/assets/ModelCache.hpp"
 #include <raymath.h>
@@ -47,6 +50,12 @@ ModelCache::~ModelCache() { clear(); }
 Model* ModelCache::load(const std::string& path, const std::function<bool(Model&)>& prepare, bool animations) {
     deferred_=false;
     if (path.empty()) return nullptr;
+#ifdef OUTLAND_MARNAFTO
+    if (path == world::motor::gas_model) {
+        static const std::string station = game::marnafto::model;
+        return load(station, prepare, animations);
+    }
+#endif
 #ifdef OUTLAND_LEVITA_STATIONS
     if (path == "assets/verda/city/north/l_station.glb") {
         static const std::string station = "assets/levita-stations/stacio.glb";

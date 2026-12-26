@@ -925,6 +925,23 @@ if(OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# Marnafto forecourts, pump choices and convenience shops
+option(OUTLAND_MARNAFTO "Marnafto forecourts, pump choices and convenience shops" OFF)
+if(OUTLAND_MARNAFTO)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp src/world/MotorTrade.cpp src/engine/render/Renderer.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_MARNAFTO=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_marnafto_tests tests/unit/marnafto/test_marnafto.cpp)
+        target_link_libraries(outland_marnafto_tests PRIVATE outland_render)
+        if(OUTLAND_COUNTERS)
+            target_compile_definitions(outland_marnafto_tests PRIVATE OUTLAND_MARNAFTO_COUNTER_TEST=1)
+        endif()
+        target_compile_options(outland_marnafto_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_marnafto_tests COMMAND outland_marnafto_tests)
+        set_tests_properties(outland_marnafto_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Fora Haveno, the harbour town at the far end of the highlands, and its dirt road (docs/fora-haveno.md).
 option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON)
 if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
