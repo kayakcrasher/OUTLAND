@@ -275,6 +275,7 @@ add_library(
     src/world/navigation/NavGrid.cpp
     src/world/roads/RoadGraph.cpp
     src/world/roads/HighwayNetwork.cpp
+    src/world/roads/Joins.cpp
     src/world/roads/Signals.cpp
     src/engine/render/HighwayRender.cpp
     src/engine/render/SignalRender.cpp
@@ -1797,6 +1798,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_road_surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_road_surface_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_road_surface_tests COMMAND outland_road_surface_tests)
+
+    # Where roads of two kinds meet, one gives way (BUG-034, 049, 050).
+    add_executable(outland_road_joins_tests tests/unit/road_joins/test_road_joins.cpp)
+    target_link_libraries(outland_road_joins_tests PRIVATE outland_render)
+    target_compile_options(outland_road_joins_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_road_joins_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_road_joins_tests COMMAND outland_road_joins_tests)
     add_executable(outland_emergency_services_tests tests/integration/services/test_emergency_services.cpp)
     target_link_libraries(outland_emergency_services_tests PRIVATE outland_render)
     target_compile_options(outland_emergency_services_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
