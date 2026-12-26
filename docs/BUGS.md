@@ -57,6 +57,14 @@ commit hash.
        height is left to lose on the islet. Check this against the "perfect" bridge first.
   - Check after: the harbour road to the quay (`harbour_angle`), the lighthouse track (`lighthouse_angle`), Mafio /
     Signage / title-flight / LAN-opening references to Marŝtono (`src/game/...`), and the map file.
+- **Which street (maintainer, same day):** "the short street pointing toward the bridge". That's the **cross
+  street** through the square (`src/world/insulo/Insulo.cpp` ~line 110–115: `cross(±172, …)` along `n`, perpendicular to
+  the main street's direction `d`). Its north-east arm points up toward the headland. The main street runs foot
+  (-159°) → middle → harbour (21°), so the cross street lies at about **-69° / 111°**, while the bridge lands at **-43°**.
+  Make the bridge and that arm one straight line: either swing the town's street plan about the middle by ~26° so the
+  cross street points at -43° (the bridge's line, `landing_angle`), or keep the plan and bring the road off the bridge
+  straight onto the arm's end. Then drop `curve()`/`descent()` and the loop. The 36 m drop (above) still has to be
+  taken on that straight line, on a ramp or viaduct that meets the arm level at the town.
 - **Status:** open
 
 ### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
