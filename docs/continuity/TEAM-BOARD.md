@@ -80,6 +80,7 @@ Held (newest first; write each in docs/BUGS.md):
 
 | Branch | Topic | Files | Since |
 |---|---|---|---|
+| `claude/bug-buster-paving` | Bug hunt: paving that stops short (BUG-051, 053, 056, 031's depot paving) | src/world/pavements/, VerdaWorldKit.cpp (depot and Levita pavings, posted first), docs/BUGS.md (051/053/056/031) | 2026-12-26 |
 | `claude/nice-ritchie-n34y3v` | Bug hunt (as bug-buster): paving that stops short, BUG-051/053/056 and BUG-031's depot paving. (Also HELD: Renderer split; GPU skinning, off by default) | src/world/pavements/, VerdaWorldKit.cpp (depot and Levita pavings, posted first), docs/BUGS.md (051/053/056/031) | 2026-12-26 |
 | `claude/happy-mayer-l7w0db` | BUG-052: ball-game parking, all five parks | src/game/life/LifeTraffic.cpp, include/outland/world/Ballparks.hpp | 2026-12-26 |
 | `claude/funny-allen-n353ah` | Bug cleanup after 0.4.6: BUG-014 (Espera's entrance), BUG-020 (dev collision audit), closing BUG-018, and a playability sweep logging new bugs | docs/BUGS.md (new entries), src/dev/VerdaWorldKit.cpp + maps/verda_world.map (Espera's entrance only), Renderer.cpp (OUTLAND_COLLISION_AUDIT block only) | 2026-12-24 |
