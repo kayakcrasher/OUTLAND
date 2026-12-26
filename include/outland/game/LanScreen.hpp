@@ -18,6 +18,7 @@ public:
     Action update(int width, int height, const net::LanSession& lan);
     void draw(int width, int height, const net::LanSession& lan, const std::string& name) const;
 
+    [[nodiscard]] static bool has_bots(std::uint8_t mode);   // the lobby offers BOTS only where there are any
     static Rectangle host_button(int width, int height);
     static Rectangle game_button(int index, int width, int height);
     static Rectangle back_button(int width, int height);

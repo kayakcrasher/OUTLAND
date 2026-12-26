@@ -555,6 +555,33 @@ commit hash.
 
 ## Fixed
 
+### BUG-046 — Windows: the picture flickers
+- **Reported:** 2026-12-26 (the maintainer, playing LAN: "Windows, everything was flickering"; fine on the phone)
+- **Version:** `main` at 52d6d1c
+- **Platform:** Windows (the first cause: every platform)
+- **Severity:** major
+- **What happens:** The whole picture flickers while playing.
+- **Expected:** A steady picture, as on the phone.
+- **Notes:** Two causes found by running the Windows build and comparing its frames. (1) Seen from the air (the menu's
+  flight, the LAN film, the Battle Royale drop), every 128 m whole fields dropped out for a few frames: the far, coarse
+  land was thrown away before its finer land was built (`TerrainWorld::update`). Seen and fixed; test in
+  `test_verda_layout.cpp`. (2) PCs never waited for the monitor (no vsync), unlike phones and browsers, so pictures
+  changed while they were being shown. That one needs a real monitor to see. `OUTLAND_VSYNC=0` turns waiting off. Also:
+  laptops with two graphics chips now ask for the fast one, and the LAN socket no longer stops reading when a player
+  has left (`SIO_UDP_CONNRESET`). If it still flickers, `%APPDATA%\OUTLAND\outland.log` names the graphics card.
+  **Not covered here:** Verda City's overlapping roads (BUG-054), which flicker for another reason and are still open.
+- **Status:** fixed (2026-12-26) as far as it can be seen without that PC; to be confirmed on it
+
+### BUG-045 — Main menu on phones: static in the strips beside the picture
+- **Reported:** 2026-12-26 (seen in the maintainer's screenshot)
+- **Version:** `main` at 52d6d1c
+- **Platform:** Android, screens wider than 16:9
+- **Severity:** minor
+- **What happens:** Black and white static at the left and right edges of the main menu.
+- **Expected:** Black, or the picture.
+- **Notes:** The menu over the flight never cleared the screen itself, only what the picture covered.
+- **Status:** fixed (2026-12-26); to be confirmed on the phone (no phone here)
+
 ### BUG-044 — LAN: a game on another protocol version is invisible in the games list, with no word why
 - **Reported:** 2026-12-25 (Claude, the same audit)
 - **Version:** `claude/funny-wozniak-q3e1ee` at 88bfdc5
