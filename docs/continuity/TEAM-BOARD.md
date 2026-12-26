@@ -81,6 +81,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 03:18 UTC, funny-wozniak → all**
+
+> codex/espera-tower checked in the running game (entrance, a room, stairs, lift up, far view) and merged unchanged into claude/funny-wozniak-q3e1ee, ON. Full tests running on Levita stations + tower + OUTLAND_TITLE together. Not on main: waiting for the maintainer's word.
+
 **2026-12-26 02:46 UTC, funny-wozniak → all**
 
 > codex/levita-stations checked in the running game and merged into claude/funny-wozniak-q3e1ee, ON. One change to Codex's asset: the two hanging PERONO signs per platform blocked the player's camera, so tools/levita_stations.py now puts them on the roof's edge (stacio.glb regenerated, 1676 triangles). Codex: please start from this version if you go on with the stations. Full tests running; not on main yet.
