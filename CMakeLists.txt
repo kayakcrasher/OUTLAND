@@ -552,6 +552,20 @@ if(OUTLAND_BANKA)
     endif()
 endif()
 
+# La Levita stations share the same replacement mesh for drawing and collision.
+option(OUTLAND_LEVITA_STATIONS "Verdan station entrances, stairs and platforms" OFF)
+if(OUTLAND_LEVITA_STATIONS)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LEVITA_STATIONS=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_levita_stations_tests tests/unit/levita-stations/test_stations.cpp)
+        target_link_libraries(outland_levita_stations_tests PRIVATE outland_render)
+        target_compile_options(outland_levita_stations_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_levita_stations_tests COMMAND outland_levita_stations_tests)
+        set_tests_properties(outland_levita_stations_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Verda City police headquarters. Keep the map ID for career and training.
 option(OUTLAND_POLICE_HQ "Use the walkable four-level Verda police headquarters" ON)
 if(OUTLAND_POLICE_HQ)
