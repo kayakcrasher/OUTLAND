@@ -26,6 +26,106 @@ commit hash.
 
 ## Open
 
+### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Supra Sovaĝejo (the trailer hamlet on the bench above the sea, north of Sovaĝejo), where Borda vojo
+  (the brown dirt coast road down from Lund's) ends on the hamlet's grey gravel lane, by the Borda vojo sign
+- **Severity:** minor (looks broken; drivable)
+- **What happens:** Player: "This dirt road needs a better connection. There is also flickering where the 2 roads
+  meet." The dirt road comes in across the grass and just stops on the gravel lane at an angle: a flat,
+  squared-off stub with no widening, no rounded corners and no blend into the lane. Where the two road
+  surfaces overlap they z-fight (flicker) as the camera moves. TUE 09:15, rain.
+- **Expected:** A proper T-junction: the dirt road widens and curves into the lane with rounded corners, and one
+  surface wins cleanly where they overlap, with no flicker.
+- **Also at the other end (same day, TUE 10:38):** Player: "Same thing with the other side of this trailer park."
+  Where the hamlet's gravel lane leaves the mountain road (Sovaĝa Monto's dirt road) at the fork, by the
+  "SUPRA SOVAĜEJO" sign, the grey lane ends square on the brown road with a visible flickering patch where they
+  overlap. Pics `bug-reports/pics/bug-049-fork-join.jpg` and `bug-049-fork-map-context.jpg`. That lane is laid in
+  `sovagejo_mountain()` (`src/dev/VerdaWorldKit.cpp`): `{up.fork → up.centre}` with `mtn::lane_width`, starting
+  on the mountain road's centre line (`world::mountain::hamlet().fork`, `include/outland/world/MountainRoad.hpp`).
+- **Repro steps:** Drive north from Sovaĝejo up the mountain road to the Supra Sovaĝejo fork (first join), then along
+  the hamlet's lane to where Borda vojo leaves it, between the last north-side trailer and the lamp by the fire pit
+  (second join).
+- **Notes:**
+  - Pics `bug-reports/pics/bug-049-borda-vojo-join.jpg` and `bug-049-map-context.jpg`.
+  - The join is made in `src/world/Backroads.cpp` (~line 129, `d.end == end_hamlet`): the track's last two
+    bends are `up.at(18, 26)` → `up.at(18, 0)` on the hamlet pad (`world::mountain::hamlet()`), so the dirt
+    road's end runs right onto the lane's centre line and both road meshes lie at the same height there.
+  - Flicker: two coplanar road surfaces. Either stop the dirt road at the lane's edge (`lane_width / 2`)
+    and add a junction piece, or draw one with a small depth offset / higher layer. Same family as **BUG-034**
+    (Fajrejo: dirt road and the shop's paving flicker into each other). A general fix in the road/decal draw
+    order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
+  - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
+- **Status:** open
+
+### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** the north-west highlands, the trailer home on the west coast south of Fora Haveno (Ferarbaro,
+  just below the Altverdo line). Highlands site `{Place::Trailer, {-2425, -1290}, ...}`
+- **Severity:** major (a home you can't drive to or use)
+- **What happens:** Player: "This ground needs to be raised to the same level as the road. There is NO way this
+  is usable." The dirt road runs along the top of the slope. The trailer, its porch, woodpile and shed stand on a
+  patch of grass well below it, down a steep green bank, with no driveway down. The trailer's red pickup
+  spawns on the bank itself, nose-down beside the road. TUE 08:03.
+- **Expected:** The trailer's yard level with the road (or a short, drivable driveway down to it), the pickup
+  parked on the level yard, and the bank between them gentle enough to walk and drive.
+- **Repro steps:** From Fora Haveno take the dirt road south down the west coast. The trailer is on the sea
+  side of the road, about two thirds of the way to Ranĉo Montaro's latitude.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-048-trailer-below-road.jpg` and `bug-048-map-context.jpg`.
+  - The site is in `include/outland/world/highlands/Places.inc` (line 6): centre (-2425, -1290), facing
+    (-2410, -1285), flat 11.
+  - **Cause (from the code):** `include/outland/world/highlands/Tracks.hpp` (~line 89–94) sets each pad's
+    level to the **average of the old terrain** in a ring round the site, not the road's level. On a steep coastal
+    slope that average lands well below the road above it. Roads passing near (not ending on the pad,
+    `Join::Pad`) keep their own height, so the cut-and-fill (`~line 222`, flat 11 + blend 16) leaves a steep bank between them.
+  - Fix idea: for a site beside a road, take the pad level from the nearest road point (or clamp it within ~1 m
+    of it). Or give it a short `Join::Pad` spur in `Courses.inc`, so the pad and the road meet level. The
+    other highland sites (cabin, lookouts, the second trailer at (-1214, -2275)) are worth checking for the same
+    gap.
+  - The pickup: `settle()` in `src/world/highlands/Highlands.cpp` (`case Place::Trailer`) parks it at
+    `at(-7, 5)`, which here is on the bank. Fixing the pad level should fix that too.
+  - Changing the pad level changes the terrain hook, so check `maps/verda_world.map` and the world-kit tests.
+- **Status:** open
+
+### BUG-047 — Cars sink into paved squares as if the paving were water
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42 CI artifacts), seen on the Windows x64 build
+- **Platform:** Windows (the maintainer is also running the newest APK)
+- **Area:** Fora Haveno (the far north-west harbour town): vehicles on its paved quay/square
+- **Severity:** major
+- **What happens:** A red sedan sits half-sunk in the cobbled paving. In one shot it's level with its wheels
+  and sills below the stones. In the other its nose is buried and it's tilted forward, the rear wheel up
+  on the surface. Player: "It's like the pavement is water for vehicles." The car is floating/settling as
+  if in the sea, not resting on the paving. Seen twice in one session (MON 10:20 and 10:54), once with
+  1 wanted star. The square is beside the road, with a dark green clapboard building with a yellow sign,
+  a lamp post, the sea and a quay railing behind. Coloured terraced shops (La Rigla Kovo, Feraĵvendejo)
+  and a church on the hill are nearby.
+- **Expected:** Cars drive and park on paved squares and quays exactly as on the road.
+- **Repro steps:** Drive (or let a traffic car drive) off the asphalt onto the paved square by the sea and stop.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-047-car-sunk-square-a.jpg` and `-b.jpg` (photos of the Windows screen).
+  - "Like water" points at the vehicle water/buoyancy path: places where the **terrain** under a paved
+    model is at or below sea level (quays, the dredged harbour edges, cut pads) may count as sea for cars,
+    even though a paved model sits on top. Compare how BUG-004 (0d8c6fa) taught vehicles the Strando pier
+    deck: `src/game/vehicles/VehicleSystem.cpp`, `src/world/physics/WorldCollision.cpp` (~line 319, the
+    car-over-water check), `src/world/repairs/Pier.cpp`. A general fix should take the walkable surface
+    (model floor) for vehicle ground and water, not the terrain/sea level alone.
+  - Related: BUG-004 (pier deck), `bug-reports/2026-12-16-bug-session.md` #10 (car stuck at a lot edge),
+    BUG-035 (sinking through the towboat deck).
+  - **Town: Fora Haveno** (confirmed by the maintainer). Its ground is laid out in
+    `include/outland/world/fora_haveno/Town.hpp`: two levels, the quay and its street at `low =
+    sea_level + 3` and the upper town at `high = low + 2.6`, the berth dredged to `sea_level - 7`, the
+    square at `square_half 25, square_z0 34.5`. The town's code is in `src/world/fora_haveno/`. Its quay
+    apron is also listed as paved in `include/outland/world/kabo/Kabo.hpp` (`quay_box`). Check that the
+    car's ground/water sampling sees these raised levels (the terrain hook) and not the berth/sea beneath.
+    BUG-035 (sinking through the towboat deck) is in the same town.
+- **Status:** open
+
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
 - **Version:** Android APK built from `main` at 9b2ea09
