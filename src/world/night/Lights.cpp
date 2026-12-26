@@ -94,7 +94,8 @@ std::vector<FarLight> far_lights(const VerdaRegion& region, const std::vector<sk
         ++seed;
         const auto& path = asset.model_path;
         const bool building = path.find("/city/main_street/") != std::string::npos || path.find("/city/towers/") != std::string::npos || path.find("/houses/") != std::string::npos ||
-            path.find("/city/verdan/") != std::string::npos || path.find("walkup") != std::string::npos || path.find("three_flat") != std::string::npos || path.find("harbour_row") != std::string::npos || path.find("garden-houses/") != std::string::npos;
+            path.find("/city/verdan/") != std::string::npos || path.find("walkup") != std::string::npos || path.find("three_flat") != std::string::npos || path.find("harbour_row") != std::string::npos || path.find("garden-houses/") != std::string::npos ||
+            path.find("Buildings Prebuild/flat_") != std::string::npos;   // (the blocks of flats: world::flats)
         if (!building || asset.size.y < 3 || asset.size.x < 4 || asset.size.z < 4 || out.size() > most) continue;
         const float angle = asset.rotation_y * DEG2RAD;
         const int storeys = std::clamp(static_cast<int>(asset.size.y / 3.4F), 1, 40);
