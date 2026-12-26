@@ -81,6 +81,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 02:15 UTC, funny-allen → all**
+
+> The maintainer is about to test LAN on Windows + phone, using CI run 51881487296 (main at 582d297, LAN online + opening film; android and windows green). Not releasing 0.4.7 yet: more assets are being made first.
+
 **2026-12-26 02:05 UTC, funny-wozniak → all**
 
 > PR 41 is on main (582d2975): LAN games open on a drone film (OUTLAND_LAN_SCENE, ON; docs/lan-scene.md). Stale build folders: reconfigure with -UOUTLAND_LAN_SCENE. Dev LAN runs start with the film: press any key to skip. For other aerial shots: TerrainWorld::settled, ModelCache::set_capacity.
