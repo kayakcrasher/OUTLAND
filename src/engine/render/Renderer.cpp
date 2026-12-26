@@ -1,3 +1,6 @@
+#ifdef OUTLAND_MARNAFTO
+#include "outland/game/marnafto/Pump.hpp"
+#endif
 #ifdef OUTLAND_ESPERA_TOWER
 #include "outland/world/espera-tower/Tower.hpp"
 #endif
@@ -7376,8 +7379,24 @@ void Renderer::run() {
                 switch(screen) {
                 case MotorScreen::Pump: {
                     title="MARNAFTO";subtitle="Nafto el niaj propraj platformoj";back="LEAVE";
+#ifdef OUTLAND_MARNAFTO
+                    if(car && motor_site>=0 && motor_site<static_cast<int>(motor_sites.size())) {
+                        const auto& site=motor_sites[static_cast<std::size_t>(motor_site)];
+                        const float fuel=car->vehicle.fuel;
+                        const int number=game::marnafto::pump(site.to_local(car->position));
+                        subtitle=TextFormat("Pump %d   /   %d kr/L   /   %.1f L in tank",number,autos::litre_price,fuel*autos::tank_litres);
+                        for(int row=0;row<3;++row) {
+                            const auto sale=game::marnafto::quote(fuel,wallet.money,row);
+                            const auto label=row==0 ? (sale.fuel<1 ? "Buy available fuel" : "Fill up") : row==1 ? "Add 10 L" : "Add 20 L";
+                            const auto reason=fuel>=1 ? "Full" : row*10>(1-fuel)*autos::tank_litres+.0001F ? "Not enough room" : "Not enough cash";
+                            rows.push_back({label,sale.paid ? TextFormat("%.1f L",sale.litres) : reason,
+                                            sale.paid ? kr(static_cast<int>(sale.paid)) : "",sale.paid>0});
+                        }
+                    }
+#else
                     const int cost=car ? autos::fill_cost(car->vehicle.fuel) : 0;
                     rows.push_back({"Fill up",TextFormat("%d%% in the tank",car ? static_cast<int>(car->vehicle.fuel*100+.5F) : 0),cost>0 ? kr(cost) : "Full",cost>0});
+#endif
                     break;
                 }
                 case MotorScreen::Depot: {
@@ -8263,11 +8282,21 @@ void Renderer::run() {
                                         motor_screen==MotorScreen::HomeGarage)) {
                     switch(motor_screen) {
                     case MotorScreen::Pump: {
+#ifdef OUTLAND_MARNAFTO
+                        const auto sale=game::marnafto::quote(car->vehicle.fuel,wallet.money,chosen);
+                        if(sale.paid>0) {
+                            car->vehicle.fuel=sale.fuel;
+                            wallet.money-=sale.paid;
+                            loot_session.changed();vehicle_dirty=true;
+                            motor_menu.set_status(TextFormat("Added %.1f L   /   Paid %lld kr",sale.litres,static_cast<long long>(sale.paid)));
+                        }
+#else
                         const float before=car->vehicle.fuel;
                         const auto money=wallet.money;
                         car->vehicle.fuel=autos::fill(before,wallet.money);
                         loot_session.changed();vehicle_dirty=true;
                         motor_menu.set_status(car->vehicle.fuel>before ? TextFormat("Filled up: %lld kr. Thank you for choosing Marnafto",static_cast<long long>(money-wallet.money)) : "Not enough kronoj");
+#endif
                         open_motor(MotorScreen::Pump,0);
                         break;
                     }
