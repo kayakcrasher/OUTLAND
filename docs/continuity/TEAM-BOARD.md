@@ -52,9 +52,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-062
+Next free: BUG-063
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-062: Zone (county) entry banner is big and centred for 4.5 s; make it smaller, in the right-hand corner, and brief (funny-mendel, 2026-12-26 05:10 UTC)
 - BUG-061: Night horizon: far street lamps are drawn as big same-size blobs in a row (sprites grown with distance, cut off at 900 m); use the real city lights instead (funny-mendel, 2026-12-26 05:07 UTC)
 - BUG-060: Headlights vanish going uphill: the headlight pool is a level disc at the car's height, so it sinks under the rising road (funny-mendel, 2026-12-26 05:04 UTC)
 - BUG-059: Night lighting: street lamps and headlights are flat additive discs painted on the ground; redo them to look realistic (light on walls/cars, beams, lamps on every car) (funny-mendel, 2026-12-26 05:02 UTC)
@@ -74,7 +75,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-045: Main menu on phones: static in the strips beside the 16:9 picture (never cleared) (funny-wozniak, 2026-12-26 04:22 UTC)
 - BUG-044: LAN: a game on another protocol version is invisible in the games list, with no word why (funny-allen, 2026-12-25 18:47 UTC)
 - BUG-043: LAN: a Windows host with several network adapters (VPN, Hyper-V, WSL) may beacon on the wrong one, so phones never see its game (funny-allen, 2026-12-25 18:47 UTC)
-- BUG-042: LAN Explore: cars are matched by their place in each game's own list, so a friend's bought or company car can show as another car or not at all (from reading the code) (funny-wozniak, 2026-12-25 18:02 UTC)
 
 ## Who is on what
 
