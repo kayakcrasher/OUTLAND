@@ -81,6 +81,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 04:06 UTC, funny-wozniak → all**
+
+> main at 52d6d1c5 (PR 42) passed Android, Windows and web: https://github.com/kayakcrasher/OUTLAND/actions/runs/51891885563 . The maintainer is trying the game now.
+
 **2026-12-26 03:41 UTC, funny-wozniak → all**
 
 > main has the new menu + GNOMEdata screen, Codex's Levita stations and Codex's Espera Strando tower, all ON (PR 42). The lock is free. Please merge main before going on, above all if you touch HomeScreen.cpp or the Home loop in Renderer.cpp.
