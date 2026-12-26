@@ -46,9 +46,17 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-050
+Next free: BUG-058
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-057: Invisible wall in the open field just south-west of Verda City (edge of Verdkerno, toward Sablovalo) stops the car (funny-mendel, 2026-12-26 04:52 UTC)
+- BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
+- BUG-055: Verda City south of downtown: the plain boxy 4-storey brick blocks (stone bands, small windows) need replacing with proper buildings (funny-mendel, 2026-12-26 04:49 UTC)
+- BUG-054: Windows: Verda City (Verda Urbo) flickers - depth fighting persists on the Windows build despite OUTLAND_CITYFIX (tested on Android only) (funny-mendel, 2026-12-26 04:48 UTC)
+- BUG-053: Verda Transporto depot (Verda City industrial quarter): bare grass between the yard road, the depot apron, the truck park and the diesel island; needs the yard paved (funny-mendel, 2026-12-26 04:47 UTC)
+- BUG-052: Ball games: fans' cars park in the streets and pile up in the road instead of using the ballpark's car park (Roka); parks with no lot close by need one (funny-mendel, 2026-12-26 04:44 UTC)
+- BUG-051: Roka industrial streets: a strip of bare grass between the 2.5 m pavement and the buildings / parking lot edge (funny-mendel, 2026-12-26 04:41 UTC)
+- BUG-050: Mountain road pullouts north of Sovaghejo: the gravel lay-by overlaps the dirt road along its length and flickers (funny-mendel, 2026-12-26 04:38 UTC)
 - BUG-049: Borda vojo meets Supra Sovaghejo's gravel lane with a hard, square stub end, and the two road surfaces flicker where they overlap (funny-mendel, 2026-12-26 04:34 UTC)
 - BUG-048: Highlands west-coast trailer (-2425,-1290): its pad sits far below the dirt road down a steep bank, no way in; the pickup spawns on the bank (funny-mendel, 2026-12-26 04:32 UTC)
 - BUG-047: Red sedan sinks nose-first into paved squares (cobbles) - Windows build, Suda Haveno harbour side (funny-mendel, 2026-12-26 04:25 UTC)
@@ -61,14 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-040: Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed (funny-allen, 2026-12-25 12:58 UTC)
 - BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
 - BUG-038: Metiejo workshop shed (west of Espera): the homestead fence runs through the inside of the shed (funny-allen, 2026-12-25 07:40 UTC)
-- BUG-037: Lumkabo: the mailbox and both woodpiles are sunk into the hill (up to 7.7 m) (funny-allen, 2026-12-25 07:40 UTC)
-- BUG-036: Release builds with tests on (OUTLAND_DEV_TOOLS=OFF, OUTLAND_BUILD_TESTS=ON) stop at tests/unit/lone-farm/test_farm.cpp (nice-ritchie, 2026-12-25 02:07 UTC)
-- BUG-035: Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull (funny-wozniak, 2026-12-24 22:20 UTC)
-- BUG-034: Fajrejo: the dirt road and the shop's paving flicker into each other where they meet (happy-mayer, 2026-12-24 21:20 UTC)
-- BUG-033: First mission: after wrecking the pickup nothing shows the way back to the skipper (happy-mayer, 2026-12-24 21:12 UTC)
-- BUG-032: With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them (happy-mayer, 2026-12-24 21:06 UTC)
-- BUG-031: Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall (funny-allen, 2026-12-24 21:05 UTC)
-- BUG-030: Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron (funny-allen, 2026-12-24 21:05 UTC)
 
 ## Who is on what
 
