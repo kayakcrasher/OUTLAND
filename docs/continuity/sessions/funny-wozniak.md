@@ -253,3 +253,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Merging my branch to main at the maintainer's word (land holes from the air, vsync on PCs, phone menu static, riding together in LAN), then BUG-054/034/049/050: overlapping road surfaces
 
 **Files:** src/engine/junctions/, src/engine/render/HighwayRender.cpp, src/world/Backroads.cpp (road surfaces only)
+
+### 2026-12-26 05:13 UTC: result
+
+PR 46 merged (d945f694): 213 + 7 tests passed, release start OK, Windows build runs under Wine, ride-off build + 8 tests passed. Not tried on a real PC or phone. Next: BUG-054/034/049/050.
