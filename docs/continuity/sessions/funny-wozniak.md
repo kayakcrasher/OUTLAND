@@ -183,3 +183,15 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 PR 40 merged to main: LAN stage 1, switched ON at the maintainer's word. Added at the maintainer's request: friends' cars (BUG-042), a LAN player starts with the campaign's money, stats and cars, bank/tower/dashboard in LAN, players online bottom right. 215/215 on, 211/211 off.
 
 ### 2026-12-26 00:27 UTC: checked out
+
+### 2026-12-26 00:40 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** At the maintainer's word: an opening film for LAN PLAY: a drone over Verda City, the Sovaĝa mountains and the islands, then OUTLAND LAN over the sea (new option OUTLAND_LAN_SCENE)
+
+**Files:** src/game/lan/ (new files), hooks in Renderer.cpp at the LAN screen, CMakeLists.txt, docs/lan-scene.md
+
+### 2026-12-26 01:45 UTC: result
+
+LAN opening film with Blua Floro (Verda Popolko) is on claude/funny-wozniak-q3e1ee, OUTLAND_LAN_SCENE, OFF. Tried in real games on one PC with sound recorded; full suites running. Not merged: waiting for the maintainer.
