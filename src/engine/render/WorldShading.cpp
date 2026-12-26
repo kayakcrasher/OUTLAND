@@ -17,6 +17,7 @@
 #endif
 #if defined(_WIN32) && !defined(__EMSCRIPTEN__)
 extern "C" __declspec(dllimport) void* __stdcall wglGetProcAddress(const char* name);
+extern "C" __declspec(dllimport) void __stdcall glTexImage2D(unsigned target, int level, int internal, int width, int height, int border, unsigned format, unsigned type, const void* pixels);
 #endif
 
 namespace outland::engine::render {
@@ -405,6 +406,24 @@ void* gl_function(const char* name) {
 }
 }
 #endif
+
+void deepen_depth_texture(unsigned id, int width, int height) {
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+    (void)id; (void)width; (void)height;
+#else
+    constexpr unsigned texture_2d = 0x0DE1, depth24 = 0x81A6, depth = 0x1902, unsigned_int = 0x1405;
+#if defined(_WIN32)
+    const auto image = &glTexImage2D;   // (OpenGL 1.1: exported by opengl32 itself, not by wglGetProcAddress)
+#else
+    using Image = void (*)(unsigned, int, int, int, int, int, unsigned, unsigned, const void*);
+    static const auto image = reinterpret_cast<Image>(gl_function("glTexImage2D"));
+    if (!image) return;
+#endif
+    rlEnableTexture(id);
+    image(texture_2d, 0, static_cast<int>(depth24), width, height, 0, depth, unsigned_int, nullptr);
+    rlDisableTexture();
+#endif
+}
 
 int deepen_depth(RenderTexture2D& target) {
 #if defined(__ANDROID__) || defined(__EMSCRIPTEN__)

@@ -26,298 +26,6 @@ commit hash.
 
 ## Open
 
-### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main`, Windows x64
-- **Platform:** all
-- **Area:** the road from La Ringo (the ring highway) out to Marŝtono's bridge, south-west of Roka / Sablovalo
-- **Severity:** minor (design / layout; companion to BUG-063)
-- **What happens:** Player: "The road in from La Ringo is a mess. It just needs to be one road. Preferably in the Codex
-  style." Instead of a single road, the way in is several overlapping pieces: an off-slip from the ring's outer
-  carriageway, an on-slip back onto it, a short link road ("aisle") between them like a rest area, then the approach
-  road out across the island to the cliff and the bridge.
-- **Expected:** One road. A single clean junction off La Ringo (built like Codex's junctions: one surface with the
-  approach clipped to the ring, no overlapping strips, kerbs/coping following the bank), then one road straight out to
-  the bridge, which stays as it is. With BUG-063, one line from La Ringo over the bridge into the town's cross street.
-- **Repro steps:** Drive La Ringo's south-west side to the Marŝtono turn-off.
-- **Notes:**
-  - Layout: `include/outland/world/insulo/Insulo.hpp` ~line 41: the baked point lists `off` (7 points), `on` (7), `aisle`
-    and `approach` ("worked out once from the terrain", `docs/coast.md`), laid in `src/world/insulo/Insulo.cpp` ~line 47
-    as `RoadType::Ramp` × 2 + `Asphalt` × 2. The terrain banks for them are in `TerrainHeight.cpp` (Insulo's land function).
-  - "Codex style": `src/engine/junctions/Surface.cpp` / `Bank.cpp` (commit 35dc610, used for the roundabout approaches
-    via `src/engine/render/HighwayRender.cpp`). Approach strips are split against the polygon of the road they meet and
-    emitted once (no flicker, see BUG-054), with continuous coping along the bank. Build the Marŝtono turn-off as one
-    such junction: either a plain T off the ring (if traffic rules allow on La Ringo) or a single slip that becomes the
-    approach, not slip + link + slip.
-  - Keep the road's 7% limit and its ends pinned to the ring and the deck (as the comment says). Check ring traffic
-    and nav (`src/world/roads/RoadGraph.cpp`, the highway network) still join it after the change.
-- **Status:** open
-
-### BUG-063 — Marŝtono: drop the big loop round the islet; line the bridge up with the first street
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main`, Windows x64
-- **Platform:** all
-- **Area:** Marŝtono, the town islet off the south-west bay: the road from the high bridge into the town
-- **Severity:** minor (design / layout)
-- **What happens:** Player: "The bridge is perfect. The large loop on the island is not. I want the bridge to line up
-  with that first street." On the map, the road comes off the bridge onto the islet's north-east headland, then
-  swings right round a big loop over the islet's north side (most of the way round the town) before it reaches the
-  streets in the middle.
-- **Expected:** Keep the bridge exactly as it is. Off its end the road runs **straight on, in line with the bridge**,
-  into the first town street, so the bridge and that street form one line into the town. No loop.
-- **Repro steps:** Map → zoom on Marŝtono (south-west). Or drive across the bridge from La Ringo.
-- **Notes:**
-  - Pic `bug-reports/pics/bug-063-marstono-loop-map.jpg`.
-  - Layout: `include/outland/world/insulo/Insulo.hpp` (~lines 96–135): the bridge lands at `landing_angle = -43°`,
-    `landing = 250` m from the islet's middle. Then `curve()` (a 20 m bend right), `descent()` round the rim
-    (`rim = 262`, from -48° to `descent_to = -159°`), then `street()` (the main street from the descent's foot through
-    the middle to the harbour at 21°). Built in `src/world/insulo/Insulo.cpp`. The terrain cut follows the same
-    functions in `TerrainHeight.cpp`.
-  - **Why the loop exists, and the catch:** the bridge deck is at `deck = sea_level + 45` (the Verdan-law ship clearance)
-    and the town at `town = sea_level + 9`, so the road must lose **36 m**. The loop spreads that over ~500 m (7.3%).
-    Straight from the landing to the islet's middle is only ~250 m (≈14%), too steep.
-  - Ways to keep the bridge and go straight:
-    1. A straight ramp road on the bridge's line, as a stepped viaduct/embankment down from the abutment into the
-       first street, continuing **past** the middle if needed to keep ≤ 8%, with the street grid laid along that line.
-    2. Re-plan the town's streets so its first (main) street *is* the bridge's line (-43° → 137°), with the descent along it.
-    3. Let the last spans before the abutment slope down (the clearance only matters over the channel), so less
-       height is left to lose on the islet. Check this against the "perfect" bridge first.
-  - Check after: the harbour road to the quay (`harbour_angle`), the lighthouse track (`lighthouse_angle`), Mafio /
-    Signage / title-flight / LAN-opening references to Marŝtono (`src/game/...`), and the map file.
-- **Which street (maintainer, same day):** "the short street pointing toward the bridge". That's the **cross
-  street** through the square (`src/world/insulo/Insulo.cpp` ~line 110–115: `cross(±172, …)` along `n`, perpendicular to
-  the main street's direction `d`). Its north-east arm points up toward the headland. The main street runs foot
-  (-159°) → middle → harbour (21°), so the cross street lies at about **-69° / 111°**, while the bridge lands at **-43°**.
-  Make the bridge and that arm one straight line: either swing the town's street plan about the middle by ~26° so the
-  cross street points at -43° (the bridge's line, `landing_angle`), or keep the plan and bring the road off the bridge
-  straight onto the arm's end. Then drop `curve()`/`descent()` and the loop. The 36 m drop (above) still has to be
-  taken on that straight line, on a ramp or viaduct that meets the arm level at the town.
-- **Status:** open
-
-### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main`, Windows x64
-- **Platform:** all
-- **Area:** HUD, the zone/county name shown when you cross into another zone (Verdkerno, Altverdo, Lumamaro,
-  Marĉfluo, Ferarbaro)
-- **Severity:** minor (UI polish; the banner gets in the way of driving)
-- **What happens:** Player: "When you go to another county let it be smaller and on the right-hand corner briefly."
-  Crossing a zone line puts a large banner across the middle of the screen, about a quarter of the way down: "ZONO
-  <name>" in 34 px over a second line (meaning · character) in 18 px, on a dark box. It stays 4.5 s, right over the road
-  ahead.
-- **Expected:** A small, short notice in the right-hand corner (top right, under the BUILD/MAP/MENU buttons, clear of
-  them and of the phone's touch buttons): the zone name with its colour bar, maybe the meaning in smaller type, shown
-  for about 2–2.5 s with a quick fade.
-- **Repro steps:** Drive across any zone boundary (e.g. out of Verda City along a highway).
-- **Notes:**
-  - Code: `src/engine/render/Renderer.cpp` ~line 16277 ("Entering a zone: its name, what it means..."):
-    `zone_banner = 4.5F`, `big = 34, small = 18`, centred at `screen_width / 2`, `top = screen_height * .27F`.
-  - Change: anchor to the right (`x = screen_width - width - margin`), `top` just below the top-right buttons
-    (`map_button` / menu row; mind `touch_ui` layouts where the GUN/FIRE buttons sit on the right), sizes around 20/13,
-    duration ~2.5 s (keep the fade-in/out, scaled). Keep it hidden while the map is open, as now.
-- **Status:** open
-
-### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** night rendering, the view of a town from out of it (here Verda City from the highway, WED 00:53)
-- **Severity:** minor (design)
-- **What happens:** Player: "We need to improve the lights on the horizon. Is there a way we could use the actual city
-  lights themselves?" On the horizon, the town is a line of large, fuzzy cream blobs, all about the same size whatever
-  their distance, merging into a smeared band. No buildings, windows or shape of the town behind them. The town
-  itself is dark.
-- **Expected:** A town at night looks like a town: many small points of light at their true positions and size
-  (street lamps, lit windows, signs, traffic), getting smaller and denser with distance, with a soft glow in the sky
-  above it. Ideally the town's real lights, the same ones you see up close.
-- **Repro steps:** At night, drive out of any town and look back, or approach Verda City along a highway.
-- **Notes:**
-  - Pic `bug-reports/pics/bug-061-horizon-blobs.jpg`.
-  - **Cause (from the code):** `draw_lights()` in `src/world/sky/DayNight.cpp` (~line 172). Beyond `lamp_pool_range`
-    (240 m) each street lamp is drawn as a single bulb sprite whose size **grows linearly with distance**
-    (`2.6F * d / lamp_pool_range`), so every far lamp covers about the same screen area. Rows of lamps then overlap
-    into blobs. Past `lamp_glow_range` (900 m, `include/outland/world/sky/` ~line 44) nothing is drawn at all, so a town
-    farther than 900 m is simply dark.
-  - Answer to "can we use the actual city lights?": yes, the data exists:
-    1. **Lamps:** `collect_lights` already has every lamp's real position. Draw far lamps as small, constant-*world*-size
-       points (or 1–2 px, with a slight distance fade) instead of growing sprites, and raise the range to the whole island.
-       ~1,300 lamps is cheap as one point-sprite batch.
-    2. **Windows:** give buildings lit windows at night (an emissive window mask in the models or a night texture,
-       randomly on per room and time). Several towers already show yellow windows. Do it for all town buildings and
-       the far LOD models (garden houses' `far_*.glb`, Codex's skyline work).
-    3. **Sky glow:** a faint warm dome over each town (`layout::sites`) seen from far off.
-    4. Traffic head/tail lights (BUG-059) add moving points on the roads.
-  - Pairs with **BUG-059** (lamps and headlights as real lighting).
-- **Status:** open
-
-### BUG-060 — Headlights go out when driving uphill
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** night rendering, the player's headlights (also the bus and towboat, which use the same call)
-- **Severity:** minor (with BUG-059 it makes night driving on hills dark)
-- **What happens:** Player: "When I go uphill the headlights go out." On a rising country highway at night, the road
-  ahead of the car is completely dark. No headlight pool at all. TUE 23:38.
-- **Expected:** The headlights light the road ahead on any slope, uphill, downhill and on crests.
-- **Repro steps:** At night, drive up any hill (e.g. the highways out of Verda City). The light ahead vanishes as the
-  road starts to climb.
-- **Notes:**
-  - Pic `bug-reports/pics/bug-060-headlights-uphill.jpg`.
-  - **Cause (from the code):** `draw_headlights()` in `src/world/sky/DayNight.cpp` (~line 195) builds the pool from a
-    **level** forward vector (`{sin a, 0, cos a}`) and places a flat 9 × 4.5 m disc 10 m ahead at **the car's own height
-    + 0.12 m**. Uphill, the road 10–19 m ahead is higher than that, so the disc is under the road surface and the depth
-    test hides it. (Downhill it floats above the road instead.)
-  - Quick fix: sample the ground at the pool's points (`TerrainHeight::sample` / the road surface) and lay the disc on
-    it, or tilt it to the car's pitch. Proper fix: the real headlight spotlights proposed in **BUG-059**, which light the
-    road wherever it is.
-- **Status:** open
-
-### BUG-059 — Night: street lights and headlights need redoing to look realistic
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** rendering at night: street lamps, car headlights (and tail lights), everywhere. Seen in downtown Verda City
-  outside La Laca Fiŝkaptisto, TUE 22:16
-- **Severity:** major (design: half of every in-game day is night)
-- **What happens:** Player: "Streetlights and headlights need to be redone to be more realistic." The street lamp
-  throws one big flat cream ellipse onto the road and pavement, with a hard edge. The lamp's light doesn't touch the
-  building front, the parked car or the pedestrian beside it, and the pool looks painted on. The player's car shows no
-  beams, no lit road ahead and no glowing lamps on the car itself. Parked and traffic cars have no lights at all.
-- **Expected:** Light that behaves like light. Lamps light what's under and near them (walls, cars, people) with a soft
-  falloff and a visible cone or glare. Headlights throw two beams down the road that light whatever they hit. Every car
-  shows lit head and tail lamps at night, with brake lights.
-- **Repro steps:** Any town after ~20:00; drive or stand under a street light.
-- **Notes:**
-  - Pic `bug-reports/pics/bug-059-night-lights.jpg`.
-  - Current system (`docs/day-night-lighting.md`, `src/world/sky/DayNight.cpp`): the scene is darkened, then light
-    is **added as sprites and flat discs** (`draw_lights()` ~line 164: a `glow_disc` "pool" 0.12 m above the ground under
-    each lamp within `lamp_pool_range` 240 m, plus bulb sprites; `draw_headlights()` ~line 195: one 9 × 4.5 m disc 10 m
-    ahead of the car). Called from `Renderer.cpp` ~line 14655–14706, **only for the player's car, the towboat and
-    buses**, so traffic and parked cars get none.
-  - Fix idea: real per-pixel lighting in the world shader (`src/engine/render/WorldShading.cpp`). Pass the nearest N
-    lamps (position, colour, radius) and the player's two headlight spotlights as uniforms, with distance falloff and a
-    cone for the headlights, so walls, cars and characters are lit. Keep the far "town glow" bulb sprites. Add emissive
-    head/tail lamp quads or materials to every vehicle model at night (brake lights on braking). Mind the phone budget:
-    cap lights per draw, cull by distance.
-  - Night gameplay limits in the same doc ("bots see as far at night") could ride on the same light data.
-- **Status:** open
-
-### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** Kvartalo Verdana (the Verdan quarter inside La Levita's south curves, Verda City): the Insulaj Domoj,
-  white lime-washed houses with green shutters, terracotta roof and a band of green star tiles round the foot
-- **Severity:** minor (design; the back door is awkward to use and looks unfinished)
-- **What happens:** Player: "These models need a back porch." Round the back of the house, the back door
-  stands in the wall with its sill on top of the green star-tile band, about knee height above the lawn. No step, no
-  landing, no porch: it opens onto thin air over the grass. TUE 20:14.
-- **Expected:** Every island house has a back porch: a small tiled or stone terrace/landing at floor level outside
-  the back door, with steps down to the garden (Verdan style to match the front loggia: a low parapet, a pergola or
-  awning, a pot or two). Walking out the back door lands you on it.
-- **Repro steps:** Verda City → Kvartalo Verdana (south, inside La Levita's curves) → walk round the back of any
-  Insula Domo.
-- **Notes:**
-  - Pic `bug-reports/pics/bug-058-insula-domo-back-door.jpg`.
-  - Model: `insula_domo()` in `tools/generate_city_kit.py` (~line 5039). `base = .45`, floor slab on top, so the floor
-    and the back door's sill (`walk_in(..., (1.6, 2.6))`, the back opening) sit ≈ 0.6–0.65 m up. The front gets a loggia
-    "up two steps" (`lz` block ~line 5097). The back gets nothing.
-  - Add a back terrace + steps in `insula_domo()` and regenerate `verdan/insula_domo_*.glb`. Then widen the lot claim
-    in `verdan_piece()` (`src/dev/VerdaWorldKit.cpp` ~line 4860, `half_d`) so nothing is placed on the new porch, and
-    update the enterable-building record (`dev::KitBuilding`) if the back door becomes a way in.
-  - Worth checking the other Verdan model, the Arkadaj Blokoj (`'A'`), and Codex's Orienta garden houses
-    (`tools/garden_houses.py`) for the same raised back door.
-- **Status:** open
-
-### BUG-057 — Invisible wall in the open field south-west of Verda City
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** the grass just outside Verda City's south-west edge, where the green Verdkerno zone meets Ferarbaro /
-  Marĉfluo, heading south-west toward Sablovalo. Just south-west of the south H bus stop, below Stela Turo.
-- **Severity:** major (blocks driving; may be part of a long line)
-- **What happens:** Player: "Invisible wall." Driving south-west across open grass (waypoint set 2.6 km off, out
-  past the ring road toward Marŝtono), the car stops dead at 0 km/h against nothing. Nothing is visible there: grass,
-  a few tufts, a hill. TUE 17:59.
-- **Expected:** Open countryside is drivable. Nothing solid that isn't drawn.
-- **Repro steps:** From the south side of Verda City, drive off-road south-west across the field toward Sablovalo /
-  Marŝtono, just past the city's green edge.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-057-invisible-wall-field.jpg`, `bug-057-map-context.jpg` (the player's arrow at the
-    south-west edge of the green Verdkerno circle; the pink waypoint line runs south-west).
-  - Candidates to check:
-    1. A collider without a drawn model: a model swapped for rendering but not for collision, or deleted from the
-       draw list but not the collision list (cf. **BUG-030/031**, drawn as one model and colliding as another), or a
-       prop the kit cleared from a town while its collision stayed.
-    2. La Levita's viaduct or a station collider out of place (the loop runs round the city's edge; see BUG-056 for the
-       nearby station), or Codex's redirected `stacio.glb` collision (`src/world/physics/MeshCollision.cpp`).
-    3. The edge of the city's level pad (`layout::capital_flat_radius`): a terrain step or a "kept plot" box.
-  - Tool: the dev collision audit (`OUTLAND_COLLISION_AUDIT=1`, `Renderer.cpp`; **BUG-020**) lists colliders with no
-    drawn model. Run it round this spot. Docs/cities.md's earlier invisible-barrier sweep covered the five towns but
-    not the countryside between them.
-  - Related invisible-barrier bugs: **BUG-016** (La Ringo's off ramp).
-- **Seen again (TUE 18:45, same session):** the player came back and hit it again at the same spot (still 2.6 km
-  from the same waypoint), so it's repeatable and fixed in place. The map's position readout puts it at about
-  **282 m W** of the island's centre, in ZONO Verdkerno, on its south-west edge (the south figure is cut off in the
-  photo). Pics `bug-reports/pics/bug-057-invisible-wall-again.jpg`, `bug-057-map-coords.jpg`.
-- **Status:** open
-
-### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42, with `OUTLAND_LEVITA_STATIONS` ON), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** La Levita (Verda City's elevated railway), the stop on the south-west of the city, west of Stela Turo,
-  where the viaduct runs over open grass rather than a street
-- **Severity:** minor (looks unfinished; walkable)
-- **What happens:** Player: "We need to fill some pavement for station stops so the grass isn't exposed." The
-  two LA LEVITA entrances (portals, stairs and small tiled forecourts) sit in a grass field under the viaduct. The
-  viaduct's legs stand on little concrete pads in the grass. No paved apron round the entrances, no path to the
-  street, grass right up to the bottom step. TUE 17:18.
-- **Expected:** Each stop has a paved plaza under the station: from the entrances out to the nearest pavement/street,
-  round the viaduct legs between them, with no grass inside it.
-- **Repro steps:** Verda City → south-west, under La Levita west of Stela Turo (the stop nearest the west end of the
-  city's south side).
-- **Notes:**
-  - Pics `bug-reports/pics/bug-056-levita-station-on-grass.jpg`, `bug-056-map-context.jpg`.
-  - The station model `assets/levita-stations/stacio.glb` (`tools/levita_stations.py`, handoff
-    `docs/levita-stations-handoff.md`) assumes its origin is **"on the street under the middle of the rails"**: its
-    forecourts are only 2.76 × 8 m. Stops where the loop crosses open ground (it was extended round the whole city)
-    get no street under them, so the forecourts land on grass.
-  - Fix idea: at every stop, lay a paved pad (e.g. 20 × 44 m, the station's footprint plus a margin) under the station
-    and a footpath to the nearest pavement. Do it in the world kit where La Levita's stops are placed, or in
-    `pavements::install` (`src/world/pavements/Paving.cpp`) as "pave round each station". Check all nine stops,
-    not just this one.
-  - The viaduct legs' footing pads in the grass between stops are fine. Inside a station plaza they should sit on the paving.
-  - Same family as BUG-051 / BUG-053 (paving stops short and leaves grass showing).
-- **Status:** open
-
-### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** Verda City, just south of downtown near Stela Turo and the south bus stop (the crossroads with the zebra
-  crossings at TUE 16:27)
-- **Severity:** major (design: the capital's look)
-- **What happens:** Player: "We need to replace these buildings." The blocks round the crossroads are plain
-  four-storey boxes: flat brick or tan walls, a pale stone band at each floor, rows of tiny identical windows, one
-  small door, flat roofs with no detail. They read as placeholders next to the newer models elsewhere (the Chicago
-  neighbourhood's walk-ups and three-flats, Kvartalo Verdana's arcaded blocks, the harbour terraces).
-- **Expected:** Proper Verdan city buildings here: shopfronts and awnings at street level, varied heights and
-  facades, real entrances, roof detail, and enterable where others are.
-- **Repro steps:** Verda City → south of downtown, round the crossroads by Stela Turo / the south H stop.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-055-verda-boxy-blocks.jpg` and `bug-055-map-context.jpg`.
-  - I haven't pinned down which pieces these are. Likely the older generic city blocks (from `maps/verda_world.map` or
-    an early city-kit apartment/office block), not the newer `walkup_*` / `three_flat` / `verdan/` models placed in
-    `src/dev/VerdaWorldKit.cpp`. Find them by position in the running game (the dev build's collision audit or
-    asset picker) before replacing.
-  - Good replacements already in the kit: `verdan/` (Kvartalo Verdana's Arkadaj Blokoj and Insulaj Domoj), the
-    Chicago walk-ups, `suda/harbour_row_*` terraces. Or a new downtown set in `tools/generate_city_kit.py`.
-  - Possibly the same buildings as **BUG-054** (Verda City flickers on Windows). The cityfix handoff names a
-    walk-up whose window glass sits 4 cm in front of the brick. New models should put windows *into* the wall
-    (recessed) or ≥ 10 cm proud, not 4 cm, so they never depth-fight.
-- **Status:** open
-
 ### BUG-054 — Windows: Verda City's roads flicker (overlapping road surfaces)
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
@@ -354,223 +62,11 @@ commit hash.
     town and country roads in general) should cure this, plus **BUG-034, BUG-049, BUG-050**. One central fix for all four.
   - Windows probably shows it more than the phone because of the GPU and depth precision (BUG-046). Removing the
     overlaps fixes it everywhere regardless.
-- **Status:** open
-
-### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** Verda City's industrial quarter (west of Okcidenta), Verda Transporto's yard: the yard road (z = -84),
-  the depot hall and office (north side), the truck park and containers (south side), the company's diesel lane
-- **Severity:** minor (looks unfinished)
-- **What happens:** Player: "Grass exposed at Verda Trucking. Needs more parking lot fill in." Three spots
-  (TUE 14:57, 15:11, 15:30):
-  1. Truck park: green verges with lamps between the yard road and the truck park's slabs, and gaps between
-     the paved pieces where the rigs park.
-  2. In front of the VERDA TRANSPORTO hall: a grass strip between the pavement and the hall's forecourt/parking.
-  3. The diesel island (pumps under a canopy) stands on bare grass, with grass between it and the road and the
-     pavement. A truck can't reach it over paving.
-- **Expected:** The whole yard is hard standing: asphalt/concrete from the road to the hall, round the diesel lane,
-  and across the truck park, with no grass inside the depot's bounds (`layout::freight_*`). Verges only at the
-  outer edge.
-- **Repro steps:** Verda City → west past Okcidenta along the truckers' road (z = -84) through the VERDA TRANSPORTO gantry.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-053-transporto-truck-park.jpg`, `bug-053-transporto-front.jpg`,
-    `bug-053-transporto-diesel-on-grass.jpg`.
-  - Built by `freight_depot()` in `src/dev/VerdaWorldKit.cpp` (~line 2741): the yard road (`truck_road`) and turning
-    bay, the depot model at (-560, -52), **two `ground/parking_lot_68.glb` pads** (68 × 68 m) at x -524 / -592,
-    z -126, and the diesel island at `layout::depot_diesel` (-612, -72) with no pad under it. Nothing paves north of the
-    road (between it and the hall), east of x -490 or west of x -626.
-  - Fix idea: lay one ground pad (or several `parking_lot_*`/concrete pieces) over the whole
-    `freight_x0..x1 × freight_z0..z1` box (`include/outland/world/VerdaLayout.hpp` ~line 97) under everything, plus a
-    pad under the diesel lane. The pavements pass (`src/world/pavements/Paving.cpp`) then stops at the yard's edge.
-  - **BUG-031** (depot drawn as the old `truck_depot.glb`, collides as the new Transporto hall) is in the same
-    place. Whoever fixes one should check the other, and pave to the new hall's footprint.
-  - The same "grass inside a lot" problem exists in town streets (BUG-051, Roka). A general "pave to the lot edge"
-    pass would help both.
-- **Status:** open
-
-### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** La Verda Basballigo game days, seen at Roka's ballpark (Verda City at Roka, top of the 1st, TUE 13:12–13:15).
-  Applies to every park.
-- **Severity:** major (blocks traffic; looks broken)
-- **What happens:** Player: "Baseball parking needs a fix. In Roka's case they have a complete parking lot right out
-  front that needs to be utilized. If other fields don't have a lot that close then we need to make one."
-  During the game, fans' cars are crammed along the street outside the police station and double-parked or stopped
-  in the traffic lanes, all heading the same way. Meanwhile the ballpark's own big car park out front holds only a
-  handful of cars and the two club buses.
-- **Expected:** Fans drive into the ballpark's car park and fill its bays (overflow to a nearby lot), and the
-  streets stay clear. Every park has a car park close to its gate. Where one is missing, build one.
-- **Repro steps:** Be near Roka's ballpark (or any park) when a game starts. Fans set off ahead of first pitch.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-052-roka-fans-cars-in-street.jpg`, `bug-052-roka-ballpark-lot.jpg`.
-  - **Cause (from the code):** fans' cars use the generic `LifeSimulation::parking()` in
-    `src/game/life/LifeTraffic.cpp` (~line 71). It takes the **nearest road to the park's door** (the gate,
-    `world::ballpark::gate`), tries 11 kerbside slots 6.5 m apart, then a small ring (6–16 m) round the gate. When all
-    are taken it falls back to `spot = road.point`, **the middle of the road**. With hundreds of fans
-    (`world::ballpark::rows * seats_per_row`, Renderer.cpp ~line 12249 "The town turns out"), most cars end up stacked
-    in the street.
-  - Fix idea: give each ballpark a list of car-park bays in its model frame (`include/outland/world/Ballparks.hpp`,
-    next to the bus bays and `gate`; the lot is in `ballpark()` in `tools/generate_city_kit.py`). Add a
-    `PlaceKind::Ballpark` branch in `parking()` that hands out a free bay, then an overflow lot, and never the road
-    point. Also make the final fallback never park on the carriageway for any place.
-  - Check all five parks (`world::ballpark::parks`). Those whose model car park is small, or far from the town's
-    streets (Verda City, Espera, Porto Luma, Suda Haveno), need a bigger lot or an overflow lot built by the world kit
-    (`ballparks()` in `src/dev/VerdaWorldKit.cpp`).
-- **Status:** open
-
-### BUG-051 — Roka's industrial streets: bare grass between the pavement and the buildings and lot edges
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** Roka (west coast town), the industrial side: the street running south past the brick factory hall
-  (chimney, shipyard crane behind) and the big paved parking lot with white concrete barriers
-- **Severity:** minor (looks unfinished)
-- **What happens:** Player: "Pavement has bare grass showing and needs the sidewalk to extend to the building and
-  parking lot's edge." Beside the kerb there's one 2.5 m row of pavement slabs, then a bare strip of
-  bright grass (1–3 m) before the brick building's own paved apron, and before the parking lot's edge further on.
-  Concrete barriers stand in the grass strip. TUE 12:13 and 12:21.
-- **Expected:** In town, the pavement runs from the kerb right up to the building fronts and the parking lot edge,
-  with no leftover grass strip. Barriers along the lot sit on paving.
-- **Repro steps:** Roka → the industrial streets on the town's south/west side, near the chimney and the crane.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-051-roka-grass-by-building.jpg`, `bug-051-roka-grass-by-lot.jpg`, `bug-051-map-context.jpg`.
-  - Pavements are laid at load by `pavements::install` (`src/world/pavements/Paving.cpp`, docs `docs/pavements.md`):
-    a fixed `strip = 2.5F` along each asphalt street ≥ 6 m. Nothing fills the gap between that strip and a building,
-    a pad or a lot. Fix idea: where the gap to a building/lot/paved pad is under ~6 m, pave it all the way (extra
-    rows of cells out to the obstacle), so the grass strip disappears. Keep garden lawns in residential streets.
-  - Probably the same in other towns' industrial/commercial blocks (Roka is just where it was seen). Related
-    to **BUG-015** (unfinished sidewalks in Verda City).
-  - The barrier props: check whoever places them (Roka's lot in `src/dev/VerdaWorldKit.cpp`) sits them on the paving once extended.
-- **Status:** open
-
-### BUG-050 — Mountain road pullouts: the gravel lay-by and the dirt road overlap and flicker
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** Sovaĝa Monto's mountain road north of Sovaĝejo: a pullout with a trailer home, parking bays (red
-  cars nosed in), a street light. Likely every pullout along the road.
-- **Severity:** minor (looks broken; drivable)
-- **What happens:** Player: "More flickering road." The grey gravel lay-by runs alongside the brown dirt road and
-  the two strips overlap where the lay-by peels off and rejoins. The overlap flickers (z-fighting), and the lay-by
-  reads as a second road laid over the first rather than a widened shoulder. TUE 11:19.
-- **Expected:** The lay-by reads as one widened gravel shoulder off the road, with clean edges and no flicker.
-- **Repro steps:** From Sovaĝejo drive north up the mountain road. The first pullouts are within a few hundred
-  metres, below the Supra Sovaĝejo fork.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-050-pullout-layby.jpg` and `bug-050-map-context.jpg`.
-  - Built in `sovagejo_mountain()`, `src/dev/VerdaWorldKit.cpp` ("The pullouts' lay-bys"): three gravel pieces
-    `on(-30) → p.at(-18, 9) → p.at(18, 9) → on(30)`, `mtn::layby_width` 6 m. The first and last start **on the
-    dirt road's centre line** (`line.at(p.s ± 30)`), so for their first stretch they lie inside the 6 m dirt road
-    (`mtn::road_width`) at the same height: coplanar → flicker. Layout in `include/outland/world/MountainRoad.hpp`.
-  - Same root as **BUG-049** (Supra Sovaĝejo's lane ends) and **BUG-034** (Fajrejo). One fix for coplanar road
-    surfaces (a draw order or depth offset per road type, or trimming a branch road at its parent's edge) should
-    clear all of them. Worth doing it once, centrally, in the road mesh/draw code.
-  - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Status:** open
-
-### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** Supra Sovaĝejo (the trailer hamlet on the bench above the sea, north of Sovaĝejo), where Borda vojo
-  (the brown dirt coast road down from Lund's) ends on the hamlet's grey gravel lane, by the Borda vojo sign
-- **Severity:** minor (looks broken; drivable)
-- **What happens:** Player: "This dirt road needs a better connection. There is also flickering where the 2 roads
-  meet." The dirt road comes in across the grass and just stops on the gravel lane at an angle: a flat,
-  squared-off stub with no widening, no rounded corners and no blend into the lane. Where the two road
-  surfaces overlap they z-fight (flicker) as the camera moves. TUE 09:15, rain.
-- **Expected:** A proper T-junction: the dirt road widens and curves into the lane with rounded corners, and one
-  surface wins cleanly where they overlap, with no flicker.
-- **Also at the other end (same day, TUE 10:38):** Player: "Same thing with the other side of this trailer park."
-  Where the hamlet's gravel lane leaves the mountain road (Sovaĝa Monto's dirt road) at the fork, by the
-  "SUPRA SOVAĜEJO" sign, the grey lane ends square on the brown road with a visible flickering patch where they
-  overlap. Pics `bug-reports/pics/bug-049-fork-join.jpg` and `bug-049-fork-map-context.jpg`. That lane is laid in
-  `sovagejo_mountain()` (`src/dev/VerdaWorldKit.cpp`): `{up.fork → up.centre}` with `mtn::lane_width`, starting
-  on the mountain road's centre line (`world::mountain::hamlet().fork`, `include/outland/world/MountainRoad.hpp`).
-- **Repro steps:** Drive north from Sovaĝejo up the mountain road to the Supra Sovaĝejo fork (first join), then along
-  the hamlet's lane to where Borda vojo leaves it, between the last north-side trailer and the lamp by the fire pit
-  (second join).
-- **Notes:**
-  - Pics `bug-reports/pics/bug-049-borda-vojo-join.jpg` and `bug-049-map-context.jpg`.
-  - The join is made in `src/world/Backroads.cpp` (~line 129, `d.end == end_hamlet`): the track's last two
-    bends are `up.at(18, 26)` → `up.at(18, 0)` on the hamlet pad (`world::mountain::hamlet()`), so the dirt
-    road's end runs right onto the lane's centre line and both road meshes lie at the same height there.
-  - Flicker: two coplanar road surfaces. Either stop the dirt road at the lane's edge (`lane_width / 2`)
-    and add a junction piece, or draw one with a small depth offset / higher layer. Same family as **BUG-034**
-    (Fajrejo: dirt road and the shop's paving flicker into each other). A general fix in the road/decal draw
-    order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
-  - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
-  - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Status:** open
-
-### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** the north-west highlands, the trailer home on the west coast south of Fora Haveno (Ferarbaro,
-  just below the Altverdo line). Highlands site `{Place::Trailer, {-2425, -1290}, ...}`
-- **Severity:** major (a home you can't drive to or use)
-- **What happens:** Player: "This ground needs to be raised to the same level as the road. There is NO way this
-  is usable." The dirt road runs along the top of the slope. The trailer, its porch, woodpile and shed stand on a
-  patch of grass well below it, down a steep green bank, with no driveway down. The trailer's red pickup
-  spawns on the bank itself, nose-down beside the road. TUE 08:03.
-- **Expected:** The trailer's yard level with the road (or a short, drivable driveway down to it), the pickup
-  parked on the level yard, and the bank between them gentle enough to walk and drive.
-- **Repro steps:** From Fora Haveno take the dirt road south down the west coast. The trailer is on the sea
-  side of the road, about two thirds of the way to Ranĉo Montaro's latitude.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-048-trailer-below-road.jpg` and `bug-048-map-context.jpg`.
-  - The site is in `include/outland/world/highlands/Places.inc` (line 6): centre (-2425, -1290), facing
-    (-2410, -1285), flat 11.
-  - **Cause (from the code):** `include/outland/world/highlands/Tracks.hpp` (~line 89–94) sets each pad's
-    level to the **average of the old terrain** in a ring round the site, not the road's level. On a steep coastal
-    slope that average lands well below the road above it. Roads passing near (not ending on the pad,
-    `Join::Pad`) keep their own height, so the cut-and-fill (`~line 222`, flat 11 + blend 16) leaves a steep bank between them.
-  - Fix idea: for a site beside a road, take the pad level from the nearest road point (or clamp it within ~1 m
-    of it). Or give it a short `Join::Pad` spur in `Courses.inc`, so the pad and the road meet level. The
-    other highland sites (cabin, lookouts, the second trailer at (-1214, -2275)) are worth checking for the same
-    gap.
-  - The pickup: `settle()` in `src/world/highlands/Highlands.cpp` (`case Place::Trailer`) parks it at
-    `at(-7, 5)`, which here is on the bank. Fixing the pad level should fix that too.
-  - Changing the pad level changes the terrain hook, so check `maps/verda_world.map` and the world-kit tests.
-- **Status:** open
-
-### BUG-047 — Cars sink into paved squares as if the paving were water
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42 CI artifacts), seen on the Windows x64 build
-- **Platform:** Windows (the maintainer is also running the newest APK)
-- **Area:** Fora Haveno (the far north-west harbour town): vehicles on its paved quay/square
-- **Severity:** major
-- **What happens:** A red sedan sits half-sunk in the cobbled paving. In one shot it's level with its wheels
-  and sills below the stones. In the other its nose is buried and it's tilted forward, the rear wheel up
-  on the surface. Player: "It's like the pavement is water for vehicles." The car is floating/settling as
-  if in the sea, not resting on the paving. Seen twice in one session (MON 10:20 and 10:54), once with
-  1 wanted star. The square is beside the road, with a dark green clapboard building with a yellow sign,
-  a lamp post, the sea and a quay railing behind. Coloured terraced shops (La Rigla Kovo, Feraĵvendejo)
-  and a church on the hill are nearby.
-- **Expected:** Cars drive and park on paved squares and quays exactly as on the road.
-- **Repro steps:** Drive (or let a traffic car drive) off the asphalt onto the paved square by the sea and stop.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-047-car-sunk-square-a.jpg` and `-b.jpg` (photos of the Windows screen).
-  - "Like water" points at the vehicle water/buoyancy path: places where the **terrain** under a paved
-    model is at or below sea level (quays, the dredged harbour edges, cut pads) may count as sea for cars,
-    even though a paved model sits on top. Compare how BUG-004 (0d8c6fa) taught vehicles the Strando pier
-    deck: `src/game/vehicles/VehicleSystem.cpp`, `src/world/physics/WorldCollision.cpp` (~line 319, the
-    car-over-water check), `src/world/repairs/Pier.cpp`. A general fix should take the walkable surface
-    (model floor) for vehicle ground and water, not the terrain/sea level alone.
-  - Related: BUG-004 (pier deck), `bug-reports/2026-12-16-bug-session.md` #10 (car stuck at a lot edge),
-    BUG-035 (sinking through the towboat deck).
-  - **Town: Fora Haveno** (confirmed by the maintainer). Its ground is laid out in
-    `include/outland/world/fora_haveno/Town.hpp`: two levels, the quay and its street at `low =
-    sea_level + 3` and the upper town at `high = low + 2.6`, the berth dredged to `sea_level - 7`, the
-    square at `square_half 25, square_z0 34.5`. The town's code is in `src/world/fora_haveno/`. Its quay
-    apron is also listed as paved in `include/outland/world/kabo/Kabo.hpp` (`quay_box`). Check that the
-    car's ground/water sampling sees these raised levels (the terrain hook) and not the berth/sea beneath.
-    BUG-035 (sinking through the towboat deck) is in the same town.
+- **Looked for (funny-wozniak, 2026-12-26):** not reproduced on Linux. `OUTLAND_DEV_FLICKER` (dev builds) checked 107 views along
+  the city's streets and at least 40 at its crossings, by day: no two road surfaces fight there. City streets are all one
+  kind and one colour, so their overlaps don't show; only thin lattices and window edges shimmer. The report came from a build without
+  vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
+  Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
 - **Status:** open
 
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
@@ -635,6 +131,433 @@ commit hash.
     (its place is just inside the door), which could block the way in.
 - **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
 
+## Fixed
+
+### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** HUD, the zone/county name shown when you cross into another zone (Verdkerno, Altverdo, Lumamaro,
+  Marĉfluo, Ferarbaro)
+- **Severity:** minor (UI polish; the banner gets in the way of driving)
+- **What happens:** Player: "When you go to another county let it be smaller and on the right-hand corner briefly."
+  Crossing a zone line puts a large banner across the middle of the screen, about a quarter of the way down: "ZONO
+  <name>" in 34 px over a second line (meaning · character) in 18 px, on a dark box. It stays 4.5 s, right over the road
+  ahead.
+- **Expected:** A small, short notice in the right-hand corner (top right, under the BUILD/MAP/MENU buttons, clear of
+  them and of the phone's touch buttons): the zone name with its colour bar, maybe the meaning in smaller type, shown
+  for about 2–2.5 s with a quick fade.
+- **Repro steps:** Drive across any zone boundary (e.g. out of Verda City along a highway).
+- **Notes:**
+  - Code: `src/engine/render/Renderer.cpp` ~line 16277 ("Entering a zone: its name, what it means..."):
+    `zone_banner = 4.5F`, `big = 34, small = 18`, centred at `screen_width / 2`, `top = screen_height * .27F`.
+  - Change: anchor to the right (`x = screen_width - width - margin`), `top` just below the top-right buttons
+    (`map_button` / menu row; mind `touch_ui` layouts where the GUN/FIRE buttons sit on the right), sizes around 20/13,
+    duration ~2.5 s (keep the fade-in/out, scaled). Keep it hidden while the map is open, as now.
+- **Resolution:** The banner is now small and brief, in the top-right corner just under the BUILD / MAP / MENU row
+  (y 90, clear of the phone's touch buttons further down): "ZONO <name>" in 20 px over its meaning in 13 px, right-aligned,
+  with the zone's colour as a bar at its right edge. It shows for 2.5 s (was 4.5) with a 0.35 s fade in and out, and still
+  hides while the map is open. Pic `bug-reports/pics/bug-062-after-banner.png` (taken from a build holding it on screen).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
+
+### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the view of a town from out of it (here Verda City from the highway, WED 00:53)
+- **Severity:** minor (design)
+- **What happens:** Player: "We need to improve the lights on the horizon. Is there a way we could use the actual city
+  lights themselves?" On the horizon, the town is a line of large, fuzzy cream blobs, all about the same size whatever
+  their distance, merging into a smeared band. No buildings, windows or shape of the town behind them. The town
+  itself is dark.
+- **Expected:** A town at night looks like a town: many small points of light at their true positions and size
+  (street lamps, lit windows, signs, traffic), getting smaller and denser with distance, with a soft glow in the sky
+  above it. Ideally the town's real lights, the same ones you see up close.
+- **Repro steps:** At night, drive out of any town and look back, or approach Verda City along a highway.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-061-horizon-blobs.jpg`.
+  - **Cause (from the code):** `draw_lights()` in `src/world/sky/DayNight.cpp` (~line 172). Beyond `lamp_pool_range`
+    (240 m) each street lamp is drawn as a single bulb sprite whose size **grows linearly with distance**
+    (`2.6F * d / lamp_pool_range`), so every far lamp covers about the same screen area. Rows of lamps then overlap
+    into blobs. Past `lamp_glow_range` (900 m, `include/outland/world/sky/` ~line 44) nothing is drawn at all, so a town
+    farther than 900 m is simply dark.
+  - Answer to "can we use the actual city lights?": yes, the data exists:
+    1. **Lamps:** `collect_lights` already has every lamp's real position. Draw far lamps as small, constant-*world*-size
+       points (or 1–2 px, with a slight distance fade) instead of growing sprites, and raise the range to the whole island.
+       ~1,300 lamps is cheap as one point-sprite batch.
+    2. **Windows:** give buildings lit windows at night (an emissive window mask in the models or a night texture,
+       randomly on per room and time). Several towers already show yellow windows. Do it for all town buildings and
+       the far LOD models (garden houses' `far_*.glb`, Codex's skyline work).
+    3. **Sky glow:** a faint warm dome over each town (`layout::sites`) seen from far off.
+    4. Traffic head/tail lights (BUG-059) add moving points on the roads.
+  - Pairs with **BUG-059** (lamps and headlights as real lighting).
+- **Fix:** each street lamp and about 2 000 windows are points of light at their true places, about a pixel wide, over the
+  whole draw distance, with a faint glow over each town. Test `outland_night_tests`.
+- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
+
+### BUG-059 — Night: street lights and headlights need redoing to look realistic
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** rendering at night: street lamps, car headlights (and tail lights), everywhere. Seen in downtown Verda City
+  outside La Laca Fiŝkaptisto, TUE 22:16
+- **Severity:** major (design: half of every in-game day is night)
+- **What happens:** Player: "Streetlights and headlights need to be redone to be more realistic." The street lamp
+  throws one big flat cream ellipse onto the road and pavement, with a hard edge. The lamp's light doesn't touch the
+  building front, the parked car or the pedestrian beside it, and the pool looks painted on. The player's car shows no
+  beams, no lit road ahead and no glowing lamps on the car itself. Parked and traffic cars have no lights at all.
+- **Expected:** Light that behaves like light. Lamps light what's under and near them (walls, cars, people) with a soft
+  falloff and a visible cone or glare. Headlights throw two beams down the road that light whatever they hit. Every car
+  shows lit head and tail lamps at night, with brake lights.
+- **Repro steps:** Any town after ~20:00; drive or stand under a street light.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-059-night-lights.jpg`.
+  - Current system (`docs/day-night-lighting.md`, `src/world/sky/DayNight.cpp`): the scene is darkened, then light
+    is **added as sprites and flat discs** (`draw_lights()` ~line 164: a `glow_disc` "pool" 0.12 m above the ground under
+    each lamp within `lamp_pool_range` 240 m, plus bulb sprites; `draw_headlights()` ~line 195: one 9 × 4.5 m disc 10 m
+    ahead of the car). Called from `Renderer.cpp` ~line 14655–14706, **only for the player's car, the towboat and
+    buses**, so traffic and parked cars get none.
+  - Fix idea: real per-pixel lighting in the world shader (`src/engine/render/WorldShading.cpp`). Pass the nearest N
+    lamps (position, colour, radius) and the player's two headlight spotlights as uniforms, with distance falloff and a
+    cone for the headlights, so walls, cars and characters are lit. Keep the far "town glow" bulb sprites. Add emissive
+    head/tail lamp quads or materials to every vehicle model at night (brake lights on braking). Mind the phone budget:
+    cap lights per draw, cull by distance.
+  - Night gameplay limits in the same doc ("bots see as far at night") could ride on the same light data.
+- **Fix:** the pass that darkens the night now reads the depth buffer and lights whatever the lamps and headlights reach
+  (road, walls, cars, people) with a soft falloff. The player's car throws two beams, traffic and buses one each, and
+  every car being driven has glowing head, tail and brake lamps. Test `outland_night_tests`; docs/day-night-lighting.md.
+  Parked cars stay dark. Not measured: the cost on a real phone (graphics on Fast keeps the old pools).
+- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
+
+### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** Kvartalo Verdana (the Verdan quarter inside La Levita's south curves, Verda City): the Insulaj Domoj,
+  white lime-washed houses with green shutters, terracotta roof and a band of green star tiles round the foot
+- **Severity:** minor (design; the back door is awkward to use and looks unfinished)
+- **What happens:** Player: "These models need a back porch." Round the back of the house, the back door
+  stands in the wall with its sill on top of the green star-tile band, about knee height above the lawn. No step, no
+  landing, no porch: it opens onto thin air over the grass. TUE 20:14.
+- **Expected:** Every island house has a back porch: a small tiled or stone terrace/landing at floor level outside
+  the back door, with steps down to the garden (Verdan style to match the front loggia: a low parapet, a pergola or
+  awning, a pot or two). Walking out the back door lands you on it.
+- **Repro steps:** Verda City → Kvartalo Verdana (south, inside La Levita's curves) → walk round the back of any
+  Insula Domo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-058-insula-domo-back-door.jpg`.
+  - Model: `insula_domo()` in `tools/generate_city_kit.py` (~line 5039). `base = .45`, floor slab on top, so the floor
+    and the back door's sill (`walk_in(..., (1.6, 2.6))`, the back opening) sit ≈ 0.6–0.65 m up. The front gets a loggia
+    "up two steps" (`lz` block ~line 5097). The back gets nothing.
+  - Add a back terrace + steps in `insula_domo()` and regenerate `verdan/insula_domo_*.glb`. Then widen the lot claim
+    in `verdan_piece()` (`src/dev/VerdaWorldKit.cpp` ~line 4860, `half_d`) so nothing is placed on the new porch, and
+    update the enterable-building record (`dev::KitBuilding`) if the back door becomes a way in.
+  - Worth checking the other Verdan model, the Arkadaj Blokoj (`'A'`), and Codex's Orienta garden houses
+    (`tools/garden_houses.py`) for the same raised back door.
+- **Resolution:** A back porch behind every Insula Domo, all 72 (Verda City's Verdan quarter, Lumkabo, Marŝtono, Fora
+  Haveno): a tiled terrace at the house's floor level (0.65 m) outside the back door, two steps down to the garden, a low
+  rendered parapet with a pot of geraniums each side, the green star tiles along its face, and a green awning over the
+  door. It is its own model (`tools/verdan_porch.py`, `assets/verdan-porch/back_porch.glb`, 118 triangles, one draw),
+  laid at load by `world::verdan_porch::install` (`OUTLAND_VERDAN_PORCH`, on): changing the house model would have moved
+  every house (the model cache centres a model on its footprint), so the houses, the map and the lots are untouched. Three
+  woodpiles stood where porches go: Lumkabo's two moved 3 m east (`Kabo.cpp`), one in Fora Haveno to (84, 108.5)
+  (`ForaHaveno.cpp`). Test: `outland_verdan_porch_tests`, out of every back door onto the porch at floor level and down to
+  the garden, no step over 0.5 m, nothing in the way. Pic after: `bug-reports/pics/bug-058-after-porch.png`. Not done: the
+  Arkadaj Blokoj and Codex's garden houses (the notes ask to check them too).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
+
+### BUG-057 — Invisible wall in the open field south-west of Verda City
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** the grass just outside Verda City's south-west edge, where the green Verdkerno zone meets Ferarbaro /
+  Marĉfluo, heading south-west toward Sablovalo. Just south-west of the south H bus stop, below Stela Turo.
+- **Severity:** major (blocks driving; may be part of a long line)
+- **What happens:** Player: "Invisible wall." Driving south-west across open grass (waypoint set 2.6 km off, out
+  past the ring road toward Marŝtono), the car stops dead at 0 km/h against nothing. Nothing is visible there: grass,
+  a few tufts, a hill. TUE 17:59.
+- **Expected:** Open countryside is drivable. Nothing solid that isn't drawn.
+- **Repro steps:** From the south side of Verda City, drive off-road south-west across the field toward Sablovalo /
+  Marŝtono, just past the city's green edge.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-057-invisible-wall-field.jpg`, `bug-057-map-context.jpg` (the player's arrow at the
+    south-west edge of the green Verdkerno circle; the pink waypoint line runs south-west).
+  - Candidates to check:
+    1. A collider without a drawn model: a model swapped for rendering but not for collision, or deleted from the
+       draw list but not the collision list (cf. **BUG-030/031**, drawn as one model and colliding as another), or a
+       prop the kit cleared from a town while its collision stayed.
+    2. La Levita's viaduct or a station collider out of place (the loop runs round the city's edge; see BUG-056 for the
+       nearby station), or Codex's redirected `stacio.glb` collision (`src/world/physics/MeshCollision.cpp`).
+    3. The edge of the city's level pad (`layout::capital_flat_radius`): a terrain step or a "kept plot" box.
+  - Tool: the dev collision audit (`OUTLAND_COLLISION_AUDIT=1`, `Renderer.cpp`; **BUG-020**) lists colliders with no
+    drawn model. Run it round this spot. Docs/cities.md's earlier invisible-barrier sweep covered the five towns but
+    not the countryside between them.
+  - Related invisible-barrier bugs: **BUG-016** (La Ringo's off ramp).
+- **Seen again (TUE 18:45, same session):** the player came back and hit it again at the same spot (still 2.6 km
+  from the same waypoint), so it's repeatable and fixed in place. The map's position readout puts it at about
+  **282 m W** of the island's centre, in ZONO Verdkerno, on its south-west edge (the south figure is cut off in the
+  photo). Pics `bug-reports/pics/bug-057-invisible-wall-again.jpg`, `bug-057-map-coords.jpg`.
+- **Resolution:** A cliff in the land, not a collider. La Levita's corridor levelling (`north::corridor_outside`,
+  `include/outland/world/NorthQuarter.hpp`) returned 1e9 outside its two boxes. Where the line runs near a box's edge, the
+  city's pad weight switched to another district's distance in one step, and the land jumped 1.4-3.8 m along a straight
+  line at **z = 360** (x -100 to -400, south and south-west of Verda City; 282 m W is on it): steeper than any car climbs
+  (28 degrees), and it reads as a grassy bank. Past the boxes the distance now keeps growing by how far outside the box
+  the point is, so the levelling fades out over 80 m. South-west of the city, slopes steeper than 24 degrees over a car's
+  length went from 255 to 0. No map asset stands on land that moved; three highway points moved 15-39 cm, inside its
+  grades. Test: `outland_terrain_seams_tests` (no jump across any box edge; a car can cross every edge; fails without the fix).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
+
+### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42, with `OUTLAND_LEVITA_STATIONS` ON), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** La Levita (Verda City's elevated railway), the stop on the south-west of the city, west of Stela Turo,
+  where the viaduct runs over open grass rather than a street
+- **Severity:** minor (looks unfinished; walkable)
+- **What happens:** Player: "We need to fill some pavement for station stops so the grass isn't exposed." The
+  two LA LEVITA entrances (portals, stairs and small tiled forecourts) sit in a grass field under the viaduct. The
+  viaduct's legs stand on little concrete pads in the grass. No paved apron round the entrances, no path to the
+  street, grass right up to the bottom step. TUE 17:18.
+- **Expected:** Each stop has a paved plaza under the station: from the entrances out to the nearest pavement/street,
+  round the viaduct legs between them, with no grass inside it.
+- **Repro steps:** Verda City → south-west, under La Levita west of Stela Turo (the stop nearest the west end of the
+  city's south side).
+- **Notes:**
+  - Pics `bug-reports/pics/bug-056-levita-station-on-grass.jpg`, `bug-056-map-context.jpg`.
+  - The station model `assets/levita-stations/stacio.glb` (`tools/levita_stations.py`, handoff
+    `docs/levita-stations-handoff.md`) assumes its origin is **"on the street under the middle of the rails"**: its
+    forecourts are only 2.76 × 8 m. Stops where the loop crosses open ground (it was extended round the whole city)
+    get no street under them, so the forecourts land on grass.
+  - Fix idea: at every stop, lay a paved pad (e.g. 20 × 44 m, the station's footprint plus a margin) under the station
+    and a footpath to the nearest pavement. Do it in the world kit where La Levita's stops are placed, or in
+    `pavements::install` (`src/world/pavements/Paving.cpp`) as "pave round each station". Check all nine stops,
+    not just this one.
+  - The viaduct legs' footing pads in the grass between stops are fine. Inside a station plaza they should sit on the paving.
+  - Same family as BUG-051 / BUG-053 (paving stops short and leaves grass showing).
+- **Fix:** At load, a 20 × 44 m paved plaza under each of the nine stops, round the entrances and between the
+  legs, and a 3 m path from the plaza to the nearest paving within 40 m (the two stops in the fields, Suda
+  Okcidento and Suda Oriento, now have one north to the street). (`docs/pavements.md`, "Fills".)
+- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
+  Windows or a phone
+
+### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Verda City's industrial quarter (west of Okcidenta), Verda Transporto's yard: the yard road (z = -84),
+  the depot hall and office (north side), the truck park and containers (south side), the company's diesel lane
+- **Severity:** minor (looks unfinished)
+- **What happens:** Player: "Grass exposed at Verda Trucking. Needs more parking lot fill in." Three spots
+  (TUE 14:57, 15:11, 15:30):
+  1. Truck park: green verges with lamps between the yard road and the truck park's slabs, and gaps between
+     the paved pieces where the rigs park.
+  2. In front of the VERDA TRANSPORTO hall: a grass strip between the pavement and the hall's forecourt/parking.
+  3. The diesel island (pumps under a canopy) stands on bare grass, with grass between it and the road and the
+     pavement. A truck can't reach it over paving.
+- **Expected:** The whole yard is hard standing: asphalt/concrete from the road to the hall, round the diesel lane,
+  and across the truck park, with no grass inside the depot's bounds (`layout::freight_*`). Verges only at the
+  outer edge.
+- **Repro steps:** Verda City → west past Okcidenta along the truckers' road (z = -84) through the VERDA TRANSPORTO gantry.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-053-transporto-truck-park.jpg`, `bug-053-transporto-front.jpg`,
+    `bug-053-transporto-diesel-on-grass.jpg`.
+  - Built by `freight_depot()` in `src/dev/VerdaWorldKit.cpp` (~line 2741): the yard road (`truck_road`) and turning
+    bay, the depot model at (-560, -52), **two `ground/parking_lot_68.glb` pads** (68 × 68 m) at x -524 / -592,
+    z -126, and the diesel island at `layout::depot_diesel` (-612, -72) with no pad under it. Nothing paves north of the
+    road (between it and the hall), east of x -490 or west of x -626.
+  - Fix idea: lay one ground pad (or several `parking_lot_*`/concrete pieces) over the whole
+    `freight_x0..x1 × freight_z0..z1` box (`include/outland/world/VerdaLayout.hpp` ~line 97) under everything, plus a
+    pad under the diesel lane. The pavements pass (`src/world/pavements/Paving.cpp`) then stops at the yard's edge.
+  - **BUG-031** (depot drawn as the old `truck_depot.glb`, collides as the new Transporto hall) is in the same
+    place. Whoever fixes one should check the other, and pave to the new hall's footprint.
+  - The same "grass inside a lot" problem exists in town streets (BUG-051, Roka). A general "pave to the lot edge"
+    pass would help both.
+- **Fix:** At load, `pavements` fills every open cell of the yard's box with paving tiles: round the diesel
+  lane (up to the island's kerb), in front of the hall, along the truck park's verges, and west of and behind the
+  lots. The filling station and the hall are paved up to where they meet the ground, not their bounding boxes.
+  No map change. (`docs/pavements.md`, "Fills"; `outland_pavements_tests`.)
+- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux (software
+  rendering), not on Windows or a phone
+
+### BUG-051 — Roka's industrial streets: bare grass between the pavement and the buildings and lot edges
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Roka (west coast town), the industrial side: the street running south past the brick factory hall
+  (chimney, shipyard crane behind) and the big paved parking lot with white concrete barriers
+- **Severity:** minor (looks unfinished)
+- **What happens:** Player: "Pavement has bare grass showing and needs the sidewalk to extend to the building and
+  parking lot's edge." Beside the kerb there's one 2.5 m row of pavement slabs, then a bare strip of
+  bright grass (1–3 m) before the brick building's own paved apron, and before the parking lot's edge further on.
+  Concrete barriers stand in the grass strip. TUE 12:13 and 12:21.
+- **Expected:** In town, the pavement runs from the kerb right up to the building fronts and the parking lot edge,
+  with no leftover grass strip. Barriers along the lot sit on paving.
+- **Repro steps:** Roka → the industrial streets on the town's south/west side, near the chimney and the crane.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-051-roka-grass-by-building.jpg`, `bug-051-roka-grass-by-lot.jpg`, `bug-051-map-context.jpg`.
+  - Pavements are laid at load by `pavements::install` (`src/world/pavements/Paving.cpp`, docs `docs/pavements.md`):
+    a fixed `strip = 2.5F` along each asphalt street ≥ 6 m. Nothing fills the gap between that strip and a building,
+    a pad or a lot. Fix idea: where the gap to a building/lot/paved pad is under ~6 m, pave it all the way (extra
+    rows of cells out to the obstacle), so the grass strip disappears. Keep garden lawns in residential streets.
+  - Probably the same in other towns' industrial/commercial blocks (Roka is just where it was seen). Related
+    to **BUG-015** (unfinished sidewalks in Verda City).
+  - The barrier props: check whoever places them (Roka's lot in `src/dev/VerdaWorldKit.cpp`) sits them on the paving once extended.
+- **Fix:** Two parts. The pavement now counts works buildings, not only houses, as built up, so it runs on in
+  front of Roka's ironworks (it stopped at z 406). And the gap between the pavement and a lot, an apron or a
+  works building within 6 m is paved, everywhere in town, up to where the building meets the ground (the low
+  wall of the works' gate, not its 1.9 m box). Houses keep their front lawns. The barriers along the lot now
+  stand on paving. (`docs/pavements.md`; `outland_paving_fill_tests`.)
+- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
+  Windows or a phone
+
+### BUG-050 — Mountain road pullouts: the gravel lay-by and the dirt road overlap and flicker
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Sovaĝa Monto's mountain road north of Sovaĝejo: a pullout with a trailer home, parking bays (red
+  cars nosed in), a street light. Likely every pullout along the road.
+- **Severity:** minor (looks broken; drivable)
+- **What happens:** Player: "More flickering road." The grey gravel lay-by runs alongside the brown dirt road and
+  the two strips overlap where the lay-by peels off and rejoins. The overlap flickers (z-fighting), and the lay-by
+  reads as a second road laid over the first rather than a widened shoulder. TUE 11:19.
+- **Expected:** The lay-by reads as one widened gravel shoulder off the road, with clean edges and no flicker.
+- **Repro steps:** From Sovaĝejo drive north up the mountain road. The first pullouts are within a few hundred
+  metres, below the Supra Sovaĝejo fork.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-050-pullout-layby.jpg` and `bug-050-map-context.jpg`.
+  - Built in `sovagejo_mountain()`, `src/dev/VerdaWorldKit.cpp` ("The pullouts' lay-bys"): three gravel pieces
+    `on(-30) → p.at(-18, 9) → p.at(18, 9) → on(30)`, `mtn::layby_width` 6 m. The first and last start **on the
+    dirt road's centre line** (`line.at(p.s ± 30)`), so for their first stretch they lie inside the 6 m dirt road
+    (`mtn::road_width`) at the same height: coplanar → flicker. Layout in `include/outland/world/MountainRoad.hpp`.
+  - Same root as **BUG-049** (Supra Sovaĝejo's lane ends) and **BUG-034** (Fajrejo). One fix for coplanar road
+    surfaces (a draw order or depth offset per road type, or trimming a branch road at its parent's edge) should
+    clear all of them. Worth doing it once, centrally, in the road mesh/draw code.
+  - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
+- **Fix (funny-wozniak):** `world::roads::give_way`: where roads of two kinds meet, the one that ends on the other is
+  cut at its edge. In the dev build's flicker check, fighting surfaces filled 2.05% and 1.96% of two lay-by views before and
+  0.00% and 0.04% after. Test: `outland_road_joins_tests`.
+- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
+
+### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Supra Sovaĝejo (the trailer hamlet on the bench above the sea, north of Sovaĝejo), where Borda vojo
+  (the brown dirt coast road down from Lund's) ends on the hamlet's grey gravel lane, by the Borda vojo sign
+- **Severity:** minor (looks broken; drivable)
+- **What happens:** Player: "This dirt road needs a better connection. There is also flickering where the 2 roads
+  meet." The dirt road comes in across the grass and just stops on the gravel lane at an angle: a flat,
+  squared-off stub with no widening, no rounded corners and no blend into the lane. Where the two road
+  surfaces overlap they z-fight (flicker) as the camera moves. TUE 09:15, rain.
+- **Expected:** A proper T-junction: the dirt road widens and curves into the lane with rounded corners, and one
+  surface wins cleanly where they overlap, with no flicker.
+- **Also at the other end (same day, TUE 10:38):** Player: "Same thing with the other side of this trailer park."
+  Where the hamlet's gravel lane leaves the mountain road (Sovaĝa Monto's dirt road) at the fork, by the
+  "SUPRA SOVAĜEJO" sign, the grey lane ends square on the brown road with a visible flickering patch where they
+  overlap. Pics `bug-reports/pics/bug-049-fork-join.jpg` and `bug-049-fork-map-context.jpg`. That lane is laid in
+  `sovagejo_mountain()` (`src/dev/VerdaWorldKit.cpp`): `{up.fork → up.centre}` with `mtn::lane_width`, starting
+  on the mountain road's centre line (`world::mountain::hamlet().fork`, `include/outland/world/MountainRoad.hpp`).
+- **Repro steps:** Drive north from Sovaĝejo up the mountain road to the Supra Sovaĝejo fork (first join), then along
+  the hamlet's lane to where Borda vojo leaves it, between the last north-side trailer and the lamp by the fire pit
+  (second join).
+- **Notes:**
+  - Pics `bug-reports/pics/bug-049-borda-vojo-join.jpg` and `bug-049-map-context.jpg`.
+  - The join is made in `src/world/Backroads.cpp` (~line 129, `d.end == end_hamlet`): the track's last two
+    bends are `up.at(18, 26)` → `up.at(18, 0)` on the hamlet pad (`world::mountain::hamlet()`), so the dirt
+    road's end runs right onto the lane's centre line and both road meshes lie at the same height there.
+  - Flicker: two coplanar road surfaces. Either stop the dirt road at the lane's edge (`lane_width / 2`)
+    and add a junction piece, or draw one with a small depth offset / higher layer. Same family as **BUG-034**
+    (Fajrejo: dirt road and the shop's paving flicker into each other). A general fix in the road/decal draw
+    order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
+  - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
+  - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
+- **Fix (funny-wozniak):** the same cut as BUG-050, at both ends of the lane. The corners are
+  rounded, here and wherever a dirt or gravel road joins another of the other kind (36 corners: `roads::rounded_corners`,
+  test `outland_road_joins_tests`).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26; waits for the joint merge)
+
+### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** the north-west highlands, the trailer home on the west coast south of Fora Haveno (Ferarbaro,
+  just below the Altverdo line). Highlands site `{Place::Trailer, {-2425, -1290}, ...}`
+- **Severity:** major (a home you can't drive to or use)
+- **What happens:** Player: "This ground needs to be raised to the same level as the road. There is NO way this
+  is usable." The dirt road runs along the top of the slope. The trailer, its porch, woodpile and shed stand on a
+  patch of grass well below it, down a steep green bank, with no driveway down. The trailer's red pickup
+  spawns on the bank itself, nose-down beside the road. TUE 08:03.
+- **Expected:** The trailer's yard level with the road (or a short, drivable driveway down to it), the pickup
+  parked on the level yard, and the bank between them gentle enough to walk and drive.
+- **Repro steps:** From Fora Haveno take the dirt road south down the west coast. The trailer is on the sea
+  side of the road, about two thirds of the way to Ranĉo Montaro's latitude.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-048-trailer-below-road.jpg` and `bug-048-map-context.jpg`.
+  - The site is in `include/outland/world/highlands/Places.inc` (line 6): centre (-2425, -1290), facing
+    (-2410, -1285), flat 11.
+  - **Cause (from the code):** `include/outland/world/highlands/Tracks.hpp` (~line 89–94) sets each pad's
+    level to the **average of the old terrain** in a ring round the site, not the road's level. On a steep coastal
+    slope that average lands well below the road above it. Roads passing near (not ending on the pad,
+    `Join::Pad`) keep their own height, so the cut-and-fill (`~line 222`, flat 11 + blend 16) leaves a steep bank between them.
+  - Fix idea: for a site beside a road, take the pad level from the nearest road point (or clamp it within ~1 m
+    of it). Or give it a short `Join::Pad` spur in `Courses.inc`, so the pad and the road meet level. The
+    other highland sites (cabin, lookouts, the second trailer at (-1214, -2275)) are worth checking for the same
+    gap.
+  - The pickup: `settle()` in `src/world/highlands/Highlands.cpp` (`case Place::Trailer`) parks it at
+    `at(-7, 5)`, which here is on the bank. Fixing the pad level should fix that too.
+  - Changing the pad level changes the terrain hook, so check `maps/verda_world.map` and the world-kit tests.
+- **Resolution:** As the notes said: the pad was levelled to the average of the old slope round it, 39.96 m, while
+  the highland track 13.9 m away runs at 53.12 m, 13.2 m above the yard. In `highlands::plan()`
+  (`include/outland/world/highlands/Tracks.hpp`) a site with a track passing within 6 m of its level ground now stands
+  level with that track (if they differ by more than 1 m), and the tracks are laid again, so any that end on a moved
+  site meet it. The trailer, its pickup (`at(-7, 5)`), woodpile, outhouse and mailbox are placed on the pad at load, so
+  they rise with it; nothing in the map stands there. Of the other sites, none had a track that close and that far off.
+  Test: `outland_highlands_tests` checks every site with a track close by is within 1 m of it (fails without the fix:
+  "13.9 m from its track, 13.2 m below it"). Pic after: `bug-reports/pics/bug-048-after-trailer.png` (the yard level with the road).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
+
+### BUG-047 — Cars sink into paved squares as if the paving were water
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42 CI artifacts), seen on the Windows x64 build
+- **Platform:** Windows (the maintainer is also running the newest APK)
+- **Area:** Fora Haveno (the far north-west harbour town): vehicles on its paved quay/square
+- **Severity:** major
+- **What happens:** A red sedan sits half-sunk in the cobbled paving. In one shot it's level with its wheels
+  and sills below the stones. In the other its nose is buried and it's tilted forward, the rear wheel up
+  on the surface. Player: "It's like the pavement is water for vehicles." The car is floating/settling as
+  if in the sea, not resting on the paving. Seen twice in one session (MON 10:20 and 10:54), once with
+  1 wanted star. The square is beside the road, with a dark green clapboard building with a yellow sign,
+  a lamp post, the sea and a quay railing behind. Coloured terraced shops (La Rigla Kovo, Feraĵvendejo)
+  and a church on the hill are nearby.
+- **Expected:** Cars drive and park on paved squares and quays exactly as on the road.
+- **Repro steps:** Drive (or let a traffic car drive) off the asphalt onto the paved square by the sea and stop.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-047-car-sunk-square-a.jpg` and `-b.jpg` (photos of the Windows screen).
+  - "Like water" points at the vehicle water/buoyancy path: places where the **terrain** under a paved
+    model is at or below sea level (quays, the dredged harbour edges, cut pads) may count as sea for cars,
+    even though a paved model sits on top. Compare how BUG-004 (0d8c6fa) taught vehicles the Strando pier
+    deck: `src/game/vehicles/VehicleSystem.cpp`, `src/world/physics/WorldCollision.cpp` (~line 319, the
+    car-over-water check), `src/world/repairs/Pier.cpp`. A general fix should take the walkable surface
+    (model floor) for vehicle ground and water, not the terrain/sea level alone.
+  - Related: BUG-004 (pier deck), `bug-reports/2026-12-16-bug-session.md` #10 (car stuck at a lot edge),
+    BUG-035 (sinking through the towboat deck).
+  - **Town: Fora Haveno** (confirmed by the maintainer). Its ground is laid out in
+    `include/outland/world/fora_haveno/Town.hpp`: two levels, the quay and its street at `low =
+    sea_level + 3` and the upper town at `high = low + 2.6`, the berth dredged to `sea_level - 7`, the
+    square at `square_half 25, square_z0 34.5`. The town's code is in `src/world/fora_haveno/`. Its quay
+    apron is also listed as paved in `include/outland/world/kabo/Kabo.hpp` (`quay_box`). Check that the
+    car's ground/water sampling sees these raised levels (the terrain hook) and not the berth/sea beneath.
+    BUG-035 (sinking through the towboat deck) is in the same town.
+- **Resolution:** Not the water, as it turned out: nowhere there counts as sea. Cars rested on the **land** under
+  the paving, and Fora Haveno's quay apron and square are paving models laid over it, 0.15 to 0.67 m above the land, so
+  cars sat that deep in them. The game's vehicle surface (Renderer.cpp, `bind_surface`) now takes
+  `WorldCollision::paving`: the floor of any model at least 2.4 m across, not a building or tree, lying within 1.2 m
+  above the land (aprons, squares, quays, paved pads, kerbs), never props, walls or monuments. A roof still wins for a
+  car coming down from the air; the parking garage keeps its own. Parked cars cost nothing (they don't ask for the
+  ground). Test: `outland_vehicle_paving_tests` (parked on, and driven onto, the apron and the square). Pic after:
+  `bug-reports/pics/bug-047-after-apron.png` (the red sedan on the cobbles, wheels on the stones).
+- **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
+
 ### BUG-034 — Fajrejo: the dirt road and the shop's paving flicker into each other where they meet
 - **Reported:** 2026-12-24 (found playing the opening through)
 - **Platform:** all
@@ -642,9 +565,172 @@ commit hash.
 - **Severity:** cosmetic
 - **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
-- **Status:** open
+- **Fix (funny-wozniak):** the "paving" is a 16 m wide gravel road the dirt tracks run onto; the gravel is now cut at the
+  track's edge (`world::roads::give_way`, as BUG-050). The dev build's flicker check marked that edge before, and nothing after.
+- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
 
-## Fixed
+### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** Verda City, just south of downtown near Stela Turo and the south bus stop (the crossroads with the zebra
+  crossings at TUE 16:27)
+- **Severity:** major (design: the capital's look)
+- **What happens:** Player: "We need to replace these buildings." The blocks round the crossroads are plain
+  four-storey boxes: flat brick or tan walls, a pale stone band at each floor, rows of tiny identical windows, one
+  small door, flat roofs with no detail. They read as placeholders next to the newer models elsewhere (the Chicago
+  neighbourhood's walk-ups and three-flats, Kvartalo Verdana's arcaded blocks, the harbour terraces).
+- **Expected:** Proper Verdan city buildings here: shopfronts and awnings at street level, varied heights and
+  facades, real entrances, roof detail, and enterable where others are.
+- **Repro steps:** Verda City → south of downtown, round the crossroads by Stela Turo / the south H stop.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-055-verda-boxy-blocks.jpg` and `bug-055-map-context.jpg`.
+  - I haven't pinned down which pieces these are. Likely the older generic city blocks (from `maps/verda_world.map` or
+    an early city-kit apartment/office block), not the newer `walkup_*` / `three_flat` / `verdan/` models placed in
+    `src/dev/VerdaWorldKit.cpp`. Find them by position in the running game (the dev build's collision audit or
+    asset picker) before replacing.
+  - Good replacements already in the kit: `verdan/` (Kvartalo Verdana's Arkadaj Blokoj and Insulaj Domoj), the
+    Chicago walk-ups, `suda/harbour_row_*` terraces. Or a new downtown set in `tools/generate_city_kit.py`.
+  - Possibly the same buildings as **BUG-054** (Verda City flickers on Windows). The cityfix handoff names a
+    walk-up whose window glass sits 4 cm in front of the brick. New models should put windows *into* the wall
+    (recessed) or ≥ 10 cm proud, not 4 cm, so they never depth-fight.
+- **Fix:** They were five downloaded models, 22 blocks in all: six in Verda City, eight in Roka, four each in Suda Haveno
+  and Espera. All are now our own (`docs/flats.md`, `OUTLAND_FLATS`): shopfronts and awnings on the street, balconies,
+  five different facades and roofs, windows set 22 cm into the wall, and halls to walk through. Lit up after dark.
+  The flats upstairs and the shops can't be entered. Not tried on a phone.
+- **Status:** fixed on `claude/happy-mayer-l7w0db`, not on `main` yet
+
+### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** the road from La Ringo (the ring highway) out to Marŝtono's bridge, south-west of Roka / Sablovalo
+- **Severity:** minor (design / layout; companion to BUG-063)
+- **What happens:** Player: "The road in from La Ringo is a mess. It just needs to be one road. Preferably in the Codex
+  style." Instead of a single road, the way in is several overlapping pieces: an off-slip from the ring's outer
+  carriageway, an on-slip back onto it, a short link road ("aisle") between them like a rest area, then the approach
+  road out across the island to the cliff and the bridge.
+- **Expected:** One road. A single clean junction off La Ringo (built like Codex's junctions: one surface with the
+  approach clipped to the ring, no overlapping strips, kerbs/coping following the bank), then one road straight out to
+  the bridge, which stays as it is. With BUG-063, one line from La Ringo over the bridge into the town's cross street.
+- **Repro steps:** Drive La Ringo's south-west side to the Marŝtono turn-off.
+- **Notes:**
+  - Layout: `include/outland/world/insulo/Insulo.hpp` ~line 41: the baked point lists `off` (7 points), `on` (7), `aisle`
+    and `approach` ("worked out once from the terrain", `docs/coast.md`), laid in `src/world/insulo/Insulo.cpp` ~line 47
+    as `RoadType::Ramp` × 2 + `Asphalt` × 2. The terrain banks for them are in `TerrainHeight.cpp` (Insulo's land function).
+  - "Codex style": `src/engine/junctions/Surface.cpp` / `Bank.cpp` (commit 35dc610, used for the roundabout approaches
+    via `src/engine/render/HighwayRender.cpp`). Approach strips are split against the polygon of the road they meet and
+    emitted once (no flicker, see BUG-054), with continuous coping along the bank. Build the Marŝtono turn-off as one
+    such junction: either a plain T off the ring (if traffic rules allow on La Ringo) or a single slip that becomes the
+    approach, not slip + link + slip.
+  - Keep the road's 7% limit and its ends pinned to the ring and the deck (as the comment says). Check ring traffic
+    and nav (`src/world/roads/RoadGraph.cpp`, the highway network) still join it after the change.
+- **Status:** fixed (2026-12-26). One T-junction on La Ringo and one road straight out to the bridge; both slip roads and
+  the link are gone. The junction is one surface flaring into the ring (`src/engine/junctions/Mouth.cpp`), with the
+  gravel verge cut back to it and a give-way line. Both carriageways turn off there now, so its signs changed too.
+
+### BUG-063 — Marŝtono: drop the big loop round the islet; line the bridge up with the first street
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** Marŝtono, the town islet off the south-west bay: the road from the high bridge into the town
+- **Severity:** minor (design / layout)
+- **What happens:** Player: "The bridge is perfect. The large loop on the island is not. I want the bridge to line up
+  with that first street." On the map, the road comes off the bridge onto the islet's north-east headland, then
+  swings right round a big loop over the islet's north side (most of the way round the town) before it reaches the
+  streets in the middle.
+- **Expected:** Keep the bridge exactly as it is. Off its end the road runs **straight on, in line with the bridge**,
+  into the first town street, so the bridge and that street form one line into the town. No loop.
+- **Repro steps:** Map → zoom on Marŝtono (south-west). Or drive across the bridge from La Ringo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-063-marstono-loop-map.jpg`.
+  - Layout: `include/outland/world/insulo/Insulo.hpp` (~lines 96–135): the bridge lands at `landing_angle = -43°`,
+    `landing = 250` m from the islet's middle. Then `curve()` (a 20 m bend right), `descent()` round the rim
+    (`rim = 262`, from -48° to `descent_to = -159°`), then `street()` (the main street from the descent's foot through
+    the middle to the harbour at 21°). Built in `src/world/insulo/Insulo.cpp`. The terrain cut follows the same
+    functions in `TerrainHeight.cpp`.
+  - **Why the loop exists, and the catch:** the bridge deck is at `deck = sea_level + 45` (the Verdan-law ship clearance)
+    and the town at `town = sea_level + 9`, so the road must lose **36 m**. The loop spreads that over ~500 m (7.3%).
+    Straight from the landing to the islet's middle is only ~250 m (≈14%), too steep.
+  - Ways to keep the bridge and go straight:
+    1. A straight ramp road on the bridge's line, as a stepped viaduct/embankment down from the abutment into the
+       first street, continuing **past** the middle if needed to keep ≤ 8%, with the street grid laid along that line.
+    2. Re-plan the town's streets so its first (main) street *is* the bridge's line (-43° → 137°), with the descent along it.
+    3. Let the last spans before the abutment slope down (the clearance only matters over the channel), so less
+       height is left to lose on the islet. Check this against the "perfect" bridge first.
+  - Check after: the harbour road to the quay (`harbour_angle`), the lighthouse track (`lighthouse_angle`), Mafio /
+    Signage / title-flight / LAN-opening references to Marŝtono (`src/game/...`), and the map file.
+- **Which street (maintainer, same day):** "the short street pointing toward the bridge". That's the **cross
+  street** through the square (`src/world/insulo/Insulo.cpp` ~line 110–115: `cross(±172, …)` along `n`, perpendicular to
+  the main street's direction `d`). Its north-east arm points up toward the headland. The main street runs foot
+  (-159°) → middle → harbour (21°), so the cross street lies at about **-69° / 111°**, while the bridge lands at **-43°**.
+  Make the bridge and that arm one straight line: either swing the town's street plan about the middle by ~26° so the
+  cross street points at -43° (the bridge's line, `landing_angle`), or keep the plan and bring the road off the bridge
+  straight onto the arm's end. Then drop `curve()`/`descent()` and the loop. The 36 m drop (above) still has to be
+  taken on that straight line, on a ramp or viaduct that meets the arm level at the town.
+- **Status:** fixed (2026-12-26). The bridge has not moved. Off it the road runs straight on, on the bridge's line, down
+  the hill into the square, and on toward the lighthouse; the loop is gone. The 36 m drop was too steep for that, so
+  the town's ground is built up by 9 m (18 m above the sea): the hill is 12.9%, and so is the main street down to the
+  quay. The houses up the hill stand on level plots. A car, a pickup and a big rig drive it both ways
+  (`outland_marstono_drive_tests`), and `outland_coast_tests` checks the line, the slopes and every house's ground.
+
+### BUG-060 — Headlights go out when driving uphill
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the player's headlights (also the bus and towboat, which use the same call)
+- **Severity:** minor (with BUG-059 it makes night driving on hills dark)
+- **What happens:** Player: "When I go uphill the headlights go out." On a rising country highway at night, the road
+  ahead of the car is completely dark. No headlight pool at all. TUE 23:38.
+- **Expected:** The headlights light the road ahead on any slope, uphill, downhill and on crests.
+- **Repro steps:** At night, drive up any hill (e.g. the highways out of Verda City). The light ahead vanishes as the
+  road starts to climb.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-060-headlights-uphill.jpg`.
+  - **Cause (from the code):** `draw_headlights()` in `src/world/sky/DayNight.cpp` (~line 195) builds the pool from a
+    **level** forward vector (`{sin a, 0, cos a}`) and places a flat 9 × 4.5 m disc 10 m ahead at **the car's own height
+    + 0.12 m**. Uphill, the road 10–19 m ahead is higher than that, so the disc is under the road surface and the depth
+    test hides it. (Downhill it floats above the road instead.)
+  - Quick fix: sample the ground at the pool's points (`TerrainHeight::sample` / the road surface) and lay the disc on
+    it, or tilt it to the car's pitch. Proper fix: the real headlight spotlights proposed in **BUG-059**, which light the
+    road wherever it is.
+- **Status:** fixed (2026-12-26). The pool of light is laid along the ground ahead of the car, row by row, so it climbs and
+  drops with the road; the same for the buses. The towboat's stays level, on the water. How the light itself looks is BUG-059.
+
+### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** La Verda Basballigo game days, seen at Roka's ballpark (Verda City at Roka, top of the 1st, TUE 13:12–13:15).
+  Applies to every park.
+- **Severity:** major (blocks traffic; looks broken)
+- **What happens:** Player: "Baseball parking needs a fix. In Roka's case they have a complete parking lot right out
+  front that needs to be utilized. If other fields don't have a lot that close then we need to make one."
+  During the game, fans' cars are crammed along the street outside the police station and double-parked or stopped
+  in the traffic lanes, all heading the same way. Meanwhile the ballpark's own big car park out front holds only a
+  handful of cars and the two club buses.
+- **Expected:** Fans drive into the ballpark's car park and fill its bays (overflow to a nearby lot), and the
+  streets stay clear. Every park has a car park close to its gate. Where one is missing, build one.
+- **Repro steps:** Be near Roka's ballpark (or any park) when a game starts. Fans set off ahead of first pitch.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-052-roka-fans-cars-in-street.jpg`, `bug-052-roka-ballpark-lot.jpg`.
+  - **Cause (from the code):** fans' cars use the generic `LifeSimulation::parking()` in
+    `src/game/life/LifeTraffic.cpp` (~line 71). It takes the **nearest road to the park's door** (the gate,
+    `world::ballpark::gate`), tries 11 kerbside slots 6.5 m apart, then a small ring (6–16 m) round the gate. When all
+    are taken it falls back to `spot = road.point`, **the middle of the road**. With hundreds of fans
+    (`world::ballpark::rows * seats_per_row`, Renderer.cpp ~line 12249 "The town turns out"), most cars end up stacked
+    in the street.
+  - Fix idea: give each ballpark a list of car-park bays in its model frame (`include/outland/world/Ballparks.hpp`,
+    next to the bus bays and `gate`; the lot is in `ballpark()` in `tools/generate_city_kit.py`). Add a
+    `PlaceKind::Ballpark` branch in `parking()` that hands out a free bay, then an overflow lot, and never the road
+    point. Also make the final fallback never park on the carriageway for any place.
+  - Check all five parks (`world::ballpark::parks`). Those whose model car park is small, or far from the town's
+    streets (Verda City, Espera, Porto Luma, Suda Haveno), need a bigger lot or an overflow lot built by the world kit
+    (`ballparks()` in `src/dev/VerdaWorldKit.cpp`).
+- **Status:** fixed (2026-12-26). Every park has 48 bays on its own ground, and fans use them first, nearest the
+  gate; when they are full, the nearest free kerb. No parking place is given out in a traffic lane any more, for anywhere on
+  the island. (A car that gets stuck on the way is still left where it stopped, as before.) With the biggest crowd the game sends, 48 cars stood in the lanes at three of the parks before, and none do now
+  (`outland_ballpark_parking_tests`, `outland_ballpark_driving_tests`; docs/ballpark_lots.md).
 
 ### BUG-046 — Windows: the picture flickers
 - **Reported:** 2026-12-26 (the maintainer, playing LAN: "Windows, everything was flickering"; fine on the phone)

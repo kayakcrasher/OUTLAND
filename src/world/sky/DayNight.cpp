@@ -161,7 +161,11 @@ void draw_sky_objects(const SkyState& sky, Vector3 camera) {
     end_additive();
 }
 
-void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds) {
+void glow_begin() { begin_additive(); }
+void glow(Vector3 at, float radius, Color colour, Vector3 camera) { glow_sprite(at, radius, colour, camera); }
+void glow_end() { end_additive(); }
+
+void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds, bool lit_ground) {
     begin_additive();
     for (std::size_t i = 0; i < lights.size(); ++i) {
         const auto& light = lights[i];
@@ -171,34 +175,80 @@ void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Ve
             if (sky.lamps < .01F) continue;
             // Far off only the bulb shows, bigger so it reads: a town glows across the dark.
             if (far > lamp_pool_range * lamp_pool_range) {
+                // (A point, not a blob: just big enough to hold a pixel or two. BUG-061)
+                if (lit_ground) continue;
                 const float d = std::sqrt(far);
-                glow_sprite(light.bulb, 2.6F * d / lamp_pool_range, scale({255, 214, 150, 255}, .8F * sky.lamps), camera);
+                glow_sprite(light.bulb, .45F + .0022F * d, scale({255, 214, 150, 255}, .9F * sky.lamps), camera);
                 continue;
             }
             const Vector3 pool{light.ground.x, light.ground.y + .12F, light.ground.z};
-            glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 196, 120, 255}, .85F * sky.lamps));
-            glow_sprite(light.bulb, .9F, scale({255, 228, 170, 255}, sky.lamps), camera);
-            glow_sprite(light.bulb, 2.6F, scale({255, 190, 110, 255}, .35F * sky.lamps), camera);
+            if (!lit_ground || !on_a_post(light)) glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 196, 120, 255}, .85F * sky.lamps));
+            glow_sprite(light.bulb, lit_ground ? .5F : .9F, scale({255, 228, 170, 255}, sky.lamps), camera);
+            glow_sprite(light.bulb, lit_ground ? 1.8F : 2.6F, scale({255, 190, 110, 255}, (lit_ground ? .28F : .35F) * sky.lamps), camera);
         } else {
             if (far > lamp_pool_range * lamp_pool_range) continue;
             // Fires burn day and night; at night their light carries.
             const float flicker = .82F + .18F * std::sin(time_seconds * 11 + static_cast<float>(i)) * std::sin(time_seconds * 7.3F);
             const float strength = flicker * (.35F + .65F * (1 - sky.daylight));
             const Vector3 pool{light.ground.x, light.ground.y + .1F, light.ground.z};
-            glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 130, 50, 255}, .6F * strength));
+            if (!lit_ground || sky.lamps < .01F) glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 130, 50, 255}, .6F * strength));
             glow_sprite(light.bulb, 1.4F, scale({255, 150, 60, 255}, strength), camera);
         }
     }
     end_additive();
 }
 
-void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky) {
-    if (sky.lamps < .05F) return;
-    begin_additive();
+std::array<HeadlightRow, 9> headlight_pool(Vector3 car, float yaw_degrees, const GroundHeight& ground) {
+    constexpr float lift = .12F, middle = 10, reach = 9, half_width = 4.5F;
     const float a = yaw_degrees * DEG2RAD;
     const Vector3 forward{std::sin(a), 0, std::cos(a)}, side{std::cos(a), 0, -std::sin(a)};
-    const Vector3 pool = Vector3Add(car, Vector3Add(Vector3Scale(forward, 10), {0, .12F, 0}));
-    glow_disc(pool, Vector3Scale(forward, 9), Vector3Scale(side, 4.5F), scale({255, 245, 215, 255}, .5F * sky.lamps));
+    std::array<HeadlightRow, 9> rows{};
+    float from = car.y;   // the ground is followed outward from the car: up the road, not onto what is over it
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const float t = static_cast<float>(i) / 4 - 1, width = half_width * std::sqrt(std::max(0.0F, 1 - t * t));
+        const auto at = [&](float across) {
+            Vector3 p = Vector3Add(car, Vector3Add(Vector3Scale(forward, middle + reach * t), Vector3Scale(side, across)));
+            float y = ground ? ground(p, from) : car.y;
+            // (Over a quay's edge or against a wall it stays level, not hung down or stood up on end.)
+            if (!std::isfinite(y) || std::abs(y - from) > 1.6F) y = from;
+            p.y = y + lift;
+            return p;
+        };
+        auto& row = rows[i];
+        row.middle = at(0);
+        row.left = width > 0 ? at(-width) : row.middle;
+        row.right = width > 0 ? at(width) : row.middle;
+        row.bright = 1 - t * t;
+        from = row.middle.y - lift;
+    }
+    return rows;
+}
+
+void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky, const GroundHeight& ground) {
+    if (sky.lamps < .05F) return;
+    const auto rows = headlight_pool(car, yaw_degrees, ground);
+    const Color colour = scale({255, 245, 215, 255}, .42F * sky.lamps);
+    begin_additive();
+    rlBegin(RL_TRIANGLES);
+    const auto point = [&](Vector3 p, float bright) {
+        const Color c = scale(colour, bright);
+        rlColor4ub(c.r, c.g, c.b, 255); rlVertex3f(p.x, p.y, p.z);
+    };
+    for (std::size_t i = 0; i + 1 < rows.size(); ++i) {
+        const auto& a = rows[i];
+        const auto& b = rows[i + 1];
+        for (const bool left : {true, false}) {
+            // (Two strips a side, brightest down the middle: no crease there.)
+            const Vector3 near = left ? a.left : a.right, far = left ? b.left : b.right;
+            const Vector3 near_half = Vector3Lerp(a.middle, near, .5F), far_half = Vector3Lerp(b.middle, far, .5F);
+            constexpr float half = .72F;
+            point(a.middle, a.bright); point(b.middle, b.bright); point(far_half, b.bright * half);
+            point(a.middle, a.bright); point(far_half, b.bright * half); point(near_half, a.bright * half);
+            point(near_half, a.bright * half); point(far_half, b.bright * half); point(far, 0);
+            point(near_half, a.bright * half); point(far, 0); point(near, 0);
+        }
+    }
+    rlEnd();
     end_additive();
 }
 }

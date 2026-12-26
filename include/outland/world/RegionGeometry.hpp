@@ -3,6 +3,7 @@
 #include "outland/world/Road.hpp"
 #include "outland/world/TreeKinds.hpp"
 #include <raylib.h>
+#include <vector>
 
 // The procedural world's drawing, one piece at a time and at an explicit level of detail, so it can
 // be recorded once into static meshes (engine::GeometryRecorder) instead of rebuilt every frame.
@@ -21,5 +22,6 @@ float road_surface(const Road& road, float x, float z);
 // Segments [begin, end). joints: 1 rounds the start, 2 the end - a disc under the ribbon that fills
 // the notch a bend leaves where this road meets the next one at an angle.
 inline constexpr unsigned road_joint_start = 1, road_joint_end = 2;
-void road(const Road& road, int begin, int end, unsigned joints = 0);
+// over: the roads it gives way to (roads::give_way): it isn't drawn where they are.
+void road(const Road& road, int begin, int end, unsigned joints = 0, const std::vector<Road>* over = nullptr);
 }

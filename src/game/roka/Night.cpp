@@ -3,6 +3,9 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/roka/Park.hpp"
 #include "outland/world/roka/Works.hpp"
+#ifdef OUTLAND_FLATS
+#include "outland/world/flats/Flats.hpp"
+#endif
 #include <raymath.h>
 #include <rlgl.h>
 #include <algorithm>
@@ -265,6 +268,9 @@ NightPlan plan_night(const world::VerdaRegion& region) {
             b.yaw = a.rotation_y;
             b.size = a.size;
             b.flats = a.model_path.find("flat_square_") != std::string::npos;
+#ifdef OUTLAND_FLATS
+            if (world::flats::model(a.model_path)) b.flats = false;   // (ours light their own windows: game::flats)
+#endif
             b.seed = share(static_cast<std::uint32_t>(static_cast<int>(a.position.x * 3) * 7919 + static_cast<int>(a.position.z * 3)));
             const int index = static_cast<int>(plan.buildings.size());
             const auto add = [&](const Fitting& f, float seed) {

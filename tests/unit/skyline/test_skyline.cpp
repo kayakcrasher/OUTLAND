@@ -154,6 +154,9 @@ int main() {
 #ifdef OUTLAND_LUMA_PORT
     shining += 2;       // (Porto Luma's cranes)
 #endif
+#ifdef OUTLAND_FLATS
+    shining += 22;      // (the blocks of flats)
+#endif
     assert(glow.towers() == shining);
     std::printf("%d towers\n", towers);
     assert(towers == 2);

@@ -5,6 +5,10 @@
 #include "outland/game/banka/Bank.hpp"
 #include "outland/game/banka/Glow.hpp"
 #endif
+#ifdef OUTLAND_FLATS
+#include "outland/game/flats/Glow.hpp"
+#include "outland/world/flats/Flats.hpp"
+#endif
 #ifdef OUTLAND_POLICE_HQ
 #include "outland/game/police-hq/Glow.hpp"
 #endif
@@ -112,6 +116,9 @@ void TowerGlow::rebuild(const world::VerdaRegion& region) {
     for (const auto& town : region.settlements()) for (const auto& a : town.assets) {
         if (world::skyline::model(a.model_path)) towers_.push_back({a.position, a.rotation_y, a.size, look("assets/skyline/glass_blue_tower.glb", shine)});
         if (a.model_path == world::tower::model) towers_.push_back({a.position, a.rotation_y, a.size, look(world::tower::model, kristala::shine)});
+#ifdef OUTLAND_FLATS
+        if (const auto* block = world::flats::model(a.model_path)) towers_.push_back({a.position, a.rotation_y, a.size, look(block->c_str(), flats::shine)});
+#endif
 #ifdef OUTLAND_POLICE_HQ
         if (a.model_path == police_hq::building) towers_.push_back({a.position, a.rotation_y, a.size, look(police_hq::building, police_hq::shine)});
 #endif
@@ -164,6 +171,7 @@ void TowerGlow::draw(Vector3 camera, const engine::ViewFrustum& view, const worl
             own.each = s.each;
             own.nearer = s.nearer;
             own.plain = s.plain;
+            own.lit = s.lit;
         }
         if (!own.mesh.vertexCount) continue;
         if (!begun) {
@@ -197,7 +205,7 @@ void TowerGlow::draw(Vector3 camera, const engine::ViewFrustum& view, const worl
         placed = MatrixMultiply(MatrixMultiply(placed, MatrixScale(k, k, k)), MatrixTranslate(camera.x, camera.y, camera.z));
         // Only as many of the windows as are lit at this hour.
         Mesh lit = own.mesh;
-        lit.vertexCount = own.always + own.each * static_cast<int>(static_cast<float>(own.windows) * offices_lit(sky.hour));
+        lit.vertexCount = own.always + own.each * static_cast<int>(static_cast<float>(own.windows) * own.lit(sky.hour));
         lit.triangleCount = lit.vertexCount / 3;
         DrawMesh(lit, own.material, placed);
     }

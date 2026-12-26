@@ -2,6 +2,7 @@
 #include "outland/world/VerdaRegion.hpp"
 #include "outland/world/terrain/TerrainEdits.hpp"
 #include "outland/world/RegionGeometry.hpp"
+#include "outland/world/roads/Joins.hpp"
 #include "outland/world/TreeKinds.hpp"
 #include "outland/world/assets/VerdanArchitecture.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -354,11 +355,18 @@ float road_surface(const Road& road, float x, float z) {
     return b >= a ? y00 + (y01 - y00) * b + (y11 - y01) * a    // (i,k) (i,k+1) (i+1,k+1)
                   : y00 + (y10 - y00) * a + (y11 - y10) * b;   // (i,k) (i+1,k+1) (i+1,k)
 }
-void road(const Road& road, int begin, int end, unsigned joints) {
+void road(const Road& road, int begin, int end, unsigned joints, const std::vector<Road>* over) {
     const int segments = road_segments(road), columns = road_columns(road);
     if (segments == 0) return;
     const Color color = road.type != RoadType::Gravel && road.type != RoadType::Dirt ? Color{76, 80, 77, 255} :
         road.type == RoadType::Gravel ? Color{157, 151, 127, 255} : Color{161, 128, 83, 255};
+    const auto face = [&](Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
+        if (!over) {assets::draw_quad(a, b, c, d, color); return;}
+        for (const auto& part : {std::array{a, b, c}, std::array{a, c, d}})   // (each flat, so its cut edges lie in it)
+            roads::outside(*over, {part[0], part[1], part[2]}, 3, [&](const auto& p, int count) {
+                for (int i = 2; i < count; ++i) DrawTriangle3D(p[0], p[static_cast<std::size_t>(i - 1)], p[static_cast<std::size_t>(i)], color);
+            });
+    };
     const auto edge = [&](int i) {
         std::vector<Vector3> points(static_cast<std::size_t>(columns + 1));
         for (int k = 0; k <= columns; ++k) points[static_cast<std::size_t>(k)] = road_vertex(road, i, k);
@@ -368,7 +376,7 @@ void road(const Road& road, int begin, int end, unsigned joints) {
     auto a = edge(begin);
     for (int i = begin; i < end; ++i) {
         const auto b = edge(i + 1);
-        for (std::size_t k = 0; k < static_cast<std::size_t>(columns); ++k) assets::draw_quad(a[k], a[k + 1], b[k + 1], b[k], color);
+        for (std::size_t k = 0; k < static_cast<std::size_t>(columns); ++k) face(a[k], a[k + 1], b[k + 1], b[k]);
         a = b;
     }
     // Joints: a terrain-following disc a centimetre under the ribbons, so where two roads overlap
@@ -384,12 +392,26 @@ void road(const Road& road, int begin, int end, unsigned joints) {
             return Vector3{x, terrain::TerrainHeight::sample(x, z) + .05F, z};
         };
         const Vector3 middle = at(0, 0);
-        for (int i = 0; i < sides; ++i) DrawTriangle3D(middle, at(1, i + 1), at(1, i), color);   // facing up
+        for (int i = 0; i < sides; ++i) face(middle, at(1, i + 1), at(1, i), at(1, i));   // facing up
         for (int ring = 1; ring < rings; ++ring)
-            for (int i = 0; i < sides; ++i) assets::draw_quad(at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring + 1, i), color);
+            for (int i = 0; i < sides; ++i) face(at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring + 1, i));
     };
     if ((joints & road_joint_start) && begin == 0) disc(road.start);
     if ((joints & road_joint_end) && end == segments) disc(road.end);
+    // Rounded corners where it joins the roads it gives way to, each drawn with the piece of road beside it.
+    if (over) for (const auto& corner : roads::rounded_corners(road, *over)) {
+        const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z;
+        const float t = ((corner.at.x - road.start.x) * dx + (corner.at.z - road.start.z) * dz) / (dx * dx + dz * dz);
+        if (const int i = std::clamp(static_cast<int>(t * static_cast<float>(segments)), 0, segments - 1); i < begin || i >= end) continue;
+        constexpr int steps = 6;
+        const auto ground = [](Vector3 p) { return Vector3{p.x, terrain::TerrainHeight::sample(p.x, p.z) + .06F, p.z}; };
+        const Vector3 at = ground(corner.at);
+        const bool turned = (corner.along_main.x - at.x) * (corner.along_side.z - at.z) - (corner.along_main.z - at.z) * (corner.along_side.x - at.x) > 0;
+        for (int k = 0; k < steps; ++k) {
+            const Vector3 p = ground(roads::on_curve(corner, static_cast<float>(turned ? k + 1 : k) / steps)), q = ground(roads::on_curve(corner, static_cast<float>(turned ? k : k + 1) / steps));
+            face(at, p, q, q);   // facing up
+        }
+    }
 }
 }
 

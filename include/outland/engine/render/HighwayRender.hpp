@@ -19,5 +19,7 @@ void draw_link(const world::Road& road, int begin, int end, const std::vector<wo
 // A drive-in's apron (world::highways::Apron): plain asphalt laid on the land from its lot's front
 // to the road.
 void draw_apron(const world::highways::Apron& apron);
+// Marŝtono's junction on La Ringo (engine/junctions/Mouth), in place of `road`, its road's first piece.
+void draw_mouth(const world::Road& road, int begin, int end);
 
 }

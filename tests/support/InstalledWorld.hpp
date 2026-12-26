@@ -8,6 +8,9 @@
 #ifdef OUTLAND_GARDEN_HOUSES
 #include "outland/world/garden-houses/Houses.hpp"
 #endif
+#ifdef OUTLAND_VERDAN_PORCH
+#include "outland/world/verdan_porch/Porch.hpp"
+#endif
 #ifdef OUTLAND_HOMESTEAD
 #include "outland/world/homestead/Board.hpp"
 #endif
@@ -48,6 +51,9 @@
 #endif
 #ifdef OUTLAND_FISH_YARDS
 #include "outland/world/fish_yards/FishYards.hpp"
+#endif
+#ifdef OUTLAND_BALLPARK_LOTS
+#include "outland/world/ballpark_lots/Lots.hpp"
 #endif
 #ifdef OUTLAND_PAVEMENTS
 #include "outland/world/pavements/Pavements.hpp"
@@ -101,11 +107,17 @@ inline bool load_installed_world(world::VerdaRegion& region, const std::string& 
 #ifdef OUTLAND_FISH_YARDS
     world::fish_yards::install(region);
 #endif
+#ifdef OUTLAND_BALLPARK_LOTS
+    world::ballpark_lots::install(region);
+#endif
 #ifdef OUTLAND_PAVEMENTS
     world::pavements::install(region);
 #endif
 #ifdef OUTLAND_GARDEN_HOUSES
     world::garden_houses::install(region);
+#endif
+#ifdef OUTLAND_VERDAN_PORCH
+    world::verdan_porch::install(region);
 #endif
 #ifdef OUTLAND_STREET_FURNITURE
     world::street_furniture::install(region);

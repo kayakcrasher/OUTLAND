@@ -1,14 +1,20 @@
+#ifdef OUTLAND_MARNAFTO
+#include "outland/game/marnafto/Pump.hpp"
+#endif
+#ifdef OUTLAND_COUNTRY_COTTAGE
+#include "outland/world/country_cottage/Cottage.hpp"
+#endif
 #ifdef OUTLAND_WORKSHOP
 #include "outland/game/workshop/Shop.hpp"
 #endif
 #ifdef OUTLAND_LUMA_PORT
 #include "outland/game/luma-port/Terminal.hpp"
 #endif
-#ifdef OUTLAND_TRANSPORTO
-#include "outland/game/transporto/Depot.hpp"
 #ifdef OUTLAND_FENCES
 #include "outland/world/fences/Fences.hpp"
 #endif
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
 #endif
 #include "outland/world/physics/MeshCollision.hpp"
 #ifdef OUTLAND_BANKA
@@ -26,6 +32,9 @@
 #endif
 #ifdef OUTLAND_SKYLINE
 #include "outland/world/skyline/Towers.hpp"
+#endif
+#ifdef OUTLAND_FLATS
+#include "outland/world/flats/Flats.hpp"
 #endif
 #include <memory>
 #include <unordered_map>
@@ -505,6 +514,18 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_COUNTRY_COTTAGE
+    if (world::country_cottage::replaces(model_path)) {
+        static const std::string cottage = world::country_cottage::model;
+        return get(cottage);
+    }
+#endif
+#ifdef OUTLAND_MARNAFTO
+    if (model_path == world::motor::gas_model) {
+        static const std::string station = game::marnafto::model;
+        return get(station);
+    }
+#endif
 #ifdef OUTLAND_LEVITA_STATIONS
     if (model_path == "assets/verda/city/north/l_station.glb") {
         static const std::string station = "assets/levita-stations/stacio.glb";
@@ -530,6 +551,9 @@ const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
 #endif
 #ifdef OUTLAND_FENCES
     if (const auto* fence = fences::model(model_path)) return get(*fence);
+#endif
+#ifdef OUTLAND_FLATS
+    if (const auto* block = flats::model(model_path)) return get(*block);
 #endif
 #ifdef OUTLAND_SKYLINE
     if (const auto* tower = skyline::model(model_path)) return get(*tower);

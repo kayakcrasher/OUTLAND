@@ -1,3 +1,6 @@
+#ifdef OUTLAND_FLATS
+#include "outland/world/flats/Flats.hpp"
+#endif
 #include "outland/creator/CreatorMapIO.hpp"
 #include "outland/game/culture/Signage.hpp"
 #include "outland/game/life/LifePopulation.hpp"
@@ -271,7 +274,12 @@ int main() {
         int flats = 0, upstairs = 0, up_late = 0;
         for (std::size_t i = 0; i < plan.buildings.size(); ++i) {
             const auto& b = plan.buildings[i];
+#ifdef OUTLAND_FLATS
+            assert(!b.flats);   // (our own blocks light their windows themselves: game::flats)
+            flats += world::flats::model(b.model) != nullptr;
+#else
             flats += b.flats;
+#endif
             const float a = b.yaw * DEG2RAD;
             const Vector3 eye{b.at.x - 40 * std::sin(a), b.at.y + 2, b.at.z - 40 * std::cos(a)};   // before its front
             std::array<int, lamps_each> chosen{};

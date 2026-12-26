@@ -275,6 +275,7 @@ add_library(
     src/world/navigation/NavGrid.cpp
     src/world/roads/RoadGraph.cpp
     src/world/roads/HighwayNetwork.cpp
+    src/world/roads/Joins.cpp
     src/world/roads/Signals.cpp
     src/engine/render/HighwayRender.cpp
     src/engine/render/SignalRender.cpp
@@ -285,6 +286,8 @@ add_library(
     src/game/lan/LanPlay.cpp
     src/game/lan/SquadRevive.cpp
     src/world/sky/DayNight.cpp
+    src/world/night/Lights.cpp
+    src/engine/render/NightLight.cpp
     src/world/street_furniture/Furniture.cpp
     src/world/assets/VerdanArchitecture.cpp
     src/world/assets/VerdanProps.cpp
@@ -769,7 +772,7 @@ endif()
 option(OUTLAND_JUNCTIONS "Continuous roundabout surfaces and retaining walls" ON)
 if(OUTLAND_JUNCTIONS)
     set_property(SOURCE src/engine/render/HighwayRender.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_JUNCTIONS=1)
-    target_sources(outland_render PRIVATE src/engine/junctions/Bank.cpp src/engine/junctions/Surface.cpp)
+    target_sources(outland_render PRIVATE src/engine/junctions/Bank.cpp src/engine/junctions/Surface.cpp src/engine/junctions/Mouth.cpp)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_junctions_tests tests/unit/junctions/test_junctions.cpp)
         target_link_libraries(outland_junctions_tests PRIVATE outland_render)
@@ -897,6 +900,38 @@ if(OUTLAND_CROPS)
     endif()
 endif()
 
+# The ballparks' car parks: bays for the crowd at all five parks, and the way in and out of them
+# (docs/ballpark_lots.md). Off: the parks' own small lots, and the fans on the kerbs near by.
+option(OUTLAND_BALLPARK_LOTS "Car parks for the crowd at the ballparks" ON)
+if(OUTLAND_BALLPARK_LOTS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/life/LifeTraffic.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_BALLPARK_LOTS=1)
+    target_sources(outland_render PRIVATE src/world/ballpark_lots/Lots.cpp)
+endif()
+
+# Our own blocks of flats, with shopfronts and halls, in place of the downloaded boxes in Verda City,
+# Roka, Suda Haveno and Espera (docs/flats.md, BUG-055). Off: the old boxes. (Their windows light up
+# with OUTLAND_SKYLINE.)
+option(OUTLAND_FLATS "Verdan blocks of flats in place of the plain boxes" ON)
+if(OUTLAND_FLATS)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/world/physics/MeshCollision.cpp src/game/skyline/Glow.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FLATS=1)
+    if(OUTLAND_SKYLINE)
+        set_property(SOURCE src/game/roka/Night.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FLATS=1)
+        if(TARGET outland_skyline_tests)
+            target_compile_definitions(outland_skyline_tests PRIVATE OUTLAND_FLATS=1)
+        endif()
+        target_sources(outland_render PRIVATE src/game/flats/Glow.cpp)
+        if(OUTLAND_BUILD_TESTS)
+            add_executable(outland_flats_tests tests/unit/flats/test_flats.cpp)
+            target_include_directories(outland_flats_tests PRIVATE tests/support)
+            target_link_libraries(outland_flats_tests PRIVATE outland_render)
+            target_compile_options(outland_flats_tests PRIVATE -UNDEBUG)
+            add_test(NAME outland_flats_tests COMMAND outland_flats_tests)
+            set_tests_properties(outland_flats_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        endif()
+    endif()
+endif()
+
 # Pavements and street lamps.
 option(OUTLAND_PAVEMENTS "Whole town pavements, and street lamps that light the street" ON)
 if(OUTLAND_PAVEMENTS)
@@ -908,6 +943,13 @@ if(OUTLAND_PAVEMENTS)
         target_compile_options(outland_pavements_tests PRIVATE -UNDEBUG)
         add_test(NAME outland_pavements_tests COMMAND outland_pavements_tests)
         set_tests_properties(outland_pavements_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        # The fills on the whole installed island (BUG-051/053/056): every world pass, as the game loads it.
+        add_executable(outland_paving_fill_tests tests/unit/pavements/test_fills_installed.cpp)
+        target_link_libraries(outland_paving_fill_tests PRIVATE outland_render)
+        target_compile_options(outland_paving_fill_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_paving_fill_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_include_directories(outland_paving_fill_tests PRIVATE tests)
+        add_test(NAME outland_paving_fill_tests COMMAND outland_paving_fill_tests)
     endif()
 endif()
 
@@ -925,6 +967,23 @@ if(OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# Marnafto forecourts, pump choices and convenience shops
+option(OUTLAND_MARNAFTO "Marnafto forecourts, pump choices and convenience shops" ON)
+if(OUTLAND_MARNAFTO)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp src/world/MotorTrade.cpp src/engine/render/Renderer.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_MARNAFTO=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_marnafto_tests tests/unit/marnafto/test_marnafto.cpp)
+        target_link_libraries(outland_marnafto_tests PRIVATE outland_render)
+        if(OUTLAND_COUNTERS)
+            target_compile_definitions(outland_marnafto_tests PRIVATE OUTLAND_MARNAFTO_COUNTER_TEST=1)
+        endif()
+        target_compile_options(outland_marnafto_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_marnafto_tests COMMAND outland_marnafto_tests)
+        set_tests_properties(outland_marnafto_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Fora Haveno, the harbour town at the far end of the highlands, and its dirt road (docs/fora-haveno.md).
 option(OUTLAND_FORA_HAVENO "The far harbour town in the north-west highlands" ON)
 if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
@@ -937,6 +996,27 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
         target_compile_options(outland_fora_haveno_tests PRIVATE -UNDEBUG)
         add_test(NAME outland_fora_haveno_tests COMMAND outland_fora_haveno_tests)
         set_tests_properties(outland_fora_haveno_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# Every country cabin (farmhouses, log cabins) as the Fora Haveno cottage, island-wide (the maintainer, 2026-12-26).
+option(OUTLAND_COUNTRY_COTTAGE "All country cabins as the Fora Haveno cottage" ON)
+if(OUTLAND_COUNTRY_COTTAGE)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COUNTRY_COTTAGE=1)
+endif()
+
+# The skipper's loan cottage in Fora Haveno
+option(OUTLAND_FORA_COTTAGE "The skipper's loan cottage in Fora Haveno" ON)
+if(OUTLAND_FORA_COTTAGE AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/world/fora_haveno/ForaHaveno.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FORA_COTTAGE=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_cottage_tests tests/unit/fora-cottage/test_fora_cottage.cpp)
+        target_link_libraries(outland_fora_cottage_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_cottage_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_fora_cottage_tests COMMAND outland_fora_cottage_tests)
+        set_tests_properties(outland_fora_cottage_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 
@@ -981,6 +1061,9 @@ if(OUTLAND_ROKA)
             endif()
             add_executable(${name} tests/unit/roka/test_${topic}.cpp)
             target_link_libraries(${name} PRIVATE outland_render)
+            if(OUTLAND_FLATS AND OUTLAND_SKYLINE)
+                target_compile_definitions(${name} PRIVATE OUTLAND_FLATS=1)
+            endif()
             target_compile_options(${name} PRIVATE -UNDEBUG)
             add_test(NAME ${name} COMMAND ${name})
             set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
@@ -1000,6 +1083,14 @@ if(OUTLAND_SIDEWALKS)
         add_test(NAME outland_sidewalks_tests COMMAND outland_sidewalks_tests)
         set_tests_properties(outland_sidewalks_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
+endif()
+
+# BUG-058: a back porch behind every Verdan island house (docs: include/outland/world/verdan_porch/Porch.hpp,
+# tools/verdan_porch.py), laid at load.
+option(OUTLAND_VERDAN_PORCH "Back porches on the Verdan island houses" ON)
+if(OUTLAND_VERDAN_PORCH)
+    target_sources(outland_render PRIVATE src/world/verdan_porch/Porch.cpp)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_VERDAN_PORCH=1)
 endif()
 
 # OUTLAND's own fences in place of the downloaded chain-link, metal, picket and low wooden fences: one draw
@@ -1049,7 +1140,7 @@ option(OUTLAND_COAST "A natural coastline round the south of the island" ON)
 if(OUTLAND_COAST)
     target_sources(outland_render PRIVATE src/world/kabo/Kabo.cpp src/world/insulo/Insulo.cpp)
     set_property(SOURCE src/world/terrain/TerrainHeight.cpp src/engine/render/Renderer.cpp src/engine/render/StaticWorld.cpp
-        src/world/physics/WorldCollision.cpp src/game/vehicles/VehicleSystem.cpp src/game/culture/Signage.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COAST=1)
+        src/world/physics/WorldCollision.cpp src/game/vehicles/VehicleSystem.cpp src/game/culture/Signage.cpp src/engine/render/HighwayRender.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_COAST=1)
     if(OUTLAND_BUILD_TESTS)
         add_executable(outland_coast_tests tests/unit/coast/test_coast.cpp)
         target_link_libraries(outland_coast_tests PRIVATE outland_render)
@@ -1412,6 +1503,7 @@ if(OUTLAND_BUILD_TESTS)
     add_executable(outland_environment_tests
         tests/integration/world/test_verda_environment.cpp
         src/world/VerdaRegion.cpp
+        src/world/roads/Joins.cpp
         src/world/assets/VerdanArchitecture.cpp
         src/world/foliage/FoliageSystem.cpp
         src/world/physics/WorldCollision.cpp
@@ -1673,6 +1765,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_definitions(outland_day_night_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_day_night_tests COMMAND outland_day_night_tests)
 
+    # Lamps, headlights and far-off towns at night (docs/day-night-lighting.md).
+    add_executable(outland_night_tests tests/unit/night/test_night.cpp)
+    target_link_libraries(outland_night_tests PRIVATE outland_render)
+    target_compile_options(outland_night_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_night_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_night_tests COMMAND outland_night_tests)
+
     add_executable(outland_justice_tests tests/integration/law/test_justice.cpp)
     target_link_libraries(outland_justice_tests PRIVATE outland_render)
     target_compile_options(outland_justice_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -1715,6 +1814,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_world_guard_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_world_guard_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_world_guard_tests COMMAND outland_world_guard_tests)
+    # Where a ball game's crowd parks, at each of the five parks (BUG-052).
+    add_executable(outland_ballpark_parking_tests tests/integration/sports/test_ballpark_parking.cpp)
+    target_link_libraries(outland_ballpark_parking_tests PRIVATE outland_render)
+    target_compile_options(outland_ballpark_parking_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_ballpark_parking_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_ballpark_parking_tests COMMAND outland_ballpark_parking_tests)
+    add_test(NAME outland_ballpark_driving_tests COMMAND outland_ballpark_parking_tests drive)
     # Every shop's worker, stood clear and reached on foot from the street (BUG-009).
     if(OUTLAND_COUNTERS)
         add_executable(outland_shop_counters_tests tests/integration/world/test_shop_counters.cpp)
@@ -1724,11 +1830,12 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_shop_counters_tests COMMAND outland_shop_counters_tests)
     endif()
     set(OUTLAND_WORLD_PASSES HOMESTEAD SIDEWALKS GRADE QUAY DRIVEWAYS BANKA ROKA HIGHLANDS FORA_HAVENO COAST CROPS
-        LONE_FARM FISH_YARDS PAVEMENTS GARDEN_HOUSES STREET_FURNITURE)
+        LONE_FARM FISH_YARDS BALLPARK_LOTS PAVEMENTS GARDEN_HOUSES VERDAN_PORCH STREET_FURNITURE)
     foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
         if(OUTLAND_${pass})
             target_compile_definitions(outland_road_audit_tests PRIVATE OUTLAND_${pass}=1)
             target_compile_definitions(outland_world_guard_tests PRIVATE OUTLAND_${pass}=1)
+            target_compile_definitions(outland_ballpark_parking_tests PRIVATE OUTLAND_${pass}=1)
             if(TARGET outland_garden_orienta_tests)
                 target_compile_definitions(outland_garden_orienta_tests PRIVATE OUTLAND_${pass}=1)
             endif()
@@ -1737,6 +1844,9 @@ if(OUTLAND_BUILD_TESTS)
             endif()
             if(TARGET outland_fish_yards_tests)
                 target_compile_definitions(outland_fish_yards_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+            if(TARGET outland_paving_fill_tests)
+                target_compile_definitions(outland_paving_fill_tests PRIVATE OUTLAND_${pass}=1)
             endif()
         endif()
     endforeach()
@@ -1754,6 +1864,65 @@ if(OUTLAND_BUILD_TESTS)
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
     endif()
+    # Every country cabin is the cottage, with room for it.
+    if(OUTLAND_COUNTRY_COTTAGE)
+        add_executable(outland_country_cottage_tests tests/unit/country_cottage/test_country_cottage.cpp)
+        target_link_libraries(outland_country_cottage_tests PRIVATE outland_render)
+        target_compile_options(outland_country_cottage_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_country_cottage_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_include_directories(outland_country_cottage_tests PRIVATE tests)
+        foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+            if(OUTLAND_${pass})
+                target_compile_definitions(outland_country_cottage_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+        endforeach()
+        add_test(NAME outland_country_cottage_tests COMMAND outland_country_cottage_tests)
+    endif()
+    # BUG-058: out of every Verdan island house's back door onto its porch and down to the garden.
+    if(OUTLAND_VERDAN_PORCH)
+        add_executable(outland_verdan_porch_tests tests/unit/verdan_porch/test_porch.cpp)
+        target_link_libraries(outland_verdan_porch_tests PRIVATE outland_render)
+        target_compile_options(outland_verdan_porch_tests PRIVATE -UNDEBUG)
+        target_compile_definitions(outland_verdan_porch_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_include_directories(outland_verdan_porch_tests PRIVATE tests)
+        foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+            if(OUTLAND_${pass})
+                target_compile_definitions(outland_verdan_porch_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+        endforeach()
+        add_test(NAME outland_verdan_porch_tests COMMAND outland_verdan_porch_tests)
+    endif()
+    # BUG-057: no cliff in the land where La Levita's corridor levelling meets the hills.
+    add_executable(outland_terrain_seams_tests tests/unit/terrain_seams/test_corridor_seams.cpp)
+    target_link_libraries(outland_terrain_seams_tests PRIVATE outland_render)
+    target_compile_options(outland_terrain_seams_tests PRIVATE -UNDEBUG)
+    add_test(NAME outland_terrain_seams_tests COMMAND outland_terrain_seams_tests)
+    # BUG-047: cars ride on paving laid over the land (WorldCollision::paving), not the land beneath it.
+    add_executable(outland_vehicle_paving_tests tests/unit/vehicle_paving/test_paving.cpp)
+    target_link_libraries(outland_vehicle_paving_tests PRIVATE outland_render)
+    target_compile_options(outland_vehicle_paving_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_vehicle_paving_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_include_directories(outland_vehicle_paving_tests PRIVATE tests)
+    foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+        if(OUTLAND_${pass})
+            target_compile_definitions(outland_vehicle_paving_tests PRIVATE OUTLAND_${pass}=1)
+        endif()
+    endforeach()
+    add_test(NAME outland_vehicle_paving_tests COMMAND outland_vehicle_paving_tests)
+    # LAN stage 2, step 1 (docs/lan-npcs.md): the islanders' days are the same in every game. Runs with or
+    # without OUTLAND_LAN_ONLINE: it tests game::life only.
+    add_executable(outland_lan_npcs_tests tests/unit/lan_npcs/test_shared_schedules.cpp)
+    target_link_libraries(outland_lan_npcs_tests PRIVATE outland_render)
+    target_compile_options(outland_lan_npcs_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_lan_npcs_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_include_directories(outland_lan_npcs_tests PRIVATE tests)
+    foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+        if(OUTLAND_${pass})
+            target_compile_definitions(outland_lan_npcs_tests PRIVATE OUTLAND_${pass}=1)
+        endif()
+    endforeach()
+    add_test(NAME outland_lan_npcs_tests COMMAND outland_lan_npcs_tests)
+    set_tests_properties(outland_lan_npcs_tests PROPERTIES TIMEOUT 900)
     # LAN online under load (funny-allen): twelve players, real time, through discovery.
     if(OUTLAND_LAN_ONLINE)
         add_executable(outland_lan_load_tests tests/integration/net/test_lan_load.cpp)
@@ -1797,6 +1966,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_road_surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_road_surface_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_road_surface_tests COMMAND outland_road_surface_tests)
+
+    # Where roads of two kinds meet, one gives way (BUG-034, 049, 050).
+    add_executable(outland_road_joins_tests tests/unit/road_joins/test_road_joins.cpp)
+    target_link_libraries(outland_road_joins_tests PRIVATE outland_render)
+    target_compile_options(outland_road_joins_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_road_joins_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_road_joins_tests COMMAND outland_road_joins_tests)
     add_executable(outland_emergency_services_tests tests/integration/services/test_emergency_services.cpp)
     target_link_libraries(outland_emergency_services_tests PRIVATE outland_render)
     target_compile_options(outland_emergency_services_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

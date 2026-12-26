@@ -97,7 +97,7 @@ Report install(VerdaRegion& region) {
     }
     for (const float x : {1480.0F, 1612.0F}) {
         const Lot l = lot_top(x);
-        b.put(country + "woodpile.glb", x, l.z - 7, 0, l.y);
+        b.put(country + "woodpile.glb", x + 3, l.z - 7, 0, l.y);   // (east of the back door's porch: BUG-058)
     }
 
     // The quay: the fish market, the pub and a row of fishers' homes along its back, the boat shed at

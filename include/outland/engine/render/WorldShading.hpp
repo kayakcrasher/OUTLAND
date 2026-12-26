@@ -39,6 +39,8 @@ void shade_surface(Material& material);
 // from ten metres off and grass shows through the asphalt. Desktop GL only (the phones' and the
 // browser's GLES 3 targets are sized already); returns the bits the target ends up with (0: unknown).
 int deepen_depth(RenderTexture2D& target);
+// The same for a depth *texture* just made by rlLoadTextureDepth (phones and browsers size theirs already).
+void deepen_depth_texture(unsigned id, int width, int height);
 // The finished scene onto the screen: an FXAA pass smooths the jagged edges (no multisampling -
 // the world is drawn into a scaled render target), and a touch of sharpening offsets the stretch
 // when the scene is drawn below the screen's resolution. Around the one DrawTexturePro of the scene.

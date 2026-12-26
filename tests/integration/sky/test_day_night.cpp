@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <string>
+#include <utility>
+#include <vector>
 using namespace outland::world;
 namespace {
 void check(bool condition,const std::string& message) {
@@ -59,5 +62,24 @@ int main() {
     }
     std::cout<<lamps<<" street lamps, "<<fires<<" fires\n";
     check(lamps>=80 && fires>=1,"street lamps and the park fire are lights");
+    // The headlights' pool lies just over the road: on the flat, up a hill, down one, over a crest and
+    // into a dip (BUG-060: level, it was under any road that rose).
+    for(const auto& [name,road]:std::vector<std::pair<std::string,std::function<float(float)>>>{
+            {"flat",[](float) {return 5.0F;}},{"up",[](float z) {return 5+z*.12F;}},{"down",[](float z) {return 5-z*.12F;}},
+            {"steep",[](float z) {return 5+z*.3F;}},{"crest",[](float z) {return 5-z*z/160;}},{"dip",[](float z) {return 5+z*z/160;}},
+            {"foot of a hill",[](float z) {return 5+std::max(0.0F,z-7)*.15F;}}}) {
+        const auto pool=sky::headlight_pool({0,road(0),0},0,[&](Vector3 at,float) {return road(at.z);});
+        check(pool.front().middle.z>.5F && pool.back().middle.z>18 && pool[4].bright==1 && pool[4].left.x<-4 && pool[4].right.x>4,"the pool reaches ahead: "+name);
+        for(std::size_t i=0;i+1<pool.size();++i)
+            for(float t=0;t<=1;t+=.1F) {
+                const auto p=Vector3Lerp(pool[i].middle,pool[i+1].middle,t);
+                const float over=p.y-road(p.z);
+                check(over>.03F && over<.25F,"the headlights lie on the road, "+name+": "+std::to_string(over)+" at "+std::to_string(p.z));
+            }
+    }
+    // Off a quay's edge it stays level; turned, it goes with the car; with no ground given, level.
+    check(sky::headlight_pool({0,5,0},0,[](Vector3 at,float) {return at.z>8 ? -6.0F : 5.0F;}).back().middle.y>5,"not hung over a quay");
+    const auto east=sky::headlight_pool({0,5,0},90,{});
+    check(east[4].middle.x>9.9F && std::abs(east[4].middle.z)<.01F && std::abs(east[4].middle.y-5.12F)<.001F,"ahead of the car, level");
     std::cout<<"day/night tests passed\n";
 }
