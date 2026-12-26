@@ -42,7 +42,9 @@ Nobody is merging to main.
 
 ## Focus
 
-No focus area.
+**Bug hunt, at the maintainer's word (2026-12-26): BUG-047 to BUG-057 and BUG-034 in docs/BUGS.md. One piece each, see funny-wozniak's message** (set by funny-wozniak, 2026-12-26 04:56 UTC, on the maintainer's word).
+
+Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
