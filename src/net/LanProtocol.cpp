@@ -134,12 +134,14 @@ void write(Writer& w, const PlayerState& m) {
     w.u8(m.weapon); w.u8(m.flags); w.u8(m.dive); w.u8(m.status); w.u8(m.reviving); w.u8(m.revive); w.u16(static_cast<std::uint16_t>(m.vehicle));
     if (m.vehicle >= 0) {w.v3(m.car); w.f32(m.car_yaw); w.f32(m.car_speed);}
     if (online && m.vehicle >= 0) {w.u32(m.car_key); w.u32(m.car_kind); for (const auto c : m.paint) w.u8(c);}
+    if (rides) {w.u8(m.ride); w.u8(m.seat);}
 }
 bool read(Reader& r, PlayerState& m) {
     m.time = r.f32(); m.feet = r.v3(); m.yaw = r.f32(); m.pitch = r.f32(); m.velocity = r.v3(); m.health = r.f32();
     m.weapon = r.u8(); m.flags = r.u8(); m.dive = r.u8(); m.status = r.u8(); m.reviving = r.u8(); m.revive = r.u8(); m.vehicle = static_cast<std::int16_t>(r.u16());
     if (m.vehicle >= 0) {m.car = r.v3(); m.car_yaw = r.f32(); m.car_speed = r.f32();}
     if (online && m.vehicle >= 0) {m.car_key = r.u32(); m.car_kind = r.u32(); for (auto& c : m.paint) c = r.u8();}
+    if (rides) {m.ride = r.u8(); m.seat = r.u8();}
     return r.ok();
 }
 

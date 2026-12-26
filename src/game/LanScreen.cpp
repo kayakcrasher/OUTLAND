@@ -1,6 +1,7 @@
 #include "outland/input/NativeTouch.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/GameMode.hpp"
+#include "outland/game/ModeRules.hpp"
 #include "outland/game/ai/CombatBot.hpp"
 #include "outland/input/PointerEvents.hpp"
 #include <algorithm>
@@ -30,6 +31,9 @@ const char* mode_label(std::uint8_t mode) {
 }
 }
 
+// Only Battle Royale has bots. In Explore the island's own people, police and gangs are company enough.
+bool LanScreen::has_bots(std::uint8_t mode) { return rules_for(static_cast<GameMode>(mode)).combat_bots; }
+
 Rectangle LanScreen::host_button(int w, int h) { return box(240, 200, 420, 58, w, h); }
 Rectangle LanScreen::game_button(int i, int w, int h) { return box(160, 330 + static_cast<float>(i) * 62, 580, 52, w, h); }
 Rectangle LanScreen::back_button(int w, int h) { return box(300, 664, 300, 46, w, h); }
@@ -56,7 +60,7 @@ LanScreen::Action LanScreen::update(int w, int h, const net::LanSession& lan) {
         if (lan.active()) {
             if (!lan.hosting()) continue;
             if (CheckCollisionPointRec(p, mode_button(w, h))) return {Kind::CycleMode, -1};
-            if (CheckCollisionPointRec(p, level_button(w, h))) return {Kind::CycleLevel, -1};
+            if (has_bots(lan.roster().mode) && CheckCollisionPointRec(p, level_button(w, h))) return {Kind::CycleLevel, -1};
             if (CheckCollisionPointRec(p, sides_button(w, h))) return {Kind::CycleSides, -1};
             if (CheckCollisionPointRec(p, start_button(w, h))) return {Kind::Start, -1};
             continue;
@@ -119,12 +123,13 @@ void LanScreen::draw(int w, int h, const net::LanSession& lan, const std::string
         }
         if (lan.hosting()) {
             button(mode_button(w, h), TextFormat("MODE: %s", mode_label(roster.mode)), s);
-            button(level_button(w, h), TextFormat("BOTS: %s", ai::bot_level_name(static_cast<ai::BotLevel>(roster.level))), s);
+            if (has_bots(roster.mode)) button(level_button(w, h), TextFormat("BOTS: %s", ai::bot_level_name(static_cast<ai::BotLevel>(roster.level))), s);
             button(sides_button(w, h), TextFormat("SIDES: %s", net::sides_name(sides)), s);
             button(start_button(w, h), net::online && static_cast<GameMode>(roster.mode) == GameMode::Explore ? "START (OTHERS CAN JOIN ANY TIME)" :
                    roster.players.size() > 1 ? "START THE MATCH" : "START (ALONE FOR NOW)", s, true);
         } else {
-            const std::string waiting = std::string(mode_label(roster.mode)) + " - bots " + ai::bot_level_name(static_cast<ai::BotLevel>(roster.level)) +
+            const std::string waiting = std::string(mode_label(roster.mode)) +
+                                        (has_bots(roster.mode) ? std::string(" - bots ") + ai::bot_level_name(static_cast<ai::BotLevel>(roster.level)) : std::string()) +
                                         " - " + net::sides_name(sides);
             const auto info = box(0, 470, 900, 30, w, h);
             DrawText(waiting.c_str(), w / 2 - MeasureText(waiting.c_str(), small) / 2, static_cast<int>(info.y), small, RAYWHITE);

@@ -26,6 +26,209 @@ commit hash.
 
 ## Open
 
+### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** the road from La Ringo (the ring highway) out to Marŝtono's bridge, south-west of Roka / Sablovalo
+- **Severity:** minor (design / layout; companion to BUG-063)
+- **What happens:** Player: "The road in from La Ringo is a mess. It just needs to be one road. Preferably in the Codex
+  style." Instead of a single road, the way in is several overlapping pieces: an off-slip from the ring's outer
+  carriageway, an on-slip back onto it, a short link road ("aisle") between them like a rest area, then the approach
+  road out across the island to the cliff and the bridge.
+- **Expected:** One road. A single clean junction off La Ringo (built like Codex's junctions: one surface with the
+  approach clipped to the ring, no overlapping strips, kerbs/coping following the bank), then one road straight out to
+  the bridge, which stays as it is. With BUG-063, one line from La Ringo over the bridge into the town's cross street.
+- **Repro steps:** Drive La Ringo's south-west side to the Marŝtono turn-off.
+- **Notes:**
+  - Layout: `include/outland/world/insulo/Insulo.hpp` ~line 41: the baked point lists `off` (7 points), `on` (7), `aisle`
+    and `approach` ("worked out once from the terrain", `docs/coast.md`), laid in `src/world/insulo/Insulo.cpp` ~line 47
+    as `RoadType::Ramp` × 2 + `Asphalt` × 2. The terrain banks for them are in `TerrainHeight.cpp` (Insulo's land function).
+  - "Codex style": `src/engine/junctions/Surface.cpp` / `Bank.cpp` (commit 35dc610, used for the roundabout approaches
+    via `src/engine/render/HighwayRender.cpp`). Approach strips are split against the polygon of the road they meet and
+    emitted once (no flicker, see BUG-054), with continuous coping along the bank. Build the Marŝtono turn-off as one
+    such junction: either a plain T off the ring (if traffic rules allow on La Ringo) or a single slip that becomes the
+    approach, not slip + link + slip.
+  - Keep the road's 7% limit and its ends pinned to the ring and the deck (as the comment says). Check ring traffic
+    and nav (`src/world/roads/RoadGraph.cpp`, the highway network) still join it after the change.
+- **Status:** open
+
+### BUG-063 — Marŝtono: drop the big loop round the islet; line the bridge up with the first street
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** Marŝtono, the town islet off the south-west bay: the road from the high bridge into the town
+- **Severity:** minor (design / layout)
+- **What happens:** Player: "The bridge is perfect. The large loop on the island is not. I want the bridge to line up
+  with that first street." On the map, the road comes off the bridge onto the islet's north-east headland, then
+  swings right round a big loop over the islet's north side (most of the way round the town) before it reaches the
+  streets in the middle.
+- **Expected:** Keep the bridge exactly as it is. Off its end the road runs **straight on, in line with the bridge**,
+  into the first town street, so the bridge and that street form one line into the town. No loop.
+- **Repro steps:** Map → zoom on Marŝtono (south-west). Or drive across the bridge from La Ringo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-063-marstono-loop-map.jpg`.
+  - Layout: `include/outland/world/insulo/Insulo.hpp` (~lines 96–135): the bridge lands at `landing_angle = -43°`,
+    `landing = 250` m from the islet's middle. Then `curve()` (a 20 m bend right), `descent()` round the rim
+    (`rim = 262`, from -48° to `descent_to = -159°`), then `street()` (the main street from the descent's foot through
+    the middle to the harbour at 21°). Built in `src/world/insulo/Insulo.cpp`. The terrain cut follows the same
+    functions in `TerrainHeight.cpp`.
+  - **Why the loop exists, and the catch:** the bridge deck is at `deck = sea_level + 45` (the Verdan-law ship clearance)
+    and the town at `town = sea_level + 9`, so the road must lose **36 m**. The loop spreads that over ~500 m (7.3%).
+    Straight from the landing to the islet's middle is only ~250 m (≈14%), too steep.
+  - Ways to keep the bridge and go straight:
+    1. A straight ramp road on the bridge's line, as a stepped viaduct/embankment down from the abutment into the
+       first street, continuing **past** the middle if needed to keep ≤ 8%, with the street grid laid along that line.
+    2. Re-plan the town's streets so its first (main) street *is* the bridge's line (-43° → 137°), with the descent along it.
+    3. Let the last spans before the abutment slope down (the clearance only matters over the channel), so less
+       height is left to lose on the islet. Check this against the "perfect" bridge first.
+  - Check after: the harbour road to the quay (`harbour_angle`), the lighthouse track (`lighthouse_angle`), Mafio /
+    Signage / title-flight / LAN-opening references to Marŝtono (`src/game/...`), and the map file.
+- **Which street (maintainer, same day):** "the short street pointing toward the bridge". That's the **cross
+  street** through the square (`src/world/insulo/Insulo.cpp` ~line 110–115: `cross(±172, …)` along `n`, perpendicular to
+  the main street's direction `d`). Its north-east arm points up toward the headland. The main street runs foot
+  (-159°) → middle → harbour (21°), so the cross street lies at about **-69° / 111°**, while the bridge lands at **-43°**.
+  Make the bridge and that arm one straight line: either swing the town's street plan about the middle by ~26° so the
+  cross street points at -43° (the bridge's line, `landing_angle`), or keep the plan and bring the road off the bridge
+  straight onto the arm's end. Then drop `curve()`/`descent()` and the loop. The 36 m drop (above) still has to be
+  taken on that straight line, on a ramp or viaduct that meets the arm level at the town.
+- **Status:** open
+
+### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main`, Windows x64
+- **Platform:** all
+- **Area:** HUD, the zone/county name shown when you cross into another zone (Verdkerno, Altverdo, Lumamaro,
+  Marĉfluo, Ferarbaro)
+- **Severity:** minor (UI polish; the banner gets in the way of driving)
+- **What happens:** Player: "When you go to another county let it be smaller and on the right-hand corner briefly."
+  Crossing a zone line puts a large banner across the middle of the screen, about a quarter of the way down: "ZONO
+  <name>" in 34 px over a second line (meaning · character) in 18 px, on a dark box. It stays 4.5 s, right over the road
+  ahead.
+- **Expected:** A small, short notice in the right-hand corner (top right, under the BUILD/MAP/MENU buttons, clear of
+  them and of the phone's touch buttons): the zone name with its colour bar, maybe the meaning in smaller type, shown
+  for about 2–2.5 s with a quick fade.
+- **Repro steps:** Drive across any zone boundary (e.g. out of Verda City along a highway).
+- **Notes:**
+  - Code: `src/engine/render/Renderer.cpp` ~line 16277 ("Entering a zone: its name, what it means..."):
+    `zone_banner = 4.5F`, `big = 34, small = 18`, centred at `screen_width / 2`, `top = screen_height * .27F`.
+  - Change: anchor to the right (`x = screen_width - width - margin`), `top` just below the top-right buttons
+    (`map_button` / menu row; mind `touch_ui` layouts where the GUN/FIRE buttons sit on the right), sizes around 20/13,
+    duration ~2.5 s (keep the fade-in/out, scaled). Keep it hidden while the map is open, as now.
+- **Status:** open
+
+### BUG-061 — Night horizon: distant lights are a row of big blobs; show the real city lights
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the view of a town from out of it (here Verda City from the highway, WED 00:53)
+- **Severity:** minor (design)
+- **What happens:** Player: "We need to improve the lights on the horizon. Is there a way we could use the actual city
+  lights themselves?" On the horizon, the town is a line of large, fuzzy cream blobs, all about the same size whatever
+  their distance, merging into a smeared band. No buildings, windows or shape of the town behind them. The town
+  itself is dark.
+- **Expected:** A town at night looks like a town: many small points of light at their true positions and size
+  (street lamps, lit windows, signs, traffic), getting smaller and denser with distance, with a soft glow in the sky
+  above it. Ideally the town's real lights, the same ones you see up close.
+- **Repro steps:** At night, drive out of any town and look back, or approach Verda City along a highway.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-061-horizon-blobs.jpg`.
+  - **Cause (from the code):** `draw_lights()` in `src/world/sky/DayNight.cpp` (~line 172). Beyond `lamp_pool_range`
+    (240 m) each street lamp is drawn as a single bulb sprite whose size **grows linearly with distance**
+    (`2.6F * d / lamp_pool_range`), so every far lamp covers about the same screen area. Rows of lamps then overlap
+    into blobs. Past `lamp_glow_range` (900 m, `include/outland/world/sky/` ~line 44) nothing is drawn at all, so a town
+    farther than 900 m is simply dark.
+  - Answer to "can we use the actual city lights?": yes, the data exists:
+    1. **Lamps:** `collect_lights` already has every lamp's real position. Draw far lamps as small, constant-*world*-size
+       points (or 1–2 px, with a slight distance fade) instead of growing sprites, and raise the range to the whole island.
+       ~1,300 lamps is cheap as one point-sprite batch.
+    2. **Windows:** give buildings lit windows at night (an emissive window mask in the models or a night texture,
+       randomly on per room and time). Several towers already show yellow windows. Do it for all town buildings and
+       the far LOD models (garden houses' `far_*.glb`, Codex's skyline work).
+    3. **Sky glow:** a faint warm dome over each town (`layout::sites`) seen from far off.
+    4. Traffic head/tail lights (BUG-059) add moving points on the roads.
+  - Pairs with **BUG-059** (lamps and headlights as real lighting).
+- **Status:** open
+
+### BUG-060 — Headlights go out when driving uphill
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the player's headlights (also the bus and towboat, which use the same call)
+- **Severity:** minor (with BUG-059 it makes night driving on hills dark)
+- **What happens:** Player: "When I go uphill the headlights go out." On a rising country highway at night, the road
+  ahead of the car is completely dark. No headlight pool at all. TUE 23:38.
+- **Expected:** The headlights light the road ahead on any slope, uphill, downhill and on crests.
+- **Repro steps:** At night, drive up any hill (e.g. the highways out of Verda City). The light ahead vanishes as the
+  road starts to climb.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-060-headlights-uphill.jpg`.
+  - **Cause (from the code):** `draw_headlights()` in `src/world/sky/DayNight.cpp` (~line 195) builds the pool from a
+    **level** forward vector (`{sin a, 0, cos a}`) and places a flat 9 × 4.5 m disc 10 m ahead at **the car's own height
+    + 0.12 m**. Uphill, the road 10–19 m ahead is higher than that, so the disc is under the road surface and the depth
+    test hides it. (Downhill it floats above the road instead.)
+  - Quick fix: sample the ground at the pool's points (`TerrainHeight::sample` / the road surface) and lay the disc on
+    it, or tilt it to the car's pitch. Proper fix: the real headlight spotlights proposed in **BUG-059**, which light the
+    road wherever it is.
+- **Status:** open
+
+### BUG-059 — Night: street lights and headlights need redoing to look realistic
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** rendering at night: street lamps, car headlights (and tail lights), everywhere. Seen in downtown Verda City
+  outside La Laca Fiŝkaptisto, TUE 22:16
+- **Severity:** major (design: half of every in-game day is night)
+- **What happens:** Player: "Streetlights and headlights need to be redone to be more realistic." The street lamp
+  throws one big flat cream ellipse onto the road and pavement, with a hard edge. The lamp's light doesn't touch the
+  building front, the parked car or the pedestrian beside it, and the pool looks painted on. The player's car shows no
+  beams, no lit road ahead and no glowing lamps on the car itself. Parked and traffic cars have no lights at all.
+- **Expected:** Light that behaves like light. Lamps light what's under and near them (walls, cars, people) with a soft
+  falloff and a visible cone or glare. Headlights throw two beams down the road that light whatever they hit. Every car
+  shows lit head and tail lamps at night, with brake lights.
+- **Repro steps:** Any town after ~20:00; drive or stand under a street light.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-059-night-lights.jpg`.
+  - Current system (`docs/day-night-lighting.md`, `src/world/sky/DayNight.cpp`): the scene is darkened, then light
+    is **added as sprites and flat discs** (`draw_lights()` ~line 164: a `glow_disc` "pool" 0.12 m above the ground under
+    each lamp within `lamp_pool_range` 240 m, plus bulb sprites; `draw_headlights()` ~line 195: one 9 × 4.5 m disc 10 m
+    ahead of the car). Called from `Renderer.cpp` ~line 14655–14706, **only for the player's car, the towboat and
+    buses**, so traffic and parked cars get none.
+  - Fix idea: real per-pixel lighting in the world shader (`src/engine/render/WorldShading.cpp`). Pass the nearest N
+    lamps (position, colour, radius) and the player's two headlight spotlights as uniforms, with distance falloff and a
+    cone for the headlights, so walls, cars and characters are lit. Keep the far "town glow" bulb sprites. Add emissive
+    head/tail lamp quads or materials to every vehicle model at night (brake lights on braking). Mind the phone budget:
+    cap lights per draw, cull by distance.
+  - Night gameplay limits in the same doc ("bots see as far at night") could ride on the same light data.
+- **Status:** open
+
+### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** Kvartalo Verdana (the Verdan quarter inside La Levita's south curves, Verda City): the Insulaj Domoj,
+  white lime-washed houses with green shutters, terracotta roof and a band of green star tiles round the foot
+- **Severity:** minor (design; the back door is awkward to use and looks unfinished)
+- **What happens:** Player: "These models need a back porch." Round the back of the house, the back door
+  stands in the wall with its sill on top of the green star-tile band, about knee height above the lawn. No step, no
+  landing, no porch: it opens onto thin air over the grass. TUE 20:14.
+- **Expected:** Every island house has a back porch: a small tiled or stone terrace/landing at floor level outside
+  the back door, with steps down to the garden (Verdan style to match the front loggia: a low parapet, a pergola or
+  awning, a pot or two). Walking out the back door lands you on it.
+- **Repro steps:** Verda City → Kvartalo Verdana (south, inside La Levita's curves) → walk round the back of any
+  Insula Domo.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-058-insula-domo-back-door.jpg`.
+  - Model: `insula_domo()` in `tools/generate_city_kit.py` (~line 5039). `base = .45`, floor slab on top, so the floor
+    and the back door's sill (`walk_in(..., (1.6, 2.6))`, the back opening) sit ≈ 0.6–0.65 m up. The front gets a loggia
+    "up two steps" (`lz` block ~line 5097). The back gets nothing.
+  - Add a back terrace + steps in `insula_domo()` and regenerate `verdan/insula_domo_*.glb`. Then widen the lot claim
+    in `verdan_piece()` (`src/dev/VerdaWorldKit.cpp` ~line 4860, `half_d`) so nothing is placed on the new porch, and
+    update the enterable-building record (`dev::KitBuilding`) if the back door becomes a way in.
+  - Worth checking the other Verdan model, the Arkadaj Blokoj (`'A'`), and Codex's Orienta garden houses
+    (`tools/garden_houses.py`) for the same raised back door.
+- **Status:** open
+
 ### BUG-057 — Invisible wall in the open field south-west of Verda City
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
@@ -53,6 +256,10 @@ commit hash.
     drawn model. Run it round this spot. Docs/cities.md's earlier invisible-barrier sweep covered the five towns but
     not the countryside between them.
   - Related invisible-barrier bugs: **BUG-016** (La Ringo's off ramp).
+- **Seen again (TUE 18:45, same session):** the player came back and hit it again at the same spot (still 2.6 km
+  from the same waypoint), so it's repeatable and fixed in place. The map's position readout puts it at about
+  **282 m W** of the island's centre, in ZONO Verdkerno, on its south-west edge (the south figure is cut off in the
+  photo). Pics `bug-reports/pics/bug-057-invisible-wall-again.jpg`, `bug-057-map-coords.jpg`.
 - **Status:** open
 
 ### BUG-056 — La Levita: station entrances stand on bare grass where the line crosses open ground
@@ -453,6 +660,33 @@ commit hash.
 - **Status:** open
 
 ## Fixed
+
+### BUG-046 — Windows: the picture flickers
+- **Reported:** 2026-12-26 (the maintainer, playing LAN: "Windows, everything was flickering"; fine on the phone)
+- **Version:** `main` at 52d6d1c
+- **Platform:** Windows (the first cause: every platform)
+- **Severity:** major
+- **What happens:** The whole picture flickers while playing.
+- **Expected:** A steady picture, as on the phone.
+- **Notes:** Two causes found by running the Windows build and comparing its frames. (1) Seen from the air (the menu's
+  flight, the LAN film, the Battle Royale drop), every 128 m whole fields dropped out for a few frames: the far, coarse
+  land was thrown away before its finer land was built (`TerrainWorld::update`). Seen and fixed; test in
+  `test_verda_layout.cpp`. (2) PCs never waited for the monitor (no vsync), unlike phones and browsers, so pictures
+  changed while they were being shown. That one needs a real monitor to see. `OUTLAND_VSYNC=0` turns waiting off. Also:
+  laptops with two graphics chips now ask for the fast one, and the LAN socket no longer stops reading when a player
+  has left (`SIO_UDP_CONNRESET`). If it still flickers, `%APPDATA%\OUTLAND\outland.log` names the graphics card.
+  **Not covered here:** Verda City's overlapping roads (BUG-054), which flicker for another reason and are still open.
+- **Status:** fixed (2026-12-26) as far as it can be seen without that PC; to be confirmed on it
+
+### BUG-045 — Main menu on phones: static in the strips beside the picture
+- **Reported:** 2026-12-26 (seen in the maintainer's screenshot)
+- **Version:** `main` at 52d6d1c
+- **Platform:** Android, screens wider than 16:9
+- **Severity:** minor
+- **What happens:** Black and white static at the left and right edges of the main menu.
+- **Expected:** Black, or the picture.
+- **Notes:** The menu over the flight never cleared the screen itself, only what the picture covered.
+- **Status:** fixed (2026-12-26); to be confirmed on the phone (no phone here)
 
 ### BUG-044 — LAN: a game on another protocol version is invisible in the games list, with no word why
 - **Reported:** 2026-12-25 (Claude, the same audit)

@@ -89,3 +89,7 @@ Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
 **Task:** BUG-052: ball-game fans park in the ballpark's car park, at all five parks
 
 **Files:** src/game/life/LifeTraffic.cpp, LifeSimulation, include/outland/world/Ballparks.hpp, tests
+
+### 2026-12-26 05:55 UTC: result
+
+BUG-052 and BUG-060 fixed on claude/happy-mayer-l7w0db at 49a45121, not on main; waiting for the maintainer's word. 222 of 222 tests, release and options-off builds. 052: 48 bays at each ballpark (world/ballpark_lots, OUTLAND_BALLPARK_LOTS), and parking() never gives out a place in a traffic lane. 060: headlights follow the ground. Also: builds with OUTLAND_TRANSPORTO=OFF failed on main (fences include); fixed.

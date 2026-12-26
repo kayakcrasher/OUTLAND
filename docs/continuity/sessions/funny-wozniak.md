@@ -253,3 +253,15 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Merging my branch to main at the maintainer's word (land holes from the air, vsync on PCs, phone menu static, riding together in LAN), then BUG-054/034/049/050: overlapping road surfaces
 
 **Files:** src/engine/junctions/, src/engine/render/HighwayRender.cpp, src/world/Backroads.cpp (road surfaces only)
+
+### 2026-12-26 05:13 UTC: result
+
+PR 46 merged (d945f694): 213 + 7 tests passed, release start OK, Windows build runs under Wine, ride-off build + 8 tests passed. Not tried on a real PC or phone. Next: BUG-054/034/049/050.
+
+### 2026-12-26 05:26 UTC: result
+
+BUG-049 (flicker) and 050 fixed on the branch, outland_road_joins_tests passes; full suite running. BUG-054 not reproduced. BUG-034 still open.
+
+### 2026-12-26 05:34 UTC: result
+
+BUG-034, 049 (flicker) and 050 fixed on claude/funny-wozniak-q3e1ee: 214 + 7 tests passed. Waiting for the maintainer's word to merge. BUG-054 waits for what they see on the new Windows build.
