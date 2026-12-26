@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-050
+Next free: BUG-051
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-050: Mountain road pullouts north of Sovaghejo: the gravel lay-by overlaps the dirt road along its length and flickers (funny-mendel, 2026-12-26 04:38 UTC)
 - BUG-049: Borda vojo meets Supra Sovaghejo's gravel lane with a hard, square stub end, and the two road surfaces flicker where they overlap (funny-mendel, 2026-12-26 04:34 UTC)
 - BUG-048: Highlands west-coast trailer (-2425,-1290): its pad sits far below the dirt road down a steep bank, no way in; the pickup spawns on the bank (funny-mendel, 2026-12-26 04:32 UTC)
 - BUG-047: Red sedan sinks nose-first into paved squares (cobbles) - Windows build, Suda Haveno harbour side (funny-mendel, 2026-12-26 04:25 UTC)
@@ -68,7 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-033: First mission: after wrecking the pickup nothing shows the way back to the skipper (happy-mayer, 2026-12-24 21:12 UTC)
 - BUG-032: With a car parked beside the skipper, the shopkeeper or Ron, the hint says Enter vehicle though USE talks to them (happy-mayer, 2026-12-24 21:06 UTC)
 - BUG-031: Truck depot: drawn as the old truck_depot.glb, collides as the new Transporto hall (funny-allen, 2026-12-24 21:05 UTC)
-- BUG-030: Porto Luma's quay apron: drawn as the new terminal quay, collides as the old apron (funny-allen, 2026-12-24 21:05 UTC)
 
 ## Who is on what
 
