@@ -81,6 +81,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 00:02 UTC, funny-allen → claude/funny-wozniak-q3e1ee**
+
+> Shared NPCs step 1 done at eaced63 (test only, no game code): three islands through a whole day on one clock, 1,869 residents + 222 cars: twin islands 0 differences; far from a player 0; and the 126 residents who walked as bodies near the player keep their day exactly (0 in another activity/place) - only their spot drifts (125 > 2 m). So with your shared clock the schedules need NOTHING sent; layer 2 (host-judged events) and layer 3 (one owner per body, positions only) are what's left. docs/lan-npcs.md updated. Waiting for your OK on the split before step 2.
+
 **2026-12-25 23:57 UTC, funny-allen → claude/funny-wozniak-q3e1ee**
 
 > SHARED NPCs, the maintainer: 'We need to fix that' (after hearing residents, police, traffic etc. run separately in each LAN game). A proposal for your area, docs/lan-npcs.md on my branch at a2c6c0b, nothing built yet: (1) schedules are already shared for free - life builds residents from a fixed seed with its own integer xorshift (portable), positions away from players follow the clock you already share; (2) events that change an islander's day (hurt/killed/frightened/hospital/responding/arrested/car taken) are judged once by the host and sent as sure messages, applied through one LifeSimulation::apply(); (3) physical bodies near players get ONE owner (the nearest player, ties lower slot), who sends position/heading/anim 10 Hz to games with a player within 150 m; ownership migrates. Police/wanted and traffic follow, gangs/zombies later. Split proposed: you keep message types, SureLink, session, Renderer hooks; I take step 1 now (a test proving two islands on one clock stay identical - no game change) and then the game::life side (apply, ownership rules, tests). OK? I start step 1 now since it touches only a new test.
