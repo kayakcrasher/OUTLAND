@@ -26,6 +26,33 @@ commit hash.
 
 ## Open
 
+### BUG-049 — Borda vojo's join onto Supra Sovaĝejo's lane: a hard stub end, and the two surfaces flicker
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Supra Sovaĝejo (the trailer hamlet on the bench above the sea, north of Sovaĝejo), where Borda vojo
+  (the brown dirt coast road down from Lund's) ends on the hamlet's grey gravel lane, by the Borda vojo sign
+- **Severity:** minor (looks broken; drivable)
+- **What happens:** Player: "This dirt road needs a better connection. There is also flickering where the 2 roads
+  meet." The dirt road comes in across the grass and just stops on the gravel lane at an angle: a flat,
+  squared-off stub with no widening, no rounded corners and no blend into the lane. Where the two road
+  surfaces overlap they z-fight (flicker) as the camera moves. TUE 09:15, rain.
+- **Expected:** A proper T-junction: the dirt road widens and curves into the lane with rounded corners, and one
+  surface wins cleanly where they overlap, with no flicker.
+- **Repro steps:** Drive north from Sovaĝejo up the mountain road to the Supra Sovaĝejo fork, along the hamlet's
+  lane to where Borda vojo leaves it (between the last north-side trailer and the lamp by the fire pit).
+- **Notes:**
+  - Pics `bug-reports/pics/bug-049-borda-vojo-join.jpg` and `bug-049-map-context.jpg`.
+  - The join is made in `src/world/Backroads.cpp` (~line 129, `d.end == end_hamlet`): the track's last two
+    bends are `up.at(18, 26)` → `up.at(18, 0)` on the hamlet pad (`world::mountain::hamlet()`), so the dirt
+    road's end runs right onto the lane's centre line and both road meshes lie at the same height there.
+  - Flicker: two coplanar road surfaces. Either stop the dirt road at the lane's edge (`lane_width / 2`)
+    and add a junction piece, or draw one with a small depth offset / higher layer. Same family as **BUG-034**
+    (Fajrejo: dirt road and the shop's paving flicker into each other). A general fix in the road/decal draw
+    order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
+  - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
+- **Status:** open
+
 ### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
