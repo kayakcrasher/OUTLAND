@@ -465,8 +465,10 @@ commit hash.
     order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
   - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
   - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Fix (funny-wozniak):** the same cut as BUG-050, at both ends of the lane. The corners are still square.
-- **Status:** flicker fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet; the rounded corners are still open
+- **Fix (funny-wozniak):** the same cut as BUG-050, at both ends of the lane. The corners are
+  rounded, here and wherever a dirt or gravel road joins another of the other kind (36 corners: `roads::rounded_corners`,
+  test `outland_road_joins_tests`).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26; waits for the joint merge)
 
 ### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
 - **Reported:** 2026-12-26

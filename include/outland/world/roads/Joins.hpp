@@ -17,6 +17,16 @@ using RoadId = std::pair<std::size_t, std::size_t>;   // settlement, road
 // The roads each road gives way to (those that give way to none aren't in it).
 std::map<RoadId, std::vector<Road>> give_way(const std::vector<Settlement>& towns);
 
+// The corners a track makes with the roads it gives way to, rounded off (BUG-049): each a piece of ground between
+// the two edges, from their meeting point `at` to `along_main` and `along_side`, its open side curving between them.
+struct Corner { Vector3 at{}, along_main{}, along_side{}; };
+std::vector<Corner> rounded_corners(const Road& road, const std::vector<Road>& over);
+// The curve, from along_main (t = 0) to along_side (1).
+inline Vector3 on_curve(const Corner& c, float t) {
+    const float a = (1 - t) * (1 - t), b = 2 * t * (1 - t), d = t * t;
+    return {c.along_main.x * a + c.at.x * b + c.along_side.x * d, 0, c.along_main.z * a + c.at.z * b + c.along_side.z * d};
+}
+
 // The parts of a convex piece of road surface (up to 4 corners) outside every road in `over`, as convex
 // polygons, each part once: emit(points, count).
 template <class Emit>

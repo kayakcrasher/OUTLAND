@@ -398,6 +398,20 @@ void road(const Road& road, int begin, int end, unsigned joints, const std::vect
     };
     if ((joints & road_joint_start) && begin == 0) disc(road.start);
     if ((joints & road_joint_end) && end == segments) disc(road.end);
+    // Rounded corners where it joins the roads it gives way to, each drawn with the piece of road beside it.
+    if (over) for (const auto& corner : roads::rounded_corners(road, *over)) {
+        const float dx = road.end.x - road.start.x, dz = road.end.z - road.start.z;
+        const float t = ((corner.at.x - road.start.x) * dx + (corner.at.z - road.start.z) * dz) / (dx * dx + dz * dz);
+        if (const int i = std::clamp(static_cast<int>(t * static_cast<float>(segments)), 0, segments - 1); i < begin || i >= end) continue;
+        constexpr int steps = 6;
+        const auto ground = [](Vector3 p) { return Vector3{p.x, terrain::TerrainHeight::sample(p.x, p.z) + .06F, p.z}; };
+        const Vector3 at = ground(corner.at);
+        const bool turned = (corner.along_main.x - at.x) * (corner.along_side.z - at.z) - (corner.along_main.z - at.z) * (corner.along_side.x - at.x) > 0;
+        for (int k = 0; k < steps; ++k) {
+            const Vector3 p = ground(roads::on_curve(corner, static_cast<float>(turned ? k + 1 : k) / steps)), q = ground(roads::on_curve(corner, static_cast<float>(turned ? k : k + 1) / steps));
+            face(at, p, q, q);   // facing up
+        }
+    }
 }
 }
 

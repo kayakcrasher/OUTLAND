@@ -32,6 +32,41 @@ bool overlap(const Road& a, const Road& b) {
 }
 }
 
+std::vector<Corner> rounded_corners(const Road& road, const std::vector<Road>& over) {
+    std::vector<Corner> found;
+    // (Unpaved roads only: a town street has its pavement in the corner.)
+    const auto unpaved = [](const Road& r) { return r.type == RoadType::Dirt || r.type == RoadType::Gravel; };
+    if (!unpaved(road)) return found;
+    struct Edge { Vector3 from, way; float length; };
+    const auto edge = [](const Road& r, float side) {
+        const float length = flat(r.start, r.end), x = (r.end.x - r.start.x) / length, z = (r.end.z - r.start.z) / length;
+        return Edge{{r.start.x + z * r.width * .5F * side, 0, r.start.z - x * r.width * .5F * side}, {x, 0, z}, length};
+    };
+    for (const float side : {1.0F, -1.0F}) {
+        const Edge a = edge(road, side);
+        for (std::size_t m = 0; m < over.size(); ++m) for (const float far : {1.0F, -1.0F}) {
+            if (!unpaved(over[m])) continue;
+            const Edge b = edge(over[m], far);
+            const float turn = a.way.x * b.way.z - a.way.z * b.way.x;
+            if (std::abs(turn) < .34F) continue;   // (20 degrees)
+            const float dx = b.from.x - a.from.x, dz = b.from.z - a.from.z;
+            const float s = (dx * b.way.z - dz * b.way.x) / turn, t = (dx * a.way.z - dz * a.way.x) / turn;
+            if (s < 0 || s > a.length || t < 0 || t > b.length) continue;
+            const Vector3 at{a.from.x + a.way.x * s, 0, a.from.z + a.way.z * s};
+            bool covered = false;
+            for (std::size_t k = 0; k < over.size(); ++k) covered = covered || (k != m && on(over[k], at));
+            if (covered) continue;
+            // Off the main road along the track's edge; and along the main road's edge away from the track.
+            const float out = (b.way.z * a.way.x - b.way.x * a.way.z) * far > 0 ? 1.0F : -1.0F;
+            const float off = (a.way.z * b.way.x - a.way.x * b.way.z) * side > 0 ? 1.0F : -1.0F;
+            const float reach = std::min({std::clamp(road.width * .7F, 2.0F, 4.0F), out > 0 ? a.length - s : s, off > 0 ? b.length - t : t});
+            if (reach < .8F) continue;
+            found.push_back({at, {at.x + b.way.x * off * reach, 0, at.z + b.way.z * off * reach}, {at.x + a.way.x * out * reach, 0, at.z + a.way.z * out * reach}});
+        }
+    }
+    return found;
+}
+
 std::map<RoadId, std::vector<Road>> give_way(const std::vector<Settlement>& towns) {
     struct Piece { const Road* road; RoadId id; bool free_start{true}, free_end{true}; };
     std::vector<Piece> pieces;
@@ -79,7 +114,15 @@ std::map<RoadId, std::vector<Road>> give_way(const std::vector<Settlement>& town
     for (const auto& [i, k] : meets) {
         const bool a = ends.contains({root(i), root(k)}), b = ends.contains({root(k), root(i)});
         const bool first = a != b ? a : static_cast<int>(pieces[i].road->type) < static_cast<int>(pieces[k].road->type);
-        result[pieces[first ? i : k].id].push_back(*pieces[first ? k : i].road);
+        // (Where the other road bends there is a wedge between its pieces, filled by a disc of its own a
+        // centimetre lower: reaching a little past the bend keeps this one out of it.)
+        const auto& over = pieces[first ? k : i];
+        Road reaching = *over.road;
+        const float length = flat(reaching.start, reaching.end), more = reaching.width * .15F / length;
+        const float dx = (over.road->end.x - over.road->start.x) * more, dz = (over.road->end.z - over.road->start.z) * more;
+        if (!over.free_start) {reaching.start.x -= dx; reaching.start.z -= dz;}
+        if (!over.free_end) {reaching.end.x += dx; reaching.end.z += dz;}
+        result[pieces[first ? i : k].id].push_back(reaching);
     }
     return result;
 }
