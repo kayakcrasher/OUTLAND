@@ -261,3 +261,7 @@ PR 46 merged (d945f694): 213 + 7 tests passed, release start OK, Windows build r
 ### 2026-12-26 05:26 UTC: result
 
 BUG-049 (flicker) and 050 fixed on the branch, outland_road_joins_tests passes; full suite running. BUG-054 not reproduced. BUG-034 still open.
+
+### 2026-12-26 05:34 UTC: result
+
+BUG-034, 049 (flicker) and 050 fixed on claude/funny-wozniak-q3e1ee: 214 + 7 tests passed. Waiting for the maintainer's word to merge. BUG-054 waits for what they see on the new Windows build.
