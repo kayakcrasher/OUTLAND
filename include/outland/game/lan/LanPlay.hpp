@@ -62,6 +62,13 @@ public:
     // Whoever is at the wheel of this vehicle (nullptr: none of them).
     [[nodiscard]] const Remote* driver_of(std::string_view vehicle) const;
 #endif
+#ifdef OUTLAND_LAN_RIDE
+    // The seats taken in `driver`'s car, a bit each: everyone's, or only of those with a slot below `below`.
+    [[nodiscard]] std::uint32_t taken_seats(std::uint8_t driver, int below = 256) const;
+    [[nodiscard]] const Remote* rider(std::uint8_t driver, int seat) const;
+    // The nearest friend's car with its body within `reach` of `feet` (its driver; nullptr: none).
+    [[nodiscard]] const Remote* car_near(Vector3 feet, float reach, const vehicles::VehicleSystem& cars, const world::VerdaRegion& region) const;
+#endif
 
     [[nodiscard]] static bool is_remote_body(int bot) { return bot >= body_base && bot < body_base + net::max_players; }
     [[nodiscard]] static std::uint8_t slot_of(int bot) { return static_cast<std::uint8_t>(bot - body_base); }

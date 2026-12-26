@@ -283,6 +283,9 @@
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/lan/LanPlay.hpp"
+#ifdef OUTLAND_LAN_RIDE
+#include "outland/game/lan/Ride.hpp"
+#endif
 #ifdef OUTLAND_LAN_ONLINE
 #include "outland/game/lan/OnlineCharacter.hpp"
 #ifdef OUTLAND_LAN_SCENE
@@ -1210,6 +1213,13 @@ void Renderer::run() {
     game::career::Backup backup;     // an officer's radio call: two officers in a squad car
     game::career::Crew player_crew;  // the player's own: up to four gang recruits, or a partner on the force
     bool riding_now=false;           // in the passenger seat while the crew drives
+#ifdef OUTLAND_LAN_RIDE
+    // In a friend's car (LAN): whose (their slot, -1: nobody's), which of its seats, since when; and who rode with us a moment ago.
+    int friend_ride=-1,friend_seat=0;
+    double friend_ride_since=0;
+    std::string friend_car;
+    std::uint32_t my_riders=0;
+#endif
     int bus_ride=-1;                 // the bus the player rides (game::transit::BusLine), -1 on foot
     game::transit::levita::Ride train_ride;   // aboard La Levita (world::north)
 #ifdef OUTLAND_TOWBOAT
@@ -2507,6 +2517,50 @@ void Renderer::run() {
     };
     const auto teammate=[&](std::uint8_t slot){return lan_match && lan_sides!=net::Sides::Free && net::same_side(lan_sides,lan.slot(),slot);};
     const auto teammates_alive=[&]{int n=0;for(const auto& r:lan_play.remotes()) n+=r.known && (r.state.flags&net::StateAlive) && teammate(r.slot);return n;};
+    // The car somebody else is driving the player in: the crew's, or a friend's.
+    const auto ride_vehicle=[&]() -> std::string_view {
+#ifdef OUTLAND_LAN_RIDE
+        if(friend_ride>=0) return friend_car;
+#endif
+        return player_crew.ride_car();
+    };
+#ifdef OUTLAND_LAN_RIDE
+    // A friend's car to get into, if the player stands by one (their driver).
+    const auto friend_near=[&]() -> const game::lan::Remote* {
+        if(!lan_match || !lan.in_match() || friend_ride>=0 || riding_now || vehicles.driver() || bus_ride>=0 || train_ride.riding() || !player_health.alive() || player_health.downed()) return nullptr;
+        return lan_play.car_near({player.position.x,player.position.y-1,player.position.z},2.4F,vehicles,verda_region);
+    };
+    // Out of a friend's car: beside it (off a boat: by its driver if they stepped ashore, else over the side).
+    const auto leave_friend=[&](bool told) {
+        const auto* car=vehicles.asset(verda_region,friend_car);
+        const auto* type=car ? vehicles.definition(*car) : nullptr;
+        const auto* pal=lan_play.find(static_cast<std::uint8_t>(std::max(0,friend_ride)));
+        Vector3 feet{player.position.x,player.position.y-1,player.position.z};
+        if(type && type->boat()) {
+            if(pal && pal->known && (pal->state.flags&net::StateAlive) && !pal->at_wheel && Vector3Distance(pal->shown,car->position)<14) feet=pal->shown;
+            else {
+                const float side=type->width*.5F+.6F;
+                bool ashore=false;
+                for(const float out:{0.0F,.7F,1.4F,2.1F,2.8F}) for(const float way:{1.0F,-1.0F}) {
+                    if(ashore) continue;
+                    Vector3 p=game::vehicles::VehicleSystem::world_point({way*(side+out),0,0},car->position,car->rotation_y,1);
+                    p.y=world::physics::WorldCollision::ground_height({p.x,car->position.y+3.2F,p.z},car->position.y+3.2F,verda_region);
+                    if(std::isfinite(p.y) && p.y>world::layout::sea_level+.1F && !world::physics::WorldCollision::body_blocked(p,p.y,verda_region,.35F)) {feet=p;ashore=true;}
+                }
+                if(!ashore) {
+                    feet=game::vehicles::VehicleSystem::world_point({side,0,0},car->position,car->rotation_y,1);
+                    feet.y=std::max(world::terrain::TerrainHeight::sample(feet.x,feet.z),world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth);
+                }
+            }
+        } else if(car) {
+            feet=car->position;
+            if(!vehicles.step_clear(verda_region,feet)) feet={feet.x,feet.y+2,feet.z};
+        }
+        player.position={feet.x,feet.y+1,feet.z};player.vertical_velocity=0;
+        friend_ride=-1;riding_now=false;vehicle_renderer.reset_camera();
+        interaction_message=told ? "Here we are" : "Out of the car";interaction_remaining=2;
+    };
+#endif
     const auto side_alive=[&]{return teammates_alive()+(player_health.alive() ? 1 : 0);};
     const auto enemies_alive=[&]{int n=0;for(const auto& r:lan_play.remotes()) n+=r.known && (r.state.flags&net::StateAlive) && !teammate(r.slot);return n;};
     int spectate_slot=-1;
@@ -3269,12 +3323,20 @@ void Renderer::run() {
     bool bot_round=false;
     combat_world.bind_vehicles([&](Vector3 start,Vector3 end,bool occupants){return vehicles.trace(verda_region,start,end,occupants);},[&](const game::combat::BulletHit& hit,float amount){
 #ifdef OUTLAND_LAN_ONLINE
-        // A car with another player at the wheel: through the glass it is them who are hit, anywhere else
+        // A car with another player at the wheel: through the glass it is them who are hit (or whoever sits
+        // nearest), anywhere else
         // their car, and both are for their own game to say.
         if(lan_match && hit.target>=0 && static_cast<std::size_t>(hit.target)<vehicles.vehicles().size())
             if(const auto* who=lan_play.driver_of(vehicles.vehicles()[static_cast<std::size_t>(hit.target)].id)) {
                 if(bot_round || teammate(who->slot) || !lan.in_match()) return;
                 const bool glass=hit.kind==game::combat::HitKind::VehicleWindow || hit.kind==game::combat::HitKind::VehicleOccupant;
+#ifdef OUTLAND_LAN_RIDE
+                if(const auto taken=glass ? lan_play.taken_seats(who->slot) : 0U)
+                    if(const auto* asset=vehicles.asset(verda_region,who->car_id)) if(const auto* type=vehicles.definition(*asset))
+                        if(const int seat=game::lan::struck_seat(*type,asset->size.x/type->width,asset->position,asset->rotation_y,hit.position,taken);seat>=0)
+                            if(const auto* rider=lan_play.rider(who->slot,seat)) who=rider;
+                if(teammate(who->slot)) return;
+#endif
                 lan.send(net::Msg::Hit,net::Hit{static_cast<std::int32_t>(lan.slot()),glass ? amount*.8F : amount,
                          {player.position.x,player.position.y-1,player.position.z},
                          static_cast<std::uint8_t>(glass ? static_cast<int>(weapons.selected()) : net::HitCar+std::clamp(hit.zone,0,50))},who->slot);
@@ -4055,6 +4117,9 @@ void Renderer::run() {
                     vehicles.reset_match_fleet(verda_region);
                 }
                 npcs.reset_session();
+#ifdef OUTLAND_LAN_RIDE
+                friend_ride=-1;friend_car.clear();my_riders=0;
+#endif
                 lan_play.clear();lan_state_wait=lan_snapshot_wait=0;lan_last_attacker=-1;lan_death_sent=lan_host_lost=false;
                 squad_revive.reset();was_downed=false;player_health.set_downable(false);
                 loot_session.drop_prefix=lan_match ? "drop_s"+std::to_string(lan.slot())+"_" : std::string{};
@@ -6569,6 +6634,9 @@ void Renderer::run() {
                 if(const char* word=story_prompt(feet)) store_prompt=touch_ui ? std::string("USE - ")+(word+4) : std::string(word);
             int show_lot=-1;
             bool here=store_mannequin>=0 || at_store_counter || nearby_shop || at_table || car_lot_desk(feet)>=0 || car_on_show(feet,show_lot)>=0 || lift_here || train_here || train_ride.riding() ||
+#ifdef OUTLAND_LAN_RIDE
+                friend_ride>=0 || friend_near() ||
+#endif
                 vehicles.nearest(verda_region,feet)>=0 || loot_session.world().nearest(feet,2.8F)>=0 ||
                 (game::rules_for(game_mode).civilian_life && penthouse.inside(feet)) || home_here;
 #ifdef OUTLAND_BANKA
@@ -8324,6 +8392,9 @@ void Renderer::run() {
                 }
             }
         }
+#ifdef OUTLAND_LAN_RIDE
+        bool friend_used=false;
+#endif
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table) {
             Vector3 exit{};
             if(train_ride.riding()) {
@@ -8349,6 +8420,27 @@ void Renderer::run() {
                     bus_line.set_destination(bus_ride,bus.next_stop);
                     interaction_message="Ding! Getting off at the next stop: "+bus_line.stops()[static_cast<std::size_t>(bus.next_stop)].town;
                 }
+#ifdef OUTLAND_LAN_RIDE
+            } else if(friend_ride>=0) {
+                friend_used=true;
+                // USE in a friend's car: out, once it stands (or nearly).
+                const int car=vehicles.find(friend_car);
+                if(GetTime()-friend_ride_since<.75) {}   // (not on a double tap)
+                else if(car>=0 && std::abs(vehicles.vehicles()[static_cast<std::size_t>(car)].speed)>3) {interaction_message="Too fast to get out";interaction_remaining=2;}
+                else leave_friend(false);
+            } else if(const auto* pal=friend_near();pal) {
+                friend_used=true;
+                const auto* car=vehicles.asset(verda_region,pal->car_id);
+                const int seats=game::lan::passenger_seats(*vehicles.definition(*car)).count,seat=game::lan::free_seat(seats,lan_play.taken_seats(pal->slot));
+                if(std::abs(pal->state.car_speed)>4) interaction_message="It's moving";
+                else if(seat<0) interaction_message="No seat left";
+                else {
+                    friend_ride=pal->slot;friend_seat=seat;friend_car=pal->car_id;friend_ride_since=GetTime();
+                    input_system.cancel_controls();vehicle_orbit=vehicle_pitch=0;vehicle_renderer.reset_camera();
+                    interaction_message="Riding with "+pal->name+" - USE to get out";
+                }
+                interaction_remaining=3;
+#endif
             } else if(riding_now) {
                 // USE in the passenger seat: "Pull over here."
                 player_crew.end_ride(br_bots,bot_drivers,vehicles,verda_region);
@@ -8685,7 +8777,11 @@ void Renderer::run() {
             }
             if(controls.next_weapon)loot_session.changed();
             // The penthouse: buy it (anywhere on its floor), or sleep in its bed once it is yours.
+#ifdef OUTLAND_LAN_RIDE
+            bool home_used=friend_used;   // (USE got the player into a friend's car, or out: nothing else is meant)
+#else
             bool home_used=false;
+#endif
             if(game::rules_for(game_mode).civilian_life && penthouse.inside(loot_feet) && !at_stela(loot_feet) && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
                 const bool owned=game::economy::Penthouse::owned(loot_session.economy());
                 if(!was_in_penthouse) {interaction_message=owned ? "Home: the Stela Turo penthouse" : "Stela Turo penthouse - for sale";interaction_remaining=3;}
@@ -9962,6 +10058,28 @@ void Renderer::run() {
                 if(player_health.alive()) {interaction_message="Here we are";interaction_remaining=3;}
             }
         } else if(!player_crew.ride_car().empty()) player_crew.end_ride(br_bots,bot_drivers,vehicles,verda_region);
+#ifdef OUTLAND_LAN_RIDE
+        // Riding with a friend: in our seat of their car, wherever they take it, until either gets out.
+        if(friend_ride>=0) {
+            const auto* pal=lan_match ? lan_play.find(static_cast<std::uint8_t>(friend_ride)) : nullptr;
+            const auto* car=pal && pal->at_wheel ? vehicles.asset(verda_region,pal->car_id) : nullptr;
+            const auto* type=car ? vehicles.definition(*car) : nullptr;
+            const auto slot=static_cast<std::uint8_t>(friend_ride);
+            const int seat=type ? game::lan::keep_seat(friend_seat,game::lan::passenger_seats(*type).count,lan_play.taken_seats(slot,lan.slot()),lan_play.taken_seats(slot)) : -1;
+            if(!player_health.alive()) friend_ride=-1;
+            else if(seat<0 || car->vehicle.destroyed || pal->car_id!=friend_car) leave_friend(true);
+            else {
+                riding_now=true;friend_seat=seat;
+                const Vector3 hips=game::vehicles::VehicleSystem::world_point(game::lan::passenger_seats(*type).at[static_cast<std::size_t>(seat)].at,car->position,car->rotation_y,car->size.x/type->width);
+                player.position={hips.x,car->position.y+1.2F,hips.z};player.vertical_velocity=0;player.grounded=false;swimming=false;
+            }
+        }
+        // Somebody got in with us, or out.
+        if(const auto riders=lan_match && vehicles.driver() ? lan_play.taken_seats(lan.slot()) : 0U;riders!=my_riders) {
+            for(int k=0;k<32;++k) if((riders&~my_riders)&(1U<<k)) if(const auto* who=lan_play.rider(lan.slot(),k)) {interaction_message=who->name+" rides with you";interaction_remaining=3;}
+            my_riders=riders;
+        }
+#endif
         // Aboard La Levita: standing in the car, carried round with it (looking about as you like).
         if(train_ride.riding()) {
             if(player_health.alive()) {
@@ -10033,7 +10151,7 @@ void Renderer::run() {
         }
         if(vehicles.driver())vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world);
         else if(bus_ride>=0) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,bus_line.buses()[static_cast<std::size_t>(bus_ride)].vehicle);
-        else if(riding_now) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,player_crew.ride_car());
+        else if(riding_now) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,ride_vehicle());
 #ifdef OUTLAND_TOWBOAT
         if(towboat.aboard()) {
             // Off her quarter, looking where the player looks.
@@ -10262,7 +10380,7 @@ void Renderer::run() {
         // the back does it - game::career::Crew - and a rig's roof gun is worked from the cab).
         const bool drive_by=false;
         // Riding with the crew, the player shoots out of the passenger window: any gun.
-        const int ride_index=riding_now ? vehicles.find(player_crew.ride_car()) : -1;
+        const int ride_index=riding_now ? vehicles.find(ride_vehicle()) : -1;
         const bool ride_by=ride_index>=0 && weapons.available() && !creator_active;
         if(drive_by || ride_by) {
             const auto* car=drive_by ? vehicles.driver() : &vehicles.vehicles()[static_cast<std::size_t>(ride_index)];
@@ -12674,6 +12792,9 @@ void Renderer::run() {
 #endif
                         }
                     }
+#ifdef OUTLAND_LAN_RIDE
+                    if(friend_ride>=0 && riding_now) {state.ride=static_cast<std::uint8_t>(friend_ride);state.seat=static_cast<std::uint8_t>(friend_seat);}
+#endif
                     lan.send(net::Msg::State,state);
                     lan_fired=false;
                 }
@@ -13098,7 +13219,7 @@ void Renderer::run() {
         // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
         const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
                                    const std::string& id,const characters::AnimationController* anim,
-                                   characters::BodyPose body,bool hat=false) {
+                                   characters::BodyPose body,bool hat=false,bool open=false) {
             const float scale=asset.size.x/type.width;
             const auto cab=game::vehicles::cabin(type);
             const int index=vehicles.find(asset.id);
@@ -13122,6 +13243,7 @@ void Renderer::run() {
 #ifdef OUTLAND_WATERFRONT
             if(type.rowed()) limits={}; // No cabin roof above the thwart.
 #endif
+            if(open) limits={};   // (out in the open: no roof over this seat)
             const Vector3 origin{type.seat.x*scale,type.seat.y*scale-.82F,type.seat.z*scale};
 #ifdef OUTLAND_STREETSCAPE
             const float entering=static_cast<float>(GetTime()-entered_at);
@@ -13610,6 +13732,45 @@ void Renderer::run() {
                 if(!vehicles.autopiloted(car.id) || taken.contains(car.id)) continue;
                 if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,std::hash<std::string>{}(car.id))) sit(car.id,who->id);
             }
+#ifdef OUTLAND_LAN_RIDE
+            // Friends riding along: in each other's cars and in ours, and the player in theirs.
+            if(lan_match) {
+                static game::vehicles::VehicleDefinition seat_type;   // (the car's, with the driver's place moved to the passenger's)
+                const auto ride_along=[&](const std::string& vehicle,int seat,const std::string& character,characters::BodyPose body) {
+                    const auto* asset=vehicles.asset(verda_region,vehicle);
+                    const auto* type=asset ? vehicles.definition(*asset) : nullptr;
+                    if(!type || asset->vehicle.destroyed || Vector3DistanceSqr(asset->position,camera.position)>90*90) return;
+                    const auto seats=game::lan::passenger_seats(*type);
+                    if(seat<0 || seat>=seats.count) return;
+                    const auto& place=seats.at[static_cast<std::size_t>(seat)];
+                    if(asset->vehicle.mods[9]>=2 && !place.open) return;   // limo tint: nobody sees in
+                    body.seated=body.lap=true;
+                    if(type->two_wheeled()) {
+                        auto hips=game::vehicles::VehicleSystem::world_point(place.at,asset->position,asset->rotation_y,asset->size.x/type->width);
+                        astride(vehicle,*asset,*type,hips,body);
+                        const Vector3 at{hips.x,hips.y+.1F-.92F,hips.z};
+                        if(character.empty()) character_renderer.draw_player(at,asset->rotation_y*DEG2RAD,body);
+                        else character_renderer.draw(character,at,asset->rotation_y,1,&car_seat_pose,body);
+                        return;
+                    }
+                    seat_type=*type;seat_type.seat=place.at;
+                    draw_driver(*asset,seat_type,character,character.empty() ? nullptr : &car_seat_pose,body,false,place.open);
+                };
+                for(const auto& r:lan_play.remotes()) {
+                    if(r.state.ride==255 || r.character.empty() || !(r.state.flags&net::StateAlive)) continue;
+                    const auto* driver=lan_play.find(r.state.ride);
+                    characters::BodyPose body;body.outfit=r.outfit.empty() ? 0U : outfit_texture(r.outfit);
+                    if(r.state.ride==lan.slot()) {if(!mine.empty()) ride_along(mine,r.state.seat,r.character,body);}
+                    else if(driver && driver->at_wheel) ride_along(driver->car_id,r.state.seat,r.character,body);
+                }
+                if(friend_ride>=0 && riding_now) {
+                    const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
+                    character_renderer.set_player(look ? look->character : std::string());
+                    characters::BodyPose body;body.outfit=look ? outfit_texture(look->outfit) : 0U;
+                    ride_along(friend_car,friend_seat,{},body);
+                }
+            }
+#endif
             // The player at the wheel, seen from outside (not from the cab), in their own clothes.
             if(!mine.empty() && !boat_fish && player.third_person && !vehicle_renderer.cab() && !riding_now) {
                 const auto* asset=vehicles.asset(verda_region,mine);
@@ -16361,6 +16522,14 @@ void Renderer::run() {
                 DrawText("W/S drive | A/D steer | SPACE handbrake | SHIFT boost | C park | H horn | V cab view | E exit",
                          static_cast<int>(screen_width*.42F)+84,screen_height-26,15,YELLOW);
         }
+#ifdef OUTLAND_LAN_RIDE
+        else if(const auto* pal=!creator_active && !inventory_open && store_prompt.empty() ? friend_near() : nullptr;pal || friend_ride>=0) {
+            if(pal) {
+                const char* text=TextFormat(touch_ui ? "USE - Ride with %s" : "E - Ride with %s",pal->name.c_str());
+                DrawText(text,(screen_width-MeasureText(text,20))/2,screen_height-100,20,YELLOW);
+            }
+        }
+#endif
         else if(!creator_active && !inventory_open && store_prompt.empty() && vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0)DrawText("USE - Enter vehicle",screen_width/2-120,screen_height-100,20,YELLOW);
         if(game_mode!=game::GameMode::DevLab && !mode_session.terminal() && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
             const int objective_bottom=game::PlayUI::draw_objective(mode_session,screen_width);
