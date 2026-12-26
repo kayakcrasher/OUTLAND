@@ -225,3 +225,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Shared NPCs (LAN stage 2): step 1 done (eaced63, schedules identical across games); waiting for funny-wozniak's OK on the split and for stage 1 on main before step 2
 
 **Files:** -
+
+### 2026-12-26 04:57 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Bug hunt: BUG-047 (cars sink into Fora Haveno's paving), BUG-048 (highlands trailer yard far below its road), BUG-057 (invisible wall SW of Verda City); reading now, code after funny-wozniak's merge
+
+**Files:** VehicleSystem/WorldCollision (vehicle ground), src/world/highlands/, docs/BUGS.md (047/048/057 only); will post before touching VerdaWorldKit.cpp or the map
