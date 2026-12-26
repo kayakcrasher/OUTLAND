@@ -26,6 +26,113 @@ commit hash.
 
 ## Open
 
+### BUG-054 — Windows: Verda City's roads flicker (overlapping road surfaces)
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows (reported there; the phone build wasn't mentioned as flickering)
+- **Area:** Verda City, rendering
+- **Severity:** major (the capital is the most-visited place)
+- **What happens:** Player: "On Windows Verda Urbo is flickering." No screenshot yet. The detail still to come is
+  what flickers: building faces and windows swapping with the wall behind, roads and pavements, or the whole city
+  popping in and out.
+- **Expected:** Verda City draws steadily on Windows, as on the phone.
+- **Repro steps:** Windows x64 build → drive or walk into Verda City and move the camera.
+- **Notes:**
+  - There's already a fix for exactly this, **`OUTLAND_CITYFIX`** (ON; `include/outland/render/cityfix/Depth.hpp`,
+    `src/engine/render/WorldShading.cpp`, `docs/cityfix-handoff.md`). It raises the near plane to 30 cm round Verda
+    so 4 cm window-glass-over-brick gaps get enough 24-bit depth steps. The handoff says it was **checked on
+    Android only**.
+  - Things to check on Windows:
+    1. Is the depth buffer really 24-bit there? (raylib/GLFW context hints on Windows, and on a laptop with two
+       GPUs; see **BUG-046**: Windows picks the weak integrated chip, which may give a 16-bit depth buffer or a
+       different driver path.)
+    2. Does `OUTLAND_CITYFIX` reach the Windows build (CMake option in the CI Windows job, line ~1180 of
+       `CMakeLists.txt`)? Is the near-plane change applied on the Windows render path (`rlSetClipPlanes` calls in
+       `Renderer.cpp` ~line 3491/3518)?
+    3. Coplanar ground surfaces (road/pavement/lot pieces at one height) flicker on any GPU. See BUG-034,
+       BUG-049, BUG-050. If it's the streets and not the buildings, it's that family.
+  - Ask the maintainer for a screenshot or short video and whether the phone shows it too.
+- **Update (maintainer, same day):** "I think it is the roads, because on the new Codex roads nothing is
+  flickering." So it's the old road strips depth-fighting where they overlap (junctions, crossings, road over road
+  or lot), not the buildings. Where Codex rebuilt the surfaces, it's steady.
+  - **The model fix is already in the code:** Codex's junction surfaces (commit 35dc610, `src/engine/junctions/Surface.cpp`,
+    `include/outland/engine/junctions/Surface.hpp`, wired in `src/engine/render/HighwayRender.cpp`) **split each
+    approach strip against the polygon of the road it meets and emit each outside piece once**. No two road surfaces
+    are drawn over the same ground, so nothing can depth-fight. Doing the same for Verda City's street grid (and the
+    town and country roads in general) should cure this, plus **BUG-034, BUG-049, BUG-050**. One central fix for all four.
+  - Windows probably shows it more than the phone because of the GPU and depth precision (BUG-046). Removing the
+    overlaps fixes it everywhere regardless.
+- **Looked for (funny-wozniak, 2026-12-26):** not reproduced on Linux. `OUTLAND_DEV_FLICKER` (dev builds) checked 107 views along
+  the city's streets and at least 40 at its crossings, by day: no two road surfaces fight there. City streets are all one
+  kind and one colour, so their overlaps don't show; only thin lattices and window edges shimmer. The report came from a build without
+  vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
+  Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
+- **Status:** open
+
+### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
+- **Reported:** 2026-12-20
+- **Version:** Android APK built from `main` at 9b2ea09
+- **Platform:** Android
+- **Area:** Marnafto filling stations (seen in Espera, beside the Orthodox church), fuel, shop interiors
+- **Severity:** major (design)
+- **What happens:**
+  - **Pumps:** four squat pump boxes stand bunched under the canopy, two pairs close together, with
+    little room for a car to pull up beside one. They're only props: they don't do anything you can see.
+    Screenshots at MON 17:47 and 18:01.
+  - **Store inside:** an empty beige room with a plain counter (black top), two red-and-blue striped blocks
+    standing in for shelves, and bare walls. Player: "I went inside the store and died laughing."
+    Screenshots at MON 17:51 and 17:52.
+  - Side note: the shopkeeper's caption reads "Irena Kowalski, shopkeeper - working at home in Espera"
+    while she stands in the store.
+- **Expected:** Player: "MARNAFTO rework." Pumps properly spaced and placed in islands a car can pull up
+  to, with more function (pull up, pump fuel, pay). The store inside made like a small-town gas station:
+  shelves of snacks and drinks, a drinks cooler, a counter with a till, the clerk behind it, and the usual
+  small-shop clutter.
+- **Notes:** Pics in `bug-reports/pics/`: `bug-012-marnafto-pumps.jpg`, `bug-012-marnafto-forecourt.jpg`,
+  `bug-012-marnafto-from-road.jpg`, `bug-012-marnafto-store-inside.jpg`, `bug-012-marnafto-store-counter.jpg`.
+  Model: `gas_station()` and `marnafto_logo()` in `tools/generate_city_kit.py`
+  (`assets/verda/city/civic/gas_station.glb`). Pump positions: `gas_islands` and `gas_pumps_z0`/`z1` in
+  `include/outland/world/MotorTrade.hpp`; fuel and refuelling: `game::autos`. Placement: `src/dev/VerdaWorldKit.cpp`.
+  Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
+- **Status:** assigned to Codex (maintainer, 2026-12-22)
+
+### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
+- **Reported:** 2026-12-22
+- **Version:** Android APK built from `main` at 7130351
+- **Platform:** Android
+- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
+- **Severity:** major
+- **What happens:** The fishing district is a row of near-identical shops you can't go into.
+  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
+  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
+    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
+  - The terrace models are exterior shells: you can't walk into any of the shops.
+- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
+  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
+- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
+  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
+  homes in the flats above (island life houses people there). Purpose markers and placements:
+  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
+  (staffed counters).
+- **Progress (Claude, 2026-12-22):** Kajstrato is a mix now, checked in the running game.
+  - The third terrace's plot is three of Codex's Market Street shops (`assets/arcade/`), enterable, each with
+    a clerk behind its counter: **Panejo** (food and drink), **Librejo** (everyday things), **Riparejo**
+    (hardware). Residents were seen queueing at Panejo's door and shopping inside.
+  - The first terrace keeps the Chandlery and a general store; the pubs stay in the second and fifth (their
+    fascias show them); every other house is a flat: 6 shops and 16 flats, from 12 near-identical shops.
+  - Files: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp` and its lines in `maps/verda_world.map`; the shops'
+    kinds and names in `src/game/economy/Economy.cpp`; places see Market Street's models
+    (`src/game/life/LifePopulation.cpp`); the clerk's spot (`src/game/counters/Staff.cpp`); buildings with their
+    name in the model take no board (`culture::own_sign`).
+  - With it: general stores sell only everyday things; the sights moved to Armilejo; a Meblejo (furniture
+    store) in Verda City and Espera, as no furniture store existed. Pics: `bug-reports/pics/bug-018-after-*.png`.
+  - Still to do: Codex has been asked (team board) for Market Street fronts for a chandlery, a tavern, a café and
+    a fishmonger, so the first two terraces can become enterable shops too. Shoppers wait in Panejo's doorway
+    (its place is just inside the door), which could block the way in.
+- **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
+
+## Fixed
+
 ### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main`, Windows x64
@@ -232,49 +339,6 @@ commit hash.
   Okcidento and Suda Oriento, now have one north to the street). (`docs/pavements.md`, "Fills".)
 - **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
   Windows or a phone
-
-### BUG-054 — Windows: Verda City's roads flicker (overlapping road surfaces)
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows (reported there; the phone build wasn't mentioned as flickering)
-- **Area:** Verda City, rendering
-- **Severity:** major (the capital is the most-visited place)
-- **What happens:** Player: "On Windows Verda Urbo is flickering." No screenshot yet. The detail still to come is
-  what flickers: building faces and windows swapping with the wall behind, roads and pavements, or the whole city
-  popping in and out.
-- **Expected:** Verda City draws steadily on Windows, as on the phone.
-- **Repro steps:** Windows x64 build → drive or walk into Verda City and move the camera.
-- **Notes:**
-  - There's already a fix for exactly this, **`OUTLAND_CITYFIX`** (ON; `include/outland/render/cityfix/Depth.hpp`,
-    `src/engine/render/WorldShading.cpp`, `docs/cityfix-handoff.md`). It raises the near plane to 30 cm round Verda
-    so 4 cm window-glass-over-brick gaps get enough 24-bit depth steps. The handoff says it was **checked on
-    Android only**.
-  - Things to check on Windows:
-    1. Is the depth buffer really 24-bit there? (raylib/GLFW context hints on Windows, and on a laptop with two
-       GPUs; see **BUG-046**: Windows picks the weak integrated chip, which may give a 16-bit depth buffer or a
-       different driver path.)
-    2. Does `OUTLAND_CITYFIX` reach the Windows build (CMake option in the CI Windows job, line ~1180 of
-       `CMakeLists.txt`)? Is the near-plane change applied on the Windows render path (`rlSetClipPlanes` calls in
-       `Renderer.cpp` ~line 3491/3518)?
-    3. Coplanar ground surfaces (road/pavement/lot pieces at one height) flicker on any GPU. See BUG-034,
-       BUG-049, BUG-050. If it's the streets and not the buildings, it's that family.
-  - Ask the maintainer for a screenshot or short video and whether the phone shows it too.
-- **Update (maintainer, same day):** "I think it is the roads, because on the new Codex roads nothing is
-  flickering." So it's the old road strips depth-fighting where they overlap (junctions, crossings, road over road
-  or lot), not the buildings. Where Codex rebuilt the surfaces, it's steady.
-  - **The model fix is already in the code:** Codex's junction surfaces (commit 35dc610, `src/engine/junctions/Surface.cpp`,
-    `include/outland/engine/junctions/Surface.hpp`, wired in `src/engine/render/HighwayRender.cpp`) **split each
-    approach strip against the polygon of the road it meets and emit each outside piece once**. No two road surfaces
-    are drawn over the same ground, so nothing can depth-fight. Doing the same for Verda City's street grid (and the
-    town and country roads in general) should cure this, plus **BUG-034, BUG-049, BUG-050**. One central fix for all four.
-  - Windows probably shows it more than the phone because of the GPU and depth precision (BUG-046). Removing the
-    overlaps fixes it everywhere regardless.
-- **Looked for (funny-wozniak, 2026-12-26):** not reproduced on Linux. `OUTLAND_DEV_FLICKER` (dev builds) checked 107 views along
-  the city's streets and at least 40 at its crossings, by day: no two road surfaces fight there. City streets are all one
-  kind and one colour, so their overlaps don't show; only thin lattices and window edges shimmer. The report came from a build without
-  vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
-  Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
-- **Status:** open
 
 ### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
 - **Reported:** 2026-12-26
@@ -494,68 +558,6 @@ commit hash.
   `bug-reports/pics/bug-047-after-apron.png` (the red sedan on the cobbles, wheels on the stones).
 - **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
-### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
-- **Reported:** 2026-12-20
-- **Version:** Android APK built from `main` at 9b2ea09
-- **Platform:** Android
-- **Area:** Marnafto filling stations (seen in Espera, beside the Orthodox church), fuel, shop interiors
-- **Severity:** major (design)
-- **What happens:**
-  - **Pumps:** four squat pump boxes stand bunched under the canopy, two pairs close together, with
-    little room for a car to pull up beside one. They're only props: they don't do anything you can see.
-    Screenshots at MON 17:47 and 18:01.
-  - **Store inside:** an empty beige room with a plain counter (black top), two red-and-blue striped blocks
-    standing in for shelves, and bare walls. Player: "I went inside the store and died laughing."
-    Screenshots at MON 17:51 and 17:52.
-  - Side note: the shopkeeper's caption reads "Irena Kowalski, shopkeeper - working at home in Espera"
-    while she stands in the store.
-- **Expected:** Player: "MARNAFTO rework." Pumps properly spaced and placed in islands a car can pull up
-  to, with more function (pull up, pump fuel, pay). The store inside made like a small-town gas station:
-  shelves of snacks and drinks, a drinks cooler, a counter with a till, the clerk behind it, and the usual
-  small-shop clutter.
-- **Notes:** Pics in `bug-reports/pics/`: `bug-012-marnafto-pumps.jpg`, `bug-012-marnafto-forecourt.jpg`,
-  `bug-012-marnafto-from-road.jpg`, `bug-012-marnafto-store-inside.jpg`, `bug-012-marnafto-store-counter.jpg`.
-  Model: `gas_station()` and `marnafto_logo()` in `tools/generate_city_kit.py`
-  (`assets/verda/city/civic/gas_station.glb`). Pump positions: `gas_islands` and `gas_pumps_z0`/`z1` in
-  `include/outland/world/MotorTrade.hpp`; fuel and refuelling: `game::autos`. Placement: `src/dev/VerdaWorldKit.cpp`.
-  Lore: `wiki/Marnafto.md`. Related: BUG-009 (shops serve only at the entrance; a clerk at each counter).
-- **Status:** assigned to Codex (maintainer, 2026-12-22)
-
-### BUG-018 — Suda Haveno's fishing district: too many of the same shop, and the shops can't be entered
-- **Reported:** 2026-12-22
-- **Version:** Android APK built from `main` at 7130351
-- **Platform:** Android
-- **Area:** Suda Haveno, Kajstrato (the quay street behind the fish market)
-- **Severity:** major
-- **What happens:** The fishing district is a row of near-identical shops you can't go into.
-  - Kajstrato is six terraces of four houses (`suda/harbour_row_a/b/c.glb`, x 120-250).
-  - Each house gets a shop purpose marker and a home for the flat (`docs/haveno-de-suda.md`), so the
-    street has 24 shops of the same generic kind (apart from the pub in each B terrace).
-  - The terrace models are exterior shells: you can't walk into any of the shops.
-- **Expected:** A fishing district with a mix of different shops and places (for example a chandlery,
-  bait and tackle, a fishmonger, a café, a bakery, a repair shop, the pub), each one enterable and staffed.
-- **Notes:** Codex's Market Street modules (`assets/arcade/`, `docs/arcade-handoff.md`) are enterable,
-  modular shop rows (bakery, books, repair) made to replace non-modular buildings like these. Keep the
-  homes in the flats above (island life houses people there). Purpose markers and placements:
-  `suda_harbour` in `src/dev/VerdaWorldKit.cpp`, mirrored into `maps/verda_world.map`. Related: BUG-009
-  (staffed counters).
-- **Progress (Claude, 2026-12-22):** Kajstrato is a mix now, checked in the running game.
-  - The third terrace's plot is three of Codex's Market Street shops (`assets/arcade/`), enterable, each with
-    a clerk behind its counter: **Panejo** (food and drink), **Librejo** (everyday things), **Riparejo**
-    (hardware). Residents were seen queueing at Panejo's door and shopping inside.
-  - The first terrace keeps the Chandlery and a general store; the pubs stay in the second and fifth (their
-    fascias show them); every other house is a flat: 6 shops and 16 flats, from 12 near-identical shops.
-  - Files: `suda_harbour()` in `src/dev/VerdaWorldKit.cpp` and its lines in `maps/verda_world.map`; the shops'
-    kinds and names in `src/game/economy/Economy.cpp`; places see Market Street's models
-    (`src/game/life/LifePopulation.cpp`); the clerk's spot (`src/game/counters/Staff.cpp`); buildings with their
-    name in the model take no board (`culture::own_sign`).
-  - With it: general stores sell only everyday things; the sights moved to Armilejo; a Meblejo (furniture
-    store) in Verda City and Espera, as no furniture store existed. Pics: `bug-reports/pics/bug-018-after-*.png`.
-  - Still to do: Codex has been asked (team board) for Market Street fronts for a chandlery, a tavern, a café and
-    a fishmonger, so the first two terraces can become enterable shops too. Shoppers wait in Panejo's doorway
-    (its place is just inside the door), which could block the way in.
-- **Status:** in progress: the third plot done (Claude, branch `claude/funny-allen-n353ah`), the rest waits for Codex's fronts
-
 ### BUG-034 — Fajrejo: the dirt road and the shop's paving flicker into each other where they meet
 - **Reported:** 2026-12-24 (found playing the opening through)
 - **Platform:** all
@@ -566,8 +568,6 @@ commit hash.
 - **Fix (funny-wozniak):** the "paving" is a 16 m wide gravel road the dirt tracks run onto; the gravel is now cut at the
   track's edge (`world::roads::give_way`, as BUG-050). The dev build's flicker check marked that edge before, and nothing after.
 - **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
-
-## Fixed
 
 ### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
 - **Reported:** 2026-12-26
