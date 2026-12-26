@@ -926,7 +926,7 @@ if(OUTLAND_HIGHLANDS)
 endif()
 
 # Marnafto forecourts, pump choices and convenience shops
-option(OUTLAND_MARNAFTO "Marnafto forecourts, pump choices and convenience shops" OFF)
+option(OUTLAND_MARNAFTO "Marnafto forecourts, pump choices and convenience shops" ON)
 if(OUTLAND_MARNAFTO)
     set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp src/world/MotorTrade.cpp src/engine/render/Renderer.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_MARNAFTO=1)
@@ -958,7 +958,7 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
 endif()
 
 # The skipper's loan cottage in Fora Haveno
-option(OUTLAND_FORA_COTTAGE "The skipper's loan cottage in Fora Haveno" OFF)
+option(OUTLAND_FORA_COTTAGE "The skipper's loan cottage in Fora Haveno" ON)
 if(OUTLAND_FORA_COTTAGE AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     set_property(SOURCE src/world/fora_haveno/ForaHaveno.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FORA_COTTAGE=1)
