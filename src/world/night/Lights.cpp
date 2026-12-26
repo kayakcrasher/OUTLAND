@@ -1,16 +1,43 @@
 #include "outland/world/night/Lights.hpp"
 #include "outland/world/VerdaRegion.hpp"
+#ifdef OUTLAND_COUNTRY_COTTAGE
+#include "outland/world/country_cottage/Cottage.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <string_view>
 
 namespace outland::world::night {
 namespace {
 std::uint32_t hash(std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
 float unit(std::uint32_t x) { return static_cast<float>(hash(x) & 0xFFFFFF) / static_cast<float>(0x1000000); }
 constexpr float below = 100, height_steps = 32;   // heights from 100 m under, in 32nds of a metre
+// Where people live, work or shop, so a window shows a light: every house, shop, garage and warehouse, and the
+// older kits' blocks by name, but not the buildings with no rooms to light (a ballpark's stands, a barn, a grain bin,
+// a hangar, a lighthouse's lamp is its own) or the sheds and garages that stand dark at night.
+bool lived_in(const WorldAsset& asset) {
+    const auto& path = asset.model_path;
+    const auto has = [&](std::string_view part) { return path.find(part) != std::string::npos; };
+    if (has("/city/main_street/") || has("/city/towers/") || has("/houses/") || has("/city/verdan/") || has("walkup") || has("three_flat") ||
+        has("harbour_row") || has("garden-houses/") || has("Buildings Prebuild/flat_"))   // (the blocks of flats: world::flats)
+        return true;
+    if (asset.type != AssetType::House && asset.type != AssetType::Shop && asset.type != AssetType::Garage && asset.type != AssetType::Warehouse) return false;
+    for (const std::string_view dark : {"ballpark_", "grain_bin", "/barn", "windmill", "car_lot", "lighthouse", "Hangar", "parking_garage", "boat_shed",
+                                        "home_garage", "police_garage", "mechanic_shed", "workshop_shed", "stable"})
+        if (has(dark)) return false;
+    return true;
 }
+// Its size as drawn: the country cabins all stand as the cottage now (world::country_cottage), a size bigger than the
+// log cabins they were placed as.
+Vector3 drawn_size(const WorldAsset& asset) {
+#ifdef OUTLAND_COUNTRY_COTTAGE
+    if (country_cottage::replaces(asset.model_path)) return {10.23F, 7.92F, 11.68F};
+#endif
+    return asset.size;
+}
+}  // namespace
 
 bool LampGrid::stale(Vector3 camera) const {
     return !built || std::max(std::abs(camera.x - (x0 + half)), std::abs(camera.z - (z0 + half))) > 56;
@@ -92,19 +119,17 @@ std::vector<FarLight> far_lights(const VerdaRegion& region, const std::vector<sk
     std::uint32_t seed = 1;
     for (const auto& settlement : region.settlements()) for (const auto& asset : settlement.assets) {
         ++seed;
-        const auto& path = asset.model_path;
-        const bool building = path.find("/city/main_street/") != std::string::npos || path.find("/city/towers/") != std::string::npos || path.find("/houses/") != std::string::npos ||
-            path.find("/city/verdan/") != std::string::npos || path.find("walkup") != std::string::npos || path.find("three_flat") != std::string::npos || path.find("harbour_row") != std::string::npos || path.find("garden-houses/") != std::string::npos ||
-            path.find("Buildings Prebuild/flat_") != std::string::npos;   // (the blocks of flats: world::flats)
+        const bool building = lived_in(asset);
         if (!building || asset.size.y < 3 || asset.size.x < 4 || asset.size.z < 4 || out.size() > most) continue;
         const float angle = asset.rotation_y * DEG2RAD;
-        const int storeys = std::clamp(static_cast<int>(asset.size.y / 3.4F), 1, 40);
+        const Vector3 size = drawn_size(asset);
+        const int storeys = std::clamp(static_cast<int>(size.y / 3.4F), 1, 40);
         for (int face = 0; face < 4; ++face) {
-            const float wide = (face % 2 ? asset.size.z : asset.size.x) - 2, deep = (face % 2 ? asset.size.x : asset.size.z) * .5F + .25F;
+            const float wide = (face % 2 ? size.z : size.x) - 2, deep = (face % 2 ? size.x : size.z) * .5F + .25F;
             const int count = std::max(1, static_cast<int>(wide * static_cast<float>(storeys) / 55));
             for (int k = 0; k < count; ++k) {
                 const std::uint32_t id = seed * 977U + static_cast<std::uint32_t>(face * 131 + k * 7);
-                const float across = (unit(id) - .5F) * wide, up = (static_cast<float>(hash(id + 1) % static_cast<std::uint32_t>(storeys)) + .5F) * asset.size.y / static_cast<float>(storeys) * .92F;
+                const float across = (unit(id) - .5F) * wide, up = (static_cast<float>(hash(id + 1) % static_cast<std::uint32_t>(storeys)) + .5F) * size.y / static_cast<float>(storeys) * .92F;
                 const float lx = face == 0 ? across : face == 1 ? deep : face == 2 ? across : -deep, lz = face == 0 ? deep : face == 1 ? across : face == 2 ? -deep : across;
                 const bool cool = unit(id + 3) > .82F;
                 out.push_back({{asset.position.x + lx * std::cos(angle) + lz * std::sin(angle), asset.position.y + up, asset.position.z - lx * std::sin(angle) + lz * std::cos(angle)},
