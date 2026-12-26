@@ -115,6 +115,10 @@ void TerrainWorld::update(Vector3 position) {
             }
         }
 }
+bool TerrainWorld::settled(Vector3 position) const {
+    return static_cast<int>(std::floor(position.x / kChunkSize)) == center_x_ && static_cast<int>(std::floor(position.z / kChunkSize)) == center_z_ &&
+           chunks_.size() == static_cast<std::size_t>((2 * radius_ + 1) * (2 * radius_ + 1));
+}
 void TerrainWorld::draw(const engine::ViewFrustum* view) const {
     // Culled by the land each chunk really holds (its lowest to highest point), not a sphere at
     // sea level: a chunk up on high ground next to the camera stays in view.
