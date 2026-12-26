@@ -1,7 +1,7 @@
 # The start-up screen and the main menu (`OUTLAND_TITLE`)
 
-Status: implemented, **off** until the maintainer says otherwise (2026-12-26). `-DOUTLAND_TITLE=ON` builds it in.
-With it off the game starts and its menu looks as before.
+Status: implemented, **on** at the maintainer's word (2026-12-26). `-DOUTLAND_TITLE=OFF` leaves it out:
+then the game starts and its menu looks as before.
 
 ## What the player sees
 

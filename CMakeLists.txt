@@ -1318,7 +1318,7 @@ if(OUTLAND_LAN_SCENE AND OUTLAND_LAN_ONLINE)
 endif()
 
 # The start-up screen (GNOMEdata) and the main menu with the island behind it (docs/title.md).
-option(OUTLAND_TITLE "GNOMEdata start-up screen, and the main menu over a flight across Verda" OFF)
+option(OUTLAND_TITLE "GNOMEdata start-up screen, and the main menu over a flight across Verda" ON)
 if(OUTLAND_TITLE)
     set_property(SOURCE src/engine/render/Renderer.cpp src/game/HomeScreen.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_TITLE=1)
     target_sources(outland_render PRIVATE src/game/title/Splash.cpp src/game/title/Flight.cpp)
