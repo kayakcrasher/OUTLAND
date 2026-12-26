@@ -25,8 +25,10 @@ public:
 
     [[nodiscard]] bool active() const { return stage_ != Stage::Off; }
     [[nodiscard]] bool filming() const { return stage_ == Stage::Waiting || stage_ == Stage::Rolling; }   // the camera is the film's
+    [[nodiscard]] bool begun() const { return filming() && !leaving_ && (shot_ > 0 || time_ > 0); }   // there was something to see
     [[nodiscard]] bool skippable() const { return filming() && !leaving_; }
     [[nodiscard]] int shot() const { return shot_; }
+    [[nodiscard]] bool last_shot() const { return filming() && shot_ + 1 == static_cast<int>(shots().size()); }
     [[nodiscard]] float time() const { return time_; }          // into this shot
     [[nodiscard]] float cover() const;                          // 0..1: how black the picture is
     [[nodiscard]] float letters() const;                        // seconds since the lettering began (negative: not yet)

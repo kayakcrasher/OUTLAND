@@ -1,11 +1,14 @@
 // The film a LAN game opens on: its shots, its cuts, skipping it. No window.
 #include "outland/game/lan/Opening.hpp"
+#include "outland/game/lan/OpeningSong.hpp"
+#include "outland/game/radio/RadioCatalog.hpp"
 #include "outland/world/VerdaLayout.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <raymath.h>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <string_view>
 
 using outland::game::lan::Opening;
 using outland::world::terrain::TerrainHeight;
@@ -71,5 +74,22 @@ int main() {
     // A long frame (the one after loading) is not a jump.
     film.start(); film.advance(4, true); film.advance(4, true);
     check(film.shot() == 0 && film.time() < .2F, "a long frame counts as a short one");
+    // The song: one of the radio's, joined so that its big part comes with the lettering, and long enough.
+    using outland::game::lan::OpeningSong;
+    float song = 0;
+    for (const auto& station : outland::game::radio::stations)
+        for (const auto& s : station.songs) if (std::string_view(s.file) == OpeningSong::file) song = s.seconds;
+    check(song > 0, "a song the radio plays");
+    const float letters = Opening::length() - Opening::shots().back().seconds + Opening::lettering;
+    const float early = OpeningSong::big_part - OpeningSong::join_at() - letters;
+    check(OpeningSong::join_at() > 0 && early >= 0 && early < 1.5F, "the big part comes with the lettering");
+    check(song - OpeningSong::join_at() > Opening::length() + 5 * Opening::fade + OpeningSong::fade_out, "it lasts the film");
+    // With no sound device it does nothing.
+    OpeningSong quiet;
+    film.start();
+    while (film.active()) {film.advance(dt, true); quiet.update(film, dt, 1);}
+    quiet.stop();
+    check(std::abs(OpeningSong::in_last_shot(Opening::lettering) - OpeningSong::big_part) < .01F, "put right, the big part comes with the lettering");
+
     std::cout << "[PASS] LAN opening: " << Opening::length() << " s\n";
 }

@@ -284,6 +284,7 @@
 #include "outland/game/lan/OnlineCharacter.hpp"
 #ifdef OUTLAND_LAN_SCENE
 #include "outland/game/lan/Opening.hpp"
+#include "outland/game/lan/OpeningSong.hpp"
 #endif
 #include "outland/game/lan/SharedLoot.hpp"
 #include "outland/game/lan/Starts.hpp"
@@ -2839,6 +2840,9 @@ void Renderer::run() {
     };
     game::vehicles::VehicleAudio vehicle_audio;
     game::radio::RadioAudio radio_audio;
+#ifdef OUTLAND_LAN_SCENE
+    game::lan::OpeningSong lan_song;   // under the film a LAN game opens on
+#endif
     vehicles.bind_occupant_damage([&](float amount){player_health.damage(amount);});
     // Verda Transporto's shed takes a rig without its trailer: drop it (J) outside first.
     bool depot_barred=false;
@@ -4925,6 +4929,9 @@ void Renderer::run() {
             save_campaign(false);campaign_path.clear();
             restore_match_fleet();
             vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
+#ifdef OUTLAND_LAN_SCENE
+            lan_song.stop();
+#endif
             shop_open=inventory_open=false;
             if(lan_match) {lan.stop();lan_play.clear(&npcs);lan_match=false;}
             game_mode=game::GameMode::Home;
@@ -5092,6 +5099,9 @@ void Renderer::run() {
                     }
                     restore_match_fleet();
                     vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
+#ifdef OUTLAND_LAN_SCENE
+            lan_song.stop();
+#endif
                     shop_open=inventory_open=false;input_system.cancel_controls();
                     game_mode=game::GameMode::Home;continue;
                 }
@@ -5252,6 +5262,7 @@ void Renderer::run() {
             interaction_remaining=std::max(interaction_remaining,6.0F);   // (where they are: said when they can read it)
             if(was_filming && !lan_film.filming()) input_system.cancel_controls();
         }
+        lan_song.update(lan_film,GetFrameTime(),environment_audio.muted() ? 0.0F : environment_audio.volume()*settings.radio_volume);
 #endif
 #ifdef OUTLAND_RESCUE
         if(film_cover>0) {
