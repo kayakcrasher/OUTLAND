@@ -461,7 +461,7 @@ commit hash.
   site meet it. The trailer, its pickup (`at(-7, 5)`), woodpile, outhouse and mailbox are placed on the pad at load, so
   they rise with it; nothing in the map stands there. Of the other sites, none had a track that close and that far off.
   Test: `outland_highlands_tests` checks every site with a track close by is within 1 m of it (fails without the fix:
-  "13.9 m from its track, 13.2 m below it").
+  "13.9 m from its track, 13.2 m below it"). Pic after: `bug-reports/pics/bug-048-after-trailer.png` (the yard level with the road).
 - **Status:** fixed (Claude funny-allen, `claude/funny-allen-n353ah`, 2026-12-26); not yet on main
 
 ### BUG-047 — Cars sink into paved squares as if the paving were water
