@@ -25,6 +25,7 @@ public:
     // La Verda Mano's banner as a texture (the mural and the car's livery use it too).
     const Texture2D& verda_mano_texture() const { return verda_mano_; }
     const Font& font() const { return font_; } // also for HUD text with Esperanto letters
+    bool from_the_air{false};   // staffs drawn thick enough to see from a drone
     void draw(Vector3 camera, Vector3 camera_target, float time_seconds) const;
     // The boards lit from within (Sign::lit), over the night's darkening; `lamps` 0 .. 1.
     void draw_lit(Vector3 camera, float lamps) const;

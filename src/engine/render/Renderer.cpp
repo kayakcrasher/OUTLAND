@@ -1,3 +1,6 @@
+#ifdef OUTLAND_ESPERA_TOWER
+#include "outland/world/espera-tower/Tower.hpp"
+#endif
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Highlands.hpp"
 #endif
@@ -280,6 +283,25 @@
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/game/LanScreen.hpp"
 #include "outland/game/lan/LanPlay.hpp"
+#ifdef OUTLAND_LAN_RIDE
+#include "outland/game/lan/Ride.hpp"
+#endif
+#ifdef OUTLAND_LAN_ONLINE
+#include "outland/game/lan/OnlineCharacter.hpp"
+#ifdef OUTLAND_LAN_SCENE
+#include "outland/game/lan/Opening.hpp"
+#include "outland/game/lan/OpeningSong.hpp"
+#endif
+#ifdef OUTLAND_TITLE
+#include "outland/game/title/Flight.hpp"
+#include "outland/game/title/Splash.hpp"
+#endif
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
+#include "outland/world/terrain/OpenSea.hpp"
+#endif
+#include "outland/game/lan/SharedLoot.hpp"
+#include "outland/game/lan/Starts.hpp"
+#endif
 #include "outland/game/lan/SquadRevive.hpp"
 #include "outland/net/LanSession.hpp"
 #include <random>
@@ -548,6 +570,10 @@ struct WorldDrawCache {
 };
 WorldDrawCache& world_draw_cache() { static WorldDrawCache cache; return cache; }
 
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
+// Pieces in view whose model had to wait for a later frame (the opening film waits for them in the black).
+int& world_models_to_come() { static int count=0; return count; }
+#endif
 void draw_model_backed_world_assets(
     const world::VerdaRegion& region,
     const Vector3& camera_position,
@@ -665,7 +691,14 @@ void draw_model_backed_world_assets(
                 if (path.path==game::economy::Penthouse::model && game::stela::use_distant(skyline,dx*dx+dz*dz))
                     model = get_world_asset_model(game::stela::distant,registry);
 #endif
+#ifdef OUTLAND_ESPERA_TOWER
+                if (path.path==world::espera_tower::model && world::espera_tower::use_distant(skyline,dx*dx+dz*dz))
+                    model = get_world_asset_model(world::espera_tower::distant,registry);
+#endif
                 if (!model) model = get_world_asset_model(path.path, registry);
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
+                if (model == nullptr && world_asset_model_cache().deferred()) ++world_models_to_come();
+#endif
                 if (model == nullptr) return;
                 ++world_draw_stats().models; world_draw_stats().meshes += model->meshCount;
 #ifdef OUTLAND_WATERFRONT
@@ -803,8 +836,16 @@ bool Renderer::initialize(
     // No multisampling by default: on phones it multiplies the pixel work of every frame, and the
     // world is drawn into a scaled render target anyway (OUTLAND_MSAA=1 brings it back).
     const char* msaa = std::getenv("OUTLAND_MSAA");
+    // PC: every picture waits for the monitor, as phones and browsers do by themselves. Without it the
+    // screen changed in the middle of being shown, and flickered (BUG-046). OUTLAND_VSYNC=0 turns it off.
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    const char* vsync = std::getenv("OUTLAND_VSYNC");
+    const unsigned wait_for_monitor = vsync && *vsync == '0' ? 0 : FLAG_VSYNC_HINT;
+#else
+    const unsigned wait_for_monitor = 0;
+#endif
     SetConfigFlags(
-        (msaa && *msaa == '1' ? FLAG_MSAA_4X_HINT : 0) |
+        (msaa && *msaa == '1' ? FLAG_MSAA_4X_HINT : 0) | wait_for_monitor |
         FLAG_WINDOW_RESIZABLE
     );
 
@@ -843,6 +884,18 @@ void Renderer::run() {
         return;
     }
 
+#ifdef OUTLAND_TITLE
+    // GNOMEdata, up before anything is loaded and until the menu is ready (docs/title.md).
+    Font title_font=game::title::load_big_font();
+    game::title::Splash splash;
+    bool title_wanted=true;
+#ifdef OUTLAND_DEV_TOOLS
+    // (Not in runs that go straight into a game; OUTLAND_DEV_SPLASH=0: never.)
+    for(const char* straight:{"OUTLAND_DEV_LAN","OUTLAND_DEV_MODE"}) if(std::getenv(straight)) title_wanted=false;
+    if(const char* wanted=std::getenv("OUTLAND_DEV_SPLASH")) title_wanted=*wanted!='0';
+#endif
+    if(title_wanted) splash.open(title_font);
+#endif
     PlayerState player;
     FrameTimings perf;
     RenderScale render_scale;
@@ -889,10 +942,32 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
     bool lan_dev_done=false;
 #endif
+#ifdef OUTLAND_LAN_ONLINE
+    std::string lan_name=[&]{
+#else
     const std::string lan_name=[&]{
+#endif
         if(const char* name=std::getenv("OUTLAND_LAN_NAME"); name && *name) return std::string(name).substr(0,16);
         return "LUDANTO "+std::to_string(10+static_cast<int>(std::random_device{}()%90));
     }();
+#ifdef OUTLAND_LAN_ONLINE
+    // The shared island (docs/lan-play.md): the character kept for LAN play, what has happened to the
+    // island's loot since the game began, and the screen where the character is made.
+    game::lan::OnlineCharacter online_character;
+#ifdef OUTLAND_LAN_SCENE
+    game::lan::Opening lan_film;     // the drone flight a LAN game opens on
+#endif
+    bool online_fresh=false;         // just made: not in the campaign's clothes
+    game::lan::SharedLoot shared_loot;
+    std::string lan_town;            // where this player started
+    bool making_online=false;
+    float lan_dress_wait=0;
+    std::vector<std::string> lan_news;   // the news as last shown (who joined, who left)...
+    double lan_news_until=0;             // ...and how long it stays up
+    bool lan_turn_due=false;         // just put down in their town: turn them so the camera has room
+    double lan_hour_heard=-1;        // the island's clock as the host last said it
+    lan.open_mode=static_cast<std::uint8_t>(game::GameMode::Explore);
+#endif
 #ifdef OUTLAND_DEV_TOOLS
     dev::DevLab dev_lab;
 #endif
@@ -1001,6 +1076,9 @@ void Renderer::run() {
         if(FileExists(path.c_str()) && !creator::CreatorMapIO::load(verda_region,path))
             TraceLog(LOG_ERROR,"Default loot markers could not be loaded");
     }
+#ifdef OUTLAND_ESPERA_TOWER
+    world::espera_tower::install(verda_region);
+#endif
     // The ballparks' tree lines (planted on every island; a map saved with them keeps its own).
     if(const int planted=verda_region.plant_ballpark_trees();planted>0) {
         world::physics::WorldCollision::invalidate_index();
@@ -1064,9 +1142,16 @@ void Renderer::run() {
     game::inventory::LootSession loot_session(item_registry);
     // In a LAN match the others see what the player takes and drops.
     loot_session.taken=[&](const std::string& pickup,int remaining) {
+#ifdef OUTLAND_LAN_ONLINE
+        if(lan_match) shared_loot.took({pickup,static_cast<std::uint16_t>(std::max(0,remaining))});
+#endif
         if(lan_match && lan.in_match()) lan.send(net::Msg::Taken,net::Taken{pickup,static_cast<std::uint16_t>(std::max(0,remaining))});
     };
     loot_session.dropped=[&](const game::inventory::WorldPickup& pickup) {
+#ifdef OUTLAND_LAN_ONLINE
+        if(lan_match) shared_loot.put_down({pickup.id,pickup.item,static_cast<std::uint16_t>(std::max(0,pickup.quantity)),
+                                            static_cast<std::uint16_t>(std::max(0,pickup.loaded_rounds)),pickup.position});
+#endif
         if(lan_match && lan.in_match())
             lan.send(net::Msg::Dropped,net::Dropped{pickup.id,pickup.item,static_cast<std::uint16_t>(std::max(0,pickup.quantity)),
                                                      static_cast<std::uint16_t>(std::max(0,pickup.loaded_rounds)),pickup.position});
@@ -1128,6 +1213,13 @@ void Renderer::run() {
     game::career::Backup backup;     // an officer's radio call: two officers in a squad car
     game::career::Crew player_crew;  // the player's own: up to four gang recruits, or a partner on the force
     bool riding_now=false;           // in the passenger seat while the crew drives
+#ifdef OUTLAND_LAN_RIDE
+    // In a friend's car (LAN): whose (their slot, -1: nobody's), which of its seats, since when; and who rode with us a moment ago.
+    int friend_ride=-1,friend_seat=0;
+    double friend_ride_since=0;
+    std::string friend_car;
+    std::uint32_t my_riders=0;
+#endif
     int bus_ride=-1;                 // the bus the player rides (game::transit::BusLine), -1 on foot
     game::transit::levita::Ride train_ride;   // aboard La Levita (world::north)
 #ifdef OUTLAND_TOWBOAT
@@ -2358,7 +2450,11 @@ void Renderer::run() {
         vehicle_renderer.set_field_of_view(settings.field_of_view);
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
         // PC: the frame cap and the window (browsers and phones pace and size themselves).
-        SetTargetFPS(settings.frame_rate);
+        // (A cap at the monitor's own rate is left to the monitor: two clocks at the same rate drift, and
+        // drop a picture now and then. The cap stays a little above it, for a driver that won't wait.)
+        const int monitor_rate=GetMonitorRefreshRate(GetCurrentMonitor());
+        const bool monitor_paces=IsWindowState(FLAG_VSYNC_HINT) && monitor_rate>0 && settings.frame_rate>=monitor_rate;
+        SetTargetFPS(monitor_paces ? monitor_rate+10 : settings.frame_rate);
         const bool fullscreen=settings.display==game::GameSettings::Display::Fullscreen;
         if(fullscreen!=IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) ToggleBorderlessWindowed();
 #endif
@@ -2410,8 +2506,61 @@ void Renderer::run() {
     // LAN sides (net::Sides, picked in the lobby): who is on the player's side, how many of each
     // still stand, and - out of it with the side fighting on - whose shoulder the camera follows.
     net::Sides lan_sides=net::Sides::Free;
+    // LAN play that keeps the normal game's extras out (the bank, the tower, the dashboard): not the
+    // shared island, which is the normal game with friends in it.
+    const auto lan_arena=[&]{
+#ifdef OUTLAND_LAN_ONLINE
+        return lan_match && game_mode!=game::GameMode::Explore;
+#else
+        return lan_match;
+#endif
+    };
     const auto teammate=[&](std::uint8_t slot){return lan_match && lan_sides!=net::Sides::Free && net::same_side(lan_sides,lan.slot(),slot);};
     const auto teammates_alive=[&]{int n=0;for(const auto& r:lan_play.remotes()) n+=r.known && (r.state.flags&net::StateAlive) && teammate(r.slot);return n;};
+    // The car somebody else is driving the player in: the crew's, or a friend's.
+    const auto ride_vehicle=[&]() -> std::string_view {
+#ifdef OUTLAND_LAN_RIDE
+        if(friend_ride>=0) return friend_car;
+#endif
+        return player_crew.ride_car();
+    };
+#ifdef OUTLAND_LAN_RIDE
+    // A friend's car to get into, if the player stands by one (their driver).
+    const auto friend_near=[&]() -> const game::lan::Remote* {
+        if(!lan_match || !lan.in_match() || friend_ride>=0 || riding_now || vehicles.driver() || bus_ride>=0 || train_ride.riding() || !player_health.alive() || player_health.downed()) return nullptr;
+        return lan_play.car_near({player.position.x,player.position.y-1,player.position.z},2.4F,vehicles,verda_region);
+    };
+    // Out of a friend's car: beside it (off a boat: by its driver if they stepped ashore, else over the side).
+    const auto leave_friend=[&](bool told) {
+        const auto* car=vehicles.asset(verda_region,friend_car);
+        const auto* type=car ? vehicles.definition(*car) : nullptr;
+        const auto* pal=lan_play.find(static_cast<std::uint8_t>(std::max(0,friend_ride)));
+        Vector3 feet{player.position.x,player.position.y-1,player.position.z};
+        if(type && type->boat()) {
+            if(pal && pal->known && (pal->state.flags&net::StateAlive) && !pal->at_wheel && Vector3Distance(pal->shown,car->position)<14) feet=pal->shown;
+            else {
+                const float side=type->width*.5F+.6F;
+                bool ashore=false;
+                for(const float out:{0.0F,.7F,1.4F,2.1F,2.8F}) for(const float way:{1.0F,-1.0F}) {
+                    if(ashore) continue;
+                    Vector3 p=game::vehicles::VehicleSystem::world_point({way*(side+out),0,0},car->position,car->rotation_y,1);
+                    p.y=world::physics::WorldCollision::ground_height({p.x,car->position.y+3.2F,p.z},car->position.y+3.2F,verda_region);
+                    if(std::isfinite(p.y) && p.y>world::layout::sea_level+.1F && !world::physics::WorldCollision::body_blocked(p,p.y,verda_region,.35F)) {feet=p;ashore=true;}
+                }
+                if(!ashore) {
+                    feet=game::vehicles::VehicleSystem::world_point({side,0,0},car->position,car->rotation_y,1);
+                    feet.y=std::max(world::terrain::TerrainHeight::sample(feet.x,feet.z),world::layout::sea_level-game::vehicles::VehicleSystem::swim_depth);
+                }
+            }
+        } else if(car) {
+            feet=car->position;
+            if(!vehicles.step_clear(verda_region,feet)) feet={feet.x,feet.y+2,feet.z};
+        }
+        player.position={feet.x,feet.y+1,feet.z};player.vertical_velocity=0;
+        friend_ride=-1;riding_now=false;vehicle_renderer.reset_camera();
+        interaction_message=told ? "Here we are" : "Out of the car";interaction_remaining=2;
+    };
+#endif
     const auto side_alive=[&]{return teammates_alive()+(player_health.alive() ? 1 : 0);};
     const auto enemies_alive=[&]{int n=0;for(const auto& r:lan_play.remotes()) n+=r.known && (r.state.flags&net::StateAlive) && !teammate(r.slot);return n;};
     int spectate_slot=-1;
@@ -2775,6 +2924,9 @@ void Renderer::run() {
         return bag.count("vest_heavy")>0 ? 2 : bag.count("vest_light")>0 ? 1 : 0;
     };
     const auto hurt_player=[&](float amount){
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.active()) return;   // (watching the opening: nobody can touch them)
+#endif
         static constexpr float soak[]{0.0F,.30F,.45F};
         if(amount<=0) return;
         player_health.damage(amount*(1-soak[armour_level()]));
@@ -2783,6 +2935,9 @@ void Renderer::run() {
     };
     game::vehicles::VehicleAudio vehicle_audio;
     game::radio::RadioAudio radio_audio;
+#ifdef OUTLAND_LAN_SCENE
+    game::lan::OpeningSong lan_song;   // under the film a LAN game opens on
+#endif
     vehicles.bind_occupant_damage([&](float amount){player_health.damage(amount);});
     // Verda Transporto's shed takes a rig without its trailer: drop it (J) outside first.
     bool depot_barred=false;
@@ -2981,6 +3136,58 @@ void Renderer::run() {
     const auto default_name=[](game::royale::CosmeticKind kind) {
         return kind==game::royale::CosmeticKind::Hat ? "No hat" : kind==game::royale::CosmeticKind::Outfit ? "Your own clothes" : "Verda green";
     };
+#ifdef OUTLAND_TITLE
+    const auto draw_royale_home=[&](int w,int h) {
+        if(w<1150) return;
+        const Font& font=sign_renderer.font();
+        constexpr Color ink{246,244,234,255},soft{190,202,192,255},gold{236,184,84,255},done{140,214,150,255};
+        const auto panel=royale_panel(w,h);
+        const float x=panel.x+20,width=panel.width-40;
+        float y=panel.y+18;
+        const auto write=[&](const char* what,float at,float top,float size,Color c){DrawTextEx(font,what,{at,top},size,0,c);};
+        const auto right=[&](const char* what,float top,float size,Color c){write(what,x+width-MeasureTextEx(font,what,size,0).x,top,size,c);};
+        const auto bar=[&](float top,float wide,float part,Color c){
+            DrawRectangleRounded({x,top,wide,6},1,4,Color{255,255,255,34});
+            if(part>.01F) DrawRectangleRounded({x,top,std::max(6.0F,wide*std::min(part,1.0F)),6},1,4,c);
+        };
+        DrawRectangleRounded(panel,.03F,8,Color{14,22,20,206});
+        DrawRectangleRoundedLinesEx(panel,.03F,8,1,Color{255,255,255,38});
+        const int level=br_record.level();
+        write("BATTLE ROYALE",x,y,18,ink);right(TextFormat("LEVEL %d",level),y,18,gold);
+        y+=30;
+        bar(y,width,1-static_cast<float>(br_record.to_next())/static_cast<float>(std::max<std::int64_t>(1,br_record.step())),gold);
+        y+=14;
+        write(TextFormat("%lld XP to level %d",static_cast<long long>(br_record.to_next()),level+1),x,y,13,soft);
+        right(TextFormat("%d played, %d won",br_record.matches,br_record.wins),y,13,soft);
+        y+=34;
+        write("TODAY'S CHALLENGES",x,y,13,gold);
+        y+=24;
+        for(const auto& c:br_progress.challenges()) {
+            const char* xp=TextFormat("+%d XP",c.xp);
+            const float xp_wide=MeasureTextEx(font,xp,13,0).x;
+            const float is=MeasureTextEx(font,c.text.c_str(),14,0).x,room=width-xp_wide-14;
+            write(c.text.c_str(),x,y,is>room ? 14*room/is : 14,c.done ? done : ink);
+            right(TextFormat("+%d XP",c.xp),y,13,gold);
+            y+=22;
+            bar(y+3,width-92,static_cast<float>(c.progress)/static_cast<float>(std::max(1,c.target)),c.done ? done : Color{150,196,214,255});
+            right(c.done ? "DONE" : c.kind==game::royale::ChallengeKind::DriveMetres ? TextFormat("%.1f / %d km",c.progress/1000.0F,c.target/1000) :
+                  TextFormat("%d / %d",c.progress,c.target),y,12,soft);
+            y+=23;
+        }
+        y+=6;
+        const game::royale::Cosmetic* next=nullptr;
+        for(const auto& c:game::royale::cosmetics()) if(c.level>level) {next=&c;break;}
+        std::string upcoming=next ? TextFormat("Next: level %d - %s",next->level,next->name.c_str()) : "Every unlock is yours.";
+        if(MeasureTextEx(font,upcoming.c_str(),13,0).x>width) if(const auto cut=upcoming.find(" (");cut!=std::string::npos) upcoming.erase(cut);
+        const float is=MeasureTextEx(font,upcoming.c_str(),13,0).x;
+        write(upcoming.c_str(),x,y,is>width ? 13*width/is : 13,soft);
+        const auto b=locker_button(w,h);
+        const bool lit=CheckCollisionPointRec(GetMousePosition(),b);
+        DrawRectangleRounded(b,.15F,8,lit ? Color{44,72,58,238} : Color{255,255,255,20});
+        DrawRectangleRoundedLinesEx(b,.15F,8,1,lit ? gold : Color{255,255,255,60});
+        write("LOCKER",b.x+(b.width-MeasureTextEx(font,"LOCKER",17,0).x)/2,b.y+(b.height-17)/2,17,ink);
+    };
+#else
     const auto draw_royale_home=[&](int w,int h) {
         if(w<1150) return;
         const auto panel=royale_panel(w,h);
@@ -3032,17 +3239,25 @@ void Renderer::run() {
         const char* label="LOCKER";
         DrawText(label,static_cast<int>(b.x+b.width/2)-MeasureText(label,20)/2,static_cast<int>(b.y)+12,20,RAYWHITE);
     };
+#endif
     const auto draw_locker=[&](int w,int h) {
+#ifdef OUTLAND_TITLE
+        const auto wide=[&](const char* text,int size){return static_cast<int>(MeasureTextEx(sign_renderer.font(),text,static_cast<float>(size)*.94F,0).x);};
+        const auto write=[&](const char* text,int x,int y,int size,Color ink){DrawTextEx(sign_renderer.font(),text,{static_cast<float>(x),static_cast<float>(y)},static_cast<float>(size)*.94F,0,ink);};
+#else
+        const auto wide=[](const char* text,int size){return MeasureText(text,size);};
+        const auto write=[](const char* text,int x,int y,int size,Color ink){DrawText(text,x,y,size,ink);};
+#endif
         DrawRectangle(0,0,w,h,Color{14,18,15,245});
         const char* title="LOCKER";
-        DrawText(title,w/2-MeasureText(title,34)/2,40,34,RAYWHITE);
+        write(title,w/2-wide(title,34)/2,40,34,RAYWHITE);
         const char* sub=TextFormat("Level %d  ·  worn in Battle Royale  ·  levels unlock more",br_record.level());
-        DrawText(sub,w/2-MeasureText(sub,15)/2,84,15,Color{170,180,165,255});
+        write(sub,w/2-wide(sub,15)/2,84,15,Color{170,180,165,255});
         const int level=br_record.level();
         for(int column=0;column<3;++column) {
             const auto kind=static_cast<game::royale::CosmeticKind>(column);
             const auto head=locker_row(column,-1,w,h);
-            DrawText(game::royale::cosmetic_kind_name(kind),static_cast<int>(head.x),static_cast<int>(head.y)+14,18,Color{140,210,255,255});
+            write(game::royale::cosmetic_kind_name(kind),static_cast<int>(head.x),static_cast<int>(head.y)+14,18,Color{140,210,255,255});
             const auto entries=locker_entries(kind);
             for(int row=0;row<static_cast<int>(entries.size());++row) {
                 const auto* c=entries[static_cast<std::size_t>(row)];
@@ -3060,13 +3275,13 @@ void Renderer::run() {
                 const std::string name=c ? c->name : default_name(kind);
                 DrawTextEx(sign_renderer.font(),name.c_str(),{static_cast<float>(tx),r.y+10},17,1,locked ? Color{110,116,108,255} : RAYWHITE);
                 const char* tag=locked ? TextFormat("LEVEL %d",c->level) : worn ? "WORN" : "";
-                DrawText(tag,static_cast<int>(r.x+r.width)-MeasureText(tag,13)-10,static_cast<int>(r.y)+14,13,locked ? Color{200,150,90,255} : Color{150,230,140,255});
+                write(tag,static_cast<int>(r.x+r.width)-wide(tag,13)-10,static_cast<int>(r.y)+14,13,locked ? Color{200,150,90,255} : Color{150,230,140,255});
             }
         }
         const auto b=locker_close(w,h);
         DrawRectangleRounded(b,.15F,8,CheckCollisionPointRec(GetMousePosition(),b) ? Color{80,100,72,240} : Color{38,45,38,230});
         DrawRectangleRoundedLines(b,.15F,8,WHITE);
-        DrawText("BACK",static_cast<int>(b.x+b.width/2)-MeasureText("BACK",20)/2,static_cast<int>(b.y)+14,20,RAYWHITE);
+        write("BACK",static_cast<int>(b.x+b.width/2)-wide("BACK",20)/2,static_cast<int>(b.y)+14,20,RAYWHITE);
     };
     // The locker's clicks (true while it is open: the home screen underneath takes none).
     const auto locker_input=[&](int w,int h) {
@@ -3107,6 +3322,27 @@ void Renderer::run() {
     // used to set his whole gang on the player) and no kill is theirs.
     bool bot_round=false;
     combat_world.bind_vehicles([&](Vector3 start,Vector3 end,bool occupants){return vehicles.trace(verda_region,start,end,occupants);},[&](const game::combat::BulletHit& hit,float amount){
+#ifdef OUTLAND_LAN_ONLINE
+        // A car with another player at the wheel: through the glass it is them who are hit (or whoever sits
+        // nearest), anywhere else
+        // their car, and both are for their own game to say.
+        if(lan_match && hit.target>=0 && static_cast<std::size_t>(hit.target)<vehicles.vehicles().size())
+            if(const auto* who=lan_play.driver_of(vehicles.vehicles()[static_cast<std::size_t>(hit.target)].id)) {
+                if(bot_round || teammate(who->slot) || !lan.in_match()) return;
+                const bool glass=hit.kind==game::combat::HitKind::VehicleWindow || hit.kind==game::combat::HitKind::VehicleOccupant;
+#ifdef OUTLAND_LAN_RIDE
+                if(const auto taken=glass ? lan_play.taken_seats(who->slot) : 0U)
+                    if(const auto* asset=vehicles.asset(verda_region,who->car_id)) if(const auto* type=vehicles.definition(*asset))
+                        if(const int seat=game::lan::struck_seat(*type,asset->size.x/type->width,asset->position,asset->rotation_y,hit.position,taken);seat>=0)
+                            if(const auto* rider=lan_play.rider(who->slot,seat)) who=rider;
+                if(teammate(who->slot)) return;
+#endif
+                lan.send(net::Msg::Hit,net::Hit{static_cast<std::int32_t>(lan.slot()),glass ? amount*.8F : amount,
+                         {player.position.x,player.position.y-1,player.position.z},
+                         static_cast<std::uint8_t>(glass ? static_cast<int>(weapons.selected()) : net::HitCar+std::clamp(hit.zone,0,50))},who->slot);
+                return;
+            }
+#endif
         vehicles.damage(verda_region,hit,amount);vehicle_dirty=true;
         // Through the glass into a bot at the wheel.
         if((hit.kind==game::combat::HitKind::VehicleWindow || hit.kind==game::combat::HitKind::VehicleOccupant) &&
@@ -3274,6 +3510,100 @@ void Renderer::run() {
     constexpr float jump_speed =
         8.5F;
 
+#ifdef OUTLAND_TITLE
+    game::title::Flight title_flight;
+    RenderTexture2D title_target{};
+    std::vector<world::sky::LightSource> title_lights;
+    bool title_direct=false,title_was_open=false;   // (direct: a driver without off-screen buffers, drawn straight to the screen)
+    int title_frame=0,title_counted=0;
+    float title_detail=.8F,title_seconds=0;
+    // OUTLAND_DEV_TITLE_TO=/some/folder: every frame, as a picture (docs/title.md).
+    const auto record_title=[] {
+#ifdef OUTLAND_DEV_TOOLS
+        static const char* const folder=std::getenv("OUTLAND_DEV_TITLE_TO");
+        if(!folder || !*folder) return;
+        static int frame=0;
+        rlDrawRenderBatchActive();
+        Image picture=LoadImageFromScreen();
+        ExportImage(picture,TextFormat("%s/%05d.png",folder,frame++));
+        UnloadImage(picture);
+#endif
+    };
+    // The island behind the menu (call it between BeginDrawing and the menu's own drawing), by way of a
+    // smaller picture of its own: the land, the sea, the towns and their lamps.
+    const auto draw_title_world=[&](int w,int h) {
+        using world::terrain::TerrainWorld;
+        const bool fast=settings.graphics==game::GameSettings::Graphics::Fast;
+        // A machine that can't keep up gets fewer pixels, a step for every slow second.
+        title_seconds+=GetFrameTime();++title_counted;
+        if(title_flight.waiting()) {title_seconds=0;title_counted=0;}
+        else if(title_seconds>=1) {
+            if(static_cast<float>(title_counted)/title_seconds<48) title_detail=std::max(.4F,title_detail-.1F);
+            title_seconds=0;title_counted=0;
+        }
+        const float detail=fast ? std::min(.5F,title_detail) : title_detail;
+        int tw=std::max(64,static_cast<int>(static_cast<float>(GetRenderWidth())*detail)),th=std::max(64,static_cast<int>(static_cast<float>(GetRenderHeight())*detail));
+        if(!title_direct && (title_target.id==0 || title_target.texture.width!=tw || title_target.texture.height!=th)) {
+            if(title_target.id!=0) UnloadRenderTexture(title_target);
+            title_target=LoadRenderTexture(tw,th);
+            if(!IsRenderTextureValid(title_target) || !rlFramebufferComplete(title_target.id)) {
+                UnloadRenderTexture(title_target);title_target={};title_direct=true;
+            } else {
+                SetTextureFilter(title_target.texture,TEXTURE_FILTER_BILINEAR);
+                render::deepen_depth(title_target);
+            }
+        }
+        const auto show=[&]{
+            if(title_direct) return;
+            DrawTexturePro(title_target.texture,{0,0,static_cast<float>(title_target.texture.width),-static_cast<float>(title_target.texture.height)},
+                {0,0,static_cast<float>(w),static_cast<float>(h)},{0,0},0,WHITE);
+        };
+        // (All of the screen: a phone's is wider than the picture, and the strips beside it are nobody else's to clear.)
+        ClearBackground(BLACK);
+        // (FAST graphics: every other frame is enough for a slow drift.)
+        if(fast && !title_direct && title_frame%2!=0 && !title_flight.waiting()) {show();return;}
+        if(title_direct) {tw=w;th=h;}
+        if(title_lights.empty()) title_lights=world::sky::collect_lights(verda_region);
+        const auto& shot=title_flight.shot();
+        Camera3D eye{};
+        title_flight.aim(eye);
+        const auto air=world::sky::sky_at(shot.hour);
+        world_models_to_come()=0;
+        if(!title_direct) BeginTextureMode(title_target);
+        ClearBackground(world::sky::before_multiply(air.horizon,air.ambient));
+        DrawRectangleGradientV(0,0,tw,th*3/5,world::sky::before_multiply(air.zenith,air.ambient),world::sky::before_multiply(air.horizon,air.ambient));
+        rlSetClipPlanes(.6,RL_CULL_DISTANCE_FAR);
+        render::shading_frame(air);
+        BeginMode3D(eye);
+        render::shading_begin();
+        const ViewFrustum view(eye,static_cast<float>(w)/static_cast<float>(std::max(1,h)));
+        terrain_world.set_radius(TerrainWorld::far_radius);
+        for(int k=0;k<(title_flight.waiting() ? 5 : 1);++k) terrain_world.update(eye.position);
+        terrain_world.draw(&view);
+        if(shot.sea) world::terrain::draw_open_sea(eye.position,terrain_world.reach());
+        foliage_system.draw(eye.position,verda_region,&view);
+        const float reach=(terrain_world.reach()-24)/340;
+        const float height=eye.position.y-world::terrain::TerrainHeight::sample(eye.position.x,eye.position.z);
+        static_world.draw(verda_region,eye.position,&view,reach,std::clamp((height-60)*.006F,0.0F,3.0F));
+        draw_model_backed_world_assets(verda_region,eye.position,character_registry,view,reach
+#if defined(OUTLAND_STELA) || defined(OUTLAND_GARDEN_HOUSES)
+            ,true
+#endif
+        );
+        render::shading_end();
+        EndMode3D();
+        BeginBlendMode(BLEND_MULTIPLIED);
+        DrawRectangle(0,0,tw,th,air.ambient);
+        EndBlendMode();
+        BeginMode3D(eye);
+        world::sky::draw_sky_objects(air,eye.position);
+        world::sky::draw_lights(title_lights,air,eye.position,static_cast<float>(GetTime()));
+        EndMode3D();
+        rlSetClipPlanes(RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
+        if(!title_direct) EndTextureMode();
+        show();
+    };
+#endif
     while (!WindowShouldClose()) {
         platform::begin_frame();
         if(platform::save_requested() && game_mode!=game::GameMode::Home && game_mode!=game::GameMode::DevLab) {
@@ -3284,6 +3614,21 @@ void Renderer::run() {
         }
         nav_searches_this_frame=0;
         world_asset_model_cache().begin_frame(1);
+#if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
+        bool from_the_air=false,behind_black=false;
+#ifdef OUTLAND_LAN_SCENE
+        from_the_air=lan_film.filming();behind_black=lan_film.active() && lan_film.cover()>=1;
+#endif
+#ifdef OUTLAND_TITLE
+        if(game_mode==game::GameMode::Home) {from_the_air=true;behind_black=title_flight.waiting();}
+#endif
+        if(behind_black) world_asset_model_cache().begin_frame(6);   // (nobody sees the wait)
+        // The whole city from the air is some 140 models: with the usual room they push each other out, and towers blink.
+        {
+            static const std::size_t usual=world_asset_model_cache().capacity();
+            if(const std::size_t room=from_the_air ? 192 : usual;room!=world_asset_model_cache().capacity()) world_asset_model_cache().set_capacity(room);
+        }
+#endif
         character_renderer.begin_frame();
         perf.begin(GetTime());
         const double frame_start=GetTime();
@@ -3362,13 +3707,90 @@ void Renderer::run() {
 #endif
             game::GameMode selected=game::GameMode::Home;
             lan.poll(GetTime());
+#ifdef OUTLAND_TITLE
+            // The flight goes on behind the menu and its settings; the other pages have grounds of their own.
+            const bool title_open=!lan_screen_open && !arrival.is_open() && !locker_open;
+            float step=GetFrameTime();
+            if(title_open && !title_was_open) title_flight.rewind();
+            title_was_open=title_open;
+            home_screen.set_fonts(&sign_renderer.font(),&title_font);
+            if(title_open) {
+#ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_TITLE="1,8.5": a still of that place, that second. OUTLAND_DEV_TITLE_RATE=24: that many frames a second.
+                if(const char* still=std::getenv("OUTLAND_DEV_TITLE")) {
+                    int place=0;float second=0;
+                    if(std::sscanf(still,"%d,%f",&place,&second)==2) {title_flight.seek(place,second);step=0;}
+                }
+                if(const char* rate=std::getenv("OUTLAND_DEV_TITLE_RATE")) {
+                    if(const char* place=std::getenv("OUTLAND_DEV_TITLE_FROM");place && title_frame==0) {title_flight.seek(std::atoi(place),0);title_flight.rewind();}
+                    step=1.0F/std::max(1.0F,static_cast<float>(std::atof(rate)));
+                    if(title_frame==0 && title_wanted) splash.start();   // (the recording has all of it)
+                }
+#endif
+                Camera3D eye{};
+                title_flight.aim(eye);
+                title_flight.advance(step,title_frame>2 && world_models_to_come()==0 && terrain_world.settled(eye.position));
+                ++title_frame;
+            }
+            if(splash.active()) {
+                splash.advance(step,!title_flight.waiting());
+                if(splash.covers()) {
+                    BeginDrawing();
+                    draw_title_world(screen_width,screen_height);   // (its models load behind the white)
+                    splash.draw(screen_width,screen_height,title_font);
+                    record_title();
+                    EndDrawing();
+                    continue;
+                }
+                if(!splash.active()) splash.close();
+            }
+#endif
             std::optional<net::Start> lan_start;
+#ifdef OUTLAND_LAN_ONLINE
+            // The character for LAN play: read once, made the first time.
+            const auto online_file=[&]{return game::lan::character_path(game::inventory::LootSave::slot_path(map_path,game::inventory::LootSave::online_slot));};
+            const auto read_online=[&]{
+                if(!online_character.made() && FileExists(online_file().c_str())) if(char* text=LoadFileText(online_file().c_str())) {
+                    if(!game::lan::parse(text,online_character)) TraceLog(LOG_WARNING,"LAN: unreadable %s",online_file().c_str());
+                    UnloadFileText(text);
+                }
+                return online_character.made();
+            };
+            const auto keep_online=[&]{
+                online_character.key=game::lan::new_key();
+                // They start with what the player has in their own game (docs/lan-play.md).
+                using game::inventory::LootSave;
+                online_fresh=LootSave::begin_online(map_path,LootSave::last_played(map_path));
+                std::error_code ec;
+                std::filesystem::create_directories(std::filesystem::path(online_file()).parent_path(),ec);
+                if(!SaveFileText(online_file().c_str(),const_cast<char*>(game::lan::serialise(online_character).c_str())))
+                    TraceLog(LOG_WARNING,"LAN: could not keep the character");
+                platform::flush_saves();
+            };
+            const auto open_lan=[&]{
+                if(const char* name=std::getenv("OUTLAND_LAN_NAME"); !name || !*name) lan_name=online_character.name;
+                lan.set_identity(online_character.key,online_character.look);
+                lan_screen_open=true;lan.browse();
+            };
+#endif
 #ifdef OUTLAND_DEV_TOOLS
             // OUTLAND_DEV_LAN=host[:explore] or join: through the LAN screen unattended (two games on one
             // machine); the host starts once OUTLAND_DEV_LAN_PLAYERS (2) are in the lobby.
             if(const char* dev_lan=std::getenv("OUTLAND_DEV_LAN"); dev_lan && *dev_lan && !lan_dev_done) {
                 const std::string want=dev_lan;
+#ifdef OUTLAND_LAN_ONLINE
+                if(!lan_screen_open) {
+                    if(!read_online()) {   // unattended: somebody, by the name given
+                        wardrobe_catalogue.build(character_registry);
+                        const auto looks=wardrobe_catalogue.arrivals();
+                        online_character={lan_name,looks.empty() ? std::string{} : looks[std::hash<std::string>{}(lan_name)%looks.size()],0};
+                        keep_online();
+                    }
+                    open_lan();
+                }
+#else
                 if(!lan_screen_open) {lan_screen_open=true;lan.browse();}
+#endif
                 if(want.rfind("host",0)==0) {
                     const auto mode=want.find("explore")!=std::string::npos ? game::GameMode::Explore : game::GameMode::BattleRoyale;
                     const char* count=std::getenv("OUTLAND_DEV_LAN_PLAYERS");
@@ -3386,7 +3808,11 @@ void Renderer::run() {
                 case Kind::Back: lan.stop();lan_screen_open=false;break;
                 case Kind::Leave: lan.stop();lan.browse();break;
                 case Kind::Host:
+#ifdef OUTLAND_LAN_ONLINE
+                    lan.host(lan_name,static_cast<std::uint8_t>(game::GameMode::Explore),static_cast<std::uint8_t>(home_screen.bot_level()),GetTime());
+#else
                     lan.host(lan_name,static_cast<std::uint8_t>(game::GameMode::BattleRoyale),static_cast<std::uint8_t>(home_screen.bot_level()),GetTime());
+#endif
                     break;
                 case Kind::Join:
                     if(action.index>=0 && action.index<static_cast<int>(lan.hosts().size()))
@@ -3423,6 +3849,15 @@ void Renderer::run() {
                 using Answer=game::campaign::ArrivalUI::Result;
                 const auto answer=arrival.update(screen_width,screen_height,IsWindowFocused());
                 if(answer!=Answer::None) arrival.close();
+#ifdef OUTLAND_LAN_ONLINE
+                if(making_online && answer!=Answer::None) {
+                    making_online=false;
+                    if(answer==Answer::Go) {
+                        online_character={arrival.newcomer().name,arrival.newcomer().look,0};
+                        keep_online();open_lan();
+                    }
+                } else
+#endif
                 if(answer==Answer::Go) {newcomer=arrival.newcomer();selected=game::GameMode::Explore;home_screen.close_slots();}
 #ifdef OUTLAND_RESCUE
                 if(answer==Answer::Back) opening_film.release();
@@ -3430,9 +3865,35 @@ void Renderer::run() {
             } else {
                 const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
+#ifdef OUTLAND_LAN_ONLINE
+                if(home_screen.take_lan()) {
+                    if(read_online()) open_lan();
+                    else {
+                        wardrobe_catalogue.build(character_registry);
+                        arrival.set_words({"KIU VI ESTAS?",game::inventory::LootSave::last_played(map_path)>0 ?
+                                               "Your LAN player starts with the money, stats and cars of your last game." : "Your player for LAN games.",
+                                           "What they earn is kept for LAN, apart from your own game.","READY"});
+                        arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
+                        // (As themselves, if they have a campaign.)
+                        if(const int last=game::inventory::LootSave::last_played(map_path);last>0) {
+                            const std::string file=game::inventory::LootSave::slot_path(map_path,last)+".campaign";
+                            game::campaign::CampaignState known;
+                            if(FileExists(file.c_str())) if(char* text=LoadFileText(file.c_str())) {
+                                if(game::campaign::parse(text,known)) arrival.suggest({known.name,known.look});
+                                UnloadFileText(text);
+                            }
+                        }
+                        making_online=true;
+                    }
+                }
+#else
                 if(home_screen.take_lan()) {lan_screen_open=true;lan.browse();}
+#endif
                 if(home_screen.take_new()>0) {
                     wardrobe_catalogue.build(character_registry);
+#ifdef OUTLAND_LAN_ONLINE
+                    arrival.set_words({});
+#endif
                     arrival.open(game::life::given_names(),game::life::surnames(),wardrobe_catalogue.arrivals(),std::random_device{}());
 #ifdef OUTLAND_RESCUE
                     opening_film.start(verda_region,floor_at(opening.skipper),floor_at(opening.ashore));
@@ -3461,6 +3922,9 @@ void Renderer::run() {
             }
             queued_mode=game::GameMode::Home;
             if(lan_start) {
+#ifdef OUTLAND_LAN_ONLINE
+                lan.set_playing(false);shared_loot.clear();   // (the world is about to load)
+#endif
                 lan_match=true;lan_seed=lan_start->seed;lan_sides=static_cast<net::Sides>(lan_start->sides);spectate_slot=-1;squad_revive.reset();was_downed=false;
                 home_screen.set_bot_level(static_cast<game::ai::BotLevel>(std::min<int>(lan_start->level,2)));
                 selected=static_cast<game::GameMode>(lan_start->mode);
@@ -3499,19 +3963,40 @@ void Renderer::run() {
                 EndMode3D();
                 rlViewport(0,0,GetRenderWidth(),GetRenderHeight());
             }
+#ifdef OUTLAND_LAN_ONLINE
+            // (LAN: starting, or coming round after dying - not the menu, as if thrown out.)
+            else if((newcomer || lan_match) && selected==game::GameMode::Explore) {
+#else
             else if(newcomer && selected==game::GameMode::Explore) {
+#endif
                 // WAKE UP: dark while the world loads, not the menu again.
                 ClearBackground(BLACK);
                 const float size=std::clamp(static_cast<float>(screen_height)/36,14.0F,30.0F);
                 DrawTextEx(sign_renderer.font(),"LOADING...",{static_cast<float>(screen_width)-size*7,static_cast<float>(screen_height)-size*2},size,1,Color{150,156,146,255});
             }
             else {
+#ifdef OUTLAND_TITLE
+                draw_title_world(screen_width,screen_height);
+                DrawRectangle(0,0,screen_width,screen_height,Fade(Color{8,14,14,255},title_flight.cover()));
+                home_screen.set_over_scene(true);
+#endif
                 home_screen.draw(screen_width,screen_height);
                 if(!home_screen.slots_open() && !home_settings && royale_loaded) draw_royale_home(screen_width,screen_height);
                 if(locker_open) draw_locker(screen_width,screen_height);
             }
             if(home_settings || !pause_menu.is_open()) pause_menu.draw(settings,screen_width,screen_height,&sign_renderer.font(),can_quit_game);   // (and its status line)
+#ifdef OUTLAND_TITLE
+            splash.draw(screen_width,screen_height,title_font);   // (the last of the black, going)
+            record_title();
+#endif
             EndDrawing();
+#ifdef OUTLAND_TITLE
+            if(selected!=game::GameMode::Home) {   // the picture's memory is the game's now
+                if(title_target.id!=0) UnloadRenderTexture(title_target);
+                title_target={};title_was_open=false;
+                home_screen.set_over_scene(false);
+            }
+#endif
 
             if (
                 selected !=
@@ -3521,12 +4006,24 @@ void Renderer::run() {
                     selected;
                 // The campaign plays in the save slot chosen on the home screen.
                 if(game_mode==game::GameMode::Explore && !lan_match) game::inventory::LootSave::set_campaign_slot(home_screen.slot());
+#ifdef OUTLAND_LAN_ONLINE
+                // LAN play has a character and a save of its own: a campaign is never opened there.
+                const bool online_island=game_mode==game::GameMode::Explore && lan_match;
+                if(online_island) game::inventory::LootSave::set_campaign_slot(game::inventory::LootSave::online_slot);
+                lan_town.clear();lan_hour_heard=-1;
+#endif
 
                 bool explicit_spawn=false;
                 // A LAN match: one seed for everyone (the same towns, loot, bots, helicopters and zone).
                 const auto session_seed=lan_match ? lan_seed : static_cast<std::uint64_t>(GetTime()*1000.0)+1;
                 player.position=Vector3Add(game::session_spawn(verda_region,game_mode,session_seed),{0,1,0});
                 player.yaw=player.pitch=0;
+#ifdef OUTLAND_LAN_ONLINE
+                if(online_island) {   // each in a town of their own
+                    const auto start=game::lan::start_for(verda_region,lan_seed,lan.slot());
+                    player.position=Vector3Add(start.feet,{0,1,0});player.yaw=start.yaw*DEG2RAD;lan_town=start.name;lan_turn_due=true;
+                }
+#endif
 
                 player.vertical_velocity =
                     0.0F;
@@ -3550,6 +4047,13 @@ void Renderer::run() {
 #endif
                 weapons.reset(game_mode == game::GameMode::DevLab);
                 if(game_mode!=game::GameMode::DevLab)loot_session.start(game_mode,map_path,weapons);
+#ifdef OUTLAND_LAN_ONLINE
+                // The bag and the money are the character's; what lies about is this game's, the same for all.
+                if(online_island) {
+                    loot_session.edit_world().clear();
+                    shared_loot.apply(loot_session.edit_world(),item_registry);
+                }
+#endif
                 map_screen.close();shown_zone=-1;
 #ifdef OUTLAND_DEV_TOOLS
                 // OUTLAND_DEV_ARMOURY=1: every gun, loaded, for trying them out.
@@ -3584,7 +4088,11 @@ void Renderer::run() {
                     using game::inventory::LootSave;
                     const int slot=LootSave::campaign_slot();
                     const bool new_game=LootSave::slot_empty(map_path,slot);
+#ifdef OUTLAND_LAN_ONLINE
+                    load_vehicles(LootSave::vehicles_path(map_path,slot),new_game || online_island ? std::string{} : shared_vehicle_path);
+#else
                     load_vehicles(LootSave::vehicles_path(map_path,slot),new_game ? std::string{} : shared_vehicle_path);
+#endif
                     if(new_game || slot!=slot_played) {
                         prison_until=-1;contraband={};deal_pick=0;shakedown_wait=game::law::shakedown_max;
                         escape_route=-1;escape_t=0;escape_fade=-1;workout_station=-1;workout_t=0;yard_punch=-1;yard_punch_wait=0;
@@ -3609,9 +4117,16 @@ void Renderer::run() {
                     vehicles.reset_match_fleet(verda_region);
                 }
                 npcs.reset_session();
+#ifdef OUTLAND_LAN_RIDE
+                friend_ride=-1;friend_car.clear();my_riders=0;
+#endif
                 lan_play.clear();lan_state_wait=lan_snapshot_wait=0;lan_last_attacker=-1;lan_death_sent=lan_host_lost=false;
                 squad_revive.reset();was_downed=false;player_health.set_downable(false);
                 loot_session.drop_prefix=lan_match ? "drop_s"+std::to_string(lan.slot())+"_" : std::string{};
+#ifdef OUTLAND_LAN_ONLINE
+                // (Never the name of something they put down before they died or left and came back.)
+                if(online_island) loot_session.drop_prefix+=std::to_string(std::random_device{}()%1000000)+"_";
+#endif
                 build_mode.set_active(false);bus_dwell_seen.clear();
                 if(game::rules_for(game_mode).civilian_life) {
                     builds_path=game::build::PlayerBuilds::path_beside(game::inventory::LootSave::profile_path(map_path,game_mode));
@@ -3662,6 +4177,9 @@ void Renderer::run() {
                         island_life.move_in(player_builds.building(piece),piece.residents,static_cast<std::uint64_t>(piece.serial)*7919U);
                     island_life.bind_vehicles(&vehicles,&verda_region); // residents drive the island's cars
                     island_life.reset(npcs,game::life::WorldClock::at(0,9,30));
+#ifdef OUTLAND_LAN_ONLINE
+                    if(online_island && lan.clock()>=0) island_life.set_clock(game::life::WorldClock{lan.clock()});   // the hour it is for the others
+#endif
 #ifdef OUTLAND_WEATHER
                     weather_seed=session_seed;rainfall.clear();
 #endif
@@ -4636,6 +5154,25 @@ void Renderer::run() {
 #endif
                     if(!known && new_life) save_campaign(false);   // who they are, from the first step
                 }
+#ifdef OUTLAND_LAN_ONLINE
+                else if(online_island) {   // who they are here (nothing of it is written to a campaign)
+                    campaign.name=online_character.name;campaign.look=online_character.look;
+                    wardrobe_catalogue.build(character_registry,campaign.look);
+                    if(std::exchange(online_fresh,false)) loot_session.economy().wearing.clear();   // (in what they just picked)
+#ifdef OUTLAND_FISHING_COMPANY
+                    launch_company_boat();
+#endif
+                    if(!respawn_at_hospital && !lan_town.empty()) {interaction_message="You are in "+lan_town;interaction_remaining=6;}
+#ifdef OUTLAND_LAN_SCENE
+                    if(respawn_at_hospital) lan_film.stop();   // (seen it)
+                    else lan_film.start();
+#ifdef OUTLAND_DEV_TOOLS
+                    // OUTLAND_DEV_LAN_SHOT=2: from that shot on.
+                    if(const char* from=std::getenv("OUTLAND_DEV_LAN_SHOT")) lan_film.start(std::atoi(from));
+#endif
+#endif
+                }
+#endif
                 respawn_at_hospital=false;
                 mode_session.start(game_mode,static_cast<int>(br_bots.bots().size()),home_screen.bot_level());
                 if(lan_match) mode_session.add_participants(std::max(0,static_cast<int>(lan.roster().players.size())-1));
@@ -4673,7 +5210,11 @@ void Renderer::run() {
                 inventory_open = false;
                 interaction_remaining = 0;
                 // On foot in a LAN match, everyone starts a few steps apart rather than inside each other.
+#ifdef OUTLAND_LAN_ONLINE
+                if(lan_match && lan.slot()>0 && !dropping && !online_island) {
+#else
                 if(lan_match && lan.slot()>0 && !dropping) {
+#endif
                     const float angle=static_cast<float>(lan.slot())*.785F;
                     const float x=player.position.x+std::cos(angle)*2.5F,z=player.position.z+std::sin(angle)*2.5F,top=player.position.y+.2F;
                     const Vector3 feet{x,world::physics::WorldCollision::ground_height({x,top,z},top,verda_region),z};
@@ -4709,6 +5250,9 @@ void Renderer::run() {
             save_campaign(false);campaign_path.clear();
             restore_match_fleet();
             vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
+#ifdef OUTLAND_LAN_SCENE
+            lan_song.stop();
+#endif
             shop_open=inventory_open=false;
             if(lan_match) {lan.stop();lan_play.clear(&npcs);lan_match=false;}
             game_mode=game::GameMode::Home;
@@ -4716,8 +5260,15 @@ void Renderer::run() {
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
             return true;
         };
+#ifdef OUTLAND_ESPERA_TOWER
+        const auto beach_lift=[&](Vector3 feet) {
+            return game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.driver() && !build_mode.active() &&
+                   player_health.alive() && !player_health.downed() && !mode_session.terminal()
+                ? world::espera_tower::call(verda_region,feet) : world::espera_tower::Trip::None;
+        };
+#endif
 #ifdef OUTLAND_STELA
-        const bool stela_available=game_mode==game::GameMode::Explore && !lan_match && !vehicles.driver() &&
+        const bool stela_available=game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.driver() &&
             player_health.alive() && !player_health.downed() && !mode_session.terminal() && penthouse.found();
         if(!stela_available) stela_lift.close();
         const bool stela_modal=stela_lift.active();
@@ -4870,9 +5421,15 @@ void Renderer::run() {
                         else if(again) {queued_mode=game::GameMode::Home;lan.end_match();lan_screen_open=true;lan_match=false;} // the lobby, for the next one
                         else {lan.stop();lan_match=false;}
                         lan_play.clear(&npcs);
+#ifdef OUTLAND_LAN_ONLINE
+                        if(lan_restart) lan.set_playing(false);   // (loading again: don't give this player up)
+#endif
                     }
                     restore_match_fleet();
                     vehicles.leave_session();vehicle_audio.stop();radio_audio.stop();vehicle_renderer.reset_camera();
+#ifdef OUTLAND_LAN_SCENE
+            lan_song.stop();
+#endif
                     shop_open=inventory_open=false;input_system.cancel_controls();
                     game_mode=game::GameMode::Home;continue;
                 }
@@ -4887,7 +5444,7 @@ void Renderer::run() {
         bool creator_active = false;
         std::function<bool(Vector2)> reserved = [&](Vector2 point) {
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode==game::GameMode::Explore && !lan_match && vehicles.driver() && !vehicles.boat(vehicles.driver()->id) &&
+            if(game_mode==game::GameMode::Explore && !lan_arena() && vehicles.driver() && !vehicles.boat(vehicles.driver()->id) &&
                CheckCollisionPointRec(point,game::wayfinder::dashboard(screen_width,screen_height))) return true;
 #endif
             return CheckCollisionPointRec(point, audio_button);
@@ -5008,6 +5565,33 @@ void Renderer::run() {
         if(game_mode==game::GameMode::DevLab && dev_lab.tools_open())input_system.cancel_controls();
 #endif
         if((!player_health.alive() || mode_session.terminal()) && !creator_active) input_system.player()={};
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.active()) {
+            const bool was_filming=lan_film.filming();
+            // A tap, a click, a key or a button: enough, straight to the game (whatever it also opened).
+            static bool held=true;
+            // (Not GetKeyPressed(): the builder's text fields empty that queue first.)
+            bool pressed=outland::input::touch_count()>0 || IsMouseButtonDown(MOUSE_BUTTON_LEFT) || GetGamepadButtonPressed()>GAMEPAD_BUTTON_UNKNOWN;
+            for(int key=KEY_SPACE;!pressed && key<=KEY_KB_MENU;++key) pressed=IsKeyDown(key);
+            if(pressed && !held && lan_film.skippable()) lan_film.skip();
+            held=pressed;
+            if(pause_menu.is_open()) {lan_film.skip();pause_menu.close();}
+            if(map_screen.is_open()) map_screen.close();
+            float step=GetFrameTime();
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_LAN_FILM=12.5: a still of that second; "rate:24": that many frames a second, however slow (to record it).
+            if(const char* film=std::getenv("OUTLAND_DEV_LAN_FILM")) {
+                if(std::string_view(film).starts_with("rate:")) step=1.0F/std::max(1.0F,static_cast<float>(std::atof(film+5)));
+                else {lan_film.seek(static_cast<float>(std::atof(film)));step=0;}
+            }
+#endif
+            lan_film.advance(step,world_models_to_come()==0 && terrain_world.settled(lan_film.filming() ? camera.position : Vector3{player.position.x,0,player.position.z}));
+            input_system.player()={};
+            interaction_remaining=std::max(interaction_remaining,6.0F);   // (where they are: said when they can read it)
+            if(was_filming && !lan_film.filming()) input_system.cancel_controls();
+        }
+        lan_song.update(lan_film,GetFrameTime(),environment_audio.muted() ? 0.0F : environment_audio.volume()*settings.radio_volume);
+#endif
 #ifdef OUTLAND_RESCUE
         if(film_cover>0) {
             film_cover-=std::min(GetFrameTime(),.1F);   // (the frame after a load can take seconds)
@@ -5061,7 +5645,7 @@ void Renderer::run() {
 #ifdef OUTLAND_BANKA
         const auto bank_role=career.on_duty() ? game::banka::Role::Police :
             player_gang()>=0 ? game::banka::Role::Gang : game::banka::Role::Visitor;
-        const bool bank_available=game_mode==game::GameMode::Explore && !lan_match && city_bank.found() &&
+        const bool bank_available=game_mode==game::GameMode::Explore && !lan_arena() && city_bank.found() &&
             player_health.alive() && !player_health.downed() && !mode_session.terminal();
         if(!bank_available) city_bank.interrupt();
         if(city_bank.riding()) {
@@ -6015,6 +6599,13 @@ void Renderer::run() {
                 if((lift_here=tower_site.at_elevator(feet,up)) && store_prompt.empty())
                     store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(up ? "Elevator up to the penthouse (25)" : "Elevator down to the lobby");
             }
+#ifdef OUTLAND_ESPERA_TOWER
+            if (auto trip=beach_lift(feet); trip!=world::espera_tower::Trip::None) {
+                lift_here=true;
+                store_prompt=std::string(touch_ui ? "USE - " : "E - ")+
+                    (trip==world::espera_tower::Trip::Up ? "Elevator to the lookout" : "Elevator to the lobby");
+            }
+#endif
 #ifdef OUTLAND_STELA
             if(at_stela(feet)) {
                 lift_here=true;
@@ -6043,6 +6634,9 @@ void Renderer::run() {
                 if(const char* word=story_prompt(feet)) store_prompt=touch_ui ? std::string("USE - ")+(word+4) : std::string(word);
             int show_lot=-1;
             bool here=store_mannequin>=0 || at_store_counter || nearby_shop || at_table || car_lot_desk(feet)>=0 || car_on_show(feet,show_lot)>=0 || lift_here || train_here || train_ride.riding() ||
+#ifdef OUTLAND_LAN_RIDE
+                friend_ride>=0 || friend_near() ||
+#endif
                 vehicles.nearest(verda_region,feet)>=0 || loot_session.world().nearest(feet,2.8F)>=0 ||
                 (game::rules_for(game_mode).civilian_life && penthouse.inside(feet)) || home_here;
 #ifdef OUTLAND_BANKA
@@ -7798,6 +8392,9 @@ void Renderer::run() {
                 }
             }
         }
+#ifdef OUTLAND_LAN_RIDE
+        bool friend_used=false;
+#endif
         if(controls.interact && !creator_active && !inventory_open && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !at_table) {
             Vector3 exit{};
             if(train_ride.riding()) {
@@ -7823,6 +8420,27 @@ void Renderer::run() {
                     bus_line.set_destination(bus_ride,bus.next_stop);
                     interaction_message="Ding! Getting off at the next stop: "+bus_line.stops()[static_cast<std::size_t>(bus.next_stop)].town;
                 }
+#ifdef OUTLAND_LAN_RIDE
+            } else if(friend_ride>=0) {
+                friend_used=true;
+                // USE in a friend's car: out, once it stands (or nearly).
+                const int car=vehicles.find(friend_car);
+                if(GetTime()-friend_ride_since<.75) {}   // (not on a double tap)
+                else if(car>=0 && std::abs(vehicles.vehicles()[static_cast<std::size_t>(car)].speed)>3) {interaction_message="Too fast to get out";interaction_remaining=2;}
+                else leave_friend(false);
+            } else if(const auto* pal=friend_near();pal) {
+                friend_used=true;
+                const auto* car=vehicles.asset(verda_region,pal->car_id);
+                const int seats=game::lan::passenger_seats(*vehicles.definition(*car)).count,seat=game::lan::free_seat(seats,lan_play.taken_seats(pal->slot));
+                if(std::abs(pal->state.car_speed)>4) interaction_message="It's moving";
+                else if(seat<0) interaction_message="No seat left";
+                else {
+                    friend_ride=pal->slot;friend_seat=seat;friend_car=pal->car_id;friend_ride_since=GetTime();
+                    input_system.cancel_controls();vehicle_orbit=vehicle_pitch=0;vehicle_renderer.reset_camera();
+                    interaction_message="Riding with "+pal->name+" - USE to get out";
+                }
+                interaction_remaining=3;
+#endif
             } else if(riding_now) {
                 // USE in the passenger seat: "Pull over here."
                 player_crew.end_ride(br_bots,bot_drivers,vehicles,verda_region);
@@ -8159,7 +8777,11 @@ void Renderer::run() {
             }
             if(controls.next_weapon)loot_session.changed();
             // The penthouse: buy it (anywhere on its floor), or sleep in its bed once it is yours.
+#ifdef OUTLAND_LAN_RIDE
+            bool home_used=friend_used;   // (USE got the player into a friend's car, or out: nothing else is meant)
+#else
             bool home_used=false;
+#endif
             if(game::rules_for(game_mode).civilian_life && penthouse.inside(loot_feet) && !at_stela(loot_feet) && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
                 const bool owned=game::economy::Penthouse::owned(loot_session.economy());
                 if(!was_in_penthouse) {interaction_message=owned ? "Home: the Stela Turo penthouse" : "Stela Turo penthouse - for sale";interaction_remaining=3;}
@@ -8201,6 +8823,19 @@ void Renderer::run() {
                 }
             }
             was_in_mansion=in_mansion;
+#ifdef OUTLAND_ESPERA_TOWER
+            if (controls.interact && !home_used && !shop_open && !store_open && !motor_menu.is_open() &&
+                !gear_menu.is_open() && !poker_open && !inventory_open && !pause_menu.is_open() && !map_screen.is_open()) {
+                if (auto trip=beach_lift(loot_feet); trip!=world::espera_tower::Trip::None) {
+                    const auto at=world::espera_tower::landing(trip);
+                    player.position={at.x,at.y+1,at.z};
+                    player.yaw=PI;
+                    player.vertical_velocity=0;
+                    home_used=true;
+                    input_system.player().interact=false;
+                }
+            }
+#endif
             // Kristala Turo: the elevator (USE at its doors, up in the lobby or down from the
             // penthouse); the penthouse - buy it anywhere up there, sleep in its bed once it's yours.
             if(tower_here && !vehicles.driver() && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
@@ -8729,7 +9364,7 @@ void Renderer::run() {
                 touches_now.push_back(id);
                 if(std::find(touches_before.begin(),touches_before.end(),id)==touches_before.end() &&
 #ifdef OUTLAND_WAYFINDER
-                   (game_mode==game::GameMode::Explore && !lan_match && !vehicles.boat(vehicles.driver()->id) ?
+                   (game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.boat(vehicles.driver()->id) ?
                     CheckCollisionPointRec(outland::input::touch_position(i),game::wayfinder::dashboard(screen_width,screen_height)) :
                     Vector2Distance(outland::input::touch_position(i),dial)<70))
 #else
@@ -9278,6 +9913,40 @@ void Renderer::run() {
 #else
         constexpr float stair_blend=0.F;
 #endif
+#ifdef OUTLAND_LAN_ONLINE
+        // The start of a LAN game: if something real stands where the camera goes (a sign, an awning, a
+        // lamp: more than the start's own check sees), turn to the nearest way with room behind.
+        if(std::exchange(lan_turn_due,false) && player.third_person && !respawn_at_hospital) {
+            const auto room=[&](float yaw) {
+                const Vector3 back{-std::sin(yaw)*3.6F,0,-std::cos(yaw)*3.6F},side{std::cos(yaw)*.7F,0,-std::sin(yaw)*.7F};
+                float clear=1;
+                for(const float to:{-1.0F,1.0F}) {
+                    const Vector3 eye=Vector3Add(view_origin,Vector3Add(back,Vector3Add(Vector3Scale(side,to),{0,.7F,0})));
+                    const auto hit=combat_world.trace_segment(view_origin,eye,false,false);
+                    if(hit.hit()) clear=std::min(clear,hit.fraction);
+                    // (The camera stops at shop signs too, below.)
+                    for(const auto& sign:sign_renderer.signage().signs) {
+                        if(Vector3DistanceSqr(sign.position,view_origin)>12*12) continue;
+                        const Vector3 n{std::sin(sign.yaw),0,std::cos(sign.yaw)},along{n.z,0,-n.x};
+                        const float d0=Vector3DotProduct(Vector3Subtract(view_origin,sign.position),n),d1=Vector3DotProduct(Vector3Subtract(eye,sign.position),n);
+                        if((d0>0)==(d1>0) || std::abs(d0-d1)<1e-4F) continue;
+                        const Vector3 q=Vector3Lerp(view_origin,eye,d0/(d0-d1));
+                        if(std::abs(Vector3DotProduct(Vector3Subtract(q,sign.position),along))<=sign.max_width*.5F+.3F && std::abs(q.y-sign.position.y)<=1.2F)
+                            clear=std::min(clear,d0/(d0-d1));
+                    }
+                }
+                return clear;
+            };
+            const float first=player.yaw;
+            float best=room(first);
+            for(int k=1;k<=16 && best<1;++k) {
+                const float yaw=first+static_cast<float>((k%2 ? 1 : -1)*((k+1)/2))*PI/8;
+                if(const float clear=room(yaw);clear>best+.05F) {best=clear;player.yaw=yaw;}
+            }
+            TraceLog(LOG_INFO,"OUTLAND LAN: started in %s, slot %d at %.1f %.1f, facing %.0f (room behind %.2f)",lan_town.c_str(),static_cast<int>(lan.slot()),
+                     player.position.x,player.position.z,player.yaw*RAD2DEG,best);
+        }
+#endif
         if (player.third_person && !scoped) {
             const float distance = 3.6F-1.4F*stair_blend;
             camera.position = Vector3Add(Vector3Subtract(view_origin, Vector3Scale(look_direction,distance)),
@@ -9347,12 +10016,25 @@ void Renderer::run() {
             drop_camera_ready=true;
             camera.fovy+=((skydiver.stage()==DiveStage::Freefall ? settings.field_of_view+10.0F : settings.field_of_view)-camera.fovy)*(1-std::exp(-dt*3));
         } else drop_camera_ready=false;
+#ifdef OUTLAND_LAN_SCENE
+        sign_renderer.from_the_air=lan_film.filming();
+        if(lan_film.filming()) lan_film.aim(camera);
+        else if(lan_film.active()) camera.fovy=settings.field_of_view;
+        const bool aerial=dropping || lan_film.filming();
+#else
+        const bool aerial=dropping;
+#endif
         // High above the island the town draws further out, so the ground below reads.
         const float camera_height=camera.position.y-world::terrain::TerrainHeight::sample(camera.position.x,camera.position.z);
         // High in the drop the land is streamed farther (coarser) round the camera, and roads,
         // houses and trees reach out with it - never past its edge, or they hang in the sky.
-        terrain_world.set_radius(dropping && camera_height>60 ? world::terrain::TerrainWorld::far_radius : world::terrain::TerrainWorld::ground_radius);
-        const float draw_reach=dropping ? std::clamp(1+(camera_height-40)/280,1.0F,std::max(1.0F,(terrain_world.reach()-24)/340)) : 1.0F;
+        terrain_world.set_radius(aerial && camera_height>(dropping ? 60.0F : 0.0F) ? world::terrain::TerrainWorld::far_radius : world::terrain::TerrainWorld::ground_radius);
+#ifdef OUTLAND_LAN_SCENE
+        const float draw_reach=lan_film.filming() ? (terrain_world.reach()-24)/340 : aerial ?
+#else
+        const float draw_reach=aerial ?
+#endif
+            std::clamp(1+(camera_height-40)/280,1.0F,std::max(1.0F,(terrain_world.reach()-24)/340)) : 1.0F;
 
         if (game_mode == game::GameMode::DevLab && IsKeyPressed(KEY_T)) combat_world.reset_targets();
         combat_world.update(dt,game_mode == game::GameMode::DevLab);
@@ -9376,6 +10058,28 @@ void Renderer::run() {
                 if(player_health.alive()) {interaction_message="Here we are";interaction_remaining=3;}
             }
         } else if(!player_crew.ride_car().empty()) player_crew.end_ride(br_bots,bot_drivers,vehicles,verda_region);
+#ifdef OUTLAND_LAN_RIDE
+        // Riding with a friend: in our seat of their car, wherever they take it, until either gets out.
+        if(friend_ride>=0) {
+            const auto* pal=lan_match ? lan_play.find(static_cast<std::uint8_t>(friend_ride)) : nullptr;
+            const auto* car=pal && pal->at_wheel ? vehicles.asset(verda_region,pal->car_id) : nullptr;
+            const auto* type=car ? vehicles.definition(*car) : nullptr;
+            const auto slot=static_cast<std::uint8_t>(friend_ride);
+            const int seat=type ? game::lan::keep_seat(friend_seat,game::lan::passenger_seats(*type).count,lan_play.taken_seats(slot,lan.slot()),lan_play.taken_seats(slot)) : -1;
+            if(!player_health.alive()) friend_ride=-1;
+            else if(seat<0 || car->vehicle.destroyed || pal->car_id!=friend_car) leave_friend(true);
+            else {
+                riding_now=true;friend_seat=seat;
+                const Vector3 hips=game::vehicles::VehicleSystem::world_point(game::lan::passenger_seats(*type).at[static_cast<std::size_t>(seat)].at,car->position,car->rotation_y,car->size.x/type->width);
+                player.position={hips.x,car->position.y+1.2F,hips.z};player.vertical_velocity=0;player.grounded=false;swimming=false;
+            }
+        }
+        // Somebody got in with us, or out.
+        if(const auto riders=lan_match && vehicles.driver() ? lan_play.taken_seats(lan.slot()) : 0U;riders!=my_riders) {
+            for(int k=0;k<32;++k) if((riders&~my_riders)&(1U<<k)) if(const auto* who=lan_play.rider(lan.slot(),k)) {interaction_message=who->name+" rides with you";interaction_remaining=3;}
+            my_riders=riders;
+        }
+#endif
         // Aboard La Levita: standing in the car, carried round with it (looking about as you like).
         if(train_ride.riding()) {
             if(player_health.alive()) {
@@ -9447,7 +10151,7 @@ void Renderer::run() {
         }
         if(vehicles.driver())vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world);
         else if(bus_ride>=0) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,bus_line.buses()[static_cast<std::size_t>(bus_ride)].vehicle);
-        else if(riding_now) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,player_crew.ride_car());
+        else if(riding_now) vehicle_renderer.camera(camera,vehicles,verda_region,dt,vehicle_orbit,vehicle_pitch,combat_world,ride_vehicle());
 #ifdef OUTLAND_TOWBOAT
         if(towboat.aboard()) {
             // Off her quarter, looking where the player looks.
@@ -9676,7 +10380,7 @@ void Renderer::run() {
         // the back does it - game::career::Crew - and a rig's roof gun is worked from the cab).
         const bool drive_by=false;
         // Riding with the crew, the player shoots out of the passenger window: any gun.
-        const int ride_index=riding_now ? vehicles.find(player_crew.ride_car()) : -1;
+        const int ride_index=riding_now ? vehicles.find(ride_vehicle()) : -1;
         const bool ride_by=ride_index>=0 && weapons.available() && !creator_active;
         if(drive_by || ride_by) {
             const auto* car=drive_by ? vehicles.driver() : &vehicles.vehicles()[static_cast<std::size_t>(ride_index)];
@@ -10045,6 +10749,13 @@ void Renderer::run() {
                     struck_at[key]=match_time;
                     const float amount=std::clamp((std::abs(v.speed)-2.5F)*7.0F*heavy,8.0F,220.0F);
                     if(actor.bot>=0) {
+#ifdef OUTLAND_LAN_ONLINE
+                        // Another player on foot: run over, unless on the same side.
+                        if(lan_match && game::lan::LanPlay::is_remote_body(actor.bot)) {
+                            if(player_car) damage_actor(static_cast<int>(i),amount,v.position);
+                            continue;
+                        }
+#endif
                         if(!player_car) continue;   // the gangs and the troops step out of each other's cars' way
                         if(mafio.active()) mafio.provoke(actor.bot,match_time);
                         if(br_bots.damage_bot(actor.bot,amount,v.position,match_time)) {
@@ -10543,12 +11254,24 @@ void Renderer::run() {
         // LAN play: what the others did since the last frame.
         const bool lan_royale=lan_match && game_mode==game::GameMode::BattleRoyale;
         if(lan_match) {
+#ifdef OUTLAND_LAN_ONLINE
+            lan.set_playing(true);
+            if(!lan_royale && !island_life.empty()) lan.set_clock(island_life.clock().minutes);
+            if(game_mode==game::GameMode::Explore) if(const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue)) lan.set_look(look->id);
+#endif
             lan.poll(GetTime());
             if(!lan.active() && !lan_host_lost) {
                 // The host has gone (or this was the host and the network went): the match goes on here alone.
                 lan_host_lost=true;interaction_message="LAN: the connection is gone - the match goes on here";interaction_remaining=4;
-                for(const auto& remote:std::vector<game::lan::Remote>(lan_play.remotes())) lan_play.remove(remote.slot,npcs,vehicles);
+                for(const auto& remote:std::vector<game::lan::Remote>(lan_play.remotes())) lan_play.remove(remote.slot,npcs,vehicles,&verda_region);
             }
+#ifdef OUTLAND_LAN_ONLINE
+            // One hour for everybody, the host's (a slow phone's clock runs behind; sleeping moves only the host's).
+            if(game_mode==game::GameMode::Explore && !lan.hosting() && lan.clock()>=0 && lan.clock()!=lan_hour_heard && !island_life.empty()) {
+                lan_hour_heard=lan.clock();
+                if(std::abs(island_life.clock().minutes-lan_hour_heard)>2) island_life.set_clock(game::life::WorldClock{lan_hour_heard});
+            }
+#endif
             const Vector3 ear_forward=Vector3Subtract(camera.target,camera.position);
             for(const auto& message:lan.take_inbox()) {
                 const auto from=message.header.from;
@@ -10562,6 +11285,16 @@ void Renderer::run() {
                     net::Hit hit;
                     if(net::decode(message.payload,hit) && player_health.alive() && !mode_session.terminal() &&
                        !(hit.attacker>=0 && teammate(static_cast<std::uint8_t>(hit.attacker)))) {
+#ifdef OUTLAND_LAN_ONLINE
+                        if(hit.weapon>=net::HitCar) {   // the car this player is driving (its tyres, its engine)
+                            if(const auto* car=vehicles.driver()) {
+                                game::combat::BulletHit round;
+                                round.kind=game::combat::HitKind::Vehicle;round.target=vehicles.find(car->id);round.zone=hit.weapon-net::HitCar;
+                                vehicles.damage(verda_region,round,hit.amount);vehicle_dirty=true;
+                            }
+                            break;
+                        }
+#endif
                         hurt_player(hit.amount);hurt_from=hit.from;hurt_directional=true;lan_last_attacker=hit.attacker;
                     }
                     break;
@@ -10577,11 +11310,17 @@ void Renderer::run() {
                 }
                 case net::Msg::Taken: {
                     net::Taken taken;
+#ifdef OUTLAND_LAN_ONLINE
+                    if(net::decode(message.payload,taken)) shared_loot.took(taken);
+#endif
                     if(net::decode(message.payload,taken)) loot_session.edit_world().taken_elsewhere(taken.pickup,taken.remaining);
                     break;
                 }
                 case net::Msg::Dropped: {
                     net::Dropped dropped;
+#ifdef OUTLAND_LAN_ONLINE
+                    if(net::decode(message.payload,dropped)) shared_loot.put_down(dropped);
+#endif
                     if(net::decode(message.payload,dropped))
                         loot_session.edit_world().drop(item_registry,dropped.item,dropped.quantity,dropped.position,dropped.loaded,dropped.pickup);
                     break;
@@ -10625,10 +11364,21 @@ void Renderer::run() {
                     else grenades.spawn_remote(grenade.origin,grenade.velocity,teammate(from));
                     break;
                 }
+#ifdef OUTLAND_LAN_ONLINE
+                case net::Msg::Join: {
+                    br_bots.add_feed(lan.name_of(from)+" JOINED");
+                    // The host tells whoever comes late what has been taken and what lies about.
+                    if(lan.hosting() && !lan_royale) {
+                        for(const auto& dropped:shared_loot.dropped()) lan.send(net::Msg::Dropped,dropped,from);
+                        for(const auto& taken:shared_loot.taken()) lan.send(net::Msg::Taken,taken,from);
+                    }
+                    break;
+                }
+#endif
                 case net::Msg::Leave: {
                     const auto* remote=lan_play.find(from);
                     br_bots.add_feed((remote ? remote->name : lan.name_of(from))+" LEFT");
-                    lan_play.remove(from,npcs,vehicles);
+                    lan_play.remove(from,npcs,vehicles,&verda_region);
                     break;
                 }
                 default: break;
@@ -10636,6 +11386,24 @@ void Renderer::run() {
             }
             for(const auto& [where,weapon]:lan_play.take_shots())
                 gun_audio.world_shot(static_cast<game::combat::WeaponId>(std::min<int>(weapon,static_cast<int>(game::combat::weapon_count)-1)),where,camera.position,ear_forward);
+#ifdef OUTLAND_LAN_ONLINE
+            // Everyone in the clothes they picked (looked at now and then).
+            if(lan_dress_wait-=dt;lan_dress_wait<=0) lan_dress_wait=.5F,lan_play.dress([&](std::uint8_t slot){
+                const auto* look=wardrobe_catalogue.look(lan.look_of(slot));
+                return look ? std::pair{look->character,look->outfit} : std::pair<std::string,std::string>{};
+            },npcs);
+#endif
+#ifdef OUTLAND_LAN_ONLINE
+            lan_play.stand_ins=lan_play.name_drivers=game_mode==game::GameMode::Explore;
+            if(!lan_play.claim) lan_play.claim=[&](const std::string& id){
+                if(!game::rules_for(game_mode).civilian_life) return true;
+                if(services.unit(id)) return false;
+                for(const auto& bus:bus_line.buses()) if(bus.vehicle==id) return false;
+                for(const auto& rig:freight.rigs()) if(rig.vehicle==id && rig.running) return false;
+                island_life.take_car(id);
+                return !vehicles.autopiloted(id);
+            };
+#endif
             lan_play.update(dt,npcs,&character_registry,vehicles,verda_region);
         }
         // A LAN client mirrors the host's bots instead of running its own (unless the host has gone).
@@ -12015,8 +12783,18 @@ void Renderer::run() {
                         if(index>=0) {
                             state.flags|=net::StateDriving;state.vehicle=static_cast<std::int16_t>(index);
                             state.car=car->position;state.car_yaw=car->yaw;state.car_speed=car->speed;
+#ifdef OUTLAND_LAN_ONLINE
+                            state.car_key=net::name_hash(car->id);
+                            if(const auto* asset=vehicles.asset(verda_region,car->id)) {
+                                state.car_kind=net::name_hash(asset->vehicle.definition);
+                                if(asset->vehicle.painted) state.paint[0]=asset->vehicle.paint.r,state.paint[1]=asset->vehicle.paint.g,state.paint[2]=asset->vehicle.paint.b,state.paint[3]=1;
+                            }
+#endif
                         }
                     }
+#ifdef OUTLAND_LAN_RIDE
+                    if(friend_ride>=0 && riding_now) {state.ride=static_cast<std::uint8_t>(friend_ride);state.seat=static_cast<std::uint8_t>(friend_seat);}
+#endif
                     lan.send(net::Msg::State,state);
                     lan_fired=false;
                 }
@@ -12140,6 +12918,9 @@ void Renderer::run() {
 #ifdef OUTLAND_DEV_TOOLS
         if(const char* forced=std::getenv("OUTLAND_DEV_HOUR")) hour=static_cast<float>(std::atof(forced));
 #endif
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.filming()) hour=game::lan::Opening::hour;
+#endif
         auto sky=world::sky::sky_at(hour);
 #ifdef OUTLAND_WEATHER
         // (Explore only: a Battle Royale match keeps its even light.)
@@ -12157,6 +12938,9 @@ void Renderer::run() {
             }
 #endif
             if(static weather::Kind last=weather::Kind::Sun;now.kind!=last) {last=now.kind;TraceLog(LOG_INFO,"OUTLAND weather: %s",weather::name(last));}
+#ifdef OUTLAND_LAN_SCENE
+            if(lan_film.filming()) now=weather::settled(weather::Kind::Sun);
+#endif
             sky=weather::under(sky,now);
             const bool still=pause_menu.is_open() && !lan_match;
             if(!still) rainfall.update(dt,sky.rain,camera.position,[&](float x,float z) {
@@ -12208,6 +12992,9 @@ void Renderer::run() {
         // The scale follows the frame rate unless OUTLAND_RENDER_SCALE fixes it.
         render_scale.update(GetFrameTime(),last_submit_seconds);
         world_draw_stats().models=world_draw_stats().meshes=0;
+#ifdef OUTLAND_LAN_SCENE
+        world_models_to_come()=0;
+#endif
         // (In device pixels: on a HiDPI browser screen the canvas holds more pixels than the screen's
         // CSS size the HUD is laid out in.)
         const float scene_scale=direct_scene ? 1.0F : render_scale.scale();
@@ -12253,6 +13040,9 @@ void Renderer::run() {
             prison_tour.eye=Vector3Lerp(prison_tour.eye,eye,k);prison_tour.look=Vector3Lerp(prison_tour.look,look,k);
             camera.position=prison_tour.eye;camera.target=prison_tour.look;
         }
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.filming()) lan_film.aim(camera);
+#endif
 #ifdef OUTLAND_DEV_TOOLS
         // Dev builds: OUTLAND_DEV_EYE="x,y,z,tx,ty,tz" holds the camera there (aerial screenshots).
         if(const char* eye=std::getenv("OUTLAND_DEV_EYE")) {
@@ -12362,7 +13152,7 @@ void Renderer::run() {
 #endif
         const double scene_near=cityfix::near_plane(camera.position.x,camera.position.z,
             !player.third_person || ads_view_blend>0 || scoped,
-            dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed,usual_near);
+            aerial && (!dropping || skydiver.stage()!=game::aircraft::DiveStage::Landed),usual_near);
         rlSetClipPlanes(scene_near,RL_CULL_DISTANCE_FAR);
 #else
         rlSetClipPlanes(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed ? .6 : RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
@@ -12377,7 +13167,14 @@ void Renderer::run() {
 
         const ViewFrustum view(camera,static_cast<float>(screen_width)/std::max(1,screen_height));
         terrain_world.update(camera.position);
+#ifdef OUTLAND_LAN_SCENE
+        // (Behind the black of a cut, a good deal of land a frame.)
+        if(lan_film.active() && lan_film.cover()>=1) for(int k=0;k<4 && !terrain_world.settled(camera.position);++k) terrain_world.update(camera.position);
+#endif
         terrain_world.draw(&view);
+#ifdef OUTLAND_LAN_SCENE
+        if(lan_film.at_sea()) world::terrain::draw_open_sea(camera.position,terrain_world.reach());
+#endif
         if(perf.enabled()) perf.mark(FrameStage::Terrain,GetTime());
 
         // ----------------------------------------------------
@@ -12410,19 +13207,19 @@ void Renderer::run() {
         // Houses, street trees and roads come from static meshes, except while the Creator is
         // moving them about.
         if(creator_active) {verda_region.draw(camera.position,&view);static_world.invalidate();}
-        else static_world.draw(verda_region,camera.position,&view,draw_reach,dropping ? std::clamp((camera_height-60)*.006F,0.0F,3.0F) : 0.0F);
+        else static_world.draw(verda_region,camera.position,&view,draw_reach,aerial ? std::clamp((camera_height-60)*.006F,0.0F,3.0F) : 0.0F);
         double sub_t1=GetTime();
 
         draw_model_backed_world_assets(verda_region, camera.position, character_registry, view, draw_reach
 #if defined(OUTLAND_STELA) || defined(OUTLAND_GARDEN_HOUSES)
-            , game_mode==game::GameMode::Explore && !lan_match && !controls.aim && camera.fovy>=48
+            , game_mode==game::GameMode::Explore && !lan_arena() && !controls.aim && camera.fovy>=48
 #endif
         );
         double sub_t2=GetTime();
         // Draw in the same yaw, suspension pitch, roll and tyre lift as the vehicle body.
         const auto draw_driver=[&](const world::WorldAsset& asset,const game::vehicles::VehicleDefinition& type,
                                    const std::string& id,const characters::AnimationController* anim,
-                                   characters::BodyPose body,bool hat=false) {
+                                   characters::BodyPose body,bool hat=false,bool open=false) {
             const float scale=asset.size.x/type.width;
             const auto cab=game::vehicles::cabin(type);
             const int index=vehicles.find(asset.id);
@@ -12446,6 +13243,7 @@ void Renderer::run() {
 #ifdef OUTLAND_WATERFRONT
             if(type.rowed()) limits={}; // No cabin roof above the thwart.
 #endif
+            if(open) limits={};   // (out in the open: no roof over this seat)
             const Vector3 origin{type.seat.x*scale,type.seat.y*scale-.82F,type.seat.z*scale};
 #ifdef OUTLAND_STREETSCAPE
             const float entering=static_cast<float>(GetTime()-entered_at);
@@ -12894,21 +13692,26 @@ void Renderer::run() {
                 hips.y=asset.position.y+height*std::cos(lean);
                 pose.body_roll=lean;
             };
-            const auto sit=[&](const std::string& vehicle,const std::string& character) {
+            const auto sit=[&](const std::string& vehicle,const std::string& character,unsigned int outfit=0U) {
                 if(character.empty() || vehicle==mine || !taken.insert(vehicle).second) return;
                 const auto* asset=vehicles.asset(verda_region,vehicle);
                 const auto* type=asset ? vehicles.definition(*asset) : nullptr;
                 if(!asset || !type || asset->vehicle.destroyed || Vector3DistanceSqr(asset->position,camera.position)>90*90) return;
                 if(asset->vehicle.mods[9]>=2) return;   // limo tint: nobody sees in
                 if(!type->two_wheeled()) {
-                    draw_driver(*asset,*type,character,&car_seat_pose,{});
+                    characters::BodyPose at_wheel;at_wheel.outfit=outfit;
+                    draw_driver(*asset,*type,character,&car_seat_pose,at_wheel);
                     return;
                 }
                 auto seat=game::vehicles::VehicleSystem::world_point(type->seat,asset->position,asset->rotation_y,asset->size.x/type->width);
-                characters::BodyPose sitting;sitting.seated=true;
+                characters::BodyPose sitting;sitting.seated=true;sitting.outfit=outfit;
                 astride(vehicle,*asset,*type,seat,sitting);
                 character_renderer.draw(character,{seat.x,seat.y+.1F-.92F,seat.z},asset->rotation_y,1,&car_seat_pose,sitting);
             };
+#ifdef OUTLAND_LAN_ONLINE
+            if(lan_match) for(const auto& r:lan_play.remotes())
+                if(r.at_wheel) sit(r.car_id,r.character,r.outfit.empty() ? 0U : outfit_texture(r.outfit));
+#endif
             if(game::rules_for(game_mode).civilian_life) {
                 const auto& owned=island_life.island().cars;
                 const auto& states=island_life.cars();
@@ -12929,6 +13732,45 @@ void Renderer::run() {
                 if(!vehicles.autopiloted(car.id) || taken.contains(car.id)) continue;
                 if(const auto* who=character_registry.choose(characters::CharacterPool::Civilian,std::hash<std::string>{}(car.id))) sit(car.id,who->id);
             }
+#ifdef OUTLAND_LAN_RIDE
+            // Friends riding along: in each other's cars and in ours, and the player in theirs.
+            if(lan_match) {
+                static game::vehicles::VehicleDefinition seat_type;   // (the car's, with the driver's place moved to the passenger's)
+                const auto ride_along=[&](const std::string& vehicle,int seat,const std::string& character,characters::BodyPose body) {
+                    const auto* asset=vehicles.asset(verda_region,vehicle);
+                    const auto* type=asset ? vehicles.definition(*asset) : nullptr;
+                    if(!type || asset->vehicle.destroyed || Vector3DistanceSqr(asset->position,camera.position)>90*90) return;
+                    const auto seats=game::lan::passenger_seats(*type);
+                    if(seat<0 || seat>=seats.count) return;
+                    const auto& place=seats.at[static_cast<std::size_t>(seat)];
+                    if(asset->vehicle.mods[9]>=2 && !place.open) return;   // limo tint: nobody sees in
+                    body.seated=body.lap=true;
+                    if(type->two_wheeled()) {
+                        auto hips=game::vehicles::VehicleSystem::world_point(place.at,asset->position,asset->rotation_y,asset->size.x/type->width);
+                        astride(vehicle,*asset,*type,hips,body);
+                        const Vector3 at{hips.x,hips.y+.1F-.92F,hips.z};
+                        if(character.empty()) character_renderer.draw_player(at,asset->rotation_y*DEG2RAD,body);
+                        else character_renderer.draw(character,at,asset->rotation_y,1,&car_seat_pose,body);
+                        return;
+                    }
+                    seat_type=*type;seat_type.seat=place.at;
+                    draw_driver(*asset,seat_type,character,character.empty() ? nullptr : &car_seat_pose,body,false,place.open);
+                };
+                for(const auto& r:lan_play.remotes()) {
+                    if(r.state.ride==255 || r.character.empty() || !(r.state.flags&net::StateAlive)) continue;
+                    const auto* driver=lan_play.find(r.state.ride);
+                    characters::BodyPose body;body.outfit=r.outfit.empty() ? 0U : outfit_texture(r.outfit);
+                    if(r.state.ride==lan.slot()) {if(!mine.empty()) ride_along(mine,r.state.seat,r.character,body);}
+                    else if(driver && driver->at_wheel) ride_along(driver->car_id,r.state.seat,r.character,body);
+                }
+                if(friend_ride>=0 && riding_now) {
+                    const auto* look=game::wardrobe::wearing(loot_session.economy(),wardrobe_catalogue);
+                    character_renderer.set_player(look ? look->character : std::string());
+                    characters::BodyPose body;body.outfit=look ? outfit_texture(look->outfit) : 0U;
+                    ride_along(friend_car,friend_seat,{},body);
+                }
+            }
+#endif
             // The player at the wheel, seen from outside (not from the cab), in their own clothes.
             if(!mine.empty() && !boat_fish && player.third_person && !vehicle_renderer.cab() && !riding_now) {
                 const auto* asset=vehicles.asset(verda_region,mine);
@@ -13645,6 +14487,10 @@ void Renderer::run() {
                 if(actor.bot>=crowd_bot && actor.bot<crowd_bot+crowd_green) {body.outfit=actor.bot==crowd_bot ? outfits.kapo.id : outfits.soldato.id;return;}
                 // The Green Hand's cultural society: their colours, no guns.
                 if(actor.bot>=society_bot && actor.bot<society_bot+society_size) {body.outfit=actor.bot==society_bot ? outfits.kapo.id : outfits.soldato.id;return;}
+#ifdef OUTLAND_LAN_ONLINE
+                if(game::lan::LanPlay::is_remote_body(actor.bot))
+                    if(const auto* who=lan_play.find(game::lan::LanPlay::slot_of(actor.bot));who && !who->outfit.empty()) body.outfit=outfit_texture(who->outfit);
+#endif
                 // Another player knocked down (squad play): on their knees, no gun.
                 if(game::lan::LanPlay::is_remote_body(actor.bot))
                     if(const auto* who=lan_play.find(game::lan::LanPlay::slot_of(actor.bot));who && down(*who)) {body.downed=1;return;}
@@ -14058,6 +14904,25 @@ void Renderer::run() {
                 {0,0,static_cast<float>(screen_width),static_cast<float>(screen_height)},{0,0},0,WHITE);
             if(smooth) render::present_end();
         }
+#ifdef OUTLAND_LAN_SCENE
+        // The opening: the picture and the lettering, and nothing of what the game writes on the screen.
+        if(lan_film.filming()) {
+            lan_film.draw(camera,screen_width,screen_height,sign_renderer.font(),touch_ui ? "TAP TO SKIP" : "ANY KEY TO SKIP");
+#ifdef OUTLAND_DEV_TOOLS
+            // OUTLAND_DEV_LAN_FILM_TO=/some/folder: every frame of it, once rolling.
+            if(const char* folder=std::getenv("OUTLAND_DEV_LAN_FILM_TO");folder && *folder && lan_film.time()>0) {
+                static int frame=0;
+                rlDrawRenderBatchActive();
+                Image picture=LoadImageFromScreen();
+                ExportImage(picture,TextFormat("%s/%05d.png",folder,frame++));
+                UnloadImage(picture);
+            }
+#endif
+            last_submit_seconds=static_cast<float>(GetTime()-frame_start);
+            EndDrawing();
+            continue;
+        }
+#endif
         if(justice.wanted()>0 || justice.message_time()>0) {
             // Wanted stars and what the police just did.
             if(justice.wanted()>0) {
@@ -14090,7 +14955,7 @@ void Renderer::run() {
             const auto clock_label=island_life.clock().label();
             const int clock_width=MeasureText(clock_label.c_str(),18);
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode!=game::GameMode::Explore || lan_match)
+            if(game_mode!=game::GameMode::Explore || lan_arena())
 #endif
             DrawText(clock_label.c_str(),screen_width/2-clock_width/2,10,18,BLACK);
             const Vector3 feet{player.position.x,player.position.y-1.0F,player.position.z};
@@ -14414,15 +15279,34 @@ void Renderer::run() {
         if(lan_match) {
             lan_play.draw_names(camera,screen_width,screen_height,[&](std::uint8_t slot){return teammate(slot);});
             if(game_mode!=game::GameMode::BattleRoyale) {
+#ifdef OUTLAND_LAN_ONLINE
+                {
+                    // How many are on: in the bottom right corner, below the buttons.
+                    const int here=std::max(1,static_cast<int>(lan.roster().players.size()));
+                    const int size=std::max(16,screen_height/45);
+                    const auto put=[&](const char* text,int x,int y,Color ink) {
+                        DrawText(text,x+1,y+1,size,Fade(BLACK,.7F));DrawText(text,x,y,size,ink);
+                    };
+                    const char* people=TextFormat(here==1 ? "LAN - %d PLAYER ONLINE" : "LAN - %d PLAYERS ONLINE",here);
+                    put(people,screen_width-MeasureText(people,size)-18,screen_height-size-8,Color{120,220,255,235});
+                    // News (who came, who left), under the compass and the marks below it, for a while.
+                    int y=std::max(132,screen_height*19/100);
+                    const auto row=[&](const char* text,Color ink) {put(text,screen_width/2-MeasureText(text,size)/2,y,ink);y+=size+5;};
+                    if(lan.host_silent(GetTime())) row("WAITING FOR THE HOST...",Color{120,220,255,235});
+                    if(br_bots.feed()!=lan_news) {lan_news=br_bots.feed();lan_news_until=GetTime()+8;}
+                    if(GetTime()<lan_news_until) for(const auto& entry:lan_news) row(entry.c_str(),Color{235,215,180,255});
+                }
+#else
                 const char* people=TextFormat("LAN - %d PLAYERS",1+static_cast<int>(lan_play.remotes().size()));
                 DrawText(people,screen_width/2-MeasureText(people,18)/2,16,18,Color{120,220,255,235});
                 int line=0;
                 for(const auto& entry:br_bots.feed()) DrawText(entry.c_str(),screen_width/2-MeasureText(entry.c_str(),16)/2,40+20*line++,16,Color{235,215,180,255});
+#endif
             }
         }
         if (!creator_active) {
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode==game::GameMode::Explore && !lan_match)
+            if(game_mode==game::GameMode::Explore && !lan_arena())
                 game::wayfinder::status(screen_width,player_health.current(),player_health.maximum(),
                     loot_session.boost()/game::inventory::LootSession::boost_max,
                     island_life.empty() ? "" : island_life.clock().label().c_str());
@@ -15606,7 +16490,7 @@ void Renderer::run() {
             }
             // Bottom middle, between the steering stick and the pedals.
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode!=game::GameMode::Explore || lan_match || vehicles.boat(driver->id))
+            if(game_mode!=game::GameMode::Explore || lan_arena() || vehicles.boat(driver->id))
 #endif
             game::hud::draw_speedometer(gauge,{screen_width*.42F,screen_height-92.0F},66);
             // The car radio's "now playing", small and out of the way: tucked left of the gauge for a
@@ -15615,7 +16499,7 @@ void Renderer::run() {
                 const Font& font=sign_renderer.font();
                 const std::string station=car_radio.note_station(),song=car_radio.note_title();
 #ifdef OUTLAND_WAYFINDER
-                const bool dash=game_mode==game::GameMode::Explore && !lan_match && !vehicles.boat(driver->id);
+                const bool dash=game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.boat(driver->id);
                 const float right=dash ? screen_width*.52F : screen_width*.42F-82;
                 const float top=dash ? game::wayfinder::dashboard(screen_width,screen_height).y-40 : screen_height-110.F;
 #else
@@ -15638,6 +16522,14 @@ void Renderer::run() {
                 DrawText("W/S drive | A/D steer | SPACE handbrake | SHIFT boost | C park | H horn | V cab view | E exit",
                          static_cast<int>(screen_width*.42F)+84,screen_height-26,15,YELLOW);
         }
+#ifdef OUTLAND_LAN_RIDE
+        else if(const auto* pal=!creator_active && !inventory_open && store_prompt.empty() ? friend_near() : nullptr;pal || friend_ride>=0) {
+            if(pal) {
+                const char* text=TextFormat(touch_ui ? "USE - Ride with %s" : "E - Ride with %s",pal->name.c_str());
+                DrawText(text,(screen_width-MeasureText(text,20))/2,screen_height-100,20,YELLOW);
+            }
+        }
+#endif
         else if(!creator_active && !inventory_open && store_prompt.empty() && vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0)DrawText("USE - Enter vehicle",screen_width/2-120,screen_height-100,20,YELLOW);
         if(game_mode!=game::GameMode::DevLab && !mode_session.terminal() && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {
             const int objective_bottom=game::PlayUI::draw_objective(mode_session,screen_width);
@@ -16206,8 +17098,8 @@ void Renderer::run() {
             }
             // The player's side (LAN): each teammate on the strip, by name.
             for(const auto& r:lan_play.remotes())
-                if(r.known && (r.state.flags&net::StateAlive) && teammate(r.slot) && (flat(r.shown)>6 || down(r)))
-                    compass_marks.push_back({r.shown,Glyph::Objective,down(r) ? Color{255,150,70,255} : Color{120,235,140,255},
+                if(r.known && (r.state.flags&net::StateAlive) && (teammate(r.slot) || (lan_match && !lan_arena())) && (flat(r.shown)>6 || down(r)))   // (on the island: everyone)
+                    compass_marks.push_back({r.shown,Glyph::Objective,down(r) ? Color{255,150,70,255} : teammate(r.slot) ? Color{120,235,140,255} : Color{120,220,255,255},
                                              down(r) ? r.name+" - DOWN" : r.name,false});
             if(game::rules_for(game_mode).civilian_life) {
                 // The nearest of each, if close enough to matter.
@@ -16320,7 +17212,7 @@ void Renderer::run() {
         if(!map_screen.is_open() && !poker_open)
         {
 #ifdef OUTLAND_WAYFINDER
-            if(game_mode==game::GameMode::Explore && !lan_match) {
+            if(game_mode==game::GameMode::Explore && !lan_arena()) {
                 if(!inventory_open && !pause_menu.is_open() && !shop_open && !store_open && !motor_menu.is_open() &&
                    !gear_menu.is_open() && !mode_session.terminal() && !creator_active) {
                     if(screen_width<620)
@@ -16587,6 +17479,12 @@ void Renderer::run() {
 #else
         constexpr bool dev_fps=false;
 #endif
+#ifdef OUTLAND_LAN_SCENE
+        // Back from the opening: up out of the black.
+        if(lan_film.active()) {
+            lan_film.draw(camera,screen_width,screen_height,sign_renderer.font(),nullptr);
+        } else
+#endif
         if(dev_fps || settings.show_fps) DrawFPS(screen_width - 90, 10);
 
         if(perf.enabled()) {
@@ -16611,6 +17509,11 @@ void Renderer::run() {
         EndDrawing();
     }
     if(scene_target.id!=0) UnloadRenderTexture(scene_target);
+#ifdef OUTLAND_TITLE
+    if(title_target.id!=0) UnloadRenderTexture(title_target);
+    splash.close();
+    UnloadFont(title_font);
+#endif
     static_world.invalidate();
 #ifdef OUTLAND_DEV_TOOLS
     if(creator_session.dirty() && !creator_session.save(verda_region))TraceLog(LOG_ERROR,"Unsaved Creator edits: %s",creator_session.path().c_str());

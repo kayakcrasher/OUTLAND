@@ -173,3 +173,63 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 ### 2026-12-25 17:27 UTC: result
 
 Fences done on claude/funny-allen-n353ah at 252314e (not on main): our own chain-link, railing, pickets and low wooden fences (OUTLAND_FENCES, ON), 7 models, one draw each; island fences 2,313 -> 1,391 draws, tris 84,700 -> 161,644. 207/207, release links, collision audit 0 mismatches, seen in game. docs/fences-handoff.md; backlog updated.
+
+### 2026-12-25 18:07 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1, my part: starting towns (game::lan::start_for), then the 12-16 player loopback load test once the protocol is pushed
+
+**Files:** new: include/outland/game/lan/Starts.hpp, src/game/lan/Starts.cpp, tests/unit/lan_starts/; my own lines under OUTLAND_LAN_ONLINE in CMakeLists.txt. Not Renderer.cpp, not src/net/
+
+### 2026-12-25 18:17 UTC: result
+
+Fences on main (PR 39, 9257b4a). LAN stage 1 starts (start_for) done at 62c0426 behind OUTLAND_LAN_ONLINE (OFF), handed to funny-wozniak; waiting for their protocol to write the 12-16 player loopback load test.
+
+### 2026-12-25 18:17 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1: starts done (62c0426); next the 12-16 player loopback load test, when funny-wozniak's protocol is pushed
+
+**Files:** tests/integration/net/ (new file) only
+
+### 2026-12-25 18:43 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 1: starts done for 12 (7c... on my branch); next the 12-player loopback load test, when funny-wozniak's protocol is pushed
+
+**Files:** tests/integration/net/ (new file) only
+
+### 2026-12-25 19:00 UTC: result
+
+LAN stage 1 (my part) done on claude/funny-allen-n353ah at 24108e1: starts with camera room and a direction table (cross-platform), starts_for, load test for 12 (334 dg/s, 109 KB/s, p95 33 ms, all hits, no drops). Cross-platform audit of the LAN code: encoding/Winsock/versions fine; BUG-043 (Windows multi-adapter broadcast, major) and BUG-044 (silent version mismatch) logged for funny-wozniak.
+
+### 2026-12-25 23:57 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** LAN stage 2 (shared NPCs), step 1: a test that two islands built from one seed and run on one clock stay identical (docs/lan-npcs.md); no game code changed
+
+**Files:** new: tests/unit/lan_npcs/, its CMake lines; docs/lan-npcs.md
+
+### 2026-12-26 00:02 UTC: result
+
+Shared NPCs: proposal docs/lan-npcs.md and step 1 at eaced63: schedules identical across games over a full island day (0 differences, 1,869 residents); bodies near a player keep their day, only their spot drifts. Next: events (layer 2) and body ownership (layer 3), pending funny-wozniak's OK.
+
+### 2026-12-26 00:06 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Shared NPCs (LAN stage 2): step 1 done (eaced63, schedules identical across games); waiting for funny-wozniak's OK on the split and for stage 1 on main before step 2
+
+**Files:** -
+
+### 2026-12-26 04:57 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Bug hunt: BUG-047 (cars sink into Fora Haveno's paving), BUG-048 (highlands trailer yard far below its road), BUG-057 (invisible wall SW of Verda City); reading now, code after funny-wozniak's merge
+
+**Files:** VehicleSystem/WorldCollision (vehicle ground), src/world/highlands/, docs/BUGS.md (047/048/057 only); will post before touching VerdaWorldKit.cpp or the map

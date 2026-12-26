@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 // Who are you? The screen a new game opens on. The sea has taken everything the player knew about
@@ -40,6 +41,13 @@ public:
     // game's own). Opens on somebody at random, in the first look.
     void open(std::vector<std::string> given, std::vector<std::string> family, std::vector<std::string> looks, std::uint32_t seed);
     void close() { open_ = false; }
+    void suggest(const Newcomer& who);   // open on somebody known, rather than at random
+    // What the screen says (a new campaign's words unless told otherwise).
+    struct Words {
+        std::string title{"KIU VI ESTAS?"}, line{"A ship lost off Verda, one survivor, and no memory of a name. Who are you?"},
+            note{"What you do with it is up to you."}, go{"WAKE UP"};
+    };
+    void set_words(Words words) { words_ = std::move(words); }
     [[nodiscard]] bool is_open() const { return open_; }
     [[nodiscard]] Newcomer newcomer() const;
 
@@ -62,6 +70,7 @@ private:
     std::vector<std::string> given_, family_, looks_;
     int at_[row_count]{};
     std::string typed_;
+    Words words_;
     bool typing_{false};
     bool open_{false}, warm_{false};
     int focus_{-1};

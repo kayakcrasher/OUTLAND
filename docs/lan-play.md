@@ -10,7 +10,7 @@ It works on desktop and Android. The browser build has no LAN: a web page cannot
 - In the lobby the host picks:
   - **MODE**: Battle Royale or Explore.
   - **SIDES**: everyone for themselves, **one squad** (every person on one side, against the bots), or **two teams** (even slots - the host's team, TEAM A - against odd, TEAM B). The lobby shows who is on which side, and the games list says it.
-  - **BOTS**: easy, medium or hard.
+  - **BOTS** (Battle Royale only): easy, medium or hard. Explore has none, so the button isn't there (the maintainer, 2026-12-26): the island's own gangs, police and people are the company.
 - The host then presses **START**. Everyone starts together with the same seed, so they get the same towns, loot, helicopter routes, bots and zone circles.
 - Your name is `LUDANTO nn`. Set `OUTLAND_LAN_NAME` to choose your own.
 
@@ -74,3 +74,88 @@ The code is in `src/net` and `src/game/lan`.
 - Dev builds can drive the lobby unattended:
   - `OUTLAND_DEV_LAN=host` (or `host:explore`, `host:zombie`) hosts and starts once `OUTLAND_DEV_LAN_PLAYERS` (default 2) people are in.
   - `OUTLAND_DEV_LAN=join` joins the first game found.
+
+## The shared island (`OUTLAND_LAN_ONLINE`, on by default since 2026-12-25)
+
+Stage 1 of the maintainer's "GTA Online, but over LAN" (2026-12-25). With the option **off**, everything above is
+unchanged. With it **on**, both sides need this version (protocol 5, or 6 with `OUTLAND_LAN_RIDE`: older games don't see it, nor it them), and:
+
+**What players see**
+
+- **Twelve people** instead of eight (the maintainer's cap for now). The lobby lists them in two columns.
+- **A character for LAN play.** The first LAN PLAY asks who you are (name and look). They start with everything the
+  campaign played last has (money, bag, clothes, career, stats, cars, buildings), copied once
+  (`LootSave::begin_online`), and keep their own from then on: `profiles/online.loot` and the files beside it. The
+  story (Ron, the skipper) stays in the campaign. LAN Explore never writes a campaign slot, and erasing one leaves the
+  other alone. Everyone sees everyone in the look they picked or
+  bought. (Before this, LAN Explore used the campaign slot last played.)
+- **Everyone starts in a town of their own** (`game::lan::start_for`): the six main towns first, shuffled each game,
+  then the villages and hamlets. `Starts.hpp` has the rules.
+- **Join or come back at any time** in Explore. The games list says `- JOIN`. Latecomers get the island's hour, and
+  what has been taken or put down so far. A LAN Battle Royale can't be joined halfway, but somebody whose Wi-Fi
+  dropped gets back into theirs.
+- **Nobody is dropped for loading slowly** (BUG-041). A dropped connection mends itself: same person, same place.
+  Start the app again and you are back in the same start town.
+- **The normal game:** careers, shops, fishing, the bank, Stela Turo and the driving dashboard work as they do alone.
+- **Friends' cars** (BUG-042): everyone sees the car that is really being driven, in its colour, with its driver at
+  the wheel and their name above. A parked car of the island is the same car in every game; a bought car or a boat gets
+  a stand-in, which stays where it was left, can be driven, and is never saved. Rounds through the glass hit the
+  driver, other rounds their car (tyres, engine). Being run over by a friend hurts.
+- **Everyone is on the compass** (a blue mark) in Explore, whatever sides the host picks. How many are online stands in the bottom right corner.
+- **One clock**, the host's. Sleeping moves the island's hour only for the host.
+- Coming round after dying keeps the hour, and what others took stays taken.
+- Loot lying about belongs to the running game, not to a save: things put down on the ground are gone when the game ends.
+
+**How it works** (`src/net/LanOnline.cpp`, `src/net/SureLink.cpp`)
+
+- **What must arrive, does:** hits, deaths, loot, grenades, the feed and changes of clothes are numbered, sent again
+  until received, and handed over once and in order (`SureLink`). The start and the roster are repeated each second.
+- **Positions travel in bundles:** the host sends each game one datagram with everybody in it, 20 times a second. With
+  twelve people the host sends about 330 datagrams a second in real play, where one per position would be 2,600.
+- **Patience:** a game says when it is loading. Silence is allowed for 120 s while loading, 45 s in the lobby and 15 s
+  in play. A game that was itself away doesn't count that against the others. After 5 s without the host a client
+  shows `WAITING FOR THE HOST` and keeps asking to be let back in, for 120 s.
+- **Knowing people again:** the character file holds a random number (`KEY`), sent to the host only, that gets them
+  their old slot. If two games turn up with one number (a copied save), the second is treated as somebody else.
+- **Being found:** the host calls on every network it is on, not only the one the system prefers, so a laptop with a VPN
+  is found by phones (BUG-043). Windows asks once whether the game may use the network: say yes, for private networks.
+  A game of another version is listed greyed out, with the reason.
+- **Loot so far** is `game::lan::SharedLoot`, kept by every game and told to latecomers by the host.
+
+**Not done yet (stages 2 to 4)**
+
+- Each game has its own traffic, residents, police and La Mafio, and a parked car nobody has driven can stand
+  somewhere else in a friend's game. Trailers, sirens and a workshop's bolt-ons on a friend's car aren't shown.
+- Taking a friend's parked car takes a copy: they still have theirs.
+- Friends aren't on the big map yet.
+- No giving money, no shared jobs.
+- If the host leaves, everyone else carries on alone.
+- No joining by typing an address, for a Wi-Fi that blocks broadcasts between devices.
+
+**Tried for real** (the maintainer, 2026-12-26): works between a phone and a Windows PC; very good on the phone, flickering
+on the PC (BUG-046).
+
+## Riding together (`OUTLAND_LAN_RIDE`, asked for by the maintainer, 2026-12-26)
+
+- Stand by a car another player is driving, once it stands or crawls: `USE - Ride with NAME`. **USE** again gets you out
+  when it stands. When the driver gets out, so does everyone.
+- Seats (`game::lan::passenger_seats`): family cars, vans and police cars take three passengers; a pickup one in the cab and two
+  in the bed; a bus six; sports cars, big rigs, side-by-sides and the pizza van one; a motorcycle one behind the
+  rider; boats one to three.
+- Passengers see out over the car as its driver does, look about freely, and shoot out of the window (any gun). A round
+  through the glass hits whoever sits nearest to it.
+- Everyone sees everyone in their seats. The driver reads `NAME rides with you`.
+- **How:** a passenger's `PlayerState` says whose car (`ride`, the driver's slot) and which `seat`. Each game keeps its own player
+  in that seat of its copy of the car. Two people taking one seat at the same moment: the lower slot keeps it, the
+  other moves over. Protocol 6, so everybody needs this version.
+- **Limits:** passengers aren't hurt when the car crashes or blows up (they are put out beside it); no cab view for them;
+  no taking the wheel from the passenger seat (get out and in again).
+- `outland_lan_ride_tests`: seats, who gets which, whose window, and what the others see.
+
+**Testing it**
+
+- `outland_lan_cars_tests`: friends' cars, stand-ins and boats on the real map.
+- `outland_lan_load_tests`: twelve games in real time, found through discovery.
+- `outland_lan_online_tests`: twelve on a network that loses a fifth of all packets, slow loading, sleeping phones,
+  joining late, coming back, copied saves, and the character's own files. `outland_lan_starts_tests`: the start towns.
+- Dev builds: `OUTLAND_DEV_LAN=host:explore` and `join` work as above, `join` also into a running game.

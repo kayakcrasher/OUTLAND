@@ -2,6 +2,7 @@
 #include <raylib.h>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The LAN game's messages: a small binary format (little-endian) over UDP. Every datagram starts
@@ -9,15 +10,41 @@
 namespace outland::net {
 
 inline constexpr std::uint32_t magic = 0x4E414C4FU;   // "OLAN"
+#ifdef OUTLAND_LAN_ONLINE
+// Twelve people, joining and coming back at any time, messages that must arrive, positions in
+// bundles, everyone in their own look (docs/lan-play.md).
+inline constexpr bool online = true;
+#ifdef OUTLAND_LAN_RIDE
+inline constexpr std::uint8_t version = 6;   // 6: passengers
+inline constexpr bool rides = true;
+#else
+inline constexpr std::uint8_t version = 5;
+inline constexpr bool rides = false;
+#endif
+#else
+inline constexpr bool online = false;
 inline constexpr std::uint8_t version = 4;   // 2: rockets; 3: sides; 4: squad revive
+inline constexpr bool rides = false;
+#endif
 inline constexpr std::uint16_t discovery_port = 47821;
-inline constexpr int max_players = 8;
+inline constexpr int max_players = online ? 12 : 8;
 inline constexpr std::uint8_t everyone = 255;
 
 enum class Msg : std::uint8_t {
     Beacon = 1, Join, Welcome, Reject, Roster, Leave, Start, Ping,
     State, Hit, Died, Taken, Dropped, BotSnapshot, BotHit, KillCredit, Feed, Grenade,
+    // (online) A message that must arrive and its receipt (SureLink), everybody's positions in one
+    // datagram, and a change of clothes.
+    Sure, Receipt, Bundle, Look,
 };
+// (online) What may not be lost on the way.
+inline bool sure(Msg type) {
+    switch (type) {
+    case Msg::Hit: case Msg::Died: case Msg::Taken: case Msg::Dropped: case Msg::BotHit:
+    case Msg::KillCredit: case Msg::Feed: case Msg::Grenade: case Msg::Look: return true;
+    default: return false;
+    }
+}
 
 struct Header {
     Msg type{};
@@ -34,6 +61,7 @@ public:
     void u64(std::uint64_t v) { for (int i = 0; i < 8; ++i) bytes.push_back(static_cast<std::uint8_t>(v >> (8 * i))); }
     void i32(std::int32_t v) { u32(static_cast<std::uint32_t>(v)); }
     void f32(float v);
+    void f64(double v);
     void v3(Vector3 v) { f32(v.x); f32(v.y); f32(v.z); }
     void str(const std::string& s);   // up to 255 bytes
     std::vector<std::uint8_t> bytes;
@@ -48,6 +76,7 @@ public:
     std::uint64_t u64();
     std::int32_t i32() { return static_cast<std::int32_t>(u32()); }
     float f32();
+    double f64();
     Vector3 v3() { const float x = f32(), y = f32(), z = f32(); return {x, y, z}; }
     std::string str();
     [[nodiscard]] bool ok() const { return ok_; }
@@ -62,6 +91,8 @@ private:
 std::vector<std::uint8_t> pack(const Header& header, const std::vector<std::uint8_t>& payload);
 // The header, and a reader over the payload; false for anything not ours.
 bool unpack(const std::vector<std::uint8_t>& datagram, Header& header, std::size_t& payload_at);
+// (online) A beacon from another version of the game: the name of its host, which every version puts first.
+bool foreign_beacon(const std::vector<std::uint8_t>& datagram, std::string& host);
 
 // ---------------------------------------------------------------- lobby
 // Who plays with whom: everyone for themselves, every person on one side (a squad against the
@@ -77,9 +108,16 @@ const char* sides_name(Sides sides);
 const char* team_name(std::uint8_t team);   // "TEAM A" (even slots), "TEAM B"
 
 struct Beacon { std::string host; std::uint8_t mode{0}, level{1}, players{1}; std::uint16_t port{0}; bool open{true}; std::uint8_t sides{0}; };
-struct RosterEntry { std::uint8_t slot{0}; std::string name; };
+struct RosterEntry {
+    std::uint8_t slot{0};
+    std::string name;
+    // (online) What they wear (a game::wardrobe look), and which visit this is: it changes when they
+    // come back as a new game, so the others forget where the old one stood.
+    std::string look{};
+    std::uint8_t visit{0};
+};
 struct Roster { std::uint8_t mode{0}, level{1}; std::vector<RosterEntry> players; std::uint8_t sides{0}; };
-struct Start { std::uint8_t mode{0}, level{1}; std::uint64_t seed{0}; std::uint8_t sides{0}; };
+struct Start { std::uint8_t mode{0}, level{1}; std::uint64_t seed{0}; std::uint8_t sides{0}; double clock{-1}; };   // clock (online): the island's, in minutes (-1: a fresh start)
 
 // ---------------------------------------------------------------- play
 // A player as everyone else sees them, sent ~20 times a second.
@@ -98,10 +136,24 @@ struct PlayerState {
     std::int16_t vehicle{-1};     // index in VehicleSystem::vehicles() when driving
     Vector3 car{};
     float car_yaw{0}, car_speed{0};
+    // (online) Which car that is, for a game whose list of vehicles is another (BUG-042): a hash of its
+    // id (car_key) and of its kind (car_kind), and its paint (r, g, b, 1; all 0: as it left the factory).
+    std::uint32_t car_key{0}, car_kind{0};
+    std::uint8_t paint[4]{};
+    // (rides) A passenger: in whose car (the driver's slot, 255: nobody's) and in which of its seats
+    // (game::lan::passenger_seats).
+    std::uint8_t ride{255}, seat{0};
 };
+inline constexpr std::uint32_t name_hash(std::string_view text) {   // (FNV-1a: the same on every machine)
+    std::uint32_t h = 2166136261U;
+    for (const char c : text) h = (h ^ static_cast<unsigned char>(c)) * 16777619U;
+    return h;
+}
 inline constexpr std::uint8_t StateAlive = 1, StateFiring = 2, StateAiming = 4, StateCrouch = 8, StateDriving = 16,
                                StateGrounded = 32, StateCanopy = 64, StateDropping = 128;
 inline constexpr std::uint8_t StatusDowned = 1;   // knocked down (squad play): alive, crawling, bleeding out
+// (online: weapon >= HitCar: the round hit the car the player is driving, in VehicleZone weapon - HitCar)
+inline constexpr std::uint8_t HitCar = 200;
 struct Hit { std::int32_t attacker{0}; float amount{0}; Vector3 from{}; std::uint8_t weapon{0}; }; // attacker: slot, or -bot id
 struct Died { std::int32_t killer{-1}; };        // the sender died; killer as in Hit (or -1: the zone, a fall...)
 struct Taken { std::string pickup; std::uint16_t remaining{0}; };
@@ -113,6 +165,7 @@ struct BotSnapshot { float elapsed{0}; std::vector<BotState> bots; std::vector<C
 struct BotHit { std::uint16_t bot{0}; float amount{0}; Vector3 from{}; };
 struct KillCredit { std::int32_t bot{0}; };
 struct Feed { std::string text; };
+struct Look { std::string id; };   // (online) the sender changed clothes
 struct Grenade { Vector3 origin{}, velocity{}; std::uint8_t rocket{0}; };   // a frag, or a rocket (1)
 
 void write(Writer&, const Beacon&);      bool read(Reader&, Beacon&);
@@ -127,6 +180,7 @@ void write(Writer&, const BotSnapshot&); bool read(Reader&, BotSnapshot&);
 void write(Writer&, const BotHit&);      bool read(Reader&, BotHit&);
 void write(Writer&, const KillCredit&);  bool read(Reader&, KillCredit&);
 void write(Writer&, const Feed&);        bool read(Reader&, Feed&);
+void write(Writer&, const Look&);        bool read(Reader&, Look&);
 void write(Writer&, const Grenade&);     bool read(Reader&, Grenade&);
 
 template <class T> std::vector<std::uint8_t> encode(const T& message) {

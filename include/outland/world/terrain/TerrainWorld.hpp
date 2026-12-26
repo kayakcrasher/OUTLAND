@@ -23,6 +23,8 @@ public:
     // Metres from the camera the streamed land surely reaches (its chunk's far edges aside).
     [[nodiscard]] float reach() const { return static_cast<float>(radius_) * kChunkSize; }
     void update(Vector3 position);
+    // Every chunk of the rings round `position` is there (nothing left for update() to build).
+    [[nodiscard]] bool settled(Vector3 position) const;
     // The builder changed the land here: the chunks over it are built again, now.
     void rebuild_area(float min_x, float min_z, float max_x, float max_z);
 
@@ -44,6 +46,7 @@ private:
     static constexpr int kFarResolution = 10;
     int radius_{ground_radius};
     int center_x_{0}, center_z_{0};
+    bool complete_{false};   // every ring built, each at its grid
     bool coastal_layout_{false};
     std::uint64_t paving_{0};
     unsigned updates_{0};   // TerrainChunk::paving_revision() the chunks were built under

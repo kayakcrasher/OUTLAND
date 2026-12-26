@@ -297,6 +297,7 @@ add_library(
     src/world/terrain/TerrainChunk.cpp
     src/world/terrain/Dig.cpp
     src/world/terrain/TerrainWorld.cpp
+    src/world/terrain/OpenSea.cpp
 
     src/creator/CreatorMapIO.cpp
     src/input/InputSystem.cpp
@@ -535,6 +536,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Espera Strando, east promenade. The shared map keeps its vacant lot.
+option(OUTLAND_ESPERA_TOWER "Twelve-storey Espera Strando tower and express lift" ON)
+if(OUTLAND_ESPERA_TOWER)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorMapIO.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ESPERA_TOWER=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_espera_tower_tests tests/unit/espera-tower/test_tower.cpp)
+        target_link_libraries(outland_espera_tower_tests PRIVATE outland_render)
+        target_compile_options(outland_espera_tower_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_espera_tower_tests COMMAND outland_espera_tower_tests "${CMAKE_CURRENT_BINARY_DIR}/espera_roundtrip.map")
+        set_tests_properties(outland_espera_tower_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Verda City bank, express lifts and office facades.
 option(OUTLAND_BANKA "Banko de Verda and city offices" ON)
 if(OUTLAND_BANKA)
@@ -548,6 +563,20 @@ if(OUTLAND_BANKA)
         target_link_libraries(outland_banka_tests PRIVATE outland_render)
         add_test(NAME outland_banka_tests COMMAND outland_banka_tests)
         set_tests_properties(outland_banka_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# La Levita stations share the same replacement mesh for drawing and collision.
+option(OUTLAND_LEVITA_STATIONS "Verdan station entrances, stairs and platforms" ON)
+if(OUTLAND_LEVITA_STATIONS)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LEVITA_STATIONS=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_levita_stations_tests tests/unit/levita-stations/test_stations.cpp)
+        target_link_libraries(outland_levita_stations_tests PRIVATE outland_render)
+        target_compile_options(outland_levita_stations_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_levita_stations_tests COMMAND outland_levita_stations_tests)
+        set_tests_properties(outland_levita_stations_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 
@@ -973,13 +1002,6 @@ if(OUTLAND_SIDEWALKS)
     endif()
 endif()
 
-# LAN stage 1 (LAN for 8 or more, each player starting in a different town): funny-wozniak owns the switch's
-# networking (src/net/, LanPlay, the Renderer hooks); funny-allen's part is where each player starts.
-option(OUTLAND_LAN_ONLINE "LAN for 8 or more, each player starting in a different town" OFF)
-if(OUTLAND_LAN_ONLINE)
-    target_sources(outland_render PRIVATE src/game/lan/Starts.cpp)
-endif()
-
 # OUTLAND's own fences in place of the downloaded chain-link, metal, picket and low wooden fences: one draw
 # each (docs/fences-handoff.md, tools/verda_fences.py).
 option(OUTLAND_FENCES "Our own fences in place of the downloaded ones" ON)
@@ -1257,6 +1279,68 @@ if(OUTLAND_FISH_YARDS)
         target_compile_options(outland_fish_yards_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         add_test(NAME outland_fish_yards_tests COMMAND outland_fish_yards_tests)
         set_tests_properties(outland_fish_yards_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# The shared island over LAN: twelve people, joining and coming back at any time, each starting in
+# a town of their own with a character kept for LAN play only (docs/lan-play.md).
+option(OUTLAND_LAN_ONLINE "LAN play as a shared island: 12 people, late joining, online characters" ON)   # (the maintainer, 2026-12-25)
+if(OUTLAND_LAN_ONLINE)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_ONLINE=1)
+    target_sources(outland_render PRIVATE src/net/SureLink.cpp src/net/LanOnline.cpp
+        src/game/lan/OnlineCharacter.cpp src/game/lan/SharedLoot.cpp src/game/lan/Starts.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_lan_online_tests tests/integration/net/test_lan_online.cpp)
+        target_link_libraries(outland_lan_online_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_online_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_lan_online_tests COMMAND outland_lan_online_tests)
+        # (Friends' cars, on the real map.)
+        add_executable(outland_lan_cars_tests tests/integration/net/test_lan_cars.cpp)
+        target_link_libraries(outland_lan_cars_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_cars_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_lan_cars_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_lan_cars_tests COMMAND outland_lan_cars_tests)
+    endif()
+endif()
+
+# Riding along in a friend's car, truck or boat (docs/lan-play.md). Needs OUTLAND_LAN_ONLINE.
+option(OUTLAND_LAN_RIDE "LAN: get in as a passenger with another player" ON)   # (the maintainer, 2026-12-26)
+if(OUTLAND_LAN_RIDE AND OUTLAND_LAN_ONLINE)
+    target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_RIDE=1)
+    target_sources(outland_render PRIVATE src/game/lan/Ride.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_lan_ride_tests tests/unit/lan_ride/test_ride.cpp)
+        target_link_libraries(outland_lan_ride_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_ride_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_compile_definitions(outland_lan_ride_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        add_test(NAME outland_lan_ride_tests COMMAND outland_lan_ride_tests)
+    endif()
+endif()
+
+# The film a LAN game opens on: a drone over Verda City, the mountains and the islands, then the
+# lettering over the sea (docs/lan-scene.md). Needs OUTLAND_LAN_ONLINE.
+option(OUTLAND_LAN_SCENE "Open a LAN game on a drone flight over Verda" ON)   # (the maintainer, 2026-12-26)
+if(OUTLAND_LAN_SCENE AND OUTLAND_LAN_ONLINE)
+    set_property(SOURCE src/engine/render/Renderer.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LAN_SCENE=1)
+    target_sources(outland_render PRIVATE src/game/lan/Opening.cpp src/game/lan/OpeningSong.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_lan_scene_tests tests/unit/lan_scene/test_opening.cpp)
+        target_link_libraries(outland_lan_scene_tests PRIVATE outland_render)
+        target_compile_options(outland_lan_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_lan_scene_tests COMMAND outland_lan_scene_tests)
+    endif()
+endif()
+
+# The start-up screen (GNOMEdata) and the main menu with the island behind it (docs/title.md).
+option(OUTLAND_TITLE "GNOMEdata start-up screen, and the main menu over a flight across Verda" ON)
+if(OUTLAND_TITLE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/HomeScreen.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_TITLE=1)
+    target_sources(outland_render PRIVATE src/game/title/Splash.cpp src/game/title/Flight.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_title_tests tests/unit/title/test_title.cpp)
+        target_link_libraries(outland_title_tests PRIVATE outland_render)
+        target_compile_options(outland_title_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_title_tests COMMAND outland_title_tests)
     endif()
 endif()
 
@@ -1701,9 +1785,8 @@ if(OUTLAND_BUILD_TESTS)
     endforeach()
     add_test(NAME outland_lan_npcs_tests COMMAND outland_lan_npcs_tests)
     set_tests_properties(outland_lan_npcs_tests PROPERTIES TIMEOUT 900)
-    # LAN online under load (funny-allen): twelve players, real time, through discovery. Needs funny-wozniak's
-    # network (src/net/LanOnline.cpp, on claude/funny-wozniak-q3e1ee) in the same OUTLAND_LAN_ONLINE build.
-    if(OUTLAND_LAN_ONLINE AND EXISTS "${PROJECT_SOURCE_DIR}/src/net/LanOnline.cpp")
+    # LAN online under load (funny-allen): twelve players, real time, through discovery.
+    if(OUTLAND_LAN_ONLINE)
         add_executable(outland_lan_load_tests tests/integration/net/test_lan_load.cpp)
         target_link_libraries(outland_lan_load_tests PRIVATE outland_render)
         target_compile_options(outland_lan_load_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

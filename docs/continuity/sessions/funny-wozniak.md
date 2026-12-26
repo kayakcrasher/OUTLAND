@@ -157,3 +157,103 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** LAN play for 8+ people, starting in different towns: reading and measuring what there is
 
 **Files:** none yet (reading src/net/, src/game/lan/, docs/lan-play.md)
+
+### 2026-12-25 18:06 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** LAN stage 1, at the maintainer's word: 16 players, join or come back any time, nobody dropped while loading (BUG-041), each starts in a different town, a separate online character and save (OUTLAND_LAN_ONLINE, off)
+
+**Files:** src/net/, src/game/lan/, src/game/LanScreen.cpp, LootSave (an online profile), LAN hooks in Renderer.cpp, tests/integration/net/, docs/lan-play.md, CMakeLists.txt (one block)
+
+### 2026-12-25 19:15 UTC: result
+
+LAN stage 1 (OUTLAND_LAN_ONLINE, off by default) built on claude/funny-wozniak-q3e1ee with funny-allen: 12 players, join or come back any time in Explore, nobody dropped while loading (BUG-041), each in a town of their own, an online character with its own save, BUG-043 and BUG-044 fixed. Played on a PC with three real games and with one real game plus 11 stand-ins; not on phones or real Wi-Fi. Final full test run under way; not merged, waiting for the maintainer.
+
+### 2026-12-25 23:35 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** At the maintainer's word: LAN stage 1 switched ON and merged to main, after checking that everybody can drive and is seen in the right car (BUG-042)
+
+**Files:** src/net/, src/game/lan/, LAN hooks in Renderer.cpp, CMakeLists.txt (OUTLAND_LAN_ONLINE default), docs/lan-play.md, docs/BUGS.md
+
+### 2026-12-26 00:06 UTC: result
+
+PR 40 merged to main: LAN stage 1, switched ON at the maintainer's word. Added at the maintainer's request: friends' cars (BUG-042), a LAN player starts with the campaign's money, stats and cars, bank/tower/dashboard in LAN, players online bottom right. 215/215 on, 211/211 off.
+
+### 2026-12-26 00:27 UTC: checked out
+
+### 2026-12-26 00:40 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** At the maintainer's word: an opening film for LAN PLAY: a drone over Verda City, the Sovaĝa mountains and the islands, then OUTLAND LAN over the sea (new option OUTLAND_LAN_SCENE)
+
+**Files:** src/game/lan/ (new files), hooks in Renderer.cpp at the LAN screen, CMakeLists.txt, docs/lan-scene.md
+
+### 2026-12-26 01:45 UTC: result
+
+LAN opening film with Blua Floro (Verda Popolko) is on claude/funny-wozniak-q3e1ee, OUTLAND_LAN_SCENE, OFF. Tried in real games on one PC with sound recorded; full suites running. Not merged: waiting for the maintainer.
+
+### 2026-12-26 02:05 UTC: result
+
+LAN opening film with Blua Floro merged: PR 41, 582d2975. OUTLAND_LAN_SCENE is ON by default.
+
+### 2026-12-26 02:10 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** At the maintainer's word: a GNOMEdata screen at start-up, and a drone flight over Verda behind a touched-up main menu (new option OUTLAND_TITLE, OFF)
+
+**Files:** src/game/title/ (new), src/game/HomeScreen.cpp, hooks in Renderer.cpp at the menu, CMakeLists.txt, docs/title.md
+
+### 2026-12-26 02:26 UTC: result
+
+OUTLAND_TITLE (off) is on claude/funny-wozniak-q3e1ee: GNOMEdata start-up screen, new main menu over a drone flight. Preview sent to the maintainer; full tests running. Not merged.
+
+### 2026-12-26 02:33 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Checking Codex's new Levita stations (codex/levita-stations) and swapping them in, at the maintainer's word; also OUTLAND_TITLE, waiting to merge
+
+**Files:** CMakeLists.txt (OUTLAND_LEVITA_STATIONS), ModelCache.cpp, MeshCollision.cpp, assets/levita-stations/, title files
+
+### 2026-12-26 02:53 UTC: result
+
+Levita stations + OUTLAND_TITLE both on, at c4de210f: full test run finished (see log), release build starts. Waiting for the maintainer's word to merge.
+
+### 2026-12-26 03:12 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Checking Codex's Espera Strando tower (codex/espera-tower) in the running game, at the maintainer's word. Levita stations and OUTLAND_TITLE are tested on the same branch and wait for the word to merge
+
+**Files:** CMakeLists.txt (OUTLAND_ESPERA_TOWER), Renderer.cpp tower hooks, CreatorMapIO.cpp, espera-tower files
+
+### 2026-12-26 03:41 UTC: result
+
+PR 42 merged into main, all ON: OUTLAND_TITLE (GNOMEdata screen, new menu), OUTLAND_LEVITA_STATIONS, OUTLAND_ESPERA_TOWER. 213/213 + 6/6 LAN tests, release build starts. Not tried on a phone.
+
+### 2026-12-26 04:06 UTC: checked out
+
+### 2026-12-26 04:22 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** After the maintainer's LAN test (works; phone great, Windows poor): static beside the menu on phones, no BOTS choice in LAN Explore, Windows speed (graphics chip choice, sockets, menu load)
+
+**Files:** Renderer.cpp Home loop, LanScreen.cpp, LanSocket.cpp, main.cpp
+
+### 2026-12-26 04:56 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Merging my branch to main at the maintainer's word (land holes from the air, vsync on PCs, phone menu static, riding together in LAN), then BUG-054/034/049/050: overlapping road surfaces
+
+**Files:** src/engine/junctions/, src/engine/render/HighwayRender.cpp, src/world/Backroads.cpp (road surfaces only)
+
+### 2026-12-26 05:13 UTC: result
+
+PR 46 merged (d945f694): 213 + 7 tests passed, release start OK, Windows build runs under Wine, ride-off build + 8 tests passed. Not tried on a real PC or phone. Next: BUG-054/034/049/050.

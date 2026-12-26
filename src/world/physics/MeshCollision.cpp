@@ -505,6 +505,12 @@ bool CollisionMesh::floor_below(float x, float z, float max_y, float& y) const {
 }
 
 const CollisionMesh* MeshCollisionLibrary::get(const std::string& model_path) {
+#ifdef OUTLAND_LEVITA_STATIONS
+    if (model_path == "assets/verda/city/north/l_station.glb") {
+        static const std::string station = "assets/levita-stations/stacio.glb";
+        return get(station);
+    }
+#endif
 #ifdef OUTLAND_BANKA
     if(model_path==game::banka::bank) return get(game::banka::full);
 #endif

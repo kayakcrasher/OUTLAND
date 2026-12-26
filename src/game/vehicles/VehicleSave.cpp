@@ -23,7 +23,7 @@ bool VehicleSystem::save_state(const world::VerdaRegion &region, const std::stri
     }
     out << std::setprecision(9) << "OUTLAND_VEHICLES 6\n";
     for (const auto &v : vehicles_)
-        if (const auto *a = asset(region, v.id)) {
+        if (const auto *a = asset(region, v.id); a && !a->vehicle.marker.starts_with("lan_")) {   // (a friend's, in LAN play)
             const auto &p = a->vehicle;
             out << "VEHICLE " << std::quoted(a->id) << ' ' << std::quoted(p.definition) << ' '
                 << p.home.x << ' ' << p.home.y << ' ' << p.home.z << ' ' << p.home_yaw << ' '
