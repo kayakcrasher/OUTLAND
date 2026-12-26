@@ -21,3 +21,5 @@ Session session_01KP1htaixyDHxZex2PDwpar, branch `claude/bug-buster-paving`.
 ### 2026-12-26 06:52 UTC: result
 
 Paving piece DONE on claude/bug-buster-paving (59f6c1c), pushed, NOT on main: BUG-053 (Transporto yard), BUG-056 (all 9 Levita stops, plaza + path), BUG-051 (Roka ironworks street + gaps to lots/works everywhere; strips now count works buildings as built up). Load-time fill in src/world/pavements/Paving.cpp, tiles in assets/paving-fill/ (tools/paving_fill_pieces.py), merged by KitBake (1 line). Checked in the game (Linux, llvmpipe) with before/after shots at each spot. Tests: 221/221 with today's main merged; new outland_paving_fill_tests (installed island: 0 tiles over paving, 0 on streets); outland_pavements_tests extended. Release build (DEV off) builds and runs: 3,766 tiles in 568 baked meshes. install 0.3 s -> ~1.0 s (desktop). Not seen on Windows or a phone. Small leftovers: diesel bollard corner, Roka gate pillar foot (<0.5 m).
+
+### 2026-12-26 06:52 UTC: checked out
