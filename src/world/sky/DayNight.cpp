@@ -161,7 +161,11 @@ void draw_sky_objects(const SkyState& sky, Vector3 camera) {
     end_additive();
 }
 
-void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds) {
+void glow_begin() { begin_additive(); }
+void glow(Vector3 at, float radius, Color colour, Vector3 camera) { glow_sprite(at, radius, colour, camera); }
+void glow_end() { end_additive(); }
+
+void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds, bool lit_ground) {
     begin_additive();
     for (std::size_t i = 0; i < lights.size(); ++i) {
         const auto& light = lights[i];
@@ -171,21 +175,23 @@ void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Ve
             if (sky.lamps < .01F) continue;
             // Far off only the bulb shows, bigger so it reads: a town glows across the dark.
             if (far > lamp_pool_range * lamp_pool_range) {
+                // (A point, not a blob: just big enough to hold a pixel or two. BUG-061)
+                if (lit_ground) continue;
                 const float d = std::sqrt(far);
-                glow_sprite(light.bulb, 2.6F * d / lamp_pool_range, scale({255, 214, 150, 255}, .8F * sky.lamps), camera);
+                glow_sprite(light.bulb, .45F + .0022F * d, scale({255, 214, 150, 255}, .9F * sky.lamps), camera);
                 continue;
             }
             const Vector3 pool{light.ground.x, light.ground.y + .12F, light.ground.z};
-            glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 196, 120, 255}, .85F * sky.lamps));
-            glow_sprite(light.bulb, .9F, scale({255, 228, 170, 255}, sky.lamps), camera);
-            glow_sprite(light.bulb, 2.6F, scale({255, 190, 110, 255}, .35F * sky.lamps), camera);
+            if (!lit_ground || !on_a_post(light)) glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 196, 120, 255}, .85F * sky.lamps));
+            glow_sprite(light.bulb, lit_ground ? .5F : .9F, scale({255, 228, 170, 255}, sky.lamps), camera);
+            glow_sprite(light.bulb, lit_ground ? 1.8F : 2.6F, scale({255, 190, 110, 255}, (lit_ground ? .28F : .35F) * sky.lamps), camera);
         } else {
             if (far > lamp_pool_range * lamp_pool_range) continue;
             // Fires burn day and night; at night their light carries.
             const float flicker = .82F + .18F * std::sin(time_seconds * 11 + static_cast<float>(i)) * std::sin(time_seconds * 7.3F);
             const float strength = flicker * (.35F + .65F * (1 - sky.daylight));
             const Vector3 pool{light.ground.x, light.ground.y + .1F, light.ground.z};
-            glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 130, 50, 255}, .6F * strength));
+            if (!lit_ground || sky.lamps < .01F) glow_disc(pool, {light.radius, 0, 0}, {0, 0, light.radius}, scale({255, 130, 50, 255}, .6F * strength));
             glow_sprite(light.bulb, 1.4F, scale({255, 150, 60, 255}, strength), camera);
         }
     }

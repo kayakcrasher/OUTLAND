@@ -12,7 +12,31 @@ Verda now has a sky that follows the time of day. That means sunrise and sunset 
 
 Dev builds also take `OUTLAND_DEV_HOUR=22` to force any hour in any mode, for example for screenshots. It combines with `OUTLAND_DEV_SPAWN`.
 
-## How it's drawn (no lighting shader, so it's cheap on phones)
+## Light that falls on things (NightLight, 2026-12-26)
+
+Lamps and headlights light what they reach: road, walls, parked cars, trees and people (BUG-059). Far towns are
+their own lights (BUG-061).
+
+- **How.** The world is drawn once, as before. The one full-screen pass that darkens it for the night
+  (`engine::render::NightLight::apply`) now reads the depth buffer, so it knows where in the world each pixel is
+  and which way it faces, and leaves it as bright as the light there. No model, material or shader of the world
+  had to change, and everything drawn is lit, characters included.
+- **Street lamps.** A small texture seen from above (`world::night::LampGrid`, 512 m square round the camera, 2 m
+  cells) names each spot's three nearest lamps. So a pixel costs the same in a field as downtown. It is
+  built again when the camera has gone 56 m. Lit to 185 m off; a lamp reaches 17 m.
+- **Cars.** Every car being driven (the player's, traffic, buses, LAN friends' while they move) has head and tail
+  lamps that glow, brighter red when it brakes. The player's car throws two beams, the nearest others one each
+  (12 beams at most). Beams follow the car's pitch, so they work on hills (BUG-060). Parked cars are dark.
+- **Far lights.** From 170 m on, each street lamp is a point at its own place, a pixel or so wide; lit windows show from
+  230 m (about 2 000, fewer as the night goes on: `windows_lit`); and a faint glow hangs over each town. One mesh, one draw call.
+- **When it isn't used.** Graphics set to **Fast**, a driver that can't read its depth buffer, or `OUTLAND_NIGHT_LIGHT=0`:
+  then the pools of light described below are drawn. By day there is no pass at all.
+- **Limits.** Light goes through walls (a lamp outside brightens a floor just inside). A lamp can't make a thing brighter than
+  it is by day, so black asphalt stays dark. Crane floodlights keep their pool. The title screen keeps the pools. The cost on a real phone
+  has not been measured.
+- **Tests:** `outland_night_tests`.
+
+## How it's drawn
 
 `world::sky::sky_at(hour)` gives one `SkyState`:
 - sky colours;
@@ -30,7 +54,7 @@ Each frame is drawn in three steps:
 3. **Lights**, added on top with additive blending, still depth-tested so buildings hide them:
    - **Street lamps (about 1 300):** a bright bulb with a soft halo on the head of each street light, and a warm pool of light on the ground under it. They fade in from about 19:00 and are off by morning.
      - Within 240 m (`lamp_pool_range`) a lamp lights the ground.
-     - Further out, to 900 m (`lamp_glow_range`), only its bulb glows, drawn bigger with distance. A town is a cluster of lights across the dark.
+     - Further out, to 900 m (`lamp_glow_range`), only its bulb glows, just big enough to hold a pixel or two.
      - The bus stops' and the boulevard's lampposts light up too, from a lantern on top.
    - **Fires** (the trailer park's fire pit): an orange flickering glow and ground pool, day and night, stronger at night.
    - **Headlights:** a pool of light ahead of the car you're driving, after dark.
@@ -69,7 +93,7 @@ Checked in the running game under Xvfb: downtown at noon, sunset, dusk and midni
 ## Not done yet
 
 - **No directional sunlight or shadows:** buildings are evenly lit, just tinted. That needs a lighting shader.
-- **Windows don't light up at night,** and interiors are as dark as outside.
+- **Most windows don't light up at night** close by (the towers' do), and interiors are as dark as outside.
 - **Night doesn't change gameplay yet:** bots and NPCs see as far at night as by day. Darkness should shorten sight outside lamp pools.
 - **Weather** is its own feature: `docs/weather.md`.
 

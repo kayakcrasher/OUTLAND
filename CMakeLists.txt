@@ -275,6 +275,7 @@ add_library(
     src/world/navigation/NavGrid.cpp
     src/world/roads/RoadGraph.cpp
     src/world/roads/HighwayNetwork.cpp
+    src/world/roads/Joins.cpp
     src/world/roads/Signals.cpp
     src/engine/render/HighwayRender.cpp
     src/engine/render/SignalRender.cpp
@@ -285,6 +286,8 @@ add_library(
     src/game/lan/LanPlay.cpp
     src/game/lan/SquadRevive.cpp
     src/world/sky/DayNight.cpp
+    src/world/night/Lights.cpp
+    src/engine/render/NightLight.cpp
     src/world/street_furniture/Furniture.cpp
     src/world/assets/VerdanArchitecture.cpp
     src/world/assets/VerdanProps.cpp
@@ -1447,6 +1450,7 @@ if(OUTLAND_BUILD_TESTS)
     add_executable(outland_environment_tests
         tests/integration/world/test_verda_environment.cpp
         src/world/VerdaRegion.cpp
+        src/world/roads/Joins.cpp
         src/world/assets/VerdanArchitecture.cpp
         src/world/foliage/FoliageSystem.cpp
         src/world/physics/WorldCollision.cpp
@@ -1708,6 +1712,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_definitions(outland_day_night_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_day_night_tests COMMAND outland_day_night_tests)
 
+    # Lamps, headlights and far-off towns at night (docs/day-night-lighting.md).
+    add_executable(outland_night_tests tests/unit/night/test_night.cpp)
+    target_link_libraries(outland_night_tests PRIVATE outland_render)
+    target_compile_options(outland_night_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_night_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_night_tests COMMAND outland_night_tests)
+
     add_executable(outland_justice_tests tests/integration/law/test_justice.cpp)
     target_link_libraries(outland_justice_tests PRIVATE outland_render)
     target_compile_options(outland_justice_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
@@ -1840,6 +1851,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_road_surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_road_surface_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_road_surface_tests COMMAND outland_road_surface_tests)
+
+    # Where roads of two kinds meet, one gives way (BUG-034, 049, 050).
+    add_executable(outland_road_joins_tests tests/unit/road_joins/test_road_joins.cpp)
+    target_link_libraries(outland_road_joins_tests PRIVATE outland_render)
+    target_compile_options(outland_road_joins_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_road_joins_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_road_joins_tests COMMAND outland_road_joins_tests)
     add_executable(outland_emergency_services_tests tests/integration/services/test_emergency_services.cpp)
     target_link_libraries(outland_emergency_services_tests PRIVATE outland_render)
     target_compile_options(outland_emergency_services_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)

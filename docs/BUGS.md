@@ -80,7 +80,9 @@ commit hash.
     3. **Sky glow:** a faint warm dome over each town (`layout::sites`) seen from far off.
     4. Traffic head/tail lights (BUG-059) add moving points on the roads.
   - Pairs with **BUG-059** (lamps and headlights as real lighting).
-- **Status:** open
+- **Fix:** each street lamp and about 2 000 windows are points of light at their true places, about a pixel wide, over the
+  whole draw distance, with a faint glow over each town. Test `outland_night_tests`.
+- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
 
 ### BUG-059 — Night: street lights and headlights need redoing to look realistic
 - **Reported:** 2026-12-26
@@ -110,7 +112,11 @@ commit hash.
     head/tail lamp quads or materials to every vehicle model at night (brake lights on braking). Mind the phone budget:
     cap lights per draw, cull by distance.
   - Night gameplay limits in the same doc ("bots see as far at night") could ride on the same light data.
-- **Status:** open
+- **Fix:** the pass that darkens the night now reads the depth buffer and lights whatever the lamps and headlights reach
+  (road, walls, cars, people) with a soft falloff. The player's car throws two beams, traffic and buses one each, and
+  every car being driven has glowing head, tail and brake lamps. Test `outland_night_tests`; docs/day-night-lighting.md.
+  Parked cars stay dark. Not measured: the cost on a real phone (graphics on Fast keeps the old pools).
+- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
 
 ### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
 - **Reported:** 2026-12-26
@@ -237,6 +243,11 @@ commit hash.
     town and country roads in general) should cure this, plus **BUG-034, BUG-049, BUG-050**. One central fix for all four.
   - Windows probably shows it more than the phone because of the GPU and depth precision (BUG-046). Removing the
     overlaps fixes it everywhere regardless.
+- **Looked for (funny-wozniak, 2026-12-26):** not reproduced on Linux. `OUTLAND_DEV_FLICKER` (dev builds) checked 107 views along
+  the city's streets and at least 40 at its crossings, by day: no two road surfaces fight there. City streets are all one
+  kind and one colour, so their overlaps don't show; only thin lattices and window edges shimmer. The report came from a build without
+  vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
+  Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
 - **Status:** open
 
 ### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
@@ -321,7 +332,10 @@ commit hash.
     surfaces (a draw order or depth offset per road type, or trimming a branch road at its parent's edge) should
     clear all of them. Worth doing it once, centrally, in the road mesh/draw code.
   - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Status:** open
+- **Fix (funny-wozniak):** `world::roads::give_way`: where roads of two kinds meet, the one that ends on the other is
+  cut at its edge. In the dev build's flicker check, fighting surfaces filled 2.05% and 1.96% of two lay-by views before and
+  0.00% and 0.04% after. Test: `outland_road_joins_tests`.
+- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
 
 ### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
 - **Reported:** 2026-12-26
@@ -356,7 +370,10 @@ commit hash.
     order would fix both, and the other track-to-track joins in `Backroads.cpp` (`parent` joins) likely do it too.
   - Corners: the other backroad joins have the same squared ends. Rounded junction fillets would help everywhere.
   - See **BUG-054**: the maintainer confirms Codex's clipped junction surfaces (`src/engine/junctions/Surface.cpp`) don't flicker. Use the same approach here.
-- **Status:** open
+- **Fix (funny-wozniak):** the same cut as BUG-050, at both ends of the lane. The corners are
+  rounded, here and wherever a dirt or gravel road joins another of the other kind (36 corners: `roads::rounded_corners`,
+  test `outland_road_joins_tests`).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26; waits for the joint merge)
 
 ### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
 - **Reported:** 2026-12-26
@@ -493,7 +510,9 @@ commit hash.
 - **Severity:** cosmetic
 - **What happens:** Ragged brown stripes show through the paving, and change as the camera moves.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
-- **Status:** open
+- **Fix (funny-wozniak):** the "paving" is a 16 m wide gravel road the dirt tracks run onto; the gravel is now cut at the
+  track's edge (`world::roads::give_way`, as BUG-050). The dev build's flicker check marked that edge before, and nothing after.
+- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
 
 ## Fixed
 

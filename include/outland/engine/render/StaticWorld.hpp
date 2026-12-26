@@ -5,6 +5,8 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include "outland/world/roads/Joins.hpp"
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -32,6 +34,7 @@ private:
     struct Tree { Vector3 position; world::TreeKind kind; float height; };
     struct Trees { std::vector<Tree> positions; Vector3 centre{}; std::array<std::unique_ptr<RecordedGeometry>, 3> lods; bool failed{false}; };
     struct RoadChunk { std::size_t settlement, index; int begin, end; Vector3 centre; float radius; std::unique_ptr<RecordedGeometry> mesh; bool failed{false}; unsigned joints{0}; };
+    std::map<world::roads::RoadId, std::vector<world::Road>> over_;   // the roads each road gives way to
     struct ApronMesh { std::unique_ptr<RecordedGeometry> mesh; bool failed{false}; };
     bool indexed_{false};
     std::vector<Building> buildings_;

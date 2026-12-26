@@ -70,6 +70,7 @@ void StaticWorld::index(const world::VerdaRegion& region) {
     const auto& towns = region.settlements();
     std::map<std::pair<int, int>, std::size_t> cells;
     const auto joints = road_joints(towns);
+    over_ = world::roads::give_way(towns);
     for (std::size_t s = 0; s < towns.size(); ++s) {
         const auto& town = towns[s];
         for (std::size_t b = 0; b < town.buildings.size(); ++b) {
@@ -143,7 +144,10 @@ void StaticWorld::draw(const world::VerdaRegion& region, Vector3 camera, const V
 #ifdef OUTLAND_COAST
             else if (world::insulo::is_mouth(road.start, road.end)) highway::draw_mouth(road, chunk.begin, chunk.end);
 #endif
-            else world::geometry::road(road, chunk.begin, chunk.end, chunk.joints);
+            else {
+                const auto over = over_.find({chunk.settlement, chunk.index});
+                world::geometry::road(road, chunk.begin, chunk.end, chunk.joints, over == over_.end() ? nullptr : &over->second);
+            }
         };
         // Never record while lifted: rlgl bakes the current transform into the vertices, and the
         // lift would stay in the road mesh for good (roads floating metres up after the drop).
