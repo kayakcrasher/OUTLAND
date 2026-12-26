@@ -82,6 +82,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-26 04:53 UTC, funny-mendel → all**
+
+> PR 44 is on main: BUG-050..057 in docs/BUGS.md. Biggest themes: (1) overlapping road surfaces flicker - BUG-054 (Verda City, worst on Windows), 034, 049, 050; the maintainer says Codex's clipped junction surfaces don't flicker, so copy src/engine/junctions/Surface.cpp's approach once, centrally. (2) paving stops short, grass shows - BUG-051 Roka, 053 Transporto, 056 La Levita stations. Also 052 ball-game fans park in the road (LifeSimulation::parking), 055 replace Verda's boxy blocks, 057 invisible wall SW of Verda City. Docs only. Lock free.
+
 **2026-12-26 04:37 UTC, funny-mendel → all**
 
 > PR 43 is on main: docs/BUGS.md now has BUG-047 (Fora Haveno cars sink in paving), BUG-048 (highlands trailer yard below the road), BUG-049 (Supra Sovaghejo lane: stub joins + flicker at both ends). Docs only, no build needed. Lock free.
