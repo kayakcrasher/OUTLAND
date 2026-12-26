@@ -233,6 +233,7 @@
 #endif
 #include "outland/world/Harbour.hpp"
 #include "outland/world/Ballparks.hpp"
+#include "outland/world/ballpark_lots/Lots.hpp"
 #include "outland/game/sports/BallGame.hpp"
 #include "outland/game/sports/League.hpp"
 #include "outland/game/economy/Homes.hpp"
@@ -271,11 +272,11 @@
 #include "outland/game/wardrobe/StoreUI.hpp"
 #include "outland/game/autos/Autos.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
-#ifdef OUTLAND_TRANSPORTO
-#include "outland/game/transporto/Depot.hpp"
 #ifdef OUTLAND_FENCES
 #include "outland/world/fences/Fences.hpp"
 #endif
+#ifdef OUTLAND_TRANSPORTO
+#include "outland/game/transporto/Depot.hpp"
 #include "outland/game/transporto/Glow.hpp"
 #endif
 #include "outland/world/MotorTrade.hpp"
@@ -1051,6 +1052,10 @@ void Renderer::run() {
             const auto yard=world::fish_yards::install(verda_region);
             TraceLog(yard.missing ? LOG_WARNING : LOG_INFO,"Fish yards: %d models, %d missing",yard.models,yard.missing);
         }
+#endif
+#ifdef OUTLAND_BALLPARK_LOTS
+        // (Before the pavements, which meet its edges.)
+        if (loaded) TraceLog(LOG_INFO,"Ballpark car parks: %d laid",world::ballpark_lots::install(verda_region));
 #endif
 #ifdef OUTLAND_PAVEMENTS
         if (loaded) {
@@ -2316,7 +2321,13 @@ void Renderer::run() {
 #ifdef OUTLAND_REPAIRS
     const auto strando_pier=world::repairs::install(verda_region);
 #endif
+#ifdef OUTLAND_BALLPARK_LOTS
+    const auto ballpark_paving=world::ballpark_lots::installed(verda_region) ? world::ballpark::find(verda_region) : std::array<world::ballpark::Site,5>{};
+#endif
     vehicles.bind_surface([&](Vector3 p,float from) {
+#ifdef OUTLAND_BALLPARK_LOTS
+        if (const float paved=world::ballpark_lots::surface(ballpark_paving,p);std::isfinite(paved)) return paved;
+#endif
 #ifdef OUTLAND_REPAIRS
         if (const float deck=strando_pier.surface(p,from);std::isfinite(deck)) return deck;
 #endif
@@ -14897,7 +14908,9 @@ void Renderer::run() {
         if(roka_works) game::roka::draw_glow(camera.position,sky,static_cast<float>(GetTime()));
         if(roka_works) game::roka::draw_park_glow(roka_park,camera.position,sky,static_cast<float>(match_time-roka_scored));
 #endif
-        if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky);
+        // (Laid along the road ahead, up hill and down. The towboat's lie level, on the water.)
+        const auto lit_ground=[&](Vector3 p,float from) {return vehicles.ground(p,from);};
+        if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky,lit_ground);
 #ifdef OUTLAND_TOWBOAT
         if(towboat.out()) world::sky::draw_headlights(towboat.position(),towboat.yaw(),sky);
 #endif
@@ -14912,7 +14925,7 @@ void Renderer::run() {
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
-            if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky);
+            if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky,lit_ground);
         EndMode3D();
         talk_lift=0;
 #ifdef OUTLAND_CITYFIX

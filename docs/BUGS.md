@@ -150,28 +150,6 @@ commit hash.
   - Pairs with **BUG-059** (lamps and headlights as real lighting).
 - **Status:** open
 
-### BUG-060 — Headlights go out when driving uphill
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** all (seen on Windows)
-- **Area:** night rendering, the player's headlights (also the bus and towboat, which use the same call)
-- **Severity:** minor (with BUG-059 it makes night driving on hills dark)
-- **What happens:** Player: "When I go uphill the headlights go out." On a rising country highway at night, the road
-  ahead of the car is completely dark. No headlight pool at all. TUE 23:38.
-- **Expected:** The headlights light the road ahead on any slope, uphill, downhill and on crests.
-- **Repro steps:** At night, drive up any hill (e.g. the highways out of Verda City). The light ahead vanishes as the
-  road starts to climb.
-- **Notes:**
-  - Pic `bug-reports/pics/bug-060-headlights-uphill.jpg`.
-  - **Cause (from the code):** `draw_headlights()` in `src/world/sky/DayNight.cpp` (~line 195) builds the pool from a
-    **level** forward vector (`{sin a, 0, cos a}`) and places a flat 9 × 4.5 m disc 10 m ahead at **the car's own height
-    + 0.12 m**. Uphill, the road 10–19 m ahead is higher than that, so the disc is under the road surface and the depth
-    test hides it. (Downhill it floats above the road instead.)
-  - Quick fix: sample the ground at the pool's points (`TerrainHeight::sample` / the road surface) and lay the disc on
-    it, or tilt it to the car's pitch. Proper fix: the real headlight spotlights proposed in **BUG-059**, which light the
-    road wherever it is.
-- **Status:** open
-
 ### BUG-059 — Night: street lights and headlights need redoing to look realistic
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
@@ -393,38 +371,6 @@ commit hash.
     place. Whoever fixes one should check the other, and pave to the new hall's footprint.
   - The same "grass inside a lot" problem exists in town streets (BUG-051, Roka). A general "pave to the lot edge"
     pass would help both.
-- **Status:** open
-
-### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
-- **Reported:** 2026-12-26
-- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
-- **Platform:** Windows
-- **Area:** La Verda Basballigo game days, seen at Roka's ballpark (Verda City at Roka, top of the 1st, TUE 13:12–13:15).
-  Applies to every park.
-- **Severity:** major (blocks traffic; looks broken)
-- **What happens:** Player: "Baseball parking needs a fix. In Roka's case they have a complete parking lot right out
-  front that needs to be utilized. If other fields don't have a lot that close then we need to make one."
-  During the game, fans' cars are crammed along the street outside the police station and double-parked or stopped
-  in the traffic lanes, all heading the same way. Meanwhile the ballpark's own big car park out front holds only a
-  handful of cars and the two club buses.
-- **Expected:** Fans drive into the ballpark's car park and fill its bays (overflow to a nearby lot), and the
-  streets stay clear. Every park has a car park close to its gate. Where one is missing, build one.
-- **Repro steps:** Be near Roka's ballpark (or any park) when a game starts. Fans set off ahead of first pitch.
-- **Notes:**
-  - Pics `bug-reports/pics/bug-052-roka-fans-cars-in-street.jpg`, `bug-052-roka-ballpark-lot.jpg`.
-  - **Cause (from the code):** fans' cars use the generic `LifeSimulation::parking()` in
-    `src/game/life/LifeTraffic.cpp` (~line 71). It takes the **nearest road to the park's door** (the gate,
-    `world::ballpark::gate`), tries 11 kerbside slots 6.5 m apart, then a small ring (6–16 m) round the gate. When all
-    are taken it falls back to `spot = road.point`, **the middle of the road**. With hundreds of fans
-    (`world::ballpark::rows * seats_per_row`, Renderer.cpp ~line 12249 "The town turns out"), most cars end up stacked
-    in the street.
-  - Fix idea: give each ballpark a list of car-park bays in its model frame (`include/outland/world/Ballparks.hpp`,
-    next to the bus bays and `gate`; the lot is in `ballpark()` in `tools/generate_city_kit.py`). Add a
-    `PlaceKind::Ballpark` branch in `parking()` that hands out a free bay, then an overflow lot, and never the road
-    point. Also make the final fallback never park on the carriageway for any place.
-  - Check all five parks (`world::ballpark::parks`). Those whose model car park is small, or far from the town's
-    streets (Verda City, Espera, Porto Luma, Suda Haveno), need a bigger lot or an overflow lot built by the world kit
-    (`ballparks()` in `src/dev/VerdaWorldKit.cpp`).
 - **Status:** open
 
 ### BUG-051 — Roka's industrial streets: bare grass between the pavement and the buildings and lot edges
@@ -656,6 +602,64 @@ commit hash.
 - **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
 
 ## Fixed
+
+### BUG-060 — Headlights go out when driving uphill
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** all (seen on Windows)
+- **Area:** night rendering, the player's headlights (also the bus and towboat, which use the same call)
+- **Severity:** minor (with BUG-059 it makes night driving on hills dark)
+- **What happens:** Player: "When I go uphill the headlights go out." On a rising country highway at night, the road
+  ahead of the car is completely dark. No headlight pool at all. TUE 23:38.
+- **Expected:** The headlights light the road ahead on any slope, uphill, downhill and on crests.
+- **Repro steps:** At night, drive up any hill (e.g. the highways out of Verda City). The light ahead vanishes as the
+  road starts to climb.
+- **Notes:**
+  - Pic `bug-reports/pics/bug-060-headlights-uphill.jpg`.
+  - **Cause (from the code):** `draw_headlights()` in `src/world/sky/DayNight.cpp` (~line 195) builds the pool from a
+    **level** forward vector (`{sin a, 0, cos a}`) and places a flat 9 × 4.5 m disc 10 m ahead at **the car's own height
+    + 0.12 m**. Uphill, the road 10–19 m ahead is higher than that, so the disc is under the road surface and the depth
+    test hides it. (Downhill it floats above the road instead.)
+  - Quick fix: sample the ground at the pool's points (`TerrainHeight::sample` / the road surface) and lay the disc on
+    it, or tilt it to the car's pitch. Proper fix: the real headlight spotlights proposed in **BUG-059**, which light the
+    road wherever it is.
+- **Status:** fixed (2026-12-26). The pool of light is laid along the ground ahead of the car, row by row, so it climbs and
+  drops with the road; the same for the buses. The towboat's stays level, on the water. How the light itself looks is BUG-059.
+
+### BUG-052 — Ball games: fans' cars jam the streets instead of using the ballpark's car park
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** La Verda Basballigo game days, seen at Roka's ballpark (Verda City at Roka, top of the 1st, TUE 13:12–13:15).
+  Applies to every park.
+- **Severity:** major (blocks traffic; looks broken)
+- **What happens:** Player: "Baseball parking needs a fix. In Roka's case they have a complete parking lot right out
+  front that needs to be utilized. If other fields don't have a lot that close then we need to make one."
+  During the game, fans' cars are crammed along the street outside the police station and double-parked or stopped
+  in the traffic lanes, all heading the same way. Meanwhile the ballpark's own big car park out front holds only a
+  handful of cars and the two club buses.
+- **Expected:** Fans drive into the ballpark's car park and fill its bays (overflow to a nearby lot), and the
+  streets stay clear. Every park has a car park close to its gate. Where one is missing, build one.
+- **Repro steps:** Be near Roka's ballpark (or any park) when a game starts. Fans set off ahead of first pitch.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-052-roka-fans-cars-in-street.jpg`, `bug-052-roka-ballpark-lot.jpg`.
+  - **Cause (from the code):** fans' cars use the generic `LifeSimulation::parking()` in
+    `src/game/life/LifeTraffic.cpp` (~line 71). It takes the **nearest road to the park's door** (the gate,
+    `world::ballpark::gate`), tries 11 kerbside slots 6.5 m apart, then a small ring (6–16 m) round the gate. When all
+    are taken it falls back to `spot = road.point`, **the middle of the road**. With hundreds of fans
+    (`world::ballpark::rows * seats_per_row`, Renderer.cpp ~line 12249 "The town turns out"), most cars end up stacked
+    in the street.
+  - Fix idea: give each ballpark a list of car-park bays in its model frame (`include/outland/world/Ballparks.hpp`,
+    next to the bus bays and `gate`; the lot is in `ballpark()` in `tools/generate_city_kit.py`). Add a
+    `PlaceKind::Ballpark` branch in `parking()` that hands out a free bay, then an overflow lot, and never the road
+    point. Also make the final fallback never park on the carriageway for any place.
+  - Check all five parks (`world::ballpark::parks`). Those whose model car park is small, or far from the town's
+    streets (Verda City, Espera, Porto Luma, Suda Haveno), need a bigger lot or an overflow lot built by the world kit
+    (`ballparks()` in `src/dev/VerdaWorldKit.cpp`).
+- **Status:** fixed (2026-12-26). Every park has 48 bays on its own ground, and fans use them first, nearest the
+  gate; when they are full, the nearest free kerb. No parking place is given out in a traffic lane any more, for anywhere on
+  the island. (A car that gets stuck on the way is still left where it stopped, as before.) With the biggest crowd the game sends, 48 cars stood in the lanes at three of the parks before, and none do now
+  (`outland_ballpark_parking_tests`, `outland_ballpark_driving_tests`; docs/ballpark_lots.md).
 
 ### BUG-046 — Windows: the picture flickers
 - **Reported:** 2026-12-26 (the maintainer, playing LAN: "Windows, everything was flickering"; fine on the phone)

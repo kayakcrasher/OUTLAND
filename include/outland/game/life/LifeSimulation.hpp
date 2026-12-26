@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include "outland/game/life/LifePopulation.hpp"
+#include "outland/world/Ballparks.hpp"
 #include "outland/world/roads/RoadGraph.hpp"
 #include "outland/world/roads/Signals.hpp"
 #include <string_view>
@@ -46,6 +47,9 @@ struct CarState {
     float passing{0};               // seconds left going round something standing in the lane
     float yielding{0};              // seconds spent giving way to crossing traffic
     int attempts{0};
+    float lot_out{0}, lot_in{0};    // metres at the start and the end of the route that are in a car park
+    Vector3 drift{};                // in a car park: how far off its way it still is
+    float crawl{0};                 // and its speed there
 };
 struct LifeStats { int population{0}, alive{0}, physical{0}, travelling{0}, indoors{0}, sheltering{0}; };
 
@@ -137,6 +141,7 @@ private:
     vehicles::VehicleSystem* vehicles_{nullptr};
     world::VerdaRegion* region_{nullptr};
     std::vector<world::roads::Signal> signals_;
+    std::array<world::ballpark::Site,5> car_parks_{};   // the ballparks with a car park laid (team -1: none)
     double signal_clock_{0};
     world::roads::RoadGraph roads_;
     std::vector<CarState> cars_;
@@ -154,6 +159,8 @@ private:
     void park_car(int car,bool where_it_stands);
     void leave_car(Resident& resident,bool frightened);
     void drive(int car,float real_dt,Vector3 player,characters::NpcSystem& npcs,int& driven);
+    // Through a car park, seen: along its lanes and into the bay at a crawl, square.
+    void creep(int car,float real_dt,Vector3 player,characters::NpcSystem& npcs,int& driven);
     void update_traffic(float real_dt,Vector3 player,characters::NpcSystem& npcs);
     void reset_cars();
 private:

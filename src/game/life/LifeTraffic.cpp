@@ -6,6 +6,9 @@
 #include "outland/game/life/LifeSimulation.hpp"
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
+#ifdef OUTLAND_BALLPARK_LOTS
+#include "outland/world/ballpark_lots/Lots.hpp"
+#endif
 #include <raymath.h>
 #include <algorithm>
 #include <cmath>
@@ -18,6 +21,26 @@ Vector3 rotate(Vector3 local, float yaw_degrees) {
     return {local.x * std::cos(a) + local.z * std::sin(a), 0, -local.x * std::sin(a) + local.z * std::cos(a)};
 }
 constexpr float walk_speed = 1.4F; // m/s, island time
+// Whether a car parked at p would stand in the way of traffic: in any road's lanes. (A street 10 m wide
+// or more has a parking lane at its kerb.)
+bool in_the_lanes(const world::roads::RoadGraph& roads, Vector3 p) {
+    for (const auto& edge : roads.edges()) {
+        const Vector3 a = roads.nodes()[static_cast<std::size_t>(edge.a)], b = roads.nodes()[static_cast<std::size_t>(edge.b)];
+        const float dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+        const float t = l2 < 1e-6F ? 0 : std::clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2, 0.0F, 1.0F);
+        const float clear = edge.width >= 10 ? edge.width * .5F - 2.6F : edge.width * .5F + 1;
+        if (std::hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) < clear) return true;
+    }
+    return false;
+}
+#ifdef OUTLAND_BALLPARK_LOTS
+// The ballpark whose car park a spot is in a bay of, and the bay (-1: none).
+int ballpark_bay(const std::array<world::ballpark::Site, 5>& sites, Vector3 spot, const world::ballpark::Site*& site) {
+    for (const auto& s : sites)
+        if (const int bay = world::ballpark_lots::bay_at(s, spot); bay >= 0) {site = &s; return bay;}
+    return -1;
+}
+#endif
 }
 
 void LifeSimulation::bind_vehicles(vehicles::VehicleSystem* vehicles, world::VerdaRegion* region) {
@@ -25,6 +48,10 @@ void LifeSimulation::bind_vehicles(vehicles::VehicleSystem* vehicles, world::Ver
         for (const auto& car : island_.cars) vehicles_->clear_autopilot(car.vehicle);
     vehicles_ = vehicles && region ? vehicles : nullptr;
     region_ = vehicles_ ? region : nullptr;
+    car_parks_ = {};
+#ifdef OUTLAND_BALLPARK_LOTS
+    if (region_ && world::ballpark_lots::installed(*region_)) car_parks_ = world::ballpark::find(*region_);
+#endif
     signals_ = region_ ? world::roads::find_signals(*region_) : std::vector<world::roads::Signal>{};
     cars_.assign(island_.cars.size(), {});
     for (std::size_t i = 0; i < cars_.size(); ++i) {cars_[i].position = island_.cars[i].spot; cars_[i].yaw = island_.cars[i].yaw;}
@@ -75,13 +102,22 @@ void LifeSimulation::parking(int index, int place, Vector3& spot, float& yaw) co
     const auto* asset = vehicles_->asset(*region_, info.vehicle);
     const auto* definition = asset ? vehicles_->definition(*asset) : nullptr;
     const float scale = asset && definition ? asset->size.x / definition->width : 1;
-    const auto free = [&](Vector3 p, float facing) {
+    const auto free = [&](Vector3 p, float facing, float room = 5.5F) {
         for (std::size_t j = 0; j < cars_.size(); ++j) {
             if (static_cast<int>(j) == index || cars_[j].lost) continue;
-            if (flat(cars_[j].position, p) < 5.5F || (cars_[j].driving && flat(cars_[j].park, p) < 5.5F)) return false;
+            if (flat(cars_[j].position, p) < room || (cars_[j].driving && flat(cars_[j].park, p) < room)) return false;
         }
         return !definition || !vehicles_->blocked(*region_, p, facing, *definition, scale, info.vehicle);
     };
+#ifdef OUTLAND_BALLPARK_LOTS
+    // To a ball game: a bay in the park's own car park, the nearest the gate that is free.
+    if (island_.places[static_cast<std::size_t>(place)].kind == PlaceKind::Ballpark)
+        for (const auto& site : car_parks_) {
+            if (site.team < 0 || flat(site.to_world({0, 0, world::ballpark::gate.z}), door) > 30) continue;
+            for (const auto& bay : world::ballpark_lots::plan())
+                if (const Vector3 p = site.to_world(bay.at); free({p.x, p.y + .1F, p.z}, site.yaw, 2.4F)) {spot = {p.x, p.y + .1F, p.z}; yaw = site.yaw; return;}   // (on the paving, not the land under it)
+        }
+#endif
     const auto road = roads_.nearest(door);
     if (road.edge >= 0 && road.distance < 150) {
         // Kerbside on the door's side, facing the way that side's traffic runs, and walk the rest
@@ -95,7 +131,7 @@ void LifeSimulation::parking(int index, int place, Vector3& spot, float& yaw) co
         const float facing_yaw = std::atan2(facing.x, facing.z) * RAD2DEG;
         for (const int k : {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5}) {
             const Vector3 p{base.x + road.direction.x * 6.5F * k, 0, base.z + road.direction.z * 6.5F * k};
-            if (free(p, facing_yaw)) {spot = p; yaw = facing_yaw; return;}
+            if (free(p, facing_yaw) && !in_the_lanes(roads_, p)) {spot = p; yaw = facing_yaw; return;}
         }
     }
     // No road near, or the kerb is full: a clear patch near the door.
@@ -104,9 +140,28 @@ void LifeSimulation::parking(int index, int place, Vector3& spot, float& yaw) co
             const float angle = a * 2 * PI / 12;
             const Vector3 p{door.x + std::cos(angle) * radius, 0, door.z + std::sin(angle) * radius};
             const float facing_yaw = std::atan2(door.x - p.x, door.z - p.z) * RAD2DEG + 90;
-            if (free(p, facing_yaw)) {spot = p; yaw = facing_yaw; return;}
+            if (free(p, facing_yaw) && !in_the_lanes(roads_, p)) {spot = p; yaw = facing_yaw; return;}
         }
-    spot = road.edge >= 0 ? road.point : door;
+    // All taken: the nearest free kerb of any street round about, and a longer walk. Never the road
+    // itself: every car with nowhere to go used to be left there, one on top of another (BUG-052).
+    float best = 1e9F;
+    for (const auto& edge : roads_.edges()) {
+        const Vector3 a = roads_.nodes()[static_cast<std::size_t>(edge.a)], b = roads_.nodes()[static_cast<std::size_t>(edge.b)];
+        if (edge.one_way || edge.ramp || edge.length < 6.5F) continue;
+        const Vector3 along{(b.x - a.x) / edge.length, 0, (b.z - a.z) / edge.length}, right{-along.z, 0, along.x};
+        const float offset = edge.width >= 10 ? edge.width * .5F - 2.2F : edge.width * .5F + 1.4F;
+        for (float at = 3.25F; at < edge.length - 3; at += 6.5F)
+            for (const float side : {1.0F, -1.0F}) {
+                const Vector3 p{a.x + along.x * at + right.x * side * offset, 0, a.z + along.z * at + right.z * side * offset};
+                const float walk = flat(p, door);
+                if (walk >= best || walk > 400) continue;
+                const float facing_yaw = std::atan2(along.x * side, along.z * side) * RAD2DEG;
+                if (free(p, facing_yaw) && !in_the_lanes(roads_, p)) {best = walk; spot = p; yaw = facing_yaw;}
+            }
+    }
+    if (best < 1e8F) return;
+    // Nowhere at all: at the door.
+    spot = door;
     yaw = road.edge >= 0 ? std::atan2(road.direction.x, road.direction.z) * RAD2DEG : 0;
 }
 
@@ -127,20 +182,47 @@ void LifeSimulation::route_car(Resident& r) {
     const Vector3 ahead = rotate({0, 0, 7}, car.yaw), into = rotate({0, 0, 7}, car.park_yaw);
     const Vector3 out{car.position.x + ahead.x, 0, car.position.z + ahead.z};
     const Vector3 in{car.park.x - into.x, 0, car.park.z - into.z};
-    const auto middle = roads_.route(out, in);
+    // (A ballpark's car park has its own ways between the bays and the road in.)
+    std::vector<Vector3> leaving{out}, coming{in};
+    car.lot_out = car.lot_in = 0;
+#ifdef OUTLAND_BALLPARK_LOTS
+    namespace lots = world::ballpark_lots;
+    const world::ballpark::Site* site = nullptr;
+    const auto lot_way = [&](const std::vector<Vector3>& way) {
+        std::vector<Vector3> points;
+        for (const auto& p : way) {const Vector3 w = site->to_world(p); points.push_back({w.x, 0, w.z});}
+        return points;
+    };
+    if (const int bay = ballpark_bay(car_parks_, car.position, site); bay >= 0) {
+        // (Nose first out of the back of the bay, if that is the way the car stands in it.)
+        const auto turn = std::abs(std::remainder(car.yaw - site->yaw, 360.0F));
+        const auto& from = lots::plan()[static_cast<std::size_t>(bay)];
+        if (turn < 60) {
+            leaving = lot_way(lots::way_out(from)); leaving.push_back(lot_way({lots::mouth})[0]);
+            car.lot_out = lots::length(from.at, lots::way_out(from), lots::mouth);
+        }
+    }
+    if (const int bay = ballpark_bay(car_parks_, car.park, site); bay >= 0) {
+        const auto& to = lots::plan()[static_cast<std::size_t>(bay)];
+        coming = lot_way(lots::way_in(to));
+        coming.insert(coming.begin(), lot_way({lots::mouth})[0]);
+        car.lot_in = lots::length(lots::mouth, lots::way_in(to), to.at);
+    }
+#endif
+    const auto middle = roads_.route(leaving.back(), coming.front());
     car.route = {};
     car.route.points.push_back({car.position.x, 0, car.position.z});
-    for (std::size_t i = 0; i < middle.points.size(); ++i) {
-        car.route.lane.push_back(i == 0 ? 0.0F : middle.lane[i - 1]);
-        car.route.points.push_back(middle.points[i]);
-    }
-    car.route.lane.push_back(0);
-    car.route.points.push_back({car.park.x, 0, car.park.z});
+    const auto add = [&](Vector3 p, float lane) {car.route.lane.push_back(lane); car.route.points.push_back({p.x, 0, p.z});};
+    for (std::size_t i = 0; i + 1 < leaving.size(); ++i) add(leaving[i], 0);
+    for (std::size_t i = 0; i < middle.points.size(); ++i) add(middle.points[i], i == 0 ? 0.0F : middle.lane[i - 1]);
+    for (std::size_t i = 1; i < coming.size(); ++i) add(coming[i], 0);
+    add(car.park, 0);
     for (std::size_t i = 0; i + 1 < car.route.points.size(); ++i) car.route.length += flat(car.route.points[i], car.route.points[i + 1]);
     car.route.complete = middle.complete;
     car.progress = 0;
     car.stuck = car.reverse = car.waiting = car.yielding = 0;
     car.attempts = 0;
+    car.drift = {}; car.crawl = 0;
     // Somewhere this close is no drive at all, and no road goes there: get out and walk.
     if (car.route.length < 25 || !car.route.complete) {park_car(r.car, true); leave_car(r, false);}
 }
@@ -194,10 +276,77 @@ LifeSimulation::Taken LifeSimulation::take_car(std::string_view vehicle) {
     return taken;
 }
 
+void LifeSimulation::creep(int index, float dt, Vector3 player, characters::NpcSystem& npcs, int& driven) {
+    auto& car = cars_[static_cast<std::size_t>(index)];
+    const auto& info = island_.cars[static_cast<std::size_t>(index)];
+    auto& r = island_.residents[static_cast<std::size_t>(info.owner)];
+    // The way, its corners rounded: the middle of a stretch of it some metres long, which is square to
+    // the bay again by the time the car is in it.
+    constexpr float half = 3;
+    const auto way = [&](float at, float* yaw = nullptr) {
+        const float reach = std::clamp(std::min(at, car.route.length - at), .05F, half);
+        Vector3 sum{};
+        for (int k = -4; k <= 4; ++k) sum = Vector3Add(sum, world::roads::route_point(car.route, at + reach * static_cast<float>(k) / 4));
+        if (yaw) {
+            const Vector3 a = world::roads::route_point(car.route, at - reach), b = world::roads::route_point(car.route, at + reach);
+            *yaw = std::atan2(b.x - a.x, b.z - a.z) * RAD2DEG;
+        }
+        return Vector3Scale(sum, 1.0F / 9);
+    };
+    if (car.physical) {
+        // In off the road: on from where the autopilot had it.
+        car.progress = std::max(car.progress, world::roads::route_progress(car.route, car.position, car.progress));
+        if (const int v = vehicles_->find(info.vehicle); v >= 0) car.crawl = std::clamp(vehicles_->vehicles()[static_cast<std::size_t>(v)].speed, 0.0F, 6.0F);
+        const Vector3 on = way(car.progress);
+        car.drift = {car.position.x - on.x, 0, car.position.z - on.z};
+        vehicles_->clear_autopilot(info.vehicle);
+        car.physical = false; --driven;
+    }
+    // Whoever is in the way over the next few metres.
+    const float remaining = car.route.length - car.progress;
+    bool person = false, player_there = false, vehicle = false;
+    const characters::NpcInstance* in_the_way = nullptr;
+    const auto* wheel = vehicles_->driver();
+    for (const float ahead : {2.6F, 4.2F, 5.8F, 7.0F}) {
+        if (ahead > remaining + 2.4F) break;
+        const Vector3 p = way(std::min(car.progress + ahead, car.route.length));
+        player_there = player_there || (!wheel && flat(p, player) < 1.5F);
+        for (const auto& actor : npcs.actors())
+            if (!person && actor.active && actor.state != characters::NpcState::Dead && ahead < 6 && flat(p, actor.position) < 1.4F) {person = true; in_the_way = &actor;}
+        for (const auto& other : vehicles_->vehicles())
+            if (other.id != info.vehicle && std::abs(other.position.y - car.position.y) < 4 && flat(p, other.position) < 2.2F && flat(car.position, other.position) > 1.2F) {
+                if (wheel && wheel->id == other.id) player_there = true;
+                else vehicle = true;
+            }
+    }
+    const bool wait = player_there || (person && car.waiting < 15) || (vehicle && car.waiting < 6.0F + static_cast<float>(index % 7));
+    if (person || vehicle || player_there) car.waiting += dt;
+    else car.waiting = std::max(0.0F, car.waiting - dt * 2);
+    if (person && car.waiting > 1.5F && in_the_way->resident >= 0) {   // (asked to step aside)
+        const Vector3 side = rotate({3, 0, 0}, car.yaw);
+        const float away = (in_the_way->position.x - car.position.x) * side.x + (in_the_way->position.z - car.position.z) * side.z >= 0 ? 1.0F : -1.0F;
+        npcs.direct_resident(in_the_way->resident, Vector3Add(in_the_way->position, Vector3Scale(side, away)), .5F, false);
+    }
+    const float want = wait ? 0.0F : std::min(4.0F, .5F + remaining * .7F);
+    car.crawl = car.crawl > want ? std::max(want, car.crawl - 6 * dt) : std::min(want, car.crawl + 2.2F * dt);
+    car.progress += car.crawl * dt;
+    if (car.progress >= car.route.length - .03F) {park_car(index, false); leave_car(r, false); return;}
+    car.drift = Vector3Scale(car.drift, std::max(0.0F, 1 - car.crawl * dt * .35F));
+    float yaw = car.yaw;
+    const Vector3 at = Vector3Add(way(car.progress, &yaw), car.drift);
+    // (Turned no faster than it rolls: it comes round, never snaps.)
+    const float turn = std::clamp(std::remainder(yaw - car.yaw, 360.0F), -(car.crawl * dt * 25 + .01F), car.crawl * dt * 25 + .01F);
+    if (car.crawl <= 0) return;
+    vehicles_->place(*region_, info.vehicle, {at.x, car.position.y, at.z}, car.yaw + turn);
+    if (const int v = vehicles_->find(info.vehicle); v >= 0) {car.position = vehicles_->vehicles()[static_cast<std::size_t>(v)].position; car.yaw = vehicles_->vehicles()[static_cast<std::size_t>(v)].yaw;}
+}
+
 void LifeSimulation::drive(int index, float dt, Vector3 player, characters::NpcSystem& npcs, int& driven) {
     auto& car = cars_[static_cast<std::size_t>(index)];
     const auto& info = island_.cars[static_cast<std::size_t>(index)];
     auto& r = island_.residents[static_cast<std::size_t>(info.owner)];
+    if (car.progress < car.lot_out || car.route.length - car.progress < car.lot_in)
+        if (flat(car.position, player) < 450) {creep(index, dt, player, npcs, driven); return;}
     if (!car.physical) {
         const float near = flat(car.position, player);
         if (near < config_.car_radius && driven < config_.max_driven) {

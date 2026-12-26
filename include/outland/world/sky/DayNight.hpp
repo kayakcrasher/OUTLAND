@@ -1,5 +1,7 @@
 #pragma once
 #include <raylib.h>
+#include <array>
+#include <functional>
 #include <vector>
 
 namespace outland::world { class VerdaRegion; }
@@ -43,5 +45,10 @@ void draw_sky_objects(const SkyState& sky, Vector3 camera);                 // s
 // only their bulbs glow (a town seen lit up from across the island).
 inline constexpr float lamp_pool_range = 240, lamp_glow_range = 900;
 void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds);
-void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky);
+// The pool of light a car's headlights throw, in rows across it from 1 to 19 m ahead: laid on `ground`
+// (its height at a point, looked for from a height), or level if there is none.
+using GroundHeight = std::function<float(Vector3 at, float from)>;
+struct HeadlightRow { Vector3 left{}, middle{}, right{}; float bright{0}; };
+std::array<HeadlightRow, 9> headlight_pool(Vector3 car, float yaw_degrees, const GroundHeight& ground);
+void draw_headlights(Vector3 car, float yaw_degrees, const SkyState& sky, const GroundHeight& ground = {});
 }
