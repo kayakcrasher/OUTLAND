@@ -51,9 +51,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-059
+Next free: BUG-060
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-059: Night lighting: street lamps and headlights are flat additive discs painted on the ground; redo them to look realistic (light on walls/cars, beams, lamps on every car) (funny-mendel, 2026-12-26 05:02 UTC)
 - BUG-058: Kvartalo Verdana's island houses (verdan/insula_domo): the back door opens onto a bare plinth ~0.65 m up with no step or porch (funny-mendel, 2026-12-26 04:57 UTC)
 - BUG-057: Invisible wall in the open field just south-west of Verda City (edge of Verdkerno, toward Sablovalo) stops the car (funny-mendel, 2026-12-26 04:52 UTC)
 - BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
@@ -73,7 +74,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-042: LAN Explore: cars are matched by their place in each game's own list, so a friend's bought or company car can show as another car or not at all (from reading the code) (funny-wozniak, 2026-12-25 18:02 UTC)
 - BUG-041: LAN: whoever loads slowest is dropped from the match (8 s of silence while the world loads), and cannot come back (funny-wozniak, 2026-12-25 18:02 UTC)
 - BUG-040: Altverdo trailer lot: the pickup is parked half inside the lean-to woodshed (funny-allen, 2026-12-25 12:58 UTC)
-- BUG-039: Town squares (Espera, Porto Luma, Suda Haveno, Roka): a street light stands in the mouth of every path into the square (funny-allen, 2026-12-25 08:16 UTC)
 
 ## Who is on what
 
