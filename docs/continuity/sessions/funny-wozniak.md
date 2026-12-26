@@ -265,3 +265,31 @@ BUG-049 (flicker) and 050 fixed on the branch, outland_road_joins_tests passes; 
 ### 2026-12-26 05:34 UTC: result
 
 BUG-034, 049 (flicker) and 050 fixed on claude/funny-wozniak-q3e1ee: 214 + 7 tests passed. Waiting for the maintainer's word to merge. BUG-054 waits for what they see on the new Windows build.
+
+### 2026-12-26 15:23 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Bug hunt: BUG-059 (street lights and headlights as real light) and BUG-061 (night horizon). 034, 049 (flicker), 050 done, waiting for the batch; 054 waits for the maintainer's Windows check
+
+**Files:** src/engine/render/WorldShading.cpp, src/world/sky/DayNight.cpp, the night light calls in Renderer.cpp
+
+### 2026-12-26 16:11 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** BUG-034, 049 (corners too), 050, 059, 061 built and pushed at 516208f5, waiting for the joint merge; last full test run under way. 054 waits for the maintainer's Windows check. No new work before the build
+
+**Files:** none now (touched: NightLight.cpp, night/Lights.cpp, DayNight.cpp, WorldShading.cpp, roads/Joins.cpp, VerdaRegion.cpp, StaticWorld.cpp, night calls in Renderer.cpp)
+
+### 2026-12-26 16:15 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** DONE, ready for the joint merge at 516208f5: BUG-034, 049, 050, 059, 061 (224 of 224 tests). 054 waits for the maintainer's Windows check. No new work before the build
+
+**Files:** none now
+
+### 2026-12-26 16:15 UTC: result
+
+BUG-034, 049, 050, 059, 061 done on claude/funny-wozniak-q3e1ee at 516208f5: 224 of 224 tests, release build starts, Windows build seen under Wine. Not tried on a real phone or a real Windows PC. BUG-054 open: needs the maintainer's PC. Next: the joint merge, at the maintainer's word.

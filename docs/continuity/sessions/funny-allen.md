@@ -233,3 +233,35 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Bug hunt: BUG-047 (cars sink into Fora Haveno's paving), BUG-048 (highlands trailer yard far below its road), BUG-057 (invisible wall SW of Verda City); reading now, code after funny-wozniak's merge
 
 **Files:** VehicleSystem/WorldCollision (vehicle ground), src/world/highlands/, docs/BUGS.md (047/048/057 only); will post before touching VerdaWorldKit.cpp or the map
+
+### 2026-12-26 06:02 UTC: result
+
+Bug hunt done at 800effc: BUG-047 (paving for wheels), BUG-048 (highland pad to its road), BUG-057 (terrain seam at La Levita's corridor). 223/223; tests fail without each fix; seen in game. Not on main.
+
+### 2026-12-26 06:02 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Bug hunt: BUG-047, 048, 057 fixed on my branch, waiting for the maintainer's word to merge; free for more
+
+**Files:** -
+
+### 2026-12-26 15:11 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Bug hunt round 2: BUG-058 (Verdan island houses' back porch) and BUG-062 (ZONO banner small, corner, brief); 047/048/057 still waiting to merge
+
+**Files:** the insula houses (city/verdan/insula_domo_*: generator or a porch piece), the county banner (HUD code), docs/BUGS.md (058/062)
+
+### 2026-12-26 16:05 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Cabins -> Codex's cottage island-wide + Marnafto merged in; BUG-047/048/057/058/062 done; then the build when everyone's done
+
+**Files:** src/assets/ModelCache.cpp, src/world/physics/MeshCollision.cpp (one hook each), include/outland/world/country_cottage/, CMakeLists.txt
+
+### 2026-12-26 16:10 UTC: result
+
+At d665f13: BUG-058 (porches), 062 (banner), codex/marnafto-cottage merged, cabins -> cottage island-wide (18). 227/227 tests. Waiting for the team, then merge and build.
