@@ -46,9 +46,10 @@ No focus area.
 
 ## Bug numbers
 
-Next free: BUG-054
+Next free: BUG-055
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-054: Windows: Verda City (Verda Urbo) flickers - depth fighting persists on the Windows build despite OUTLAND_CITYFIX (tested on Android only) (funny-mendel, 2026-12-26 04:48 UTC)
 - BUG-053: Verda Transporto depot (Verda City industrial quarter): bare grass between the yard road, the depot apron, the truck park and the diesel island; needs the yard paved (funny-mendel, 2026-12-26 04:47 UTC)
 - BUG-052: Ball games: fans' cars park in the streets and pile up in the road instead of using the ballpark's car park (Roka); parks with no lot close by need one (funny-mendel, 2026-12-26 04:44 UTC)
 - BUG-051: Roka industrial streets: a strip of bare grass between the 2.5 m pavement and the buildings / parking lot edge (funny-mendel, 2026-12-26 04:41 UTC)
@@ -68,7 +69,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-037: Lumkabo: the mailbox and both woodpiles are sunk into the hill (up to 7.7 m) (funny-allen, 2026-12-25 07:40 UTC)
 - BUG-036: Release builds with tests on (OUTLAND_DEV_TOOLS=OFF, OUTLAND_BUILD_TESTS=ON) stop at tests/unit/lone-farm/test_farm.cpp (nice-ritchie, 2026-12-25 02:07 UTC)
 - BUG-035: Fora Haveno: walking onto the moored towboat, you sink through her deck and swim inside the hull (funny-wozniak, 2026-12-24 22:20 UTC)
-- BUG-034: Fajrejo: the dirt road and the shop's paving flicker into each other where they meet (happy-mayer, 2026-12-24 21:20 UTC)
 
 ## Who is on what
 
