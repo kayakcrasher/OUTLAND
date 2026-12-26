@@ -1,3 +1,6 @@
+#ifdef OUTLAND_ESPERA_TOWER
+#include "outland/world/espera-tower/Tower.hpp"
+#endif
 #include "outland/creator/CreatorMapIO.hpp"
 #ifdef OUTLAND_GARDEN_HOUSES
 #include "outland/world/garden-houses/Houses.hpp"
@@ -227,6 +230,9 @@ bool CreatorMapIO::save(
             const world::WorldAsset& asset :
             settlement.assets
         ) {
+#ifdef OUTLAND_ESPERA_TOWER
+            if (asset.id==world::espera_tower::id && asset.model_path==world::espera_tower::model) continue;
+#endif
             if(!runtime_vehicles && marker_vehicle(asset)) continue;
 
             output

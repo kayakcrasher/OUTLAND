@@ -297,6 +297,7 @@ add_library(
     src/world/terrain/TerrainChunk.cpp
     src/world/terrain/Dig.cpp
     src/world/terrain/TerrainWorld.cpp
+    src/world/terrain/OpenSea.cpp
 
     src/creator/CreatorMapIO.cpp
     src/input/InputSystem.cpp
@@ -535,6 +536,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Espera Strando, east promenade. The shared map keeps its vacant lot.
+option(OUTLAND_ESPERA_TOWER "Twelve-storey Espera Strando tower and express lift" ON)
+if(OUTLAND_ESPERA_TOWER)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorMapIO.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ESPERA_TOWER=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_espera_tower_tests tests/unit/espera-tower/test_tower.cpp)
+        target_link_libraries(outland_espera_tower_tests PRIVATE outland_render)
+        target_compile_options(outland_espera_tower_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_espera_tower_tests COMMAND outland_espera_tower_tests "${CMAKE_CURRENT_BINARY_DIR}/espera_roundtrip.map")
+        set_tests_properties(outland_espera_tower_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Verda City bank, express lifts and office facades.
 option(OUTLAND_BANKA "Banko de Verda and city offices" ON)
 if(OUTLAND_BANKA)
@@ -548,6 +563,20 @@ if(OUTLAND_BANKA)
         target_link_libraries(outland_banka_tests PRIVATE outland_render)
         add_test(NAME outland_banka_tests COMMAND outland_banka_tests)
         set_tests_properties(outland_banka_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
+# La Levita stations share the same replacement mesh for drawing and collision.
+option(OUTLAND_LEVITA_STATIONS "Verdan station entrances, stairs and platforms" ON)
+if(OUTLAND_LEVITA_STATIONS)
+    set_property(SOURCE src/assets/ModelCache.cpp src/world/physics/MeshCollision.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_LEVITA_STATIONS=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_levita_stations_tests tests/unit/levita-stations/test_stations.cpp)
+        target_link_libraries(outland_levita_stations_tests PRIVATE outland_render)
+        target_compile_options(outland_levita_stations_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_levita_stations_tests COMMAND outland_levita_stations_tests)
+        set_tests_properties(outland_levita_stations_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 
@@ -1285,6 +1314,19 @@ if(OUTLAND_LAN_SCENE AND OUTLAND_LAN_ONLINE)
         target_link_libraries(outland_lan_scene_tests PRIVATE outland_render)
         target_compile_options(outland_lan_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         add_test(NAME outland_lan_scene_tests COMMAND outland_lan_scene_tests)
+    endif()
+endif()
+
+# The start-up screen (GNOMEdata) and the main menu with the island behind it (docs/title.md).
+option(OUTLAND_TITLE "GNOMEdata start-up screen, and the main menu over a flight across Verda" ON)
+if(OUTLAND_TITLE)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/HomeScreen.cpp APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_TITLE=1)
+    target_sources(outland_render PRIVATE src/game/title/Splash.cpp src/game/title/Flight.cpp)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_title_tests tests/unit/title/test_title.cpp)
+        target_link_libraries(outland_title_tests PRIVATE outland_render)
+        target_compile_options(outland_title_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_title_tests COMMAND outland_title_tests)
     endif()
 endif()
 

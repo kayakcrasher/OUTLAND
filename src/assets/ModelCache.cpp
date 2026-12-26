@@ -47,6 +47,12 @@ ModelCache::~ModelCache() { clear(); }
 Model* ModelCache::load(const std::string& path, const std::function<bool(Model&)>& prepare, bool animations) {
     deferred_=false;
     if (path.empty()) return nullptr;
+#ifdef OUTLAND_LEVITA_STATIONS
+    if (path == "assets/verda/city/north/l_station.glb") {
+        static const std::string station = "assets/levita-stations/stacio.glb";
+        return load(station, prepare, animations);
+    }
+#endif
 #ifdef OUTLAND_POLICE_HQ
     if (path == "assets/verda/city/civic/police_hq.glb")
         return load("assets/police-hq/cefejo.glb", prepare, animations);
