@@ -1,4 +1,7 @@
 #include "outland/game/lan/LanPlay.hpp"
+#ifdef OUTLAND_LAN_RIDE
+#include "outland/game/lan/Ride.hpp"
+#endif
 #include "outland/characters/CharacterRegistry.hpp"
 #include "outland/characters/NpcSystem.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
@@ -76,6 +79,35 @@ const Remote* LanPlay::driver_of(std::string_view vehicle) const {
     for (const auto& r : remotes_) if (r.at_wheel && r.car_id == vehicle) return &r;
     return nullptr;
 }
+
+#ifdef OUTLAND_LAN_RIDE
+namespace {
+bool rides_with(const Remote& r, std::uint8_t driver) { return r.known && (r.state.flags & net::StateAlive) && r.state.ride == driver && r.state.seat < 32; }
+}
+std::uint32_t LanPlay::taken_seats(std::uint8_t driver, int below) const {
+    std::uint32_t out = 0;
+    for (const auto& r : remotes_) if (r.slot < below && rides_with(r, driver)) out |= 1U << r.state.seat;
+    return out;
+}
+const Remote* LanPlay::rider(std::uint8_t driver, int seat) const {
+    const Remote* found = nullptr;
+    for (const auto& r : remotes_) if (rides_with(r, driver) && r.state.seat == seat && (!found || r.slot < found->slot)) found = &r;
+    return found;
+}
+const Remote* LanPlay::car_near(Vector3 feet, float reach, const vehicles::VehicleSystem& cars, const world::VerdaRegion& region) const {
+    const Remote* found = nullptr;
+    for (const auto& r : remotes_) {
+        if (!r.at_wheel || !(r.state.flags & net::StateAlive)) continue;
+        const auto* asset = cars.asset(region, r.car_id);
+        const auto* type = asset ? cars.definition(*asset) : nullptr;
+        // (A boat lies below the quay it is boarded from, and off its edge.)
+        if (!type || asset->vehicle.destroyed || std::abs(feet.y - asset->position.y) > (type->boat() ? 4.5F : 2.5F)) continue;
+        const float d = gap(*type, asset->size.x / type->width, asset->position, asset->rotation_y, feet) - (type->boat() ? 1.6F : 0.0F);
+        if (d < reach) {reach = d; found = &r;}
+    }
+    return found;
+}
+#endif
 
 // Out of it: it stands where they left it.
 void LanPlay::leave_car(Remote& r, vehicles::VehicleSystem& cars, world::VerdaRegion* region) {
@@ -162,7 +194,7 @@ std::vector<ai::OtherPlayer> LanPlay::others() const {
         // In the air (the drop) nobody can be shot at yet.
         const bool flying = (r.state.flags & net::StateDropping) != 0;
         out.push_back({body_base + r.slot, r.shown, r.state.velocity, (r.state.flags & net::StateAlive) && !(r.state.status & net::StatusDowned) && !flying,
-                       (r.state.flags & net::StateDriving) != 0});
+                       (r.state.flags & net::StateDriving) != 0 || r.state.ride != 255});
     }
     return out;
 }
@@ -194,14 +226,15 @@ void LanPlay::update(float dt, characters::NpcSystem& npcs, const characters::Ch
 #endif
             npcs.spawn_bot(body, character, r.shown, r.shown_yaw);
         }
-        const bool alive = (s.flags & net::StateAlive) != 0, driving = (s.flags & net::StateDriving) != 0;
+        const bool alive = (s.flags & net::StateAlive) != 0, driving = (s.flags & net::StateDriving) != 0,
+                   riding = s.ride != 255;
         const float speed = std::hypot(s.velocity.x, s.velocity.z);
         const auto state = !alive ? characters::NpcState::Dead : speed > 4 ? characters::NpcState::Chase :
                            speed > .3F ? characters::NpcState::Wander : characters::NpcState::Idle;
         // NpcSystem's yaw is the body's facing in degrees, the player's yaw turned round.
         npcs.set_bot(body, r.shown, r.shown_yaw + 180, s.health, state);
         npcs.set_bot_weapon(body, s.weapon);
-        npcs.set_bot_hidden(body, driving || (s.flags & net::StateDropping) != 0);
+        npcs.set_bot_hidden(body, driving || riding || (s.flags & net::StateDropping) != 0);
         // Their car goes where they drive it.
 #ifdef OUTLAND_LAN_ONLINE
         follow_car(r, follow, dt, cars, region);
@@ -230,7 +263,8 @@ void LanPlay::draw_names(const Camera3D& camera, int width, int height, const st
         const bool show_driver = ours;
 #endif
         if (!r.known || ((r.state.flags & net::StateDriving) && !show_driver)) continue;
-        const Vector3 head{r.shown.x, r.shown.y + 2.15F, r.shown.z};
+        // (Passengers' names stand over their driver's.)
+        const Vector3 head{r.shown.x, r.shown.y + 2.15F + (r.state.ride != 255 ? .38F * static_cast<float>(r.state.seat + 1) : 0.0F), r.shown.z};
         const Vector3 to = Vector3Subtract(head, camera.position);
         const float distance = Vector3Length(to);
         if ((distance > 180 && !ours) || Vector3DotProduct(to, forward) <= 0) continue;

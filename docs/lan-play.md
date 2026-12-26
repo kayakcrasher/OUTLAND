@@ -10,7 +10,7 @@ It works on desktop and Android. The browser build has no LAN: a web page cannot
 - In the lobby the host picks:
   - **MODE**: Battle Royale or Explore.
   - **SIDES**: everyone for themselves, **one squad** (every person on one side, against the bots), or **two teams** (even slots - the host's team, TEAM A - against odd, TEAM B). The lobby shows who is on which side, and the games list says it.
-  - **BOTS**: easy, medium or hard.
+  - **BOTS** (Battle Royale only): easy, medium or hard. Explore has none, so the button isn't there (the maintainer, 2026-12-26): the island's own gangs, police and people are the company.
 - The host then presses **START**. Everyone starts together with the same seed, so they get the same towns, loot, helicopter routes, bots and zone circles.
 - Your name is `LUDANTO nn`. Set `OUTLAND_LAN_NAME` to choose your own.
 
@@ -78,7 +78,7 @@ The code is in `src/net` and `src/game/lan`.
 ## The shared island (`OUTLAND_LAN_ONLINE`, on by default since 2026-12-25)
 
 Stage 1 of the maintainer's "GTA Online, but over LAN" (2026-12-25). With the option **off**, everything above is
-unchanged. With it **on**, both sides need this version (protocol 5: older games don't see it, nor it them), and:
+unchanged. With it **on**, both sides need this version (protocol 5, or 6 with `OUTLAND_LAN_RIDE`: older games don't see it, nor it them), and:
 
 **What players see**
 
@@ -128,10 +128,29 @@ unchanged. With it **on**, both sides need this version (protocol 5: older games
   somewhere else in a friend's game. Trailers, sirens and a workshop's bolt-ons on a friend's car aren't shown.
 - Taking a friend's parked car takes a copy: they still have theirs.
 - Friends aren't on the big map yet.
-- No riding in a friend's car, no giving money, no shared jobs.
+- No giving money, no shared jobs.
 - If the host leaves, everyone else carries on alone.
 - No joining by typing an address, for a Wi-Fi that blocks broadcasts between devices.
-- Not tried on real phones or a real Wi-Fi.
+
+**Tried for real** (the maintainer, 2026-12-26): works between a phone and a Windows PC; very good on the phone, flickering
+on the PC (BUG-046).
+
+## Riding together (`OUTLAND_LAN_RIDE`, asked for by the maintainer, 2026-12-26)
+
+- Stand by a car another player is driving, once it stands or crawls: `USE - Ride with NAME`. **USE** again gets you out
+  when it stands. When the driver gets out, so does everyone.
+- Seats (`game::lan::passenger_seats`): family cars, vans and police cars take three passengers; a pickup one in the cab and two
+  in the bed; a bus six; sports cars, big rigs, side-by-sides and the pizza van one; a motorcycle one behind the
+  rider; boats one to three.
+- Passengers see out over the car as its driver does, look about freely, and shoot out of the window (any gun). A round
+  through the glass hits whoever sits nearest to it.
+- Everyone sees everyone in their seats. The driver reads `NAME rides with you`.
+- **How:** a passenger's `PlayerState` says whose car (`ride`, the driver's slot) and which `seat`. Each game keeps its own player
+  in that seat of its copy of the car. Two people taking one seat at the same moment: the lower slot keeps it, the
+  other moves over. Protocol 6, so everybody needs this version.
+- **Limits:** passengers aren't hurt when the car crashes or blows up (they are put out beside it); no cab view for them;
+  no taking the wheel from the passenger seat (get out and in again).
+- `outland_lan_ride_tests`: seats, who gets which, whose window, and what the others see.
 
 **Testing it**
 

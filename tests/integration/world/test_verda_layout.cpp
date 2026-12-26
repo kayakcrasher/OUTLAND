@@ -17,7 +17,7 @@ using namespace outland;
 namespace {
 int created = 0, unloaded = 0, drawn = 0;
 int pressed_key = 0;
-std::set<std::pair<int, int>> meshes;
+std::multiset<std::pair<int, int>> meshes;   // (two for a moment, while one takes another's place)
 } // namespace
 // Exercise real terrain generation/cache ownership without a graphics context.
 extern "C" bool __wrap_IsKeyPressed(int key) { return key == pressed_key; }
@@ -27,7 +27,8 @@ extern "C" Model __wrap_LoadModelFromMesh(Mesh mesh) {
     // (24 cells to a chunk, or 64 - a 2 m grid - near the highways.)
     // (But the one under the police headquarters, whose basement is cut out of it: terrain::dig.)
     const bool dug=static_cast<int>(std::floor(mesh.vertices[0]/128))==-1 && static_cast<int>(std::floor(mesh.vertices[2]/128))==-2;
-    const bool grid=(mesh.vertexCount==625 && mesh.triangleCount==1152) || (mesh.vertexCount==65*65 && mesh.triangleCount==2*64*64);
+    const bool grid=(mesh.vertexCount==625 && mesh.triangleCount==1152) || (mesh.vertexCount==65*65 && mesh.triangleCount==2*64*64) ||
+        (mesh.vertexCount==11*11 && mesh.triangleCount==200);   // (far away)
     assert(grid!=dug && mesh.indices);
     for(int i=0;i<mesh.triangleCount*3;++i) assert(mesh.indices[i]<mesh.vertexCount);
     for(int i=0;i<mesh.triangleCount*3;i+=3) {
@@ -50,8 +51,8 @@ extern "C" Model __wrap_LoadModelFromMesh(Mesh mesh) {
 extern "C" void __wrap_UnloadModel(Model model) {
     ++unloaded;
     const auto &mesh = model.meshes[0];
-    meshes.erase({static_cast<int>(std::floor(mesh.vertices[0] / 128)),
-                  static_cast<int>(std::floor(mesh.vertices[2] / 128))});
+    meshes.erase(meshes.find({static_cast<int>(std::floor(mesh.vertices[0] / 128)),
+                              static_cast<int>(std::floor(mesh.vertices[2] / 128))}));
     MemFree(mesh.vertices);
     MemFree(mesh.normals);
     MemFree(mesh.texcoords);
@@ -199,6 +200,25 @@ int main() {
         assert(created == count);
         terrain.draw();
         assert(drawn == 49);
+    }
+    {
+        // From high up (the drop, the films) the far rings are coarse, and built finer as they come
+        // near. The coarse one stands until then: nothing within reach is ever a hole (BUG-046).
+        world::terrain::TerrainWorld terrain;
+        terrain.set_radius(world::terrain::TerrainWorld::far_radius);
+        const auto near=[&](int x) {for(int dx=-3;dx<=3;++dx) for(int dz=-3;dz<=3;++dz) assert(meshes.contains({x+dx,dz}));};
+        while(!terrain.settled({64,0,64})) terrain.update({64,0,64});
+        assert(terrain.chunk_count()==169);near(0);
+        for(int x=1;x<=4;++x) {
+            const Vector3 at{128.0F*static_cast<float>(x)+64,0,64};
+            for(int frame=0;!terrain.settled(at);++frame) {
+                assert(frame<60);
+                const int before=created;
+                terrain.update(at);near(x);
+                assert(created-before<=world::terrain::TerrainWorld::build_budget && terrain.chunk_count()<=169);
+            }
+            assert(terrain.chunk_count()==169);
+        }
     }
     assert(created == unloaded && meshes.empty());
     const auto path = fs::temp_directory_path() / "outland-coastal-layout-test.map";
