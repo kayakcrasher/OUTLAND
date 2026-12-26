@@ -395,16 +395,20 @@ const Mask* mask_of(const std::string& path) {
             mask->inner.assign(mask->on.size(), 0);
             mask->near.assign(mask->on.size(), {});
             std::uint32_t id = 0;
+            bool tall = false;                                     // (the triangle being drawn rises half a metre or more)
+            std::vector<char> wall(mask->on.size(), 0);           // cells a tall triangle touches: what can enclose
             const auto mark = [&](float x, float z) {
                 const int i = static_cast<int>(std::floor((x - mask->x0) / Mask::res)), j = static_cast<int>(std::floor((z - mask->z0) / Mask::res));
                 if (i < 0 || j < 0 || i >= mask->nx || j >= mask->nz) return;
                 const auto c = static_cast<std::size_t>(i * mask->nz + j);
                 mask->on[c] = 1;
+                if (tall) wall[c] = 1;
                 if (mask->near[c].empty() || mask->near[c].back() != id) mask->near[c].push_back(id);
             };
             for (const auto* t : low) {
                 const Vector2 p[3]{{t->a.x, t->a.z}, {t->b.x, t->b.z}, {t->c.x, t->c.z}};
                 id = static_cast<std::uint32_t>(mask->tri.size() / 3);
+                tall = std::max({t->a.y, t->b.y, t->c.y}) - std::min({t->a.y, t->b.y, t->c.y}) >= .5F;
                 mask->tri.insert(mask->tri.end(), {p[0], p[1], p[2]});
                 const bool level = std::abs(t->a.y - t->b.y) < .005F && std::abs(t->a.y - t->c.y) < .005F;
                 mask->flat.push_back(level ? t->a.y - mesh->min.y : -1.0F);
@@ -428,12 +432,13 @@ const Mask* mask_of(const std::string& path) {
             // Inside counts as standing too: a hall's or a church's floor space, reached from outside only
             // through a door, is not open ground (a fill walking in at the door would pave the nave). The
             // walls are thickened by 1.25 m to close the doors (up to 2.5 m), what the outside reaches is
-            // found, then thinned back; what it never reached is inside.
+            // found, then thinned back; what it never reached is inside. Only walls enclose - what rises
+            // half a metre or more - not a forecourt's 6 cm edge or a kerb.
             const int nx = mask->nx, nz = mask->nz, grow = 5;
             const auto index = [&](int i, int j) { return static_cast<std::size_t>(i * nz + j); };
             std::vector<int> near(static_cast<std::size_t>(nx * nz), 1 << 20);   // steps to the nearest wall
             std::vector<std::pair<int, int>> queue;
-            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (mask->on[index(i, j)]) {near[index(i, j)] = 0; queue.push_back({i, j});}
+            for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (wall[index(i, j)]) {near[index(i, j)] = 0; queue.push_back({i, j});}
             for (std::size_t q = 0; q < queue.size(); ++q) {
                 const auto [i, j] = queue[q];
                 if (near[index(i, j)] >= grow) continue;
@@ -454,7 +459,7 @@ const Mask* mask_of(const std::string& path) {
                 const auto [i, j] = queue[q];
                 for (const auto [di, dj] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                     const int a = i + di, b = j + dj;
-                    if (a < 0 || b < 0 || a >= nx || b >= nz || out[index(a, b)] >= 0 || mask->on[index(a, b)]) continue;
+                    if (a < 0 || b < 0 || a >= nx || b >= nz || out[index(a, b)] >= 0 || wall[index(a, b)]) continue;
                     const int depth = near[index(a, b)] > grow ? 0 : out[index(i, j)] + 1;
                     if (depth > grow) continue;
                     out[index(a, b)] = depth; queue.push_back({a, b});
@@ -630,12 +635,19 @@ public:
                 // Its middle clear of everything. Its edge may lie over a street's or an apron's edge, or the
                 // edge of what stands there (a forecourt, a kerb, a wall's foot): lower or higher than it, it
                 // is a kerb, not a flicker - never over other paving, or a level surface at its own height.
-                if (ground(q, yaw, .05F, true, -1e9F, true) != Ground::Open || ground(q, yaw, .125F, false, high + thick) != Ground::Open) continue;
+                if (ground(q, yaw, .05F, true, -1e9F, true) != Ground::Open) continue;
+                // At its own height a level surface of what stands there (a 15 cm plinth): laid 4 cm lower, it
+                // slips under that surface's edge instead of fighting it.
+                float sink = 0;
+                if (ground(q, yaw, .125F, false, high + thick) != Ground::Open) {
+                    sink = .04F;
+                    if (ground(q, yaw, .125F, false, high + thick - sink) != Ground::Open) continue;
+                }
                 WorldAsset a;
                 a.id = std::string(ids) + "fill_" + std::to_string(std::lround(q.x * 100)) + "_" + std::to_string(std::lround(q.y * 100));
                 a.type = AssetType::Wall;
                 a.model_path = edge_tile;
-                a.position = {q.x, high - skirt, q.y};
+                a.position = {q.x, high - skirt - sink, q.y};
                 a.size = {.25F, thick, .25F};
                 a.rotation_y = yaw;
                 a.vehicle.home = a.position;
@@ -812,9 +824,11 @@ int fill(VerdaRegion& region, const std::vector<Street>& streets) {
     if (const char* v = std::getenv("OUTLAND_DEV_FILL"); v && *v == '0') return 0;
 #endif
     Filler filler(region, streets);
-    // Verda Transporto's yard, all of it (BUG-053): the truck park, the hall's front, the diesel lane.
-    filler.area({(layout::freight_x0 + layout::freight_x1) * .5F, (layout::freight_z0 + layout::freight_z1) * .5F}, 0,
-                (layout::freight_x1 - layout::freight_x0) * .5F, (layout::freight_z1 - layout::freight_z0) * .5F);
+    // Verda Transporto's yard, all of it (BUG-053): the truck park, the hall's front, the diesel lane, and
+    // on its east side out to the road through the gantry (x = -476, 14 m wide: its edge 7 m past the yard).
+    constexpr float yard_x1 = layout::freight_x1 + 7;
+    filler.area({(layout::freight_x0 + yard_x1) * .5F, (layout::freight_z0 + layout::freight_z1) * .5F}, 0,
+                (yard_x1 - layout::freight_x0) * .5F, (layout::freight_z1 - layout::freight_z0) * .5F);
     // Each La Levita stop (BUG-056): a plaza under the station, and a path to the nearest paving.
     for (const auto& town : region.settlements())
         for (const auto& a : town.assets) {

@@ -36,7 +36,7 @@ showed inside paved places.
 
 - **Verda Transporto's yard** (`layout::freight_*`): every open cell of the yard is paved, including
   round the diesel lane, in front of the hall, along the truck park's verges, and west of and behind
-  the lots.
+  the lots. On its east side the fill runs out to the road through the gantry.
 - **La Levita's stops**: a 20 × 44 m plaza under each of the nine stations, round the entrances and
   between the viaduct's legs. Each also gets a 3 m path from the plaza to the nearest paving or
   street, within 40 m. The two stops out in the fields (Suda Okcidento, Suda Oriento) had none.
@@ -57,7 +57,8 @@ How a cell is judged:
   roof, an awning, the top of a low wall and a gate's opening keep no paving off.
 - **Inside counts as standing:** a closed building's floor space is reached from outside only
   through doors up to 2.5 m wide, so it is not open ground. Without this, a fill walking in at a
-  church door paved the nave.
+  church door paved the nave. Only walls enclose (what rises 0.5 m or more): a forecourt's 6 cm edge
+  once closed off the strip between it and the filling station's shop.
 - **Tile sizes:** 8, 4, 2, 1 and 0.5 m, biggest first, laid anywhere on the grid. A tile is laid
   only on level, dry land, and never over other paving: coplanar paving flickers (the BUG-054
   family).
@@ -70,7 +71,8 @@ How a cell is judged:
   forecourt, a kerb, a wall's foot), by up to about 10 cm. Those surfaces are lower or higher than
   the tile, so the overlap reads as a kerb, not a flicker. Two overlaps are never allowed: other
   paving (the same 15 cm), and a model's level surface within 2.5 cm of the trim's top (the filling
-  station has one at 15 cm).
+  station has one at 15 cm). A trim that would meet such a surface is laid 4 cm lower, and slips
+  under its edge.
 - **Settling:** each round of gap fills is trimmed at once, and the streets near what a round laid
   are looked at again, since a trim can be what the next gap runs up to. The pavement and the fills
   settle together, so a second run lays nothing.
@@ -96,4 +98,6 @@ Measured (this container, RelWithDebInfo):
 - Where a street has no buildings within 30 m it still has no pavement, as before.
 - The quay road at Porto Luma (x 2177, z -508 to -524) keeps a kerb of about 0.35 m.
 - Fills: the fills add about 1.5 s to loading on this machine. That has not been measured on a
-  phone. A quarter-metre trim can still leave a sliver under 0.25 m against an edge at an odd angle.
+  phone. A trim keeps its middle 5 cm clear of anything standing, so a hairline of grass, a few
+  centimetres, can show at the foot of a block or a board, and under 0.25 m against an edge at an
+  odd angle.
