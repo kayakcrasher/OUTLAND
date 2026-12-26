@@ -749,6 +749,34 @@ Vector3 WorldCollision::resolve_body_movement(
     return resolved;
 }
 
+float WorldCollision::paving(const Vector3 position, const float from, const VerdaRegion& region, const float step) {
+    float top = std::numeric_limits<float>::quiet_NaN();
+    const float land = terrain::TerrainHeight::sample(position.x, position.z);
+    any_asset_near(region, position.x, position.z, [&](const WorldAsset& asset) {
+        if (asset.model_path.empty() || !asset.vehicle.definition.empty() || asset.type == AssetType::Tree || asset.type == AssetType::House) return false;
+        if (std::min(asset.size.x, asset.size.z) < 2.4F) return false;   // (not posts, walls, benches)
+        const float dx = position.x - asset.position.x, dz = position.z - asset.position.z;
+        const float reach = asset.size.x + asset.size.z;
+        if (std::abs(dx) > reach || std::abs(dz) > reach) return false;
+        const auto* mesh = MeshCollisionLibrary::get(asset.model_path);
+        if (!mesh) return false;
+        const float yaw = asset.rotation_y * DEG2RAD;
+        float floor = 0;
+        // (Up to the wheels' step, or to the paving's own limit over the land, whichever is higher: a car set down
+        // on the land under a quay's apron belongs on top of it, and a real step it can't climb stops it as a wall.)
+        const float reach_up = std::max(from + step, land + 1.2F);
+        if (mesh->floor_below(dx * std::cos(yaw) - dz * std::sin(yaw), dx * std::sin(yaw) + dz * std::cos(yaw),
+                reach_up - asset.position.y, floor)) {
+            // Paving lies on the land: its top within 1.2 m of it (a quay's apron, a square, a kerb), however deep the
+            // model reaches (a quay's sea wall goes down to the berth).
+            const float y = floor + asset.position.y;
+            if (y <= land + 1.2F && !(y <= top)) top = y;
+        }
+        return false;
+    });
+    return top;
+}
+
 float WorldCollision::ground_height(
     const Vector3 position,
     const float feet_y,

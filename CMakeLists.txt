@@ -1670,6 +1670,18 @@ if(OUTLAND_BUILD_TESTS)
         endforeach()
         add_test(NAME outland_lan_starts_tests COMMAND outland_lan_starts_tests)
     endif()
+    # BUG-047: cars ride on paving laid over the land (WorldCollision::paving), not the land beneath it.
+    add_executable(outland_vehicle_paving_tests tests/unit/vehicle_paving/test_paving.cpp)
+    target_link_libraries(outland_vehicle_paving_tests PRIVATE outland_render)
+    target_compile_options(outland_vehicle_paving_tests PRIVATE -UNDEBUG)
+    target_compile_definitions(outland_vehicle_paving_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_include_directories(outland_vehicle_paving_tests PRIVATE tests)
+    foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+        if(OUTLAND_${pass})
+            target_compile_definitions(outland_vehicle_paving_tests PRIVATE OUTLAND_${pass}=1)
+        endif()
+    endforeach()
+    add_test(NAME outland_vehicle_paving_tests COMMAND outland_vehicle_paving_tests)
     # LAN stage 2, step 1 (docs/lan-npcs.md): the islanders' days are the same in every game. Runs with or
     # without OUTLAND_LAN_ONLINE: it tests game::life only.
     add_executable(outland_lan_npcs_tests tests/unit/lan_npcs/test_shared_schedules.cpp)

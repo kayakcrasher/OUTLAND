@@ -102,6 +102,11 @@ public:
         const VerdaRegion& region,
         float player_radius = 0.45F
     );
+    // For wheels: the top of the paving laid over the land at (x, z) - the floor of a model at least 2.4 m across, not a
+    // building or a tree, lying within 1.2 m above the land (aprons, squares, quays, paved pads, kerbs), the highest at
+    // most `step` above `from`.
+    // NaN where there is none. Not props, walls or monuments: a car rides on paving, it doesn't climb things (BUG-047).
+    static float paving(Vector3 position, float from, const VerdaRegion& region, float step = .6F);
     // Terrain or the highest model floor/stair at most `step` above the feet.
     static float ground_height(
         Vector3 position,
