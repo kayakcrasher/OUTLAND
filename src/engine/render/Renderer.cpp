@@ -1,3 +1,6 @@
+#ifdef OUTLAND_ESPERA_TOWER
+#include "outland/world/espera-tower/Tower.hpp"
+#endif
 #ifdef OUTLAND_HIGHLANDS
 #include "outland/world/highlands/Highlands.hpp"
 #endif
@@ -678,6 +681,10 @@ void draw_model_backed_world_assets(
                 if (path.path==game::economy::Penthouse::model && game::stela::use_distant(skyline,dx*dx+dz*dz))
                     model = get_world_asset_model(game::stela::distant,registry);
 #endif
+#ifdef OUTLAND_ESPERA_TOWER
+                if (path.path==world::espera_tower::model && world::espera_tower::use_distant(skyline,dx*dx+dz*dz))
+                    model = get_world_asset_model(world::espera_tower::distant,registry);
+#endif
                 if (!model) model = get_world_asset_model(path.path, registry);
 #ifdef OUTLAND_LAN_SCENE
                 if (model == nullptr && world_asset_model_cache().deferred()) ++world_models_to_come();
@@ -1039,6 +1046,9 @@ void Renderer::run() {
         if(FileExists(path.c_str()) && !creator::CreatorMapIO::load(verda_region,path))
             TraceLog(LOG_ERROR,"Default loot markers could not be loaded");
     }
+#ifdef OUTLAND_ESPERA_TOWER
+    world::espera_tower::install(verda_region);
+#endif
     // The ballparks' tree lines (planted on every island; a map saved with them keeps its own).
     if(const int planted=verda_region.plant_ballpark_trees();planted>0) {
         world::physics::WorldCollision::invalidate_index();
@@ -4939,6 +4949,13 @@ void Renderer::run() {
             input::PointerEvents::capture_mouse(false);mouse_wanted=mouse_was_captured=false;
             return true;
         };
+#ifdef OUTLAND_ESPERA_TOWER
+        const auto beach_lift=[&](Vector3 feet) {
+            return game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.driver() && !build_mode.active() &&
+                   player_health.alive() && !player_health.downed() && !mode_session.terminal()
+                ? world::espera_tower::call(verda_region,feet) : world::espera_tower::Trip::None;
+        };
+#endif
 #ifdef OUTLAND_STELA
         const bool stela_available=game_mode==game::GameMode::Explore && !lan_arena() && !vehicles.driver() &&
             player_health.alive() && !player_health.downed() && !mode_session.terminal() && penthouse.found();
@@ -6271,6 +6288,13 @@ void Renderer::run() {
                 if((lift_here=tower_site.at_elevator(feet,up)) && store_prompt.empty())
                     store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(up ? "Elevator up to the penthouse (25)" : "Elevator down to the lobby");
             }
+#ifdef OUTLAND_ESPERA_TOWER
+            if (auto trip=beach_lift(feet); trip!=world::espera_tower::Trip::None) {
+                lift_here=true;
+                store_prompt=std::string(touch_ui ? "USE - " : "E - ")+
+                    (trip==world::espera_tower::Trip::Up ? "Elevator to the lookout" : "Elevator to the lobby");
+            }
+#endif
 #ifdef OUTLAND_STELA
             if(at_stela(feet)) {
                 lift_here=true;
@@ -8457,6 +8481,19 @@ void Renderer::run() {
                 }
             }
             was_in_mansion=in_mansion;
+#ifdef OUTLAND_ESPERA_TOWER
+            if (controls.interact && !home_used && !shop_open && !store_open && !motor_menu.is_open() &&
+                !gear_menu.is_open() && !poker_open && !inventory_open && !pause_menu.is_open() && !map_screen.is_open()) {
+                if (auto trip=beach_lift(loot_feet); trip!=world::espera_tower::Trip::None) {
+                    const auto at=world::espera_tower::landing(trip);
+                    player.position={at.x,at.y+1,at.z};
+                    player.yaw=PI;
+                    player.vertical_velocity=0;
+                    home_used=true;
+                    input_system.player().interact=false;
+                }
+            }
+#endif
             // Kristala Turo: the elevator (USE at its doors, up in the lobby or down from the
             // penthouse); the penthouse - buy it anywhere up there, sleep in its bed once it's yours.
             if(tower_here && !vehicles.driver() && !(shop_open||store_open||motor_menu.is_open()||gear_menu.is_open()) && !poker_open && !inventory_open) {

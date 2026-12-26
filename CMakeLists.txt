@@ -535,6 +535,20 @@ add_custom_command(TARGET outland POST_BUILD
 # desktop copying must not overwrite preloaded/extracted platform assets.
 endif()
 
+# Espera Strando, east promenade. The shared map keeps its vacant lot.
+option(OUTLAND_ESPERA_TOWER "Twelve-storey Espera Strando tower and express lift" OFF)
+if(OUTLAND_ESPERA_TOWER)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/creator/CreatorMapIO.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_ESPERA_TOWER=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_espera_tower_tests tests/unit/espera-tower/test_tower.cpp)
+        target_link_libraries(outland_espera_tower_tests PRIVATE outland_render)
+        target_compile_options(outland_espera_tower_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        add_test(NAME outland_espera_tower_tests COMMAND outland_espera_tower_tests "${CMAKE_CURRENT_BINARY_DIR}/espera_roundtrip.map")
+        set_tests_properties(outland_espera_tower_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Verda City bank, express lifts and office facades.
 option(OUTLAND_BANKA "Banko de Verda and city offices" ON)
 if(OUTLAND_BANKA)
