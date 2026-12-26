@@ -27,3 +27,5 @@ Paving piece DONE on claude/bug-buster-paving (59f6c1c), pushed, NOT on main: BU
 ### 2026-12-26 15:52 UTC: result
 
 Maintainer's playtest of the paving: grass at Transporto's filling station. Fixed on claude/bug-buster-paving (6a85b13), pushed, not on main: (1) a 2.5 m strip down the yard's east side - the gap reach was counted from the road edge, not the pavement's (fixed island-wide); (2) slivers round the forecourt and by the driveway - exact footprints, 0.25 m edge trims that may overhang lower/higher edges ~10 cm but never paving or a level surface at their own height, and trims up to the drawn apron (Network::on_apron reaches 0.48 m past it there). 221/221 tests, both pavement tests pass, idempotent. install ~1.8 s (0.3 before fills). Station plaza unchanged (maintainer: looks great).
+
+### 2026-12-26 15:53 UTC: checked out
