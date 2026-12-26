@@ -81,3 +81,11 @@ Dev side of the wiki written: three new pages, sidebar and home page tidied, two
 Dev side of the wiki on main at 4b968dc2, at the maintainer's word; the Public wiki workflow passed (run 51815513150). Docs only.
 
 ### 2026-12-25 16:36 UTC: checked out
+
+### 2026-12-26 04:57 UTC: checked in
+
+Session session_01KP1htb9U7uKhzKAvzmr7r7, branch `claude/happy-mayer-l7w0db`.
+
+**Task:** BUG-052: ball-game fans park in the ballpark's car park, at all five parks
+
+**Files:** src/game/life/LifeTraffic.cpp, LifeSimulation, include/outland/world/Ballparks.hpp, tests
