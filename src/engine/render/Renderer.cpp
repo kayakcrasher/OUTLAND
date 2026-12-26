@@ -176,6 +176,7 @@
 #include "outland/world/skyline/Towers.hpp"
 #endif
 #include "outland/engine/render/WorldShading.hpp"
+#include "outland/engine/render/NightLight.hpp"
 #include "outland/engine/render/FrameTimings.hpp"
 #include "outland/engine/render/RenderScale.hpp"
 #include "outland/engine/render/StaticWorld.hpp"
@@ -1807,6 +1808,7 @@ void Renderer::run() {
     std::vector<QueuedCrime> crimes;
     std::vector<game::ai::BotTracer> police_tracers;
     std::vector<world::sky::LightSource> scene_lights;
+    render::NightLight night_light;                     // lamps and headlights that light what they fall on
 #ifdef OUTLAND_SKYLINE
     game::skyline::TowerGlow tower_glow;
 #endif
@@ -12994,6 +12996,7 @@ void Renderer::run() {
                 for(const auto& town:verda_region.settlements()) for(const auto& a:town.assets) if(a.model_path==game::luma::crane_id)
                     for(const auto& f:game::luma::floodlights(a.position,a.rotation_y)) scene_lights.push_back({world::sky::LightKind::StreetLamp,f.bulb,f.ground,f.radius});
 #endif
+                night_light.set_lights(verda_region,scene_lights);
             }
             // Signs follow Creator edits once the builder is closed (a rebuild takes a moment).
             if(!creator_active && game_mode!=game::GameMode::Home && world_size()!=signed_world) rebuild_signs();
@@ -13016,12 +13019,14 @@ void Renderer::run() {
             // (Only the target changes: the recorded roads, houses and trees are world-space meshes
             // and stay - re-recording them all at every resolution step froze the browser.)
             if(scene_target.id!=0) UnloadRenderTexture(scene_target);
-            scene_target=LoadRenderTexture(scene_width,scene_height);
+            scene_target=night_light.load_target(scene_width,scene_height);   // (with a depth that can be read, where there is one)
+            const bool readable=scene_target.id!=0;
+            if(!readable) scene_target=LoadRenderTexture(scene_width,scene_height);
             SetTextureFilter(scene_target.texture,TEXTURE_FILTER_BILINEAR);
             // (At 24 bits: an unsized depth buffer is 16 on some drivers, and the land beat the roads.)
             if(IsRenderTextureValid(scene_target)) {
                 static int reported=-1;
-                const int depth=render::deepen_depth(scene_target);
+                const int depth=readable ? 24 : render::deepen_depth(scene_target);
                 if(depth!=reported) {reported=depth;TraceLog(LOG_INFO,"RENDER: scene depth buffer %d bits",depth);}
             }
             if(!IsRenderTextureValid(scene_target) || !rlFramebufferComplete(scene_target.id)) {
@@ -13063,7 +13068,7 @@ void Renderer::run() {
                 camera.position=e;camera.target=t;
             }
         }
-        // OUTLAND_DEV_FLICKER="list.txt": looks for surfaces lying in one plane (tools/flicker.py). For each line
+        // OUTLAND_DEV_FLICKER="list.txt": looks for surfaces lying in one plane. For each line
         // "x z yaw height" the camera stands there, and every other frame a centimetre further on: what is solid holds
         // still, what fights with something else changes and changes back. Prints each view's share of such pixels.
         static std::vector<std::array<float,4>> flicker_views;
@@ -14874,10 +14879,31 @@ void Renderer::run() {
 
         // Night: darken everything drawn so far, then add what shines (lamps, fires, headlights,
         // sun, moon, stars) on top, still depth-tested against the world.
+        // (Where the depth can be read, the lamps and headlights light the walls, cars and people they
+        // fall on in the same pass: docs/day-night-lighting.md.)
+        const bool night_lit=!direct_scene && settings.graphics!=game::GameSettings::Graphics::Fast && night_light.usable(scene_target);
+        night_light.begin_cars();
+        if(sky.lamps>.05F) for(const auto& car:vehicles.vehicles()) {
+            const bool own=vehicles.driver() && vehicles.driver()->id==car.id;
+            const auto* input=own ? &vehicles.driver_input() : vehicles.autopilot(car.id);
+            if((!input && std::abs(car.speed)<.3F) || car.wrecked>0 || Vector3DistanceSqr(car.position,camera.position)>700*700) continue;
+            const auto* asset=vehicles.asset(verda_region,car.id);
+            const auto* d=asset ? vehicles.definition(*asset) : nullptr;
+            if(!d || d->boat()) continue;
+            const float scale=d->world_scale();
+            const bool slowing=input && (input->brake || input->parking || (car.speed>.5F && input->throttle<-.05F) || std::abs(car.speed)<.2F);
+            night_light.add_car(world::night::car_lamps({d->length*scale,d->width*scale,d->height*scale,d->two_wheeled()},car.position,car.yaw,car.pitch,slowing),own);
+        }
+        if(bus_line.running()) for(const auto& bus:bus_line.buses())
+            if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<700*700)
+                night_light.add_car(world::night::car_lamps({12.28F,2.55F,2.2F,false},bus.position,bus.yaw,0,false),false);
         if(sky.ambient.r<255 || sky.ambient.g<255 || sky.ambient.b<255) {
-            BeginBlendMode(BLEND_MULTIPLIED);
-            DrawRectangle(0,0,scene_width,scene_height,sky.ambient);
-            EndBlendMode();
+            if(night_lit) night_light.apply(scene_target,camera,rlGetCullDistanceNear(),rlGetCullDistanceFar(),sky,scene_lights,static_cast<float>(GetTime()));
+            else {
+                BeginBlendMode(BLEND_MULTIPLIED);
+                DrawRectangle(0,0,scene_width,scene_height,sky.ambient);
+                EndBlendMode();
+            }
         }
         BeginMode3D(camera);
 #ifdef OUTLAND_ROKA
@@ -14900,7 +14926,9 @@ void Renderer::run() {
         rainfall.draw(camera,sky,settings.graphics==game::GameSettings::Graphics::Fast,vehicles.driver() || riding_now || bus_ride>=0 ? 2.6F : 0);
 #endif
         world::sky::draw_sky_objects(sky,camera.position);
-        world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()));
+        world::sky::draw_lights(scene_lights,sky,camera.position,static_cast<float>(GetTime()),night_lit);
+        if(night_lit) night_light.draw_far(camera,sky,scene_height);
+        night_light.draw_cars(camera,sky);
 #ifdef OUTLAND_FORA_HAVENO
         if(world::terrain::TerrainHeight::coastal_layout()) world::fora_haveno::draw_light(camera.position,sky,static_cast<float>(GetTime()));
 #endif
@@ -14910,7 +14938,7 @@ void Renderer::run() {
 #endif
         // (Laid along the road ahead, up hill and down. The towboat's lie level, on the water.)
         const auto lit_ground=[&](Vector3 p,float from) {return vehicles.ground(p,from);};
-        if(const auto* car=vehicles.driver()) world::sky::draw_headlights(car->position,car->yaw,sky,lit_ground);
+        if(const auto* car=vehicles.driver();car && !night_lit) world::sky::draw_headlights(car->position,car->yaw,sky,lit_ground);
 #ifdef OUTLAND_TOWBOAT
         if(towboat.out()) world::sky::draw_headlights(towboat.position(),towboat.yaw(),sky);
 #endif
@@ -14925,7 +14953,7 @@ void Renderer::run() {
                                            lit,camera.position,static_cast<float>(GetTime()));
         }
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
-            if(bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky,lit_ground);
+            if(!night_lit && bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky,lit_ground);
         EndMode3D();
         talk_lift=0;
 #ifdef OUTLAND_CITYFIX

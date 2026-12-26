@@ -148,7 +148,9 @@ commit hash.
     3. **Sky glow:** a faint warm dome over each town (`layout::sites`) seen from far off.
     4. Traffic head/tail lights (BUG-059) add moving points on the roads.
   - Pairs with **BUG-059** (lamps and headlights as real lighting).
-- **Status:** open
+- **Fix:** each street lamp and about 2 000 windows are points of light at their true places, about a pixel wide, over the
+  whole draw distance, with a faint glow over each town. Test `outland_night_tests`.
+- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
 
 ### BUG-059 — Night: street lights and headlights need redoing to look realistic
 - **Reported:** 2026-12-26
@@ -178,7 +180,11 @@ commit hash.
     head/tail lamp quads or materials to every vehicle model at night (brake lights on braking). Mind the phone budget:
     cap lights per draw, cull by distance.
   - Night gameplay limits in the same doc ("bots see as far at night") could ride on the same light data.
-- **Status:** open
+- **Fix:** the pass that darkens the night now reads the depth buffer and lights whatever the lamps and headlights reach
+  (road, walls, cars, people) with a soft falloff. The player's car throws two beams, traffic and buses one each, and
+  every car being driven has glowing head, tail and brake lamps. Test `outland_night_tests`; docs/day-night-lighting.md.
+  Parked cars stay dark. Not measured: the cost on a real phone (graphics on Fast keeps the old pools).
+- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
 
 ### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
 - **Reported:** 2026-12-26

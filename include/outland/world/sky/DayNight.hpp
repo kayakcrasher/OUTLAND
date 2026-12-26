@@ -44,7 +44,14 @@ void draw_sky_objects(const SkyState& sky, Vector3 camera);                 // s
 // Lamps light the ground within lamp_pool_range of the camera; further out, to lamp_glow_range,
 // only their bulbs glow (a town seen lit up from across the island).
 inline constexpr float lamp_pool_range = 240, lamp_glow_range = 900;
-void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds);
+// A lamp on an ordinary post (a crane's floodlight hangs too high to be lit pixel by pixel: it keeps its pool).
+[[nodiscard]] inline bool on_a_post(const LightSource& light) { return light.kind == LightKind::StreetLamp && light.bulb.y - light.ground.y < 12; }
+// lit_ground: the lamps' light is already in the picture (engine::render::NightLight), so only what glows is drawn.
+void draw_lights(const std::vector<LightSource>& lights, const SkyState& sky, Vector3 camera, float time_seconds, bool lit_ground = false);
+// One soft glow facing the camera, between glow_begin and glow_end.
+void glow_begin();
+void glow(Vector3 at, float radius, Color colour, Vector3 camera);
+void glow_end();
 // The pool of light a car's headlights throw, in rows across it from 1 to 19 m ahead: laid on `ground`
 // (its height at a point, looked for from a height), or level if there is none.
 using GroundHeight = std::function<float(Vector3 at, float from)>;

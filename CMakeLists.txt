@@ -286,6 +286,8 @@ add_library(
     src/game/lan/LanPlay.cpp
     src/game/lan/SquadRevive.cpp
     src/world/sky/DayNight.cpp
+    src/world/night/Lights.cpp
+    src/engine/render/NightLight.cpp
     src/world/street_furniture/Furniture.cpp
     src/world/assets/VerdanArchitecture.cpp
     src/world/assets/VerdanProps.cpp
@@ -1681,6 +1683,13 @@ if(OUTLAND_BUILD_TESTS)
     target_compile_options(outland_day_night_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_compile_definitions(outland_day_night_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     add_test(NAME outland_day_night_tests COMMAND outland_day_night_tests)
+
+    # Lamps, headlights and far-off towns at night (docs/day-night-lighting.md).
+    add_executable(outland_night_tests tests/unit/night/test_night.cpp)
+    target_link_libraries(outland_night_tests PRIVATE outland_render)
+    target_compile_options(outland_night_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_compile_definitions(outland_night_tests PRIVATE OUTLAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME outland_night_tests COMMAND outland_night_tests)
 
     add_executable(outland_justice_tests tests/integration/law/test_justice.cpp)
     target_link_libraries(outland_justice_tests PRIVATE outland_render)
