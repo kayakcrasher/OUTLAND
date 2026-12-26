@@ -453,6 +453,7 @@ commit hash.
   changed while they were being shown. That one needs a real monitor to see. `OUTLAND_VSYNC=0` turns waiting off. Also:
   laptops with two graphics chips now ask for the fast one, and the LAN socket no longer stops reading when a player
   has left (`SIO_UDP_CONNRESET`). If it still flickers, `%APPDATA%\OUTLAND\outland.log` names the graphics card.
+  **Not covered here:** Verda City's overlapping roads (BUG-054), which flicker for another reason and are still open.
 - **Status:** fixed (2026-12-26) as far as it can be seen without that PC; to be confirmed on it
 
 ### BUG-045 — Main menu on phones: static in the strips beside the picture
