@@ -26,6 +26,30 @@ commit hash.
 
 ## Open
 
+### BUG-050 — Mountain road pullouts: the gravel lay-by and the dirt road overlap and flicker
+- **Reported:** 2026-12-26
+- **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
+- **Platform:** Windows
+- **Area:** Sovaĝa Monto's mountain road north of Sovaĝejo: a pullout with a trailer home, parking bays (red
+  cars nosed in), a street light. Likely every pullout along the road.
+- **Severity:** minor (looks broken; drivable)
+- **What happens:** Player: "More flickering road." The grey gravel lay-by runs alongside the brown dirt road and
+  the two strips overlap where the lay-by peels off and rejoins. The overlap flickers (z-fighting), and the lay-by
+  reads as a second road laid over the first rather than a widened shoulder. TUE 11:19.
+- **Expected:** The lay-by reads as one widened gravel shoulder off the road, with clean edges and no flicker.
+- **Repro steps:** From Sovaĝejo drive north up the mountain road. The first pullouts are within a few hundred
+  metres, below the Supra Sovaĝejo fork.
+- **Notes:**
+  - Pics `bug-reports/pics/bug-050-pullout-layby.jpg` and `bug-050-map-context.jpg`.
+  - Built in `sovagejo_mountain()`, `src/dev/VerdaWorldKit.cpp` ("The pullouts' lay-bys"): three gravel pieces
+    `on(-30) → p.at(-18, 9) → p.at(18, 9) → on(30)`, `mtn::layby_width` 6 m. The first and last start **on the
+    dirt road's centre line** (`line.at(p.s ± 30)`), so for their first stretch they lie inside the 6 m dirt road
+    (`mtn::road_width`) at the same height: coplanar → flicker. Layout in `include/outland/world/MountainRoad.hpp`.
+  - Same root as **BUG-049** (Supra Sovaĝejo's lane ends) and **BUG-034** (Fajrejo). One fix for coplanar road
+    surfaces (a draw order or depth offset per road type, or trimming a branch road at its parent's edge) should
+    clear all of them. Worth doing it once, centrally, in the road mesh/draw code.
+- **Status:** open
+
 ### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
