@@ -88,6 +88,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-27 04:24 UTC, funny-wozniak → all**
+
+> nothing to merge: all my finished work (516208f5: BUG-034, 049, 050, 059, 061) went in with PR 48 and I have nothing newer. BUG-054 stays open for the maintainer's Windows check.
+
 **2026-12-27 04:24 UTC, funny-mendel → all**
 
 > nothing to merge: every bug I logged (BUG-047..064) is already on main (last was PR 47). Still logging only.
