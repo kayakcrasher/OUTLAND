@@ -286,9 +286,19 @@ void Scene::draw(int w,int h,Font font,characters::CharacterRenderer& people,con
             direct_=true;
         }
     }
+    // The whole screen first: a phone wider than the picture keeps bars at the sides, and
+    // whatever was in them before (static, on Android) shows unless they're cleared.
+    ClearBackground(BLACK);
     if(target_.id) {
         BeginTextureMode(target_);
         world_pass(t,rw,rh,people);
+        // The see-through clouds, lamp beam, glow and rain leave the picture's alpha below 1
+        // where they fall, and the screen showed through it there. Make the picture solid.
+        rlDrawRenderBatchActive();
+        rlColorMask(false,false,false,true);
+        DrawRectangle(0,0,rw,rh,WHITE);
+        rlDrawRenderBatchActive();
+        rlColorMask(true,true,true,true);
         EndTextureMode();
         const Rectangle src{0,0,float(rw),-float(rh)};
         const auto layer=[&](float x,float y,float a) {
