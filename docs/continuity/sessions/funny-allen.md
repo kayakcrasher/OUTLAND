@@ -273,3 +273,19 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Watching the Windows + APK build of main 25a7b71; free for the next round after
 
 **Files:** -
+
+### 2026-12-26 17:19 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Far window lights at night for the new flats, cottages and every other building the list misses (the maintainer's ask)
+
+**Files:** src/world/night/Lights.cpp (far_lights' building test only), a test
+
+### 2026-12-26 18:09 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Far window lights done on my branch, waiting for the maintainer's word to merge
+
+**Files:** -
