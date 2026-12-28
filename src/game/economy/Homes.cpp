@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HOUSEWRIGHT
+#include "outland/world/housewright/Buildings.hpp"
+#endif
 #include "outland/game/economy/Homes.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
@@ -106,7 +109,11 @@ std::vector<Listing> plan_homes(const world::VerdaRegion& region) {
     // Domo ĉe la Maro, on Suda Haveno's south edge street, its garage beside it.
     for (std::size_t t = 0; t < towns.size(); ++t)
         for (const auto& a : towns[t].assets) {
+#ifdef OUTLAND_HOUSEWRIGHT
+            if (world::housewright::saved_path(a.model_path) != sea_house_model) continue;
+#else
             if (a.model_path != sea_house_model) continue;
+#endif
             Listing home;
             home.building = a.id;
             home.id = sea_house_id;

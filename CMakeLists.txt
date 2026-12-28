@@ -1186,6 +1186,13 @@ if(OUTLAND_GARDEN_HOUSES)
     endif()
 endif()
 
+# Homegrown county houses, yard sheds and modular buildings
+option(OUTLAND_HOUSEWRIGHT "Replace imported buildings in the installed world" OFF)
+if(OUTLAND_HOUSEWRIGHT)
+    set_property(SOURCE src/engine/render/Renderer.cpp src/game/economy/Homes.cpp src/creator/CreatorMapIO.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HOUSEWRIGHT=1)
+endif()
+
 # Verda's own street lamps, bus shelters and stop signs.
 option(OUTLAND_STREET_FURNITURE "Swap the downloaded lamps and bus stops for Verda's own" ON)
 if(OUTLAND_STREET_FURNITURE)
@@ -1831,6 +1838,19 @@ if(OUTLAND_BUILD_TESTS)
     endif()
     set(OUTLAND_WORLD_PASSES HOMESTEAD SIDEWALKS GRADE QUAY DRIVEWAYS BANKA ROKA HIGHLANDS FORA_HAVENO COAST CROPS
         LONE_FARM FISH_YARDS BALLPARK_LOTS PAVEMENTS GARDEN_HOUSES VERDAN_PORCH STREET_FURNITURE)
+    if(OUTLAND_HOUSEWRIGHT)
+        add_executable(outland_housewright_tests tests/unit/housewright/test_buildings.cpp)
+        target_include_directories(outland_housewright_tests PRIVATE tests/support)
+        target_link_libraries(outland_housewright_tests PRIVATE outland_render)
+        target_compile_options(outland_housewright_tests PRIVATE -UNDEBUG)
+        foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
+            if(OUTLAND_${pass})
+                target_compile_definitions(outland_housewright_tests PRIVATE OUTLAND_${pass}=1)
+            endif()
+        endforeach()
+        add_test(NAME outland_housewright_tests COMMAND outland_housewright_tests)
+        set_tests_properties(outland_housewright_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
     foreach(pass IN LISTS OUTLAND_WORLD_PASSES)
         if(OUTLAND_${pass})
             target_compile_definitions(outland_road_audit_tests PRIVATE OUTLAND_${pass}=1)
