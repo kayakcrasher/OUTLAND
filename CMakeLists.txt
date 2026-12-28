@@ -1187,7 +1187,7 @@ if(OUTLAND_GARDEN_HOUSES)
 endif()
 
 # Homegrown county houses, yard sheds and modular buildings
-option(OUTLAND_HOUSEWRIGHT "Replace imported buildings in the installed world" OFF)
+option(OUTLAND_HOUSEWRIGHT "Replace imported buildings in the installed world" ON)
 if(OUTLAND_HOUSEWRIGHT)
     set_property(SOURCE src/engine/render/Renderer.cpp src/game/economy/Homes.cpp src/creator/CreatorMapIO.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_HOUSEWRIGHT=1)
