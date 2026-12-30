@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-075
+Next free: BUG-076
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-075: Fishing from a boat: stopped at sea, nothing on screen says that USE takes the rod out, and Q (as the docs say) does nothing at the helm (funny-wozniak, 2026-12-30 21:24 UTC)
 - BUG-074: Fishing: the big fish can't be landed by somebody with ordinary reflexes (0.4 s): 0 of 200 in the rules' own simulation (funny-wozniak, 2026-12-30 21:19 UTC)
 - BUG-073: Police: once every gang is cleared the calls stop for good; an officer who did it early can never reach the Task Force or open an outpost, so the story can't end (funny-wozniak, 2026-12-30 21:15 UTC)
 - BUG-072: The story can't be finished by a fisherman: chapters 2 and 3 don't count the fishing company as a career (funny-wozniak, 2026-12-30 21:11 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-058: Kvartalo Verdana's island houses (verdan/insula_domo): the back door opens onto a bare plinth ~0.65 m up with no step or porch (funny-mendel, 2026-12-26 04:57 UTC)
 - BUG-057: Invisible wall in the open field just south-west of Verda City (edge of Verdkerno, toward Sablovalo) stops the car (funny-mendel, 2026-12-26 04:52 UTC)
 - BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
-- BUG-055: Verda City south of downtown: the plain boxy 4-storey brick blocks (stone bands, small windows) need replacing with proper buildings (funny-mendel, 2026-12-26 04:49 UTC)
 
 ## Who is on what
 
