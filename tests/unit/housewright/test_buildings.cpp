@@ -1,3 +1,4 @@
+#undef OUTLAND_HOUSEWRIGHT   // (the world as it was: this test puts the buildings in itself)
 #include "InstalledWorld.hpp"
 #include "outland/game/economy/Homes.hpp"
 #include "outland/world/housewright/Buildings.hpp"

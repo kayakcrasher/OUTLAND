@@ -1849,7 +1849,7 @@ if(OUTLAND_BUILD_TESTS)
         add_test(NAME outland_shop_counters_tests COMMAND outland_shop_counters_tests)
     endif()
     set(OUTLAND_WORLD_PASSES HOMESTEAD SIDEWALKS GRADE QUAY DRIVEWAYS BANKA ROKA HIGHLANDS FORA_HAVENO COAST CROPS
-        LONE_FARM FISH_YARDS BALLPARK_LOTS PAVEMENTS GARDEN_HOUSES VERDAN_PORCH STREET_FURNITURE)
+        LONE_FARM FISH_YARDS BALLPARK_LOTS PAVEMENTS GARDEN_HOUSES HOUSEWRIGHT VERDAN_PORCH STREET_FURNITURE)
     if(OUTLAND_HOUSEWRIGHT)
         add_executable(outland_housewright_tests tests/unit/housewright/test_buildings.cpp)
         target_include_directories(outland_housewright_tests PRIVATE tests/support)
