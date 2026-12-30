@@ -64,7 +64,7 @@ a body stands near a player, and that is exactly layer 3. Layer 3 has to keep **
 players, not anyone's schedule. (Not yet tested: a phone against a desktop; the generator is integer, the
 schedules are clock arithmetic in doubles, which every platform does alike.)
 
-## Built: steps 2 to 5, without the zombies (`OUTLAND_LAN_PEOPLE`, off until the maintainer's word; BUG-066)
+## Built: steps 2 to 5, without the zombies (`OUTLAND_LAN_PEOPLE`, on at the maintainer's word, 2026-12-30; BUG-066)
 
 `game::lan::LanPeople` (`include/outland/game/lan/LanPeople.hpp`), protocol 7, so everybody needs this version.
 

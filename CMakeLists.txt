@@ -1414,7 +1414,7 @@ if(OUTLAND_LAN_RIDE AND OUTLAND_LAN_ONLINE)
 endif()
 
 # The same islanders, gangs and traffic in every game of a LAN match (docs/lan-npcs.md). Needs OUTLAND_LAN_RIDE.
-option(OUTLAND_LAN_PEOPLE "LAN: everyone sees the same people, gangs and traffic" OFF)
+option(OUTLAND_LAN_PEOPLE "LAN: everyone sees the same people, gangs and traffic" ON)   # (the maintainer, 2026-12-30)
 if(OUTLAND_LAN_PEOPLE AND OUTLAND_LAN_RIDE AND OUTLAND_LAN_ONLINE)
     target_compile_definitions(outland_render PUBLIC OUTLAND_LAN_PEOPLE=1)
     target_sources(outland_render PRIVATE src/game/lan/LanPeople.cpp)

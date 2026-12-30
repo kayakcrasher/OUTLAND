@@ -78,7 +78,7 @@ commit hash.
 - **Also:** with GRAPHICS on AUTO, a graphics card just short of 60 frames a second swung between two resolutions every two or three
   seconds (119 changes in five minutes in the test). It now settles (16, two of them after the second minute): `RenderScale.hpp`, test
   `outland_render_scale_tests`.
-- **Status:** fixed on `claude/funny-wozniak-q3e1ee`, not on `main` yet; to be confirmed on the maintainer's PC
+- **Status:** fixed on `main` (2026-12-30); to be confirmed on the maintainer's PC
 
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
@@ -646,14 +646,14 @@ commit hash.
 - **Fix (funny-wozniak):** the nearest player's game runs each body, gang member and moving car, and the others show it where
   that game has it. Hits, deaths, hospital and prison are shared. `docs/lan-npcs.md`, `OUTLAND_LAN_PEOPLE` (protocol 7: everybody needs
   the same version). Test: `outland_lan_people_tests` (189 of 616 out of place before, 0 of 726 after).
-- **Status:** on `claude/funny-wozniak-q3e1ee`, switched off; waits for the maintainer's word
+- **Status:** fixed on `main` (2026-12-30), switched on at the maintainer's word; not tried between real machines yet
 
 ### BUG-065 — LAN: friends are drawn facing backwards
 - **Reported:** 2026-12-30 (maintainer: "Players were facing the wrong way")
 - **Platform:** LAN, all. **Severity:** major
 - **What happens:** `LanPlay` turned every friend's body half round (+180 degrees): they walked and aimed backwards.
 - **Fix (funny-wozniak):** the half turn is gone (`src/game/lan/LanPlay.cpp`). Test: `outland_lan_cars_tests`.
-- **Status:** fixed on `claude/funny-wozniak-q3e1ee`, not on `main` yet
+- **Status:** fixed on `main` (2026-12-30)
 
 ### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
 - **Reported:** 2026-12-26
