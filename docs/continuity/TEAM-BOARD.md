@@ -40,9 +40,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-wozniak** since 2026-12-30 19:46 UTC: codex/housewright (Codex's houses, sheds and wall pieces) at the maintainer's word, once the full tests pass
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
