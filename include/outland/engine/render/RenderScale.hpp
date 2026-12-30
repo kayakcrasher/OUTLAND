@@ -26,7 +26,7 @@ public:
         if (mode == 1) scale_ = .6F;
         else if (mode == 2) scale_ = 1.0F;
         else scale_ = std::clamp(scale_, minimum, maximum);
-        elapsed_ = submit_ = 0; frames_ = calm_ = slow_ = 0;
+        elapsed_ = submit_ = 0; frames_ = calm_ = slow_ = 0; patience_ = 3; raised_ = false;
     }
     bool fixed() const { return fixed_; }
     // Call once per frame with the last frame's duration and how much of it the CPU spent getting
@@ -44,9 +44,23 @@ public:
         // reason to blur the picture, and each step reallocates the scene's render target.
         const bool gpu_bound = average > 1.0F / 50 && waiting > .3F;
         if (!gpu_bound) slow_ = 0;
-        if (gpu_bound) {if (++slow_ >= 2) {scale_ = std::max(minimum, scale_ - step); slow_ = 0;} calm_ = 0;}
+        // A sharper picture that proved too much is not tried again for longer and longer (3 s, 6, 12 ... 96):
+        // a graphics card that is just short of it would otherwise swap the whole picture between two
+        // resolutions every few seconds, which reads as flickering (BUG-054).
+        since_raise_ += 1;
+        if (gpu_bound) {
+            if (++slow_ >= 2) {
+                if (raised_ && since_raise_ <= 12) patience_ = std::min(96, patience_ * 2);
+                raised_ = false;
+                scale_ = std::max(minimum, scale_ - step); slow_ = 0;
+            }
+            calm_ = 0;
+        }
         else if (average > 1.0F / 50) {scale_ = std::min(maximum, scale_ + step); calm_ = 0;}
-        else if (average < 1.0F / 58 && ++calm_ >= 3) {scale_ = std::min(maximum, scale_ + step); calm_ = 0;}
+        else if (average < 1.0F / 58 && ++calm_ >= patience_) {
+            if (scale_ < maximum) {raised_ = true; since_raise_ = 0;}
+            scale_ = std::min(maximum, scale_ + step); calm_ = 0;
+        }
         else if (average >= 1.0F / 58) calm_ = 0;
     }
 private:
@@ -58,6 +72,7 @@ private:
 #endif
     bool fixed_{false};
     float elapsed_{0}, submit_{0};
-    int frames_{0}, calm_{0}, slow_{0};
+    int frames_{0}, calm_{0}, slow_{0}, patience_{3}, since_raise_{0};
+    bool raised_{false};
 };
 }

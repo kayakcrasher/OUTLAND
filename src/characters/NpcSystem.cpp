@@ -113,6 +113,11 @@ void NpcSystem::update(float dt,const NpcContext& input,const world::VerdaRegion
             if(!context.paused) animate(actor,dt);
             continue;
         }
+        if(actor.mirrored) {
+            actor.visible=actor.active=true;
+            if(!context.paused) animate(actor,dt);
+            continue;
+        }
         actor.visible=distance_sq<=settings.despawn_distance*settings.despawn_distance;
         // Residents exist physically only while game::life keeps them near the player.
         if(actor.resident>=0) actor.active=true;
@@ -252,7 +257,7 @@ void NpcSystem::hear(const game::sound::SoundBus& sounds) {
     for(const auto& event:sounds.events()) {
         if(event.serial<=heard_up_to_) continue;
         for(auto& actor:actors_) {
-            if(actor.bot>=0 || !actor.active || actor.state==NpcState::Dead || actor.health<=0) continue;
+            if(actor.bot>=0 || actor.mirrored || !actor.active || actor.state==NpcState::Dead || actor.health<=0) continue;
             if(!game::sound::SoundBus::audible(event,actor.position)) continue;
             const auto& settings=tuning(actor.pool);
             const bool aggressive=actor.pool==CharacterPool::Hostile || actor.pool==CharacterPool::Creature;
@@ -279,6 +284,25 @@ void NpcSystem::arm_resident(int resident,bool armed) {
     if(actor.armed==armed) return;
     actor.armed=armed;
     if(!armed && actor.state!=NpcState::Dead) {actor.threat_timer=0;actor.state=NpcState::Idle;actor.state_time=0;}
+}
+void NpcSystem::set_mirrored(int resident,bool mirrored) {
+    const int index=find_resident(resident);
+    if(index<0) return;
+    auto& actor=actors_[static_cast<std::size_t>(index)];
+    if(actor.mirrored==mirrored) return;
+    actor.mirrored=mirrored;
+    // Taken over: on with their day from here, whatever they were running from.
+    actor.follower.reset();actor.decision_clock=actor.reaction_clock=actor.threat_timer=0;
+    if(!mirrored && actor.state!=NpcState::Dead && actor.state!=NpcState::Flee) {actor.state=NpcState::Idle;actor.state_time=1;}
+}
+void NpcSystem::set_resident(int resident,Vector3 position,float yaw_degrees,float health,NpcState state,bool armed) {
+    const int index=find_resident(resident);
+    if(index<0 || !std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) return;
+    auto& actor=actors_[static_cast<std::size_t>(index)];
+    actor.position=position;actor.armed=armed;
+    if(std::isfinite(yaw_degrees)) actor.yaw_degrees=yaw_degrees;
+    if(std::isfinite(health)) actor.health=std::max(0.0F,health);
+    if(actor.state!=state) {actor.state=state;actor.state_time=0;}
 }
 void NpcSystem::calm_resident(int resident) {
     const int index=find_resident(resident);

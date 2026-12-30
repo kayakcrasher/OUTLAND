@@ -346,10 +346,11 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, characters::NpcS
     const auto& info = island_.cars[static_cast<std::size_t>(index)];
     auto& r = island_.residents[static_cast<std::size_t>(info.owner)];
     if (car.progress < car.lot_out || car.route.length - car.progress < car.lot_in)
-        if (flat(car.position, player) < 450) {creep(index, dt, player, npcs, driven); return;}
+        if (flat(car.position, player) < 450 && !theirs(car.position, player, config_.car_release)) {creep(index, dt, player, npcs, driven); return;}
     if (!car.physical) {
         const float near = flat(car.position, player);
-        if (near < config_.car_radius && driven < config_.max_driven) {
+        const bool other_game = theirs(car.position, player, config_.car_release);   // (LAN: seen when its game says so)
+        if (near < config_.car_radius && driven < config_.max_driven && !other_game) {
             car.physical = true; ++driven;
             vehicles_->place(*region_, info.vehicle, car.position, car.yaw);
             car.stuck = car.reverse = car.waiting = car.yielding = 0; car.attempts = 0;
@@ -361,7 +362,7 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, characters::NpcS
             float yaw = car.yaw;
             car.position = world::roads::route_point(car.route, car.progress, &yaw);
             car.yaw = yaw;
-            if (near < 450) vehicles_->place(*region_, info.vehicle, car.position, car.yaw);
+            if (near < 450 && !other_game) vehicles_->place(*region_, info.vehicle, car.position, car.yaw);
             return;
         }
     }
@@ -558,6 +559,37 @@ void LifeSimulation::drive(int index, float dt, Vector3 player, characters::NpcS
     vehicles_->set_autopilot(info.vehicle, input);
 }
 
+bool LifeSimulation::mirror_car(int index, bool driven, characters::NpcSystem& npcs) {
+    if (!vehicles_ || index < 0 || static_cast<std::size_t>(index) >= cars_.size() || cars_[static_cast<std::size_t>(index)].lost) return false;
+    auto& car = cars_[static_cast<std::size_t>(index)];
+    const auto& info = island_.cars[static_cast<std::size_t>(index)];
+    if (!car.mirrored) {
+        car.mirrored = true;
+        if (car.physical) {vehicles_->clear_autopilot(info.vehicle); car.physical = false;}
+    }
+    // Its owner has set off there and not yet here (or has got there, and is still on the road here).
+    if (info.owner < 0) return true;
+    auto& r = island_.residents[static_cast<std::size_t>(info.owner)];
+    if (driven && !car.driving && r.alive && !r.responding && r.place >= 0 && !in_hospital(r) && !in_jail(r)) {
+        if (r.physical) {npcs.despawn_resident(r.id); r.physical = r.mirrored = false;}
+        r.trip = Trip::Driving;
+        car.driving = true;
+        route_car(r);
+        car.physical = false;
+    } else if (!driven && car.driving) {
+        car.driving = false;
+        leave_car(r, false);
+    }
+    return true;
+}
+
+void LifeSimulation::unmirror_car(int index) {
+    if (index < 0 || static_cast<std::size_t>(index) >= cars_.size() || !cars_[static_cast<std::size_t>(index)].mirrored) return;
+    auto& car = cars_[static_cast<std::size_t>(index)];
+    car.mirrored = false;
+    if (car.driving) car.progress = world::roads::route_progress(car.route, car.position, car.progress);
+}
+
 void LifeSimulation::update_traffic(float dt, Vector3 player, characters::NpcSystem& npcs) {
     if (!vehicles_ || cars_.size() != island_.cars.size()) return;
     const auto* player_car = vehicles_->driver();
@@ -579,10 +611,10 @@ void LifeSimulation::update_traffic(float dt, Vector3 player, characters::NpcSys
             car.lost = true;
             continue;
         }
-        if (!car.driving) {car.position = asset->position; car.yaw = asset->rotation_y;} // pushed about
+        if (!car.driving || car.mirrored) {car.position = asset->position; car.yaw = asset->rotation_y;} // pushed about
     }
     for (std::size_t i = 0; i < cars_.size(); ++i)
-        if (!cars_[i].lost && cars_[i].driving) drive(static_cast<int>(i), dt, player, npcs, driven);
+        if (!cars_[i].lost && cars_[i].driving && !cars_[i].mirrored) drive(static_cast<int>(i), dt, player, npcs, driven);
     for (auto& r : island_.residents) {
         if (!r.alive || r.trip != Trip::ToCar || r.car < 0) continue;
         if (cars_[static_cast<std::size_t>(r.car)].lost) {

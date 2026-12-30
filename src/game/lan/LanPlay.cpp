@@ -231,8 +231,8 @@ void LanPlay::update(float dt, characters::NpcSystem& npcs, const characters::Ch
         const float speed = std::hypot(s.velocity.x, s.velocity.z);
         const auto state = !alive ? characters::NpcState::Dead : speed > 4 ? characters::NpcState::Chase :
                            speed > .3F ? characters::NpcState::Wander : characters::NpcState::Idle;
-        // NpcSystem's yaw is the body's facing in degrees, the player's yaw turned round.
-        npcs.set_bot(body, r.shown, r.shown_yaw + 180, s.health, state);
+        // (A body and a player's look turn alike: CharacterRenderer draws both the same way.)
+        npcs.set_bot(body, r.shown, r.shown_yaw, s.health, state);
         npcs.set_bot_weapon(body, s.weapon);
         npcs.set_bot_hidden(body, driving || riding || (s.flags & net::StateDropping) != 0);
         // Their car goes where they drive it.

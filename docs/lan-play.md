@@ -125,7 +125,8 @@ unchanged. With it **on**, both sides need this version (protocol 5, or 6 with `
 **Not done yet (stages 2 to 4)**
 
 - Each game has its own traffic, residents, police and La Mafio, and a parked car nobody has driven can stand
-  somewhere else in a friend's game. Trailers, sirens and a workshop's bolt-ons on a friend's car aren't shown.
+  somewhere else in a friend's game, if `OUTLAND_LAN_PEOPLE` is switched off (it is on: `docs/lan-npcs.md`; they are the same for all).
+  Zombies are each game's own. Trailers, sirens and a workshop's bolt-ons on a friend's car aren't shown.
 - Taking a friend's parked car takes a copy: they still have theirs.
 - Friends aren't on the big map yet.
 - No giving money, no shared jobs.

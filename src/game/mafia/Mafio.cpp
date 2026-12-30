@@ -585,6 +585,7 @@ void Mafio::update(const MafioFrame& frame, ai::BattleRoyaleBots& bots, ai::BotW
     bf.player_fired = frame.player_fired;
     bf.player_weapon = frame.player_weapon;
     bf.player_in_vehicle = frame.player_in_vehicle;
+    bf.others = frame.others;
     walk_patrols(frame, bots);
     drivers.update(frame.dt, bots, cars, region, frame.player_feet, frame.player_alive, 0, world.environment.line_of_sight);
     bots.update(bf, world);

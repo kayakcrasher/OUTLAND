@@ -769,7 +769,7 @@ void EmergencyServices::update(const ServicesFrame& frame, vehicles::VehicleSyst
     }
     // Ambulances: the nearest free one to each person down in the street.
     for (const auto& actor : npcs.actors()) {
-        if (actor.resident < 0 || actor.bot >= 0 || actor.hidden) continue;
+        if (actor.resident < 0 || actor.bot >= 0 || actor.hidden || actor.mirrored) continue;   // (mirrored: another player's game sends for them)
         const bool dead = actor.state == characters::NpcState::Dead || actor.health <= 0;
         if (!dead && actor.health >= 60) continue;
         if (std::find(claimed_.begin(), claimed_.end(), actor.resident) != claimed_.end()) continue;

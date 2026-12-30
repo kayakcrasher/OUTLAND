@@ -67,7 +67,18 @@ commit hash.
   kind and one colour, so their overlaps don't show; only thin lattices and window edges shimmer. The report came from a build without
   vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
   Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
-- **Status:** open
+- **Reported again (maintainer, after a LAN game on the newest build):** "The city still flickers."
+- **Found (funny-wozniak, 2026-12-30):** the game keeps the last 64 building models it drew and loads one a frame. From many places
+  in the city more than 64 different ones are in view (4 of the first 12 views tried: 81, 71, 71, 70). Each one loaded then pushed
+  out another that was also in view, so buildings blinked in turn for as long as you looked. An old log of the Windows build shows it: the same
+  37 models loaded round and round. It had been cured for the LAN film and the menu's flight only.
+- **Fix:** `assets::ModelCache` never throws out what was drawn in the last 30 frames; a view that needs more room gets it, and gives it
+  back afterwards. A PC keeps 192. Test: `outland_model_cache_tests` (the old cache fails it). `OUTLAND_DEV_FLICKER` now also prints how many models
+  each view needs.
+- **Also:** with GRAPHICS on AUTO, a graphics card just short of 60 frames a second swung between two resolutions every two or three
+  seconds (119 changes in five minutes in the test). It now settles (16, two of them after the second minute): `RenderScale.hpp`, test
+  `outland_render_scale_tests`.
+- **Status:** fixed on `main` (2026-12-30); to be confirmed on the maintainer's PC
 
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20
@@ -627,6 +638,22 @@ commit hash.
   five different facades and roofs, windows set 22 cm into the wall, and halls to walk through. Lit up after dark.
   The flats upstairs and the shops can't be entered. Not tried on a phone.
 - **Status:** fixed on `claude/happy-mayer-l7w0db`, not on `main` yet
+
+### BUG-066 — LAN: every player sees different people, gangs and traffic
+- **Reported:** 2026-12-30 (maintainer: "LAN was a disaster... the npcs didnt match")
+- **Platform:** LAN, all. **Severity:** major
+- **What happens:** each game ran its own bodies near its player, so two friends in one street saw different people.
+- **Fix (funny-wozniak):** the nearest player's game runs each body, gang member and moving car, and the others show it where
+  that game has it. Hits, deaths, hospital and prison are shared. `docs/lan-npcs.md`, `OUTLAND_LAN_PEOPLE` (protocol 7: everybody needs
+  the same version). Test: `outland_lan_people_tests` (189 of 616 out of place before, 0 of 726 after).
+- **Status:** fixed on `main` (2026-12-30), switched on at the maintainer's word; not tried between real machines yet
+
+### BUG-065 — LAN: friends are drawn facing backwards
+- **Reported:** 2026-12-30 (maintainer: "Players were facing the wrong way")
+- **Platform:** LAN, all. **Severity:** major
+- **What happens:** `LanPlay` turned every friend's body half round (+180 degrees): they walked and aimed backwards.
+- **Fix (funny-wozniak):** the half turn is gone (`src/game/lan/LanPlay.cpp`). Test: `outland_lan_cars_tests`.
+- **Status:** fixed on `main` (2026-12-30)
 
 ### BUG-064 — Marŝtono: the road in from La Ringo is a mess; make it one road, Codex-style
 - **Reported:** 2026-12-26
