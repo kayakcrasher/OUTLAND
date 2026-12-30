@@ -329,3 +329,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Full tests of codex's new Fora Haveno docks (662b9f4, already on main) together with codex/housewright (on my branch, waiting for the maintainer's word)
 
 **Files:** assets/housewright/, housewright hooks, tests/support/InstalledWorld.hpp
+
+### 2026-12-30 19:54 UTC: result
+
+PR 53 merged (9e0f257): Housewright buildings on, BUG-071 fixed, 238/238 tests with the Fora Haveno docks. Still to try on a phone: the houses, the harbourmaster's menu, SLEEP at Domo ĉe la Maro.
