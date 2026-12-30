@@ -1000,7 +1000,7 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
 endif()
 
 # The working quay in Fora Haveno (docs/fora-docks-handoff.md).
-option(OUTLAND_FORA_DOCKS "Working waterfront and marina in Fora Haveno" OFF)
+option(OUTLAND_FORA_DOCKS "Working waterfront and marina in Fora Haveno" ON)
 if(OUTLAND_FORA_DOCKS AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     set_property(SOURCE src/world/fora_haveno/ForaHaveno.cpp src/engine/render/Renderer.cpp
                  APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FORA_DOCKS=1)
