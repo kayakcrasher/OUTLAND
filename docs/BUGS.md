@@ -153,7 +153,7 @@ commit hash.
   doesn't count as home at all.
 - **Cause:** the game only knew beds that it puts in as furniture; this house's model has its own. "At home" was the
   ground floor only.
-- **Status:** fixed with `OUTLAND_HOUSEWRIGHT` on `claude/funny-wozniak-q3e1ee`. Test: `outland_housewright_tests`.
+- **Status:** fixed on `main` (2026-12-30) with `OUTLAND_HOUSEWRIGHT`; checked by a test, the button itself not pressed in play yet. Test: `outland_housewright_tests`.
 
 ### BUG-070 — Hard landings hurt the driver and dent the car too easily
 - **Reported:** 2026-12-30
