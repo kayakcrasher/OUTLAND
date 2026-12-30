@@ -26,6 +26,48 @@ commit hash.
 
 ## Open
 
+### BUG-083 — The catch in the hold and the fish journal are lost when you quit (withdrawn)
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Status:** not a bug. `docs/fishing.md` said so, but `waterfront::Fishery` has kept both in the save since the waterfront work. The
+  document is put right.
+
+### BUG-082 — The skipper's line starts with a small letter for a player with no name
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** the campaign's words
+- **Severity:** trivial
+- **What happens:** "friend. You said that like you were choosing it."
+- **Expected:** "Friend. ..."
+- **Notes:** `campaign::address`. Test: `outland_campaign_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-081 — Message strips and talk boxes cover each other
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** the HUD
+- **Severity:** minor
+- **What happens:** At the wheel the little map covers what the warden or a partner says; a career's news is drawn under the word on what
+  was just done ("Hands up!" over the call); GOAL MET is under Ron's words; the chapter's line is under a load's or a pizza's panel; and
+  the compass drops the shooting range from the recruit's orders because it is straight below the Chief's office.
+- **Expected:** Each in its own place.
+- **Notes:** At the wheel talk boxes go up under the work in hand (`wheel_talk`); strips stack (`strip_lift`); the orders' panel says
+  DOWNSTAIRS or UPSTAIRS.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-080 — Container stacks at the town freight yards flicker
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** the world map (Espera, Porto Luma, Suda Haveno, Roka freight yards)
+- **Severity:** minor
+- **What happens:** Two rows of containers stand partly in the same place, and the colours of the two shimmer.
+- **Expected:** One row, or two clear of each other.
+- **Notes:** A row is 37.5 m long and the two at a yard are 18 to 28 m apart (`freight_yards` in `VerdaWorldKit.cpp`;
+  `container_stack_kit5` to `kit12` in `maps/verda_world.map`). The fix changes the map file, which needs the maintainer's word.
+- **Status:** open: waits for the maintainer
+
 ### BUG-079 — Long police calls run off both sides of the screen
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257

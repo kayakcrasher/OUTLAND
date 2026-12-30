@@ -1568,7 +1568,7 @@ void Renderer::run() {
     game::pizza::Delivery pizza;std::string pizza_path,pizza_saved;
     game::pizza::PizzaWorld pizza_world;game::pizza::Fleet pizza_fleet;
     game::freight::HaulWorld haul_world;
-    float job_panel_bottom=0;                           // the job in hand's panel, top right (0: none up)
+    float job_panel_bottom=0;                           // where the panels of the work in hand end, top right (0: none up)
     std::vector<game::career::TownSpot> patrol_stops;   // a police patrol's towns, on their streets
     std::vector<world::supermarkets::Store> fresa_stores;   // Freŝa's (their loading bays take the trucking loads)
     std::string trucking_path,trucking_saved;
@@ -1660,6 +1660,8 @@ void Renderer::run() {
     constexpr float walk_away_range=60;    // this far from the skipper, the player has gone their own way
     constexpr float ron_talk_range=4.5F;   // near enough to talk to Ron (USE)
     float talk_lift=0;   // this frame: how far the bottom message rows move up to clear a talk box
+    float strip_lift=0;  // ...and the news over those rows, to clear the box and the rows themselves (BUG-081)
+    float wheel_talk=0;  // this frame: where the next talk box goes at the wheel, up under the work in hand (the map is where they go on foot)
     int ron_home=-1;                 // index into homes_for_sale
     // Dario, Ron's brother, heads La Verda Mano from its Verda City bar: a recruit
     // gets a flat close by (a Main Street building near the bar; index into homes_for_sale).
@@ -15181,7 +15183,12 @@ void Renderer::run() {
         if(bus_line.running()) for(const auto& bus:bus_line.buses())
             if(!night_lit && bus.running && Vector3DistanceSqr(bus.position,camera.position)<350*350) world::sky::draw_headlights(bus.position,bus.yaw,sky,lit_ground);
         EndMode3D();
-        talk_lift=0;
+        talk_lift=0;wheel_talk=std::max(172.0F,job_panel_bottom+8);
+        // What was just done, in rows that fit the screen.
+        const auto notice_rows=[&] {
+            return ui::wrap_text(interaction_message,static_cast<float>(GetScreenWidth())*.82F,
+                                 [&](const std::string& row) {return MeasureTextEx(sign_renderer.font(),row.c_str(),18,1).x;});
+        };
 #ifdef OUTLAND_CITYFIX
         // Both world passes share depth. Restore the usual lens for menu portraits.
         rlSetClipPlanes(RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
@@ -15933,11 +15940,11 @@ void Renderer::run() {
                 if(row==1 && !career.trucker() && !trucking.hired()) continue;   // the rigs' news is truckers' business
                 if(time<=0) continue;
                 const float alpha=std::clamp(time,0.0F,1.0F);
-                ui::hud_strip(font,text,18,static_cast<float>(screen_height-(row==0 ? 312 : 348)),Fade(Color{240,214,150,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
+                ui::hud_strip(font,text,18,static_cast<float>(screen_height-(row==0 ? 312 : 348))-strip_lift,Fade(Color{240,214,150,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
             }
             if(walking_man.message_time()>0) {
                 const float alpha=std::clamp(walking_man.message_time(),0.0F,1.0F);
-                ui::hud_strip(font,walking_man.message(),18,static_cast<float>(screen_height-271),Fade(Color{255,226,160,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
+                ui::hud_strip(font,walking_man.message(),18,static_cast<float>(screen_height-271)-strip_lift,Fade(Color{255,226,160,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
             }
             // Whose turf: a few seconds on arriving, or while you stand at their door.
             const int turf=mafio.turf_at({player.position.x,player.position.y-1,player.position.z},30);
@@ -16281,6 +16288,7 @@ void Renderer::run() {
                 }
             }
             // The load in hand (top right, under the buttons), and what is happening with it.
+            float panels_end=0;   // where the last of these panels ends: the next goes under it, and so do the chapter's line and the zone's name
             if(trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None && !map_screen.is_open()) {
                 const std::string title=trucking.title()+"  ·  Verda Transporto";
                 // One line: where to now (the full brief is in the bag's QUESTS).
@@ -16320,6 +16328,7 @@ void Renderer::run() {
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{90,220,140,255});
                 for(std::size_t k=0;k<lines.size();++k)
                     DrawTextEx(font,lines[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,k+1==lines.size() ? tone : Color{220,226,206,255});
+                panels_end=y+h;
             }
             // The pizza order in hand (top right, under the load if there is one): where to, and how hot.
             if(pizza.hired() && pizza.order().stage!=game::pizza::Stage::None && !map_screen.is_open()) {
@@ -16353,17 +16362,16 @@ void Renderer::run() {
                     if(!row.empty()) rows.push_back(row);
                 }
                 const float extra=17*static_cast<float>(std::max<std::size_t>(rows.size(),1)-1),h=62+extra;
-                const bool load=trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None;
-                const float x=screen_width-w-10,y=load ? 178.0F : 88.0F;
+                const float x=screen_width-w-10,y=panels_end>0 ? panels_end+6 : 88.0F;
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.5F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),Color{214,34,30,255});
                 DrawTextEx(font,title.c_str(),{x+12,y+4},17,1,Color{255,150,40,255});
                 for(std::size_t k=0;k<rows.size();++k) DrawTextEx(font,rows[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,Color{240,232,214,255});
                 DrawTextEx(font,timer.c_str(),{x+12,y+41+extra},15,1,tone);
+                panels_end=y+h;
             }
             // The police's or the gang's job in hand, the same way: what to do, how far along, how long left (BUG-078).
             // (The whole brief for a while and at the place itself; on the road between, two lines of it.)
-            job_panel_bottom=0;
             if(career.job().kind!=game::career::JobKind::None && !map_screen.is_open() && !inventory_open && prison_until<0) {
                 const auto& job=career.job();
                 static std::string brief;static double brief_since=0;
@@ -16376,22 +16384,22 @@ void Renderer::run() {
                 if(!whole && rows.size()>2) {rows.resize(2);rows.back()+=" ...";}
                 std::string status=career.standing(match_time);
                 if(away>4) status+=(status.empty() ? "" : "  ·  ")+std::string(away<1000 ? TextFormat("%.0f m",away) : TextFormat("%.1f km",away/1000));
+                if(job.kind==game::career::JobKind::Quest && away<30)   // (the Chief's orders are given in his own building)
+                    if(const float up=job.target.y-(player.position.y-1);std::abs(up)>2.5F) status+=(status.empty() ? "" : "  ·  ")+std::string(up<0 ? "DOWNSTAIRS" : "UPSTAIRS");
                 const bool hurry=job.deadline>0 && job.deadline-match_time<45;
                 float w=std::max(MeasureTextEx(font,job.title.c_str(),17,1).x,MeasureTextEx(font,status.c_str(),15,1).x);
                 for(const auto& r:rows) w=std::max(w,MeasureTextEx(font,r.c_str(),14,1).x);
                 w+=24;
                 const float h=30+17*static_cast<float>(rows.size())+(status.empty() ? 0 : 20),x=screen_width-w-10;
-                // (Under a load's panel, or an order's, if there is one.)
-                const bool load=trucking.hired() && trucking.job().stage!=game::freight::HaulStage::None;
-                const bool order=pizza.hired() && pizza.order().stage!=game::pizza::Stage::None;
-                const float y=88+(load ? 90.0F : 0.0F)+(order ? 100.0F : 0.0F);
+                const float y=panels_end>0 ? panels_end+6 : 88.0F;   // (under a load's or an order's)
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),static_cast<int>(w),static_cast<int>(h),Fade(BLACK,.5F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y),4,static_cast<int>(h),tint);
                 DrawTextEx(font,job.title.c_str(),{x+12,y+4},17,1,tint);
                 for(std::size_t k=0;k<rows.size();++k) DrawTextEx(font,rows[k].c_str(),{x+12,y+24+17*static_cast<float>(k)},14,1,Color{232,234,226,255});
                 if(!status.empty()) DrawTextEx(font,status.c_str(),{x+12,y+26+17*static_cast<float>(rows.size())},15,1,hurry ? Color{255,120,80,255} : Color{255,214,120,255});
-                job_panel_bottom=y+h;
+                panels_end=y+h;
             }
+            job_panel_bottom=panels_end;
             if(pizza.message_time()>0) {
                 const float alpha=std::clamp(pizza.message_time(),0.0F,1.0F);
                 ui::hud_strip(font,pizza.message(),18,static_cast<float>(screen_height-420),Fade(Color{255,214,150,255},alpha),Fade(Color{70,20,10,255},.7F*alpha));
@@ -16456,8 +16464,10 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!line.empty()) lines.push_back(line);
-                // (At the wheel, up under the goal: lower down it would cover the car.)
-                const float h=static_cast<float>(lines.size())*24+20,y=std::min(static_cast<float>(screen_height)-300-h,vehicles.driver() ? 172.0F : 1e9F);
+                // (At the wheel, up under the goal: lower down it would cover the car. Clear of GOAL MET and CHAPTER COMPLETE while they're up.)
+                const float h=static_cast<float>(lines.size())*24+20,wheel_y=chapter_banner>0 ? 1e9F : std::max(goal_toast_time>0 ? 218.0F : 172.0F,wheel_talk);
+                const float y=std::min(static_cast<float>(screen_height)-300-h,vehicles.driver() ? wheel_y : 1e9F);
+                wheel_talk=y+h+8;
                 DrawRectangle(static_cast<int>(screen_width/2-max_w/2-16),static_cast<int>(y),static_cast<int>(max_w+32),static_cast<int>(h),Fade(Color{10,16,36,255},.82F*alpha));
                 DrawRectangle(static_cast<int>(screen_width/2-max_w/2-16),static_cast<int>(y),4,static_cast<int>(h),Fade(Color{212,170,60,255},alpha));
                 for(std::size_t i=0;i<lines.size();++i)
@@ -16545,7 +16555,7 @@ void Renderer::run() {
             }
             if(gang_news_time>0 && !gang_news.empty()) {
                 const float alpha=std::clamp(gang_news_time,0.0F,1.0F);
-                ui::hud_strip(font,gang_news,19,static_cast<float>(screen_height-379),Fade(Color{255,190,140,255},alpha),Fade(Color{30,10,10,255},.7F*alpha));
+                ui::hud_strip(font,gang_news,19,static_cast<float>(screen_height-379)-strip_lift,Fade(Color{255,190,140,255},alpha),Fade(Color{30,10,10,255},.7F*alpha));
             }
             if(society.open && !(island_ruled && player_gang()>=0)) {
                 const char* crown="VERDA IS SECURE";
@@ -16568,8 +16578,8 @@ void Renderer::run() {
                 const std::string line=prison_until>=0 ? TextFormat("ŜTATA MALLIBEREJO  ·  inmate No. %05d%s  ·  %d:%02d to go",career.inmate_number(),in_shu ? "  ·  SHU" : "",left/60,left%60) :
                     TextFormat("IN CUSTODY: %d  ·  drive them to the state prison in a police car",career.custody());
                 const float lw=MeasureTextEx(font,line.c_str(),18,1).x;
-                DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-292,static_cast<int>(lw+24),28,Fade(BLACK,.6F));
-                DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-287)},18,1,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255});
+                DrawRectangle(static_cast<int>(screen_width/2-lw/2-12),screen_height-292-static_cast<int>(strip_lift),static_cast<int>(lw+24),28,Fade(BLACK,.6F));
+                DrawTextEx(font,line.c_str(),{screen_width/2-lw/2,static_cast<float>(screen_height-287-static_cast<int>(strip_lift))},18,1,prison_until>=0 ? Color{230,180,90,255} : Color{150,190,255,255});
                 if(prison_until>=0 && !in_shu) {   // the prison's day: where everyone is now; your cigarettes and contraband
                     std::string when=std::string("NOW: ")+game::law::phase_name(prison_yard.phase())+TextFormat("  ·  %d cigarettes",career.state().cigarettes);
                     if(contraband.shank>0) when+="  ·  SHANK";
@@ -16593,8 +16603,10 @@ void Renderer::run() {
                     word.clear();
                 }
                 if(!row.empty()) rows.push_back(row);
-                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=screen_height-140-h;   // low, like subtitles: not over the speaker
-                    talk_lift=std::max(talk_lift,h);   // the message rows go up above it
+                const bool wheel=vehicles.driver()!=nullptr;
+                const float h=58+22*static_cast<float>(rows.size()),x=screen_width/2-max_w/2,y=wheel ? wheel_talk : screen_height-140-h;   // low, like subtitles: not over the speaker
+                if(wheel) wheel_talk=y+h+8;
+                else talk_lift=std::max(talk_lift,h);   // the message rows go up above it
                 DrawRectangleRounded({x,y,max_w,h},.08F,8,Fade(Color{10,14,20,255},.84F));
                 DrawRectangle(static_cast<int>(x),static_cast<int>(y+8),4,static_cast<int>(h-16),accent);
                 DrawTextEx(font,speaker.c_str(),{x+18,y+10},18,1,accent);
@@ -16747,16 +16759,19 @@ void Renderer::run() {
                     }
                 }
             }
-            float career_rows=0;   // how far a long one reaches up: the news goes above it
+            // (The word on what was just done sits on this same line: the job's goes above it, and the news above that.)
+            const float notice=interaction_remaining>0 ? 8+22*static_cast<float>(notice_rows().size()) : 0;
+            float career_rows=0;   // how far a long one reaches up
             if(career.message_time()>0) {
                 const float alpha=std::clamp(career.message_time(),0.0F,1.0F);
                 const Color tint=career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255};
-                career_rows=ui::hud_strip(font,career.message(),19,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201),Fade(tint,alpha),Fade(BLACK,.6F*alpha));
+                career_rows=ui::hud_strip(font,career.message(),19,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)-notice,Fade(tint,alpha),Fade(BLACK,.6F*alpha));
             }
             if(mafio.message_time()>0 && (!mafio.message_news() || underworld())) {
                 const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
-                ui::hud_strip(font,mafio.message(),18,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)-career_rows,Fade(Color{255,215,170,255},alpha),Fade(Color{60,10,10,255},.65F*alpha));
+                ui::hud_strip(font,mafio.message(),18,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)-notice-career_rows,Fade(Color{255,215,170,255},alpha),Fade(Color{60,10,10,255},.65F*alpha));
             }
+            strip_lift=talk_lift+career_rows+(career.message_time()>0 || mafio.message_time()>0 ? notice : 0.0F);
             if(at_table) {
                 const char* line="E / USE: PLAY POKER WITH LA VERDA MANO (buy-in up to 300 kr)";
                 DrawRectangle(screen_width/2-MeasureText(line,18)/2-10,screen_height-static_cast<int>(talk_lift)-176,MeasureText(line,18)+20,30,Fade(BLACK,.5F));
@@ -16785,20 +16800,7 @@ void Renderer::run() {
 #endif
         if (interaction_remaining > 0) {
             // Word-wrapped to most of the screen's width, the last line where a single one sits.
-            std::vector<std::string> lines;
-            std::string current;
-            const int room=static_cast<int>(screen_width*.82F);
-            std::size_t at=0;
-            while(at<interaction_message.size()) {
-                std::size_t end=interaction_message.find(' ',at);
-                if(end==std::string::npos) end=interaction_message.size();
-                const std::string word=interaction_message.substr(at,end-at);
-                const std::string tried=current.empty() ? word : current+" "+word;
-                if(!current.empty() && MeasureTextEx(sign_renderer.font(),tried.c_str(),18,1).x>room) {lines.push_back(current);current=word;}
-                else current=tried;
-                at=end+1;
-            }
-            if(!current.empty()) lines.push_back(current);
+            const auto lines=notice_rows();
             const int top=screen_height-static_cast<int>(talk_lift)-205-static_cast<int>(lines.size()-1)*22;
             for(std::size_t i=0;i<lines.size();++i) {
                 // On a dark band: white words vanished against a white wall or the sky.
@@ -17401,7 +17403,9 @@ void Renderer::run() {
                     map_screen.clear_pin();interaction_message="Waypoint reached";interaction_remaining=2.5F;
                 } else compass_marks.push_back({*pin,Glyph::Waypoint,Color{255,110,210,255},"WAYPOINT",true});
             }
-            if(career.job().kind!=game::career::JobKind::None && flat(career.job().target)>14)
+            // (The range is under the Chief's office: the mark stays while it's on another floor.)
+            if(career.job().kind!=game::career::JobKind::None && (flat(career.job().target)>14 ||
+               (career.job().kind==game::career::JobKind::Quest && std::abs(career.job().target.y-(me.y-1))>2.5F)))
                 compass_marks.push_back({career.job().target,Glyph::Objective,career.on_duty() ? Color{90,150,255,255} : Color{255,196,70,255},career.job().title,true});
 #ifdef OUTLAND_CASEBOOK
             if(career.job().kind==game::career::JobKind::Payroll && career.job().done==2 &&

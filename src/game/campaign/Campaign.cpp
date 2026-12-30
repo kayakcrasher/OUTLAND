@@ -160,8 +160,16 @@ SlotInfo describe(int slot, const std::string& campaign_text, bool any_save) {
 
 // ---------------------------------------------------------------------------------- the story
 std::string address(std::string text, const std::string& name) {
-    const std::string mark = "{name}", with = name.empty() ? "friend" : name;
-    for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark, at + with.size())) text.replace(at, mark.size(), with);
+    const std::string mark = "{name}";
+    std::string with = name.empty() ? "friend" : name;
+    for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark, at + with.size())) {
+        // ("friend" is a capital at the start of a sentence: the line's, or after a stop.)
+        if (name.empty()) {
+            const auto before = at > 0 ? text.find_last_not_of(" \"", at - 1) : std::string::npos;
+            with[0] = before == std::string::npos || text[before] == '.' || text[before] == '!' || text[before] == '?' ? 'F' : 'f';
+        }
+        text.replace(at, mark.size(), with);
+    }
     return text;
 }
 

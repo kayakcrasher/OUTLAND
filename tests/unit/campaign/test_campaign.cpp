@@ -196,6 +196,11 @@ int main() {
               !back.kicked_out && std::abs(back.ultimatum_left - 640) < 1, "Ron's memory is saved");
     }
 
+    // A line with the player's name in it; "friend" for none, a capital where a sentence starts (BUG-082).
+    check(address("{name}. You said that. Good, {name}.", "Vera") == "Vera. You said that. Good, Vera.", "by name");
+    check(address("{name}. You said that. {name}? Good, {name}.", "") == "Friend. You said that. Friend? Good, friend.", "with none");
+    check(address("Ron (phone): \"Come home, {name}.\"", "") == "Ron (phone): \"Come home, friend.\"", "inside a line");
+
     if (failures) { std::cerr << failures << " failures\n"; return 1; }
     std::cout << "campaign ok\n";
     return 0;

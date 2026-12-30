@@ -115,8 +115,9 @@ Orbremo "gold bream", Diablofiŝo "devil fish", Sunfiŝo "sun fish". The player 
 | Glavfiŝo | swordfish | deep sea (more at night) | 25–250 kg | 380 kr |
 | Sunfiŝo | ocean sunfish | deep sea, rare | 80–900 kg | 250 kr |
 
-A fish sells for the same whatever its weight (the trophy is for bragging). Big fish take one
-slot in the bag each, like any item.
+A fish out of a hold sells by its weight: 75% of the market's price for the smallest of its kind, 150% for
+the biggest (`waterfront::price`). Big fish take one slot in the bag each, like any item. The journal and the
+holds of your own boats are kept in the save.
 
 Omaro (lobster) comes later, from pots, with the boats.
 
@@ -172,11 +173,9 @@ to 06:00.
   on the harbour row is the Chandlery. The offers are in `assets/verda/economy/offers.tsv`.
 
 ## Not yet
-- The journal is kept for the session only; it isn't saved.
 - No touch-specific controls are needed: FIRE and USE are already on the touch HUD.
 - Fish don't show in the water. The float and the fight carry it.
 - Big fish hang from the rod tip when landed, the same as small ones (no gaff or hauling aboard).
-- A fish's price doesn't depend on its weight.
+- A fish sold from the bag has no weight, so it goes for the base price.
 - No coast guard, fishing licence or catch limits yet.
-- The holds are kept for the session only. A boat's hold is lost when you quit, or when you store
-  the boat in a marina's shed. Sell the catch first.
+- The hold of a boat that is neither yours nor the company's is kept for the session only: land it before you quit.
