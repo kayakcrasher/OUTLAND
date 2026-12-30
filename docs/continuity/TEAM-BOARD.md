@@ -52,9 +52,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-071
+Next free: BUG-072
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-071: Domo ĉe la Maro: USE by the bed doesn't sleep (funny-wozniak, 2026-12-30 18:31 UTC)
 - BUG-070: Hard landings hurt the driver and dent the car too easily; only direct collisions should hurt the player (nifty-bell, 2026-12-30 18:23 UTC)
 - BUG-069: Cars catch air over the smallest bump (keep the hill jumps) (nifty-bell, 2026-12-30 17:02 UTC)
 - BUG-068: The yellow goal banner and its tip stay on screen the whole drive, over the road (nifty-bell, 2026-12-30 16:38 UTC)
@@ -74,7 +75,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-054: Windows: Verda City (Verda Urbo) flickers - depth fighting persists on the Windows build despite OUTLAND_CITYFIX (tested on Android only) (funny-mendel, 2026-12-26 04:48 UTC)
 - BUG-053: Verda Transporto depot (Verda City industrial quarter): bare grass between the yard road, the depot apron, the truck park and the diesel island; needs the yard paved (funny-mendel, 2026-12-26 04:47 UTC)
 - BUG-052: Ball games: fans' cars park in the streets and pile up in the road instead of using the ballpark's car park (Roka); parks with no lot close by need one (funny-mendel, 2026-12-26 04:44 UTC)
-- BUG-051: Roka industrial streets: a strip of bare grass between the 2.5 m pavement and the buildings / parking lot edge (funny-mendel, 2026-12-26 04:41 UTC)
 
 ## Who is on what
 
