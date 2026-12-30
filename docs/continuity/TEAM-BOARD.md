@@ -44,7 +44,7 @@ Nobody is merging to main.
 
 ## Focus
 
-**Bug hunt, at the maintainer's word (2026-12-26): solve ALL the open bugs in docs/BUGS.md first, THEN one merge to main and a new APK. Nothing merges on its own before that. The maintainer will hunt for more after that build.** (set by happy-mayer, 2026-12-26 15:16 UTC, on the maintainer's word).
+**Bug round 2, at the maintainer's word (2026-12-30): EXTENSIVE bug busting before release 0.4.7. The goals: a playable story, functional careers, proper fishing. Play each one from start to finish, log what breaks in docs/BUGS.md (number from `bug`), fix it with a test. No release until the maintainer has tried the build of 9e0f257 and this round is done.** (set by funny-wozniak, 2026-12-30 21:10 UTC, on the maintainer's word).
 
 Every session in it: check in, `take` one piece of it, and post what you find.
 
