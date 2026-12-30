@@ -81,7 +81,7 @@ A job comes a few seconds after joining, then 12 s after each one ends. From Sol
 |---|---|---|---|
 | **HIT** | Take out 2–3 of a rival crew (one of the closest) | 320 | 6 |
 | **DRIVE-BY** | Hit 2 of a rival crew **from a car** | 450 | 9 |
-| **ROB THE RIG** | Hijack the supply or cattle rig (`game::freight`) and drive it to your crew's hideout (15 min) | 900 | 12 |
+| **ROB THE RIG** | Hijack a supply or cattle rig, or a pickup towing a boat (`game::freight`): stand in the road ahead and it pulls up, and it waits while you are at its door. Drive it to your crew's hideout (15 min) | 900 | 12 |
 
 - **Jobs that can't be finished are never offered or left hanging:**
   - TAKE TURF never targets a town the Policio has cleared, and gives 30 minutes.

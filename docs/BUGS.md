@@ -31,6 +31,41 @@ commit hash.
 - **Status:** not a bug. `docs/fishing.md` said so, but `waterfront::Fishery` has kept both in the save since the waterfront work. The
   document is put right.
 
+### BUG-093 — ROB THE RIG: the rig drives through you as you reach its door
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers, freight
+- **Severity:** major
+- **What happens:** A rig stops for someone in the road ahead, but only from 4.5 m out: walk up to the cab and it sets off again, through you. Nothing in the
+  job says how to stop it, and a pickup towing a boat is called "the supply rig".
+- **Expected:** Stop it, open the door, drive off.
+- **Notes:** It waits with the player at its bumper or cab. The job says to stand in the road, and names the pickup. Test: `outland_ranch_tests` (freight part).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-092 — The endgame's announcements run into the talk box and vanish against pale walls
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** HUD, the landing
+- **Severity:** minor
+- **What happens:** "RUSSIAN TROOPS HAVE COME ASHORE" lies on the phone call's box, and "RUSSIAN TROOPS HOLD 5 OF 5 TOWNS" can't be read against a white house.
+- **Expected:** Both readable.
+- **Notes:** The news stands clear above the talk box; the line at the top has a dark strip behind it.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-091 — A tag sprayed near a corner hangs in the air past the wall
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** gangs, TAG UP
+- **Severity:** minor
+- **What happens:** The tag is 1.9 m wide and centred where you aim, so by a corner a third of it floats beside the house.
+- **Expected:** All of it on the wall.
+- **Notes:** `mafia::fit_tag` slides it along the wall. Test: `outland_territory_tests`. (Tags and the prison photo drawn as black squares are only this
+  repo's Linux raylib at `-O3`; at `-O2` they are right, and the Windows build doesn't have it.)
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
 ### BUG-090 — A store robbery's till can be emptied twice, and its words overlap
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257

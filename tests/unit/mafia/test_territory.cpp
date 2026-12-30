@@ -1,5 +1,6 @@
 // Territory: towns start with their county's gang; kills, tags and raids wear a hold down and
 // the town flips; own tags and contraband shore it up; families ally, pay or fight; the island.
+#include "outland/game/mafia/TagFit.hpp"
 #include "outland/game/mafia/Territory.hpp"
 #include <cmath>
 #include <iostream>
@@ -132,6 +133,18 @@ int main() {
         p.take_island(0);
         check(p.rules_island(0) && p.cleared() == 0 && p.balance(0).crime == 1 && p.balance(0).law == 0, "the gang takes Verda");
         check(!p.take_flips().empty(), "the towns that changed hands are told");
+    }
+    // A tag beside a corner or under the eaves slides along till it has wall behind it (BUG-091).
+    {
+        const auto house = [](Vector3 p) { return p.x >= 0 && p.x <= 6 && p.y >= 0 && p.y <= 2.6F; };   // facing +z
+        const auto fit = [&](Vector3 at) { return fit_tag(at, {0, 0, 1}, 1.9F, .95F, house); };
+        const auto whole = [&](Vector3 p) { return p.x >= .94F && p.x <= 5.06F && p.y >= .47F && p.y <= 2.13F; };
+        for (const Vector3 at : {Vector3{.1F, 1.5F, 0}, {5.9F, 1.5F, 0}, {3, 2.5F, 0}, {.3F, 2.4F, 0}, {5.7F, .1F, 0}})
+            check(whole(fit(at)), "the whole tag is on the wall");
+        const auto middle = fit({3, 1.5F, 0});
+        check(middle.x == 3 && middle.y == 1.5F, "one that fits stays put");
+        const auto post = fit_tag({3, 1.5F, 0}, {0, 0, 1}, 1.9F, .95F, [](Vector3 p) { return p.x > 2.8F && p.x < 3.2F; });
+        check(post.x == 3 && post.y == 1.5F, "too narrow: where it was sprayed");
     }
     if (failures) return 1;
     std::cout << "[PASS] Territory: holds, kills, tags, flips, families, raids, the island\n";

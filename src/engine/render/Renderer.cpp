@@ -120,6 +120,7 @@
 #include "outland/game/mafia/Territory.hpp"
 #include "outland/game/mafia/Endgame.hpp"
 #include "outland/game/mafia/GangLogos.hpp"
+#include "outland/game/mafia/TagFit.hpp"
 #include "outland/game/career/PatrolStops.hpp"
 #include "outland/game/career/Career.hpp"
 #include "outland/game/career/Backup.hpp"
@@ -10564,6 +10565,11 @@ void Renderer::run() {
                 interaction_message="Face a wall to tag it";
             else {
                 const Vector3 face=Vector3DotProduct(wall.normal,Vector3Subtract(player.position,wall.position))<0 ? Vector3Negate(wall.normal) : wall.normal;
+                // (Beside a corner: along the wall till all of it has wall behind it.)
+                wall.position=game::mafia::fit_tag(wall.position,face,game::mafia::GangLogos::wall_width,game::mafia::GangLogos::wall_height,[&](Vector3 p) {
+                    const auto behind=combat_world.trace_segment(Vector3Add(p,Vector3Scale(face,.5F)),Vector3Subtract(p,Vector3Scale(face,.25F)),false,false,false);
+                    return behind.kind==game::combat::HitKind::Building || behind.kind==game::combat::HitKind::Structure;
+                });
                 const int turf=territory.tag(wall.position,face,gang);
                 loot_session.edit_inventory().remove("spray_paint",1);loot_session.changed();
                 sound_bus.emit(game::sound::SoundKind::Footstep,wall.position,12,0,match_time);
@@ -11814,7 +11820,7 @@ void Renderer::run() {
                     }
                     for(const auto& rig:freight.rigs()) {
                         const int v=vehicles.find(rig.vehicle);
-                        if(v>=0) work.rigs.push_back({rig.vehicle,vehicles.vehicles()[static_cast<std::size_t>(v)].position,rig.cattle ? "cattle rig" : "supply rig"});
+                        if(v>=0) work.rigs.push_back({rig.vehicle,vehicles.vehicles()[static_cast<std::size_t>(v)].position,rig.cattle ? "cattle rig" : rig.hauler ? "pickup towing a boat" : "supply rig"});
                     }
                     for(const auto& war:mafio.wars()) {
                         if(war.until<match_time || war.target<0) continue;
@@ -16473,6 +16479,7 @@ void Renderer::run() {
                     DrawTextEx(font,status.c_str(),{screen_width/2-w/2,125},size,1,tone);
                 }
             }
+            float news_low=1e9F;   // the lowest the news can stand, over a talk box (BUG-092)
             if(chief_line_time>0 && !chief_line.empty()) {
                 // A dialogue box, wrapped to two or three lines.
                 const float alpha=std::clamp(chief_line_time,0.0F,1.0F);
@@ -16491,6 +16498,7 @@ void Renderer::run() {
                 const float h=static_cast<float>(lines.size())*24+20,wheel_y=chapter_banner>0 ? 1e9F : std::max(goal_toast_time>0 ? 218.0F : 172.0F,wheel_talk);
                 const float y=std::min(static_cast<float>(screen_height)-300-h,vehicles.driver() ? wheel_y : 1e9F);
                 wheel_talk=y+h+8;
+                if(!vehicles.driver()) news_low=y-33;
                 DrawRectangle(static_cast<int>(screen_width/2-max_w/2-16),static_cast<int>(y),static_cast<int>(max_w+32),static_cast<int>(h),Fade(Color{10,16,36,255},.82F*alpha));
                 DrawRectangle(static_cast<int>(screen_width/2-max_w/2-16),static_cast<int>(y),4,static_cast<int>(h),Fade(Color{212,170,60,255},alpha));
                 for(std::size_t i=0;i<lines.size();++i)
@@ -16578,11 +16586,12 @@ void Renderer::run() {
             }
             if(gang_news_time>0 && !gang_news.empty()) {
                 const float alpha=std::clamp(gang_news_time,0.0F,1.0F);
-                ui::hud_strip(font,gang_news,19,static_cast<float>(screen_height-379)-strip_lift,Fade(Color{255,190,140,255},alpha),Fade(Color{30,10,10,255},.7F*alpha));
+                ui::hud_strip(font,gang_news,19,std::min(static_cast<float>(screen_height-379)-strip_lift,news_low),Fade(Color{255,190,140,255},alpha),Fade(Color{30,10,10,255},.7F*alpha));
             }
             if(society.open && !(island_ruled && player_gang()>=0)) {
                 const char* crown="VERDA IS SECURE";
                 const float cw=MeasureTextEx(font,crown,18,1).x;
+                DrawRectangleRec({screen_width/2-cw/2-12,119,cw+24,28},Fade(BLACK,.55F));   // (it was lost against a pale wall or the sky)
                 DrawTextEx(font,crown,{screen_width/2-cw/2,124},18,1,Color{150,200,255,255});
             } else if((island_ruled && player_gang()>=0) || endgame.phase()==game::mafia::EndPhase::Occupied || endgame.phase()==game::mafia::EndPhase::Free) {
                 using game::mafia::EndPhase;
@@ -16592,6 +16601,7 @@ void Renderer::run() {
                     phase==EndPhase::Occupied ? TextFormat("RUSSIAN TROOPS HOLD %d OF %d TOWNS",endgame.garrisons_left(),static_cast<int>(endgame.garrisons().size())) :
                     phase==EndPhase::Free ? (gang.empty() ? std::string("VERDA IS FREE") : gang+" RULE A FREE VERDA") : gang+" RULE VERDA";
                 const float cw=MeasureTextEx(font,crown.c_str(),18,1).x;
+                DrawRectangleRec({screen_width/2-cw/2-12,119,cw+24,28},Fade(BLACK,.55F));   // (it was lost against a pale wall or the sky)
                 DrawTextEx(font,crown.c_str(),{screen_width/2-cw/2,124},18,1,phase==EndPhase::Occupied ? Color{240,110,90,255} : Color{240,200,90,255});
             }
             // (The career - side, rank, respect, the job in hand - is in the bag's QUESTS.)

@@ -339,6 +339,13 @@ void Freight::update(float dt, world::VerdaRegion& region, vehicles::VehicleSyst
             if (ahead > 4.5F && ahead < reach && lateral < width) nearest = std::min(nearest, ahead);
         };
         look(player, 2.0F);
+        // Nor does it start up again, or roll on through, with the player at its bumper or its cab door (BUG-093).
+        {
+            const float x = player.x - rig.position.x, z = player.z - rig.position.z;
+            const float ahead = x * forward.x + z * forward.z, lateral = std::abs(x * forward.z - z * forward.x);
+            if (std::abs(player.y - asset->position.y) < 3 && ahead <= 4.5F &&
+                (rig.speed < 1 ? ahead > -3 && lateral < 2.8F : ahead > .5F && lateral < 1.8F)) nearest = 0;
+        }
         if (npcs) for (const auto& actor : npcs->actors())
             if (actor.active && actor.state != characters::NpcState::Dead && !actor.hidden) look(actor.position, 2.0F);
         // Cars: a car parked at the kerb may stand a hand's width into the lane - the rig squeezes

@@ -278,6 +278,35 @@ int main() {
     std::cout << "trailers seen on a bridge deck: " << on_deck << '\n';
     for (const auto& t : freight.trailers()) check(std::isfinite(t.centre.x) && std::isfinite(t.yaw), "trailer pose");
 
+    // ROB THE RIG (BUG-093): it pulls up for somebody in the road, and waits while they walk up and open the door.
+    if (supply) {
+        const Vector3 far{5000, 0, 5000};
+        const auto go = [&](Vector3 at, float seconds) {
+            for (float t = 0; t < seconds; t += .1F) freight.update(.1F, region, cars, at, nullptr, &ranches);
+        };
+        for (int i = 0; i < 6000 && !(supply->speed > 7 && supply->running); ++i) go(far, .1F);
+        check(supply->speed > 7, "the rig is on its way");
+        Vector3 at = world::roads::route_point(supply->loop, std::fmod(supply->progress + 32, supply->loop.length));
+        const auto ground = [&] { return cars.asset(region, supply->vehicle)->position.y; };   // (a rig's own position has no height)
+        at.y = ground();
+        go(at, 15);
+        check(supply->speed < .1F, "it pulls up for the player in the road");
+        const float held = supply->progress, a = supply->yaw * DEG2RAD;
+        const auto beside = [&](float ahead, float side) {
+            return Vector3{supply->position.x + std::sin(a) * ahead + std::cos(a) * side, ground(),
+                           supply->position.z + std::cos(a) * ahead - std::sin(a) * side};
+        };
+        for (float ahead = 8; ahead > 3.4F; ahead -= .4F) go(beside(ahead, 0), .2F);
+        for (float side = 0; side < 2.2F; side += .2F) go(beside(3.6F, side), .2F);
+        go(beside(1, 2.2F), 10);
+        check(std::abs(supply->progress - held) < .5F, "it waits while the player is at its cab");
+        const int found = cars.nearest(region, beside(1, 2.2F), 3);
+        check(found >= 0 && cars.vehicles()[static_cast<std::size_t>(found)].id == supply->vehicle,
+              "and its door opens (" + (found < 0 ? std::string("nothing") : cars.vehicles()[static_cast<std::size_t>(found)].id) + ")");
+        go(far, 12);
+        check(supply->speed > 2, "nobody there: on its way again");
+    }
+
     // Dropping a trailer and hitching it again: it stays where it was dropped; the tractor has to
     // back its fifth wheel under the trailer's nose.
     {

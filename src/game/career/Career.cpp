@@ -726,7 +726,7 @@ void Career::offer(const CareerFrame& frame) {
             job.kind = JobKind::RobRig;
             job.vehicle = rig.vehicle;
             job.target = rig.position;
-            job.detail = "Hijack the " + rig.name + " and drive it to your crew's hideout";
+            job.detail = "Hijack the " + rig.name + ": stand in the road ahead and it pulls up. Then drive it to your crew's hideout";
             job.needed = 1; job.pay = 900; job.respect = 12; job.deadline = frame.now + 900;
         } else if (const auto* crew = pick_crew(true)) {
             const bool drive_by = roll < .8F;
