@@ -333,6 +333,8 @@ int main() {
         double now = 0;
         check(wait_for(c, JobKind::Patrol, now), "a patrol call");
         auto f = world(now);
+        check(c.standing(now) == "0 / 3 TOWNS  \u00b7  15:00", "the panel: how far along, and how long left (BUG-078)");
+        check(c.standing(now + 895) == "0 / 3 TOWNS  \u00b7  0:05", "the clock runs");
         for (int stop = 0; stop < 3; ++stop) {
             f.player = c.job().target;
             f.driving = "some_other_car";
@@ -622,6 +624,7 @@ int main() {
         check(g.job().kind == JobKind::Siege && g.job().target.x == 5, "THE SIEGE ordered");
         f.now = 1e6; g.update(f);
         check(g.job().kind == JobKind::Siege, "no deadline on orders");
+        check(g.standing(f.now).empty(), "nor a clock on the panel");
         g.died();
         check(g.job().kind == JobKind::Siege, "the orders stand when you go down");
         g.orders(JobKind::Siege, {9, 0, 9}, "Take the parliament");

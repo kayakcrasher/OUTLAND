@@ -123,6 +123,7 @@ struct Job {
     bool routine{false};           // a routine call (counts toward the Gang Task Force)
     double held_since{-1};         // STRIKE: when the gate was last seen held (-1: not held now)
     float held{0};                 // ...and for how long in all (the clock stops while it's open)
+    float hold_for{0};             // Payroll: seconds this step is to be held (0: none, or not there yet)
 #ifdef OUTLAND_CASEBOOK
     Vector3 watch_anchor{};
 #endif
@@ -351,6 +352,9 @@ public:
 
     [[nodiscard]] const CareerState& state() const { return state_; }
     [[nodiscard]] const Job& job() const { return job_; }
+    // Where the job in hand stands, for the panel on the screen: how many of how many, and the time
+    // left ("1 / 3 DOWN  ·  4:12"). Empty with nothing to count and no hurry. (BUG-078.)
+    [[nodiscard]] std::string standing(double now) const;
     [[nodiscard]] bool on_duty() const { return state_.side == Side::Police; }
     [[nodiscard]] bool in_gang(int gang) const { return state_.side == Side::Gang && state_.gang == gang; }
     [[nodiscard]] int rank() const { return rank_of(state_.respect); }

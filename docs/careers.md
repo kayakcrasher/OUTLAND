@@ -94,6 +94,9 @@ A job comes a few seconds after joining, then 12 s after each one ends. A column
 easy 43 km/h, and 150 s for the work (`Career::drive_time`); the same again for the next leg (the way home with a
 rig or a load, the next town of a patrol).
 
+**On the screen.** The job in hand has a panel, top right: what to do, how far along (`Career::standing`: "1 / 3 DOWN"),
+the time left and the distance. The whole brief shows for 12 s and again within 60 m of the place; two lines of it between.
+
 ## The police questline
 
 Every recruit, at any station, starts a Kadeto **in training**. There are no calls until they graduate. The panel shows ORDERS and a light column marks the next place to go.
@@ -318,6 +321,7 @@ The career is saved beside the Explore loot profile (`<profile>.career`): side, 
 - `OUTLAND_DEV_CAREER=gang:N`, `police` or `trucker` starts the session in a gang, on the force or in the brotherhood.
 - `OUTLAND_DEV_SECURE=1` opens the Green Hand's cultural society at once.
 - `OUTLAND_DEV_STRIKE=1` (with `OUTLAND_DEV_CAREER=trucker`) has Ivo call a strike at once.
+- `OUTLAND_DEV_WARP=1`: F9 puts you, or the vehicle you drive, just short of the job's marker, F10 right on it.
 - Dev builds log every crew door and police station.
 - `outland_training_camp_tests`: a drill starts from the line, targets take real traces and head shots, leaving the line stops it, retries, movers and graduation.
 - `outland_career_tests` covers:

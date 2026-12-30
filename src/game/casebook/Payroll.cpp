@@ -102,7 +102,7 @@ void set_step(Job& job, const CareerState& s, const CareerFrame& f) {
     if (s.side == Side::Gang && !s.gang_file.completed && !job.done)
         job.detail = std::string(motive(s.gang)) + " Find the seal at Porto Luma yard on foot, 4s.";
     job.held_since = -1;
-    job.held = 0;
+    job.held = job.hold_for = 0;
 }
 }
 
@@ -152,7 +152,7 @@ Result advance(const CareerState& s, Job& j, const CareerFrame& f) {
     if (beat.action == Decide && j.taken != choice) j.held_since = -1;
     if (!f.alive || !present || (foot ? !f.driving.empty() : !vehicle)) {
         j.held_since = -1;
-        j.held = 0;
+        j.held = j.hold_for = 0;
         j.taken = choice;
         return Result::Waiting;
     }
@@ -163,6 +163,7 @@ Result advance(const CareerState& s, Job& j, const CareerFrame& f) {
     }
     j.held = static_cast<float>(f.now - j.held_since);
     const float seconds = beat.action == Drive ? 0 : beat.action == Watch ? 8 : 4;
+    j.hold_for = seconds;
     if (j.held < seconds) return Result::Waiting;
     if (++j.done == j.needed) return Result::Completed;
     set_step(j, s, f);

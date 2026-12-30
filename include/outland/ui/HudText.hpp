@@ -11,6 +11,8 @@
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace outland::ui {
 
@@ -75,6 +77,40 @@ inline int hud_measure_text(const char* text, int size) {
 inline Vector2 hud_measure_text_ex(Font font, const char* text, float size, float spacing) {
     return default_font(font) && needs_x_system(text) ? ::MeasureTextEx(font, x_system(text).c_str(), size, spacing)
                                                       : ::MeasureTextEx(font, text, size, spacing);
+}
+
+// The text broken at its spaces into rows no wider than `most`; `width(row)` measures one. A single
+// word wider than that has a row to itself.
+template <class Width>
+std::vector<std::string> wrap_text(std::string_view text, float most, Width&& width) {
+    std::vector<std::string> rows;
+    std::string row, word;
+    for (std::size_t i = 0; i <= text.size(); ++i) {
+        const char c = i < text.size() ? text[i] : ' ';
+        if (c != ' ') { word += c; continue; }
+        if (word.empty()) continue;
+        const std::string trial = row.empty() ? word : row + " " + word;
+        if (!row.empty() && width(trial) > most) { rows.push_back(std::move(row)); row = word; }
+        else row = trial;
+        word.clear();
+    }
+    if (!row.empty()) rows.push_back(std::move(row));
+    return rows;
+}
+
+// A message across the middle of the screen, on a dark strip, with its last row at `y`: it grows upward,
+// and never past the sides of the screen (BUG-079). Returns how much higher than one row it stands.
+inline float hud_strip(Font font, const std::string& text, float size, float y, Color ink, Color back) {
+    const float screen = static_cast<float>(GetScreenWidth()), step = size + 4;
+    const auto width = [&](const std::string& s) { return hud_measure_text_ex(font, s.c_str(), size, 1).x; };
+    float widest = width(text);
+    const auto rows = widest > screen * .8F ? wrap_text(text, screen * .8F, width) : std::vector<std::string>{text};
+    if (rows.size() > 1) { widest = 0; for (const auto& r : rows) widest = widest > width(r) ? widest : width(r); }
+    const float lift = step * static_cast<float>(rows.empty() ? 0 : rows.size() - 1);
+    ::DrawRectangleRec({screen / 2 - widest / 2 - 13, y - lift - 5, widest + 26, size + 11 + lift}, back);
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        hud_draw_text_ex(font, rows[i].c_str(), {screen / 2 - width(rows[i]) / 2, y - lift + step * static_cast<float>(i)}, size, 1, ink);
+    return lift;
 }
 
 }  // namespace outland::ui

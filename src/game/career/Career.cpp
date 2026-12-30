@@ -848,6 +848,31 @@ bool Career::call_strike(double now, std::string& why) {
     return true;
 }
 
+std::string Career::standing(double now) const {
+    std::string out;
+    const auto of = [&](const char* what) { return std::to_string(std::min(job_.done, job_.needed)) + " / " + std::to_string(job_.needed) + " " + what; };
+    switch (job_.kind) {
+        case JobKind::None: return out;
+        case JobKind::KillRivals: case JobKind::DriveBy: case JobKind::Raid: case JobKind::BreakUpWar: case JobKind::CleanUp: out = of("DOWN"); break;
+        case JobKind::Patrol: out = of("TOWNS"); break;
+        case JobKind::TagUp: out = of("TAGS"); break;
+        case JobKind::Strike: out = of("s HELD"); break;
+#ifdef OUTLAND_CASEBOOK
+        case JobKind::Payroll:
+            out = job_.hold_for > 0 ? std::to_string(static_cast<int>(std::min(job_.held, job_.hold_for))) + " / " + std::to_string(static_cast<int>(job_.hold_for)) + " s"
+                                    : "STEP " + std::to_string(std::min(job_.done + 1, job_.needed)) + " / " + std::to_string(job_.needed);
+            break;
+#endif
+        default: break;
+    }
+    // (Standing orders have no limit.)
+    if (const double left = job_.deadline - now; job_.deadline > 0 && left < 36000) {
+        const int s = std::max(0, static_cast<int>(std::ceil(left)));
+        out += (out.empty() ? "" : "  ·  ") + std::to_string(s / 60) + (s % 60 < 10 ? ":0" : ":") + std::to_string(s % 60);
+    }
+    return out;
+}
+
 double Career::drive_time(float distance) { return drive_slack + distance * drive_winding / drive_speed; }
 
 void Career::more_time(const CareerFrame& frame) {

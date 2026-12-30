@@ -26,6 +26,30 @@ commit hash.
 
 ## Open
 
+### BUG-079 — Long police calls run off both sides of the screen
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** the HUD's messages (careers, gangs, pizza, ranches, freight, the training camp)
+- **Severity:** minor
+- **What happens:** "Speeder through Verda: a midnight black Sedano, plate ..." is one line, wider than the screen: both ends are lost.
+- **Expected:** All of it on the screen.
+- **Notes:** `ui::hud_strip` breaks a message at its spaces past 80% of the screen's width, growing upward. Test: `outland_hud_text_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-078 — Police and gang jobs don't show the step, the count or the time left
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (gangs, the Policio, the brotherhood), the HUD
+- **Severity:** major
+- **What happens:** The instruction shows for a few seconds and goes. After that nothing on the screen says what to do, how many are
+  down out of how many, or that there is a time limit at all: "too slow" comes from nowhere.
+- **Expected:** What the freight and the pizza jobs have: a panel, top right, for as long as the job lasts.
+- **Notes:** `Career::standing` gives the count and the clock; `Renderer.cpp` draws the panel. The chapter's line and the zone's name
+  move under it. Test: `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
 ### BUG-077 — Career jobs: the time limits take no account of the distance
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257

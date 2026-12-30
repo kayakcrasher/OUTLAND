@@ -22,6 +22,19 @@ int main() {
     check(x_system("Café"), "Café");   // other accents stay
     check(x_system("plain"), "plain");
     if (outland::ui::needs_x_system("plain") || !outland::ui::needs_x_system("ŝ")) { ++failures; std::cerr << "FAIL: needs_x_system\n"; }
+    // A long message in rows that fit (BUG-079): nothing lost, nothing too wide, a long word on its own.
+    const auto letters = [](const std::string& s) { return static_cast<float>(s.size()); };
+    const std::string call = "Speeder through Verda: a midnight black Sedano, plate VRD-228A. Pull him over";
+    std::string joined;
+    for (const auto& row : outland::ui::wrap_text(call, 24, letters)) {
+        if (row.size() > 24) { ++failures; std::cerr << "FAIL: too wide: " << row << "\n"; }
+        joined += (joined.empty() ? "" : " ") + row;
+    }
+    check(joined, call);
+    const auto long_word = outland::ui::wrap_text("a transportkompanio b", 6, letters);
+    if (long_word.size() != 3) { ++failures; std::cerr << "FAIL: a long word on its own\n"; }
+    check(long_word[1], "transportkompanio");
+    if (!outland::ui::wrap_text("", 6, letters).empty() || outland::ui::wrap_text("short", 6, letters).size() != 1) { ++failures; std::cerr << "FAIL: short\n"; }
     if (failures) return 1;
     std::cout << "hud text ok\n";
     return 0;
