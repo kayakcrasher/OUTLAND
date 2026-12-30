@@ -377,7 +377,11 @@ Vector3 bus_exit_point(const game::transit::BusLine& line,int index,const world:
 }
 
 assets::ModelCache& world_asset_model_cache() {
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
     static assets::ModelCache cache;
+#else
+    static assets::ModelCache cache(192);   // (a PC has the memory: turning round in the city loads nothing twice)
+#endif
     return cache;
 }
 

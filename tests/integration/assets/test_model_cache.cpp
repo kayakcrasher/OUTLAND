@@ -107,5 +107,24 @@ int main() {
         cache.set_capacity(0);
         assert(cache.capacity()==1 && cache.size()==1);
     }
+    {
+        // BUG-054: a view of more models than there is room for. All of it stays: once each is in, nothing is
+        // loaded or missing again however long one looks. (With room for 64, a street of 70 blinked for ever.)
+        const std::string names="abcdefghij";
+        const auto look=[&](outland::assets::ModelCache& cache,int first,int count) {
+            cache.begin_frame(1);
+            int missing=0;
+            for (int i=first; i<first+count; ++i) missing+=cache.load(std::string("view_")+names[static_cast<std::size_t>(i)]+".glb")==nullptr;
+            return missing;
+        };
+        outland::assets::ModelCache cache(4);
+        for (int frame=0; frame<6; ++frame) assert(look(cache,0,6)==5-frame);
+        const int before=loads,gone=unloads;
+        for (int frame=0; frame<200; ++frame) assert(look(cache,0,6)==0);
+        assert(loads==before && unloads==gone && cache.size()==6);
+        // Looking elsewhere: what is over the usual room goes, and only that.
+        for (int frame=0; frame<100; ++frame) (void)look(cache,6,2);
+        assert(cache.size()==4 && unloads==gone+4 && loads==before+2);
+    }
     std::cout << "[PASS] GPU cache hits, LRU eviction, texture ownership, ground pivots and cleanup\n";
 }
