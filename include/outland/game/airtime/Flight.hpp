@@ -4,9 +4,8 @@
 // A car in the air (docs/airtime-handoff.md): the numbers behind the player's jumps, apart from
 // the world they happen in. VehicleSystem::update does the moving.
 namespace outland::game::airtime {
-// About the earth's, a touch more (the maintainer, 2026-12-30: "turn the gravity down just a little bit";
-// it was 11), so a jump is long but not a float.
-inline constexpr float gravity = 10.5F;
+// The earth's (the maintainer, 2026-12-30: "we want realistic gravity"; it was 11, then 10.5).
+inline constexpr float gravity = 9.81F;
 // How far the springs let the wheels follow the road down before they leave it: at 65 km/h and
 // over, a hand's breadth; slower, enough to soak up any ordinary crest.
 inline float springs(float speed) { return .12F + .28F * std::clamp((18 - speed) / 7, 0.0F, 1.0F); }

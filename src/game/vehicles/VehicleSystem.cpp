@@ -1170,10 +1170,10 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
 #endif
                     events_.landed = std::max(events_.landed, impact);
                     if (impact > 6) events_.crash = std::max(events_.crash, impact * .8F);
-                    if (impact > hard_landing) {
-                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 3) * a->vehicle.armour);
-                        if (occupant_damage_ && impact > hard_landing + 6) occupant_damage_((impact - hard_landing - 6) * 3);
-                    }
+                    // A hard landing knocks the car about, never the driver: only a direct collision
+                    // hurts the people inside (the maintainer, 2026-12-30).
+                    if (impact > hard_landing)
+                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 2) * a->vehicle.armour);
                     v.airborne = false;
                 }
                 // The ground's own rise and fall under the wheels, smoothed (the land is drawn in
