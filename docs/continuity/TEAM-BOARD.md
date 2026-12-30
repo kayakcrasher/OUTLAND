@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-096
+Next free: BUG-097
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-096: Two presses of USE at a rival boss swap your gang and wipe your respect (funny-wozniak, 2026-12-30 23:22 UTC)
 - BUG-095: A ringing phone takes the USE key while the screen says Enter vehicle (funny-wozniak, 2026-12-30 23:14 UTC)
 - BUG-094: A shop's till can be emptied from the street, through the wall (funny-wozniak, 2026-12-30 23:08 UTC)
 - BUG-093: ROB THE RIG: the rig drives through you as you reach its door (funny-wozniak, 2026-12-30 23:02 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-079: Long police calls run off both sides of the screen (funny-wozniak, 2026-12-30 21:57 UTC)
 - BUG-078: Police and gang jobs: the instruction goes after a few seconds, and the count and the time limit are never shown (funny-wozniak, 2026-12-30 21:50 UTC)
 - BUG-077: Career jobs' time limits take no account of the distance: 5 minutes for a gang war up to 8 km away (funny-wozniak, 2026-12-30 21:33 UTC)
-- BUG-076: Police patrol: in five towns (Espera, Porto Luma, Suda Haveno, Roka, Espera Strando) the marker is 40 m off the road and the reach is 40 m, so driving through earns nothing (funny-wozniak, 2026-12-30 21:33 UTC)
 
 ## Who is on what
 
