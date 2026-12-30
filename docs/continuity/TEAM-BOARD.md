@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-069
+Next free: BUG-070
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-069: Cars catch air over the smallest bump (keep the hill jumps) (nifty-bell, 2026-12-30 17:02 UTC)
 - BUG-068: The yellow goal banner and its tip stay on screen the whole drive, over the road (nifty-bell, 2026-12-30 16:38 UTC)
 - BUG-067: Opening film (Fora Haveno rescue): static over the side bars and the stormy sky on Android (nifty-bell, 2026-12-30 16:38 UTC)
 - BUG-066: LAN: residents, traffic, gangs and police differ in every game (LAN stage 2: shared people) (funny-wozniak, 2026-12-30 16:26 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-052: Ball games: fans' cars park in the streets and pile up in the road instead of using the ballpark's car park (Roka); parks with no lot close by need one (funny-mendel, 2026-12-26 04:44 UTC)
 - BUG-051: Roka industrial streets: a strip of bare grass between the 2.5 m pavement and the buildings / parking lot edge (funny-mendel, 2026-12-26 04:41 UTC)
 - BUG-050: Mountain road pullouts north of Sovaghejo: the gravel lay-by overlaps the dirt road along its length and flickers (funny-mendel, 2026-12-26 04:38 UTC)
-- BUG-049: Borda vojo meets Supra Sovaghejo's gravel lane with a hard, square stub end, and the two road surfaces flicker where they overlap (funny-mendel, 2026-12-26 04:34 UTC)
 
 ## Who is on what
 
