@@ -1,3 +1,4 @@
+#undef OUTLAND_HOUSEWRIGHT   // (what the garden houses alone change: Housewright has its own test)
 #include "../../support/InstalledWorld.hpp"
 #include "outland/world/garden-houses/Houses.hpp"
 #include "outland/world/physics/MeshCollision.hpp"

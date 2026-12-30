@@ -44,9 +44,9 @@ English:
 ## Domo ĉe la Maro and Garaĝo ĉe la Maro (Suda Haveno)
 Status: **built** (Explore). The names are approved.
 
-- **Domo ĉe la Maro** ("the house by the sea"): Verda City's old suburb house (the two-storey
-  clapboard house of Okcidenta's east side, `tools/extract_house.py`) painted for the harbour:
-  sea-blue boards, dark navy-charcoal trim and garage door, an oxblood front door, a slate roof.
+- **Domo ĉe la Maro** ("the house by the sea"): OUTLAND's own two-storey house (`tools/housewright_homes.py`,
+  `docs/housewright-handoff.md`) in the harbour's colours: sea-blue boards, dark navy trim, a sunrise
+  parapet and wave tiles.
   It stands on Suda Haveno's south edge street at (332, 1947), above the harbour, its porch to the
   street. It's one of the homes for sale (the 15th and last listing; the board stands by the path
   to the porch), **45,000 kr**. Walk in through the front door: a living room with windows on the

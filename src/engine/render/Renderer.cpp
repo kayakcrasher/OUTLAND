@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HOUSEWRIGHT
+#include "outland/world/housewright/Buildings.hpp"
+#endif
 #ifdef OUTLAND_MARNAFTO
 #include "outland/game/marnafto/Pump.hpp"
 #endif
@@ -581,6 +584,9 @@ struct WorldDrawCache {
     struct Path {   // Models are not held: the cache evicts and loads a few a frame.
         std::string path;
         float facing{0};
+#ifdef OUTLAND_HOUSEWRIGHT
+        const std::string* county_far{world::housewright::exterior(path)};
+#endif
 #ifdef OUTLAND_GARDEN_HOUSES
         const world::garden_houses::Style* house{world::garden_houses::installed(path)};
 #endif
@@ -711,6 +717,10 @@ void draw_model_backed_world_assets(
                 }
 #endif
                 Model* model = nullptr;
+#ifdef OUTLAND_HOUSEWRIGHT
+                if (path.county_far && skyline && distance_sq>=110.F*110.F)
+                    model = get_world_asset_model(*path.county_far, registry);
+#endif
 #ifdef OUTLAND_GARDEN_HOUSES
                 if (path.house && world::garden_houses::use_exterior(skyline, distance_sq))
                     model = get_world_asset_model(path.house->exterior, registry);
@@ -1098,6 +1108,9 @@ void Renderer::run() {
             TraceLog(LOG_WARNING,"Your builder map (%s) is older than this build's world: loading the new world (your map is kept)",map_path.c_str());
 #ifdef OUTLAND_GARDEN_HOUSES
         if (loaded) TraceLog(LOG_INFO, "Orienta Verda: %d garden houses", world::garden_houses::install(verda_region));
+#endif
+#ifdef OUTLAND_HOUSEWRIGHT
+        if (loaded) TraceLog(LOG_INFO,"Housewright: %d replacements",world::housewright::install(verda_region));
 #endif
 #ifdef OUTLAND_VERDAN_PORCH
         if (loaded) {
@@ -9408,7 +9421,7 @@ void Renderer::run() {
                         }
                         interaction_remaining=4;home_used=true;
                     } else {
-                        bool by_bed=false;
+                        bool by_bed=game::economy::near_built_in_bed(*home_here,loot_feet);
                         for(const auto& piece:game::interiors::furnish_home(game::economy::place_of(*home_here),home_here->centre.y))
                             if(piece.model.ends_with("bed_double.glb") && std::hypot(piece.at.x-loot_feet.x,piece.at.z-loot_feet.z)<2.4F) by_bed=true;
                         if(by_bed) {

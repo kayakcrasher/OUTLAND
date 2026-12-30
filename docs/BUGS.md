@@ -144,6 +144,17 @@ commit hash.
 
 ## Fixed
 
+### BUG-071 — Domo ĉe la Maro: USE by the bed doesn't sleep
+- **Reported:** 2026-12-30 (funny-wozniak, found while putting Codex's houses in)
+- **Platform:** all
+- **Area:** homes (`src/game/economy/Homes.cpp`)
+- **Severity:** minor
+- **What happens:** the house you own says "USE by the bed: SLEEP", but nothing happens by its beds, and upstairs
+  doesn't count as home at all.
+- **Cause:** the game only knew beds that it puts in as furniture; this house's model has its own. "At home" was the
+  ground floor only.
+- **Status:** fixed on `main` (2026-12-30) with `OUTLAND_HOUSEWRIGHT`; checked by a test, the button itself not pressed in play yet. Test: `outland_housewright_tests`.
+
 ### BUG-070 — Hard landings hurt the driver and dent the car too easily
 - **Reported:** 2026-12-30
 - **Version:** newest APK from `main`
@@ -153,7 +164,7 @@ commit hash.
 - **What happens:** Player: "Make the vehicles be able to handle bigger drops. Only direct collisions should harm
   players health." A landing faster than 19 m/s hurt the driver, and the car was dented landing faster than 13 m/s
   (about an 8.6 m drop).
-- **Status:** fixed on `claude/nifty-bell-8bcuw9`: a landing never hurts the driver (collisions and bullets still do);
+- **Status:** fixed on `main` (2026-12-30, by nifty-bell): a landing never hurts the driver (collisions and bullets still do);
   the car is dented only past 18 m/s (about a 16 m drop), 2 health per m/s past that. New drop checks in
   `outland_airtime_tests`: 6, 12, 16 m untouched, 30 m leaves the car at 88, the driver never hurt.
 
@@ -167,7 +178,7 @@ commit hash.
   down just a little bit. It is fun to jump over hills though."
 - **Cause:** At speed the springs let the wheels follow the road down only 12 cm, and any upward movement
   over a bump carried the car past that and off the ground.
-- **Status:** fixed on `claude/nifty-bell-8bcuw9`: the car leaves the road only rising off it faster than 2.5 m/s or
+- **Status:** fixed on `main` (2026-12-30, by nifty-bell): the car leaves the road only rising off it faster than 2.5 m/s or
   where the ground drops more than 1 m (`airtime::lifts`); gravity 9.81 (was 11). Test drives: 9 little hops in 40
   drives before, 2 after (at real gravity, 9.81, per the maintainer's next word); hill crests throw it as far as before.
   See docs/airtime-handoff.md.

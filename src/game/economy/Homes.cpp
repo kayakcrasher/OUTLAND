@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HOUSEWRIGHT
+#include "outland/world/housewright/Buildings.hpp"
+#endif
 #include "outland/game/economy/Homes.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include <algorithm>
@@ -22,6 +25,13 @@ int number_in(const std::string& id) {
 Vector3 at(Vector3 centre, float yaw, float x, float z) {
     const float a = yaw * DEG2RAD;
     return {centre.x + x * std::cos(a) + z * std::sin(a), centre.y, centre.z - x * std::sin(a) + z * std::cos(a)};
+}
+bool upstairs([[maybe_unused]] const Listing& home) {
+#ifdef OUTLAND_HOUSEWRIGHT
+    return home.furnished;   // Domo ĉe la Maro
+#else
+    return false;
+#endif
 }
 }
 
@@ -106,7 +116,11 @@ std::vector<Listing> plan_homes(const world::VerdaRegion& region) {
     // Domo ĉe la Maro, on Suda Haveno's south edge street, its garage beside it.
     for (std::size_t t = 0; t < towns.size(); ++t)
         for (const auto& a : towns[t].assets) {
+#ifdef OUTLAND_HOUSEWRIGHT
+            if (world::housewright::saved_path(a.model_path) != sea_house_model) continue;
+#else
             if (a.model_path != sea_house_model) continue;
+#endif
             Listing home;
             home.building = a.id;
             home.id = sea_house_id;
@@ -165,7 +179,15 @@ bool inside(const Listing& home, Vector3 feet, float margin) {
     const float a = home.yaw * DEG2RAD, dx = feet.x - home.centre.x, dz = feet.z - home.centre.z;
     const float x = dx * std::cos(a) - dz * std::sin(a), z = dx * std::sin(a) + dz * std::cos(a);
     return std::abs(x) < home.size.x * .5F - margin && std::abs(z) < home.size.z * .5F - margin &&
-           feet.y > home.centre.y - 1.0F && feet.y < home.centre.y + 3.0F;
+           feet.y > home.centre.y - 1.0F && feet.y < home.centre.y + (upstairs(home) ? 6.3F : 3.0F);
+}
+
+bool near_built_in_bed(const Listing& home, Vector3 feet, float reach) {
+    if (!upstairs(home)) return false;
+    // The two double beds' middles, on the upper floor (tools/garden_houses.py: interior()).
+    for (const auto& bed : {at(home.centre, home.yaw, 3.42F, -1.95F), at(home.centre, home.yaw, -5.15F, -2.73F)})
+        if (std::hypot(feet.x - bed.x, feet.z - bed.z) < reach && std::abs(feet.y - home.centre.y - 3.3F) < 1) return true;
+    return false;
 }
 
 life::Place place_of(const Listing& home) {

@@ -8,6 +8,9 @@
 #ifdef OUTLAND_GARDEN_HOUSES
 #include "outland/world/garden-houses/Houses.hpp"
 #endif
+#ifdef OUTLAND_HOUSEWRIGHT
+#include "outland/world/housewright/Buildings.hpp"
+#endif
 #ifdef OUTLAND_VERDAN_PORCH
 #include "outland/world/verdan_porch/Porch.hpp"
 #endif
@@ -115,6 +118,9 @@ inline bool load_installed_world(world::VerdaRegion& region, const std::string& 
 #endif
 #ifdef OUTLAND_GARDEN_HOUSES
     world::garden_houses::install(region);
+#endif
+#ifdef OUTLAND_HOUSEWRIGHT
+    world::housewright::install(region);
 #endif
 #ifdef OUTLAND_VERDAN_PORCH
     world::verdan_porch::install(region);

@@ -65,8 +65,10 @@ void restore_purposes(world::VerdaRegion& region, const std::vector<Vacated>& va
 [[nodiscard]] bool owns(const EconomyState& wallet, const Listing& home);
 // Pays and takes the keys (all or nothing); returns what to tell the player.
 std::string buy(EconomyState& wallet, const Listing& home);
-// Feet inside the listing's ground floor.
+// Feet inside the listing's ground floor (Domo ĉe la Maro: upstairs too, where its bedrooms are).
 [[nodiscard]] bool inside(const Listing& home, Vector3 feet, float margin = .3F);
+// Beside one of the beds that Domo ĉe la Maro's own model has (the other homes' beds are furniture).
+[[nodiscard]] bool near_built_in_bed(const Listing& home, Vector3 feet, float reach = 2.0F);
 // The place island life would have made of it (for the furniture).
 life::Place place_of(const Listing& home);
 

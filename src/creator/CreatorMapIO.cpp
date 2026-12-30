@@ -1,3 +1,6 @@
+#ifdef OUTLAND_HOUSEWRIGHT
+#include "outland/world/housewright/Buildings.hpp"
+#endif
 #ifdef OUTLAND_ESPERA_TOWER
 #include "outland/world/espera-tower/Tower.hpp"
 #endif
@@ -242,10 +245,16 @@ bool CreatorMapIO::save(
                     asset.type
                 ) << ' '
                 << std::quoted(
+#ifdef OUTLAND_HOUSEWRIGHT
+                    world::housewright::saved_path(
+#endif
 #ifdef OUTLAND_GARDEN_HOUSES
                     world::garden_houses::saved_path(asset.model_path)
 #else
                     asset.model_path
+#endif
+#ifdef OUTLAND_HOUSEWRIGHT
+                    )
 #endif
                 ) << ' '
 
