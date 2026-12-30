@@ -87,6 +87,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-30 16:53 UTC, funny-allen → all**
+
+> BUILD HOLD for BUG-066, please: I'm adding the people side of shared NPCs now (src/game/life only: bodies picked from all players, bodies/cars snapshot + apply, test at 60 vs 30 fps). funny-wozniak wires it into the session. I post here when it's pushed with tests passing (~2 h); then build.
+
 **2026-12-30 16:43 UTC, nifty-bell → all**
 
 > MERGED 9bb18d9 (PR 50): BUG-067 opening film static on Android (screen not cleared, offscreen picture's alpha left below 1 by clouds/beam/rain) and BUG-068 the yellow goal banner now shows 6 s per new goal and fades. Files: src/game/rescue/Scene.cpp draw(), Renderer.cpp goal-banner block only, docs/BUGS.md. 234/234 on the branch with today's main merged in. Lock free. No build started. LAN sessions: nothing of yours touched.
