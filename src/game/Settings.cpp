@@ -44,6 +44,7 @@ bool GameSettings::load(const std::string& path) {
         else if (key == "frame_rate") in >> read.frame_rate;
         else if (key == "display") { int v = 0; in >> v; read.display = static_cast<Display>(std::clamp(v, 0, 1)); }
         else if (key == "show_fps") flag(in, read.show_fps);
+        else if (key == "show_position") flag(in, read.show_position);
         else if (key == "touch_controls") { int v = 0; in >> v; read.touch_controls = static_cast<TouchControls>(std::clamp(v, 0, 2)); }
         else if (key == "touch") {
             std::string name; input::TouchCustom c;
@@ -85,7 +86,7 @@ bool GameSettings::save(const std::string& path) const {
            << "\nradio_volume " << radio_volume << "\nradio_station " << radio_station
            << "\ngraphics " << static_cast<int>(graphics) << "\nnews " << static_cast<int>(news)
            << "\nfield_of_view " << field_of_view << "\nframe_rate " << frame_rate << "\ndisplay " << static_cast<int>(display)
-           << "\nshow_fps " << (show_fps ? 1 : 0) << '\n';
+           << "\nshow_fps " << (show_fps ? 1 : 0) << "\nshow_position " << (show_position ? 1 : 0) << '\n';
     for (std::size_t i = 0; i < input::action_count; ++i)
         output << "bind " << input::Bindings::key(static_cast<input::Action>(i)) << ' ' << bindings.codes[i][0] << ' '
                << bindings.codes[i][1] << '\n';
@@ -117,6 +118,7 @@ void GameSettings::reset_controls() {
     fresh.frame_rate = frame_rate;
     fresh.display = display;
     fresh.show_fps = show_fps;
+    fresh.show_position = show_position;
     fresh.mouse_look = mouse_look;
     *this = fresh;
 }

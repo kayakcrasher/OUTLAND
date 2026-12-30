@@ -46,6 +46,7 @@ struct GameSettings {
     int frame_rate{60};
     Display display{Display::Windowed};
     bool show_fps{false};
+    bool show_position{false};   // where you are, under the FPS counter: for bug reports (always on in Dev)
     input::TouchOverrides touch_layout;   // buttons the player moved or resized (SETTINGS > Touch layout)
     input::Bindings bindings{input::Bindings::defaults()};
     bool mouse_look{false};         // at run time: the player looks with the mouse (not saved)

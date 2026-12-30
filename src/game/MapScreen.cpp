@@ -73,6 +73,9 @@ Vector2 MapScreen::to_map(Rectangle area, float x, float z) {
     return {area.x + (x + extent) / (2 * extent) * area.width, area.y + (z + extent) / (2 * extent) * area.height};
 }
 
+const char* MapScreen::grid(float x, float z) {
+    return TextFormat("%.1f m %s  %.1f m %s", std::abs(x), x < 0 ? "W" : "E", std::abs(z), z < 0 ? "N" : "S");
+}
 Vector2 MapScreen::to_world(Rectangle area, Vector2 p) {
     return {(p.x - area.x) / area.width * 2 * extent - extent, (p.y - area.y) / area.height * 2 * extent - extent};
 }
@@ -602,9 +605,7 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
     const std::string zone_line = "ZONO " + std::string(here.name);
     text(font, zone_line.c_str(), {x, area.y + 46 * s}, 22 * s, ink);
     text(font, std::string(here.meaning).c_str(), {x, area.y + 72 * s}, 15 * s, dim);
-    const char* where = TextFormat("%.0f m %s  %.0f m %s", std::abs(view.player.x), view.player.x < 0 ? "W" : "E",
-                                   std::abs(view.player.z), view.player.z < 0 ? "N" : "S");
-    text(font, where, {x, area.y + 94 * s}, 14 * s, dim);
+    text(font, TextFormat("YOU  %s", grid(view.player.x, view.player.z)), {x, area.y + 94 * s}, 14 * s, ink);
     text(font, "AGORDOJ  SETTINGS", {x, area.y + 122 * s}, 17 * s, accent);
     const auto row_label = [&](int index, const char* label, const char* value) {
         const auto r = settings_button(index, width, height);
@@ -653,6 +654,22 @@ void MapScreen::draw(const world::VerdaRegion& region, const View& view, const G
             y += 14 * s;
         }
         if (!view.gang_goal.empty()) { y += 6 * s; text(font, view.gang_goal.c_str(), {x, y}, 14 * s, Color{255, 226, 140, 255}); }
+    }
+    // On the map: the exact place under the mouse, and the waypoint's.
+    {
+        std::string line;
+        const Vector2 mouse = GetMousePosition();
+        if (CheckCollisionPointRec(mouse, area)) {
+            const auto w = to_world(area, mouse);
+            line = TextFormat("CURSOR  %s", grid(w.x, w.y));
+        }
+        if (pin_) line += TextFormat("%sPIN  %s", line.empty() ? "" : "     ", grid(pin_->x, pin_->z));
+        if (!line.empty()) {
+            const float size = 15 * s;
+            // (Along the top: the bottom has the scale bar and the waypoint hint.)
+            DrawRectangle(static_cast<int>(area.x), static_cast<int>(area.y), static_cast<int>(area.width), static_cast<int>(size + 10 * s), Color{0, 0, 0, 150});
+            text(font, line.c_str(), {area.x + 8 * s, area.y + 5 * s}, size, ink);
+        }
     }
     button(close_button(width, height), "CLOSE  (M)", true, font, s);
 }

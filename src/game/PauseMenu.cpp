@@ -69,7 +69,8 @@ constexpr Words english{
      {"Field of view", "how wide you see, on foot and at the wheel"},
      {"Frame rate", "PC: the most frames a second"},
      {"Display", "PC: F11 switches too"},
-     {"FPS counter", "frames a second, top right"}},
+     {"FPS counter", "frames a second, top right"},
+     {"Position", "where you are, top right: put it in a screenshot of a bug"}},
     "ON", "OFF", "TOGGLE", "HOLD",
     {"AUTO", "ON", "OFF"}, {"AUTO", "FAST", "SHARP"}, {"AUTO", "ONLY MINE", "OFF"}, {"WINDOWED", "FULLSCREEN"},
     "UNLIMITED",
@@ -81,7 +82,7 @@ constexpr Words english{
 bool toggle_row(PauseMenu::Row row) {
     using R = PauseMenu::Row;
     return row == R::TouchLayout || row == R::InvertY || row == R::AimToggle || row == R::SpaceFires || row == R::AimAssist || row == R::TouchControls || row == R::Vibration ||
-           row == R::Footsteps || row == R::Sound || row == R::Graphics || row == R::News || row == R::Display || row == R::ShowFps;
+           row == R::Footsteps || row == R::Sound || row == R::Graphics || row == R::News || row == R::Display || row == R::ShowFps || row == R::ShowPosition;
 }
 int rows_per_column() { return static_cast<int>((input::action_count + 1) / 2); }
 } // namespace
@@ -301,6 +302,7 @@ PauseMenu::Result PauseMenu::update(GameSettings& settings, int width, int heigh
                     changed();
                     break;
                 case Row::ShowFps: settings.show_fps = !settings.show_fps; changed(); break;
+                case Row::ShowPosition: settings.show_position = !settings.show_position; changed(); break;
                 case Row::Count: break;
                 }
             }
@@ -427,6 +429,7 @@ void PauseMenu::draw(const GameSettings& settings, int width, int height, const 
                 break;
             }
             case Row::ShowFps: on = settings.show_fps; button(r, on ? w.on : w.off, on, font, s); break;
+            case Row::ShowPosition: on = settings.show_position; button(r, on ? w.on : w.off, on, font, s); break;
             case Row::Count: break;
             }
             if (value) {

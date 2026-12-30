@@ -82,6 +82,10 @@ public:
     static constexpr float extent = 3500;   // (the north-west headlands reach 2.9 km out, the town islet off the south-west 3.4 km)
     static Vector2 to_map(Rectangle area, float x, float z);
     static Vector2 to_world(Rectangle area, Vector2 point);   // (x, z)
+    // A place as the island's grid gives it, to the tenth of a metre: "1234.5 m W  567.8 m N"
+    // (from the centre of the map; north is -z). The HUD's position line and the map use it, so a
+    // screenshot of a bug puts us at the exact spot.
+    static const char* grid(float x, float z);
 
     // The player's waypoint, set by tapping the map.
     [[nodiscard]] const std::optional<Vector3>& pin() const { return pin_; }

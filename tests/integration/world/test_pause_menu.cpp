@@ -115,13 +115,14 @@ int main() {
         saved.frame_rate = 144;
         saved.display = S::Display::Fullscreen;
         saved.show_fps = true;
+        saved.show_position = true;
         const auto path = (std::filesystem::temp_directory_path() / "outland_settings_display_test.cfg").string();
         check(saved.save(path), "display settings saved");
         S back;
         check(back.load(path) && std::abs(back.field_of_view - 90) < 1e-3F && back.frame_rate == 144 && back.display == S::Display::Fullscreen &&
-              back.show_fps, "display settings read back");
+              back.show_fps && back.show_position, "display settings read back");
         back.reset_controls();
-        check(back.field_of_view == 70 && back.frame_rate == 144 && back.display == S::Display::Fullscreen && back.show_fps,
+        check(back.field_of_view == 70 && back.frame_rate == 144 && back.display == S::Display::Fullscreen && back.show_fps && back.show_position,
               "RESET CONTROLS resets the view, not the screen");
         {
             std::ofstream wild(path, std::ios::trunc);

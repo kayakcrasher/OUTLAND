@@ -17827,6 +17827,28 @@ void Renderer::run() {
         } else
 #endif
         if(dev_fps || settings.show_fps) DrawFPS(screen_width - 90, 10);
+        // Where you are (SETTINGS > Position; always in Dev): read off a screenshot of a bug, it
+        // puts us at the exact spot. Your car's place at the wheel, the camera's in the builder.
+        // Under the MENU button, clear of the FPS counter.
+        if((dev_fps || settings.show_position) && !map_screen.is_open() && !pause_menu.is_open()) {   // (the map has its own)
+            const auto* car=vehicles.driver();
+            const Vector3 at=game_mode==game::GameMode::DevLab ? camera.position : car ? car->position : Vector3{player.position.x,player.position.y-1,player.position.z};
+            // A compass bearing: 0 north (-z), 90 east.
+            const float facing=std::fmod(std::atan2(camera.target.x-camera.position.x,camera.position.z-camera.target.z)*RAD2DEG+360,360.0F);
+            static constexpr const char* points[8]{"N","NE","E","SE","S","SW","W","NW"};
+            const char* town="";
+            float closest=1e9F;
+            for(const auto& s:verda_region.settlements()) {
+                const float d=std::hypot(s.center.x-at.x,s.center.z-at.z);
+                if(d<closest && !s.name.empty()) {closest=d;town=s.name.c_str();}
+            }
+            const std::string grid=game::MapScreen::grid(at.x,at.z);
+            const char* line=TextFormat("%s   alt %.1f m   facing %s %.0f   %s %.0f m",grid.c_str(),at.y,points[static_cast<int>(std::lround(facing/45))%8],facing,town,closest);
+            const int w=MeasureText(line,16);
+            const int top=static_cast<int>(audio_button.y+audio_button.height)+6;
+            DrawRectangle(screen_width-w-18,top,w+12,22,Fade(BLACK,.55F));
+            DrawText(line,screen_width-w-12,top+3,16,RAYWHITE);
+        }
 
         if(perf.enabled()) {
             DrawRectangle(8,screen_height-102,std::min(screen_width-16,670),70,Fade(BLACK,.8F));

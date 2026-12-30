@@ -19,7 +19,7 @@ public:
     // The settings rows, top to bottom.
     enum class Row {
         Mouse, Touch, PadLook, AimSensitivity, InvertY, AimToggle, SpaceFires, AimAssist, TouchControls, ButtonSize, TouchLayout, Vibration,
-        Volume, RadioVolume, Footsteps, Sound, Graphics, News, FieldOfView, FrameRate, Display, ShowFps,
+        Volume, RadioVolume, Footsteps, Sound, Graphics, News, FieldOfView, FrameRate, Display, ShowFps, ShowPosition,
         Count
     };
     static constexpr int row_count = static_cast<int>(Row::Count);
