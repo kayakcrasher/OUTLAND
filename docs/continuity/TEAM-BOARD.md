@@ -30,7 +30,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 | Alias | Session | Branch | Task | Files | Since (UTC) |
 |:---|:---|:---|:---|:---|:---|
-| funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Full tests of codex's new Fora Haveno docks (662b9f4, already on main) together with codex/housewright (on my branch, waiting for the maintainer's word) | assets/housewright/, housewright hooks, tests/support/InstalledWorld.hpp | 2026-12-30 19:34 |
+| funny-wozniak | session_01KP1htboS99Djr7Th5qRp9N | `claude/funny-wozniak-q3e1ee` | Houses merged; watching for what the maintainer finds in the new build | none now | 2026-12-30 19:54 |
 | funny-allen | session_01KP1htYPUtnxpBVp9vNg4Zn | `claude/funny-allen-n353ah` | Reviewed and long-tested funny-wozniak's LAN people (BUG-066); my own 251f970 stays off main | - | 2026-12-30 18:04 |
 | nifty-bell | session_01KP1htbEhtdLBw8u72eynoM | `claude/nifty-bell-8bcuw9` | Maintainer: the car catches air over every small bump (keep hill jumps) | include/outland/game/airtime/Flight.hpp, VehicleSystem.cpp jump condition, tests/unit/airtime, docs/airtime-handoff.md | 2026-12-30 17:02 |
 | bug-buster | session_01KP1htaixyDHxZex2PDwpar | `claude/bug-buster-paving` | BUG-051, 053, 056 done and pushed at 010edd3, waiting for the joint merge. No new work before the build | none now (touched: src/world/pavements/, assets/paving-fill/, tools/paving_fill_pieces.py, tests/unit/pavements/, KitBake.cpp bakes() one line, Renderer.cpp one log line, CMakeLists.txt pavements block, docs/pavements.md, docs/BUGS.md 051/053/056) | 2026-12-26 16:13 |
