@@ -63,6 +63,21 @@ int main() {
     const Vector3 road{40, 0, -1600}, further{60, 0, -1600};
     const auto third = cars.vehicles()[3];
 
+    // BUG-065: a friend is seen facing the way they look, not the other way. (A body and the player's own
+    // look are drawn by the same CharacterRenderer: one yaw, in degrees and in radians.)
+    for (const float look : {0.0F, 1.2F, -2.5F}) {
+        net::PlayerState s;
+        s.flags = net::StateAlive; s.health = 100; s.feet = road; s.yaw = look;
+        for (int i = 0; i < 60; ++i) {
+            s.time = time += .05F;
+            play.received(1, "BEN", s, time);
+            play.update(.05F, npcs, nullptr, cars, region);
+        }
+        const int body = npcs.find_bot(game::lan::LanPlay::body_base + 1);
+        check(body >= 0 && std::abs(std::remainder(npcs.actors()[static_cast<std::size_t>(body)].yaw_degrees - look * RAD2DEG, 360.0F)) < 1,
+              "a friend faces the way they look");
+    }
+
     // A car only Ben has: a stand-in of its kind and colour, driven where he drives it.
     drive(1, "creator_vehicle_77", "muscle", road, 90);
     check(cars.vehicles().size() == count + 1, "one stand-in");

@@ -53,7 +53,7 @@ CombatBot& BattleRoyaleBots::add_bot(Vector3 feet,combat::WeaponId weapon,BotLev
 
 void BattleRoyaleBots::clear() {
     bots_.clear();agents_.clear();sounds_.clear();own_bus_.clear();heard_up_to_=0;shots_.clear();
-    tracers_.clear();feed_.clear();events_={};elapsed_=0;mounted_.clear();asleep_.clear();hidden_.clear();lag_.clear();
+    tracers_.clear();feed_.clear();events_={};elapsed_=0;mounted_.clear();asleep_.clear();hidden_.clear();mirrored_.clear();lag_.clear();
     player_kills_=0;grenades_.reset(0);
 }
 
@@ -207,6 +207,16 @@ bool BattleRoyaleBots::hidden(int bot) const {
     return std::find(hidden_.begin(),hidden_.end(),bot)!=hidden_.end();
 }
 
+void BattleRoyaleBots::set_mirrored(int bot,bool mirrored,bool out_of_sight) {
+    const auto found=std::find_if(mirrored_.begin(),mirrored_.end(),[&](const auto& m){return m.first==bot;});
+    if(!mirrored) {if(found!=mirrored_.end()) mirrored_.erase(found);}
+    else if(found==mirrored_.end()) mirrored_.push_back({bot,out_of_sight});
+    else found->second=out_of_sight;
+}
+bool BattleRoyaleBots::mirrored(int bot) const {
+    return std::any_of(mirrored_.begin(),mirrored_.end(),[&](const auto& m){return m.first==bot;});
+}
+
 void BattleRoyaleBots::respawn(int bot,Vector3 feet,float yaw,std::uint64_t seed) {
     std::erase(hidden_,bot);
     for(auto& brain:bots_) {
@@ -269,7 +279,7 @@ void BattleRoyaleBots::update(const BattleRoyaleFrame& frame,const BotWorld& wor
     lag_.resize(bots_.size(),0);
     for(std::size_t i=0;i<bots_.size();++i) {
         auto& bot=bots_[i];
-        if(!bot.alive() || mounted(bot.id()) || asleep(bot.id())) {lag_[i]=0;continue;}
+        if(!bot.alive() || mounted(bot.id()) || asleep(bot.id()) || mirrored(bot.id())) {lag_[i]=0;continue;}
         lag_[i]+=dt;
         bool far=std::hypot(bot.position().x-frame.player_feet.x,bot.position().z-frame.player_feet.z)>far_radius;
         for(const auto& other:frame.others) far=far && std::hypot(bot.position().x-other.feet.x,bot.position().z-other.feet.z)>far_radius;
@@ -336,6 +346,7 @@ void BattleRoyaleBots::blast(Vector3 at,int thrower,const BattleRoyaleFrame& fra
         const float d=Vector3Distance(core,chest);
         if(d>=reach || !open(chest)) continue;
         const float amount=combat::Grenades::damage_at(d);
+        if(mirrored(bot.id())) events_.mirrored_hits.push_back({bot.id(),amount,at,thrower});
         bot.set_health(std::max(0.0F,bot.health()-amount));
         bot.on_damage(amount,at,frame.now);
         if(bot.alive()) continue;
@@ -400,6 +411,7 @@ void BattleRoyaleBots::resolve(const BotShot& shot,const BattleRoyaleFrame& fram
     }
     auto* target=find(victim);
     if(!target) {events_.other_hits.push_back({victim,damage,shooter_position,shot.shooter});return;}
+    if(mirrored(victim)) events_.mirrored_hits.push_back({victim,damage,shooter_position,shot.shooter});
     target->set_health(std::max(0.0F,target->health()-damage));
     target->on_damage(damage,shooter_position,frame.now);
     if(!target->alive()) {
@@ -427,7 +439,8 @@ void BattleRoyaleBots::sync_bodies(characters::NpcSystem& npcs,const characters:
             bot.moving() ? characters::NpcState::Wander : characters::NpcState::Idle;
         npcs.set_bot(bot.id(),bot.position(),bot.yaw(),bot.health(),state);
         npcs.set_bot_weapon(bot.id(),static_cast<int>(bot.weapon()));
-        npcs.set_bot_hidden(bot.id(),mounted(bot.id()) || hidden(bot.id()));
+        const auto theirs=std::find_if(mirrored_.begin(),mirrored_.end(),[&](const auto& m){return m.first==bot.id();});
+        npcs.set_bot_hidden(bot.id(),theirs!=mirrored_.end() ? theirs->second : mounted(bot.id()) || hidden(bot.id()));
     }
 }
 }

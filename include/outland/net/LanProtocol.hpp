@@ -15,7 +15,11 @@ inline constexpr std::uint32_t magic = 0x4E414C4FU;   // "OLAN"
 // bundles, everyone in their own look (docs/lan-play.md).
 inline constexpr bool online = true;
 #ifdef OUTLAND_LAN_RIDE
+#ifdef OUTLAND_LAN_PEOPLE
+inline constexpr std::uint8_t version = 7;   // 7: the same people and traffic for everyone
+#else
 inline constexpr std::uint8_t version = 6;   // 6: passengers
+#endif
 inline constexpr bool rides = true;
 #else
 inline constexpr std::uint8_t version = 5;
@@ -36,12 +40,15 @@ enum class Msg : std::uint8_t {
     // (online) A message that must arrive and its receipt (SureLink), everybody's positions in one
     // datagram, and a change of clothes.
     Sure, Receipt, Bundle, Look,
+    // (people, docs/lan-npcs.md) The islanders, gangs and cars the sender's game runs, a hit on one of
+    // them for whoever runs it, and what became of an islander.
+    People, PersonHit, Fate,
 };
 // (online) What may not be lost on the way.
 inline bool sure(Msg type) {
     switch (type) {
     case Msg::Hit: case Msg::Died: case Msg::Taken: case Msg::Dropped: case Msg::BotHit:
-    case Msg::KillCredit: case Msg::Feed: case Msg::Grenade: case Msg::Look: return true;
+    case Msg::KillCredit: case Msg::Feed: case Msg::Grenade: case Msg::Look: case Msg::PersonHit: case Msg::Fate: return true;
     default: return false;
     }
 }
@@ -168,6 +175,36 @@ struct Feed { std::string text; };
 struct Look { std::string id; };   // (online) the sender changed clothes
 struct Grenade { Vector3 origin{}, velocity{}; std::uint8_t rocket{0}; };   // a frag, or a rocket (1)
 
+// ---------------------------------------------------------------- people (docs/lan-npcs.md)
+// Somebody on the island whose body the sender's game runs: an islander (their number in
+// Island::residents), a gang member or other armed person (their bot id), or one of the emergency
+// services' people out on a call (a number of the sender's own, and which character they are).
+enum class PersonKind : std::uint8_t { Resident = 0, Bot = 1, Crew = 2 };
+struct PersonState {
+    PersonKind kind{PersonKind::Resident};
+    std::uint16_t id{0};
+    Vector3 feet{};               // on the way: 2 cm steps from People::at
+    float yaw{0};                 // degrees; on the way: 256 steps
+    std::uint8_t health{0}, state{0}, flags{0}, weapon{255}, look{0};   // state: characters::NpcState
+};
+inline constexpr std::uint8_t PersonFiring = 1, PersonHeld = 2, PersonHidden = 4, PersonArmed = 8;   // held: with the sender, whoever is nearer
+struct MovingCar { std::uint32_t key{0}; Vector3 position{}; float yaw{0}, speed{0}; std::uint8_t flags{0}; };
+inline constexpr std::uint8_t CarResident = 1, CarHeld = 2, CarSiren = 4, CarParked = 8;   // resident: an islander at the wheel; parked: only where it stands
+struct People {
+    static constexpr std::size_t most_persons = 56, most_cars = 24;   // (one Wi-Fi packet)
+    Vector3 at{};                 // the sender's feet
+    std::uint8_t angry{0};        // the gangs shooting at the sender, a bit each
+    std::vector<PersonState> persons;
+    std::vector<MovingCar> cars;
+};
+inline constexpr float people_reach = 700;   // players further apart share nobody
+struct PersonHit { PersonKind kind{PersonKind::Resident}; std::uint16_t id{0}; float amount{0}; Vector3 from{}; };
+enum class FateKind : std::uint8_t { Free = 0, Dead = 1, Hospital = 2, Prison = 3 };
+struct Fate { std::uint16_t resident{0}; FateKind kind{FateKind::Free}; double until{0}; Vector3 at{}; };   // until: island minutes
+
+void write(Writer&, const People&);      bool read(Reader&, People&);
+void write(Writer&, const PersonHit&);   bool read(Reader&, PersonHit&);
+void write(Writer&, const Fate&);        bool read(Reader&, Fate&);
 void write(Writer&, const Beacon&);      bool read(Reader&, Beacon&);
 void write(Writer&, const Roster&);      bool read(Reader&, Roster&);
 void write(Writer&, const Start&);       bool read(Reader&, Start&);

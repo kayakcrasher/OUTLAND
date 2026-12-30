@@ -87,6 +87,7 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
             if(!found->second.clips) found->second.clip_count=0;
         }
         found->second.last_used = ++sequence_;
+        found->second.last_frame = frame_;
         return &found->second.model;
     }
     if(remaining_loads_==0) {deferred_=true;return nullptr;}
@@ -113,7 +114,7 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
         -(bounds.min.x + bounds.max.x) * .5F, -bounds.min.y,
         -(bounds.min.z + bounds.max.z) * .5F));
     if (entries_.size() >= capacity_) drop_oldest();
-    auto result = entries_.emplace(resolved, Entry{model, ++sequence_});
+    auto result = entries_.emplace(resolved, Entry{model, ++sequence_, frame_});
     resolved_paths_[path]=resolved;
     if(animations) {
         result.first->second.animation_attempted=true;
@@ -123,18 +124,27 @@ Model* ModelCache::load(const std::string& path, const std::function<bool(Model&
     return &result.first->second.model;
 }
 
-void ModelCache::drop_oldest() {
+void ModelCache::begin_frame(int loads) {
+    remaining_loads_ = std::max(0, loads);
+    ++frame_;
+    // Over its room since a wide view: back down, one a frame, as things go out of sight.
+    if (entries_.size() > capacity_) drop_oldest();
+}
+
+bool ModelCache::drop_oldest() {
     auto oldest = std::min_element(entries_.begin(), entries_.end(),
         [](const auto& a, const auto& b) { return a.second.last_used < b.second.last_used; });
+    if (oldest == entries_.end() || (frame_ > 0 && oldest->second.last_frame + in_view >= frame_)) return false;
     if(oldest->second.clips) UnloadModelAnimations(oldest->second.clips,oldest->second.clip_count);
     release(oldest->second.model);
     std::erase_if(resolved_paths_,[&](const auto& alias){return alias.second==oldest->first;});
     entries_.erase(oldest);
+    return true;
 }
 
 void ModelCache::set_capacity(std::size_t capacity) {
     capacity_ = std::max<std::size_t>(1, capacity);
-    while (entries_.size() > capacity_) drop_oldest();
+    while (entries_.size() > capacity_ && drop_oldest()) {}
 }
 
 std::span<const ModelAnimation> ModelCache::animations(const Model* model) const {

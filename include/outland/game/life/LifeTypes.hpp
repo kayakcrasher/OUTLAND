@@ -109,6 +109,7 @@ struct Resident {
 
     // Runtime state, session only.
     bool alive{true}, physical{false};
+    bool mirrored{false};              // LAN: their body is another player's game's (LifeSimulation::mirror)
     float health{100}, fear{0};
     double shelter_until{-1};
     Activity activity{Activity::Sleep};

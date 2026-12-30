@@ -53,6 +53,7 @@ public:
     int take_erase() { const int e = erase_; erase_ = 0; return e; }
     // Dev builds: pick this slot straight away when CAMPAIGN is chosen (screenshots).
     void set_auto_slot(int slot) { auto_slot_ = slot; }
+    void choose_slot(int slot) { slot_ = slot; }
 
     // Battle Royale opponent skill, cycled from the menu.
     [[nodiscard]] ai::BotLevel bot_level() const { return bot_level_; }

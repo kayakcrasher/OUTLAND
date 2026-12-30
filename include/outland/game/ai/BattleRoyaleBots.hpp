@@ -58,6 +58,7 @@ struct BattleRoyaleEvents {
     // past the ear), and where each struck the ground or a wall close by (a ricochet).
     std::vector<Vector3> near_misses, ricochets;
     std::vector<OtherHit> other_hits;   // bot rounds that hit the other players
+    std::vector<OtherHit> mirrored_hits; // ...and bots another player's game runs (player: the bot)
     std::vector<Vector3> blasts;        // bots' grenades that went off this frame (for the bang and the shake)
     int throws{0};                      // grenades bots threw this frame
 };
@@ -114,6 +115,11 @@ public:
     void set_hidden(int bot, bool hidden);
     [[nodiscard]] bool hidden(int bot) const;
 
+    // LAN play (game::lan::LanPeople): another player's game runs this bot, and this one only shows it
+    // where that has it (CombatBot::puppet, set_health): no thinking here, seen unless `out_of_sight`.
+    void set_mirrored(int bot, bool mirrored, bool out_of_sight = false);
+    [[nodiscard]] bool mirrored(int bot) const;
+
     // Keep bot bodies in NpcSystem in step with the brains (spawns missing bodies).
     void sync_bodies(characters::NpcSystem& npcs, const characters::CharacterRegistry* registry) const;
 
@@ -147,6 +153,7 @@ private:
     std::vector<BotTracer> tracers_;
     std::vector<std::string> feed_;
     std::vector<int> mounted_, asleep_, hidden_;
+    std::vector<std::pair<int, bool>> mirrored_;   // bot, out of sight
     std::vector<float> lag_;
     std::size_t frame_{0};
     BattleRoyaleEvents events_;

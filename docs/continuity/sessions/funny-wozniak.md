@@ -309,3 +309,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** LAN after the maintainer's family game: friends face backwards; people, traffic and gangs differ per game (LAN stage 2: shared people). And BUG-054: Verda City still flickers on the maintainer's Windows PC with the newest build
 
 **Files:** src/game/lan/, src/net/, the LAN blocks in Renderer.cpp; for 054 the depth/scale parts of Renderer.cpp
+
+### 2026-12-30 18:24 UTC: result
+
+PR 51 merged (7603392): BUG-054, 065, 066 on main, OUTLAND_LAN_PEOPLE on. 236/236 tests. Still to try: real phones and PCs together, more than four players, the maintainer's Windows PC for the flicker. Not shared yet: zombies.

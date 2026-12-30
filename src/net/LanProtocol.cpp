@@ -186,6 +186,73 @@ bool read(Reader& r, KillCredit& m) { m.bot = r.i32(); return r.ok(); }
 void write(Writer& w, const Feed& m) { w.str(m.text); }
 bool read(Reader& r, Feed& m) { m.text = r.str(); return r.ok(); }
 
+namespace {
+// Within 655 m of `from`, to 2 cm.
+void near(Writer& w, Vector3 p, Vector3 from) {
+    for (const float d : {p.x - from.x, p.y - from.y, p.z - from.z})
+        w.u16(static_cast<std::uint16_t>(static_cast<std::int16_t>(std::lround(std::clamp(std::isfinite(d) ? d * 50 : 0.0F, -32767.0F, 32767.0F)))));
+}
+Vector3 near(Reader& r, Vector3 from) {
+    const auto step = [&] { return static_cast<float>(static_cast<std::int16_t>(r.u16())) / 50; };
+    const float x = step(), y = step(), z = step();
+    return {from.x + x, from.y + y, from.z + z};
+}
+std::uint16_t turn(float degrees) { return static_cast<std::uint16_t>(std::lround(std::remainder(std::isfinite(degrees) ? degrees : 0.0F, 360.0F) / 360 * 65536)); }
+float turned(std::uint16_t v) { return static_cast<float>(static_cast<std::int16_t>(v)) / 65536 * 360; }
+bool finite(Vector3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+}
+void write(Writer& w, const People& m) {
+    w.v3(m.at); w.u8(m.angry);
+    const auto persons = std::min(m.persons.size(), People::most_persons), cars = std::min(m.cars.size(), People::most_cars);
+    w.u8(static_cast<std::uint8_t>(persons));
+    for (std::size_t i = 0; i < persons; ++i) {
+        const auto& p = m.persons[i];
+        w.u16(p.id); near(w, p.feet, m.at); w.u8(static_cast<std::uint8_t>(turn(p.yaw) >> 8));
+        w.u8(p.health); w.u8(static_cast<std::uint8_t>(static_cast<int>(p.kind) | (p.state << 2))); w.u8(p.flags); w.u8(p.weapon);
+        if (p.kind == PersonKind::Crew) w.u8(p.look);
+    }
+    w.u8(static_cast<std::uint8_t>(cars));
+    for (std::size_t i = 0; i < cars; ++i) {
+        const auto& c = m.cars[i];
+        w.u32(c.key); near(w, c.position, m.at); w.u16(turn(c.yaw));
+        w.u16(static_cast<std::uint16_t>(static_cast<std::int16_t>(std::clamp(c.speed, -300.0F, 300.0F) * 100))); w.u8(c.flags);
+    }
+}
+bool read(Reader& r, People& m) {
+    m.at = r.v3(); m.angry = r.u8();
+    const std::size_t persons = r.u8();
+    if (persons > People::most_persons || !finite(m.at)) return false;
+    m.persons.resize(persons);
+    for (auto& p : m.persons) {
+        p.id = r.u16(); p.feet = near(r, m.at); p.yaw = turned(static_cast<std::uint16_t>(r.u8() << 8)); p.health = r.u8();
+        const auto what = r.u8();
+        if ((what & 3) > 2 || (what >> 2) > 6) return false;
+        p.kind = static_cast<PersonKind>(what & 3); p.state = what >> 2; p.flags = r.u8(); p.weapon = r.u8();
+        p.look = p.kind == PersonKind::Crew ? r.u8() : std::uint8_t{0};
+    }
+    const std::size_t cars = r.u8();
+    if (cars > People::most_cars) return false;
+    m.cars.resize(cars);
+    for (auto& c : m.cars) {
+        c.key = r.u32(); c.position = near(r, m.at); c.yaw = turned(r.u16());
+        c.speed = static_cast<float>(static_cast<std::int16_t>(r.u16())) / 100; c.flags = r.u8();
+    }
+    return r.ok();
+}
+void write(Writer& w, const PersonHit& m) { w.u8(static_cast<std::uint8_t>(m.kind)); w.u16(m.id); w.f32(m.amount); w.v3(m.from); }
+bool read(Reader& r, PersonHit& m) {
+    const auto kind = r.u8();
+    m.kind = static_cast<PersonKind>(kind); m.id = r.u16(); m.amount = r.f32(); m.from = r.v3();
+    return r.ok() && kind <= 2 && m.amount >= 0 && m.amount < 1000 && finite(m.from);
+}
+void write(Writer& w, const Fate& m) { w.u16(m.resident); w.u8(static_cast<std::uint8_t>(m.kind)); w.f64(m.until); w.v3(m.at); }
+bool read(Reader& r, Fate& m) {
+    m.resident = r.u16();
+    const auto kind = r.u8();
+    m.kind = static_cast<FateKind>(kind); m.until = r.f64(); m.at = r.v3();
+    return r.ok() && kind <= 3 && std::isfinite(m.until) && finite(m.at);
+}
+
 void write(Writer& w, const Look& m) { w.str(m.id); }
 bool read(Reader& r, Look& m) { m.id = r.str(); return r.ok() && m.id.size() <= 64; }
 

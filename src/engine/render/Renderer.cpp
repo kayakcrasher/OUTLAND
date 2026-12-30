@@ -297,6 +297,9 @@
 #ifdef OUTLAND_LAN_RIDE
 #include "outland/game/lan/Ride.hpp"
 #endif
+#ifdef OUTLAND_LAN_PEOPLE
+#include "outland/game/lan/LanPeople.hpp"
+#endif
 #ifdef OUTLAND_LAN_ONLINE
 #include "outland/game/lan/OnlineCharacter.hpp"
 #ifdef OUTLAND_LAN_SCENE
@@ -374,7 +377,11 @@ Vector3 bus_exit_point(const game::transit::BusLine& line,int index,const world:
 }
 
 assets::ModelCache& world_asset_model_cache() {
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
     static assets::ModelCache cache;
+#else
+    static assets::ModelCache cache(192);   // (a PC has the memory: turning round in the city loads nothing twice)
+#endif
     return cache;
 }
 
@@ -949,6 +956,10 @@ void Renderer::run() {
     net::LanSession lan;
     game::LanScreen lan_screen;
     game::lan::LanPlay lan_play;
+#ifdef OUTLAND_LAN_PEOPLE
+    game::lan::LanPeople lan_people;   // the same islanders, gangs and traffic for everyone (docs/lan-npcs.md)
+    float lan_fate_wait=0;
+#endif
     bool home_settings=false;   // the home screen's SETTINGS: the pause menu's settings page, before playing
     bool lan_screen_open=false,lan_match=false,lan_restart=false,lan_death_sent=false,lan_host_lost=false,lan_fired=false;
     std::uint64_t lan_seed=0;
@@ -1867,6 +1878,13 @@ void Renderer::run() {
     characters::AnimationController car_seat_pose;            // everyone else at a wheel
     // Outsiders: Paul Acosta, the Vakeroj, and an officer's backup (against a gang at war with the officer).
     mafio.set_outsiders([&](int a,int b,double now){
+#ifdef OUTLAND_LAN_PEOPLE
+        // Another player: the gangs their own game says are after them.
+        if(game::lan::LanPlay::is_remote_body(a) || game::lan::LanPlay::is_remote_body(b)) {
+            const int them=game::lan::LanPlay::is_remote_body(a) ? a : b,other=them==a ? b : a;
+            return mafio.gang_of(other)>=0 && !mafio.held(other) && !mafio.lent(other) && lan_people.angry_with(game::lan::LanPlay::slot_of(them),mafio.gang_of(other));
+        }
+#endif
         if(endgame.ours(a) || endgame.ours(b)) return endgame.hostile(a,b);   // the parliament's guard, the occupiers
         if(routine.suspect(a) || routine.suspect(b)) return routine.hostile(a,b);   // a routine call's suspect: only the officer, only while he resists
         if(street.ours(a) || street.ours(b)) return street.hostile(a,b);            // a street event's bad guys: the player, while they fight
@@ -3438,6 +3456,18 @@ void Renderer::run() {
             if(lan.in_match()) lan.send(net::Msg::BotHit,net::BotHit{static_cast<std::uint16_t>(body.bot),damage,attacker},0);
             return false;
         }
+#ifdef OUTLAND_LAN_PEOPLE
+        // Somebody another player's game runs: the hit is told to it, and shown here at once.
+        const int mirror_resident=body.resident,mirror_bot=body.bot;
+        bool mirror=false;
+        if(lan_match && lan.in_match()) {
+            std::uint8_t whose=0;net::PersonHit hit;
+            if(lan_people.owner(mirror_resident,mirror_bot,whose,hit)) {
+                hit.amount=damage;hit.from=attacker;mirror=true;
+                lan.send(net::Msg::PersonHit,hit,whose);
+            }
+        }
+#endif
         bool killed=false;
         if(body.bot>=0) {
             if(mafio.active()) mafio.provoke(body.bot,match_time); // hurt a Krimulo: the gang shoots back
@@ -3451,6 +3481,9 @@ void Renderer::run() {
             if(victim.resident>=0) crimes.push_back({victim.police ? game::law::CrimeKind::AttackOnPolice :
                 victim.health<=0 ? game::law::CrimeKind::Murder : game::law::CrimeKind::Assault,victim.resident});
         }
+#ifdef OUTLAND_LAN_PEOPLE
+        if(killed && mirror) lan_people.felled(mirror_resident,mirror_bot,match_time);
+#endif
         if(killed) pending_kills.push_back(where);
         if(killed && body.bot>=0) {
             const int victim=faction_of(body.bot);
@@ -3650,6 +3683,9 @@ void Renderer::run() {
         }
         nav_searches_this_frame=0;
         world_asset_model_cache().begin_frame(1);
+#ifdef OUTLAND_DEV_TOOLS
+        if(static const bool looking=std::getenv("OUTLAND_DEV_FLICKER")!=nullptr;looking) world_asset_model_cache().begin_frame(12);
+#endif
 #if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
         bool from_the_air=false,behind_black=false;
 #ifdef OUTLAND_LAN_SCENE
@@ -3901,6 +3937,11 @@ void Renderer::run() {
             } else {
                 const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
+#ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_MODE=campaign (with OUTLAND_DEV_SLOT): into the game without a click, for scripts.
+                static bool straight_in=std::getenv("OUTLAND_DEV_SLOT") && std::getenv("OUTLAND_DEV_MODE") && std::string_view(std::getenv("OUTLAND_DEV_MODE"))=="campaign";
+                if(straight_in) {straight_in=false;home_screen.choose_slot(std::atoi(std::getenv("OUTLAND_DEV_SLOT")));selected=game::GameMode::Explore;}
+#endif
 #ifdef OUTLAND_LAN_ONLINE
                 if(home_screen.take_lan()) {
                     if(read_online()) open_lan();
@@ -4156,6 +4197,9 @@ void Renderer::run() {
 #ifdef OUTLAND_LAN_RIDE
                 friend_ride=-1;friend_car.clear();my_riders=0;
 #endif
+#ifdef OUTLAND_LAN_PEOPLE
+                lan_people.clear();lan_fate_wait=2;
+#endif
                 lan_play.clear();lan_state_wait=lan_snapshot_wait=0;lan_last_attacker=-1;lan_death_sent=lan_host_lost=false;
                 squad_revive.reset();was_downed=false;player_health.set_downable(false);
                 loot_session.drop_prefix=lan_match ? "drop_s"+std::to_string(lan.slot())+"_" : std::string{};
@@ -4208,6 +4252,9 @@ void Renderer::run() {
                 if(game::rules_for(game_mode).civilian_life) {
                     island_life.build(verda_region,&character_registry);
                     TraceLog(LOG_INFO,"OUTLAND Verdans: %d of %d at home",island_life.seat_cast(verdans),static_cast<int>(verdans.size()));
+#ifdef OUTLAND_LAN_PEOPLE
+                    lan_people.islanders=island_life.residents().size();   // (the families below are this player's own)
+#endif
                     // Families who came by bus to the player's homes in earlier sessions.
                     for(const auto& piece:player_builds.placed()) if(piece.home() && piece.residents>0)
                         island_life.move_in(player_builds.building(piece),piece.residents,static_cast<std::uint64_t>(piece.serial)*7919U);
@@ -10806,6 +10853,10 @@ void Renderer::run() {
                     const Vector3 d{actor.position.x-v.position.x,0,actor.position.z-v.position.z};
                     const float along=d.x*fwd.x+d.z*fwd.z,side=d.x*right.x+d.z*right.z;
                     if(std::abs(along)>half_l || std::abs(side)>half_w || std::abs(actor.position.y-v.position.y)>2.2F) continue;
+#ifdef OUTLAND_LAN_PEOPLE
+                    // Whose game says so: the driver's, for a player's car; else that of whoever is hit.
+                    if(lan_match && (lan_play.driver_of(v.id) || (actor.mirrored && !player_car) || (actor.bot>=0 && br_bots.mirrored(actor.bot) && !player_car))) continue;
+#endif
                     const int key=actor.bot>=0 ? actor.bot : 2000000+static_cast<int>(i);
                     if(const auto hit=struck_at.find(key);hit!=struck_at.end() && match_time-hit->second<2.5) continue;
                     struck_at[key]=match_time;
@@ -10819,6 +10870,9 @@ void Renderer::run() {
                         }
 #endif
                         if(!player_car) continue;   // the gangs and the troops step out of each other's cars' way
+#ifdef OUTLAND_LAN_PEOPLE
+                        if(lan_match && br_bots.mirrored(actor.bot)) {damage_actor(static_cast<int>(i),amount,v.position);continue;}
+#endif
                         if(mafio.active()) mafio.provoke(actor.bot,match_time);
                         if(br_bots.damage_bot(actor.bot,amount,v.position,match_time)) {
                             pending_kills.push_back(actor.position);
@@ -10826,7 +10880,16 @@ void Renderer::run() {
                         }
                         continue;
                     }
+#ifdef OUTLAND_LAN_PEOPLE
+                    if(lan_match && actor.mirrored && lan.in_match()) {
+                        std::uint8_t whose=0;net::PersonHit hit;
+                        if(lan_people.owner(actor.resident,-1,whose,hit)) {hit.amount=amount;hit.from=v.position;lan.send(net::Msg::PersonHit,hit,whose);}
+                    }
+#endif
                     npcs.damage(i,amount,v.position);
+#ifdef OUTLAND_LAN_PEOPLE
+                    if(actor.mirrored && actor.health<=0) lan_people.felled(actor.resident,-1,match_time);
+#endif
                     if(player_car) {
                         if(lights_on) {interaction_message="They didn't get out of the way of the lights - not your fault";interaction_remaining=3;}
                         else if(hit_and_run.struck(actor.position,false)) {
@@ -11335,6 +11398,11 @@ void Renderer::run() {
             }
 #endif
             const Vector3 ear_forward=Vector3Subtract(camera.target,camera.position);
+#ifdef OUTLAND_LAN_PEOPLE
+            // (On the island. In a Battle Royale match the host's bots are shared as they always were.)
+            const bool lan_island=game_mode==game::GameMode::Explore && !island_life.empty();
+            game::lan::PeopleWorld people_world{&island_life,npcs,&br_bots,vehicles,verda_region,&character_registry};
+#endif
             for(const auto& message:lan.take_inbox()) {
                 const auto from=message.header.from;
                 switch(message.header.type) {
@@ -11414,6 +11482,23 @@ void Renderer::run() {
                     if(net::decode(message.payload,credit)) {br_bots.credit_kill(credit.bot);gun_audio.kill_confirm();}
                     break;
                 }
+#ifdef OUTLAND_LAN_PEOPLE
+                case net::Msg::People: {
+                    net::People people;
+                    if(lan_island && net::decode(message.payload,people)) lan_people.received(from,people,match_time,people_world);
+                    break;
+                }
+                case net::Msg::PersonHit: {
+                    net::PersonHit hit;
+                    if(lan_island && net::decode(message.payload,hit)) lan_people.struck(hit,match_time,lan.name_of(from),people_world);
+                    break;
+                }
+                case net::Msg::Fate: {
+                    net::Fate fate;
+                    if(lan_island && net::decode(message.payload,fate)) lan_people.apply(fate,people_world);
+                    break;
+                }
+#endif
                 case net::Msg::Feed: {
                     net::Feed feed;
                     if(net::decode(message.payload,feed)) br_bots.add_feed(feed.text);
@@ -11433,6 +11518,9 @@ void Renderer::run() {
                     if(lan.hosting() && !lan_royale) {
                         for(const auto& dropped:shared_loot.dropped()) lan.send(net::Msg::Dropped,dropped,from);
                         for(const auto& taken:shared_loot.taken()) lan.send(net::Msg::Taken,taken,from);
+#ifdef OUTLAND_LAN_PEOPLE
+                        if(lan_island) for(const auto& fate:lan_people.all_fates(island_life)) lan.send(net::Msg::Fate,fate,from);
+#endif
                     }
                     break;
                 }
@@ -11446,8 +11534,20 @@ void Renderer::run() {
                 default: break;
                 }
             }
+            const auto weapon_of=[](std::uint8_t weapon){return static_cast<game::combat::WeaponId>(std::min<int>(weapon,static_cast<int>(game::combat::weapon_count)-1));};
+#ifdef OUTLAND_LAN_PEOPLE
+            // Their gunfire is on the island's bus like anyone's: heard here, and people run from it.
+            if(lan_island) {
+                for(const auto& [where,weapon]:lan_play.take_shots())
+                    sound_bus.emit(game::sound::SoundKind::Gunshot,where,game::combat::definition(weapon_of(weapon)).hearing,game::lan::LanPlay::body_base,match_time);
+                for(const auto& [where,weapon]:lan_people.take_shots()) {
+                    sound_bus.emit(game::sound::SoundKind::Gunshot,where,weapon==255 ? game::sound::radius::pistol : game::combat::definition(weapon_of(weapon)).hearing,-3,match_time);
+                    police_tracers.push_back({where,where,.09F});
+                }
+            }
+#endif
             for(const auto& [where,weapon]:lan_play.take_shots())
-                gun_audio.world_shot(static_cast<game::combat::WeaponId>(std::min<int>(weapon,static_cast<int>(game::combat::weapon_count)-1)),where,camera.position,ear_forward);
+                gun_audio.world_shot(weapon_of(weapon),where,camera.position,ear_forward);
 #ifdef OUTLAND_LAN_ONLINE
             // Everyone in the clothes they picked (looked at now and then).
             if(lan_dress_wait-=dt;lan_dress_wait<=0) lan_dress_wait=.5F,lan_play.dress([&](std::uint8_t slot){
@@ -11467,6 +11567,27 @@ void Renderer::run() {
             };
 #endif
             lan_play.update(dt,npcs,&character_registry,vehicles,verda_region);
+#ifdef OUTLAND_LAN_PEOPLE
+            if(lan_island) {
+                if(!lan_people.held_bot) {
+                    lan_people.held_bot=[&](int bot){return mafio.lent(bot) || mafio.held(bot) || mafio.heist_of(bot)!=nullptr;};
+                    lan_people.held_car=[&](const std::string& id){
+                        return bus_ride>=0 && bus_ride<static_cast<int>(bus_line.buses().size()) && bus_line.buses()[static_cast<std::size_t>(bus_ride)].vehicle==id;};
+                    lan_people.driven_car=[&](const std::string& id){return lan_play.driver_of(id)!=nullptr;};
+                    lan_people.siren_on=[&](const std::string& id){return services.siren(id);};
+                }
+                std::vector<game::lan::Companion> about;
+                for(const auto& remote:lan_play.remotes()) if(remote.known) about.push_back({remote.slot,remote.state.feet});
+                lan_people.angry=0;
+                for(int g=0;g<static_cast<int>(game::mafia::gangs.size());++g) if(player_health.alive() && mafio.provoked(g,match_time)) lan_people.angry|=static_cast<std::uint8_t>(1U<<g);
+                lan_people.update(match_time,dt,lan.slot(),{player.position.x,player.position.y-1.0F,player.position.z},about,people_world);
+                if(net::People people;lan.in_match() && lan_people.snapshot(people,match_time,people_world)) lan.send(net::Msg::People,people);
+                if(lan_fate_wait-=dt;lan_fate_wait<=0) {
+                    lan_fate_wait=1;
+                    for(const auto& fate:lan_people.take_fates(island_life)) if(lan.in_match()) lan.send(net::Msg::Fate,fate);
+                }
+            }
+#endif
         }
         // A LAN client mirrors the host's bots instead of running its own (unless the host has gone).
         const bool bots_mirrored=lan_royale && lan.active() && !lan.hosting();
@@ -11517,6 +11638,9 @@ void Renderer::run() {
                 frame.player_weapon=weapons.selected();
                 frame.player_in_vehicle=driving;
                 frame.aim_origin=gun_muzzle;frame.aim_direction=gun_direction;
+#ifdef OUTLAND_LAN_PEOPLE
+                if(lan_match) frame.others=lan_play.others();
+#endif
                 if(const auto* car=vehicles.driver()) {
                     const auto* a=vehicles.asset(verda_region,car->id);
                     frame.player_police_car=a && (a->vehicle.definition=="police" || a->vehicle.definition=="interceptor" || a->vehicle.definition=="highway_patrol");
@@ -12681,6 +12805,20 @@ void Renderer::run() {
                 // A street event's people: guns out only while they fight.
                 for(const auto& b:br_bots.bots()) if(street.ours(b.id()) && !street.armed(b.id())) npcs.set_bot_weapon(b.id(),-1);
                 walking_man.dress(npcs);
+#ifdef OUTLAND_LAN_PEOPLE
+                // Rounds of the people run here that hit another player, or somebody another game runs.
+                if(lan_match && lan.in_match()) {
+                    for(const auto& hit:br_bots.events().other_hits)
+                        if(game::lan::LanPlay::is_remote_body(hit.player))
+                            lan.send(net::Msg::Hit,net::Hit{-std::max(1,hit.by),hit.amount,hit.from,0},game::lan::LanPlay::slot_of(hit.player));
+                    for(const auto& struck:br_bots.events().mirrored_hits) {
+                        std::uint8_t whose=0;net::PersonHit hit;
+                        if(!lan_people.owner(-1,struck.player,whose,hit)) continue;
+                        hit.amount=struck.amount;hit.from=struck.from;
+                        lan.send(net::Msg::PersonHit,hit,whose);
+                    }
+                }
+#endif
                 world_draw_stats().bots=world_draw_stats().bots*.9+(GetTime()-bots_t0)*1000*.1;
                 hurt_player(br_bots.events().player_damage);
                 const Vector3 ear_forward=Vector3Subtract(camera.target,camera.position);
@@ -13240,9 +13378,14 @@ void Renderer::run() {
 #else
         const double usual_near=RL_CULL_DISTANCE_NEAR;
 #endif
-        const double scene_near=cityfix::near_plane(camera.position.x,camera.position.z,
+        double scene_near=cityfix::near_plane(camera.position.x,camera.position.z,
             !player.third_person || ads_view_blend>0 || scoped,
             aerial && (!dropping || skydiver.stage()!=game::aircraft::DiveStage::Landed),usual_near);
+#ifdef OUTLAND_DEV_TOOLS
+        // OUTLAND_DEV_DEPTH=0.1: a tenth of the depth buffer's precision, to find what would fight on a worse graphics card.
+        static const double depth_share=[]{const char* v=std::getenv("OUTLAND_DEV_DEPTH");return v ? std::clamp(std::atof(v),.01,1.0) : 1.0;}();
+        scene_near*=depth_share;
+#endif
         rlSetClipPlanes(scene_near,RL_CULL_DISTANCE_FAR);
 #else
         rlSetClipPlanes(dropping && skydiver.stage()!=game::aircraft::DiveStage::Landed ? .6 : RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
@@ -15030,7 +15173,7 @@ void Renderer::run() {
                         if(odd[static_cast<std::size_t>(y*w+x)] && near>=5) {++fighting;reinterpret_cast<Color*>(flicker_seen[0].data)[y*w+x]=MAGENTA;}
                     }
                     const auto& v=flicker_views[flicker_view];
-                    TraceLog(LOG_WARNING,"FLICKER %zu %.0f %.0f %.0f %.1f %d %.4f",flicker_view,v[0],v[1],v[2],v[3],fighting,100.0*fighting/(w*h));
+                    TraceLog(LOG_WARNING,"FLICKER %zu %.0f %.0f %.0f %.1f %d %.4f models %zu",flicker_view,v[0],v[1],v[2],v[3],fighting,100.0*fighting/(w*h),world_asset_model_cache().in_use());
                     if(fighting>w*h/5000) {
                         ImageFlipVertical(&flicker_seen[0]);
                         ExportImage(flicker_seen[0],TextFormat("%s.%03d.png",flicker,static_cast<int>(flicker_view)));
