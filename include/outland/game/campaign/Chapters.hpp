@@ -48,6 +48,8 @@ struct Progress {
     int pizza_streak{0};          // the best run of hot deliveries
     int pizza_parties{0};         // party orders delivered
     int truck_grade{0};           // Verda Transporto's ladder (game::freight::truck_grade)
+    int fish_trips{0};            // the fishing company: landings worth a trip (they are in `jobs` too)
+    int fish_grade{0};            // ...and its ladder (game::fishing_company::fish_grade)
     bool brotherhood{false};      // ever a brother (La Frateco de Kamionistoj)
     float union_raise{0};         // raises won on strike
     float respect{0};             // on the road the player is on (0-100)

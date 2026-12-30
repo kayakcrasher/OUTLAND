@@ -37,7 +37,7 @@ fish built** (the foundation: playable, to be tuned from play). Step 1 was shore
 ## Fishing from a boat
 
 On your own boat, take the rod out (GUN / Q, or **USE**) once she's stopped clear of the land: it
-goes over the side. (Select it while she's moving and it comes out as soon as she stops.)
+goes over the side. The prompt over the dial says so. (Select it while she's moving and it comes out as soon as she stops.)
 On mobile, hold **STOP** until the boat settles, then tap **USE** in open water.
 Hold **ROD** to wind up, release to cast, tap at the bite and hold to reel.
 Tap **HELM** to put the rod away or **SWIM** to leave the boat.
@@ -56,7 +56,7 @@ you to the helm. On shore, face the water with a rod in your bag to reveal **USE
 
 ### The fish hold
 Every boat has a hold. Fish you catch from a boat go into **her hold** first, and into your bag
-only when the hold is full. "Fish hold 12 / 80" shows while you're fishing from her.
+only when the hold is full. "Fish hold 12 / 80" shows over the line while you're fishing from her.
 
 | Boat | Hold (crates) |
 |---|---|
@@ -87,8 +87,9 @@ Big-game fish (the monkfish up) fight differently. "Something BIG!" says when on
   jumps, or the line snaps sooner than with a small fish.
 - They **tire**: the longer the fight, the shorter their runs and the longer their rests. Reel
   while it rests.
-- A careful fight takes about 1–2 minutes. A scripted angler who reacts within a quarter of a
-  second lands most of them; one a little slower snaps most lines.
+- A careful fight takes about 1–2 minutes. A run's pull builds over its first 0.7 s
+  (`surge_time`), so letting go within about half a second of the bar jumping saves the line
+  (BUG-074). Never letting go lands none.
 
 ## Selling and eating
 Sell the catch at the **Fiŝmerkato** on the Suda Haveno quay. Fish are food, so you can eat them

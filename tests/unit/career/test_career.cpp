@@ -265,6 +265,44 @@ int main() {
         }
         check(cleared_turf && lost_home, "both come up");
     }
+    // Every job leaves time for the way there, however far off it is (BUG-077): the same island
+    // four times the size, and a patrol whose towns lie at its ends.
+    {
+        for (int seed = 0; seed < 6; ++seed) {
+            Career c;
+            std::string why, car = "police_1";
+            const bool cop = seed % 2 == 1;
+            if (cop) { c.join_police(car, why); auto st = c.state(); st.police_stage = PoliceStage::Serving; c.restore(st); if (seed > 1) task_force(c); }
+            else c.join_gang(0, "La Verda Mano", why);
+            double now = seed * 37;
+            int offers = 0, legs = 0;
+            for (int i = 0; i < 600; ++i) {
+                now += 1;
+                if (c.own_show() && c.job().kind == JobKind::None) c.ask_for_work(why);
+                auto f = world(now);
+                for (auto& t : f.towns) { t.centre.x *= 9; t.centre.z *= 6; }
+                for (auto& k : f.crews) k.door.x *= 9;
+                f.wars = {{1, 2, {5500, 0, 0}, "Roka"}};
+                f.docks = {{"the quay", {5000, 0, 1000}}};
+                c.update(f);
+                const auto& job = c.job();
+                if (job.kind == JobKind::None || job.kind == JobKind::Quest) continue;
+                ++offers;
+                const auto room = [&](Vector3 from) { return job.deadline - now >= Career::drive_time(std::hypot(job.target.x - from.x, job.target.z - from.z)) - 1.5; };
+                check(room(f.player), "time enough to drive there");
+                if (job.kind == JobKind::Patrol) {
+                    f.driving = car; f.driving_police = true;
+                    now = job.deadline - 5;   // there in the last seconds
+                    f.now = now; f.player = job.target;
+                    c.update(f);
+                    if (c.job().kind == JobKind::Patrol) { ++legs; check(room(f.player), "and on to the next town"); }
+                }
+                now += 9000; f.now = now; c.update(f);   // let it lapse
+            }
+            check(offers > 5 && (!cop || legs > 0), "jobs came up");
+        }
+    }
+
     // The police: patrols in the car, raids, calls; going bad.
     {
         Career c;
@@ -465,6 +503,43 @@ int main() {
         f.crews[0].cleared = true;
         c.update(f);
         check(c.verda_clean() && c.state().respect >= 95, "Verda is clean: Komisaro");
+        // The work goes on (BUG-073): an outpost to open, patrols; never a crew that isn't there.
+        {
+            auto quiet = f;
+            quiet.wars.clear();
+            quiet.next_post = {300, 0, 900};
+            quiet.post_known = true;
+            bool post = false, patrol = false, gangs = false;
+            for (int i = 0; i < 3000 && !(post && patrol); ++i) {
+                quiet.now = now += 1;
+                c.update(quiet);
+                post |= c.job().kind == JobKind::BuildPost;
+                patrol |= c.job().kind == JobKind::Patrol;
+                gangs |= c.job().kind == JobKind::Raid || c.job().kind == JobKind::CleanUp || c.job().kind == JobKind::BreakUpWar;
+                if (c.job().kind == JobKind::BuildPost) {
+                    quiet.driving_police = true;
+                    quiet.player = quiet.next_post;
+                    quiet.now = now += 1;
+                    c.update(quiet);
+                    quiet.driving_police = false;
+                    quiet.player = {};
+                } else if (c.job().kind != JobKind::None) { quiet.now = now += 2000; c.update(quiet); }
+                if (c.state().outposts_built >= Career::max_built) quiet.post_known = false;
+            }
+            check(post && c.state().outposts_built > 0, "an outpost can still be opened once the gangs are gone");
+            check(patrol && !gangs, "and there are patrols, but no gang work");
+        }
+        // One who cleared them all before the Chief took them on still gets the ten calls that lead there.
+        {
+            Career early;
+            early.join_police("police_3", why);
+            { bool car = false; early.chief_talk(car); early.passed_training(); early.chief_talk(car); }
+            auto quiet = f;
+            quiet.wars.clear();
+            bool patrol = false;
+            for (int i = 0; i < 400 && !patrol; ++i) { quiet.now = now += 1; early.update(quiet); patrol = early.job().kind == JobKind::Patrol; }
+            check(early.verda_clean() && !early.task_force() && patrol, "the ordinary work that leads to the Task Force still comes");
+        }
         // An officer warned off the capital too early loses a little respect.
         Career d;
         d.join_police("police_2", why);

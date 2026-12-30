@@ -105,7 +105,7 @@ takes nothing back), and goals met early count when their chapter comes round.
 | Chapter | Goals | Reward |
 | --- | --- | --- |
 | 1 · **Bonvenon hejmen** (Welcome home) | do 3 jobs (pizzas, loads or career jobs); earn 1,000 kr; buy something to wear; drive 10 km | 1,500 kr |
-| 2 · **La vivo** (Making a living) | find your own road (a badge, a gang, the brotherhood, or a grade at Picolando or Verda Transporto); move up a rank or a grade; buy a car; have 10,000 kr in hand | 5,000 kr |
+| 2 · **La vivo** (Making a living) | find your own road (a badge, a gang, the brotherhood, or a grade at Picolando, Verda Transporto or La Fiŝkompanio); move up a rank or a grade; buy a car; have 10,000 kr in hand | 5,000 kr |
 | 3 · **Nomo sur Verda** (A name on Verda) | win a street race; lend a hand on the street 3 times ([street events](street-events.md)); buy a home of your own (a borrowed one and Dario's flat don't count); move up once more; earn 50,000 kr in all | 15,000 kr |
 | 4 · **La fino de la vojo** (The end of the road) | the player's own road, to its end: **trucker** - a rig from the brotherhood, 25 loads, Reĝo de la Vojo; **cop** - the Gang Task Force, a Ŝosea Patrolo outpost, Leŭtenanto; **gang** - hold 3 towns, rule Verda, drive out the occupiers; **nobody's colours** - 60 jobs of any honest kind, two homes of your own, 150,000 kr earned | 50,000 kr: THE END OF THE ROAD |
 

@@ -90,6 +90,10 @@ A job comes a few seconds after joining, then 12 s after each one ends. A column
 - **Your own crew:** they don't mind your gunfire near them. Only a real hit turns them.
 - Smuggling, extortion and taking turf, and the fight for the island: [gang wars](gangs.md).
 
+**Time limits.** The minutes above are for work close by. A job never gives less than the way there takes at an
+easy 43 km/h, and 150 s for the work (`Career::drive_time`); the same again for the next leg (the way home with a
+rig or a load, the next town of a patrol).
+
 ## The police questline
 
 Every recruit, at any station, starts a Kadeto **in training**. There are no calls until they graduate. The panel shows ORDERS and a light column marks the next place to go.
@@ -129,7 +133,7 @@ A new officer starts on routine work. Gang work (raids, gang wars, the Chief's o
 
 | Routine call | What | Pay | Respect |
 |---|---|---|---|
-| **PATROL** | Drive a police car to three towns in turn (15 min) | 260 | 5 |
+| **PATROL** | Drive a police car through three towns in turn (15 min, or longer if they lie far apart) | 260 | 5 |
 | **DOMESTIC DISPUTE** | Shouting at a house; the man is out front. Most give up, some run, a few pull a gun | 300 | 6 |
 | **DRUNK DRIVER** | A car leaving a pub, its colour, model and plate on the radio. Get on its bumper (16 m) with the lights on for 5 s and he pulls over; out of the car he nearly always gives up | 360 | 6 |
 | **PHARMACY ROBBERY** | An armed man at a town clinic's pharmacy. As likely to run or fight as to give up | 450 | 8 |
@@ -219,6 +223,7 @@ The goal of the police questline is to get rid of the gangs. Once you serve, abo
 - **Then Verda City:** once every other town is clean, the last order is the capital (4000 pay, 25 respect).
 - **The end: a secure Verda.** When the last crew is gone, **VERDA IS SECURE**: the Chief makes you Komisaro, your authority is full and every outpost is open.
   - La Verda Mano, the last of the gangs, lay down their guns. Their Verda City bar becomes **La Verda Mano Kultura Societo**, a cultural society: four of them stand outside under the banner, in their colours, unarmed. The mural stays.
+  - The work goes on: patrols, routine calls and outposts still come. Only the gangs' own are over.
   - Talk to them (USE): Esperanto classes, the old songs and the flag, "a pen, not a pistol".
   - "VERDA IS SECURE" shows at the top of the screen from then on.
 - This is the law's side of Verda's yin and yang (see [gang wars](gangs.md#yin-and-yang)): every town you clean up makes the island safer. On the other side, a gang Leŭtenanto whose gang runs at least 75% of the island may be ordered to kill the Chief (THE BIG HIT). If that happens, the Policio is left without a head and takes no more recruits.

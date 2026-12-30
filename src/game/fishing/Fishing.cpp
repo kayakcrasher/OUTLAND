@@ -29,6 +29,7 @@ constexpr float throw_time = .32F;     // the rod coming over
 constexpr float land_at = 1.5F;        // metres out: in the hand
 constexpr float snap_after = .3F;      // seconds at full tension before the line breaks
 constexpr float slack_after = 2.5F;    // seconds slack before it throws the hook
+constexpr float surge_time = .7F;      // seconds for a big fish's run to come fully onto the line
 constexpr float rest_angle = .55F;     // the rod held out over the water
 }  // namespace
 
@@ -177,6 +178,7 @@ Event Session::update(float dt, const Input& input, Water water, int hour, bool 
                 // (Out at sea the fish is down deep: more line to win back, and a big one takes more on the strike.)
                 if (water == Water::Open || water == Water::Deep) line_out_ = std::min(capacity_ * .6F, line_out_ + 8 + 25 * heavy_);
                 run_left_ = uniform(rng, .6F, 1.4F) * (1 + .5F * heavy_);
+                run_age_ = 0;
                 slack_ = over_ = 0;
                 enter(Stage::Fight);
                 return Event::Hooked;
@@ -202,12 +204,17 @@ Event Session::update(float dt, const Input& input, Water water, int hour, bool 
                 if (calm_left_ <= 0) {
                     running_ = true;
                     run_left_ = uniform(rng, .6F, 1.6F) * (.6F + s) * (1 + .5F * heavy_) * (1 - .6F * tired_);
-                    tension_ += .3F * s * heavy_;   // a big one surges as it goes: be ready to let go
+                    run_age_ = 0;
                 }
             }
+            // A big one surges as it goes, but not all at once: its weight comes onto the line over the first
+            // moments of the run, so a hand with ordinary reflexes has time to let go (BUG-074).
+            run_age_ += dt;
+            const float surge = running_ ? std::min(1.0F, run_age_ / surge_time) : 0;
+            if (running_ && run_age_ <= surge_time) tension_ += .3F * s * heavy_ * dt / surge_time;
             const float pull = running_ ? .55F + .45F * s : .15F + .2F * s;
             if (input.fire_down) {
-                tension_ += (.55F * pull + .18F) * 1.6F * (1 + (running_ ? 1.4F * heavy_ : 0)) * dt;
+                tension_ += (.55F * pull + .18F) * 1.6F * (1 + .9F * heavy_ * surge) * dt;
                 line_out_ -= (running_ ? 1.2F : 3.4F) * (1 - .35F * s) * (1 - .3F * heavy_) * dt;
                 crank_ += dt * 9;
             } else {
@@ -222,7 +229,7 @@ Event Session::update(float dt, const Input& input, Water water, int hour, bool 
             dip_ = .3F + .4F * tension_;
             bend_ = std::min(1.0F, tension_ * 1.1F);
             settle(.8F + .5F * tension_, 8);
-            if (over_ > snap_after * (1 - .15F * heavy_)) { note_ = event_text(Event::Snapped); enter(Stage::Lost); return Event::Snapped; }
+            if (over_ > snap_after * (1 + .5F * heavy_)) { note_ = event_text(Event::Snapped); enter(Stage::Lost); return Event::Snapped; }
             if (slack_ > slack_after) { note_ = event_text(Event::Escaped); enter(Stage::Lost); return Event::Escaped; }
             if (line_out_ <= land_at) {
                 tension_ = 0;

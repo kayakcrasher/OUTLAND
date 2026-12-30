@@ -182,6 +182,32 @@ int main() {
         check(big_landed > big * 6 / 10, "a careful angler lands most big ones (" + std::to_string(big_landed) + "/" + std::to_string(big) + ")");
         check(longest > 40, "a big one is a long fight (" + std::to_string(longest) + " s)");
     }
+    // ...and so does somebody with ordinary reflexes: they see the bar 0.4 s late, and let go when it says
+    // so (BUG-074: not one of them ever landed a tuna). Never letting go still breaks every line.
+    for (const bool lets_go : {true, false}) {
+        int big = 0, big_landed = 0;
+        for (int i = 0; i < 600 && big < 60; ++i) {
+            Session s;
+            cast_and_wait(s, rng, Water::Deep, 13, true);
+            if (info(s.last_catch().species).heavy < .7F) continue;
+            ++big;
+            s.update(dt, {true, true}, Water::Deep, 13, true, rng);
+            std::vector<float> seen;
+            bool reeling = true;
+            Event e = Event::None;
+            for (float t = 0; t < 400 && e != Event::Landed && e != Event::Snapped && e != Event::Escaped; t += dt) {
+                seen.push_back(s.tension());
+                const auto late = static_cast<std::size_t>(.4F / dt);
+                const float bar = seen.size() > late ? seen[seen.size() - 1 - late] : 0;
+                if (bar > .78F) reeling = false;
+                if (bar < .5F) reeling = true;
+                e = s.update(dt, {reeling || !lets_go, false}, Water::Deep, 13, true, rng);
+            }
+            big_landed += e == Event::Landed;
+        }
+        if (lets_go) check(big_landed > big * 7 / 10, "ordinary reflexes land most big ones (" + std::to_string(big_landed) + "/" + std::to_string(big) + ")");
+        else check(big_landed == 0, "but not without letting go (" + std::to_string(big_landed) + "/" + std::to_string(big) + ")");
+    }
     // An old save's journal (the first four fish) still reads.
     {
         Journal old;

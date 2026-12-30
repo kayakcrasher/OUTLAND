@@ -175,6 +175,10 @@ public:
     static constexpr float arrive_radius = 25;     // a delivery, reached
     static constexpr float patrol_radius = 40;     // a town on a patrol, shown the flag
     static constexpr float drop_radius = 22;       // a robbed rig delivered at the hideout
+    // A job's time limit is never less than this for the way there: as the crow flies, so much
+    // longer by road, at an easy 43 km/h, and some to do the work in (BUG-077).
+    static constexpr float drive_winding = 1.4F, drive_speed = 12, drive_slack = 150;
+    [[nodiscard]] static double drive_time(float distance);
 
     // Joining. False (with why) when the door is shut.
     bool join_gang(int gang, const std::string& gang_name, std::string& why);
@@ -375,6 +379,7 @@ public:
 
 private:
     void offer(const CareerFrame& frame);
+    void more_time(const CareerFrame& frame);   // the next leg of the job in hand: time enough for the way
     [[nodiscard]] const CrewSpot* home_of(const CareerFrame& frame) const;   // the player's gang's nearest hideout still standing
     void finish(bool success, const std::string& why);
     void gain(float amount);

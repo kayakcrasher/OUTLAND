@@ -26,6 +26,85 @@ commit hash.
 
 ## Open
 
+### BUG-077 — Career jobs: the time limits take no account of the distance
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (gangs, the Policio, the brotherhood)
+- **Severity:** major
+- **What happens:** A gang war is 5 minutes, a hit 6, a raid 7, wherever they are. The island is up to 8.3 km across by road (3.6 km on
+  average between towns), so a far job was lost before the player got there; a robbed rig or a smuggled load got no more time for the way home.
+- **Expected:** Always time to drive there at an ordinary speed, and then to do the work.
+- **Notes:** `Career::drive_time`: 150 s and the way there at 43 km/h, as a floor under every job's limit, and again at each
+  new leg (the next town, the way home). The limits near by are what they were. Test: `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-076 — A police patrol through Espera, Porto Luma, Suda Haveno, Roka or Espera Strando counts for nothing
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (the Policio)
+- **Severity:** major
+- **What happens:** PATROL asks for the middle of a town, within 40 m. In these five the middle is a square, 40 m from the nearest
+  street: only a car that left the road was counted.
+- **Expected:** Driving through town counts.
+- **Notes:** `career::patrol_stops`: the point of the town's streets nearest its middle. Test: `outland_road_audit_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-075 — Fishing from a boat: nothing says how, and the hold can't be read
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** fishing, boats, HUD
+- **Severity:** minor
+- **What happens:** Stopped at sea with a rod in the bag, nothing on the screen says USE takes the rod out. While fishing, "Fish hold 1 / 80"
+  is drawn under the message box.
+- **Expected:** The screen says what USE does.
+- **Notes:** The usual prompt at the helm once she lies still: "Fish with the rod", or "Step ashore" where she can be left. The hold
+  is shown over the line, on a dark strip. Seen in the running game (Linux).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-074 — Big fish at sea can't be landed with ordinary reflexes
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** fishing (the fight)
+- **Severity:** major
+- **What happens:** A shark, tuna, swordfish or sunfish snaps the line within a third of a second of a run starting. Letting go
+  0.4 s after the bar jumps (an ordinary reaction, more so on a phone) lost 200 of 200.
+- **Expected:** Hard, not impossible.
+- **Notes:** A run's surge builds over its first 0.7 s, the thick line holds a little longer, and EASE OFF! shows earlier. In a
+  simulation 0.4 s now lands them, and somebody who never lets go still lands none. Test: `outland_fishing_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-073 — Police: once every gang is cleared the calls stop for good, and the story can't end
+- **Reported:** 2026-12-30 (Claude, reading the careers through for the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (the Policio), campaign chapter 4
+- **Severity:** major (a dead end)
+- **What happens:** An officer who breaks up the last crew gets no more work of any kind. If they have not done the ten
+  routine calls by then, or not opened an outpost, "Join the Gang Task Force" and "Open a Ŝosea Patrolo outpost" can never be met.
+- **Expected:** The gangs are gone; the ordinary work goes on.
+- **Notes:** `Career::update` returned before any offer. Now patrols, outposts and routine calls still come (never a raid
+  on a crew that isn't there). Test: `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-072 — A fisher can't finish the story: the fishing company is not a "road"
+- **Reported:** 2026-12-30 (Claude, reading the chapters through for the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** campaign (chapters 2 and 3), the bag's YOUR LIFE
+- **Severity:** major (a dead end for anybody who only fishes)
+- **What happens:** "Find your own road", "Move up a rank or a grade" and "Move up another rank" know the Policio, the gangs,
+  the brotherhood, Picolando and Verda Transporto. Fishing trips count as jobs, but never as a road, and YOUR LIFE
+  doesn't list the company at all.
+- **Expected:** Fishing is a career like the others.
+- **Notes:** The company has a ladder by trips landed (0, 3, 8, 15: Provfiŝisto, Fiŝisto, Sperta fiŝisto, Ĉeffiŝisto),
+  read by the chapters and by YOUR LIFE, with milestones that pay once like the others'. The shares of the catch are not
+  touched. Tests: `outland_chapters_tests`, `outland_life_ledger_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
 ### BUG-054 — Windows: Verda City's roads flicker (overlapping road surfaces)
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main` (52d6d1c5 / PR 42), Windows x64
@@ -193,7 +272,7 @@ commit hash.
 - **What happens:** Player: "Remove the annoying yellow message it blocks the players view. Let it show for a few
   seconds but let it disappear." The goal and its tip were drawn every frame while the goal held.
 - **Expected:** Shown for a few seconds when it changes, then gone.
-- **Status:** fixed on `claude/nifty-bell-8bcuw9` (2053ae1): each new goal or tip shows for 6 s and fades over the last
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/nifty-bell-8bcuw9` (2053ae1): each new goal or tip shows for 6 s and fades over the last
   second. The distance counting down doesn't bring it back; a new goal does. The compass at the top still points the way.
 
 ### BUG-067 — Opening film (Fora Haveno rescue): static over the side bars and the stormy sky on Android
@@ -207,7 +286,7 @@ commit hash.
 - **Cause:** The film never cleared the screen itself, only its offscreen picture, so the side bars kept whatever was
   in memory. And the see-through clouds, beam, glow and rain left the offscreen picture's alpha below 1 there, so the
   uncleared screen showed through it.
-- **Status:** fixed on `claude/nifty-bell-8bcuw9` (2053ae1): the screen is cleared to black first, and the picture's
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/nifty-bell-8bcuw9` (2053ae1): the screen is cleared to black first, and the picture's
   alpha is made solid after it is drawn. Not seen on a phone yet (the container's software GL draws no offscreen
   pictures).
 
@@ -271,7 +350,7 @@ commit hash.
   - Pairs with **BUG-059** (lamps and headlights as real lighting).
 - **Fix:** each street lamp and about 2 000 windows are points of light at their true places, about a pixel wide, over the
   whole draw distance, with a faint glow over each town. Test `outland_night_tests`.
-- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
+- **Status:** on `main` (checked 2026-12-30); fixed on claude/funny-wozniak-q3e1ee
 
 ### BUG-059 — Night: street lights and headlights need redoing to look realistic
 - **Reported:** 2026-12-26
@@ -305,7 +384,7 @@ commit hash.
   (road, walls, cars, people) with a soft falloff. The player's car throws two beams, traffic and buses one each, and
   every car being driven has glowing head, tail and brake lamps. Test `outland_night_tests`; docs/day-night-lighting.md.
   Parked cars stay dark. Not measured: the cost on a real phone (graphics on Fast keeps the old pools).
-- **Status:** fixed on claude/funny-wozniak-q3e1ee (waits for the joint merge)
+- **Status:** on `main` (checked 2026-12-30); fixed on claude/funny-wozniak-q3e1ee
 
 ### BUG-058 — Verdan island houses need a back porch: the back door hangs over the tiled plinth
 - **Reported:** 2026-12-26
@@ -415,7 +494,7 @@ commit hash.
 - **Fix:** At load, a 20 × 44 m paved plaza under each of the nine stops, round the entrances and between the
   legs, and a 3 m path from the plaza to the nearest paving within 40 m (the two stops in the fields, Suda
   Okcidento and Suda Oriento, now have one north to the street). (`docs/pavements.md`, "Fills".)
-- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26); seen in the game on Linux, not on
   Windows or a phone
 
 ### BUG-053 — Verda Transporto's depot: grass showing all over the yard; needs paving filled in
@@ -454,7 +533,7 @@ commit hash.
   lane (up to the island's kerb), in front of the hall, along the truck park's verges, and west of and behind the
   lots. The filling station and the hall are paved up to where they meet the ground, not their bounding boxes.
   No map change. (`docs/pavements.md`, "Fills"; `outland_pavements_tests`.)
-- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux (software
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26); seen in the game on Linux (software
   rendering), not on Windows or a phone
 
 ### BUG-051 — Roka's industrial streets: bare grass between the pavement and the buildings and lot edges
@@ -485,7 +564,7 @@ commit hash.
   works building within 6 m is paved, everywhere in town, up to where the building meets the ground (the low
   wall of the works' gate, not its 1.9 m box). Houses keep their front lawns. The barriers along the lot now
   stand on paving. (`docs/pavements.md`; `outland_paving_fill_tests`.)
-- **Status:** fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26), not on main; seen in the game on Linux, not on
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/bug-buster-paving` (bug-buster, 2026-12-26); seen in the game on Linux, not on
   Windows or a phone
 
 ### BUG-050 — Mountain road pullouts: the gravel lay-by and the dirt road overlap and flicker
@@ -514,7 +593,7 @@ commit hash.
 - **Fix (funny-wozniak):** `world::roads::give_way`: where roads of two kinds meet, the one that ends on the other is
   cut at its edge. In the dev build's flicker check, fighting surfaces filled 2.05% and 1.96% of two lay-by views before and
   0.00% and 0.04% after. Test: `outland_road_joins_tests`.
-- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26)
 
 ### BUG-049 — Supra Sovaĝejo's lane: both ends join their dirt roads as hard stubs, and the surfaces flicker
 - **Reported:** 2026-12-26
@@ -552,7 +631,7 @@ commit hash.
 - **Fix (funny-wozniak):** the same cut as BUG-050, at both ends of the lane. The corners are
   rounded, here and wherever a dirt or gravel road joins another of the other kind (36 corners: `roads::rounded_corners`,
   test `outland_road_joins_tests`).
-- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26; waits for the joint merge)
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26)
 
 ### BUG-048 — Highlands west-coast trailer: its yard sits far below the road down a steep bank, unusable
 - **Reported:** 2026-12-26
@@ -645,7 +724,7 @@ commit hash.
 - **Notes:** The two surfaces lie at almost the same height. Seen on a PC with software rendering; not checked on a phone.
 - **Fix (funny-wozniak):** the "paving" is a 16 m wide gravel road the dirt tracks run onto; the gravel is now cut at the
   track's edge (`world::roads::give_way`, as BUG-050). The dev build's flicker check marked that edge before, and nothing after.
-- **Status:** fix on `claude/funny-wozniak-q3e1ee` (2026-12-26), not on main yet
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/funny-wozniak-q3e1ee` (2026-12-26)
 
 ### BUG-055 — Verda City: replace the plain boxy brick blocks south of downtown
 - **Reported:** 2026-12-26
@@ -676,7 +755,7 @@ commit hash.
   and Espera. All are now our own (`docs/flats.md`, `OUTLAND_FLATS`): shopfronts and awnings on the street, balconies,
   five different facades and roofs, windows set 22 cm into the wall, and halls to walk through. Lit up after dark.
   The flats upstairs and the shops can't be entered. Not tried on a phone.
-- **Status:** fixed on `claude/happy-mayer-l7w0db`, not on `main` yet
+- **Status:** on `main` (checked 2026-12-30); fixed on `claude/happy-mayer-l7w0db`
 
 ### BUG-066 — LAN: every player sees different people, gangs and traffic
 - **Reported:** 2026-12-30 (maintainer: "LAN was a disaster... the npcs didnt match")
@@ -892,6 +971,7 @@ commit hash.
   other spawned vehicles make that list differ from game to game, so the number can mean another car.
 - **Expected:** Everyone sees the car that is really being driven.
 - **Notes:** `game::lan::LanPlay::follow_car`, docs/lan-play.md.
+- **Status:** on `main` since PR 40: the car is known by its own name, and stood in for when the other game has none like it (`tests/integration/net/test_lan_cars.cpp`)
 
 ### BUG-041 — LAN: whoever loads slowest is dropped from the match, and can't come back
 - **Reported:** 2026-12-25 (Claude, measuring LAN play for the maintainer)

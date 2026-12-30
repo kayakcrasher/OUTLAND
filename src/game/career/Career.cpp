@@ -811,6 +811,7 @@ void Career::offer(const CareerFrame& frame) {
         }
     }
     if (job.kind == JobKind::None) { next_offer_ = frame.now + job_gap; return; }
+    job.deadline = std::max(job.deadline, frame.now + drive_time(flat(frame.player, job.target)));   // (never less than the way there takes)
     job.title = job_name(job.kind);
     job_ = job;
     say((state_.side == Side::Police ? "CALL: " : state_.side == Side::Trucker ? "ON THE CB: " : "THE WORD: ") + job.detail);
@@ -847,6 +848,12 @@ bool Career::call_strike(double now, std::string& why) {
     return true;
 }
 
+double Career::drive_time(float distance) { return drive_slack + distance * drive_winding / drive_speed; }
+
+void Career::more_time(const CareerFrame& frame) {
+    job_.deadline = std::max(job_.deadline, frame.now + drive_time(flat(frame.player, job_.target)));
+}
+
 void Career::update(const CareerFrame& frame) {
     if (frame.depot_known) { depot_ = frame.depot; depot_known_ = true; }
     if (state_.side == Side::Civilian) { job_ = {}; return; }
@@ -878,7 +885,8 @@ void Career::update(const CareerFrame& frame) {
             build_authority(authority_max);
             say("VERDA IS SECURE: the last of the gangs is gone, the Green Hand lay down their guns - " + std::string(chief_name) + " makes you Komisaro");
         }
-        if (all && job_.kind == JobKind::None) return;   // nothing left to fight
+        // (The gangs are gone; the ordinary work is not: patrols, the Task Force's ten calls and the
+        // outposts still come up, or an officer who was quick could never finish the story. BUG-073.)
     }
     if (jailed_) return;                                 // no work inside
     if (next_offer_ < 0) next_offer_ = frame.now + (state_.jobs_done == 0 ? 4 : job_gap);
@@ -902,7 +910,11 @@ void Career::update(const CareerFrame& frame) {
     switch (job_.kind) {
         case JobKind::RobRig: {
             const bool at_wheel = !job_.vehicle.empty() && frame.driving == job_.vehicle;
-            if (at_wheel && !job_.taken) { job_.taken = true; say("ROB THE RIG: you have it - get it to the hideout"); }
+            if (at_wheel && !job_.taken) {
+                job_.taken = true;
+                if (const auto* to = home_of(frame)) { job_.target = to->door; more_time(frame); }
+                say("ROB THE RIG: you have it - get it to the hideout");
+            }
             // Home: the nearest hideout of the player's own gang.
             const CrewSpot* home = home_of(frame);
             if (job_.taken && !home) { finish(false, "ROB THE RIG: your gang has no hideout left to take it to"); return; }
@@ -928,6 +940,7 @@ void Career::update(const CareerFrame& frame) {
                 if (towns.empty()) { job_.done = job_.needed; break; }
                 const auto* next = towns[std::min(towns.size() - 1, static_cast<std::size_t>(random() * static_cast<float>(towns.size())))];
                 job_.target = next->centre;
+                more_time(frame);
                 say("PATROL: " + std::to_string(job_.done) + " of " + std::to_string(job_.needed) + " - on to " + next->name);
             }
             break;
@@ -936,6 +949,7 @@ void Career::update(const CareerFrame& frame) {
             if (!job_.taken && in_car && flat(frame.player, job_.target) < 25) {
                 job_.taken = true;
                 tipoff_ = true;
+                if (const auto* to = home_of(frame)) { job_.target = to->door; more_time(frame); }
                 say("SMUGGLE: the load is aboard - someone tipped off the police. Get it home");
             }
             if (job_.taken) {
@@ -960,6 +974,7 @@ void Career::update(const CareerFrame& frame) {
                 job_.taken = true;
                 tipoff_ = true;
                 job_.target = contraband_drop_;
+                more_time(frame);
                 say("CONTRABAND RUN: the crates are aboard - somebody talked, the patrol is out. Run them to " + job_.vehicle);
             }
             if (job_.taken && frame.driving_rig && flat(frame.player, job_.target) < arrive_radius) { job_.done = 1; finish(true, ""); return; }
@@ -997,7 +1012,7 @@ void Career::update(const CareerFrame& frame) {
             if (job_.taken) {
                 const CrewSpot* home = home_of(frame);
                 if (!home) { finish(false, "STORE ROBBERY: your gang has no hideout left to take it to"); return; }
-                job_.target = home->door;
+                if (flat(job_.target, home->door) > 1) { job_.target = home->door; more_time(frame); }
                 if (flat(frame.player, home->door) < drop_radius) { job_.done = 1; finish(true, ""); return; }
             }
             break;
@@ -1012,6 +1027,7 @@ void Career::update(const CareerFrame& frame) {
             if (!near) { job_.done = job_.needed; break; }   // nobody left to stop: the war is over
             if (flat(job_.target, near->door) > 1) {
                 job_.target = near->door;
+                more_time(frame);
                 job_.detail = "The shooting stopped - stop " + std::to_string(job_.needed - job_.done) + " more of them at " + near->town;
             }
             break;

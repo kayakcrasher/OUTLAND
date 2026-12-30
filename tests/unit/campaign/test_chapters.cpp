@@ -1,5 +1,6 @@
 #include "outland/game/campaign/Campaign.hpp"
 #include "outland/game/campaign/Chapters.hpp"
+#include "outland/game/fishing_company/Company.hpp"
 #include <iostream>
 #include <string>
 using namespace outland::game::campaign;
@@ -114,6 +115,24 @@ int main() {
         q.pizzas = 35;
         news = own.update(q);
         check(news.chapter_done == 4 && news.finished && news.reward == 50000, "and the campaign ends without a side");
+    }
+    // A fisher goes the whole way too (BUG-072: the company's trips were jobs, but never a road).
+    {
+        Chapters sea;
+        Progress q;
+        const auto trips = [&](int n) { q.fish_trips = q.jobs = n; q.fish_grade = outland::game::fishing_company::fish_grade(n); };
+        q.outfits = 1; q.km_driven = 12; q.earned = 1500; trips(3);
+        check(sea.update(q).chapter_done == 1, "three trips are three jobs");
+        q.cars = 1; q.money = 12000;
+        check(sea.update(q).chapter_done == 0, "one grade: a road, not yet a grade further");
+        trips(8);
+        check(sea.update(q).chapter_done == 2, "chapter two on the fishing company's grades");
+        q.race_wins = 1; q.homes = 2; q.earned = 160000; trips(24);
+        check(sea.update(q).chapter_done == 0, "24 jobs of 25");
+        trips(25);
+        check(sea.update(q).chapter_done == 3, "chapter three on the fishing company's grades");
+        trips(60);
+        check(sea.update(q).finished, "and the end of the road, on fish alone");
     }
     // Who has a word: a gang's own for its member; nobody for somebody who has met nobody.
     {

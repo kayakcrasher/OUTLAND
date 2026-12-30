@@ -27,6 +27,17 @@ inline constexpr Shares shares{};
 
 inline constexpr int trip_crates = 5;   // a landing this big counts as a trip (one herring does not)
 
+// The company's ladder, by trips landed, like Verda Transporto's by loads (fewer: a trip is longer). It is what
+// the story reads as "a grade" (campaign::Chapters); the shares are the same on every step.
+struct FishGrade { const char* name; int trips; };
+inline constexpr FishGrade fish_grades[]{{"Provfiŝisto", 0}, {"Fiŝisto", 3}, {"Sperta fiŝisto", 8}, {"Ĉeffiŝisto", 15}};
+inline constexpr int fish_grade_count = static_cast<int>(sizeof(fish_grades) / sizeof(fish_grades[0]));
+[[nodiscard]] constexpr int fish_grade(int trips) {
+    int g = 0;
+    for (int i = 0; i < fish_grade_count; ++i) if (trips >= fish_grades[i].trips) g = i;
+    return g;
+}
+
 struct Boat {
     bool kept{false};     // where she was left is known
     Vector3 at{};

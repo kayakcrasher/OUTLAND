@@ -120,6 +120,7 @@
 #include "outland/game/mafia/Territory.hpp"
 #include "outland/game/mafia/Endgame.hpp"
 #include "outland/game/mafia/GangLogos.hpp"
+#include "outland/game/career/PatrolStops.hpp"
 #include "outland/game/career/Career.hpp"
 #include "outland/game/career/Backup.hpp"
 #include "outland/game/career/RoutineCalls.hpp"
@@ -1567,6 +1568,7 @@ void Renderer::run() {
     game::pizza::Delivery pizza;std::string pizza_path,pizza_saved;
     game::pizza::PizzaWorld pizza_world;game::pizza::Fleet pizza_fleet;
     game::freight::HaulWorld haul_world;
+    std::vector<game::career::TownSpot> patrol_stops;   // a police patrol's towns, on their streets
     std::vector<world::supermarkets::Store> fresa_stores;   // Freŝa's (their loading bays take the trucking loads)
     std::string trucking_path,trucking_saved;
     // The player's record (game::player::PlayerStats): kept beside the career, shown in the bag.
@@ -3090,6 +3092,7 @@ void Renderer::run() {
         p.pizzas=pizza.deliveries();p.loads=std::max(stats.loads(),trucking.trips());p.jobs=career.state().jobs_done+(long_road.finished() ? 1 : 0);
 #ifdef OUTLAND_FISHING_COMPANY
         p.jobs+=fisher.state().trips;
+        p.fish_trips=fisher.state().trips;p.fish_grade=fishers::fish_grade(p.fish_trips);
 #endif
         p.race_wins=campaign.race_wins;
         p.street=street.done();
@@ -4708,7 +4711,7 @@ void Renderer::run() {
                     }
                     career.seed(session_seed);   // which jobs come up: different every session
                     // Verda Transporto: the boss at the depot door, the places loads go, the player's trucking.
-                    trucking=game::freight::Trucking{};trucking.seed(session_seed);haul_world={};depot_boss={};
+                    trucking=game::freight::Trucking{};trucking.seed(session_seed);haul_world={};patrol_stops.clear();depot_boss={};
                     trucking_path=career_path+".trucking";
                     if(FileExists(trucking_path.c_str())) if(char* text=LoadFileText(trucking_path.c_str())) {trucking.parse(text);UnloadFileText(text);}
                     trucking_saved=trucking.serialise();
@@ -4796,6 +4799,7 @@ void Renderer::run() {
                         }
                         if(depot) {
                             const world::roads::RoadGraph graph(verda_region);
+                            patrol_stops=game::career::patrol_stops(verda_region,graph);
                             const auto gate=graph.nearest(world::layout::freight_depot_gate);
                             haul_world.depot=gate.point;
                             // The picket line for a strike: two brothers either side of the gate, on
@@ -11806,7 +11810,7 @@ void Renderer::run() {
                         const auto& crew=mafio.crews()[static_cast<std::size_t>(war.target)];
                         work.wars.push_back({war.attackers,war.defenders,crew.door,crew.town});
                     }
-                    for(const auto& town:verda_region.settlements()) if(!town.id.starts_with("ranch_")) work.towns.push_back({town.name,town.center});
+                    work.towns=patrol_stops;
                     work.chief=chief.at;work.chief_known=chief.placed;
                     work.crew_share=territory.balance(player_gang()).crime;
                     work.camp=police_camp.line();work.camp_known=police_camp.placed();
@@ -12324,7 +12328,7 @@ void Renderer::run() {
                            && !career.story_due(work)
 #endif
                         ) {
-                            if(career.task_force()) {
+                            if(career.task_force() && !career.verda_clean()) {   // (no gangs left: the ordinary calls again)
                                 if(career.state().callouts==0 || GetRandomValue(0,99)<65)
                                     callouts.dispatch(call,call_scenes,career,mafio,br_bots,vehicles,verda_region,static_cast<std::uint64_t>(GetRandomValue(1,1<<30)));
                             } else if(GetRandomValue(0,99)<75) {
@@ -15398,7 +15402,8 @@ void Renderer::run() {
             if(const auto* boat=boat_fish && fishing.stage()!=F::Stage::Landed ? vehicles.driver() : nullptr)
                 if(const int room=hold_room_of(boat->id);room>0) {
                     const int used=hold_used(hold_key(boat->id));
-                    label(TextFormat("Fish hold %d / %d",used,room),by+52,16,used>=room ? Color{255,120,90,255} : Fade(RAYWHITE,.75F));
+                    DrawRectangle(screen_width/2-80,by-60,160,24,Fade(BLACK,.45F));
+                    label(TextFormat("Fish hold %d / %d",used,room),by-56,16,used>=room ? Color{255,120,90,255} : Fade(RAYWHITE,.75F));
                 }
             switch(fishing.stage()) {
                 case F::Stage::Bite: {
@@ -15418,8 +15423,8 @@ void Renderer::run() {
                     DrawRectangle(bx+static_cast<int>(bw*.85F),by,bw-static_cast<int>(bw*.85F),18,Color{170,50,40,180});
                     const int nx=bx+static_cast<int>(bw*k);
                     DrawRectangle(nx-3,by-5,6,28,RAYWHITE);
-                    const char* say=k>.85F ? "EASE OFF!" : k<.12F ? "REEL - it's slack!" : fishing.running() ? "It's running - careful" : "Reel it in";
-                    const Color c=k>.85F ? Color{255,90,60,255} : k<.12F ? Color{200,200,200,255} : RAYWHITE;
+                    const char* say=k>.78F ? "EASE OFF!" : k<.12F ? "REEL - it's slack!" : fishing.running() ? "It's running - careful" : "Reel it in";
+                    const Color c=k>.78F ? Color{255,90,60,255} : k<.12F ? Color{200,200,200,255} : RAYWHITE;
                     label(say,by-28,20,c);
                     label(TextFormat("%.0f m out",fishing.line_out()),by+26,16,Fade(RAYWHITE,.8F));
                     break;
@@ -16856,6 +16861,13 @@ void Renderer::run() {
             }
             drive_hint=std::max(0.0F,drive_hint-GetFrameTime());
             if(const auto* hull=vehicles.boat(driver->id)) {
+                // Lying still: what USE does here (looked at now and then: it feels round her for a way ashore). BUG-075.
+                if(store_prompt.empty() && !boat_fish && !controls.brake && hull->grinding<=.05F && std::abs(driver->speed)<1.5F && player_health.alive() && game::rules_for(game_mode).civilian_life) {
+                    static double looked=0;static bool ashore=false;
+                    if(std::abs(GetTime()-looked)>.4) {looked=GetTime();Vector3 land{};ashore=vehicles.landing(verda_region,land);}
+                    if(ashore || loot_session.inventory().count("fishing_rod")>0)
+                        store_prompt=std::string(touch_ui ? "USE - " : "E - ")+(ashore ? "Step ashore" : "Fish with the rod");
+                }
                 const char* hint=hull->grinding>.05F ? "SHALLOW - reverse away" :
                     controls.brake ? "Sea anchor" : drive_hint>0 ? (touch_ui ? "Hold STOP to anchor" : "Hold SPACE to stop | E exit") : nullptr;
                 if(hint && !boat_fish) DrawText(hint,static_cast<int>(screen_width*.42F)-74,screen_height-178,15,YELLOW);

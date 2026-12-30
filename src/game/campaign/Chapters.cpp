@@ -48,9 +48,9 @@ const char* road_name(Road r) {
 
 // How far the player has come at whatever they do: 0 nowhere yet, 1 started for good, 2 a grade up,
 // 3 a grade further. The brotherhood, the Policio and the gangs have their ranks; a civilian has
-// Picolando's and Verda Transporto's grades, and needs nobody's badge or colours.
+// Picolando's, Verda Transporto's and the fishing company's grades, and needs nobody's badge or colours.
 int standing(const Progress& p) {
-    return std::max({p.road != Road::None ? p.rank + 1 : 0, p.pizza_grade, p.truck_grade});
+    return std::max({p.road != Road::None ? p.rank + 1 : 0, p.pizza_grade, p.truck_grade, p.fish_grade});
 }
 
 // Who has a word when a chapter closes: the Green Hand's boss for its own, another gang's crew, or
@@ -80,7 +80,7 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
         c.title = "Bonvenon hejmen";
         c.subtitle = "Welcome home";
         c.goals = {
-            counted("ch1_work", "Do 3 jobs", "Picolando's counters take on drivers; so does Verda Transporto's depot",
+            counted("ch1_work", "Do 3 jobs", "Picolando's counters take on drivers, Verda Transporto's depot too, and the fishing company wants hands",
                     p.pizzas + p.loads + p.jobs, 3),
             counted("ch1_earn", "Earn 1,000 kr", "Pizzas pay by the drop, tips on top", static_cast<double>(p.earned), 1000, " kr"),
             flag("ch1_look", "Buy something new to wear", "Vestaĵejo Verda, on Verda City's main street", p.outfits > 0),
@@ -95,7 +95,7 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
         c.title = "La vivo";
         c.subtitle = "Making a living";
         c.goals = {
-            flag("ch2_road", "Find your own road", "A grade at Picolando or Verda Transporto, the truckers' brotherhood, the Policio, a gang: up to you",
+            flag("ch2_road", "Find your own road", "A grade at Picolando, Verda Transporto or the fishing company, the truckers' brotherhood, the Policio, a gang: up to you",
                  standing(p) >= 1),
             flag("ch2_rank", "Move up a rank or a grade", "Keep at whatever you chose", standing(p) >= 2),
             flag("ch2_car", "Buy a car of your own", "Aŭtovendejo Verda, on the ring road", p.cars > 0),
@@ -156,7 +156,7 @@ Chapter Chapters::chapter(int number, const Progress& p) const {
         } else {
             // Nobody's badge, nobody's colours: a life built on its own.
             c.goals = {
-                counted("ch4_own_work", "Do 60 jobs", "Deliveries and loads: honest work, on your own terms", p.pizzas + p.loads + p.jobs, 60),
+                counted("ch4_own_work", "Do 60 jobs", "Deliveries, loads, fishing trips: honest work, on your own terms", p.pizzas + p.loads + p.jobs, 60),
                 counted("ch4_own_homes", "Own 2 homes", "One to live in, one to let", p.homes, 2),
                 counted("ch4_own_earn", "Earn 150,000 kr in all", "Work, rent and winnings", static_cast<double>(p.earned), 150000, " kr"),
             };

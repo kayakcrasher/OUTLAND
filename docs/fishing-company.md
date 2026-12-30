@@ -41,6 +41,11 @@ suggestion, for the maintainer to keep or change.)*
 A landing of five crates or more is a **trip**. Trips count as honest work in the campaign (chapter 4's
 60 jobs, and the earlier ones like it).
 
+## The ladder
+By trips landed (`fishers::fish_grades`): Provfiŝisto, **Fiŝisto** (3), **Sperta fiŝisto** (8), **Ĉeffiŝisto** (15).
+It is a road like any other career's: [the chapters](campaign.md) and [YOUR LIFE](life.md) count it. The
+grade does not change the share.
+
 ## How it works (for the code)
 
 - `include/outland/game/fishing_company/Company.hpp`, `src/game/fishing_company/Company.cpp`: the

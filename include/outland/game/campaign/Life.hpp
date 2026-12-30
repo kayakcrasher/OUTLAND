@@ -11,7 +11,7 @@
 // from the same snapshot (Progress), never counted twice:
 //
 // - Five PILLARS of a Verdan life, each 0-100: WORK (how far up a career's ladder: the gang, the
-//   Policio, the brotherhood, Picolando or Verda Transporto - the best of them), HOME (homes owned
+//   Policio, the brotherhood, Picolando, Verda Transporto or the fishing company - the best of them), HOME (homes owned
 //   and what they are worth), WHEELS (cars of the player's own, and the miles), SAVINGS (kronoj in
 //   hand) and NAME (the races, the help given on the street, and what the island makes of you:
 //   respect on your road, or notoriety).
@@ -32,8 +32,8 @@ const char* pillar_name(Pillar pillar);       // "WORK"
 const char* pillar_esperanto(Pillar pillar);  // "Laboro"
 
 // The careers a milestone belongs to.
-enum class LifePath : std::uint8_t { Picolando, Transporto, Brotherhood, Policio, Gang, Street };
-inline constexpr int path_count = 6;
+enum class LifePath : std::uint8_t { Picolando, Transporto, Brotherhood, Policio, Gang, Street, Fishing };
+inline constexpr int path_count = 7;
 const char* path_name(LifePath path);             // "PICOLANDO"
 const char* path_payer(LifePath path);            // who pays its milestones ("Picolando")
 
@@ -132,8 +132,8 @@ public:
     std::string day_review(const Progress& progress);
 
 private:
-    struct Tally { std::int64_t earned{0}; int pizzas{0}, loads{0}, jobs{0}, race_wins{0}, street{0}, arrests{0}; double km{0}; };
-    static Tally tally_of(const Progress& p) { return {p.earned, p.pizzas, p.loads, p.jobs, p.race_wins, p.street, p.arrests, p.km_driven}; }
+    struct Tally { std::int64_t earned{0}; int pizzas{0}, loads{0}, jobs{0}, race_wins{0}, street{0}, arrests{0}, trips{0}; double km{0}; };
+    static Tally tally_of(const Progress& p) { return {p.earned, p.pizzas, p.loads, p.jobs, p.race_wins, p.street, p.arrests, p.fish_trips, p.km_driven}; }
     Tally day_start_{};
     bool day_started_{false};
     [[nodiscard]] bool met(const std::string& id) const;

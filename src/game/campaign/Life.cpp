@@ -1,4 +1,5 @@
 #include "outland/game/campaign/Life.hpp"
+#include "outland/game/fishing_company/Company.hpp"
 #include "outland/game/freight/Trucking.hpp"
 #include "outland/game/pizza/Picolando.hpp"
 #include <algorithm>
@@ -75,6 +76,7 @@ const char* path_name(LifePath path) {
     case LifePath::Policio: return "POLICIO DE VERDA";
     case LifePath::Gang: return "LA MAFIO";
     case LifePath::Street: return "THE STREET";
+    case LifePath::Fishing: return "LA FIŜKOMPANIO";
     }
     return "";
 }
@@ -86,6 +88,7 @@ const char* path_payer(LifePath path) {
     case LifePath::Policio: return "The Policio";
     case LifePath::Gang: return "The family";
     case LifePath::Street: return "Word on the street";
+    case LifePath::Fishing: return "The fishing company";
     }
     return "";
 }
@@ -111,6 +114,7 @@ LifeSummary summarise(const Progress& p) {
     if (brother) consider(ladder(true, p.rank), std::string("La Frateco, ") + trucker_ranks[std::clamp(p.rank, 0, 4)]);
     if (p.pizzas > 0) consider(ladder(true, p.pizza_grade), std::string("Picolando, ") + pizza::pizza_grades[std::clamp(p.pizza_grade, 0, pizza::pizza_grade_count - 1)].name);
     if (p.loads > 0) consider(ladder(true, p.truck_grade), std::string("Verda Transporto, ") + freight::truck_grades[std::clamp(p.truck_grade, 0, truck_grade_count - 1)].name);
+    if (p.fish_trips > 0) consider(ladder(true, p.fish_grade), std::string("La Fiŝkompanio, ") + fishing_company::fish_grades[std::clamp(p.fish_grade, 0, fishing_company::fish_grade_count - 1)].name);
     at(Pillar::Work) = clamp100(work);
     note(Pillar::Work) = best;
 
@@ -199,6 +203,12 @@ std::vector<Milestone> Life::milestones(const Progress& p) const {
     m.push_back(counted("life_street_race", LifePath::Street, "Win a street race", 500, p.race_wins, 1));
     m.push_back(counted("life_street_races", LifePath::Street, "Win 10 street races", 3000, p.race_wins, 10));
     m.push_back(counted("life_street_help", LifePath::Street, "Lend a hand on the street 10 times", 1500, p.street, 10));
+    // La Fiŝkompanio: the company's ladder.
+    m.push_back(counted("life_fish_first", LifePath::Fishing, "Bring in your first catch for the company", 150, p.fish_trips, 1));
+    for (int g = 1; g < fishing_company::fish_grade_count; ++g)
+        m.push_back(counted("life_fish_grade" + std::to_string(g), LifePath::Fishing, std::string("Make ") + fishing_company::fish_grades[g].name,
+                            static_cast<std::int64_t>(400) * g * g, p.fish_trips, fishing_company::fish_grades[g].trips));
+    m.push_back(counted("life_fish_50", LifePath::Fishing, "Bring in 50 catches", 5000, p.fish_trips, 50));
     for (auto& x : m) {
         x.done = met(x.id) || x.share >= 1;
         if (x.done) x.share = 1;
@@ -248,6 +258,11 @@ std::vector<CareerLine> Life::careers(const Progress& p) const {
         case LifePath::Street:
             c.started = p.race_wins > 0 || p.street > 0;
             c.standing = std::to_string(p.race_wins) + (p.race_wins == 1 ? " race won, " : " races won, ") + std::to_string(p.street) + " good turns";
+            break;
+        case LifePath::Fishing:
+            c.started = p.fish_trips > 0;
+            c.standing = c.started ? std::string(fishing_company::fish_grades[std::clamp(p.fish_grade, 0, fishing_company::fish_grade_count - 1)].name) + ", " +
+                                     std::to_string(p.fish_trips) + (p.fish_trips == 1 ? " trip" : " trips") : "the boss on the quay in Suda Haveno or Porto Luma";
             break;
         }
         out.push_back(std::move(c));
@@ -332,7 +347,8 @@ std::string Life::day_review(const Progress& p) {
     };
     count(now.pizzas - was.pizzas, "delivery", "deliveries");
     count(now.loads - was.loads, "load hauled", "loads hauled");
-    count(now.jobs - was.jobs, "job done", "jobs done");
+    count(now.trips - was.trips, "fishing trip", "fishing trips");
+    count((now.jobs - was.jobs) - (now.trips - was.trips), "job done", "jobs done");
     count(now.arrests - was.arrests, "prisoner booked", "prisoners booked");
     count(now.race_wins - was.race_wins, "race won", "races won");
     count(now.street - was.street, "good turn", "good turns");

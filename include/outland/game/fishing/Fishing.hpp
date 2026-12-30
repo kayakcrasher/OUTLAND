@@ -147,7 +147,7 @@ private:
     float time_{0}, power_{0}, cast_distance_{0}, flight_{0}, line_out_{0};
     float wait_{0}, tension_{0}, slack_{0}, over_{0}, run_left_{0}, calm_left_{0};
     float strength_{0}, dip_{0}, rod_angle_{.55F}, bend_{0}, crank_{0}, wind_from_{.55F};
-    float heavy_{0}, capacity_{34}, tired_{0};
+    float heavy_{0}, capacity_{34}, tired_{0}, run_age_{0};
     bool running_{false}, baited_{false};
     Catch catch_;
     std::string note_;

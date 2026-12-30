@@ -7,6 +7,7 @@
 #include "outland/world/Highways.hpp"
 #include "outland/world/physics/MeshCollision.hpp"
 #include "outland/world/roads/RoadGraph.hpp"
+#include "outland/game/career/PatrolStops.hpp"
 #include "outland/game/vehicles/VehicleSystem.hpp"
 #include "outland/world/physics/WorldCollision.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
@@ -65,6 +66,10 @@ int main(int argc, char** argv) {
         if (c != capital) std::cout << "  cut off: " << town.id << " (" << length[c] << " m of road)\n";
         check(c == capital, "the capital reaches " + town.id + " by road");
     }
+    // A police patrol's towns: the marker is on a street, so driving through town counts (BUG-076).
+    const auto stops = game::career::patrol_stops(region, graph);
+    check(stops.size() > 9, "towns to patrol (" + std::to_string(stops.size()) + ")");
+    for (const auto& stop : stops) check(flat(graph.nearest(stop.centre).point, stop.centre) < 1, stop.name + "'s patrol stop is on a street");
     int islands = 0;
     for (const auto& [c, metres] : length)
         if (c != capital) {
