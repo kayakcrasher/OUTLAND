@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-076
+Next free: BUG-077
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-076: Police patrol: in five towns (Espera, Porto Luma, Suda Haveno, Roka, Espera Strando) the marker is 40 m off the road and the reach is 40 m, so driving through earns nothing (funny-wozniak, 2026-12-30 21:33 UTC)
 - BUG-075: Fishing from a boat: stopped at sea, nothing on screen says that USE takes the rod out, and Q (as the docs say) does nothing at the helm (funny-wozniak, 2026-12-30 21:24 UTC)
 - BUG-074: Fishing: the big fish can't be landed by somebody with ordinary reflexes (0.4 s): 0 of 200 in the rules' own simulation (funny-wozniak, 2026-12-30 21:19 UTC)
 - BUG-073: Police: once every gang is cleared the calls stop for good; an officer who did it early can never reach the Task Force or open an outpost, so the story can't end (funny-wozniak, 2026-12-30 21:15 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-059: Night lighting: street lamps and headlights are flat additive discs painted on the ground; redo them to look realistic (light on walls/cars, beams, lamps on every car) (funny-mendel, 2026-12-26 05:02 UTC)
 - BUG-058: Kvartalo Verdana's island houses (verdan/insula_domo): the back door opens onto a bare plinth ~0.65 m up with no step or porch (funny-mendel, 2026-12-26 04:57 UTC)
 - BUG-057: Invisible wall in the open field just south-west of Verda City (edge of Verdkerno, toward Sablovalo) stops the car (funny-mendel, 2026-12-26 04:52 UTC)
-- BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
 
 ## Who is on what
 
