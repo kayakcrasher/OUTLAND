@@ -69,6 +69,9 @@ public:
     // Steady nerves (paramedics at work): a fleeing resident forgets the threat and goes back to
     // their anchor.
     void calm_resident(int resident);
+    // LAN: another game owns this resident's body (game::life::LifeSimulation::apply_bodies). Pulls it to where the
+    // owner has it: most of the way, or all of it when it is more than `snap` metres off; takes its health, and death.
+    void steer_resident(int resident,Vector3 position,float yaw_degrees,float health,bool fleeing,float snap=6);
     // Bot bodies are puppets: game::ai owns their brain, health and position; the system only
     // draws them, animates them and lets bullets find them.
     std::size_t spawn_bot(int bot,const std::string& character_id,Vector3 position,float yaw_degrees);

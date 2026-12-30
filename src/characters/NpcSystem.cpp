@@ -236,6 +236,18 @@ void NpcSystem::set_bot(int bot,Vector3 position,float yaw_degrees,float health,
     actor.health=std::isfinite(health) ? std::max(0.0F,health) : actor.health;
     if(actor.state!=state) {actor.state=state;actor.state_time=0;}
 }
+void NpcSystem::steer_resident(int resident,Vector3 position,float yaw_degrees,float health,bool fleeing,float snap) {
+    const int index=find_resident(resident);
+    if(index<0 || !std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) return;
+    auto& actor=actors_[static_cast<std::size_t>(index)];
+    const float dx=position.x-actor.position.x,dz=position.z-actor.position.z;
+    const float k=dx*dx+dz*dz>snap*snap || std::abs(position.y-actor.position.y)>2 ? 1.0F : .6F;
+    actor.position={actor.position.x+dx*k,actor.position.y+(position.y-actor.position.y)*k,actor.position.z+dz*k};
+    if(std::isfinite(yaw_degrees)) actor.yaw_degrees=yaw_degrees;
+    if(std::isfinite(health)) actor.health=std::min(actor.health,std::max(0.0F,health));
+    if(actor.health<=0 && actor.state!=NpcState::Dead) {actor.state=NpcState::Dead;actor.state_time=0;}
+    else if(fleeing && actor.state!=NpcState::Flee && actor.state!=NpcState::Dead && !actor.police) {actor.state=NpcState::Flee;actor.state_time=0;}
+}
 void NpcSystem::set_bot_weapon(int bot,int weapon) {
     const int index=find_bot(bot);
     if(index>=0) actors_[static_cast<std::size_t>(index)].weapon=weapon;

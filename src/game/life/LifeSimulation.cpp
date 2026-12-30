@@ -449,7 +449,7 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
             r.arrive=std::min(r.arrive,clock_.minutes);
             continue;
         }
-        const float distance=flat_distance(r.body,player);
+        const float distance=to_players(r.body,player);
         const auto& place=island_.places[static_cast<std::size_t>(r.place)];
         // Into a sealed building (office tower): the body goes in at the door and leaves the world.
         const bool entered_sealed=r.alive && !r.responding && sealed_for(r,place) && !outdoors_now(r) && flat_distance(r.body,place.door)<3;
@@ -467,7 +467,7 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
     for(const auto& r:island_.residents) {
         if(r.physical || !r.alive || r.trip==Trip::Driving || in_hospital(r) || in_jail(r)) continue;
         if(r.trip==Trip::Train && clock_.minutes>=r.arrive) continue;   // up on the platform, or aboard
-        const float distance=flat_distance(abstract_position(r),player);
+        const float distance=to_players(abstract_position(r),player);
         if(indoors(r) && sealed_for(r,island_.places[static_cast<std::size_t>(r.place)])) continue;
         if(distance<=(indoors(r) ? config_.indoor_radius : config_.materialize_radius)) candidates.emplace_back(distance,r.id);
     }
@@ -491,21 +491,76 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
             const float floor=world::physics::WorldCollision::ground_height(start,start.y,*region_,1.5F);
             if(std::isfinite(floor) && floor>start.y) start.y=floor;
         }
-        const auto anchor=physical_anchor(r,start);
-        characters::ResidentSpawn spawn;
-        spawn.resident=r.id;spawn.character_id=r.character_id;spawn.position=start;spawn.anchor=anchor.point;
-        spawn.anchor_radius=anchor.radius;spawn.health=r.health;
-        spawn.pool=r.occupation==Occupation::PoliceOfficer || r.occupation==Occupation::Doctor ?
-            characters::CharacterPool::Emergency : characters::CharacterPool::Civilian;
-        spawn.police=r.occupation==Occupation::PoliceOfficer;
-        spawn.yaw_degrees=std::atan2(anchor.point.x-start.x,anchor.point.z-start.z)*RAD2DEG;
-        npcs.spawn_resident(spawn);
-        r.physical=true;r.body=start;++bodies;
+        materialise(r,start,npcs);++bodies;
     }
     for(const auto& r:island_.residents) {
         if(!r.physical || !r.alive) continue;
         const auto anchor=physical_anchor(r,r.body);
         npcs.direct_resident(r.id,anchor.point,anchor.radius,r.fear>0 || r.responding);
+    }
+}
+
+float LifeSimulation::to_players(Vector3 at,Vector3 local) const {
+    float d=flat_distance(at,local);
+    for(const auto& other:others_) d=std::min(d,flat_distance(at,other.at));
+    return d;
+}
+
+int LifeSimulation::owner(Vector3 at,Vector3 local) const {
+    int slot=local_slot_;
+    float best=flat_distance(at,local);
+    for(const auto& other:others_) {
+        const float d=flat_distance(at,other.at);
+        if(d<best || (d==best && other.slot<slot)) {best=d;slot=other.slot;}
+    }
+    return slot;
+}
+
+void LifeSimulation::materialise(Resident& r,Vector3 start,characters::NpcSystem& npcs) {
+    const auto anchor=physical_anchor(r,start);
+    characters::ResidentSpawn spawn;
+    spawn.resident=r.id;spawn.character_id=r.character_id;spawn.position=start;spawn.anchor=anchor.point;
+    spawn.anchor_radius=anchor.radius;spawn.health=r.health;
+    spawn.pool=r.occupation==Occupation::PoliceOfficer || r.occupation==Occupation::Doctor ?
+        characters::CharacterPool::Emergency : characters::CharacterPool::Civilian;
+    spawn.police=r.occupation==Occupation::PoliceOfficer;
+    spawn.yaw_degrees=std::atan2(anchor.point.x-start.x,anchor.point.z-start.z)*RAD2DEG;
+    npcs.spawn_resident(spawn);
+    r.physical=true;r.body=start;
+}
+
+std::vector<BodyState> LifeSimulation::owned_bodies(const characters::NpcSystem& npcs,Vector3 local) const {
+    std::vector<BodyState> out;
+    for(const auto& r:island_.residents) {
+        if(!r.physical) continue;
+        const int index=npcs.find_resident(r.id);
+        if(index<0) continue;
+        const auto& actor=npcs.actors()[static_cast<std::size_t>(index)];
+        const bool unclaimed=static_cast<std::size_t>(r.id)>=heard_.size() || signal_clock_-heard_[static_cast<std::size_t>(r.id)]>1;
+        if(owner(actor.position,local)!=local_slot_ && !unclaimed) continue;
+        out.push_back({r.id,local_slot_,actor.position,actor.yaw_degrees,actor.health,actor.state==characters::NpcState::Flee});
+    }
+    return out;
+}
+
+void LifeSimulation::apply_bodies(const std::vector<BodyState>& bodies,Vector3 local,characters::NpcSystem& npcs) {
+    for(const auto& b:bodies) {
+        if(b.resident<0 || static_cast<std::size_t>(b.resident)>=island_.residents.size()) continue;
+        if(!std::isfinite(b.position.x) || !std::isfinite(b.position.z) || b.owner==local_slot_) continue;
+        // Mine by where my copy stands? Then theirs only if they are the lower slot (both games settle the same way).
+        if(const int here=npcs.find_resident(b.resident); here>=0 && owner(npcs.actors()[static_cast<std::size_t>(here)].position,local)==local_slot_ && !(b.owner<local_slot_)) continue;
+        auto& r=island_.residents[static_cast<std::size_t>(b.resident)];
+        if(!r.alive) continue;
+        if(heard_.size()<island_.residents.size()) heard_.resize(island_.residents.size(),-1e9);
+        heard_[static_cast<std::size_t>(b.resident)]=signal_clock_;
+        if(!r.physical) {
+            if(r.trip==Trip::Driving) continue;   // (at the wheel here: the car comes with the cars)
+            materialise(r,b.position,npcs);
+        }
+        npcs.steer_resident(r.id,b.position,b.yaw,b.health,b.fleeing);
+        r.body=b.position;
+        if(b.health<=0) r.alive=false;
+        else if(b.fleeing) {r.fear=1;r.shelter_until=std::max(r.shelter_until,clock_.minutes+config_.shelter_minutes);}
     }
 }
 

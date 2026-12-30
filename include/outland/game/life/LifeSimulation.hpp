@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <vector>
 #include <cstdint>
 #include "outland/game/life/LifePopulation.hpp"
 #include "outland/world/Ballparks.hpp"
@@ -31,6 +32,16 @@ struct LifeConfig {
     float car_release{290};         // and handed back to the abstract tier beyond this
     int max_driven{14};
     void sanitize();
+};
+// LAN (docs/lan-npcs.md, step 3): the other players on the island, by their LAN slot.
+struct LanPlayer { int slot{-1}; Vector3 at{}; };
+// One resident's body as the game that owns it has it: sent a few times a second, applied by the others.
+struct BodyState {
+    std::int32_t resident{-1};
+    std::int32_t owner{-1};      // the sender's slot
+    Vector3 position{};
+    float yaw{0}, health{100};
+    bool fleeing{false};
 };
 struct CarState {
     Vector3 position{};             // parked, or where it is on its route
@@ -70,6 +81,20 @@ public:
     void reset(characters::NpcSystem& npcs,WorldClock start=WorldClock::at(0,7,30));
     void clear(characters::NpcSystem& npcs);
     void update(float real_dt,Vector3 player,characters::NpcSystem& npcs,bool paused=false);
+    // LAN: who else is on the island and where (their slots; not this game's own player), and this game's slot.
+    // Bodies are then chosen near any player, so every game brings the same residents to life, and each body has
+    // one owner: the game whose player is nearest it (the lower slot on a tie). Empty: playing alone, as before.
+    void set_players(int local_slot,std::vector<LanPlayer> others) {local_slot_=local_slot;others_=std::move(others);}
+    // The slot of the player nearest `at` (this game's player stands at `local`).
+    [[nodiscard]] int owner(Vector3 at,Vector3 local) const;
+    // The bodies this game owns, to send: their residents, where they stand and face, health, and whether they flee.
+    // Also any body nobody has sent for a second: where the two games' copies had drifted so far apart that each
+    // thinks the other's player is nearer, this brings them together again.
+    [[nodiscard]] std::vector<BodyState> owned_bodies(const characters::NpcSystem& npcs,Vector3 local) const;
+    // Another game's bodies: each one this game doesn't own is brought to life here if it isn't yet, and pulled to
+    // where its owner has it (NpcSystem::steer_resident); a death or a fright is taken over. Where two games both
+    // claim a body (their copies had drifted apart before they met), the lower slot keeps it and the other gives way.
+    void apply_bodies(const std::vector<BodyState>& bodies,Vector3 local,characters::NpcSystem& npcs);
     // `carry`: how far this shot is heard (SoundEvent::radius). Any gun's report sends everyone
     // within hearing_radius home; a near-silent shot (under 60 m, the crossbow) only those within it.
     void report_gunfire(Vector3 position,float carry=1e9F);
@@ -172,6 +197,12 @@ private:
     Vector3 abstract_position(const Resident& resident) const;
     Anchor physical_anchor(const Resident& resident,Vector3 body) const;
     void sync_bodies(Vector3 player,characters::NpcSystem& npcs);
+    int local_slot_{-1};
+    std::vector<LanPlayer> others_;
+    std::vector<double> heard_;   // per resident: when another game last sent its body (signal_clock_)
+    // Distance to the nearest player (this game's at `local`, or another's).
+    [[nodiscard]] float to_players(Vector3 at,Vector3 local) const;
+    void materialise(Resident& r,Vector3 start,characters::NpcSystem& npcs);
     Island island_;
     std::array<int,5> ballparks_{{-1,-1,-1,-1,-1}};
     // Nightlife: where cruisers stop (squares, shops, pubs and garages all over the island), each

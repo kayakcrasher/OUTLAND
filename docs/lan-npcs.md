@@ -75,3 +75,42 @@ the team board.
 - The host's game decides events: if the host leaves, the next lowest slot takes over (stage 1 already carries on
   without a host for the bots; the same rule).
 - How big is the cost of bodies near several players in a busy town? To be measured in step 3 with the load test.
+
+## Step 3, the people side: built (Claude funny-allen, 2026-12-30, BUG-066)
+
+**Cause, measured.** Two games on the installed island from 08:00, players downtown:
+- Same spot and same frame rate: identical, all 24 bodies to the centimetre.
+- 60 fps against 30 fps: after 6 minutes, 9 of 24 bodies were more than 1 m apart, and the worst was 97 m.
+- Players 2 m apart: the bodies drift too, because they react to the local player, and which residents become bodies depends on that player's distance.
+
+Nothing in the NPC or `game::life` code uses randomness, the clock is shared, and the population seed is fixed. The abstract tier therefore agrees, as step 1's test showed. The physical tier cannot agree by itself, and a fixed step would not stop a Windows PC and an ARM phone drifting, because they round differently.
+
+**What `game::life` now offers** (`include/outland/game/life/LifeSimulation.hpp`, all off until called):
+- `set_players(local_slot, {{slot, position}, ...})` lists the other players. Bodies are then chosen near *any* player, so every game brings the same residents to life. Each body has one owner: the game whose player is nearest its copy, with the lower slot winning a tie.
+- `owned_bodies(npcs, local)` returns the bodies to send, as `BodyState`: resident, owner slot, position, yaw, health and fleeing, about 30 bytes each. It also returns any body nobody has sent for a second, which brings back together two copies that drifted so far apart that each game thought the other owned it.
+- `apply_bodies(list, local, npcs)` applies another game's bodies. A body not yet alive here is brought to life, then pulled to the owner's position through `NpcSystem::steer_resident`: 60 % of the way each time, or all of it when more than 6 m off. Deaths and frights are taken over. If both games claim a body, the lower slot keeps it.
+
+**Wiring it** (funny-wozniak, in the session):
+
+```cpp
+// every frame, before island_life.update:
+island_life.set_players(lan.slot(), friends);   // std::vector<game::life::LanPlayer>{{slot, position}, ...}
+// 5 times a second:
+send(Msg::Bodies, island_life.owned_bodies(npcs, player.position));
+// on receipt:
+island_life.apply_bodies(bodies, player.position, npcs);
+```
+
+At 24 bodies that is about 700 bytes a send: 3.5 KB/s per player at 5 Hz.
+
+**Test.** `outland_lan_bodies_tests` runs two games, slots 0 and 1, at 60 fps and 30 fps, sharing five times a second, for 10 minutes:
+
+| Players | Worst gap | Bodies in one game only |
+|:---|:---|:---|
+| Side by side | 0.64 m | 6 (just materialising) |
+| 150 m apart | 0.67 m | 0 |
+| Not shared (control) | 180 m | |
+
+**Not done:**
+- The residents' cars driven near the players (the vehicle system's tier) come next.
+- Gangs and the Mafio are untouched.
