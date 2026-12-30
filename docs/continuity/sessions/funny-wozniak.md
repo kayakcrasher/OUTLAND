@@ -321,3 +321,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Merging nifty-bell's BUG-069 + 070, then codex/housewright: Codex's houses, sheds and wall pieces swapped in
 
 **Files:** assets/housewright/, include/outland/world/housewright/, hooks in Renderer.cpp, Homes.cpp, CreatorMapIO.cpp, CMakeLists.txt
+
+### 2026-12-30 19:34 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Full tests of codex's new Fora Haveno docks (662b9f4, already on main) together with codex/housewright (on my branch, waiting for the maintainer's word)
+
+**Files:** assets/housewright/, housewright hooks, tests/support/InstalledWorld.hpp
