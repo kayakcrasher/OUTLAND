@@ -367,7 +367,15 @@ public:
     // A line for the screen (a new job, a job done, a promotion, the sack).
     [[nodiscard]] const std::string& message() const { return message_; }
     [[nodiscard]] float message_time() const { return message_time_; }
-    void tick_message(float dt) { message_time_ = message_time_ > dt ? message_time_ - dt : 0; }
+    void tick_message(float dt) {
+        // (A line with another behind it makes way a second early, before it fades.)
+        if (message_time_ > dt + (lines_.empty() ? 0.0F : 1.0F)) { message_time_ -= dt; return; }
+        message_time_ = 0;
+        if (lines_.empty()) return;
+        message_ = std::move(lines_.front());
+        lines_.erase(lines_.begin());
+        message_time_ = 5;
+    }
 
     // Persistence (Explore: beside the player's loot profile).
     [[nodiscard]] std::string serialise() const;
@@ -387,7 +395,13 @@ private:
     [[nodiscard]] const CrewSpot* home_of(const CareerFrame& frame) const;   // the player's gang's nearest hideout still standing
     void finish(bool success, const std::string& why);
     void gain(float amount);
-    void say(std::string text) { message_ = std::move(text); message_time_ = 5; }
+    // What a job's end has to say (the pay, a promotion, who to see next) is said line after line; anything
+    // else takes the last one's place at once (BUG-088).
+    void say(std::string text) {
+        if (closing_ || !lines_.empty()) { lines_.push_back(std::move(text)); return; }
+        message_ = std::move(text);
+        message_time_ = 5;
+    }
     float random();
 
     CareerState state_;
@@ -412,6 +426,8 @@ private:
     int campaign_left_{-1};
     Job finished_;
     std::string message_;
+    std::vector<std::string> lines_;   // still to be said
+    bool closing_{false};              // a job is being closed
     float message_time_{0};
     std::uint64_t rng_{0x2545f4914f6cdd1dULL};
 };

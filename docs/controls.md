@@ -106,7 +106,13 @@ it helps thumbs on a phone.
 **Menus with a controller:** on the home screen, the campaign's save slots, the pause menu and
 SETTINGS, the D-pad or a flick of the left stick moves a highlight and A presses it. On a setting,
 left and right are its - and +. B goes back. (Rebinding keys on the CONTROLS page is still done with
-the keyboard and mouse.) The code is in `input::gamepad`
+the keyboard and mouse.)
+
+**Shops with a controller:** the D-pad or the left stick chooses a row and A takes it, in every list: the pumps,
+workshops, car lots, boatyards, desks and garages (`AutoMenu`). In a shop, left and right are how many, A buys, X sells
+and RB is the next shelf. In the clothes store, left and right are the clothes, up and down the hats, A buys the clothes, X the
+hat and Y wears none. In the bag the left stick chooses, A uses and X drops one. B leaves
+(`outland_menus_by_pad_tests`). The code is in `input::gamepad`
 (`include/outland/input/Gamepad.hpp`), merged into `InputSystem` beside the keys
 (`outland_combat_input_tests` plays a virtual pad).
 

@@ -35,6 +35,15 @@ int main() {
     if (long_word.size() != 3) { ++failures; std::cerr << "FAIL: a long word on its own\n"; }
     check(long_word[1], "transportkompanio");
     if (!outland::ui::wrap_text("", 6, letters).empty() || outland::ui::wrap_text("short", 6, letters).size() != 1) { ++failures; std::cerr << "FAIL: short\n"; }
+    // The shop lists' small print (BUG-085): as big as fits, then two rows of the smallest.
+    const auto wide = [](const std::string& s, float size) { return static_cast<float>(s.size()) * size * .5F; };
+    const auto one = outland::ui::fit_text("tank full", 100, 14, 10, wide);
+    const auto shrunk = outland::ui::fit_text("a rowing boat, a dinghy", 130, 14, 10, wide);
+    const std::string garage = "the door opens for you alone; what you park inside is kept, repaired and filled up";
+    const auto rows = outland::ui::fit_text(garage, 330, 14, 10.5F, wide);
+    if (one.size != 14 || one.rows.size() != 1 || shrunk.rows.size() != 1 || shrunk.size >= 14 || shrunk.size < 10 || rows.size != 10.5F ||
+        rows.rows.size() != 2) { ++failures; std::cerr << "FAIL: fit_text\n"; }
+    for (const auto& row : rows.rows) if (wide(row, rows.size) > 330) { ++failures; std::cerr << "FAIL: past the panel: " << row << "\n"; }
     if (failures) return 1;
     std::cout << "hud text ok\n";
     return 0;

@@ -50,7 +50,7 @@ class LootUI {
     assets::ModelCache models_{32};
     std::unordered_set<int> previous_;
     std::size_t selected_{0}, page_{0};
-    bool warm_{true}, had_touch_{false}, quests_view_{false};
+    bool warm_{true}, had_touch_{false}, quests_view_{false}, stick_armed_{true};
     std::vector<QuestNote> quests_;
     // The QUESTS panel scrolls (mouse wheel, Page Up / Page Down, a finger dragged on it) when
     // there is more than fits: how far down, and how tall the notes were when last drawn.

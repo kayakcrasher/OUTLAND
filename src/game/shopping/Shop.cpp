@@ -1,4 +1,5 @@
 #include "outland/game/PlayUI.hpp"
+#include "outland/input/Gamepad.hpp"
 #include "outland/game/shopping/Reserve.hpp"
 #include "outland/game/combat/WeaponDefinition.hpp"
 #include <algorithm>
@@ -146,6 +147,17 @@ ShopAction PlayUI::shop_input(const economy::Economy& e,const economy::Shop& sho
         else if(IsKeyPressed(KEY_LEFT) && quantity_>1) {--quantity_;a.changed=true;}
         else if(IsKeyPressed(KEY_ENTER)) a.buy=true;
         else if(IsKeyPressed(KEY_DELETE)) a.sell=true;
+        // A controller: up / down to choose, left / right how many, A buys, X sells, RB the next shelf (B leaves).
+        else if(const int by=input::gamepad::menu_vertical();by) {
+            if(by>0) select(std::min(selected_+1,count-1)); else if(selected_) select(selected_-1);
+        }
+        else if(const int more=input::gamepad::menu_horizontal();more && quantity_+more>=1 && quantity_+more<=limit) {quantity_+=more;a.changed=true;}
+        else if(input::gamepad::menu_accept()) a.buy=true;
+        else if(input::gamepad::pressed(GAMEPAD_BUTTON_RIGHT_FACE_LEFT)) a.sell=true;
+        else if(input::gamepad::pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1)) {
+            do {filter_=(filter_+1)%6;} while(!catalog.counts[filter_]);
+            catalog.filter=filter_;select(0);quantity_=1;a.changed=true;
+        }
     }
     a.quantity=quantity_;a.offer=catalog.index(selected_);warm_=false;
     return a;

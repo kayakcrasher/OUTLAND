@@ -1,6 +1,7 @@
 #include "outland/input/NativeTouch.hpp"
 #include "outland/game/autos/AutoMenu.hpp"
 #include "outland/input/PointerEvents.hpp"
+#include "outland/input/Gamepad.hpp"
 #include <algorithm>
 #include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
@@ -25,6 +26,12 @@ float measure(const char* t, float size) {
 void write(const char* t, float x, float y, float size, Color colour) {
     if (font && font->baseSize > 0) DrawTextEx(*font, t, {x, y}, size, size / 10, colour);
     else DrawText(t, static_cast<int>(x), static_cast<int>(y), static_cast<int>(size), colour);
+}
+// A line shrunk to fit `most`, or in two rows when even the smallest is too wide; the rows' tops start at `y`.
+void write_fitted(const std::string& t, float x, float y, float size, float smallest, float most, Color colour) {
+    const auto fit = ui::fit_text(t, most, size, smallest, [](const std::string& row, float at) { return measure(row.c_str(), at); });
+    float top = fit.rows.size() > 1 ? y - fit.size * .35F : y;
+    for (const auto& row : fit.rows) { write(row.c_str(), x, top, fit.size, colour); top += fit.size + 1; }
 }
 const Color accent{226, 110, 30, 255}, panel_fill{16, 20, 26, 238}, row_fill{34, 40, 50, 255}, row_pick{60, 74, 96, 255};
 }
@@ -82,6 +89,10 @@ MenuAction AutoMenu::input(int w, int h, bool focused) {
         if (n > 0 && (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S))) selected_ = (selected_ + 1) % n;
         if (n > 0 && (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_E)) && rows_[static_cast<std::size_t>(selected_)].enabled) action.chosen = selected_;
         action.back |= IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_ESCAPE);
+        // A controller: D-pad or stick to choose, A to take it, B or MENU to go back (BUG-086).
+        if (const int step = input::gamepad::menu_vertical(); n > 0 && step) selected_ = (selected_ + step + n) % n;
+        if (n > 0 && input::gamepad::menu_accept() && rows_[static_cast<std::size_t>(selected_)].enabled) action.chosen = selected_;
+        action.back |= input::gamepad::back_pressed();
     }
     if (selected_ < first_) first_ = selected_;
     if (selected_ >= first_ + visible_rows) first_ = selected_ - visible_rows + 1;
@@ -101,9 +112,7 @@ void AutoMenu::draw(long long money, int w, int h) const {
     write(title_.c_str(), head.x + 14 * s, head.y + 10 * s, 26 * s, WHITE);
     const Rectangle sub = at(14, 66, 1, 18, w, h);
     // (A long line - the workshop's figures - shrinks to fit the panel.)
-    float sub_size = std::max(10.0F, 16 * s);
-    while (sub_size > 9 && measure(subtitle_.c_str(), sub_size) > p.width - 28 * s) sub_size -= .5F;
-    write(subtitle_.c_str(), sub.x, sub.y, sub_size, LIGHTGRAY);
+    write_fitted(subtitle_, sub.x, sub.y, std::max(10.0F, 16 * s), std::max(8.0F, 11 * s), p.width - 28 * s, LIGHTGRAY);
     const char* cash = TextFormat("%lld kr", money);
     write(cash, p.x + p.width - 14 * s - measure(cash, 20 * s), sub.y + 20 * s, 20 * s, GOLD);
     const int n = static_cast<int>(rows_.size());
@@ -115,7 +124,7 @@ void AutoMenu::draw(long long money, int w, int h) const {
         if (row.current) DrawRectangle(static_cast<int>(r.x), static_cast<int>(r.y), static_cast<int>(5 * s), static_cast<int>(r.height), Color{120, 210, 140, 255});
         const Color ink = row.enabled ? WHITE : Color{130, 130, 130, 255};
         write(row.label.c_str(), r.x + 12 * s, r.y + 6 * s, 19 * s, ink);
-        write(row.detail.c_str(), r.x + 12 * s, r.y + 28 * s, std::max(9.0F, 14 * s), Color{170, 176, 186, 255});
+        write_fitted(row.detail, r.x + 12 * s, r.y + 28 * s, std::max(9.0F, 14 * s), std::max(8.0F, 10.5F * s), r.width - 22 * s, Color{170, 176, 186, 255});
         if (!row.price.empty())
             write(row.price.c_str(), r.x + r.width - 10 * s - measure(row.price.c_str(), 18 * s), r.y + 6 * s, 18 * s,
                   row.current ? Color{140, 220, 150, 255} : row.enabled ? GOLD : Color{150, 120, 110, 255});
@@ -129,7 +138,7 @@ void AutoMenu::draw(long long money, int w, int h) const {
     write(label.c_str(), back.x + (back.width - measure(label.c_str(), 18 * s)) / 2, back.y + 13 * s, 18 * s, WHITE);
     if (!status_.empty()) {
         const Rectangle note = at(14, 530, 1, 16, w, h);
-        write(status_.c_str(), note.x, note.y - 2 * s, std::max(10.0F, 15 * s), GOLD);
+        write_fitted(status_, note.x, note.y - 2 * s, std::max(10.0F, 15 * s), std::max(8.0F, 11 * s), p.width - 28 * s, GOLD);
     }
     font = nullptr;
 }

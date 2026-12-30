@@ -6,6 +6,7 @@
 #include "outland/game/combat/CombatRenderer.hpp"
 #include <raymath.h>
 #include "outland/input/PointerEvents.hpp"
+#include "outland/input/Gamepad.hpp"
 #include <rlgl.h>
 #include <algorithm>
 #include <cmath>
@@ -128,6 +129,14 @@ InventoryActions LootUI::update(const Inventory &bag, int width, int height, boo
             page_ = selected_ / 6;
         }
         actions.use |= IsKeyPressed(KEY_ENTER);
+        // A controller: the left stick chooses (D-pad down is the bag's own button), A uses, X drops one, B closes.
+        if (const int step = input::gamepad::flick(input::gamepad::left_stick().y, stick_armed_); step && size > 0) {
+            if (step > 0) selected_ = std::min(selected_ + 1, size - 1);
+            else if (selected_ > 0) --selected_;
+            page_ = selected_ / 6;
+        }
+        actions.use |= input::gamepad::menu_accept();
+        actions.drop_one |= input::gamepad::pressed(GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
         if (IsKeyPressed(KEY_DELETE)) {
             if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT))
                 actions.drop_stack = true;

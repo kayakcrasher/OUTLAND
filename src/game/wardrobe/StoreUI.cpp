@@ -1,6 +1,7 @@
 #include "outland/input/NativeTouch.hpp"
 #include "outland/game/wardrobe/StoreUI.hpp"
 #include "outland/input/PointerEvents.hpp"
+#include "outland/input/Gamepad.hpp"
 #include <algorithm>
 #include "outland/ui/HudText.hpp"   // (last: HUD text in the X-system where the font lacks ĉ ĝ ĥ ĵ ŝ ŭ)
 
@@ -104,6 +105,12 @@ StoreAction StoreUI::input(const Catalogue& catalogue, int w, int h, bool focuse
         if (IsKeyPressed(KEY_T) && hat_ >= 0) action.buy_hat = true;
         if (IsKeyPressed(KEY_X)) {hat_ = -1; action.no_hat = true;}
         action.close |= IsKeyPressed(KEY_I) || IsKeyPressed(KEY_E);
+        // A controller: left / right the clothes, up / down the hats, A buys the clothes, X the hat, Y wears none (B leaves).
+        if (const int look = input::gamepad::menu_horizontal(); look) step_look(look);
+        if (const int hat = input::gamepad::menu_vertical(); hat) step_hat(hat);
+        action.buy_look |= input::gamepad::menu_accept();
+        if (input::gamepad::pressed(GAMEPAD_BUTTON_RIGHT_FACE_LEFT) && hat_ >= 0) action.buy_hat = true;
+        if (input::gamepad::pressed(GAMEPAD_BUTTON_RIGHT_FACE_UP)) {hat_ = -1; action.no_hat = true;}
     }
     look_ = std::clamp(look_, 0, looks - 1);
     warm_ = false;

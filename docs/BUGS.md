@@ -31,6 +31,85 @@ commit hash.
 - **Status:** not a bug. `docs/fishing.md` said so, but `waterfront::Fishery` has kept both in the save since the waterfront work. The
   document is put right.
 
+### BUG-090 — A store robbery's till can be emptied twice, and its words overlap
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers, gang jobs
+- **Severity:** minor
+- **What happens:** The job empties the till and the prompt at once offers "Rob the till (your own work)" at the same counter. "The alarm went off - the police are on the way" runs under the job's panel. The panel still says "Rob the shop..." or "collect it in a car..." when the money or the goods are already aboard.
+- **Expected:** One till, one take in ten minutes. Words that can be read, and that say what is left to do.
+- **Notes:** Till and alarm line: `Renderer.cpp`, checked in play. The brief: `Career`, test in `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-089 — Shot while being booked: YOU DIED on top of the prison card
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** the law
+- **Severity:** major
+- **What happens:** Arrested with armed people around, the player goes on being shot while the screen shows the ride and the booking card. They die, both screens show at once, and after respawning there is no sentence.
+- **Expected:** In custody nobody can hurt them; the prison follows.
+- **Notes:** `hurt_player` does nothing while `booking` runs. No unit test (in `Renderer.cpp`).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-088 — Promoted to Soldato, the gang's jobs stop and nothing says why
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers
+- **Severity:** major
+- **What happens:** From Soldato up the boss's jobs come only when you ask him. That was said once, at the promotion, and whatever
+  was said in the same moment (a Payroll episode's closing) wrote over it. A job's pay line was lost the same way. So the phone just went quiet.
+- **Expected:** Each line is read, and the player knows where the next job is.
+- **Notes:** `Career::say`: the lines of a job's end follow one another. After every job a Soldato is told to ask the boss.
+  Test: `outland_career_tests`. Dev: `OUTLAND_DEV_JOB="TAG UP"` picks which regular job comes.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-087 — The harbourmaster says "No boat?" to a boat owner
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** Boatejo Suda Haveno, Porto Luma
+- **Severity:** trivial
+- **What happens:** With your own trawler tied up in the slip, the first words are "No boat? La Fiŝkompanio is taking on hands and lends you one."
+- **Expected:** The harbour's ordinary greeting.
+- **Notes:** Now only for a player who owns no boat. No test (a line in `Renderer.cpp`).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-086 — A controller can't choose or buy in the shops, garages, boatyards, clothes store or bag
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** PC with a controller
+- **Area:** menus
+- **Severity:** major
+- **What happens:** The lists only answered the keys, the mouse and touch. With a pad you could open a shop and leave it, and nothing else.
+- **Expected:** D-pad or stick to choose, A to take it, B to leave, as in the other menus.
+- **Notes:** `AutoMenu`, `Shop`, `StoreUI`, `LootUI`; the buttons are in `docs/controls.md`. Test: `outland_menus_by_pad_tests` (a virtual pad).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-085 — The shop lists' small print runs off the panel
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** menus
+- **Severity:** minor
+- **What happens:** At a Boatejo, "2 fish - the Havenestro sends them up to the..." runs past the panel and off the screen. A garage's terms too.
+- **Expected:** All of it readable.
+- **Notes:** `ui::fit_text`: smaller down to a limit, then two rows. Test: `outland_hud_text_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-084 — At a desk's or kiosk's list the arrow keys also walk the player off
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** PC
+- **Area:** menus
+- **Severity:** major
+- **What happens:** Selling the catch at a Boatejo: Down moves the choice and the player steps back from the window, so the list closes. W and S did the same, at every desk and booth used on foot.
+- **Expected:** The player stands still while a list is open.
+- **Notes:** The walking controls are now held while a `motor_menu` or `gear_menu` is open, as in the shops. Checked in play; no unit test.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
 ### BUG-082 — The skipper's line starts with a small letter for a player with no name
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257

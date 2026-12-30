@@ -185,6 +185,20 @@ int main() {
             check(s.ask_for_work(why), "he asks the boss");
             for (int i = 0; i < 20 && s.job().kind == JobKind::None; ++i) { t += 1; s.update(world(t)); }
             check(s.job().kind != JobKind::None, "and the boss has work");
+            // The job runs out: why, and then where the next one comes from (BUG-088).
+            {
+                Career late;
+                late.join_gang(1, "Montaj Lupoj", why);
+                auto senior = late.state(); senior.respect = 50; late.restore(senior);
+                check(late.ask_for_work(why), "a Kapo asks");
+                for (int i = 0; i < 20 && late.job().kind == JobKind::None; ++i) { t += 1; late.update(world(t)); }
+                late.update(world(late.job().deadline + 1));
+                check(late.job().kind == JobKind::None && late.message().find("respect)") != std::string::npos, "too late: said why");
+                for (int i = 0; i < 45; ++i) late.tick_message(.1F);
+                check(late.message().find("ask the boss") != std::string::npos && late.message_time() > 4, "then: ask the boss");
+                for (int i = 0; i < 60; ++i) late.tick_message(.1F);
+                check(late.message_time() == 0, "and that's all");
+            }
             const float r0 = s.state().respect;
             const int take = s.freelance_robbery(.5F);
             check(take >= Career::freelance_take_min && s.take_pay() >= take && s.state().respect > r0 && s.state().record && s.take_tipoff(),
@@ -213,6 +227,8 @@ int main() {
                     check(std::abs(r.job().target.x - 420) < .1F && r.job().pay >= 400 && r.job().title == "STORE ROBBERY", "the shop, and a till worth having");
                     check(!r.take_tipoff(), "nobody called yet");
                     check(r.robbed() && !r.robbed() && r.job().taken && r.take_tipoff(), "the till taken (once), the alarm goes off");
+                    check(r.job().detail.find("back to the hideout") != std::string::npos && r.job().detail.find("Rob ") == std::string::npos,
+                          "the brief is what's left to do (BUG-090)");
                     f.player = {420, 0, 15};
                     r.update(f);
                     check(std::abs(r.job().target.x - 30) < .1F, "now home to the hideout");

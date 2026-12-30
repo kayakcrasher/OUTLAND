@@ -98,6 +98,17 @@ std::vector<std::string> wrap_text(std::string_view text, float most, Width&& wi
     return rows;
 }
 
+// A line that must fit `most`: at `size`, or smaller down to `smallest`, or else in rows of that. `width(row, size)`
+// measures one (BUG-085: the shop lists' small print ran off the panel).
+struct Fitted { float size{}; std::vector<std::string> rows; };
+template <class Width>
+Fitted fit_text(std::string_view text, float most, float size, float smallest, Width&& width) {
+    const std::string line{text};
+    while (size > smallest && width(line, size) > most) size = size - .5F > smallest ? size - .5F : smallest;
+    if (width(line, size) <= most) return {size, {line}};
+    return {size, wrap_text(line, most, [&](const std::string& row) { return width(row, size); })};
+}
+
 // A message across the middle of the screen, on a dark strip, with its last row at `y`: it grows upward,
 // and never past the sides of the screen (BUG-079). Returns how much higher than one row it stands.
 inline float hud_strip(Font font, const std::string& text, float size, float y, Color ink, Color back) {

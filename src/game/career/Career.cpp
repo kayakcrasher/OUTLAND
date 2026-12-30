@@ -539,6 +539,7 @@ bool Career::robbed() {
     if (state_.side != Side::Gang || job_.kind != JobKind::RobStore || job_.taken) return false;
     job_.taken = true;
     tipoff_ = true;
+    job_.detail = "The till is yours: get it back to the hideout - the police are on their way";   // (the panel's words too, BUG-090)
     say("STORE ROBBERY: the till is yours - the alarm's gone off. Get it back to the hideout");
     return true;
 }
@@ -566,6 +567,7 @@ void Career::died() {
 }
 
 void Career::finish(bool success, const std::string& why) {
+    const bool own = own_show();
     if (success) {
         strays_ = 0;
         finished_ = job_;
@@ -575,7 +577,8 @@ void Career::finish(bool success, const std::string& why) {
         ++state_.jobs_done;
         say((job_.kind == JobKind::Callout ? job_.title : std::string(job_name(job_.kind))) + " DONE: +" + std::to_string(static_cast<int>(job_.respect)) + " respect, +" +
             std::to_string(paid) + " kronoj");
-        gain(job_.respect);        // after the line, so a promotion is what shows
+        closing_ = true;           // (the rest follows it, line by line)
+        gain(job_.respect);
         if (job_.kind == JobKind::BuildPost) {
             ++state_.outposts_built;
             say("THE PATROL: outpost " + std::to_string(state_.outposts_built + 1) + " of the Ŝosea Patrolo is open - the ring road is safer");
@@ -598,11 +601,15 @@ void Career::finish(bool success, const std::string& why) {
     } else {
         gain(-job_.respect * .5F);
         say(why + " (-" + std::to_string(static_cast<int>(std::ceil(job_.respect * .5F))) + " respect)");
+        closing_ = true;
     }
 #ifdef OUTLAND_CASEBOOK
     const auto closing = payroll::settle(state_, job_, success);
     if (!closing.empty()) say(closing);
 #endif
+    // (The boss doesn't send a Soldato: said each time, or the work seems to have dried up.)
+    if (own && own_show()) say("You run your own show: ask the boss when you want his next job");
+    closing_ = false;
     job_ = {};
     next_offer_ = -1;
 }
@@ -938,6 +945,7 @@ void Career::update(const CareerFrame& frame) {
             if (at_wheel && !job_.taken) {
                 job_.taken = true;
                 if (const auto* to = home_of(frame)) { job_.target = to->door; more_time(frame); }
+                job_.detail = "You have the rig: drive it to your crew's hideout";
                 say("ROB THE RIG: you have it - get it to the hideout");
             }
             // Home: the nearest hideout of the player's own gang.
@@ -975,6 +983,7 @@ void Career::update(const CareerFrame& frame) {
                 job_.taken = true;
                 tipoff_ = true;
                 if (const auto* to = home_of(frame)) { job_.target = to->door; more_time(frame); }
+                job_.detail = "The load is aboard: run it to your hideout in a car - the police are looking for it";
                 say("SMUGGLE: the load is aboard - someone tipped off the police. Get it home");
             }
             if (job_.taken) {
@@ -1000,6 +1009,7 @@ void Career::update(const CareerFrame& frame) {
                 tipoff_ = true;
                 job_.target = contraband_drop_;
                 more_time(frame);
+                job_.detail = "The crates are aboard: run them to " + job_.vehicle + " in the big rig - the Ŝosea Patrolo is out";
                 say("CONTRABAND RUN: the crates are aboard - somebody talked, the patrol is out. Run them to " + job_.vehicle);
             }
             if (job_.taken && frame.driving_rig && flat(frame.player, job_.target) < arrive_radius) { job_.done = 1; finish(true, ""); return; }

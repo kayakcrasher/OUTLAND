@@ -75,7 +75,7 @@ Respect runs from 0 to 100. The meter sits under the money line, with ticks at e
 
 ## Gang jobs ("the word")
 
-A job comes a few seconds after joining, then 12 s after each one ends. A column of light marks the target, and the panel shows the job, progress, time left and distance.
+A job comes a few seconds after joining, then 12 s after each one ends. From Soldato up you run your own show: the boss's jobs come when you ask him for work (his door, "Ask for work"), and the end of each job says so. A column of light marks the target, and the panel shows the job, progress, time left and distance.
 
 | Job | What | Pay | Respect |
 |---|---|---|---|
@@ -321,6 +321,7 @@ The career is saved beside the Explore loot profile (`<profile>.career`): side, 
 - `OUTLAND_DEV_CAREER=gang:N`, `police` or `trucker` starts the session in a gang, on the force or in the brotherhood.
 - `OUTLAND_DEV_SECURE=1` opens the Green Hand's cultural society at once.
 - `OUTLAND_DEV_STRIKE=1` (with `OUTLAND_DEV_CAREER=trucker`) has Ivo call a strike at once.
+- `OUTLAND_DEV_JOB="STORE ROBBERY"` (a name from `career::job_name`): each regular job offered is that one, and the Payroll story counts as done.
 - `OUTLAND_DEV_WARP=1`: F9 puts you, or the vehicle you drive, just short of the job's marker, F10 right on it.
 - Dev builds log every crew door and police station.
 - `outland_training_camp_tests`: a drill starts from the line, targets take real traces and head shots, leaving the line stops it, retries, movers and graduation.

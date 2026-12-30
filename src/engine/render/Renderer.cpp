@@ -3008,6 +3008,7 @@ void Renderer::run() {
 #ifdef OUTLAND_LAN_SCENE
         if(lan_film.active()) return;   // (watching the opening: nobody can touch them)
 #endif
+        if(booking.stage>=0 && booking.stage<4) return;   // (cuffed, on the way to prison: BUG-089)
         static constexpr float soak[]{0.0F,.30F,.45F};
         if(amount<=0) return;
         player_health.damage(amount*(1-soak[armour_level()]));
@@ -5614,7 +5615,8 @@ void Renderer::run() {
             const auto change=map_screen.update(settings,screen_width,screen_height,IsWindowFocused());
             if(change!=game::MapScreen::Change::None) {apply_settings();store_settings();}
             if(change==game::MapScreen::Change::Close) input_system.cancel_controls();
-        } else if(shop_open || store_open || poker_open || mode_session.terminal()) {
+        } else if(shop_open || store_open || motor_menu.is_open() || gear_menu.is_open() || poker_open || mode_session.terminal()) {
+            // (A desk's or a kiosk's list too: its arrows and W / S walked the player off, BUG-084.)
             input_system.update(screen_width,screen_height,true,true,[](Vector2){return true;});
             input_system.player()={};
         } else if (inventory_open) {
@@ -5892,6 +5894,11 @@ void Renderer::run() {
                 if(input_system.player().interact && career.robbed()) {
                     input_system.player().interact=false;
                     career.crime(true);
+                    // (Empty for a while for your own work too, BUG-090.)
+                    const auto& places=island_life.places();
+                    for(std::size_t i=0;i<places.size();++i)
+                        if(places[i].kind==game::life::PlaceKind::Shop && places[i].indoor && std::hypot(till.x-places[i].interior.x,till.z-places[i].interior.z)<3)
+                            till_robbed[static_cast<int>(i)]=match_time;
                     interaction_message="\"Take it, take it!\" - the till's emptied. Now get it home";interaction_remaining=4;
                 }
             }
@@ -9322,13 +9329,14 @@ void Renderer::run() {
             }
             // OUTLAND_DEV_HOLD=1: a tuna and a cod in the boat's fish hold (to try selling the catch).
             if(static bool dev_hold=[]{const char* v=std::getenv("OUTLAND_DEV_HOLD");return v && *v=='1';}();dev_hold) {
-                dev_hold=false;
+                // (With OUTLAND_DEV_BOAT and OUTLAND_DEV_OWN: once she's there.)
+                dev_hold=std::getenv("OUTLAND_DEV_OWN") && std::getenv("OUTLAND_DEV_BOAT") && owned_cars.empty();
                 // (In the hold of the first boat of yours lying in a Suda slip, or the first boat at all.)
                 std::string boat;
                 for(const auto& c:owned_cars) if(const auto* a=c.stored.empty() ? vehicles.asset(verda_region,c.vehicle) : nullptr;
                                                  a && world::marina::marinas[0].slip_at(a->position)>=0) {boat=c.vehicle;break;}
                 if(!boat.empty()) fish_holds[hold_key(boat)]={{game::fishing::Species::Tinuso,120},{game::fishing::Species::Moruo,6}};
-                TraceLog(LOG_INFO,"OUTLAND_DEV_HOLD: %s",boat.c_str());
+                if(!dev_hold) TraceLog(LOG_INFO,"OUTLAND_DEV_HOLD: %s",boat.c_str());
             }
             // OUTLAND_DEV_FISH=1: a rod and bait in the bag, and the rod out once standing still
             // (to check the pose and the HUD).
@@ -12181,7 +12189,8 @@ void Renderer::run() {
                                 chief_line=std::string("Havenestro: \"")+(site.boatyard && k==2 ? "Boats for sale, boats in storage - come to the hatch!" : hello[k])+"\"";
 #ifdef OUTLAND_FISHING_COMPANY
                                 // (Looking for work? The way to the fishing company.)
-                                for(const auto& y:fishers::yards) if(!fisher_path.empty() && !fisher.hired() && std::hypot(y.boss.x-site.origin.x,y.boss.z-site.origin.z)<200)
+                                const bool own_boat=std::any_of(owned_cars.begin(),owned_cars.end(),[](const auto& c){return c.definition.starts_with("boat_");});
+                                for(const auto& y:fishers::yards) if(!own_boat && !fisher_path.empty() && !fisher.hired() && std::hypot(y.boss.x-site.origin.x,y.boss.z-site.origin.z)<200)
                                     chief_line="Havenestro: \"No boat? La Fiŝkompanio is taking on hands and lends you one. The boss is "+std::string(y.id=="suda" ? "at the east end of the quay" : "at the head of the fishers' jetty")+".\"";
 #endif
                                 chief_line_time=6;h.greeted=match_time;
@@ -12425,6 +12434,15 @@ void Renderer::run() {
                     }
                     career.update(work);
 #ifdef OUTLAND_DEV_TOOLS
+                    // OUTLAND_DEV_JOB="STORE ROBBERY" (a job_name): each regular job offered is that one, if it can come up at all.
+                    if(static const char* want=std::getenv("OUTLAND_DEV_JOB");want && *want) {
+                        auto st=career.state();st.gang_file.completed=st.police_file.completed=4;
+                        static game::career::JobKind given=game::career::JobKind::None;
+                        const auto fits=[&]{return std::string_view(game::career::job_name(career.job().kind))==want;};
+                        if(career.job().kind!=given && career.job().kind!=game::career::JobKind::Quest && career.job().kind!=game::career::JobKind::None)
+                            for(int i=0;i<400 && !fits();++i) {career.restore(st);career.update(work);}
+                        given=career.job().kind;
+                    }
                     // OUTLAND_DEV_STRIKE=1: a brother calls a strike as soon as the depot is known.
                     if(static bool dev_strike=[]{const char* v=std::getenv("OUTLAND_DEV_STRIKE");return v && *v=='1';}();dev_strike && career.trucker() && work.depot_known) {
                         std::string why;
@@ -15267,7 +15285,12 @@ void Renderer::run() {
             }
             if(justice.message_time()>0) {
                 const auto& text=justice.message();
-                DrawText(text.c_str(),screen_width/2-MeasureText(text.c_str(),18)/2,92,18,RAYWHITE);
+                // (In rows between the left edge and the job's panel, BUG-090.)
+                const float most=2*(screen_width*.5F-(job_panel_bottom>0 ? std::min(400.0F,screen_width*.36F)+20 : 20));
+                int y=92;
+                for(const auto& row:ui::wrap_text(text,most,[](const std::string& s){return static_cast<float>(MeasureText(s.c_str(),18));})) {
+                    DrawText(row.c_str(),screen_width/2-MeasureText(row.c_str(),18)/2,y,18,RAYWHITE);y+=21;
+                }
             }
         }
         if(game_mode==game::GameMode::DevLab) {
@@ -17089,7 +17112,7 @@ void Renderer::run() {
         if(store_open) store_ui.draw(wardrobe_catalogue,loot_session.economy(),mafio.player_gang()==0,store_status,screen_width,screen_height);
         if(motor_menu.is_open()) motor_menu.draw(static_cast<long long>(loot_session.economy().money),screen_width,screen_height);
         if(gear_menu.is_open()) gear_menu.draw(static_cast<long long>(loot_session.economy().money),screen_width,screen_height);
-        else if(!store_prompt.empty() && !inventory_open && !(shop_open||poker_open)) {
+        else if(!store_prompt.empty() && !inventory_open && !(shop_open||poker_open||motor_menu.is_open()||gear_menu.is_open())) {
             const Font& font=sign_renderer.font();
             const float size=20,width=MeasureTextEx(font,store_prompt.c_str(),size,1).x;
 #ifdef OUTLAND_TOWBOAT
