@@ -253,6 +253,14 @@ int play() {
         me.people.apply(told, world);
         check(!me.life.residents()[fate.resident].alive, "a death told is a death here");
     }
+    // A game of one's own after the LAN game: people about where the friend stood, too.
+    me.life.set_companions({Vector3Add(me.feet, {25, 0, 10})});
+    me.begin(morning);
+    other = Vector3Add(me.feet, {25, 0, 10});
+    for (int k = 0; k < 40; ++k) me.life.update(dt, me.feet, me.npcs);
+    const auto& people = me.life.residents();
+    check(std::any_of(people.begin(), people.end(), [&](const auto& r) { return r.physical && flat(r.body, other) < flat(r.body, me.feet); }),
+          "nobody is missing where a friend stood in the last game");
     std::printf("%s: snapshots of %d bytes at most\n", who.c_str(), me.most_bytes);
     check(me.most_bytes <= 1200, "a snapshot fits one Wi-Fi packet");
     return failures ? 1 : 0;

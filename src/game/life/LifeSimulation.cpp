@@ -185,6 +185,7 @@ void LifeSimulation::clear(characters::NpcSystem& npcs) {
 
 void LifeSimulation::reset(characters::NpcSystem& npcs,WorldClock start) {
     clock_=start;cursor_=0;replan_budget_=0;heard_up_to_=0;bridge_clock_=std::numeric_limits<float>::max();
+    companions_.clear();   // (the friends of the last LAN game are not here)
     for(auto& r:island_.residents) {
         if(r.physical) npcs.despawn_resident(r.id);
         r.alive=true;r.physical=r.mirrored=false;r.health=100;r.fear=0;r.shelter_until=-1;r.patrol_step=0;r.responding=false;r.trip=Trip::Walk;
