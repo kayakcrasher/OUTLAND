@@ -114,7 +114,11 @@ void streets(Settlement& town) {
 
 void harbour(Builder& b, Report& report) {
     const float top = low + quay_top;
+#ifdef OUTLAND_FORA_DOCKS
+    b.put("assets/fora-haveno/fora-docks/harbour_apron.glb", 0, 0, 0, low);
+#else
     b.put(own + "harbour_apron.glb", 0, 0, 0, low);
+#endif
     b.put(own + "mole.glb", 0, 0, 0, low);
     // The lighthouse, its door back along the mole; its keepers stand their watch before the door.
     const float along = std::atan2(mole_elbow.y - mole_head.y, mole_head.x - mole_elbow.x) * RAD2DEG;
@@ -130,7 +134,11 @@ void harbour(Builder& b, Report& report) {
     b.use(BuildingPurpose::Dock, -82, 3.6F, 0, top, {0, .1F, 0}, towboat_post);
     // The fish market on the quay, the jetty off it past the market, the fleet along the wall.
     if (b.put(suda + "fish_market.glb", 42, 13.2F, 0, top, AssetType::House)) b.use(BuildingPurpose::Shop, 42, 13.2F, 0, top, {0, .35F, -4.0F});   // (its way in is clear of the front stalls)
+#ifdef OUTLAND_FORA_DOCKS
+    b.put("assets/fora-haveno/fora-docks/boatejo.glb", 74, 0, 180, layout::sea_level);
+#else
     b.put(city + "civic/fishers_jetty.glb", 74, -22, 180, top - 10);
+#endif
     int hull = 0;
     for (const float x : {-36.0F, -14.0F, 38.0F}) {
         static constexpr const char* hulls[]{"trawler_green.glb", "trawler_blue.glb", "trawler_yellow.glb"};

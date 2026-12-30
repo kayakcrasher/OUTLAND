@@ -999,6 +999,20 @@ if(OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
     endif()
 endif()
 
+# The working quay in Fora Haveno (docs/fora-docks-handoff.md).
+option(OUTLAND_FORA_DOCKS "Working waterfront and marina in Fora Haveno" OFF)
+if(OUTLAND_FORA_DOCKS AND OUTLAND_FORA_HAVENO AND OUTLAND_HIGHLANDS)
+    set_property(SOURCE src/world/fora_haveno/ForaHaveno.cpp src/engine/render/Renderer.cpp
+                 APPEND PROPERTY COMPILE_DEFINITIONS OUTLAND_FORA_DOCKS=1)
+    if(OUTLAND_BUILD_TESTS)
+        add_executable(outland_fora_docks_tests tests/unit/fora-docks/test_port.cpp)
+        target_link_libraries(outland_fora_docks_tests PRIVATE outland_render)
+        target_compile_options(outland_fora_docks_tests PRIVATE -UNDEBUG)
+        add_test(NAME outland_fora_docks_tests COMMAND outland_fora_docks_tests)
+        set_tests_properties(outland_fora_docks_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
+endif()
+
 # Every country cabin (farmhouses, log cabins) as the Fora Haveno cottage, island-wide (the maintainer, 2026-12-26).
 option(OUTLAND_COUNTRY_COTTAGE "All country cabins as the Fora Haveno cottage" ON)
 if(OUTLAND_COUNTRY_COTTAGE)
