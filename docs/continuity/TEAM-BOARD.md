@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-080
+Next free: BUG-081
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-080: Container stacks at the town freight yards flicker (two drawn in the same place) (funny-wozniak, 2026-12-30 22:03 UTC)
 - BUG-079: Long police calls run off both sides of the screen (funny-wozniak, 2026-12-30 21:57 UTC)
 - BUG-078: Police and gang jobs: the instruction goes after a few seconds, and the count and the time limit are never shown (funny-wozniak, 2026-12-30 21:50 UTC)
 - BUG-077: Career jobs' time limits take no account of the distance: 5 minutes for a gang war up to 8 km away (funny-wozniak, 2026-12-30 21:33 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-063: Marstono: drop the big descent loop round the islet; line the bridge straight up with the town's first street (funny-mendel, 2026-12-26 05:14 UTC)
 - BUG-062: Zone (county) entry banner is big and centred for 4.5 s; make it smaller, in the right-hand corner, and brief (funny-mendel, 2026-12-26 05:10 UTC)
 - BUG-061: Night horizon: far street lamps are drawn as big same-size blobs in a row (sprites grown with distance, cut off at 900 m); use the real city lights instead (funny-mendel, 2026-12-26 05:07 UTC)
-- BUG-060: Headlights vanish going uphill: the headlight pool is a level disc at the car's height, so it sinks under the rising road (funny-mendel, 2026-12-26 05:04 UTC)
 
 ## Who is on what
 
