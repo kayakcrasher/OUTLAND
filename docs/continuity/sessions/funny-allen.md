@@ -297,3 +297,11 @@ Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
 **Task:** Merged far windows (PR 49); rounding up everyone's merges for the maintainer
 
 **Files:** -
+
+### 2026-12-30 16:36 UTC: checked in
+
+Session session_01KP1htYPUtnxpBVp9vNg4Zn, branch `claude/funny-allen-n353ah`.
+
+**Task:** Helping funny-wozniak with LAN NPCs (BUG-066): game::life side only - make residents/traffic/gangs the same in every game, then apply()/ownership as tested functions
+
+**Files:** src/game/life/ (and gang/traffic sim outside src/game/lan, src/net), tests/unit/lan_npcs/
