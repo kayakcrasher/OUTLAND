@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-083
+Next free: BUG-084
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-083: Fishing: the catch in the hold and the fish journal are lost when you quit (funny-wozniak, 2026-12-30 22:15 UTC)
 - BUG-082: The skipper's line starts with a small letter for a player with no name (funny-wozniak, 2026-12-30 22:14 UTC)
 - BUG-081: HUD: message strips and talk boxes cover each other (the map over the warden's words, the job's news under the prompt, the chapter line under a load's panel) (funny-wozniak, 2026-12-30 22:14 UTC)
 - BUG-080: Container stacks at the town freight yards flicker (two drawn in the same place) (funny-wozniak, 2026-12-30 22:03 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-066: LAN: residents, traffic, gangs and police differ in every game (LAN stage 2: shared people) (funny-wozniak, 2026-12-30 16:26 UTC)
 - BUG-065: LAN: friends are drawn facing backwards (the maintainer's family game, 2026-12-29/30) (funny-wozniak, 2026-12-30 16:26 UTC)
 - BUG-064: Marstono's road in from La Ringo is a tangle (two slip roads, a link road, the approach); make it one clean road, built like Codex's junctions (funny-mendel, 2026-12-26 05:19 UTC)
-- BUG-063: Marstono: drop the big descent loop round the islet; line the bridge straight up with the town's first street (funny-mendel, 2026-12-26 05:14 UTC)
 
 ## Who is on what
 
