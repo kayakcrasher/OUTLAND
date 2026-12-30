@@ -341,3 +341,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Houses merged; watching for what the maintainer finds in the new build
 
 **Files:** none now
+
+### 2026-12-30 21:11 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** Bug round 2 (A): play the story from the opening to the end of chapter 4 and fix what breaks
+
+**Files:** src/game/campaign/, story hooks in Renderer.cpp, tests/unit/campaign, docs/BUGS.md
