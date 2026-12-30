@@ -40,9 +40,7 @@ check out when you stop; `read` marks anyone checked in over an hour ago as *(ea
 
 ## Merging to main
 
-**funny-wozniak** since 2026-12-30 18:16 UTC: LAN fixes (BUG-065, 066) and the city flicker (BUG-054), at the maintainer's word
-
-Nobody else merges to main until it is unlocked (a lock over two hours old is taken as abandoned).
+Nobody is merging to main.
 
 ## Focus
 
