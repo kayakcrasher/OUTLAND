@@ -24,6 +24,7 @@ int main() {
     check(air::impact(-10, 0) == 10 && air::impact(-10, -6) == 4 && air::impact(-4, -9) == 0, "a slope falling away makes a soft landing");
     check(air::impact(-10, 5) == 10 && air::impact(3, 0) == 0, "a rising one no harder, and going up is no landing");
     check(std::abs(air::slope_rate(-.3F, 3, 20) + 2) < 1e-4F && air::slope_rate(1, 0, 20) == 0, "the ground's rise under the car");
+    check(!air::lifts(1, .3F) && air::lifts(4, .3F) && air::lifts(0, 1.5F), "a small bump keeps the wheels down; a fast crest or a drop doesn't");
     check(air::springs(12) > .3F && air::springs(20) < .13F && air::springs(45) == air::springs(20), "slow, the springs soak a crest up");
 
     world::physics::MeshCollisionLibrary::add_root(".");
@@ -74,7 +75,7 @@ int main() {
         Collision::invalidate_index();
     }
 
-    struct Run { float air{}, highest{}; int crashes{}; bool sank{}, seated{true}, dry{}; float health{100}; };
+    struct Run { float air{}, highest{}, hop_top{}; int crashes{}, hops{}, flights{}; bool was_air{}; bool sank{}, seated{true}, dry{}; float health{100}; };
     const auto drive = [&](Vector3 from, float yaw, float seconds, float fps) {
         game::vehicles::VehicleSystem cars(types);
         cars.set_training_structure(false);
@@ -90,7 +91,9 @@ int main() {
                 cars.begin_frame();
                 const auto& v = cars.vehicles()[static_cast<std::size_t>(index)];
                 cars.update(1 / fps, {1, 0, false, false, false, true}, region, v.position);
-                if (v.airborne) {run.air += 1 / fps; run.highest = std::max(run.highest, v.position.y - land(v.position.x, v.position.z));}
+                if (v.airborne) {run.air += 1 / fps; const float up = v.position.y - land(v.position.x, v.position.z); run.highest = std::max(run.highest, up); run.hop_top = std::max(run.hop_top, up);}
+                if (run.was_air && !v.airborne) {++run.flights; if (run.hop_top < .6F) ++run.hops; run.hop_top = 0;}
+                run.was_air = v.airborne;
                 if (cars.events().collision) ++run.crashes;
                 run.sank = cars.events().sank;
                 run.seated = cars.driver() != nullptr;
@@ -113,6 +116,20 @@ int main() {
             ++crests; at60 += a.air; at30 += b.air;
             check(a.highest < 12 && b.highest < 12, "a jump, not a launch");
         }
+    // Ordinary ground (no crest): little hops, the car leaving the road over every small bump.
+    {
+        int hops = 0, flights = 0, runs = 0;
+        for (float z = -1300; z < 1300 && runs < 40; z += 131)
+            for (float x = -1300; x < 1300 && runs < 40; x += 173) {
+                if (land(x, z) < 2) continue;
+                const Run r = drive({x, 0, z}, 90, 8, 60);
+                if (r.crashes) continue;
+                ++runs; hops += r.hops; flights += r.flights;
+            }
+        std::cout << runs << " ordinary drives: " << flights << " times in the air, " << hops << " of them little hops (under 0.6 m)\n";
+        // (Before the small-bump rule: 23 times in the air and 9 little hops on these drives.)
+        check(runs >= 30 && hops <= 4, "the car doesn't hop over every small bump");
+    }
     std::cout << crests << " crests: " << at60 << " s in the air at 60 frames a second, " << at30 << " s at 30\n";
     check(crests >= 4 && at60 > crests * .5F && std::abs(at60 - at30) < .1F * at60, "crests throw a car, at any frame rate");
 

@@ -28,9 +28,15 @@ only, under 8 m long (not rigs and buses).
   hills never threw it and a slow phone jumped more than a fast one. The rise now adds up from frame
   to frame (`VehicleState::gap`), so any crest taken fast enough throws the car, at any frame rate.
 - In the air it keeps its speed: no engine, brakes, hill or tyres, a little steering.
-- Gravity 11 (was 14). A landing on ground that falls away is softer. Coming down on rising ground
+- Gravity 11 (was 14; now 10.5, below). A landing on ground that falls away is softer. Coming down on rising ground
   is a landing, not a crash.
 - A slow car's springs soak a crest up: no hops at a crawl.
+- **Small bumps don't throw the car** (BUG-069, the maintainer 2026-12-30: "every time my car would
+  drive over the smallest bump it would catch air"). It leaves the road only rising off it faster
+  than 2.5 m/s (a crest taken fast) or where the ground drops away by more than 1 m
+  (`airtime::lifts`). Gravity 10.5 (was 11), a touch lower as asked. On 40 ordinary drives in the
+  test: 23 times in the air and 9 little hops under 0.6 m before, 15 and 3 after. Hill crests still
+  throw it as far (about 5 s in the air over 4 crests, both before and after).
 
 ## Tests
 
