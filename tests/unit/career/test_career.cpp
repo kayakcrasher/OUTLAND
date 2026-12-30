@@ -71,6 +71,7 @@ int main() {
 
         // A drive-by only counts from a car.
         check(wait_for(c, JobKind::DriveBy, now), "a drive-by is offered");
+        check(c.job().detail.find("they shoot") != std::string::npos, "it says who shoots: the driver can't (BUG-097)");
         const int rivals = c.job().gang;
         c.killed(rivals, false);
         check(c.job().done == 0, "on foot does not count");

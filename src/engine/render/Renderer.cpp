@@ -363,6 +363,9 @@ void keyed_draw_text_ex(Font font,const char* text,Vector2 at,float size,float s
 }
 int keyed_measure_text(const char* text,int size) {return MeasureText(input::prompts::with_keys(text),size);}
 Vector2 keyed_measure_text_ex(Font font,const char* text,float size,float spacing) {return MeasureTextEx(font,input::prompts::with_keys(text),size,spacing);}
+float keyed_hud_strip(Font font,const std::string& text,float size,float y,Color ink,Color back) {
+    return ui::hud_strip(font,input::prompts::with_keys(text.c_str()),size,y,ink,back);
+}
 #undef DrawText
 #undef DrawTextEx
 #undef MeasureText
@@ -2562,7 +2565,7 @@ void Renderer::run() {
     // Talking to a gang's boss, Ivo or a station's front desk opens a short menu: what you can do
     // there, and leaving (a gang, the brotherhood, the force) only ever behind a second "yes".
     enum class TalkWith{None,OwnBoss,GangBoss,Ivo,IvoJoin,Station,Fisher};
-    enum class Pending{None,LeaveGang,LeaveBrotherhood,HandInBadge,LeaveCompany};
+    enum class Pending{None,LeaveGang,SwitchGang,LeaveBrotherhood,HandInBadge,LeaveCompany};
     TalkWith talk_with=TalkWith::None;
     Pending pending=Pending::None;
     int talk_crew=-1;                 // the boss's crew
@@ -5774,8 +5777,11 @@ void Renderer::run() {
         }
 #endif
         const input::PlayerInput& controls = input_system.player();
-        // On the phone: USE answers it, then each line (the last hangs up).
-        if(controls.interact && phone.on_call() && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
+        // On the phone: USE answers it, then each line (the last hangs up). With a vehicle in reach USE gets in
+        // first, as the prompt says (a rig to rob, a getaway car), and the call is answered at the wheel (BUG-095).
+        const bool vehicle_first=phone.on_call() && !vehicles.driver() && player_health.alive() &&
+            vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0;
+        if(controls.interact && phone.on_call() && !vehicle_first && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
             phone.next();input_system.player().interact=false;
         }
 #ifdef OUTLAND_STELA
@@ -5885,11 +5891,16 @@ void Renderer::run() {
             else if(net_here) store_prompt=std::abs(helm->speed)<1.5F ? key+"Shoot the net" : std::string("A shoal! Stop here to net it");
         }
 #endif
+        // (Over the counter, not through the shop's wall from the street: BUG-094.)
+        const auto till_in_reach=[&](Vector3 till) {
+            const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
+            return std::hypot(feet.x-till.x,feet.z-till.z)<game::career::Career::till_reach && std::abs(feet.y-till.y)<3 &&
+                combat_world.trace_segment(Vector3Add(feet,{0,1.6F,0}),Vector3Add(till,{0,1.6F,0}),false,false,false).kind!=game::combat::HitKind::Building;
+        };
         // STORE ROBBERY: at the job's counter with a gun out, USE takes the till.
         if(career.job().kind==game::career::JobKind::RobStore && !career.job().taken && !vehicles.driver() && player_health.alive() && weapons.available()) {
-            const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             const Vector3 till=career.job().target;
-            if(std::hypot(feet.x-till.x,feet.z-till.z)<game::career::Career::till_reach && std::abs(feet.y-till.y)<3) {
+            if(till_in_reach(till)) {
                 store_prompt=touch_ui ? "USE - Empty the till" : "E - Empty the till";
                 use_available=true;
                 if(input_system.player().interact && career.robbed()) {
@@ -5905,12 +5916,11 @@ void Renderer::run() {
             }
         } else if(player_gang()>=0 && game_mode==game::GameMode::Explore && !vehicles.driver() && player_health.alive() && weapons.available() && !island_life.empty()) {
             // A gang member's own work: any shop's till, gun out (each till once in ten minutes).
-            const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             const auto& places=island_life.places();
             for(std::size_t i=0;i<places.size();++i) {
                 const auto& place=places[i];
                 if(place.kind!=game::life::PlaceKind::Shop || !place.indoor) continue;
-                if(std::hypot(feet.x-place.interior.x,feet.z-place.interior.z)>=game::career::Career::till_reach || std::abs(feet.y-place.interior.y)>=3) continue;
+                if(!till_in_reach(place.interior)) continue;
                 if(const auto last=till_robbed.find(static_cast<int>(i));last!=till_robbed.end() && match_time-last->second<600) {
                     store_prompt="The till's empty - they were robbed not long ago";
                     break;
@@ -6581,7 +6591,7 @@ void Renderer::run() {
                 if(const auto* home=mafio.active() ? mafio.casino() : nullptr) pc.hideout=home->door;
                 phone.update(held ? 0.0F : dt,pc);
                 if(phone.take_ring() && ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);haptics.hit_taken(6);}
-                if(phone.ringing()) {chief_line=phone.call()->caller+" is calling... (USE to answer)";chief_line_time=1.2F;}
+                if(phone.ringing()) {chief_line=phone.call()->caller+(vehicle_first ? " is calling..." : " is calling... (USE to answer)");chief_line_time=1.2F;}
                 else if(const auto said=phone.line();!said.empty()) {chief_line=said;chief_line_time=1.2F;}
                 if(auto ended=phone.take_ended()) {
                     campaign.calls=phone.done();
@@ -6791,7 +6801,10 @@ void Renderer::run() {
             if(game::rules_for(game_mode).civilian_life && !vehicles.driver() && !here) {
                 if(street_race.ready() && race_bots_out && std::hypot(feet.x-street_race.organiser().x,feet.z-street_race.organiser().z)<game::racing::StreetRace::talk_range) {
                     here=true;if(store_prompt.empty()) store_prompt=touch_ui ? "USE - Talk to Fulmo" : "E - Talk to Fulmo";
-                } else if(const auto* near=island_life.empty() ? nullptr : island_life.facing(feet,Vector3Subtract(camera.target,camera.position),2.6F)) {
+                } else if(const auto* near=island_life.empty() || (game_mode==game::GameMode::Explore && !career_path.empty() &&
+                              // (USE goes to a boss, the desk, a recruit, a trucker or the gun man before a passer-by.)
+                              (boss_near(feet)>=0 || station_desk(feet) || recruit_near(feet)>=0 || trucker_near(feet)>=0 || gun_man_near(feet)>=0)) ? nullptr :
+                              island_life.facing(feet,Vector3Subtract(camera.target,camera.position),2.6F)) {
                     here=true;
                     if(store_prompt.empty()) {
                         store_prompt=touch_ui ? "USE - Talk" : "E - Talk";
@@ -6820,6 +6833,15 @@ void Renderer::run() {
                     else if(career.on_duty() && !vehicles.driver() && routine.to_ticket(feet,br_bots)>=0) store_prompt="E - Write the ticket";
                     else if(career.on_duty() && !vehicles.driver() && (callouts.to_cuff(feet,mafio,br_bots)>=0 || routine.to_cuff(feet,br_bots)>=0)) store_prompt="E - Cuff him (hands up)";
                     else if(arrestable(feet)>=0) store_prompt="E - Arrest him";
+                    // (In the order USE takes them: the boss or the desk, a recruit, then whoever else stands there. BUG-098.)
+                    else if(const int crew=boss_near(feet);crew>=0) {
+                        const std::string name(game::mafia::gangs[static_cast<std::size_t>(mafio.crews()[static_cast<std::size_t>(crew)].gang)].name);
+                        store_prompt=career.in_gang(mafio.crews()[static_cast<std::size_t>(crew)].gang) ? "E - Talk to your boss" : "E - Talk to the boss of "+name;
+                    } else if(station_desk(feet)) store_prompt=!career.on_duty() ? "E - Sign up with the Policio de Verda" :
+                        "E - The desk: partner, armory, badge";
+                    else if(recruit_near(feet)>=0)
+                        store_prompt=static_cast<int>(player_crew.members().size())<game::career::Crew::max_gang ?
+                            TextFormat("E - Recruit him (crew %d of %d)",static_cast<int>(player_crew.members().size())+1,game::career::Crew::max_gang) : "Your crew is full";
                     else if(const int counter=pizza.at_counter(feet,pizza_world);counter>=0)
                         store_prompt=!pizza.hired() ? "E - Ask "+pizza_world.shops[static_cast<std::size_t>(counter)].name+" for delivery work" :
                             pizza.order().stage==game::pizza::Stage::Pickup && pizza.order().shop==counter ? std::string("E - Take the order") : std::string("E - Talk to the clerk");
@@ -6835,14 +6857,6 @@ void Renderer::run() {
                         store_prompt=kamionistoj[static_cast<std::size_t>(k)].rep ? std::string("E - Talk to ")+brotherhood_man+" (the truckers' brotherhood)" : "E - Talk to the trucker";
                     else if(society_near(feet)) store_prompt="E - Talk to La Verda Mano Kultura Societo";
                     else if(const int g=gun_man_near(feet);g>=0) store_prompt=career.in_gang(g) ? "E - The gun man: guns for the family" : "E - Talk to the gun man";
-                    else if(recruit_near(feet)>=0)
-                        store_prompt=static_cast<int>(player_crew.members().size())<game::career::Crew::max_gang ?
-                            TextFormat("E - Recruit him (crew %d of %d)",static_cast<int>(player_crew.members().size())+1,game::career::Crew::max_gang) : "Your crew is full";
-                    else if(const int crew=boss_near(feet);crew>=0) {
-                        const std::string name(game::mafia::gangs[static_cast<std::size_t>(mafio.crews()[static_cast<std::size_t>(crew)].gang)].name);
-                        store_prompt=career.in_gang(mafio.crews()[static_cast<std::size_t>(crew)].gang) ? "E - Talk to your boss" : "E - Talk to the boss of "+name;
-                    } else if(station_desk(feet)) store_prompt=!career.on_duty() ? "E - Sign up with the Policio de Verda" :
-                        "E - The desk: partner, armory, badge";
                 }
             }
             if(squad_play() && player_health.alive() && !player_health.downed() && !vehicles.driver()) {
@@ -6898,7 +6912,8 @@ void Renderer::run() {
                         break;
                     case TalkWith::GangBoss:
                         title=gang_name(gang_of());subtitle=dario ? "Dario - looks you over" : "The boss looks you over";
-                        rows.push_back({"Join "+gang_name(gang_of()),"run with the crew: the boss's jobs, respect, a cut - and the gang's enemies",""});
+                        rows.push_back({"Join "+gang_name(gang_of()),player_gang()>=0 ? "you'd leave "+gang_name(player_gang())+": your crew goes home, your respect starts again" :
+                                        std::string("run with the crew: the boss's jobs, respect, a cut - and the gang's enemies"),""});
                         rows.push_back({"Talk","hear what he has to say",""});
                         break;
                     case TalkWith::Ivo: {
@@ -6940,10 +6955,12 @@ void Renderer::run() {
                 case GearScreen::Confirm:
                     title="ARE YOU SURE?";back="NO";
                     subtitle=pending==Pending::LeaveGang ? "Walk away from "+gang_name(talk_crew>=0 ? mafio.crews()[static_cast<std::size_t>(talk_crew)].gang : 0) :
+                             pending==Pending::SwitchGang ? "Leave "+gang_name(player_gang())+" for "+gang_name(talk_crew>=0 ? mafio.crews()[static_cast<std::size_t>(talk_crew)].gang : 0) :
                              pending==Pending::LeaveBrotherhood ? std::string("Leave La Frateco de Kamionistoj") :
                              pending==Pending::LeaveCompany ? std::string("Leave La Fiŝkompanio") : std::string("Hand in your badge");
                     rows.push_back({pending==Pending::HandInBadge ? "Yes - hand in my badge" : "Yes - I'm out",
-                                    pending==Pending::HandInBadge ? "your car and calls go back to the Policio" : "you can come back another day",""});
+                                    pending==Pending::HandInBadge ? "your car and calls go back to the Policio" :
+                                    pending==Pending::SwitchGang ? "your crew goes home, and your respect starts again" : "you can come back another day",""});
                     break;
                 case GearScreen::GunMan:
                     title="PAFILISTO";subtitle=gang_name(gear_gang)+" - for the family, no questions";back="LEAVE";
@@ -6975,6 +6992,20 @@ void Renderer::run() {
                 }
                 loot_session.changed();
                 return got>0;
+            };
+            // Joining a gang at its boss: why not, or nothing when they have you.
+            const auto join_crew=[&](int gang) {
+                std::string why;
+                const std::string name=gang_name(gang);
+                if(!career.join_gang(gang,name,why)) return why;
+                mafio.set_player_gang(gang);services.assign_player_car({});gun_audio.kill_confirm();
+                loot_session.edit_inventory().add(item_registry,"spray_paint",4);loot_session.changed();   // cans to mark your turf
+                island_ruled=territory.rules_island(gang);
+                if(gang==0 && own_dario_flat()) {
+                    chief_line="Dario: \"Welcome to the Hand. Here - the keys to a flat just down from the bar. Your hideout. "
+                               "You chose this. Remember that you chose it.\"";chief_line_time=9;
+                } else {chief_line="You run with "+name+" now - the boss will have work for you";chief_line_time=5;}
+                return std::string();
             };
             if(gear_open_desk) {gear_open_desk=false;open_gear(GearScreen::Desk,0);}
             if(talk_open) {talk_open=false;pending=Pending::None;open_gear(GearScreen::Talk,0);}
@@ -7019,18 +7050,10 @@ void Renderer::run() {
                             break;
                         case TalkWith::GangBoss:
                             if(act.chosen==0) {
-                                std::string why;
-                                const std::string name=gang_name(gang);
-                                if(career.join_gang(gang,name,why)) {
-                                    mafio.set_player_gang(gang);services.assign_player_car({});gun_audio.kill_confirm();
-                                    loot_session.edit_inventory().add(item_registry,"spray_paint",4);loot_session.changed();   // cans to mark your turf
-                                    island_ruled=territory.rules_island(gang);
-                                    if(gang==0 && own_dario_flat()) {
-                                        chief_line="Dario: \"Welcome to the Hand. Here - the keys to a flat just down from the bar. Your hideout. "
-                                                   "You chose this. Remember that you chose it.\"";chief_line_time=9;
-                                    } else {chief_line="You run with "+name+" now - the boss will have work for you";chief_line_time=5;}
-                                    done();
-                                } else gear_menu.set_status(why);
+                                // (From another gang: be sure first - the crew and the respect go, BUG-096.)
+                                if(player_gang()>=0 && player_gang()!=gang) {pending=Pending::SwitchGang;open_gear(GearScreen::Confirm,0);}
+                                else if(const auto why=join_crew(gang);why.empty()) done();
+                                else gear_menu.set_status(why);
                             } else {
                                 chief_line=std::string(dario ? "Dario: " : "Boss of "+gang_name(gang)+": ")+game::career::Career::boss_talk(gang,false,false,occupied,boss_talks++);
                                 chief_line_time=9;done();
@@ -7128,7 +7151,11 @@ void Renderer::run() {
                         break;
                     }
                     case GearScreen::Confirm: {
-                        leave_side(pending);pending=Pending::None;
+                        if(pending==Pending::SwitchGang) {
+                            leave_side(Pending::LeaveGang);
+                            if(talk_crew>=0 && talk_crew<static_cast<int>(mafio.crews().size())) join_crew(mafio.crews()[static_cast<std::size_t>(talk_crew)].gang);
+                        } else leave_side(pending);
+                        pending=Pending::None;
                         gear_menu.close();gear_screen=GearScreen::None;input_system.cancel_controls();
                         break;
                     }
@@ -7465,6 +7492,7 @@ void Renderer::run() {
                 c.at={bay.x,world::terrain::TerrainHeight::sample(bay.x,bay.z),bay.z};c.yaw=home.bay_yaw();
                 if(owned_out()<autos::max_owned && spawn_owned(c)) {
                     owned_cars.push_back(c);store_owned();
+                    TraceLog(LOG_INFO,"OUTLAND truckers: the player's rig at %.1f %.1f",c.at.x,c.at.z);
                     chief_line=std::string(brotherhood_man)+": \"Every brother drives his own. Your rig's in the last bay out back, box trailer hitched, "
                                "tank full. Take her into the company's shed for armour and a roof gun when you can afford it.\"";chief_line_time=10;
                 }
@@ -8884,6 +8912,7 @@ void Renderer::run() {
         }
 
         interaction_remaining = std::max(0.0F, interaction_remaining - dt);
+        if(interaction_remaining<=0) interaction_message.clear();   // (said: a USE with nothing to say must not say it again)
         const Vector3 loot_feet{player.position.x,player.position.y-1,player.position.z};
         const auto reachable_pickup=[&](Vector3 point){return !combat_world.trace_segment(
             {player.position.x,player.position.y+.5F,player.position.z},Vector3Add(point,{0,.1F,0}),false,false).hit();};
@@ -11788,6 +11817,21 @@ void Renderer::run() {
                         drive_by_alive[i]=alive;
                     }
                 } else drive_by_alive.clear();
+                // At the crates or the freight yard in something that can't carry them.
+                if(const auto& job=career.job();job.kind==game::career::JobKind::Contraband && vehicles.driver() && interaction_remaining<=0 &&
+                   std::hypot(vehicles.driver()->position.x-job.target.x,vehicles.driver()->position.z-job.target.z)<25) {
+                    const auto& id=vehicles.driver()->id;
+                    const bool rig=game::freight::Trucking::company_rig(id) || id==trucking.own_rig();
+                    if(!rig || !freight.hitched(id)) {
+                        interaction_message=rig ? "The crates ride in a trailer: come back with one hitched" : "This takes a big rig: your own from La Ringo, or one of the company's";
+                        interaction_remaining=4;
+                    }
+                }
+                // Alone at the wheel at the target: the driver can't shoot, so say what it takes (BUG-097).
+                if(const auto& job=career.job();job.kind==game::career::JobKind::DriveBy && vehicles.driver() && player_crew.aboard_now().empty() && interaction_remaining<=0 &&
+                   std::hypot(vehicles.driver()->position.x-job.target.x,vehicles.driver()->position.z-job.target.z)<90) {
+                    interaction_message="You can't shoot and drive: bring your crew along (USE beside one of your gang's men)";interaction_remaining=4;
+                }
                 // The officer's backup: arrive, keep close, go home.
                 if(backup.active()) {
                     if(!career.serving()) backup.dismiss(br_bots,match_time);
@@ -15294,8 +15338,10 @@ void Renderer::run() {
                 // (In rows between the left edge and the job's panel, BUG-090.)
                 const float most=2*(screen_width*.5F-(job_panel_bottom>0 ? std::min(400.0F,screen_width*.36F)+20 : 20));
                 int y=92;
-                for(const auto& row:ui::wrap_text(text,most,[](const std::string& s){return static_cast<float>(MeasureText(s.c_str(),18));})) {
-                    DrawText(row.c_str(),screen_width/2-MeasureText(row.c_str(),18)/2,y,18,RAYWHITE);y+=21;
+                // (The game's own font: raylib's has no "Ŝ" for the Ŝosea Patrolo.)
+                const auto wide=[&](const std::string& s){return MeasureTextEx(sign_renderer.font(),s.c_str(),18,1).x;};
+                for(const auto& row:ui::wrap_text(text,most,wide)) {
+                    DrawTextEx(sign_renderer.font(),row.c_str(),{screen_width*.5F-wide(row)/2,static_cast<float>(y)},18,1,RAYWHITE);y+=21;
                 }
             }
         }
@@ -15969,11 +16015,11 @@ void Renderer::run() {
                 if(row==1 && !career.trucker() && !trucking.hired()) continue;   // the rigs' news is truckers' business
                 if(time<=0) continue;
                 const float alpha=std::clamp(time,0.0F,1.0F);
-                ui::hud_strip(font,text,18,static_cast<float>(screen_height-(row==0 ? 312 : 348))-strip_lift,Fade(Color{240,214,150,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
+                keyed_hud_strip(font,text,18,static_cast<float>(screen_height-(row==0 ? 312 : 348))-strip_lift,Fade(Color{240,214,150,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
             }
             if(walking_man.message_time()>0) {
                 const float alpha=std::clamp(walking_man.message_time(),0.0F,1.0F);
-                ui::hud_strip(font,walking_man.message(),18,static_cast<float>(screen_height-271)-strip_lift,Fade(Color{255,226,160,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
+                keyed_hud_strip(font,walking_man.message(),18,static_cast<float>(screen_height-271)-strip_lift,Fade(Color{255,226,160,255},alpha),Fade(Color{40,30,10,255},.65F*alpha));
             }
             // Whose turf: a few seconds on arriving, or while you stand at their door.
             const int turf=mafio.turf_at({player.position.x,player.position.y-1,player.position.z},30);
@@ -16431,7 +16477,7 @@ void Renderer::run() {
             job_panel_bottom=panels_end;
             if(pizza.message_time()>0) {
                 const float alpha=std::clamp(pizza.message_time(),0.0F,1.0F);
-                ui::hud_strip(font,pizza.message(),18,static_cast<float>(screen_height-420),Fade(Color{255,214,150,255},alpha),Fade(Color{70,20,10,255},.7F*alpha));
+                keyed_hud_strip(font,pizza.message(),18,static_cast<float>(screen_height-420),Fade(Color{255,214,150,255},alpha),Fade(Color{70,20,10,255},.7F*alpha));
             }
             if(trucking.message_time()>0) {
                 const float alpha=std::clamp(trucking.message_time(),0.0F,1.0F);
@@ -16540,7 +16586,7 @@ void Renderer::run() {
                 }
                 if(police_camp.message_time()>0) {
                     const float alpha=std::clamp(police_camp.message_time(),0.0F,1.0F);
-                    ui::hud_strip(font,police_camp.message(),19,static_cast<float>(screen_height-161),Fade(Color{150,200,255,255},alpha),Fade(BLACK,.6F*alpha));
+                    keyed_hud_strip(font,police_camp.message(),19,static_cast<float>(screen_height-161),Fade(Color{150,200,255,255},alpha),Fade(BLACK,.6F*alpha));
                 }
             }
             // At a police station: how to sign up (or why not).
@@ -16586,7 +16632,7 @@ void Renderer::run() {
             }
             if(gang_news_time>0 && !gang_news.empty()) {
                 const float alpha=std::clamp(gang_news_time,0.0F,1.0F);
-                ui::hud_strip(font,gang_news,19,std::min(static_cast<float>(screen_height-379)-strip_lift,news_low),Fade(Color{255,190,140,255},alpha),Fade(Color{30,10,10,255},.7F*alpha));
+                keyed_hud_strip(font,gang_news,19,std::min(static_cast<float>(screen_height-379)-strip_lift,news_low),Fade(Color{255,190,140,255},alpha),Fade(Color{30,10,10,255},.7F*alpha));
             }
             if(society.open && !(island_ruled && player_gang()>=0)) {
                 const char* crown="VERDA IS SECURE";
@@ -16798,11 +16844,11 @@ void Renderer::run() {
             if(career.message_time()>0) {
                 const float alpha=std::clamp(career.message_time(),0.0F,1.0F);
                 const Color tint=career.on_duty() ? Color{150,190,255,255} : Color{255,210,120,255};
-                career_rows=ui::hud_strip(font,career.message(),19,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)-notice,Fade(tint,alpha),Fade(BLACK,.6F*alpha));
+                career_rows=keyed_hud_strip(font,career.message(),19,static_cast<float>(screen_height-static_cast<int>(talk_lift)-201)-notice,Fade(tint,alpha),Fade(BLACK,.6F*alpha));
             }
             if(mafio.message_time()>0 && (!mafio.message_news() || underworld())) {
                 const float alpha=std::clamp(mafio.message_time(),0.0F,1.0F);
-                ui::hud_strip(font,mafio.message(),18,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)-notice-career_rows,Fade(Color{255,215,170,255},alpha),Fade(Color{60,10,10,255},.65F*alpha));
+                keyed_hud_strip(font,mafio.message(),18,static_cast<float>(screen_height-static_cast<int>(talk_lift)-235)-notice-career_rows,Fade(Color{255,215,170,255},alpha),Fade(Color{60,10,10,255},.65F*alpha));
             }
             strip_lift=talk_lift+career_rows+(career.message_time()>0 || mafio.message_time()>0 ? notice : 0.0F);
             if(at_table) {
@@ -16831,7 +16877,7 @@ void Renderer::run() {
 #ifdef OUTLAND_TOWBOAT
         if(towboat_fade>0) DrawRectangle(0,0,screen_width,screen_height,Fade(BLACK,std::min(1.0F,towboat_fade)));
 #endif
-        if (interaction_remaining > 0) {
+        if (interaction_remaining > 0 && !interaction_message.empty()) {
             // Word-wrapped to most of the screen's width, the last line where a single one sits.
             const auto lines=notice_rows();
             const int top=screen_height-static_cast<int>(talk_lift)-205-static_cast<int>(lines.size()-1)*22;
@@ -17618,13 +17664,20 @@ void Renderer::run() {
         }
 #ifdef OUTLAND_DEV_TOOLS
         // OUTLAND_DEV_WARP=1: F9 puts the player, or what they're driving, a couple of metres short of
-        // where the compass leads; F10 right on it (to play a job through without the drive).
+        // where the compass leads (ahead of a rig to rob); F10 right on it (to play a job through without the drive).
         static const bool dev_warp=[]{const char* v=std::getenv("OUTLAND_DEV_WARP");return v && *v=='1';}();
         if(dev_warp && (IsKeyPressed(KEY_F9) || IsKeyPressed(KEY_F10)))
             if(const auto lead=std::find_if(compass_marks.begin(),compass_marks.end(),[](const auto& m){return m.lead;});lead!=compass_marks.end()) {
                 Vector3 back=Vector3Subtract(player.position,lead->at);back.y=0;
-                const float far=Vector3Length(back),yaw=std::atan2(-back.x,-back.z);
+                const float far=Vector3Length(back);
+                float yaw=std::atan2(-back.x,-back.z);
                 Vector3 to=lead->at;
+                // (ROB THE RIG: F9 is in the road ahead of it, looking at it.)
+                const auto* rig=career.job().kind==game::career::JobKind::RobRig && !career.job().taken && IsKeyPressed(KEY_F9) ? vehicles.asset(verda_region,career.job().vehicle) : nullptr;
+                if(rig) {
+                    const float a=rig->rotation_y*DEG2RAD;
+                    to=Vector3Add(rig->position,{std::sin(a)*25,0,std::cos(a)*25});yaw=a+PI;
+                } else
                 if(!IsKeyPressed(KEY_F10) && far>2) to=Vector3Add(to,Vector3Scale(back,1.8F/far));
                 if(const auto* car=vehicles.driver()) {
                     const std::string id=car->id;

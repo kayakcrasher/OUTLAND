@@ -109,7 +109,8 @@ void AutoMenu::draw(long long money, int w, int h) const {
     DrawRectangleLinesEx(p, 2, accent);
     const Rectangle head = at(0, 0, 380, 58, w, h);
     DrawRectangleRec(head, accent);
-    write(title_.c_str(), head.x + 14 * s, head.y + 10 * s, 26 * s, WHITE);
+    // (A long name - LA FRATECO DE KAMIONISTOJ - shrinks too: it ran off the panel.)
+    write_fitted(title_, head.x + 14 * s, head.y + 10 * s, 26 * s, 12 * s, p.width - 28 * s, WHITE);
     const Rectangle sub = at(14, 66, 1, 18, w, h);
     // (A long line - the workshop's figures - shrinks to fit the panel.)
     write_fitted(subtitle_, sub.x, sub.y, std::max(10.0F, 16 * s), std::max(8.0F, 11 * s), p.width - 28 * s, LIGHTGRAY);

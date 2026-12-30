@@ -36,7 +36,7 @@ retainer). See [life](life.md).
   - Gang members *can* hurt and kill civilians and cops, and the gang won't call you dishonoured for it. But every reported crime (assault, murder, attacking an officer) goes on your **record** for good, and your **NOTORIETY** (0–100) rises: +8 for a serious crime, +3 for a minor one, +30 for the Chief. Notoriety shows on the respect meter in place of HONOURABLE.
   - The more notorious you are, the longer you do in prison (+0.6 s a point).
   - An honourable gang's towns win back their hold twice as fast. Every rival gangster you take down on your own gang's turf counts as defending the town: +2 respect and +4 hold.
-  - **Talking to your boss is safe.** USE beside him opens **Talk** and **Leave the gang**. Leaving asks again on a confirm screen (**Yes, I'm out** / **No**), so you can't quit by accident.
+  - **Talking to your boss is safe.** USE beside him opens **Talk** and **Leave the gang**. Leaving asks again on a confirm screen (**Yes, I'm out** / **No**), so you can't quit by accident. Joining another gang while you are in one asks the same way: your crew goes home and your respect starts again.
   - The Policio turns away anyone with a record ("no criminals on the force"), and anyone still running with a gang.
 - **No gang takes a cop:** an officer hands in the badge first. A crime on duty (assaulting or killing a resident, or attacking an officer) ends the career on the force and leaves a record. Bystanders hit in a gunfight with a gang (on a gang's turf, or while a gang is shooting) are crossfire: expected, and no crime, no wanted level, no lost respect (`Career::stray_round`). Murder is another story: three bystanders dead by your gun before your next job is done, and the badge goes. Outside a gang fight, hurting a resident is a crime as before.
 - Joining a different gang starts your respect again from zero.
@@ -80,7 +80,7 @@ A job comes a few seconds after joining, then 12 s after each one ends. From Sol
 | Job | What | Pay | Respect |
 |---|---|---|---|
 | **HIT** | Take out 2–3 of a rival crew (one of the closest) | 320 | 6 |
-| **DRIVE-BY** | Hit 2 of a rival crew **from a car** | 450 | 9 |
+| **DRIVE-BY** | Hit 2 of a rival crew **from a car**: your crew aboard do the shooting ([drive-bys](#drive-bys)) | 450 | 9 |
 | **ROB THE RIG** | Hijack a supply or cattle rig, or a pickup towing a boat (`game::freight`): stand in the road ahead and it pulls up, and it waits while you are at its door. Drive it to your crew's hideout (15 min) | 900 | 12 |
 
 - **Jobs that can't be finished are never offered or left hanging:**

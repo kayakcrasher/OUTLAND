@@ -726,14 +726,14 @@ void Career::offer(const CareerFrame& frame) {
             job.kind = JobKind::RobRig;
             job.vehicle = rig.vehicle;
             job.target = rig.position;
-            job.detail = "Hijack the " + rig.name + ": stand in the road ahead and it pulls up. Then drive it to your crew's hideout";
+            job.detail = "Stop the " + rig.name + " (stand in its way), take it and drive it to your crew's hideout";
             job.needed = 1; job.pay = 900; job.respect = 12; job.deadline = frame.now + 900;
         } else if (const auto* crew = pick_crew(true)) {
             const bool drive_by = roll < .8F;
             job.kind = drive_by ? JobKind::DriveBy : JobKind::KillRivals;
             job.gang = crew->gang; job.crew = crew->crew; job.target = crew->door;
             job.needed = std::min(drive_by ? 2 : 3, crew->alive);
-            job.detail = drive_by ? "Drive past the " + name_of(crew->gang) + " at " + crew->town + " and hit " + std::to_string(job.needed) + " from the car"
+            job.detail = drive_by ? "Drive our men (USE beside one) past the " + name_of(crew->gang) + " at " + crew->town + ": they shoot"
                                   : "Take out " + std::to_string(job.needed) + " of the " + name_of(crew->gang) + " at " + crew->town;
             job.pay = drive_by ? 450 : 320; job.respect = drive_by ? 9 : 6;
             job.deadline = frame.now + (drive_by ? 420 : 360);

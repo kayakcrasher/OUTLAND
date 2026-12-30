@@ -31,6 +31,76 @@ commit hash.
 - **Status:** not a bug. `docs/fishing.md` said so, but `waterfront::Fishery` has kept both in the save since the waterfront work. The
   document is put right.
 
+### BUG-099 — The police message says "Sxosea Patrolo"
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** HUD, police
+- **Severity:** cosmetic
+- **What happens:** On a contraband run the line under WANTED reads "the Sxosea Patrolo is out for it".
+- **Expected:** "Ŝosea Patrolo".
+- **Notes:** Text in raylib's own font is spelled in the X-system on purpose (`ui/HudText.hpp`), as that font has no Ŝ. This one line now
+  uses the game's font instead; other places in the pixel font (the shop title "Fisxmerkato") still use the X-system. No automatic test.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-098 — The [E] prompt says "Talk to the trucker" but talks to the gang boss
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** HUD, careers
+- **Severity:** minor
+- **What happens:** With a trucker or the gun man beside a gang's boss or a man you could recruit, the prompt names one and USE goes to the other.
+- **Expected:** The prompt says what USE does.
+- **Notes:** The prompts now go in the order USE does. A message already read ("He's with you") no longer comes back at the next USE. No automatic
+  test (it is in the game loop).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-097 — DRIVE-BY never says the driver can't shoot and needs a crew aboard
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers
+- **Severity:** major
+- **What happens:** "Drive past the Feraj Hundoj and hit 2 from the car": alone at the wheel nothing fires, and nothing says why.
+- **Expected:** The job says what it takes.
+- **Notes:** The job says to take some of the gang's men along (USE beside one): they shoot, you drive. Arrive alone and a line repeats it. A CONTRABAND RUN
+  likewise says so when you arrive without a big rig or without its trailer. Test:
+  `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-096 — Two presses of USE at a rival boss swap your gang and wipe your respect
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers, gangs
+- **Severity:** major
+- **What happens:** A rival boss's menu opens on "Join". Choose it and you are in his gang at once: respect 0, and the old gang's crew still follows you.
+- **Expected:** Asked to be sure, as when leaving a gang.
+- **Notes:** The row says what it costs and opens ARE YOU SURE?; the old crew goes home. No automatic test (it is in the menus of the game loop).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-095 — A ringing phone takes the USE key while the screen says "Enter vehicle"
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** phone, vehicles, careers
+- **Severity:** minor
+- **What happens:** At a stopped rig with the prompt "[E] - Enter vehicle", USE answers a call instead, and then its next line, and the next.
+- **Expected:** USE does what the prompt says.
+- **Notes:** With a vehicle in reach USE gets in; the call goes on and can be answered at the wheel. No automatic test (it is in the game loop).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-094 — A shop's till can be emptied from the street, through the wall
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers, STORE ROBBERY
+- **Severity:** minor
+- **What happens:** With a gun out beside the shop, "E - Empty the till" shows outside, and works.
+- **Expected:** You have to go in.
+- **Notes:** The counter must be in sight. No automatic test: it needs the shop's own walls.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
 ### BUG-093 — ROB THE RIG: the rig drives through you as you reach its door
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257
