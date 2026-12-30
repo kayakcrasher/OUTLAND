@@ -9404,7 +9404,7 @@ void Renderer::run() {
                         }
                         interaction_remaining=4;home_used=true;
                     } else {
-                        bool by_bed=false;
+                        bool by_bed=game::economy::near_built_in_bed(*home_here,loot_feet);
                         for(const auto& piece:game::interiors::furnish_home(game::economy::place_of(*home_here),home_here->centre.y))
                             if(piece.model.ends_with("bed_double.glb") && std::hypot(piece.at.x-loot_feet.x,piece.at.z-loot_feet.z)<2.4F) by_bed=true;
                         if(by_bed) {
