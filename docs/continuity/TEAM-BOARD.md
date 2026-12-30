@@ -49,9 +49,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-065
+Next free: BUG-066
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-065: LAN: friends are drawn facing backwards (the maintainer's family game, 2026-12-29/30) (funny-wozniak, 2026-12-30 16:26 UTC)
 - BUG-064: Marstono's road in from La Ringo is a tangle (two slip roads, a link road, the approach); make it one clean road, built like Codex's junctions (funny-mendel, 2026-12-26 05:19 UTC)
 - BUG-063: Marstono: drop the big descent loop round the islet; line the bridge straight up with the town's first street (funny-mendel, 2026-12-26 05:14 UTC)
 - BUG-062: Zone (county) entry banner is big and centred for 4.5 s; make it smaller, in the right-hand corner, and brief (funny-mendel, 2026-12-26 05:10 UTC)
@@ -71,7 +72,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-048: Highlands west-coast trailer (-2425,-1290): its pad sits far below the dirt road down a steep bank, no way in; the pickup spawns on the bank (funny-mendel, 2026-12-26 04:32 UTC)
 - BUG-047: Red sedan sinks nose-first into paved squares (cobbles) - Windows build, Suda Haveno harbour side (funny-mendel, 2026-12-26 04:25 UTC)
 - BUG-046: Windows: laptops with two graphics chips run OUTLAND on the weak one; a peer that left makes the game socket stop reading early each frame (funny-wozniak, 2026-12-26 04:22 UTC)
-- BUG-045: Main menu on phones: static in the strips beside the 16:9 picture (never cleared) (funny-wozniak, 2026-12-26 04:22 UTC)
 
 ## Who is on what
 
