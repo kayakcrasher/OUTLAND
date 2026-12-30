@@ -42,6 +42,8 @@ public:
     bool posed(const Model* model) const;
     void mark_posed(const Model* model,bool value);
     [[nodiscard]] std::size_t size() const { return entries_.size(); }
+    // How many different models were asked for in this frame or the one before.
+    [[nodiscard]] std::size_t in_use() const { return static_cast<std::size_t>(std::count_if(entries_.begin(),entries_.end(),[&](const auto& e){return e.second.last_frame+1>=frame_;})); }
     void clear();
 
 private:

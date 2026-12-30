@@ -68,12 +68,17 @@ commit hash.
   vsync, which main has since PR 46. Not checked: night (the lamps' flat pools of light lie on the road, BUG-059) and a real
   Windows graphics card. Needed: does it still happen on main, a short video, and `%APPDATA%\OUTLAND\outland.log`.
 - **Reported again (maintainer, after a LAN game on the newest build):** "The city still flickers."
-- **Found (funny-wozniak, 2026-12-30), not proved to be the one:** with GRAPHICS on AUTO, a graphics card just short of 60
-  frames a second at full resolution made the whole picture swing between two resolutions every two or three seconds, for as
-  long as you stayed: 119 changes in five minutes in the test. The city is where a PC falls short. It now settles (16 changes,
-  2 of them after the second minute): `include/outland/engine/render/RenderScale.hpp`, test `outland_render_scale_tests`.
-  `OUTLAND_DEV_DEPTH` (dev builds) lowers the depth buffer's precision, to look for surfaces that would fight on another card.
-- **Status:** part fixed on `claude/funny-wozniak-q3e1ee`; needs the maintainer's PC to say
+- **Found (funny-wozniak, 2026-12-30):** the game keeps the last 64 building models it drew and loads one a frame. From many places
+  in the city more than 64 different ones are in view (4 of the first 12 views tried: 81, 71, 71, 70). Each one loaded then pushed
+  out another that was also in view, so buildings blinked in turn for as long as you looked. An old log of the Windows build shows it: the same
+  37 models loaded round and round. It had been cured for the LAN film and the menu's flight only.
+- **Fix:** `assets::ModelCache` never throws out what was drawn in the last 30 frames; a view that needs more room gets it, and gives it
+  back afterwards. A PC keeps 192. Test: `outland_model_cache_tests` (the old cache fails it). `OUTLAND_DEV_FLICKER` now also prints how many models
+  each view needs.
+- **Also:** with GRAPHICS on AUTO, a graphics card just short of 60 frames a second swung between two resolutions every two or three
+  seconds (119 changes in five minutes in the test). It now settles (16, two of them after the second minute): `RenderScale.hpp`, test
+  `outland_render_scale_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee`, not on `main` yet; to be confirmed on the maintainer's PC
 
 ### BUG-012 — Marnafto filling station needs a rework: pump layout, pump function and the store inside
 - **Reported:** 2026-12-20

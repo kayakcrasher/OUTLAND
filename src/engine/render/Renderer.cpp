@@ -3683,6 +3683,9 @@ void Renderer::run() {
         }
         nav_searches_this_frame=0;
         world_asset_model_cache().begin_frame(1);
+#ifdef OUTLAND_DEV_TOOLS
+        if(static const bool looking=std::getenv("OUTLAND_DEV_FLICKER")!=nullptr;looking) world_asset_model_cache().begin_frame(12);
+#endif
 #if defined(OUTLAND_LAN_SCENE) || defined(OUTLAND_TITLE)
         bool from_the_air=false,behind_black=false;
 #ifdef OUTLAND_LAN_SCENE
@@ -3934,6 +3937,11 @@ void Renderer::run() {
             } else {
                 const bool in_locker=!lan_screen_open && !home_screen.slots_open() && queued_mode==game::GameMode::Home && locker_input(screen_width,screen_height);
                 selected=queued_mode!=game::GameMode::Home ? queued_mode : in_locker ? game::GameMode::Home : home_screen.update(screen_width,screen_height);
+#ifdef OUTLAND_DEV_TOOLS
+                // OUTLAND_DEV_MODE=campaign (with OUTLAND_DEV_SLOT): into the game without a click, for scripts.
+                static bool straight_in=std::getenv("OUTLAND_DEV_SLOT") && std::getenv("OUTLAND_DEV_MODE") && std::string_view(std::getenv("OUTLAND_DEV_MODE"))=="campaign";
+                if(straight_in) {straight_in=false;home_screen.choose_slot(std::atoi(std::getenv("OUTLAND_DEV_SLOT")));selected=game::GameMode::Explore;}
+#endif
 #ifdef OUTLAND_LAN_ONLINE
                 if(home_screen.take_lan()) {
                     if(read_online()) open_lan();
@@ -15165,7 +15173,7 @@ void Renderer::run() {
                         if(odd[static_cast<std::size_t>(y*w+x)] && near>=5) {++fighting;reinterpret_cast<Color*>(flicker_seen[0].data)[y*w+x]=MAGENTA;}
                     }
                     const auto& v=flicker_views[flicker_view];
-                    TraceLog(LOG_WARNING,"FLICKER %zu %.0f %.0f %.0f %.1f %d %.4f",flicker_view,v[0],v[1],v[2],v[3],fighting,100.0*fighting/(w*h));
+                    TraceLog(LOG_WARNING,"FLICKER %zu %.0f %.0f %.0f %.1f %d %.4f models %zu",flicker_view,v[0],v[1],v[2],v[3],fighting,100.0*fighting/(w*h),world_asset_model_cache().in_use());
                     if(fighting>w*h/5000) {
                         ImageFlipVertical(&flicker_seen[0]);
                         ExportImage(flicker_seen[0],TextFormat("%s.%03d.png",flicker,static_cast<int>(flicker_view)));
