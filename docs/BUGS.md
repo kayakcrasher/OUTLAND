@@ -154,7 +154,7 @@ commit hash.
   down just a little bit. It is fun to jump over hills though."
 - **Cause:** At speed the springs let the wheels follow the road down only 12 cm, and any upward movement
   over a bump carried the car past that and off the ground.
-- **Status:** fixed on `claude/nifty-bell-8bcuw9`: the car leaves the road only rising off it faster than 2.5 m/s or
+- **Status:** fixed on `main` (2026-12-30, by nifty-bell): the car leaves the road only rising off it faster than 2.5 m/s or
   where the ground drops more than 1 m (`airtime::lifts`); gravity 10.5 (was 11). Test drives: 9 little hops in 40
   drives before, 3 after; hill crests throw it as far as before. See docs/airtime-handoff.md.
 
