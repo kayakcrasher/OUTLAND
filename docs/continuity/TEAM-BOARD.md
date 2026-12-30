@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-067
+Next free: BUG-068
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-067: Opening film (Fora Haveno rescue): static over the side bars and the stormy sky on Android (nifty-bell, 2026-12-30 16:38 UTC)
 - BUG-066: LAN: residents, traffic, gangs and police differ in every game (LAN stage 2: shared people) (funny-wozniak, 2026-12-30 16:26 UTC)
 - BUG-065: LAN: friends are drawn facing backwards (the maintainer's family game, 2026-12-29/30) (funny-wozniak, 2026-12-30 16:26 UTC)
 - BUG-064: Marstono's road in from La Ringo is a tangle (two slip roads, a link road, the approach); make it one clean road, built like Codex's junctions (funny-mendel, 2026-12-26 05:19 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-050: Mountain road pullouts north of Sovaghejo: the gravel lay-by overlaps the dirt road along its length and flickers (funny-mendel, 2026-12-26 04:38 UTC)
 - BUG-049: Borda vojo meets Supra Sovaghejo's gravel lane with a hard, square stub end, and the two road surfaces flicker where they overlap (funny-mendel, 2026-12-26 04:34 UTC)
 - BUG-048: Highlands west-coast trailer (-2425,-1290): its pad sits far below the dirt road down a steep bank, no way in; the pickup spawns on the bank (funny-mendel, 2026-12-26 04:32 UTC)
-- BUG-047: Red sedan sinks nose-first into paved squares (cobbles) - Windows build, Suda Haveno harbour side (funny-mendel, 2026-12-26 04:25 UTC)
 
 ## Who is on what
 
