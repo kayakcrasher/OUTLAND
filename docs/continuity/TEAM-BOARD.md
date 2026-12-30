@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-098
+Next free: BUG-099
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-098: The [E] prompt says Talk to the trucker but talks to the gang boss (funny-wozniak, 2026-12-30 23:32 UTC)
 - BUG-097: DRIVE-BY never says the driver can't shoot and needs a crew aboard (funny-wozniak, 2026-12-30 23:23 UTC)
 - BUG-096: Two presses of USE at a rival boss swap your gang and wipe your respect (funny-wozniak, 2026-12-30 23:22 UTC)
 - BUG-095: A ringing phone takes the USE key while the screen says Enter vehicle (funny-wozniak, 2026-12-30 23:14 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-081: HUD: message strips and talk boxes cover each other (the map over the warden's words, the job's news under the prompt, the chapter line under a load's panel) (funny-wozniak, 2026-12-30 22:14 UTC)
 - BUG-080: Container stacks at the town freight yards flicker (two drawn in the same place) (funny-wozniak, 2026-12-30 22:03 UTC)
 - BUG-079: Long police calls run off both sides of the screen (funny-wozniak, 2026-12-30 21:57 UTC)
-- BUG-078: Police and gang jobs: the instruction goes after a few seconds, and the count and the time limit are never shown (funny-wozniak, 2026-12-30 21:50 UTC)
 
 ## Who is on what
 
