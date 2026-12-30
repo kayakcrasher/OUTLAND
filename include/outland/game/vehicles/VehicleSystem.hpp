@@ -104,8 +104,9 @@ class VehicleSystem {
     static constexpr float ledge = .45F;             // a rise this sheer at the bumper is a wall
     // Jumps (the player's car): gravity a little stronger than the real thing (a jump that hangs
     // reads floaty), the speed below which it never leaves the ground (m/s: about 40 km/h), and
-    // the landing (m/s downward) past which it does the car harm.
-    static constexpr float jump_gravity = 14.0F, jump_speed = 11.0F, hard_landing = 13.0F;
+    // the landing (m/s downward) past which it dents the car: 18 m/s is about a 16 m drop at real
+    // gravity (it was 13 m/s, about 8.6 m). A landing never hurts the driver.
+    static constexpr float jump_gravity = 14.0F, jump_speed = 11.0F, hard_landing = 18.0F;
     const VehicleDefinition *definition(const world::WorldAsset &asset) const {
         return registry_.find(asset.vehicle.definition);
     }

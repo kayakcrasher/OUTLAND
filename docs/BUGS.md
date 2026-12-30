@@ -144,6 +144,19 @@ commit hash.
 
 ## Fixed
 
+### BUG-070 — Hard landings hurt the driver and dent the car too easily
+- **Reported:** 2026-12-30
+- **Version:** newest APK from `main`
+- **Platform:** all
+- **Area:** vehicles, jumps (`VehicleSystem::update`, the landing)
+- **Severity:** minor
+- **What happens:** Player: "Make the vehicles be able to handle bigger drops. Only direct collisions should harm
+  players health." A landing faster than 19 m/s hurt the driver, and the car was dented landing faster than 13 m/s
+  (about an 8.6 m drop).
+- **Status:** fixed on `main` (2026-12-30, by nifty-bell): a landing never hurts the driver (collisions and bullets still do);
+  the car is dented only past 18 m/s (about a 16 m drop), 2 health per m/s past that. New drop checks in
+  `outland_airtime_tests`: 6, 12, 16 m untouched, 30 m leaves the car at 88, the driver never hurt.
+
 ### BUG-069 — Cars catch air over the smallest bump (keep the hill jumps)
 - **Reported:** 2026-12-30
 - **Version:** newest APK from `main`
@@ -155,8 +168,9 @@ commit hash.
 - **Cause:** At speed the springs let the wheels follow the road down only 12 cm, and any upward movement
   over a bump carried the car past that and off the ground.
 - **Status:** fixed on `main` (2026-12-30, by nifty-bell): the car leaves the road only rising off it faster than 2.5 m/s or
-  where the ground drops more than 1 m (`airtime::lifts`); gravity 10.5 (was 11). Test drives: 9 little hops in 40
-  drives before, 3 after; hill crests throw it as far as before. See docs/airtime-handoff.md.
+  where the ground drops more than 1 m (`airtime::lifts`); gravity 9.81 (was 11). Test drives: 9 little hops in 40
+  drives before, 2 after (at real gravity, 9.81, per the maintainer's next word); hill crests throw it as far as before.
+  See docs/airtime-handoff.md.
 
 ### BUG-068 — The yellow goal banner and its tip stay on screen the whole drive, over the road
 - **Reported:** 2026-12-27
