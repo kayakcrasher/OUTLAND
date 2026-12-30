@@ -16014,17 +16014,36 @@ void Renderer::run() {
                     const int v=vehicles.find(campaign.loan_car);
                     return !vehicles.driver() && v>=0 && Vector3Distance(vehicles.vehicles()[static_cast<std::size_t>(v)].position,player.position)<300;
                 }();
-                if(road_goal && !map_screen.is_open() && !inventory_open && chief_line_time<=0)
-                    if(const auto word=long_road.lesson(touch_ui);!word.empty()) {
+                // The goal and its tip show for a few seconds when they change, then fade away, so
+                // they don't sit over the road (the compass keeps pointing the way).
+                static std::string goal_seen,lesson_seen;
+                static float goal_left=0,lesson_left=0;
+                constexpr float banner_seconds=6.0F;
+                const float banner_dt=std::min(GetFrameTime(),.1F);
+                const auto banner_alpha=[](float left){return std::clamp(left,0.0F,1.0F);};
+                if(road_goal && !map_screen.is_open() && !inventory_open && chief_line_time<=0) {
+                    const auto word=long_road.lesson(touch_ui);
+                    if(word!=lesson_seen) {lesson_seen=word;lesson_left=word.empty() ? 0 : banner_seconds;}
+                    if(!word.empty() && lesson_left>0) {
+                        const float a=banner_alpha(lesson_left);
                         const float ww=MeasureTextEx(font,word.c_str(),16,1).x;
-                        DrawRectangle(static_cast<int>(screen_width/2-ww/2-12),166,static_cast<int>(ww+24),26,Fade(BLACK,.45F));
-                        DrawTextEx(font,word.c_str(),{screen_width/2-ww/2,171},16,1,Color{226,232,214,255});
+                        DrawRectangle(static_cast<int>(screen_width/2-ww/2-12),166,static_cast<int>(ww+24),26,Fade(BLACK,.45F*a));
+                        DrawTextEx(font,word.c_str(),{screen_width/2-ww/2,171},16,1,Fade(Color{226,232,214,255},a));
                     }
+                    lesson_left=std::max(0.0F,lesson_left-banner_dt);
+                }
                 if(const auto goal=road_goal ? long_road.objective(at_wheel) : story.objective();!goal.empty() && !map_screen.is_open()) {
-                    const std::string text="> "+goal;
-                    const float gw=MeasureTextEx(font,text.c_str(),19,1).x;
-                    DrawRectangle(static_cast<int>(screen_width/2-gw/2-14),132,static_cast<int>(gw+28),32,Fade(BLACK,.55F));
-                    DrawTextEx(font,text.c_str(),{screen_width/2-gw/2,138},19,1,Color{255,214,120,255});
+                    // (A new goal shows again; the distance counting down in it doesn't.)
+                    const std::string key=goal.substr(0,goal.find("  ·  "));
+                    if(key!=goal_seen) {goal_seen=key;goal_left=banner_seconds;}
+                    if(goal_left>0) {
+                        const float a=banner_alpha(goal_left);
+                        const std::string text="> "+goal;
+                        const float gw=MeasureTextEx(font,text.c_str(),19,1).x;
+                        DrawRectangle(static_cast<int>(screen_width/2-gw/2-14),132,static_cast<int>(gw+28),32,Fade(BLACK,.55F*a));
+                        DrawTextEx(font,text.c_str(),{screen_width/2-gw/2,138},19,1,Fade(Color{255,214,120,255},a));
+                    }
+                    goal_left=std::max(0.0F,goal_left-banner_dt);
                 }
                 // The chapters: the chapter in hand (for a while after anything changes, and in the
                 // bag's QUESTS), the goal just met, and a chapter closed.

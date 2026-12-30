@@ -301,3 +301,11 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Nothing in hand: everything is on main (PR 48). 054 waits for the maintainer's Windows check
 
 **Files:** none
+
+### 2026-12-30 16:26 UTC: checked in
+
+Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
+
+**Task:** LAN after the maintainer's family game: friends face backwards; people, traffic and gangs differ per game (LAN stage 2: shared people). And BUG-054: Verda City still flickers on the maintainer's Windows PC with the newest build
+
+**Files:** src/game/lan/, src/net/, the LAN blocks in Renderer.cpp; for 054 the depth/scale parts of Renderer.cpp

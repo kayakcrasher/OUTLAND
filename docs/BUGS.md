@@ -139,6 +139,34 @@ commit hash.
 
 ## Fixed
 
+### BUG-068 — The yellow goal banner and its tip stay on screen the whole drive, over the road
+- **Reported:** 2026-12-27
+- **Version:** newest APK from `main`
+- **Platform:** all (seen on Android)
+- **Area:** HUD, the campaign goal banner ("> Take the fish to Fajrejo · 3.3 km by road") and the tip under it
+  ("The gold line on the little map is your road")
+- **Severity:** minor (it covers the road ahead)
+- **What happens:** Player: "Remove the annoying yellow message it blocks the players view. Let it show for a few
+  seconds but let it disappear." The goal and its tip were drawn every frame while the goal held.
+- **Expected:** Shown for a few seconds when it changes, then gone.
+- **Status:** fixed on `claude/nifty-bell-8bcuw9` (2053ae1): each new goal or tip shows for 6 s and fades over the last
+  second. The distance counting down doesn't bring it back; a new goal does. The compass at the top still points the way.
+
+### BUG-067 — Opening film (Fora Haveno rescue): static over the side bars and the stormy sky on Android
+- **Reported:** 2026-12-27
+- **Version:** newest APK from `main`
+- **Platform:** Android (a screen wider than 16:9)
+- **Area:** `src/game/rescue/Scene.cpp`, the opening film
+- **Severity:** major (the first thing a new player sees)
+- **What happens:** Coloured static fills the bars at the sides of the screen, the sky where the storm clouds are, the
+  tug's lamp beam and its glow.
+- **Cause:** The film never cleared the screen itself, only its offscreen picture, so the side bars kept whatever was
+  in memory. And the see-through clouds, beam, glow and rain left the offscreen picture's alpha below 1 there, so the
+  uncleared screen showed through it.
+- **Status:** fixed on `claude/nifty-bell-8bcuw9` (2053ae1): the screen is cleared to black first, and the picture's
+  alpha is made solid after it is drawn. Not seen on a phone yet (the container's software GL draws no offscreen
+  pictures).
+
 ### BUG-062 — Entering a county: the ZONO banner should be small, in the right-hand corner, and brief
 - **Reported:** 2026-12-26
 - **Version:** newest build from `main`, Windows x64
