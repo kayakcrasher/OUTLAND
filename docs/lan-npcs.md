@@ -80,7 +80,8 @@ schedules are clock arithmetic in doubles, which every platform does alike.)
   the players stand, so nothing changes when the host leaves.
 - Officers, paramedics and sirens near a player are seen by the others. The wanted level stays each player's own.
 
-**Measured** (`outland_lan_people_tests`: two whole games in two processes, one message in twenty lost; "not in the
+**Measured** (`outland_lan_people_tests`: two whole games in two processes, one at 60 steps a second and
+the other at 20, one message in twenty lost; "not in the
 same place" is more than 3 m apart, 5 m for a car):
 
 | | islanders | gang members | cars |

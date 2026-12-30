@@ -155,7 +155,9 @@ Seen run(int seconds, bool together, Vector3 a_walk = {}, Vector3 b_walk = {}, b
         const Vector3 mine = me.slot ? b_walk : a_walk, theirs = me.slot ? a_walk : b_walk;
         me.feet = Vector3Add(me.feet, Vector3Scale(mine, dt));
         other = Vector3Add(other, Vector3Scale(theirs, dt));
-        me.step(now, dt, other, together);
+        // (A PC beside a phone: Anna's game takes three steps to Ben's one.)
+        if (me.slot == 0) for (int n = 2; n >= 0; --n) me.step(now - n * dt / 3, dt / 3, other, together);
+        else me.step(now, dt, other, together);
         std::vector<std::uint8_t> said;
         auto world = me.world();
         if (net::People people; together && me.people.snapshot(people, now, world)) {
