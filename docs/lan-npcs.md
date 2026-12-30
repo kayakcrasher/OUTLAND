@@ -89,10 +89,11 @@ same place" is more than 3 m apart, 5 m for a car):
 | as before, 28 s after joining | 189 of 616 | | 5 of 205 |
 | shared, in the city | 0 of 726 | | 0 of 262 |
 | by the Verda gang | 0 of 177 | 0 of 240 | 0 of 105 |
-| one walks 160 m off | 0 of 164 | | 0 of 155 |
-| and back past the other | 0 of 430 | | 1 of 230 |
+| one walks 160 m off | 0 of 164 | | 0 of 158 |
+| and back past the other | 0 of 454 | | 0 of 230 |
+| four players in one street, every two of them | 6 of 34,204 | | 0 of 2,678 |
 
-A message was 713 bytes at most, 10 a second from each player.
+A message was 947 bytes at most, 10 a second from each player. Not tried with more than four, or between real machines yet.
 
 **Not shared yet:** zombies; families in a player's own house; a player's own cars standing parked; somebody let out of
 prison early. If two players' police want the same officer, the lower slot gets them.

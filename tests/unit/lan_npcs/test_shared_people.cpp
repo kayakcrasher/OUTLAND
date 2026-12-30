@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -73,18 +74,21 @@ struct Game {
     }
     game::lan::PeopleWorld world() { return {&life, npcs, &bots, *cars, region, nullptr}; }
     void step(double now, float dt, Vector3 other, bool together) {
+        std::vector<game::lan::Companion> others;
+        if (together) others.push_back({static_cast<std::uint8_t>(1 - slot), other});
+        step(now, dt, others);
+    }
+    void step(double now, float dt, const std::vector<game::lan::Companion>& others) {
         cars->update(dt, {}, region, feet, false);
         characters::NpcContext context;
         context.player_position = feet;
         npcs.update(dt, context, region);
         life.update(dt, feet, npcs);
         auto w = world();
-        std::vector<game::lan::Companion> others;
-        if (together) others.push_back({static_cast<std::uint8_t>(1 - slot), other});
         people.update(now, dt, slot, feet, others, w);
         game::mafia::MafioFrame frame;
         frame.dt = dt; frame.now = now; frame.player_feet = feet;
-        if (together) frame.others.push_back({900000 + 1 - slot, other, {}, true, false});
+        for (const auto& o : others) frame.others.push_back({900000 + o.slot, o.feet, {}, true, false});
         mafio.update(frame, bots, bot_world, drivers, *cars, region);
         bots.sync_bodies(npcs, nullptr);
     }
@@ -179,6 +183,62 @@ void say(const char* when, const Seen& s) {
     if (me.slot == 0) std::printf("%s: islanders %d of %d not in the same place, gangs %d of %d, cars %d of %d\n", when, s.strangers, s.people, s.gang_strangers, s.gangs, s.moved, s.cars);
 }
 
+// Four in one street, each game hearing the other three (as 60, 20, 30 and 20 steps a second).
+constexpr int crowd_size = 4;
+int crowd(const std::array<int, crowd_size>& peers) {
+    static constexpr std::array<Vector3, crowd_size> stand{{{0, 0, 0}, {25, 0, 10}, {60, 0, 0}, {-20, 0, 40}}};
+    static constexpr std::array<Vector3, crowd_size> walk{{{1, 0, 0}, {0, 0, 0}, {-3, 0, 0}, {2, 0, -1}}};
+    static constexpr std::array<int, crowd_size> parts{3, 1, 2, 1};
+    who = "player " + std::to_string(me.slot);
+    me.begin(game::life::WorldClock::at(0, 12, 10));
+    std::array<Vector3, crowd_size> feet = stand;
+    now = 0; luck = 7 + me.slot;
+    Seen seen;
+    int doubled = 0;
+    const auto each = [&](auto call) { for (int i = 0; i < crowd_size; ++i) if (i != me.slot) {line = peers[static_cast<std::size_t>(i)]; call(i);} };
+    for (int k = 0; k < 30 * 20; ++k) {
+        now += dt;
+        std::vector<game::lan::Companion> others;
+        for (int i = 0; i < crowd_size; ++i) {
+            auto& f = feet[static_cast<std::size_t>(i)];
+            f = Vector3Add(f, Vector3Scale(walk[static_cast<std::size_t>(i)], dt));
+            if (i != me.slot) others.push_back({static_cast<std::uint8_t>(i), f});
+        }
+        me.feet = feet[me.slot];
+        const int n = parts[me.slot];
+        for (int i = n - 1; i >= 0; --i) me.step(now - i * dt / static_cast<float>(n), dt / static_cast<float>(n), others);
+        std::vector<std::uint8_t> said;
+        auto world = me.world();
+        if (net::People people; me.people.snapshot(people, now, world)) {
+            said = net::encode(people);
+            me.most_bytes = std::max(me.most_bytes, static_cast<int>(said.size()));
+        }
+        each([&](int i) {
+            const auto heard = exchange(said);
+            luck = luck * 1664525U + 1013904223U;
+            net::People people;
+            if (!heard.empty() && (luck >> 8) % 20 != 0 && net::decode(heard, people)) me.people.received(static_cast<std::uint8_t>(i), people, now, world);
+        });
+        if (k < 8 * 20 || k % 20 != 19) continue;
+        // Everybody against everybody; and nobody is run by two games.
+        std::vector<int> mine;
+        for (const auto& a : me.npcs.actors()) if (a.resident >= 0 && !a.mirrored && !a.hidden) mine.push_back(a.resident);
+        each([&](int i) {
+            other = feet[static_cast<std::size_t>(i)];
+            compare(seen);
+            for (const int id : exchange(mine)) doubled += std::find(mine.begin(), mine.end(), id) != mine.end();
+        });
+    }
+    std::printf("four in one street, %s: islanders %d of %d not in the same place, cars %d of %d, %d run by two games, %d bytes at most\n",
+                who.c_str(), seen.strangers, seen.people, seen.moved, seen.cars, doubled, me.most_bytes);
+    check(seen.people > 500 && seen.cars > 200, "there are people and cars about");
+    check(seen.strangers * 50 < seen.people, "four players see the same islanders");
+    check(seen.moved * 25 < seen.cars, "four players see the same cars");
+    check(doubled * 50 < seen.people, "each islander is run by one game");
+    check(me.most_bytes <= 1200, "a snapshot fits one Wi-Fi packet");
+    return failures ? 1 : 0;
+}
+
 int play() {
     // The host began at half past nine; the other comes in a while later, on the host's clock.
     const auto morning = game::life::WorldClock::at(0, 9, 30);
@@ -271,6 +331,33 @@ int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     world::physics::MeshCollisionLibrary::add_root(OUTLAND_SOURCE_DIR);
     if (!me.load()) {std::printf("FAIL: load the world\n"); return 1;}
+    // Four players first, in four processes with a line between every two.
+    int pairs[crowd_size][crowd_size]{};
+    for (int a = 0; a < crowd_size; ++a) for (int b = a + 1; b < crowd_size; ++b) {
+        int two[2]{};
+        if (::socketpair(AF_UNIX, SOCK_STREAM, 0, two) != 0) {std::printf("FAIL: no socket\n"); return 1;}
+        pairs[a][b] = two[0]; pairs[b][a] = two[1];
+    }
+    std::array<pid_t, crowd_size> children{};
+    me.slot = 0;
+    for (int i = 1; i < crowd_size; ++i) if ((children[static_cast<std::size_t>(i)] = ::fork()) == 0) {me.slot = static_cast<std::uint8_t>(i); break;}
+    std::array<int, crowd_size> peers{};
+    for (int a = 0; a < crowd_size; ++a) for (int b = 0; b < crowd_size; ++b) {
+        if (a == me.slot) peers[static_cast<std::size_t>(b)] = pairs[a][b];
+        else if (a != b) ::close(pairs[a][b]);
+    }
+    const int bad_crowd = crowd(peers);
+    if (me.slot != 0) std::exit(bad_crowd);
+    for (int i = 1; i < crowd_size; ++i) {
+        int ended = 1;
+        ::waitpid(children[static_cast<std::size_t>(i)], &ended, 0);
+        if (ended) return 1;
+    }
+    for (const int peer : peers) if (peer) ::close(peer);
+    if (bad_crowd) return 1;
+
+    // Then two, more closely.
+    me.most_bytes = 0; luck = 1;
     int lines[2]{};
     if (::socketpair(AF_UNIX, SOCK_STREAM, 0, lines) != 0) {std::printf("FAIL: no socket\n"); return 1;}
     const auto child = ::fork();
