@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-078
+Next free: BUG-079
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-078: Police and gang jobs: the instruction goes after a few seconds, and the count and the time limit are never shown (funny-wozniak, 2026-12-30 21:50 UTC)
 - BUG-077: Career jobs' time limits take no account of the distance: 5 minutes for a gang war up to 8 km away (funny-wozniak, 2026-12-30 21:33 UTC)
 - BUG-076: Police patrol: in five towns (Espera, Porto Luma, Suda Haveno, Roka, Espera Strando) the marker is 40 m off the road and the reach is 40 m, so driving through earns nothing (funny-wozniak, 2026-12-30 21:33 UTC)
 - BUG-075: Fishing from a boat: stopped at sea, nothing on screen says that USE takes the rod out, and Q (as the docs say) does nothing at the helm (funny-wozniak, 2026-12-30 21:24 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-061: Night horizon: far street lamps are drawn as big same-size blobs in a row (sprites grown with distance, cut off at 900 m); use the real city lights instead (funny-mendel, 2026-12-26 05:07 UTC)
 - BUG-060: Headlights vanish going uphill: the headlight pool is a level disc at the car's height, so it sinks under the rising road (funny-mendel, 2026-12-26 05:04 UTC)
 - BUG-059: Night lighting: street lamps and headlights are flat additive discs painted on the ground; redo them to look realistic (light on walls/cars, beams, lamps on every car) (funny-mendel, 2026-12-26 05:02 UTC)
-- BUG-058: Kvartalo Verdana's island houses (verdan/insula_domo): the back door opens onto a bare plinth ~0.65 m up with no step or porch (funny-mendel, 2026-12-26 04:57 UTC)
 
 ## Who is on what
 
