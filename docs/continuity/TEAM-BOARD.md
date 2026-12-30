@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-087
+Next free: BUG-088
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-087: The harbourmaster says 'No boat?' to a player whose boat lies in the slip (funny-wozniak, 2026-12-30 22:28 UTC)
 - BUG-086: A controller can't choose or buy in the shops, the garages and boatyards, the clothes store or the bag (funny-wozniak, 2026-12-30 22:28 UTC)
 - BUG-085: Shop lists: the small print runs off the panel and the screen (funny-wozniak, 2026-12-30 22:27 UTC)
 - BUG-084: At a kiosk or desk list the arrow keys (and W / S) also walk the player off, and the list closes (funny-wozniak, 2026-12-30 22:27 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-070: Hard landings hurt the driver and dent the car too easily; only direct collisions should hurt the player (nifty-bell, 2026-12-30 18:23 UTC)
 - BUG-069: Cars catch air over the smallest bump (keep the hill jumps) (nifty-bell, 2026-12-30 17:02 UTC)
 - BUG-068: The yellow goal banner and its tip stay on screen the whole drive, over the road (nifty-bell, 2026-12-30 16:38 UTC)
-- BUG-067: Opening film (Fora Haveno rescue): static over the side bars and the stormy sky on Android (nifty-bell, 2026-12-30 16:38 UTC)
 
 ## Who is on what
 
