@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-091
+Next free: BUG-092
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-091: A tag sprayed near a corner hangs in the air past the wall (funny-wozniak, 2026-12-30 22:48 UTC)
 - BUG-090: Store robbery: the same till can be emptied twice in a row; the alarm line runs under the job's panel; a job's words don't change once the goods are aboard (funny-wozniak, 2026-12-30 22:42 UTC)
 - BUG-089: Shot while being booked: YOU DIED over the prison card, and the sentence is gone (funny-wozniak, 2026-12-30 22:42 UTC)
 - BUG-088: Careers: promoted to Soldato the jobs stop with no word why - lines said together overwrite each other (pay, promotion, 'ask the boss') (funny-wozniak, 2026-12-30 22:36 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-074: Fishing: the big fish can't be landed by somebody with ordinary reflexes (0.4 s): 0 of 200 in the rules' own simulation (funny-wozniak, 2026-12-30 21:19 UTC)
 - BUG-073: Police: once every gang is cleared the calls stop for good; an officer who did it early can never reach the Task Force or open an outpost, so the story can't end (funny-wozniak, 2026-12-30 21:15 UTC)
 - BUG-072: The story can't be finished by a fisherman: chapters 2 and 3 don't count the fishing company as a career (funny-wozniak, 2026-12-30 21:11 UTC)
-- BUG-071: Domo ĉe la Maro: USE by the bed doesn't sleep (funny-wozniak, 2026-12-30 18:31 UTC)
 
 ## Who is on what
 
