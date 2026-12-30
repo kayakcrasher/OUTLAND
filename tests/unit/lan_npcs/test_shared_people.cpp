@@ -283,6 +283,21 @@ int play() {
     say("and back past each other", meeting);
     check(parting.strangers * 20 <= std::max(20, parting.people) && meeting.strangers * 20 < meeting.people, "still the same people as they part and meet");
 
+    // Ben's phone stands still for four seconds (a call, another app): Anna's game carries on with everybody,
+    // and when he is back they are the same people again.
+    for (int k = 0; k < 4 * 20; ++k) {
+        now += dt;
+        if (me.slot == 1) continue;
+        me.step(now, dt, other, true);
+        net::People unheard;
+        auto world = me.world();
+        (void)me.people.snapshot(unheard, now, world);
+    }
+    run(2, true, {}, {}, false);
+    const auto back = run(10, true);
+    say("two seconds after one's phone stood still for four", back);
+    check(back.people > 50 && back.strangers * 50 <= back.people && back.moved * 25 <= std::max(25, back.cars), "the same people again after a pause");
+
     // B shoots at somebody A's game runs.
     int victim = -1;
     net::PersonHit hit;
