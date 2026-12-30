@@ -28,9 +28,20 @@ only, under 8 m long (not rigs and buses).
   hills never threw it and a slow phone jumped more than a fast one. The rise now adds up from frame
   to frame (`VehicleState::gap`), so any crest taken fast enough throws the car, at any frame rate.
 - In the air it keeps its speed: no engine, brakes, hill or tyres, a little steering.
-- Gravity 11 (was 14). A landing on ground that falls away is softer. Coming down on rising ground
+- Gravity 9.81, the earth's (was 14, then 11, then 10.5; the maintainer 2026-12-30: "we want realistic gravity"). A landing on ground that falls away is softer. Coming down on rising ground
   is a landing, not a crash.
 - A slow car's springs soak a crest up: no hops at a crawl.
+- **Small bumps don't throw the car** (BUG-069, the maintainer 2026-12-30: "every time my car would
+  drive over the smallest bump it would catch air"). It leaves the road only rising off it faster
+  than 2.5 m/s (a crest taken fast) or where the ground drops away by more than 1 m
+  (`airtime::lifts`). On 40 ordinary drives in the test: 23 times in the air and 9 little hops
+  under 0.6 m before; 14 and 2 now, at real gravity. Hill crests still
+  throw it as far (about 5 s in the air over 4 crests, both before and after).
+- **Landings never hurt the driver** (BUG-070, the maintainer 2026-12-30: "only direct collisions
+  should harm players health"). Only a collision (another car, a wall) or a bullet reaches the
+  people inside. The car itself takes bigger drops: it is dented only landing faster than 18 m/s
+  (about a 16 m drop; it was 13 m/s, about 8.6 m), and at 2 health a m/s past that (was 3). In the
+  test: drops of 6, 12 and 16 m leave it untouched; 30 m (24 m/s) leaves it at 88.
 
 ## Tests
 

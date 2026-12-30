@@ -1143,7 +1143,12 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
 #endif
             const float ground_y = a->position.y;   // the moves above laid it on the ground
             const float flying_y = old_y + v.gap + v.climb * dt - .5F * fall * dt * dt;
-            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : springs) &&
+#ifdef OUTLAND_AIRTIME
+            const bool lifts = v.airborne || airtime::lifts(v.climb, flying_y - ground_y);
+#else
+            constexpr bool lifts = true;
+#endif
+            if (std::isfinite(flying_y) && flying_y > ground_y + (v.airborne ? 0.0F : springs) && lifts &&
                 (v.airborne || std::abs(v.speed) > jump_speed) && flying_y - ground_y < 60) {
                 a->position.y = flying_y;
                 v.climb -= fall * dt;
@@ -1165,10 +1170,10 @@ bool VehicleSystem::update(float dt, VehicleInput input, world::VerdaRegion &r, 
 #endif
                     events_.landed = std::max(events_.landed, impact);
                     if (impact > 6) events_.crash = std::max(events_.crash, impact * .8F);
-                    if (impact > hard_landing) {
-                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 3) * a->vehicle.armour);
-                        if (occupant_damage_ && impact > hard_landing + 6) occupant_damage_((impact - hard_landing - 6) * 3);
-                    }
+                    // A hard landing knocks the car about, never the driver: only a direct collision
+                    // hurts the people inside (the maintainer, 2026-12-30).
+                    if (impact > hard_landing)
+                        a->vehicle.health = std::max(0.0F, a->vehicle.health - std::min(30.0F, (impact - hard_landing) * 2) * a->vehicle.armour);
                     v.airborne = false;
                 }
                 // The ground's own rise and fall under the wheels, smoothed (the land is drawn in
