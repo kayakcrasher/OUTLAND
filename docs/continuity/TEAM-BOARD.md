@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-073
+Next free: BUG-074
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-073: Police: once every gang is cleared the calls stop for good; an officer who did it early can never reach the Task Force or open an outpost, so the story can't end (funny-wozniak, 2026-12-30 21:15 UTC)
 - BUG-072: The story can't be finished by a fisherman: chapters 2 and 3 don't count the fishing company as a career (funny-wozniak, 2026-12-30 21:11 UTC)
 - BUG-071: Domo ĉe la Maro: USE by the bed doesn't sleep (funny-wozniak, 2026-12-30 18:31 UTC)
 - BUG-070: Hard landings hurt the driver and dent the car too easily; only direct collisions should hurt the player (nifty-bell, 2026-12-30 18:23 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-056: La Levita stops over open ground (south-west Verda City): station entrances and stairs land on bare grass - need paved forecourts and a path to the street (funny-mendel, 2026-12-26 04:51 UTC)
 - BUG-055: Verda City south of downtown: the plain boxy 4-storey brick blocks (stone bands, small windows) need replacing with proper buildings (funny-mendel, 2026-12-26 04:49 UTC)
 - BUG-054: Windows: Verda City (Verda Urbo) flickers - depth fighting persists on the Windows build despite OUTLAND_CITYFIX (tested on Android only) (funny-mendel, 2026-12-26 04:48 UTC)
-- BUG-053: Verda Transporto depot (Verda City industrial quarter): bare grass between the yard road, the depot apron, the truck park and the diesel island; needs the yard paved (funny-mendel, 2026-12-26 04:47 UTC)
 
 ## Who is on what
 
