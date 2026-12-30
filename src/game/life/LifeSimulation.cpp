@@ -187,7 +187,7 @@ void LifeSimulation::reset(characters::NpcSystem& npcs,WorldClock start) {
     clock_=start;cursor_=0;replan_budget_=0;heard_up_to_=0;bridge_clock_=std::numeric_limits<float>::max();
     for(auto& r:island_.residents) {
         if(r.physical) npcs.despawn_resident(r.id);
-        r.alive=true;r.physical=false;r.health=100;r.fear=0;r.shelter_until=-1;r.patrol_step=0;r.responding=false;r.trip=Trip::Walk;
+        r.alive=true;r.physical=r.mirrored=false;r.health=100;r.fear=0;r.shelter_until=-1;r.patrol_step=0;r.responding=false;r.trip=Trip::Walk;
         r.activity=planned_activity(r,clock_.weekday(),clock_.minute_of_day());
         r.place=resolve(r,r.activity);
         r.depart=r.arrive=clock_.minutes;
@@ -435,6 +435,7 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
             r.fear=1;r.shelter_until=std::max(r.shelter_until,clock_.minutes+config_.shelter_minutes);
         }
         replan(r);
+        if(r.mirrored) continue;   // (another game's: it says when the body goes)
         // At the car: in, and the body leaves the world with it.
         if(r.alive && r.trip==Trip::ToCar && r.car>=0 && flat_distance(r.body,car_door(r.car))<2.2F) {
             npcs.despawn_resident(r.id);r.physical=false;
@@ -456,12 +457,7 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
         const bool keep=!entered_sealed && distance<=config_.dematerialize_radius &&
             (!r.alive || !indoors(r) || distance<=config_.indoor_radius+12);
         if(keep) {++bodies;continue;}
-        // Back to the abstract tier from exactly where the body stood.
-        npcs.despawn_resident(r.id);r.physical=false;
-        if(!r.alive) continue;
-        r.from=r.body;r.depart=clock_.minutes;
-        const float left=flat_distance(r.body,trip_target(r));
-        r.arrive=clock_.minutes+(r.trip==Trip::ToCar ? left/1.4/60 : travel_minutes(left));
+        to_abstract(r,npcs);
     }
     std::vector<std::pair<float,int>> candidates;
     for(const auto& r:island_.residents) {
@@ -469,6 +465,7 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
         if(r.trip==Trip::Train && clock_.minutes>=r.arrive) continue;   // up on the platform, or aboard
         const float distance=flat_distance(abstract_position(r),player);
         if(indoors(r) && sealed_for(r,island_.places[static_cast<std::size_t>(r.place)])) continue;
+        if(theirs(abstract_position(r),player,config_.dematerialize_radius)) continue;
         if(distance<=(indoors(r) ? config_.indoor_radius : config_.materialize_radius)) candidates.emplace_back(distance,r.id);
     }
     std::sort(candidates.begin(),candidates.end());
@@ -491,22 +488,81 @@ void LifeSimulation::sync_bodies(Vector3 player,characters::NpcSystem& npcs) {
             const float floor=world::physics::WorldCollision::ground_height(start,start.y,*region_,1.5F);
             if(std::isfinite(floor) && floor>start.y) start.y=floor;
         }
-        const auto anchor=physical_anchor(r,start);
-        characters::ResidentSpawn spawn;
-        spawn.resident=r.id;spawn.character_id=r.character_id;spawn.position=start;spawn.anchor=anchor.point;
-        spawn.anchor_radius=anchor.radius;spawn.health=r.health;
-        spawn.pool=r.occupation==Occupation::PoliceOfficer || r.occupation==Occupation::Doctor ?
-            characters::CharacterPool::Emergency : characters::CharacterPool::Civilian;
-        spawn.police=r.occupation==Occupation::PoliceOfficer;
-        spawn.yaw_degrees=std::atan2(anchor.point.x-start.x,anchor.point.z-start.z)*RAD2DEG;
-        npcs.spawn_resident(spawn);
-        r.physical=true;r.body=start;++bodies;
+        embody(r,start,npcs);++bodies;
     }
     for(const auto& r:island_.residents) {
-        if(!r.physical || !r.alive) continue;
+        if(!r.physical || !r.alive || r.mirrored) continue;
         const auto anchor=physical_anchor(r,r.body);
         npcs.direct_resident(r.id,anchor.point,anchor.radius,r.fear>0 || r.responding);
     }
+}
+
+void LifeSimulation::embody(Resident& r,Vector3 start,characters::NpcSystem& npcs) {
+    const auto anchor=physical_anchor(r,start);
+    characters::ResidentSpawn spawn;
+    spawn.resident=r.id;spawn.character_id=r.character_id;spawn.position=start;spawn.anchor=anchor.point;
+    spawn.anchor_radius=anchor.radius;spawn.health=r.health;
+    spawn.pool=r.occupation==Occupation::PoliceOfficer || r.occupation==Occupation::Doctor ?
+        characters::CharacterPool::Emergency : characters::CharacterPool::Civilian;
+    spawn.police=r.occupation==Occupation::PoliceOfficer;
+    spawn.yaw_degrees=std::atan2(anchor.point.x-start.x,anchor.point.z-start.z)*RAD2DEG;
+    npcs.spawn_resident(spawn);
+    r.physical=true;r.body=start;
+}
+
+void LifeSimulation::to_abstract(Resident& r,characters::NpcSystem& npcs) {
+    // Back to the abstract tier from exactly where the body stood.
+    npcs.despawn_resident(r.id);r.physical=r.mirrored=false;
+    if(!r.alive) return;
+    r.from=r.body;r.depart=clock_.minutes;
+    const float left=flat_distance(r.body,trip_target(r));
+    r.arrive=clock_.minutes+(r.trip==Trip::ToCar ? left/1.4/60 : travel_minutes(left));
+}
+
+// ---- LAN play
+bool LifeSimulation::theirs(Vector3 p,Vector3 player,float reach) const {
+    if(companions_.empty()) return false;
+    const float mine=flat_distance(p,player);
+    for(const auto& c:companions_) if(const float d=flat_distance(p,c);d<mine && d<=reach) return true;
+    return false;
+}
+
+void LifeSimulation::mirror(int resident,Vector3 feet,characters::NpcSystem& npcs) {
+    if(resident<0 || static_cast<std::size_t>(resident)>=island_.residents.size()) return;
+    auto& r=island_.residents[static_cast<std::size_t>(resident)];
+    if(r.mirrored && r.physical) return;
+    // Wherever this game had them (at the wheel, on the train, in a hospital bed): they are here.
+    if(r.trip==Trip::Driving && r.car>=0) {
+        auto& car=cars_[static_cast<std::size_t>(r.car)];
+        if(car.mirrored) car.driving=false; else park_car(r.car,false);
+    }
+    if(r.trip==Trip::Driving || r.trip==Trip::Train) {r.trip=Trip::Walk;r.from=feet;r.depart=r.arrive=clock_.minutes;}
+    r.hospital_until=r.jail_until=-1;
+    if(r.place<0) replan(r);
+    if(r.place<0) return;
+    if(!r.physical) embody(r,feet,npcs);
+    r.mirrored=true;
+    npcs.set_mirrored(resident,true);
+}
+
+void LifeSimulation::unmirror(int resident,bool here,characters::NpcSystem& npcs) {
+    if(resident<0 || static_cast<std::size_t>(resident)>=island_.residents.size()) return;
+    auto& r=island_.residents[static_cast<std::size_t>(resident)];
+    if(!r.mirrored) return;
+    r.mirrored=false;
+    npcs.set_mirrored(resident,false);
+    if(const int index=npcs.find_resident(resident);index>=0) r.body=npcs.actors()[static_cast<std::size_t>(index)].position;
+    if(!here && r.physical) to_abstract(r,npcs);
+}
+
+void LifeSimulation::kill(int resident,characters::NpcSystem& npcs) {
+    if(resident<0 || static_cast<std::size_t>(resident)>=island_.residents.size()) return;
+    auto& r=island_.residents[static_cast<std::size_t>(resident)];
+    if(!r.alive) return;
+    if(r.trip==Trip::Driving && r.car>=0) {park_car(r.car,true);r.trip=Trip::Walk;}
+    r.alive=false;r.health=0;
+    if(r.physical) npcs.despawn_resident(resident);
+    r.physical=r.mirrored=false;
 }
 
 void LifeSimulation::dispatch(int resident,Vector3 where) {

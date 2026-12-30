@@ -38,6 +38,7 @@ struct CarState {
     bool lost{false};               // taken by the player or wrecked: out of island life
     bool driving{false};            // on a trip, its driver at the wheel
     bool physical{false};           // the real vehicle is under autopilot
+    bool mirrored{false};           // LAN: another player's game drives it (LifeSimulation::mirror_car)
     world::roads::Route route;
     float progress{0};              // metres along route
     int destination{-1};            // place
@@ -137,6 +138,26 @@ public:
     struct Taken {int owner{-1};bool occupied{false};Vector3 where{};};
     // The player took this vehicle. It leaves island life; a driver inside is pulled out.
     Taken take_car(std::string_view vehicle);
+
+    // ---- LAN play (docs/lan-npcs.md): every body and every moving car near the players is run by one
+    // game, and shown by the others. game::lan::LanPeople decides which.
+    // Where the other players near enough to matter are: whoever is nearest one of them gets no body here.
+    void set_companions(const std::vector<Vector3>& feet) {companions_.assign(feet.begin(),feet.end());}
+    // This resident's body is another game's now: it stands at `feet`, and moves as NpcSystem::set_resident says.
+    void mirror(int resident,Vector3 feet,characters::NpcSystem& npcs);
+    // No longer. `here`: this game carries on with them, from where they stand; else back to their day.
+    void unmirror(int resident,bool here,characters::NpcSystem& npcs);
+    // The same for a car (`driven`: its owner is at the wheel). False if it is out of island life.
+    bool mirror_car(int car,bool driven,characters::NpcSystem& npcs);
+    void unmirror_car(int car);
+    // Dead, as another game says.
+    void kill(int resident,characters::NpcSystem& npcs);
+private:
+    std::vector<Vector3> companions_;
+    // One of them is nearer to `p` than `player` is (and near enough to have it in their game).
+    bool theirs(Vector3 p,Vector3 player,float reach) const;
+    void to_abstract(Resident& resident,characters::NpcSystem& npcs);
+    void embody(Resident& resident,Vector3 start,characters::NpcSystem& npcs);
 private:
     vehicles::VehicleSystem* vehicles_{nullptr};
     world::VerdaRegion* region_{nullptr};

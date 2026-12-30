@@ -64,6 +64,38 @@ a body stands near a player, and that is exactly layer 3. Layer 3 has to keep **
 players, not anyone's schedule. (Not yet tested: a phone against a desktop; the generator is integer, the
 schedules are clock arithmetic in doubles, which every platform does alike.)
 
+## Built: steps 2 to 5, without the zombies (`OUTLAND_LAN_PEOPLE`, off until the maintainer's word; BUG-066)
+
+`game::lan::LanPeople` (`include/outland/game/lan/LanPeople.hpp`), protocol 7, so everybody needs this version.
+
+- **Bodies, gang members and moving cars near the players are run by one game each**, the nearest player's. Ten times a
+  second it says where they are, how they stand, their health and who fires (`Msg::People`); the others show them there
+  (a *mirror*: `NpcSystem`, `BattleRoyaleBots`, `LifeSimulation`). Taking over takes being 10 m nearer (20 m for a car). Two games
+  that both have somebody, even in different places, come to the same answer, and one of the two goes.
+- **Parked cars** near the players are told a few at a time, so they stand in the same places.
+- **Hits** on a mirror go to the game that runs it (`Msg::PersonHit`), from guns and from cars; the shooter sees them at once.
+  A gang shoots at the players its own game, or the player's, says it is after.
+- **What becomes of an islander** (dead, in hospital, in prison) is told to all (`Msg::Fate`), and all of it to whoever joins.
+- **Not one judge but the owner decides:** the host would have to run everybody's street. Who runs whom follows from where
+  the players stand, so nothing changes when the host leaves.
+- Officers, paramedics and sirens near a player are seen by the others. The wanted level stays each player's own.
+
+**Measured** (`outland_lan_people_tests`: two whole games in two processes, one message in twenty lost; "not in the
+same place" is more than 3 m apart, 5 m for a car):
+
+| | islanders | gang members | cars |
+|---|---|---|---|
+| as before, 28 s after joining | 189 of 616 | | 5 of 205 |
+| shared, in the city | 0 of 726 | | 0 of 262 |
+| by the Verda gang | 0 of 177 | 0 of 240 | 0 of 105 |
+| one walks 160 m off | 0 of 164 | | 0 of 155 |
+| and back past the other | 0 of 430 | | 1 of 230 |
+
+A message was 713 bytes at most, 10 a second from each player.
+
+**Not shared yet:** zombies; families in a player's own house; a player's own cars standing parked; somebody let out of
+prison early. If two players' police want the same officer, the lower slot gets them.
+
 ## Who
 
 Proposed: funny-wozniak keeps the network (message types, SureLink, the session, the Renderer hooks); funny-allen

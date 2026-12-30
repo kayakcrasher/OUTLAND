@@ -132,6 +132,7 @@ struct MafioFrame {
     combat::WeaponId player_weapon{combat::WeaponId::Rifle};
     bool player_police_car{false}, player_lights{false};   // at the wheel of a police car, its lights on
     Vector3 aim_origin{}, aim_direction{0, 0, 1}; // where the player's shots went
+    std::vector<ai::OtherPlayer> others;          // LAN: the other players (whom a gang fights: set_outsiders)
 };
 
 class Mafio {

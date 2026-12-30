@@ -26,6 +26,7 @@ struct NpcInstance {
     bool animated{false};
     // Life-driven actors: owned by game::life, kept across marker reconciliation.
     int resident{-1};
+    bool mirrored{false};   // LAN: another player's game runs this body (set_resident); this one only shows it
     bool directed{false}, travelling{false}, hurry{false};
     float anchor_radius{6}, idle_hold{1};
     // Battle Royale bodies: driven by game::ai, never ticked by NpcBehavior.
@@ -66,6 +67,10 @@ public:
     void direct_resident(int resident,Vector3 anchor,float radius,bool hurry);
     // Armed officers chase and shoot the player; disarming returns them to their anchor.
     void arm_resident(int resident,bool armed);
+    // LAN play (game::lan::LanPeople): a body another game runs - no mind of its own, only shown,
+    // animated and hit. set_resident: where that game has it.
+    void set_mirrored(int resident,bool mirrored);
+    void set_resident(int resident,Vector3 position,float yaw_degrees,float health,NpcState state,bool armed);
     // Steady nerves (paramedics at work): a fleeing resident forgets the threat and goes back to
     // their anchor.
     void calm_resident(int resident);

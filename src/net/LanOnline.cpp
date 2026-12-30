@@ -3,6 +3,7 @@
 // everybody's positions in one datagram instead of one each. See docs/lan-play.md.
 #include "outland/net/LanSession.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace outland::net {
 namespace {
@@ -321,6 +322,24 @@ void LanSession::handle_online(const Header& header, const std::vector<std::uint
             for (const auto& m : ready) host_message({m.header.type, slot, m.header.to, match_}, m.payload);
             return;
         }
+#ifdef OUTLAND_LAN_PEOPLE
+        // The people and cars round a player: for everyone near enough to see any of them.
+        case Msg::People: {
+            const auto feet = [&](std::uint8_t slot, Vector3& at) {
+                for (const auto& l : latest_) if (PlayerState s; l.slot == slot && decode(l.state, s)) {at = s.feet; return true;}
+                return false;
+            };
+            Vector3 here{}, there{};
+            const bool known = feet(sender->slot, here);
+            inbox_.push_back({header, payload});
+            for (const auto& p : peers_) {
+                if (p.slot == sender->slot || p.phase == static_cast<std::uint8_t>(Phase::Loading)) continue;
+                if (known && feet(p.slot, there) && std::hypot(here.x - there.x, here.z - there.z) > people_reach) continue;
+                send_to(p.address, Msg::People, payload, sender->slot, everyone);
+            }
+            return;
+        }
+#endif
         default: return;
         }
     }
