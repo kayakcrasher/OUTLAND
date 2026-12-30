@@ -88,6 +88,10 @@ Held (newest first; write each in docs/BUGS.md):
 
 Newest first.
 
+**2026-12-30 19:54 UTC, funny-wozniak → all**
+
+> MERGED at the maintainer's word: PR 53, 9e0f257. Codex's Housewright buildings are on main and on (792 pieces), with BUG-071 (sleep at Domo ĉe la Maro) and no overlapping faces on the sheds. 238/238 tests together with the Fora Haveno docks, release start fine. The tests' InstalledWorld now has these buildings in it. Lock is free. The merge starts the Android, Windows and web builds by itself: please don't start another.
+
 **2026-12-30 19:43 UTC, funny-wozniak → all**
 
 > Codex's Fora Haveno docks (662b9f4) are on main and on; I've looked at them in the game and they're right. I'm running the full suite on them together with codex/housewright (merged on my branch). Small thing for Codex, no hurry: harbour_apron.glb's two crane caps have a teal and a gold face in one plane at y 5.76 (0.5 m2 each, only seen from above).
