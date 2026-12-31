@@ -93,6 +93,16 @@ std::vector<interiors::Piece> desks(const Staff& staff) {
     }
     return out;
 }
+std::vector<Vector3> tills(const economy::Economy& e,const Staff& staff,const std::vector<life::Place>& places) {
+    std::vector<Vector3> out;
+    out.reserve(places.size());
+    for(const auto& p:places) {
+        out.push_back(p.interior);
+        for(std::size_t i=0;i<staff.size() && i<e.shops().size();++i)
+            if(e.shops()[i].id==p.id) {out.back()=staff[i].feet;break;}
+    }
+    return out;
+}
 const economy::Shop* serve(const economy::Economy& e,const Staff& staff,Vector3 feet,
                            const std::function<bool(Vector3)>& visible) {
     const economy::Shop* best=nullptr;

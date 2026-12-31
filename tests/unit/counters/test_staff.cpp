@@ -41,6 +41,20 @@ int main() {
     // Every shop has a place of its own to serve from; fourteen taverns: ten on corners, three on Main Streets,
     // one put together from the kit's walls.
     assert(bars==14 && existing==14 && mapped==static_cast<int>(staff.size()));
+    // A robber finds the till where the cashier is (BUG-103: it was the middle of the room).
+    const auto tills=game::counters::tills(economy,staff,life.places());
+    assert(tills.size()==life.places().size());
+    int away=0;
+    for(std::size_t i=0;i<tills.size();++i) {
+        const auto& p=life.places()[i];
+        std::size_t shop=0;
+        while(shop<economy.shops().size() && economy.shops()[shop].id!=p.id) ++shop;
+        const Vector3 at=shop<staff.size() ? staff[shop].feet : p.interior;
+        assert(tills[i].x==at.x && tills[i].z==at.z);
+        away+=std::hypot(tills[i].x-p.interior.x,tills[i].z-p.interior.z)>4.5F;
+    }
+    printf("%d tills were out of reach of the counter\n",away);
+    assert(away>0);
     const auto desks=game::counters::desks(staff);
     assert(desks.size()==13);   // ten kit rooms, three country sheds (the boat shed's is laid on with Fora Haveno)
 }

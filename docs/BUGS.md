@@ -31,6 +31,18 @@ commit hash.
 - **Status:** not a bug. `docs/fishing.md` said so, but `waterfront::Fishery` has kept both in the save since the waterfront work. The
   document is put right.
 
+### BUG-103 — A shop's till is robbed from the middle of the room, not at its counter
+- **Reported:** 2026-12-31 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (gang), shops
+- **Severity:** major
+- **What happens:** STORE ROBBERY says "USE at the counter", but at the counter of a bigger shop (a petrol station) USE opens the shop; the till
+  only empties near the middle of the room, by the window.
+- **Expected:** The till is where the cashier stands.
+- **Notes:** Both robberies and the job's marker use the cashier's spot (`counters::tills`). Test: `outland_counters_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-31), not on `main` yet
+
 ### BUG-102 — Spraying the same spot again wastes a can and counts as another tag
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257
@@ -123,6 +135,8 @@ commit hash.
 - **What happens:** At a stopped rig with the prompt "[E] - Enter vehicle", USE answers a call instead, and then its next line, and the next.
 - **Expected:** USE does what the prompt says.
 - **Notes:** With a vehicle in reach USE gets in; the call goes on and can be answered at the wheel. No automatic test (it is in the game loop).
+  Also at the wheel: once a call is answered USE gets out of the car again, instead of stepping through its lines. And at
+  the till of the shop you were sent to rob, USE takes the till first.
 - **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
 
 ### BUG-094 — A shop's till can be emptied from the street, through the wall

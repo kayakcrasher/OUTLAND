@@ -1849,6 +1849,7 @@ void Renderer::run() {
     game::economy::Economy economy;
 #ifdef OUTLAND_COUNTERS
     game::counters::Staff staff;
+    std::vector<Vector3> tills;   // by place
     characters::AnimationController staff_pose;
 #endif
 
@@ -4313,6 +4314,7 @@ void Renderer::run() {
                     staff=game::counters::assign(economy,island_life.places(),verda_region);
                     for(std::size_t i=0;i<staff.size();++i)
                         if(economy.shops()[i].id!="strando_tackle") staff[i].feet=floor_at(staff[i].feet);
+                    tills=game::counters::tills(economy,staff,island_life.places());
 #endif
 
                     furnish_island();
@@ -5779,9 +5781,13 @@ void Renderer::run() {
         const input::PlayerInput& controls = input_system.player();
         // On the phone: USE answers it, then each line (the last hangs up). With a vehicle in reach USE gets in
         // first, as the prompt says (a rig to rob, a getaway car), and the call is answered at the wheel (BUG-095).
-        const bool vehicle_first=phone.on_call() && !vehicles.driver() && player_health.alive() &&
-            vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0;
-        if(controls.interact && phone.on_call() && !vehicle_first && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
+        // At the wheel USE answers a ringing call, but once they talk it gets you out: the lines go on by themselves.
+        const bool use_first=phone.on_call() && player_health.alive() && (vehicles.driver() ? !phone.ringing() :
+            vehicles.nearest(verda_region,{player.position.x,player.position.y-1,player.position.z})>=0 ||
+            // (...and at the till of the shop you were sent to rob, gun in hand.)
+            (career.job().kind==game::career::JobKind::RobStore && !career.job().taken && weapons.available() &&
+             std::hypot(player.position.x-career.job().target.x,player.position.z-career.job().target.z)<game::career::Career::till_reach));
+        if(controls.interact && phone.on_call() && !use_first && !inventory_open && !map_screen.is_open() && !pause_menu.is_open()) {
             phone.next();input_system.player().interact=false;
         }
 #ifdef OUTLAND_STELA
@@ -5892,6 +5898,12 @@ void Renderer::run() {
         }
 #endif
         // (Over the counter, not through the shop's wall from the street: BUG-094.)
+        const auto till_of=[&](std::size_t place) {
+#ifdef OUTLAND_COUNTERS
+            if(place<tills.size()) return tills[place];
+#endif
+            return island_life.places()[place].interior;
+        };
         const auto till_in_reach=[&](Vector3 till) {
             const Vector3 feet{player.position.x,player.position.y-1,player.position.z};
             return std::hypot(feet.x-till.x,feet.z-till.z)<game::career::Career::till_reach && std::abs(feet.y-till.y)<3 &&
@@ -5909,7 +5921,7 @@ void Renderer::run() {
                     // (Empty for a while for your own work too, BUG-090.)
                     const auto& places=island_life.places();
                     for(std::size_t i=0;i<places.size();++i)
-                        if(places[i].kind==game::life::PlaceKind::Shop && places[i].indoor && std::hypot(till.x-places[i].interior.x,till.z-places[i].interior.z)<3)
+                        if(places[i].kind==game::life::PlaceKind::Shop && places[i].indoor && std::hypot(till.x-till_of(i).x,till.z-till_of(i).z)<3)
                             till_robbed[static_cast<int>(i)]=match_time;
                     interaction_message="\"Take it, take it!\" - the till's emptied. Now get it home";interaction_remaining=4;
                 }
@@ -5920,7 +5932,7 @@ void Renderer::run() {
             for(std::size_t i=0;i<places.size();++i) {
                 const auto& place=places[i];
                 if(place.kind!=game::life::PlaceKind::Shop || !place.indoor) continue;
-                if(!till_in_reach(place.interior)) continue;
+                if(!till_in_reach(till_of(i))) continue;
                 if(const auto last=till_robbed.find(static_cast<int>(i));last!=till_robbed.end() && match_time-last->second<600) {
                     store_prompt="The till's empty - they were robbed not long ago";
                     break;
@@ -6591,7 +6603,7 @@ void Renderer::run() {
                 if(const auto* home=mafio.active() ? mafio.casino() : nullptr) pc.hideout=home->door;
                 phone.update(held ? 0.0F : dt,pc);
                 if(phone.take_ring() && ring_sound.stream.buffer && !environment_audio.muted()) {SetSoundVolume(ring_sound,.8F*environment_audio.volume());PlaySound(ring_sound);haptics.hit_taken(6);}
-                if(phone.ringing()) {chief_line=phone.call()->caller+(vehicle_first ? " is calling..." : " is calling... (USE to answer)");chief_line_time=1.2F;}
+                if(phone.ringing()) {chief_line=phone.call()->caller+(use_first ? " is calling..." : " is calling... (USE to answer)");chief_line_time=1.2F;}
                 else if(const auto said=phone.line();!said.empty()) {chief_line=said;chief_line_time=1.2F;}
                 if(auto ended=phone.take_ended()) {
                     campaign.calls=phone.done();
@@ -12344,10 +12356,10 @@ void Renderer::run() {
                     chief_line_time=std::max(0.0F,chief_line_time-dt);
                     // The underworld: docks, ranches and towns, and who holds them.
                     work.docks=smuggling_docks;
-                    for(const auto& place:island_life.places())
-                        if(place.kind==game::life::PlaceKind::Shop && place.indoor && static_cast<std::size_t>(place.settlement)<verda_region.settlements().size()) {
+                    for(std::size_t p=0;p<island_life.places().size();++p)
+                        if(const auto& place=island_life.places()[p];place.kind==game::life::PlaceKind::Shop && place.indoor && static_cast<std::size_t>(place.settlement)<verda_region.settlements().size()) {
                             const auto& town=verda_region.settlements()[static_cast<std::size_t>(place.settlement)];
-                            work.shops.push_back({"the shop on "+(town.name.empty() ? town.id : town.name)+"'s high street",town.name.empty() ? town.id : town.name,place.interior});
+                            work.shops.push_back({"the shop on "+(town.name.empty() ? town.id : town.name)+"'s high street",town.name.empty() ? town.id : town.name,till_of(p)});
                         }
                     for(std::size_t i=0;i<territory.turfs().size();++i) {
                         const auto& t=territory.turfs()[i];
