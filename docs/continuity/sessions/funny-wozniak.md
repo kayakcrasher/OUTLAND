@@ -349,3 +349,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 **Task:** Bug round 2 (A): play the story from the opening to the end of chapter 4 and fix what breaks
 
 **Files:** src/game/campaign/, story hooks in Renderer.cpp, tests/unit/campaign, docs/BUGS.md
+
+### 2026-12-31 00:09 UTC: result
+
+Careers played to the end in the real game: ROB THE RIG, PATROL, DRIVE-BY, CONTRABAND RUN, TAKE TURF. Quay fishing and selling the catch work. BUG-094 to 102 fixed and pushed on my branch, not on main. EXTORTION's fight not finished by hand. Next: RAID, strike, full tests.
