@@ -159,7 +159,7 @@ int main() {
                 check(c.job().needed == 2 && c.job().gang == 7, "they fight");
                 check(c.job().target.x == 760 && c.job().target.z == -120, "the marker goes to the farmyard, not the gate (BUG-101)");
                 c.killed(3, false);
-                check(c.standing(now).find("0 / 2 DOWN") == 0, "how many are left: " + c.standing(now));
+                check(c.standing(now).find("0 / 2 DOWN") == 0, ("how many are left: " + c.standing(now)).c_str());
                 c.killed(7, false); c.killed(7, false);
                 c.update(f);
                 Job done;
@@ -171,7 +171,7 @@ int main() {
                 check(c.take_cans() >= 5 && c.take_cans() == 0, "the boss hands over cans for a take-over (once)");
                 f.turfs[1].hold = 51.2F;
                 c.update(f);
-                check(c.standing(now).find("THEIR HOLD 51") == 0, "the panel shows the hold left: " + c.standing(now));
+                check(c.standing(now).find("THEIR HOLD 51") == 0, ("the panel shows the hold left: " + c.standing(now)).c_str());
                 c.turf_taken(2, "Espera");
                 check(c.job().kind == JobKind::TakeTurf, "another town falling is not this job");
                 c.turf_taken(1, "Roka");

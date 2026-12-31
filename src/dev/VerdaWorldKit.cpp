@@ -3029,8 +3029,11 @@ void freight_yards(Kit& kit, world::VerdaRegion& region) {
                     // (Its centre 4.5 m inside the loop's inner edge: 2.5 m clear of the lane.)
                     const float diesel = ring - lane * .5F - 4.5F;
                     kit.put(city + "civic/diesel_island.glb", {centre.x + out.x * diesel, 0, centre.z + out.z * diesel}, std::atan2(across.x, across.z) * RAD2DEG);
+                    // (One row: a second does not fit beside it, and the two flickered through each other, BUG-080.)
+                    bool stacked = false;
                     for (const float side : {-1.0F, 1.0F})
                     for (const float reach : {14.0F, 9.0F, 19.0F, 4.0F}) {
+                        if (stacked) break;
                         // Only on the yard's level ground (not overhanging the bank at its edge): the
                         // first spot along the yard that is.
                         const float s = side * reach;
@@ -3046,7 +3049,7 @@ void freight_yards(Kit& kit, world::VerdaRegion& region) {
                             }
                         if (high - low > .6F) continue;
                         kit.put(city + "civic/container_stack.glb", {at.x, world::terrain::TerrainHeight::sample(at.x, at.z), at.z}, yaw + 90, false);
-                        break;
+                        stacked = true;
                     }
                     kit.report.freight_yards.push_back(centre);
             const float apron = world::terrain::TerrainHeight::sample(centre.x, centre.z);

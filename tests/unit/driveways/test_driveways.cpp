@@ -11,7 +11,9 @@
 #include "outland/world/terrain/TerrainChunk.hpp"
 #include "outland/world/terrain/TerrainHeight.hpp"
 #include "outland/world/terrain/TerrainWorld.hpp"
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -67,6 +69,34 @@ int main() {
     physics::MeshCollisionLibrary::add_root(".");
     VerdaRegion region(true);
     assert(outland::creator::CreatorMapIO::load(region, "maps/verda_world.map"));
+    // Container rows stand clear of each other, one to a freight yard (BUG-080: two were laid through each other).
+    std::vector<WorldAsset> rows;
+    for (const auto& town : region.settlements())
+        for (const auto& asset : town.assets)
+            if (asset.model_path.find("container_stack.glb") != std::string::npos) rows.push_back(asset);
+    for (const auto& yard : layout::freight_yards)
+        assert(std::count_if(rows.begin(), rows.end(), [&](const auto& r) {
+            return std::hypot(r.position.x - yard.centre.x, r.position.z - yard.centre.z) < 80; }) == 1);
+    const auto apart = [](const WorldAsset& a, const WorldAsset& b) {
+        // Along one of the two boxes' own axes there is a gap between them.
+        for (const auto* box : {&a, &b})
+            for (const float turn : {0.0F, 90.0F}) {
+                const float yaw = (box->rotation_y + turn) * DEG2RAD;
+                const Vector2 axis{std::sin(yaw), std::cos(yaw)};
+                const auto half = [&](const WorldAsset& r) {
+                    const float t = r.rotation_y * DEG2RAD;
+                    return std::abs(axis.x * std::sin(t) + axis.y * std::cos(t)) * r.size.z * .5F +
+                           std::abs(axis.x * std::cos(t) - axis.y * std::sin(t)) * r.size.x * .5F;
+                };
+                const float gap = std::abs((a.position.x - b.position.x) * axis.x + (a.position.z - b.position.z) * axis.y);
+                if (gap >= half(a) + half(b)) return true;
+            }
+        return false;
+    };
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        for (std::size_t j = i + 1; j < rows.size(); ++j) assert(apart(rows[i], rows[j]));
+    std::printf("container rows: %zu, none overlapping\n", rows.size());
+    assert(rows.size() == 8);
     const int moved = driveways::install(region);
     std::printf("lamps moved: %d\n", moved);
     assert(moved == 9 && driveways::install(region) == 0);   // two at the depot, one a yard, Freŝa Roka's, the workshop's, a tree

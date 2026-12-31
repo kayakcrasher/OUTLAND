@@ -297,9 +297,10 @@ commit hash.
 - **Severity:** minor
 - **What happens:** Two rows of containers stand partly in the same place, and the colours of the two shimmer.
 - **Expected:** One row, or two clear of each other.
-- **Notes:** A row is 37.5 m long and the two at a yard are 18 to 28 m apart (`freight_yards` in `VerdaWorldKit.cpp`;
-  `container_stack_kit5` to `kit12` in `maps/verda_world.map`). The fix changes the map file, which needs the maintainer's word.
-- **Status:** open: waits for the maintainer
+- **Notes:** A row is 37.5 m long and the two at a yard were 18 to 28 m apart. With the maintainer's word (2026-12-31) the second row at each
+  of the four yards is gone from `maps/verda_world.map` (`container_stack_kit6`, `8`, `10`, `12`), and `freight_yards` in `VerdaWorldKit.cpp`
+  lays one. Test: `outland_driveways_tests` (no two container rows on the map overlap).
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-31), not on `main` yet
 
 ### BUG-079 — Long police calls run off both sides of the screen
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
