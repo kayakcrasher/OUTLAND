@@ -50,9 +50,10 @@ Every session in it: check in, `take` one piece of it, and post what you find.
 
 ## Bug numbers
 
-Next free: BUG-102
+Next free: BUG-103
 
 Held (newest first; write each in docs/BUGS.md):
+- BUG-102: Spraying the same spot again wastes a can and counts as another tag (funny-wozniak, 2026-12-31 00:03 UTC)
 - BUG-101: EXTORTION's fight has no count and its marker stays at the gate (funny-wozniak, 2026-12-31 00:02 UTC)
 - BUG-100: TAKE TURF gives no spray cans and never shows how much hold is left (funny-wozniak, 2026-12-30 23:57 UTC)
 - BUG-099: The police message draws Ŝosea Patrolo as Sxosea, in raylib's own font (funny-wozniak, 2026-12-30 23:46 UTC)
@@ -72,7 +73,6 @@ Held (newest first; write each in docs/BUGS.md):
 - BUG-085: Shop lists: the small print runs off the panel and the screen (funny-wozniak, 2026-12-30 22:27 UTC)
 - BUG-084: At a kiosk or desk list the arrow keys (and W / S) also walk the player off, and the list closes (funny-wozniak, 2026-12-30 22:27 UTC)
 - BUG-083: Fishing: the catch in the hold and the fish journal are lost when you quit (funny-wozniak, 2026-12-30 22:15 UTC)
-- BUG-082: The skipper's line starts with a small letter for a player with no name (funny-wozniak, 2026-12-30 22:14 UTC)
 
 ## Who is on what
 
