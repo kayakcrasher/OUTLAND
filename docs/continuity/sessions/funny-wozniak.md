@@ -353,3 +353,7 @@ Session session_01KP1htboS99Djr7Th5qRp9N, branch `claude/funny-wozniak-q3e1ee`.
 ### 2026-12-31 00:09 UTC: result
 
 Careers played to the end in the real game: ROB THE RIG, PATROL, DRIVE-BY, CONTRABAND RUN, TAKE TURF. Quay fishing and selling the catch work. BUG-094 to 102 fixed and pushed on my branch, not on main. EXTORTION's fight not finished by hand. Next: RAID, strike, full tests.
+
+### 2026-12-31 01:03 UTC: result
+
+Bug round 2 ready for the maintainer's word: BUG-072 to 082, 084 to 103 on claude/funny-wozniak-q3e1ee (c. last push). 230/230 tests and LAN tests run on a clean build, release build starts. Map: one container row removed at each of the four freight yards (BUG-080, maintainer allowed it). Not on main yet.
