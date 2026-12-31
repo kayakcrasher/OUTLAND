@@ -10599,10 +10599,15 @@ void Renderer::run() {
                     const auto behind=combat_world.trace_segment(Vector3Add(p,Vector3Scale(face,.5F)),Vector3Subtract(p,Vector3Scale(face,.25F)),false,false,false);
                     return behind.kind==game::combat::HitKind::Building || behind.kind==game::combat::HitKind::Structure;
                 });
-                const int turf=territory.tag(wall.position,face,gang);
-                loot_session.edit_inventory().remove("spray_paint",1);loot_session.changed();
-                sound_bus.emit(game::sound::SoundKind::Footstep,wall.position,12,0,match_time);
-                if(turf<0) interaction_message="Tagged - but nobody out here cares";
+                // (Our own tag there already: keep the can, and it is no new tag for a job.)
+                const bool again=territory.tagged_by(wall.position,gang);
+                const int turf=again ? -1 : territory.tag(wall.position,face,gang);
+                if(!again) {
+                    loot_session.edit_inventory().remove("spray_paint",1);loot_session.changed();
+                    sound_bus.emit(game::sound::SoundKind::Footstep,wall.position,12,0,match_time);
+                }
+                if(again) interaction_message="Our tag's already here - find another stretch of wall";
+                else if(turf<0) interaction_message="Tagged - but nobody out here cares";
                 else {
                     const auto& t=territory.turfs()[static_cast<std::size_t>(turf)];
                     if(t.ranch>=0) interaction_message="Tagged the "+territory.families()[static_cast<std::size_t>(t.ranch)].name+" family's land";
@@ -12523,7 +12528,7 @@ void Renderer::run() {
                                         career.job().kind==game::career::JobKind::Contraband ? "Contraband in a big rig: the Ŝosea Patrolo is out for it" :
                                         "Contraband run: someone tipped off the police");
                     }
-                    // TAG UP: the boss hands over a bag of cans with the job.
+                    // TAG UP, TAKE TURF: the boss hands over a bag of cans with the job.
                     if(const int cans=career.take_cans();cans>0) {
                         loot_session.edit_inventory().add(item_registry,"spray_paint",cans);loot_session.changed();
                         interaction_message=TextFormat("The boss hands you %d cans of spray paint",cans);interaction_remaining=4;
@@ -12539,7 +12544,9 @@ void Renderer::run() {
                                 ranches.provoke_ranch(ranch,match_time,"The "+family.name+" family won't be squeezed");
                             if(family.stance==game::mafia::Stance::Allied && family.gang>=0 && family.gang!=gang)
                                 show(gang_name(family.gang)+" stand by the "+family.name+" family - they'll remember this",6);
-                            career.extort_result(false,game::mafia::family_faction(ranch));
+                            const bool placed=static_cast<std::size_t>(ranch)<ranches.ranches().size();
+                            const Vector3 yard=placed ? world::ranches::load_frame(ranches.ranches()[static_cast<std::size_t>(ranch)].frame).at(world::ranches::yard) : Vector3{};
+                            career.extort_result(false,game::mafia::family_faction(ranch),placed ? &yard : nullptr);
                         }
                     }
                     if(game::career::Job done;career.take_finished(done)) {

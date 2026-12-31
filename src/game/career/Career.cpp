@@ -505,12 +505,13 @@ void Career::passed_training() {
     say(std::string("QUALIFIED on every drill - report back to ") + chief_name);
 }
 
-void Career::extort_result(bool paid, int family_faction) {
+void Career::extort_result(bool paid, int family_faction, const Vector3* yard) {
     if (job_.kind != JobKind::Extort) return;
     if (paid) { job_.done = job_.needed; finish(true, ""); return; }
     job_.gang = family_faction;
     job_.needed = 2;
     job_.done = 0;
+    if (yard) job_.target = *yard;   // (the marker goes from the gate to where they are)
     job_.detail = "They won't pay: take down two of the family, then they will";
     say("EXTORTION: they reach for their shotguns");
 }
@@ -711,7 +712,8 @@ void Career::offer(const CareerFrame& frame) {
             job.turf = t->turf;
             job.gang = t->owner;
             job.target = t->centre;
-            job.detail = "Take " + t->name + " from the " + name_of(t->owner) + ": tag their walls, hit their crew, break their hold";
+            job.detail = "Take " + t->name + " from the " + name_of(t->owner) + ": tag their walls (here's cans), hit their crew, break their hold";
+            cans_ = take_turf_cans;
             job.needed = 1; job.pay = 1500; job.respect = 15; job.deadline = frame.now + 1800;
         } else if (roll < .66F && !shops.empty() && home()) {
             // A store robbery: in with a gun out, the till, then home with the police after you.
@@ -862,7 +864,9 @@ std::string Career::standing(double now) const {
         case JobKind::None: return out;
         case JobKind::KillRivals: case JobKind::DriveBy: case JobKind::Raid: case JobKind::BreakUpWar: case JobKind::CleanUp: out = of("DOWN"); break;
         case JobKind::Patrol: out = of("TOWNS"); break;
+        case JobKind::Extort: if (job_.needed > 1) out = of("DOWN"); break;   // (they wouldn't pay)
         case JobKind::TagUp: out = of("TAGS"); break;
+        case JobKind::TakeTurf: if (turf_hold_ >= 0) out = "THEIR HOLD " + std::to_string(std::max(1, static_cast<int>(turf_hold_))); break;
         case JobKind::Strike: out = of("s HELD"); break;
 #ifdef OUTLAND_CASEBOOK
         case JobKind::Payroll:
@@ -920,6 +924,9 @@ void Career::update(const CareerFrame& frame) {
         // (The gangs are gone; the ordinary work is not: patrols, the Task Force's ten calls and the
         // outposts still come up, or an officer who was quick could never finish the story. BUG-073.)
     }
+    turf_hold_ = -1;
+    if (job_.kind == JobKind::TakeTurf)
+        for (const auto& t : frame.turfs) if (t.turf == job_.turf) turf_hold_ = t.hold;
     if (jailed_) return;                                 // no work inside
     if (next_offer_ < 0) next_offer_ = frame.now + (state_.jobs_done == 0 ? 4 : job_gap);
     if (job_.kind == JobKind::None) {

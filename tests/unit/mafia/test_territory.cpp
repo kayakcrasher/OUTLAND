@@ -44,6 +44,7 @@ int main() {
     const float before = t.turfs()[1].hold;
     check(t.tag({1010, 2, 5}, {0, 0, 1}, 0) == 1 && t.turfs()[1].hold < before, "a rival tag wears it");
     const float after = t.turfs()[1].hold;
+    check(t.tagged_by({1010.5F, 2, 5}, 0) && !t.tagged_by({1010.5F, 2, 5}, 4) && !t.tagged_by({1014, 2, 5}, 0), "our tag there already, and nobody else's (BUG-102)");
     t.tag({1010.5F, 2, 5}, {0, 0, 1}, 0);
     check(t.turfs()[1].hold == after && t.tags().size() == 1, "re-spraying your own tag counts once");
     t.tag({1010.2F, 2, 5}, {0, 0, 1}, 4);

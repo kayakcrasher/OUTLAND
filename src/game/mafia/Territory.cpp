@@ -79,6 +79,11 @@ void Territory::killed(int victim, Vector3 where, int by) {
     if (victim == t.owner) wear(t, by, kill_wear);
 }
 
+bool Territory::tagged_by(Vector3 position, int gang) const {
+    return std::any_of(tags_.begin(), tags_.end(), [&](const Tag& t) {
+        return t.gang == gang && Vector3Distance(t.position, position) < tag_spacing; });
+}
+
 int Territory::tag(Vector3 position, Vector3 normal, int gang) {
     if (gang < 0 || gang >= gang_count) return -1;
     // Paint over whatever is there; re-spraying your own tag changes nothing.

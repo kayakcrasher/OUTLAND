@@ -154,9 +154,12 @@ int main() {
                 f.player = {735, 0, -170};
                 c.update(f);
                 check(c.take_extort_arrival() && !c.take_extort_arrival(), "the demand is made");
-                c.extort_result(false, 7);
+                const Vector3 yard{760, 0, -120};
+                c.extort_result(false, 7, &yard);
                 check(c.job().needed == 2 && c.job().gang == 7, "they fight");
+                check(c.job().target.x == 760 && c.job().target.z == -120, "the marker goes to the farmyard, not the gate (BUG-101)");
                 c.killed(3, false);
+                check(c.standing(now).find("0 / 2 DOWN") == 0, "how many are left: " + c.standing(now));
                 c.killed(7, false); c.killed(7, false);
                 c.update(f);
                 Job done;
@@ -164,6 +167,11 @@ int main() {
             } else if (kind == JobKind::TakeTurf && !turf) {
                 turf = true;
                 check(c.job().turf == 1 && c.job().gang == 4, "the weakest rival town first");
+                // (BUG-100: told to tag their walls, you get the cans; and the panel says how far off it is.)
+                check(c.take_cans() >= 5 && c.take_cans() == 0, "the boss hands over cans for a take-over (once)");
+                f.turfs[1].hold = 51.2F;
+                c.update(f);
+                check(c.standing(now).find("THEIR HOLD 51") == 0, "the panel shows the hold left: " + c.standing(now));
                 c.turf_taken(2, "Espera");
                 check(c.job().kind == JobKind::TakeTurf, "another town falling is not this job");
                 c.turf_taken(1, "Roka");

@@ -87,6 +87,8 @@ public:
     // A tag painted at `position` on a wall facing `normal`; it paints over any within tag_spacing.
     // Returns the turf it counted for (-1 outside every turf).
     int tag(Vector3 position, Vector3 normal, int gang);
+    // Is that gang's own tag already on this spot (spraying it again would change nothing)?
+    bool tagged_by(Vector3 position, int gang) const;
     void delivered(int turf, int gang);                  // contraband run home to `gang`'s turf
     void defended(int turf, int gang);                   // a raider taken down on `gang`'s own turf
     void clear_town(int turf);                           // the Policio broke up the crew there

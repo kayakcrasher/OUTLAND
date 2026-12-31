@@ -312,7 +312,7 @@ public:
     // (once); the demand was made at a ranch (once) - pay up or fight; a turf changed hands.
     bool take_tipoff() { const bool t = tipoff_; tipoff_ = false; return t; }
     bool take_extort_arrival() { const bool a = demanded_; demanded_ = false; return a; }
-    void extort_result(bool paid, int family_faction);
+    void extort_result(bool paid, int family_faction, const Vector3* yard = nullptr);
     void turf_taken(int turf, const std::string& name);
     // STORE ROBBERY: the player, gun out at the job's counter, took the till (once): the alarm goes
     // off (take_tipoff) and the takings go home to the hideout. False when there's no robbery on.
@@ -412,7 +412,9 @@ private:
     int strays_{0};                  // bystanders killed in crossfire since the last job done
     bool jailed_{false};             // doing time: no work till released
     bool tipoff_{false}, demanded_{false};
-    int cans_{0};                    // spray cans the boss hands over with a TAG UP
+    int cans_{0};                    // spray cans the boss hands over with a TAG UP or TAKE TURF
+    static constexpr int take_turf_cans = 6;
+    float turf_hold_{-1};            // TAKE TURF: the owner's grip on the town now, for the job's panel (-1: not known)
     bool verda_clean_{false};
     bool occupied_{false};
     void build_authority(float amount);

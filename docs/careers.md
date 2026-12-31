@@ -84,7 +84,8 @@ A job comes a few seconds after joining, then 12 s after each one ends. From Sol
 | **ROB THE RIG** | Hijack a supply or cattle rig, or a pickup towing a boat (`game::freight`): stand in the road ahead and it pulls up, and it waits while you are at its door. Drive it to your crew's hideout (15 min) | 900 | 12 |
 
 - **Jobs that can't be finished are never offered or left hanging:**
-  - TAKE TURF never targets a town the Policio has cleared, and gives 30 minutes.
+  - TAKE TURF never targets a town the Policio has cleared, and gives 30 minutes. The boss hands over six cans, and the panel shows
+    their hold on the town (a tag takes 12 off, a man down 7).
   - ROB THE RIG (15 minutes) and SMUGGLE are only offered while your gang has a hideout standing to deliver to. If the last one is broken up mid-job, the job is called off.
 - **On rival turf:** within 45 m of a rival hideout, a member gets a warning ("they know your colours"). Stay 5 s more and that gang opens fire.
 - **Your own crew:** they don't mind your gunfire near them. Only a real hit turns them.

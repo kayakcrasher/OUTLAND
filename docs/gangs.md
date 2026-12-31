@@ -128,7 +128,7 @@ These join the hits, drive-bys and rig robberies in "the word":
 |---|---|---|---|
 | **SMUGGLE** | Drive down to a jetty (Porto Luma's fishers' jetty, down the fishers' ramp to the south end of the quay, or the smugglers' jetty down the gravel track south of Suda Haveno) and pick up the contraband off the coaster at the jetty's foot, then drive it home to your hideout. Someone tips off the police at the pickup: you leave with 2 stars. A delivery adds 25 hold. | 1300 | 12 |
 | **EXTORT** | Drive to a ranch and lean on the family. Open families pay. Fierce or allied ones fight: take out 2 of them and they pay. Either way, the ranch then counts for your gang. | 700 | 9 |
-| **TAKE TURF** | Your rivals' weakest town: kill their crew and tag their walls until it falls to you. | 1500 | 15 |
+| **TAKE TURF** | Your rivals' weakest town: kill their crew and tag their walls until it falls to you. The boss hands you 6 cans, and the job panel shows their hold. | 1500 | 15 |
 | **TAG UP** | One of the nearest rival towns: spray 5 tags on that gang's walls there. The boss hands you 8 cans with the job. Tags anywhere else don't count, and the town's patrols will come looking. | 900 | 12 |
 | **STORE ROBBERY** | A shop 80 m to 1.6 km away: go in with a gun out and press **USE** (E) at the counter to empty the till. The alarm goes off: 2 stars. Then get the takings back to your hideout, on foot or in a car. | 400-750 (the till) | 10 |
 

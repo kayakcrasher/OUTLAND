@@ -31,6 +31,41 @@ commit hash.
 - **Status:** not a bug. `docs/fishing.md` said so, but `waterfront::Fishery` has kept both in the save since the waterfront work. The
   document is put right.
 
+### BUG-102 — Spraying the same spot again wastes a can and counts as another tag
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (gang)
+- **Severity:** major
+- **What happens:** Spray again where your own tag is: a can is gone, the screen says "Tagged" and nothing changes. TAG UP even counts it, so its
+  five tags could be one spot five times.
+- **Expected:** Told to find another stretch of wall, and the can kept.
+- **Notes:** `Territory::tagged_by`. Test: `outland_territory_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-101 — EXTORTION's fight has no count and its marker stays at the gate
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (gang)
+- **Severity:** minor
+- **What happens:** The family won't pay and the job says to take down two of them, with no count, and a marker still at the gate behind you.
+- **Expected:** "0 / 2 DOWN" and a marker where they are.
+- **Notes:** The marker moves to the farmyard. Test: `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
+### BUG-100 — TAKE TURF gives no spray cans and never shows how much hold is left
+- **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
+- **Version:** `main` at 9e0f257
+- **Platform:** all
+- **Area:** careers (gang)
+- **Severity:** major
+- **What happens:** The job says to tag their walls and break their hold. A town takes 9 tags or 15 kills, the boss gives no cans (TAG UP
+  does), and the hold is only shown for four seconds as you walk in. It feels like nothing is happening.
+- **Expected:** The means to do it, and a count.
+- **Notes:** Six cans come with the job, and its panel shows "THEIR HOLD 88" live. Test: `outland_career_tests`.
+- **Status:** fixed on `claude/funny-wozniak-q3e1ee` (2026-12-30), not on `main` yet
+
 ### BUG-099 — The police message says "Sxosea Patrolo"
 - **Reported:** 2026-12-30 (Claude, in the maintainer's bug round)
 - **Version:** `main` at 9e0f257
